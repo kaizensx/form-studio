@@ -54,8 +54,9 @@ About › Licences; the app's other pages use the neutral module names given bel
   huggingface.co/datasets/kulibinai/cadevolve @ 7543a3c1103b72c71f40ec71d6cacd1a50a77a16
 - Licence: Apache License 2.0, Copyright 2025 Lomonosov Moscow State University. Copy: form/exemplars/LICENSE-CADEvolve
 - Use: twelve exemplars in form/exemplars (their META "origin" names the seed) are modified works, hand-ported from
-  its seed examples to build123d / Form Studio. The opt-in corpus (`form install exemplars.cadevolve`) downloads only
-  CADEvolve-G/parametric_generators.json and reads it as text; nothing from the ABC-* or ShapeNet-* folders is kept.
+  its seed examples to build123d / Form Studio. The opt-in corpus (`form install exemplars.cadevolve`) fetches only
+  CADEvolve-G/parametric_generators.json, unmodified, from Form Studio's module mirror and reads it as text; nothing
+  from the ABC-* or ShapeNet-* folders is mirrored or kept.
 - Many of CADEvolve's seed examples come from the CadQuery documentation examples (CadQuery, Apache License 2.0,
   https://github.com/CadQuery/cadquery), credited here as well.
 
@@ -151,12 +152,16 @@ every file's size and SHA-256 match the lock. The top-level versions are the pin
 whole resolved closure per platform is in `form/modules/lock.json`. Licences are from each package's published
 metadata or the project's own licence file. The name each one has in the app is given in brackets.
 
-- **CAD-Recode** (the Learned reconstruction module, `recon.learned`). Weights: https://huggingface.co/filapro/cad-recode, licence
-  Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0), **non-commercial use only**; the
-  download refuses to start until that licence is accepted. Its code (https://github.com/filaPro/cad-recode) is
-  CC BY-NC 4.0 too (`LICENSE.md`). The model is built on Qwen2-1.5B (https://huggingface.co/Qwen/Qwen2-1.5B,
-  Apache License 2.0), whose tokenizer files are downloaded with the weights. Form Studio ships neither the weights nor
-  CAD-Recode's code. Libraries in its environment: PyTorch 2.11.0 (BSD-3-Clause; the CPU-only build on Linux), transformers 4.57.6, safetensors
+- **CAD-Recode** (the Learned reconstruction module, `recon.learned`). Weights: https://huggingface.co/filapro/cad-recode at
+  revision `1e070ab9a4ccd56a768444ffb01732230548be45`, by Danila Rukhovich, Elona Dupont, Dimitrios Mallis, Kseniya
+  Cherenkova, Anis Kacem and Djamila Aouada (arXiv:2412.14042), licence Creative Commons Attribution-NonCommercial 4.0
+  International (CC BY-NC 4.0), **non-commercial use only**; the install refuses to start until that licence is
+  accepted. Form Studio's module mirror redistributes the weights unmodified, for non-commercial use, with that
+  attribution, the licence text (`LICENCE-CAD-Recode-CC-BY-NC-4.0.txt`) and the model card
+  (`ATTRIBUTION-CAD-Recode-1e070ab.md`); the app does not bundle them. Its code (https://github.com/filaPro/cad-recode)
+  is CC BY-NC 4.0 too (`LICENSE.md`) and is not shipped. The model is built on Qwen2-1.5B
+  (https://huggingface.co/Qwen/Qwen2-1.5B at revision `8a16abf2848eda07cc5253dec660bf1ce007ad7a`, Apache License 2.0),
+  whose tokenizer files the mirror carries unmodified beside the weights, with Qwen's `LICENSE`. Libraries in its environment: PyTorch 2.11.0 (BSD-3-Clause; the CPU-only build on Linux), transformers 4.57.6, safetensors
   0.8.0, tokenizers 0.22.2 and huggingface-hub 0.36.2 (Apache License 2.0), NumPy 2.5.5 (BSD-3-Clause, with parts
   under 0BSD, MIT, Zlib and CC0-1.0).
 - **CADFit** (the Mesh-to-CAD module, `recon.cadfit`): its code is in this repository (see ghadinehme/CADFit above). Libraries in its
@@ -191,7 +196,8 @@ metadata or the project's own licence file. The name each one has in the app is 
 
 Form Studio installs modules only from its own mirror: the release assets of one tag on
 https://github.com/kaizensx/form-studio-modules, one per lock (`form/modules/lock.json`). The mirror redistributes
-the files unmodified, as published on PyPI, by the uv project and by python-build-standalone, and keeps beside them:
+the files unmodified, as published on PyPI, by the uv project, by python-build-standalone and by each program's and
+data module's own project (below), and keeps beside them:
 
 - the licence files of every package, uv and Python build it carries (`LICENCE-<name>-<version>.txt`), taken from
   the files themselves;
@@ -230,24 +236,56 @@ ptyprocess 0.7.0 (ISC, its classifier and `LICENSE`), ocpsvg 0.7.0 (Apache-2.0, 
 (MIT, its licence file) and embreex 4.4.0.post1 (BSD-2-Clause, the licence text in its metadata). None was found that
 forbids redistribution, so every package stays on the mirror.
 
-Two downloads are not on the mirror and come from their own hosts when you install them: CAD-Recode's weights
-(CC BY-NC 4.0, non-commercial) and the CADEvolve corpus. CAD-Recode's licence allows non-commercial sharing only,
-so Form Studio does not redistribute the weights.
+The data modules are on the mirror too, each unmodified, pinned by size and SHA-256, with its licence and its
+attribution beside it:
 
-## Programs run when you have them
+- The Example library: CADEvolve-G's `parametric_generators.json` from the dataset kulibinai/cadevolve at revision
+  `7543a3c1103b72c71f40ec71d6cacd1a50a77a16` (Apache License 2.0; see kulibinai/CADEvolve above), as
+  `cadevolve-G-parametric_generators-7543a3c.json`, with `LICENCE-CADEvolve-7543a3c.txt` (form/exemplars/LICENSE-CADEvolve)
+  and the dataset card as `ATTRIBUTION-CADEvolve-7543a3c.md`. Only that one file is carried: it was taken from the
+  dataset's tar after checking the tar's SHA-256, and nothing from its ABC-* or ShapeNet-* folders is mirrored.
+- CAD-Recode's weights and Qwen2-1.5B's tokenizer files (see the Learned reconstruction module above). The weights
+  file (3.09 GB) is carried as two parts, each with its own SHA-256; Form Studio joins them and checks the whole file.
 
-- **KiCad** (the Board module; https://www.kicad.org, GPL-3.0-or-later) is never bundled or downloaded by Form Studio. When you have
-  installed it, its `kicad-cli` runs as a separate process for board checks (DRC, ERC) and board fab files; its
-  reports and files are kept as KiCad wrote them. Form Studio reads `.kicad_pcb` files with its own parser
-  (`form/board/sexpr.py`); no KiCad code and no third-party KiCad parser is in Form Studio.
-- **Freerouting** (the Routing module; https://github.com/freerouting/freerouting, GPL-3.0) is never bundled or
-  downloaded by Form Studio. When you have installed it and set its path, it runs as a separate program on a
-  Specctra .dsn that Form Studio writes, and Form Studio reads its .ses back. None of its code is in Form Studio.
-- **Slicers** (the Slicing modules): Bambu Studio, OrcaSlicer, PrusaSlicer, SuperSlicer, QIDISlicer, ElegooSlicer
-  and Snapmaker Orca (each AGPL-3.0) are never bundled or downloaded by Form Studio: you install them from their
-  own pages or your package manager, and Form Studio runs their command line as a separate program.
-- **Blender** (GPL-2.0-or-later), **FreeCAD** (LGPL-2.1-or-later) and **OpenSCAD** (GPL-2.0-or-later) are run the
-  same way when you have them, as separate programs; none of their code is in Form Studio.
+## Programs Form Studio installs from its mirror
+
+Each program below is the project's own official release file of the version Form Studio's adapters were run with
+(`scripts/modules/tools.json` says where each was tested), redistributed unmodified on the module mirror with its
+licence text and, for every copyleft program, the source archive of the same version (`SOURCE-<name>-<version>.*`,
+the project's own release or tag archive). Settings › Modules installs a program into Form Studio's own folder
+(`<data folder>/.modules/apps/<id>/<version>`), never into /Applications, Program Files or a system folder, and
+leaves a copy you installed yourself as it is; you can run that copy instead ("Use my own copy"). Form Studio runs
+each one as a separate program through its command line; none of their code is in Form Studio.
+
+- **Slicers** (the Slicing modules), each GNU AGPL-3.0: Bambu Studio 02.09.01.70 (https://github.com/bambulab/BambuStudio),
+  OrcaSlicer 2.5.1 (https://github.com/OrcaSlicer/OrcaSlicer), PrusaSlicer 2.9.7 (https://github.com/prusa3d/PrusaSlicer),
+  SuperSlicer 2.5.59.13 (https://github.com/supermerill/SuperSlicer), QIDISlicer 1.2.5 (https://github.com/QIDITECH/QIDISlicer),
+  ElegooSlicer 1.5.3.5 (https://github.com/elegooofficial/ElegooSlicer) and Snapmaker Orca 2.4.1
+  (https://github.com/Snapmaker/OrcaSlicer). The source carried is each project's tag archive; the libraries their
+  builds bundle are fetched by each project's own dependency scripts from their upstreams and are not mirrored
+  separately.
+- **KiCad** 10.0.8 (the Board module; https://www.kicad.org, GPL-3.0-or-later): the macOS and Windows files kicad.org's
+  download pages link to on KiCad's own release (https://github.com/KiCad/kicad-source-mirror/releases), with the tag's
+  source. Only official KiCad releases are used: never a nightly or a third-party build. Linux has no file on that
+  release (KiCad ships Linux as distribution packages and Flathub), so there Form Studio installs it as before. Its
+  `kicad-cli` runs for board checks (DRC, ERC) and board fab files; its reports and files are kept as KiCad wrote them.
+  Form Studio reads `.kicad_pcb` files with its own parser (`form/board/sexpr.py`); no KiCad code and no third-party
+  KiCad parser is in Form Studio.
+- **Freerouting** 2.5.0 (the Routing module; https://github.com/freerouting/freerouting, GPL-3.0): its release `.jar`
+  and the tag's source. It runs on **Eclipse Temurin** 25.0.5.1+2 (https://adoptium.net, the JRE builds of
+  https://github.com/adoptium/temurin25-binaries; OpenJDK, GPL-2.0 with the Classpath Exception), carried for each
+  platform with Adoptium's JDK source archive of the same build. Freerouting reads a Specctra .dsn Form Studio writes,
+  and Form Studio reads its .ses back.
+- **Blender** 5.2.3 (https://www.blender.org, GPL-3.0-or-later; download.blender.org, with its source tarball). There is
+  no Intel Mac build of Blender 5, so on an Intel Mac Form Studio installs it as before.
+- **FreeCAD** 1.1.4 (https://www.freecad.org, LGPL-2.1-or-later; its GitHub release, with the release's source
+  archive).
+- **OpenSCAD** (https://openscad.org, GPL-2.0-or-later): the official development snapshots from files.openscad.org,
+  2026.10.11 (git `21780e09`) on macOS and Linux and 2026.10.05 (git `c0ac8289`) on Windows, the newest there; the
+  source is the archive of each commit.
+- **7-Zip** 26.06 (https://www.7-zip.org, GNU LGPL-2.1-or-later with BSD-3-Clause parts and the unRAR restriction;
+  https://github.com/ip7z/7zip): on Windows only, to unpack FreeCAD's `.7z` and the files of KiCad's installer into
+  Form Studio's folder (the installer itself is never run). With its source archive.
 
 ## Fonts
 

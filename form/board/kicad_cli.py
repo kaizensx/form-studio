@@ -21,8 +21,9 @@ import sys
 from pathlib import Path
 
 TIMEOUT_S = 600
-INSTALL = {"id": "kicad", "how": "Settings > Modules > Board module, or `form install kicad` (Homebrew cask, winget, "
-                                 "Flathub, or the official download page)", "page": "https://www.kicad.org/download/"}
+INSTALL = {"id": "kicad", "how": "Settings > Modules > Board module, or `form install kicad` (the tested official release from "
+                                 "Form Studio's mirror on macOS and Windows; Flathub or the download page on Linux)",
+           "page": "https://www.kicad.org/download/"}
 
 
 def _candidates() -> list[str]:
@@ -37,6 +38,10 @@ def _candidates() -> list[str]:
 
 
 def find(cfg: dict | None = None) -> str | None:
+    from ..modules import apps
+    pinned = apps.pinned("kicad", cfg)                 # the tested copy in Form Studio's folder comes first
+    if pinned:
+        return pinned
     conf = ((cfg or {}).get("cad") or {}).get("kicad_cli", "") or os.environ.get("FORM_KICAD_CLI", "")
     if conf:
         return shutil.which(conf) or (conf if Path(conf).is_file() else None)

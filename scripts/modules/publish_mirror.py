@@ -4,8 +4,9 @@
     python scripts/modules/publish_mirror.py --yes              upload with `gh release upload`
     python scripts/modules/publish_mirror.py --create --yes     first create the mirror repo (public), then upload
 
-The owner runs this; nothing else does. It refuses to publish unless every file the lock lists is in the staging
-folder with its pinned size and SHA-256 (build_mirror.py --download all makes that folder). An asset already on the
+The owner runs this; nothing else does. It refuses to publish unless every asset the lock lists is in the staging
+folder with its pinned size and SHA-256 (build_mirror.py --download all makes that folder). A split file is uploaded
+as its parts; the whole file is not an asset. An asset already on the
 release with the same name is left alone when its size matches and refused when it differs: a published file never
 changes under the same tag. A new module version is a new tag and a new lock.
 
@@ -30,10 +31,18 @@ BATCH = 20
 README = """# Form Studio modules
 
 The pinned files Form Studio installs its optional modules from: Python wheels, the module installer and Python
-builds for each platform, with their licence files and the exact source archive of every copyleft component.
+builds for each platform; the programs Form Studio drives (slicers, Blender, FreeCAD, OpenSCAD, KiCad, Freerouting)
+as their official release files at the version Form Studio was tested with, with the Java runtime and the unpacking
+tool they need; and the data modules (the example library, the learned-reconstruction weights). Every file comes with
+its licence, every copyleft component with the exact source archive of the same version, and every data module with
+its attribution.
 
 Each release tag matches one lock file shipped with Form Studio (`form/modules/lock.json`), which lists every file
-here with its size and SHA-256. Form Studio checks both before it uses a file.
+here with its size and SHA-256. Form Studio checks both before it uses a file. A file larger than one release asset
+may be is carried as `.partN` files; Form Studio joins them and checks the whole file as well as each part.
+
+The learned-reconstruction weights are licensed CC BY-NC 4.0: non-commercial use only. Their licence and attribution
+are beside them (`LICENCE-CAD-Recode-CC-BY-NC-4.0.txt`, `ATTRIBUTION-CAD-Recode-*.md`).
 
 Every file keeps its own licence; see the `LICENCE-*.txt` and `SOURCE-*` assets of each release and
 [THIRD_PARTY_NOTICES.md](https://github.com/kaizensx/form-studio/blob/main/THIRD_PARTY_NOTICES.md).
@@ -45,7 +54,7 @@ def gh(*args: str, check: bool = True, capture: bool = True) -> subprocess.Compl
 
 
 def staged_ok(staging: Path, lk: dict) -> list[str]:
-    return [f["name"] for f in lk["files"] if not mirror.verified(staging / f["name"], f)]
+    return [f["name"] for f in lock.assets(lk) if not mirror.verified(staging / f["name"], f)]
 
 
 def create_repo(repo: str, dry: bool) -> None:
@@ -83,7 +92,7 @@ def main(argv=None) -> int:
         return 2
     tag = lk["tag"]
     expected = mirror.MIRROR_BASE.format(tag=tag)
-    wrong = [f["name"] for f in lk["files"] if not f["url"].startswith(expected)]
+    wrong = [f["name"] for f in lock.assets(lk) if not f["url"].startswith(expected)]
     if wrong:
         print(f"{len(wrong)} files in the lock point somewhere other than {expected}; rebuild the lock.")
         return 2
@@ -98,8 +107,8 @@ def main(argv=None) -> int:
         for n in missing[:20]:
             print("  " + n)
         return 1
-    total = sum(f["size"] for f in lk["files"])
-    print(f"{len(lk['files'])} files, {total / 1e9:.2f} GB, all hashes match; release {tag} on {a.repo}")
+    total = sum(f["size"] for f in lock.assets(lk))
+    print(f"{len(lock.assets(lk))} assets, {total / 1e9:.2f} GB, all hashes match; release {tag} on {a.repo}")
     dry = not a.yes
     if dry:
         print("dry run: nothing is created or uploaded (pass --yes)")
@@ -113,7 +122,7 @@ def main(argv=None) -> int:
            capture=False)
     have = {x["name"]: x["size"] for x in json.loads(gh("release", "view", tag, "--repo", a.repo, "--json", "assets").stdout)["assets"]}
     todo = []
-    for f in lk["files"] + [{"name": "lock.json", "size": (staging / "lock.json").stat().st_size}]:
+    for f in lock.assets(lk) + [{"name": "lock.json", "size": (staging / "lock.json").stat().st_size}]:
         if f["name"] in have:
             if have[f["name"]] != f["size"]:
                 print(f"{f['name']} is on the release with another size; refused. A tag's files never change.")

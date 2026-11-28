@@ -29,6 +29,100 @@ def python_tar() -> bytes:
     return buf.getvalue()
 
 
+def zip_of(files: dict[str, bytes], modes: dict[str, int] | None = None) -> bytes:
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            info = zipfile.ZipInfo(name)
+            info.external_attr = ((modes or {}).get(name, 0o644) & 0xFFFF) << 16
+            z.writestr(info, data)
+    return buf.getvalue()
+
+
+def tar_of(files: dict[str, bytes], modes: dict[str, int] | None = None) -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as t:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), (modes or {}).get(name, 0o644)
+            t.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+def add_app(root: Path, lk: dict, aid: str, payload: bytes, fmt: str, exe: list[str], version: str = "1.0",
+            plat: str | None = None, part_size: int = 0, needs: tuple = (), kind: str = "app",
+            missing: dict | None = None, name: str | None = None) -> dict:
+    """Put one program into a fixture mirror and its lock (split into parts of part_size bytes when given)."""
+    plat = plat or lock.platform_key()
+    mdir = root / "mirror"
+    name = name or f"{aid.replace('.', '-')}-{version}.{ {'zip': 'zip', 'tar': 'tar.gz', 'jar': 'jar'}.get(fmt, 'bin') }"
+    base = mirror.MIRROR_BASE.format(tag=lk["tag"])
+    whole = {"name": name, "kind": "program", "url": base + name, "size": len(payload),
+             "sha256": hashlib.sha256(payload).hexdigest(), "platforms": [plat], "modules": [], "package": aid,
+             "version": version}
+    if part_size:
+        whole["url"], whole["parts"] = "", []
+        for i in range(0, len(payload), part_size):
+            chunk = payload[i:i + part_size]
+            pn = f"{name}.part{i // part_size + 1}"
+            (mdir / pn).write_bytes(chunk)
+            lk["files"].append({"name": pn, "kind": "part", "url": base + pn, "size": len(chunk),
+                                "sha256": hashlib.sha256(chunk).hexdigest(), "platforms": [plat], "modules": [],
+                                "package": aid, "version": version, "part_of": name})
+            whole["parts"].append(pn)
+    else:
+        (mdir / name).write_bytes(payload)
+    lk["files"].append(whole)
+    src = f"SOURCE-{aid}-{version}.tar.gz"
+    (mdir / src).write_bytes(b"source")
+    lk["files"].append({"name": src, "kind": "source", "url": base + src, "size": 6,
+                        "sha256": hashlib.sha256(b"source").hexdigest(), "platforms": [], "modules": [],
+                        "package": aid, "version": version})
+    lk.setdefault("apps", {})[aid] = {"name": aid, "version": version, "licence": "GPL-3.0-only", "kind": kind,
+                                     "needs": list(needs), "platforms": {plat: {"file": name, "format": fmt, "exe": exe}},
+                                     "sources": [src], "licences": [], "copyleft": True}
+    if missing:
+        lk.setdefault("missing", {})[aid] = missing
+    assert not lock.validate(lk), lock.validate(lk)
+    (root / "lock.json").write_text(json.dumps(lk), encoding="utf-8")
+    return whole
+
+
+def add_data(root: Path, lk: dict, mid: str, files: dict[str, bytes], part_size: int = 0) -> None:
+    mdir = root / "mirror"
+    base = mirror.MIRROR_BASE.format(tag=lk["tag"])
+    entry = {"name": mid, "version": "test", "licence": "Apache-2.0", "files": [], "licences": []}
+    for i, (rel, data) in enumerate(files.items()):
+        name = f"{mid.replace('.', '-')}-{i}-{Path(rel).name}"
+        whole = {"name": name, "kind": "data", "url": base + name, "size": len(data),
+                 "sha256": hashlib.sha256(data).hexdigest(), "platforms": [], "modules": [], "package": mid,
+                 "version": "test"}
+        if part_size and len(data) > part_size:
+            whole["url"], whole["parts"] = "", []
+            for j in range(0, len(data), part_size):
+                chunk = data[j:j + part_size]
+                pn = f"{name}.part{j // part_size + 1}"
+                (mdir / pn).write_bytes(chunk)
+                lk["files"].append({"name": pn, "kind": "part", "url": base + pn, "size": len(chunk),
+                                    "sha256": hashlib.sha256(chunk).hexdigest(), "platforms": [], "modules": [],
+                                    "package": mid, "version": "test", "part_of": name})
+                whole["parts"].append(pn)
+        else:
+            (mdir / name).write_bytes(data)
+        lk["files"].append(whole)
+        entry["files"].append({"file": name, "path": rel})
+    lic = f"LICENCE-{mid}.txt"
+    (mdir / lic).write_bytes(b"Apache")
+    lk["files"].append({"name": lic, "kind": "licence", "url": base + lic, "size": 6,
+                        "sha256": hashlib.sha256(b"Apache").hexdigest(), "platforms": [], "modules": [],
+                        "package": mid, "version": "test"})
+    entry["licences"].append(lic)
+    lk.setdefault("data", {})[mid] = entry
+    assert not lock.validate(lk), lock.validate(lk)
+    (root / "lock.json").write_text(json.dumps(lk), encoding="utf-8")
+
+
 def make(root: Path, modules=("recon.cadfit",), plat: str | None = None, wheels: int = 2) -> dict:
     """Write <root>/mirror/* and <root>/lock.json; returns {"lock": path, "mirror": url, "lk": dict, "dir": path}."""
     plat = plat or lock.platform_key()

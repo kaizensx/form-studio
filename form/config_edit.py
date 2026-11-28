@@ -48,6 +48,14 @@ SCHEMA: dict[str, dict] = {
                     ("openscad", "OpenSCAD"), ("kicad", "KiCad"), ("freerouting", "Freerouting"), ("bambu", "Bambu Studio"), ("orca", "OrcaSlicer"), ("prusa", "PrusaSlicer"),
                     ("superslicer", "SuperSlicer"), ("qidi", "QIDISlicer"), ("elegoo", "ElegooSlicer"),
                     ("snapmaker", "Snapmaker Orca"))},
+    # "Use my own copy" (form/modules/apps.py): the second switch on a program's row in Settings › Modules
+    **{"own." + k: {"type": "bool", "tab": "software", "hidden": True, "label": "Use my own copy of " + n,
+                    "help": "true: Form Studio runs your own installation of " + n + " instead of the tested copy it "
+                            "installed (yours may be another version)."}
+       for k, n in (("blender", "Blender"), ("freecad", "FreeCAD"), ("openscad", "OpenSCAD"), ("kicad", "KiCad"),
+                    ("freerouting", "Freerouting"), ("bambu", "Bambu Studio"), ("orca", "OrcaSlicer"),
+                    ("prusa", "PrusaSlicer"), ("superslicer", "SuperSlicer"), ("qidi", "QIDISlicer"),
+                    ("elegoo", "ElegooSlicer"), ("snapmaker", "Snapmaker Orca"))},
     "refine.enabled": {"type": "bool", "tab": "general", "label": "Refine every design after it builds",
                        "help": "Adds named, reversible refinements (fillet tiers, parting lines, grip zones, materials) "
                                "as one more revision, kept only when the design's checks still pass. Each one can be "

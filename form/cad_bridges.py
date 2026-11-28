@@ -74,11 +74,19 @@ def freecad(cfg: dict | None = None) -> str | None:
 
 
 def find_openscad(cfg: dict | None = None) -> str | None:
+    from .modules import apps
+    pinned = apps.pinned("openscad", cfg)              # the tested copy in Form Studio's folder comes first
+    if pinned:
+        return pinned
     conf = ((cfg or {}).get("cad") or {}).get("openscad", "") or os.environ.get("FORM_OPENSCAD", "")
     return _find(conf, ("openscad",), _candidates_openscad())
 
 
 def find_freecad(cfg: dict | None = None) -> str | None:
+    from .modules import apps
+    pinned = apps.pinned("freecad", cfg)
+    if pinned:
+        return pinned
     conf = ((cfg or {}).get("cad") or {}).get("freecad", "") or os.environ.get("FORM_FREECADCMD", "")
     return _find(conf, ("freecadcmd", "FreeCADCmd"), _candidates_freecad())
 

@@ -59,8 +59,9 @@ def _learned_engine(cfg: dict):
         def fetch(py) -> Callable[[], None] | None:
             if not need_weights:
                 return None
-            io.run([str(py), "-m", "form.recon.learned", "download", "--accept-licence", learned.LICENCE_ID,
-                    "--dir", str(part)], env=engines.child_env())
+            from . import data
+            io.say(f"The model's weights ({learned.LICENCE}), from Form Studio's module mirror")
+            data.install(learned.ENGINE_ID, part, io)
 
             def commit():
                 if weights.exists():                    # an incomplete earlier download (no marker): replaced
@@ -81,21 +82,35 @@ def _learned_engine(cfg: dict):
     return run
 
 
+def _weights_line() -> str:
+    """The weights step as it is shown: what, how big, from where, and that the licence is accepted."""
+    from ..recon import learned
+    from . import data, lock, mirror
+    d = data.describe(learned.ENGINE_ID)
+    try:
+        base = mirror.base_url(lock.load().get("tag", ""))
+    except lock.LockError:
+        base = "Form Studio's module mirror"
+    if not d:
+        return "the weights: not in this version's module lock"
+    return (f"accept {learned.LICENCE_ID} (--accept-licence {learned.LICENCE_ID}), then fetch the weights and tokenizer "
+            f"({d['files']} files, {d['bytes'] / 1e9:.2f} GB) from {base}, each checked against its SHA-256 in the lock")
+
+
 def _m_learned(platform, ctx) -> list[Method]:
     from ..recon import learned
     note = (f"Downloads {learned.SIZE}. Non-commercial use only: by installing you accept its licence (Settings › "
-            "About › Licences). The weights come from the model's own host; runs offline once downloaded.")
+            "About › Licences). The weights come from Form Studio's module mirror, pinned by hash; runs offline once "
+            "downloaded.")
     if _i().frozen():
         from .. import engines
         cfg = ctx.get("cfg") or _cfg_default()
-        fetch = (f"python -m form.recon.learned download --accept-licence {learned.LICENCE_ID}   "
-                 f"({learned.WEIGHTS_BYTES / 1e9:.2f} GB from huggingface.co/{learned.REPO})")
         return [Method("engine", "Its own Python, set up by Form Studio", kind="action", streams=True,
-                       commands=engines.commands(learned.ENGINE_ID, cfg, [fetch]), action=_learned_engine(cfg),
+                       commands=engines.commands(learned.ENGINE_ID, cfg, [_weights_line()]), action=_learned_engine(cfg),
                        note=note + " The model runs in that environment, never inside the app.")]
     py = _i()._q(sys.executable, platform)
     pins = " ".join(_i()._q(x, platform) for x in learned.PIP)
-    fetch = f"{py} -m form.recon.learned download --accept-licence {learned.LICENCE_ID}"
+    fetch = f"{py} -m form.recon.learned download --accept-licence {learned.LICENCE_ID}   (from the module mirror)"
     return [Method("uv", "uv", commands=[f"uv pip install --python {py} {pins}", fetch], needs=("uv",), note=note),
             Method("pip", "pip", commands=[f"{py} -m pip install {pins}", fetch], needs=("#pip",), note=note)]
 
@@ -140,11 +155,14 @@ def _corpus_action(cfg: dict):
         part = dest.with_name(dest.name + f".partial-{os.getpid()}")
         shutil.rmtree(part, ignore_errors=True)
         mock = bool(os.environ.get("FORM_INSTALL_MOCK_DOWNLOADS"))
-        opener, sha = _mock_corpus() if mock else (None, corpus.TAR_SHA256)
-        if mock:
-            io.say("FORM_INSTALL_MOCK_DOWNLOADS is set: a small local stand-in is used, nothing is downloaded.")
-        else:
-            io.say(f"Downloading {corpus.URL}")
+        home = str(Path.home())
+        where = str(dest).replace(home, "~") if len(home) > 1 else str(dest)
+        if not mock:                                     # the pinned file from Form Studio's module mirror
+            from . import data
+            data.install("exemplars.cadevolve", dest, io)
+            return f"Kept {corpus.KEEP_FOLDER}/{corpus.KEEP} in {where} (from the module mirror, SHA-256 checked)"
+        opener, sha = _mock_corpus()
+        io.say("FORM_INSTALL_MOCK_DOWNLOADS is set: a small local stand-in is used, nothing is downloaded.")
         try:
             got = corpus.download(part, echo=io.say, opener=opener, sha256=sha, cancelled=io.cancelled)
             if dest.exists():
@@ -154,20 +172,26 @@ def _corpus_action(cfg: dict):
         except BaseException:
             shutil.rmtree(part, ignore_errors=True)
             raise
-        home = str(Path.home())
-        where = str(dest).replace(home, "~") if len(home) > 1 else str(dest)
-        return f"Kept {', '.join(got['kept'])} in {where}" + (" (stand-in download)" if mock else "")
+        return f"Kept {', '.join(got['kept'])} in {where} (stand-in download)"
     return run
 
 
 def _m_corpus(platform, ctx) -> list[Method]:
     from ..exemplars import corpus
+    from . import data, lock, mirror
     cfg = ctx.get("cfg") or _cfg_default()
-    note = (f"Downloads {corpus.TAR_BYTES / 1e9:.2f} GB from the library's own host and keeps one file of it. By "
-            "installing you accept its licence (Settings › About › Licences). Read as reference text, never run.")
+    d = data.describe("exemplars.cadevolve")
+    try:
+        base = mirror.base_url(lock.load().get("tag", ""))
+    except lock.LockError:
+        base = "Form Studio's module mirror"
+    mb = f"{d['bytes'] / 1e6:.0f} MB" if d else "the pinned file"
+    note = (f"Downloads {mb} from Form Studio's module mirror: the library's generator file only, pinned by hash, "
+            f"nothing from its ABC-* or ShapeNet-* folders. By installing you accept its licence ({corpus.LICENCE}, "
+            "Settings › About › Licences). Read as reference text, never run.")
     return [Method("download", "Download in the app", kind="action", streams=True, action=_corpus_action(cfg), note=note,
-                   commands=[f"download {corpus.URL}", f"check SHA-256 {corpus.TAR_SHA256[:16]}…, keep only "
-                             f"{corpus.KEEP_FOLDER}/{corpus.KEEP}"])]
+                   commands=[f"fetch {corpus.KEEP_FOLDER}/{corpus.KEEP} ({mb}) from {base}",
+                             "check its size and SHA-256 against the lock, then keep it with its licence"])]
 
 
 # ---- CADFit (form/recon/cadfit): on in Settings, its libraries in its own environment in the packaged app -----------
@@ -348,8 +372,13 @@ REMOVABLE = ("recon.learned", "recon.cadfit", "game.coacd", "fea", "robot.mujoco
 
 
 def removable_paths(sid: str, cfg: dict) -> list[Path]:
+    from . import apps
     if sid not in REMOVABLE:
-        return []
+        # a program: only Form Studio's own copy of it (<data>/.modules/apps/<id>), never the person's installation
+        try:
+            return [p.resolve() for p in apps.removable(sid, cfg)] if apps._lock_app(sid) else []
+        except OSError:
+            return []
     from .. import engines
     out: list[Path] = []
     if sid in ("recon.learned", "recon.cadfit", "game.coacd", "fea", "robot.mujoco"):
@@ -392,10 +421,15 @@ def remove(sid: str, cfg: dict) -> dict:
         raise _i().InstallError(f"Form Studio has nothing of {sw.label} to remove here.",
                            hint="Only what Form Studio downloaded itself can be removed from Settings › Modules.")
     from .. import fsutil
+    from . import apps
     freed = 0
+    if sid not in REMOVABLE:                             # a program: its folder, and a runtime nothing needs any more
+        freed = sum(_folder_bytes(p) for p in paths)
+        paths = apps.remove(sid, cfg)
     for p in paths:
-        freed += _folder_bytes(p)
-        fsutil.rmtree(p)
+        if p.exists():
+            freed += _folder_bytes(p)
+            fsutil.rmtree(p)
     if sid == "recon.cadfit" and _cadfit_on(cfg):
         from .. import config_edit
         config_edit.set_values(cfg, {"recon.cadfit": False})

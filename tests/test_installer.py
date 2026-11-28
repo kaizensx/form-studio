@@ -97,26 +97,29 @@ class Registry(unittest.TestCase):
 
 
 class MethodSelection(unittest.TestCase):
-    def test_slicer_per_os(self):
-        o = installer.get("slicer.orca")
+    def test_programs_install_from_the_mirror_where_the_lock_has_them(self):
+        """A program the lock carries for a platform installs its tested version from the mirror, whatever package
+        managers are there; where the lock has no build (it says why), the earlier route stays."""
+        from form.modules import lock
         has = lambda *names: (lambda n: "/x/" + n if n in names else None)
-        self.assertEqual(installer.plan(o, "darwin", has("brew")).commands, ["brew install --cask orcaslicer"])
-        self.assertIsNone(installer.plan(o, "darwin", has()))                         # no brew: download page
-        self.assertEqual(installer.manual(o, "darwin"), "https://github.com/SoftFever/OrcaSlicer/releases")
-        self.assertIn("winget install --id SoftFever.OrcaSlicer", installer.plan(o, "win32", has("winget")).commands[0])
-        self.assertIsNone(installer.plan(o, "win32", has("brew")))
-        self.assertEqual(installer.plan(o, "linux", has("flatpak")).commands, ["flatpak install -y flathub com.orcaslicer.OrcaSlicer"])
-        self.assertIsNone(installer.plan(o, "linux", has("brew", "winget")))
-        ids = {"slicer.bambu": ("bambu-studio", "Bambulab.Bambustudio", "com.bambulab.BambuStudio"),
-               "slicer.prusa": ("prusaslicer", "Prusa3D.PrusaSlicer", "com.prusa3d.PrusaSlicer"),
-               "openscad": ("openscad", "OpenSCAD.OpenSCAD", "org.openscad.OpenSCAD"),
-               "blender": ("blender", "BlenderFoundation.Blender", "org.blender.Blender"),
-               "freecad": ("freecad", "FreeCAD.FreeCAD", "org.freecad.FreeCAD")}
-        for sid, (brew, winget, flat) in ids.items():
-            s = installer.get(sid)
-            self.assertIn(brew, installer.plan(s, "darwin", has("brew")).commands[0])
-            self.assertIn(winget, installer.plan(s, "win32", has("winget")).commands[0])
-            self.assertIn(flat, installer.plan(s, "linux", has("flatpak")).commands[0])
+        os_of = {"darwin": "darwin", "win32": "windows", "linux": "linux"}
+        for s in installer.REGISTRY:
+            if s.group not in ("slicer", "cad"):
+                continue
+            for plat in ("darwin", "win32", "linux"):
+                p = installer.plan(s, plat, has("brew", "winget", "flatpak"))
+                if lock.app_available(s.id, lock.platform_key(os_of[plat])):
+                    self.assertEqual(p.id, "mirror", (s.id, plat))
+                    self.assertTrue(any("SHA-256" in c for c in p.commands), (s.id, plat))
+                else:
+                    self.assertNotEqual(getattr(p, "id", ""), "mirror", (s.id, plat))
+        has_flat = has("flatpak")
+        self.assertEqual(installer.plan(installer.get("slicer.prusa"), "linux", has_flat).commands,
+                         ["flatpak install -y flathub com.prusa3d.PrusaSlicer"])
+        self.assertEqual(installer.plan(installer.get("kicad"), "linux", has_flat).commands,
+                         ["flatpak install -y flathub org.kicad.KiCad"])
+        self.assertIsNone(installer.plan(installer.get("kicad"), "linux", has()))      # no flatpak: the page
+        self.assertEqual(installer.manual(installer.get("kicad"), "linux"), "https://www.kicad.org/download/")
 
     def test_elevation_is_skipped_and_explained(self):
         s = installer.get("openscad")

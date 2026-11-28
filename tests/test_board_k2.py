@@ -609,7 +609,9 @@ class Specctra(unittest.TestCase):
         self.assertFalse(use.SWITCHES["freerouting"]["default"])
         s = installer.get("freerouting")
         self.assertEqual((s.level, s.licence), ("optional", "GPL-3.0"))
-        self.assertFalse(any(m.commands for m in installer.methods_for(s, "darwin", which=lambda n: "/x/" + n)))
+        ms = installer.methods_for(s, "darwin", which=lambda n: "/x/" + n)       # the tested copy from the mirror
+        self.assertEqual([m.id for m in ms], ["mirror"])
+        self.assertTrue(any("Java runtime" in c for c in ms[0].commands), ms[0].commands)
         old = {k: os.environ.get(k) for k in ("FORM_FREEROUTING", "FORM_USE_FREEROUTING")}
         try:
             os.environ["FORM_FREEROUTING"] = str(tmp("no-such-freerouting"))

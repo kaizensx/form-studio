@@ -47,13 +47,76 @@ def module(row: dict, cfg: dict) -> dict | None:
         if st == "missing" and not lock.available(m.id):
             st = "unavailable"
         out["state"] = st
+    elif m.kind == "app":
+        out.update(_app(m, row, cfg))
     else:
         # a short number for the row ("200 MB"); a module in the app has none, its state says so
         hit = re.search(r"(\d[\d.,]*)\s*(MB|GB)", m.size or "")
         out["size"] = "" if m.kind == "builtin" or not hit else f"{float(hit.group(1)):g} {hit.group(2)}"
-        if m.kind == "download" and hit:
-            out["size"] = f"{float(hit.group(1)):.1f} {hit.group(2)}"
+        if m.kind == "download":
+            n = lock.data_size(m.id)
+            out["size"] = size_text(n) if n else (f"{float(hit.group(1)):.1f} {hit.group(2)}" if hit else "")
+            out["size_bytes"] = n
         out["state"] = "ready" if row.get("status") == "ok" else "missing"
+    return out
+
+
+def _tilde(p: str) -> str:
+    home = str(Path.home())
+    return "~" + p[len(home):] if p and len(home) > 1 and p.startswith(home) else p
+
+
+def _folder_of(p: str) -> str:
+    """The folder a program sits in, outside its app bundle (/Applications for /Applications/X.app/Contents/MacOS/x)."""
+    parts = Path(p).parts
+    for i, s in enumerate(parts):
+        if s.endswith(".app"):
+            return str(Path(*parts[:i])) if i else str(Path(p).parent)
+    return str(Path(p).parent)
+
+
+def _app(m, row: dict, cfg: dict) -> dict:
+    return program(m.id, row, cfg, m.size)
+
+
+def program(aid: str, row: dict, cfg: dict, size_hint: str = "") -> dict:
+    """A program's row: the tested version the lock pins here, whether that copy is installed in Form Studio's folder,
+    and the person's own copy (with its version) when there is one, for "use my own copy instead"."""
+    from types import SimpleNamespace
+
+    from . import apps
+    m = SimpleNamespace(id=aid, size=size_hint)
+    pv = lock.app_version(m.id)
+    out: dict = {}
+    n = lock.app_size(m.id)
+    hit = re.search(r"(\d[\d.,]*)\s*(MB|GB)", m.size or "")
+    out["size"] = size_text(n) if n else (f"{float(hit.group(1)):g} {hit.group(2)}" if hit else "")
+    out["size_bytes"] = n
+    inst = apps.installed(m.id, cfg) if pv else None
+    why = ""
+    if not pv:
+        try:
+            lock.app_platform(m.id)
+        except lock.LockError as e:
+            why = str(e)
+    out["pinned"] = {"version": pv, "available": bool(pv), "installed": bool(inst), "why": why}
+    own_path, own_version = "", ""
+    if pv and (inst or row.get("status") == "ok"):      # the person's own installation, never the tested copy
+        own_path = apps.own_copy(m.id, cfg, apps.finder(m.id)) or ""
+        if own_path:                                     # the row's version is theirs unless the tested copy runs
+            own_version = (row.get("version", "") if not inst or apps.own_on(m.id, cfg) else "") or \
+                apps.own_version(m.id, own_path)
+    on = apps.own_on(m.id, cfg)
+    out["own"] = ({"path": _tilde(own_path), "where": _tilde(_folder_of(own_path)), "version": own_version, "on": on,
+                   "key": "own." + apps.short(m.id), "tested": pv} if own_path and pv else None)
+    if inst and not on:
+        out["state"] = "ready"
+    elif pv and apps.state(m.id, cfg) == "update" and not on:
+        out["state"] = "update"
+    elif row.get("status") == "ok":
+        out["state"] = "own" if pv else "ready"         # no tested copy for this platform: theirs is the one
+    else:
+        out["state"] = "missing"
     return out
 
 

@@ -5,6 +5,9 @@
     mirror.py     the mirror client: fetch a pinned file from Form Studio's own mirror and check it
     envs.py       module environments: uv, Python and the wheels from the lock, installed offline and moved into
                   place only when everything worked (form/engines.py is this module under its old name)
+    apps.py       programs (slicers, Blender, FreeCAD, OpenSCAD, KiCad, Freerouting) at their tested version from the
+                  mirror, into Form Studio's own folder; "use my own copy"
+    data.py       data modules from the mirror (the example library, the learned-reconstruction weights)
     items.py      the installer registry rows of the modules: detect, install methods, remove
     status.py     the Modules page and the Licences view: each module's label, purpose, size and state
 

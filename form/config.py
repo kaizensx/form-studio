@@ -81,6 +81,10 @@ DEFAULTS = {
     "use": {"coacd": True, "mujoco": True, "corpus": True, "blender": True, "freecad": True, "openscad": True, "kicad": True,
             "freerouting": False, "bambu": True, "orca": True, "prusa": True, "superslicer": True, "qidi": True, "elegoo": True,
             "snapmaker": True},
+    # "Use my own copy" (form/modules/apps.py, Settings › Modules): true runs the person's own installation of that
+    # program instead of the tested copy Form Studio installed in its folder. Off: the tested copy, when installed.
+    "own": {"blender": False, "freecad": False, "openscad": False, "kicad": False, "freerouting": False, "bambu": False,
+            "orca": False, "prusa": False, "superslicer": False, "qidi": False, "elegoo": False, "snapmaker": False},
     # Design refinement (form/refine): after every build, named and reversible refine features (fillet tiers, parting
     # lines, grip zones, materials; cage ops for game assets) kept only when the function checks hold, as one more
     # revision. Off here, per design (refine_design action="off"), per call (create_design refine="off") or with

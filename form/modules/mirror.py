@@ -78,15 +78,48 @@ def _open(url: str):
     return r, int(r.headers.get("Content-Length") or 0)
 
 
-def fetch(entry: dict, folder: Path, tag: str, io=None) -> Path:
+def join(entry: dict, parts: list[Path], dest: Path) -> Path:
+    """Put a split file back together from its checked parts, and keep it only when the whole file's size and SHA-256
+    are the pinned ones too."""
+    part = dest.with_name(dest.name + ".part")
+    h = hashlib.sha256()
+    got = 0
+    try:
+        with open(part, "wb") as out:
+            for p in parts:
+                with open(p, "rb") as f:
+                    for b in iter(lambda: f.read(CHUNK), b""):
+                        out.write(b)
+                        h.update(b)
+                        got += len(b)
+        if got != entry["size"] or h.hexdigest() != entry["sha256"]:
+            raise MirrorError(f"{entry['name']} put together from its {len(parts)} parts is not the pinned file "
+                              f"({got} bytes, SHA-256 {h.hexdigest()}); it was deleted and not used.")
+        part.replace(dest)
+    finally:
+        part.unlink(missing_ok=True)
+    return dest
+
+
+def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None) -> Path:
     """The pinned file in `folder`, downloaded when it is not there yet and checked either way. A file that is not
-    the pinned one is deleted and never used."""
+    the pinned one is deleted and never used. A split file (entry["parts"]) is fetched part by part, each part
+    checked, then joined and checked as a whole; the parts are deleted afterwards."""
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / entry.get("file", entry["name"])      # a wheel keeps its own name (a "+" in a local version)
     if dest.exists():
         if verified(dest, entry):
             return dest
         dest.unlink()
+    if entry.get("parts"):
+        from . import lock as _lock
+        pes = _lock.parts_of(entry, lk)
+        got = [fetch(pe, folder, tag, io) for pe in pes]
+        try:
+            return join(entry, got, dest)
+        finally:
+            for p in got:
+                p.unlink(missing_ok=True)
     part = dest.with_name(dest.name + ".part")
     url = url_of(entry, tag)
     h = hashlib.sha256()
@@ -125,7 +158,7 @@ def fetch(entry: dict, folder: Path, tag: str, io=None) -> Path:
     return dest
 
 
-def fetch_all(entries: list[dict], folder: Path, tag: str, io=None) -> list[Path]:
+def fetch_all(entries: list[dict], folder: Path, tag: str, io=None, lk: dict | None = None) -> list[Path]:
     """Every file, each checked; the total is reported as one progress across them."""
     total = sum(e["size"] for e in entries) or 1
     done = 0
@@ -147,7 +180,7 @@ def fetch_all(entries: list[dict], folder: Path, tag: str, io=None) -> list[Path
                 io.progress(self.base + got, total)
 
     for e in entries:
-        out.append(fetch(e, folder, tag, _Sub(done)))
+        out.append(fetch(e, folder, tag, _Sub(done), lk))
         done += e["size"]
         if io is not None and hasattr(io, "progress"):
             io.progress(done, total)

@@ -256,9 +256,11 @@ pads of one footprint against each other; a custom-shaped pad is its bounding re
 
 ### The Routing module (`form/board/specctra.py`)
 
-The Routing module is a separate program; Form Studio does not contain it and does not download it. It is an opt-in module: Settings ›
-Modules › Routing module opens its download page, `[cad] freerouting` gives the path of the `.jar` or launcher, and
-`[use] freerouting` is off until the person turns it on. `board_route
+The Routing module is a separate program; Form Studio does not contain it. It is an opt-in module: Settings ›
+Modules › Routing module installs the tested version (its `.jar`) and the Java runtime it was tested with into Form
+Studio's own folder from the module mirror; to run your own copy instead, `[cad] freerouting` gives the path of the
+`.jar` or launcher and "Use my own copy" is turned on. `[use] freerouting` is off until the person turns it on.
+`board_route
 engine="freerouting"` then writes a Specctra `.dsn` (outline, keep-outs, every pad's shape where it is on the board,
 nets, classes, kept wiring as protected), runs the Routing module on it as its own
 process, reads the `.ses` and writes its wires and vias into the `.kicad_pcb`, checked like any other copper. When

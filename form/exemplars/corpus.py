@@ -8,10 +8,12 @@ hand-ported to Form designs (form/exemplars/*.py, META "origin"). The rest is av
     python -m form.exemplars.corpus download --accept-licence apache-2.0 [--dir FOLDER]
     form install exemplars.cadevolve            (the installer shows the size and the licence first)
 
-The dataset is one 4.73 GB tar. The download streams it from huggingface.co over HTTPS at a fixed revision, checks
-its SHA-256, and writes only CADEvolve-G/parametric_generators.json: nothing from the ABC-* or ShapeNet-* folders (or
-any other folder) is ever written to disk, because those programs derive from third-party datasets whose licences
-Form Studio has not checked. The tar itself is not kept.
+The dataset is one 4.73 GB tar on huggingface.co. Form Studio's module mirror carries only its
+CADEvolve-G/parametric_generators.json, unmodified, with the licence and the attribution: scripts/modules/build_mirror.py
+streams the tar at the fixed revision, checks its SHA-256 and keeps that one member (extract() below), and the install
+fetches that file from the mirror, pinned in the lock by size and SHA-256 (form/modules/data.py). Nothing from the
+ABC-* or ShapeNet-* folders (or any other folder) is ever mirrored or written to disk, because those programs derive
+from third-party datasets whose licences Form Studio has not checked.
 
 What it is for: exemplars.search() adds up to a few hits from this corpus after every Form exemplar hit, each marked
 {"tier": "reference", "label": "reference CadQuery, not the Form API"}. They are other people's CadQuery programs, read
@@ -38,7 +40,7 @@ REVISION = "7543a3c1103b72c71f40ec71d6cacd1a50a77a16"
 TAR = "cadevolve.tar"
 TAR_SHA256 = "1bd4c987ff538ebdd8e85da81ab41d7a276f90b3015cddd371ac4c4e51ad07e8"
 TAR_BYTES = 4_732_815_360
-SIZE = "4.73 GB download; only CADEvolve-G/parametric_generators.json is kept"
+SIZE = "about 56 MB from Form Studio's module mirror (CADEvolve-G/parametric_generators.json only)"
 LICENCE = "Apache-2.0"
 LICENCE_ID = "apache-2.0"
 LICENCE_URL = "https://www.apache.org/licenses/LICENSE-2.0"
@@ -218,7 +220,8 @@ def extract(stream, folder: Path) -> list[str]:
 
 def download(folder: Path, echo=print, opener=None, sha256: str | None = None, cancelled=None) -> dict:
     """Stream the dataset tar, keep only CADEvolve-G's generators, check the tar's SHA-256 (`sha256`: the pinned one,
-    unless a test serves its own tar). Nothing else is written. `cancelled()` true stops it."""
+    unless a test serves its own tar). Nothing else is written. `cancelled()` true stops it. build_mirror.py uses this
+    to take the one file the mirror carries; an install fetches that file from the mirror instead."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / MARKER).unlink(missing_ok=True)
     opener = opener or (lambda: urllib.request.urlopen(            # noqa: S310 (https only, fixed host and revision)
@@ -258,8 +261,17 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 2
     folder = Path(a.dir).expanduser() if a.dir else corpus_dir()
-    print(f"Downloading {REPO}@{REVISION[:7]} ({SIZE}; licence {LICENCE}) to {folder}", file=sys.stderr)
-    info = download(folder, echo=lambda s: print(s, file=sys.stderr, flush=True))
+    print(f"Fetching {REPO}@{REVISION[:7]}'s {KEEP_FOLDER}/{KEEP} (licence {LICENCE}) from Form Studio's module mirror "
+          f"to {folder}", file=sys.stderr)
+    from ..modules import data
+
+    class _Echo:
+        def say(self, s):
+            print(s, file=sys.stderr, flush=True)
+
+        def cancelled(self):
+            return False
+    info = data.install("exemplars.cadevolve", folder, _Echo())
     print(json.dumps({"downloaded": str(folder), **info}, indent=1))
     return 0
 

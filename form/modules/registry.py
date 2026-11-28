@@ -7,7 +7,9 @@ arrives:
     env       a Python environment of its own, installed only from the pinned lock (form/modules/lock.json)
     download  data Form Studio downloads itself (model weights, an example corpus)
     builtin   ships inside the app
-    app       a program the person installs; Form Studio drives it
+    app       a program Form Studio drives: installed from the mirror at its tested version into Form Studio's own
+              folder (form/modules/apps.py), or the person's own copy when they choose it or the platform has no
+              pinned build
 
 Every user-facing string about a module comes from here (the app's Modules page, the installer registry's labels, the
 CLI). The projects a module is built on are named only in THIRD_PARTY_NOTICES.md and Settings › About › Licences.
@@ -56,13 +58,13 @@ MODULES: tuple[Module, ...] = (
            about="Opens the robot files Form Studio writes from an assembly in a URDF reader and a physics engine, so they are proved to load, not only written. Worth it when the robot files go to ROS, MoveIt or a simulator."),
     Module("exemplars.cadevolve", "Example library module",
            "About 8,000 parametric example programs the agent can read for construction ideas.",
-           "download", "4.73 GB download, one file kept",
+           "download", "about 56 MB, one file",
            about="A library of about 8,000 parametric example programs the agent can look at for construction ideas, after Form Studio's own examples. Reference text only: never run."),
     Module("kicad", "Board module",
            "Design-rule and electrical-rule checks and fab files for designs made around a circuit board.", "app",
            about="Board checks run the Board module's design-rule and electrical-rule checks and report its findings as its own; Board fab files makes Gerbers, drill files, pick-and-place, the BOM and the board STEP. Boards are read and enclosures checked without it."),
     Module("freerouting", "Routing module", "A second autorouter for circuit boards, run when you ask for it.", "app",
-           about="A second autorouter. Form Studio routes boards with its own router; with this installed, its path set and its switch on, board routing can hand it the board and read its result back. It runs as a separate program; Form Studio does not download it."),
+           about="A second autorouter. Form Studio routes boards with its own router; with this installed and its switch on, board routing can hand it the board and read its result back. It runs as a separate program, with the Java runtime it was tested with, both installed into Form Studio's own folder."),
     Module("slicer.bambu", "Slicing module for Bambu printers", "Slices designs made for printing on Bambu printers.",
            "app", "about 200 MB", group="slicing"),
     Module("slicer.orca", "Slicing module for most printers",

@@ -183,35 +183,37 @@ class BuildAnEnvironment(Base):
         self.assertFalse(self.cfg["recon"]["cadfit"])
         self.assertFalse((self.tmp / "studio.toml").exists())
 
-    def test_learned_downloads_its_weights_with_the_environments_python(self):
+    def test_learned_takes_its_weights_from_the_mirror(self):
+        """The weights and tokenizer are data files of the lock (the weights in parts), fetched from the module mirror
+        and checked, put in place only with the environment; nothing is fetched from the model's own host."""
+        weights = {"model.safetensors": b"w" * 400, "config.json": b"{}", "tokenizer/tokenizer.json": b"{}",
+                   "tokenizer/tokenizer_config.json": b"{}", "tokenizer/vocab.json": b"{}", "tokenizer/merges.txt": b"m"}
+        root = self.tmp / "modules"
+        lk = json.loads((root / "lock.json").read_text())
+        modules_fixture.add_data(root, lk, "recon.learned", weights, part_size=150)
         seen = []
 
         def fake_run(self_, argv, env=None, timeout=None):
             seen.append([str(a) for a in argv])
-            if "download" in argv:                          # the weights: written where the command says
-                d = Path(argv[argv.index("--dir") + 1])
-                (d / "tokenizer").mkdir(parents=True)
-                for f in ("config.json", "model.safetensors", "form-download.json"):
-                    (d / f).write_text("{}")
-                for f in ("tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt"):
-                    (d / "tokenizer" / f).write_text("{}")
-            elif argv[1] == "venv":
+            if argv[1] == "venv":
                 (Path(argv[-1]) / "bin").mkdir(parents=True)
                 (Path(argv[-1]) / "bin" / "python").symlink_to(sys.executable)
         with mock.patch.object(installer._Runner, "run", fake_run), \
              mock.patch.object(installer, "frozen", lambda: True), \
              mock.patch.object(engines, "ensure_uv", lambda r, io: Path("/x/uv")):
+            rows = {r["id"]: r for r in installer.survey(self.cfg, only=["recon.learned"])}
+            self.assertIn("--accept-licence cc-by-nc-4.0", rows["recon.learned"]["plan"]["commands"][-1])
             job = installer.Installer(self.cfg).install(["recon.learned"], start=False)
             job.run()
         self.assertEqual(job.steps[0]["state"], "done", job.public()["log"])
-        dl = next(a for a in seen if "download" in a)
-        self.assertEqual(dl[1:4], ["-m", "form.recon.learned", "download"])
-        self.assertIn("cc-by-nc-4.0", dl)
-        self.assertTrue(dl[0].endswith("bin/python") and ".partial" in dl[0], dl[0])   # the new environment's python
+        self.assertFalse(any("download" in a for a in seen))              # no child process downloads anything
         from form.recon import learned
-        st = learned.status(Path(self.cfg["data"]["dir"]) / "models" / "cad-recode")
+        folder = Path(self.cfg["data"]["dir"]) / "models" / "cad-recode"
+        st = learned.status(folder)
         self.assertTrue(st["installed"], st)
         self.assertIn("recon.learned", st["runs_in"])
+        self.assertEqual((folder / "model.safetensors").read_bytes(), weights["model.safetensors"])
+        self.assertEqual(json.loads((folder / "form-download.json").read_text())["lock"], "modules-test")
 
 
 class Uv(Base):
@@ -333,10 +335,25 @@ class Corpus(Base):
         folder = Path(self.cfg["data"]["dir"]) / "corpus"
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["cadevolve"])
 
+    def test_one_click_from_the_mirror(self):
+        """The real route: the generator file is a data file of the lock, fetched from the module mirror and checked."""
+        m = modules_fixture.make(self.tmp / "modules", modules=())
+        body = json.dumps([{"name": "box", "code": "result = 1"}]).encode()
+        modules_fixture.add_data(self.tmp / "modules", m["lk"], "exemplars.cadevolve", {"parametric_generators.json": body})
+        with mock.patch.dict(os.environ, {"FORM_MODULES_LOCK": m["lock"], "FORM_MODULES_MIRROR": m["mirror"]}):
+            job = installer.Installer(self.cfg).install(["exemplars.cadevolve"], start=False)
+            job.run()
+        self.assertEqual(job.state, "done", job.public()["log"])
+        folder = Path(self.cfg["data"]["dir"]) / "corpus" / "cadevolve"
+        self.assertEqual((folder / "parametric_generators.json").read_bytes(), body)
+        from form.exemplars import corpus
+        self.assertEqual(len(corpus.entries(folder)), 1)
+        self.assertIn("module mirror", " ".join(l["text"] for l in job.public()["log"]))
+
     def test_a_failed_download_leaves_nothing(self):
         def broken(*a, **k):
             raise OSError("connection reset")
-        with mock.patch("form.exemplars.corpus.download", broken):
+        with mock.patch("form.modules.mirror.fetch", broken):
             job = installer.Installer(self.cfg).install(["exemplars.cadevolve"], start=False)
             job.run()
         self.assertEqual(job.state, "failed")

@@ -3,59 +3,34 @@
     python -m form.recon.learned status
     python -m form.recon.learned download --accept-licence cc-by-nc-4.0 [--dir FOLDER]
 
-The download is what the installer runs (`form install recon.learned`) after showing the size and the licence. It
-refuses to start unless `--accept-licence` names the model's licence. Files come only from huggingface.co over
-HTTPS, are written to a temporary name and moved into place when complete, and their SHA-256 is recorded.
+The download is what a source checkout's install runs (`form install recon.learned`) after showing the size and the
+licence. It refuses to start unless `--accept-licence` names the model's licence. Files come only from Form Studio's
+module mirror, pinned in the lock by size and SHA-256 (the weights in two parts, joined and checked as a whole), and
+are moved into place only when all of them are there.
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
-import urllib.request
 from pathlib import Path
 
-from . import (LICENCE, LICENCE_ID, LICENCE_URL, MARKER, REPO, REVISION, SIZE, TOKENIZER_FILES, TOKENIZER_REPO,
-               WEIGHT_FILES, model_dir, status)
-
-BASE = "https://huggingface.co"
+from . import ENGINE_ID, LICENCE, LICENCE_ID, LICENCE_URL, REPO, REVISION, SIZE, TOKENIZER_REPO, model_dir, status
 
 
-def _fetch(url: str, dest: Path, echo) -> str:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    part = dest.with_name(dest.name + ".part")
-    h = hashlib.sha256()
-    req = urllib.request.Request(url, headers={"User-Agent": "form-studio"})
-    with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:   # noqa: S310 (https only, fixed host)
-        total = int(r.headers.get("Content-Length") or 0)
-        got, shown = 0, -1
-        while True:
-            b = r.read(1 << 20)
-            if not b:
-                break
-            f.write(b)
-            h.update(b)
-            got += len(b)
-            pct = int(100 * got / total) if total else -1
-            if pct != shown and (pct % 5 == 0):
-                echo(f"{dest.name}: {got / 1e9:.2f} GB" + (f" ({pct}%)" if total else ""))
-                shown = pct
-    part.replace(dest)
-    return h.hexdigest()
+class _Echo:
+    def __init__(self, echo):
+        self.say = echo
+
+    def cancelled(self) -> bool:
+        return False
 
 
 def download(folder: Path, echo=print) -> dict:
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / MARKER).unlink(missing_ok=True)
-    sums = {}
-    for f in WEIGHT_FILES:
-        sums[f] = _fetch(f"{BASE}/{REPO}/resolve/{REVISION}/{f}", folder / f, echo)
-    for f in TOKENIZER_FILES:
-        sums[f"tokenizer/{f}"] = _fetch(f"{BASE}/{TOKENIZER_REPO}/resolve/main/{f}", folder / "tokenizer" / f, echo)
-    info = {"model": REPO, "revision": REVISION, "tokenizer": TOKENIZER_REPO, "licence": LICENCE, "sha256": sums}
-    (folder / MARKER).write_text(json.dumps(info, indent=1), encoding="utf-8")
-    return info
+    """The weights and tokenizer files the lock pins, from Form Studio's module mirror (form/modules/data.py)."""
+    from ...modules import data
+    info = data.install(ENGINE_ID, Path(folder), _Echo(echo))
+    return {"model": REPO, "revision": REVISION, "tokenizer": TOKENIZER_REPO, "licence": LICENCE, **info}
 
 
 def main(argv=None) -> int:

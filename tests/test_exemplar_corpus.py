@@ -179,7 +179,7 @@ class Download(unittest.TestCase):
         with mock.patch("urllib.request.urlopen", _no_network), contextlib.redirect_stderr(err):
             self.assertEqual(corpus.main(["download", "--dir", str(TMP / "refused")]), 2)
             self.assertEqual(corpus.main(["download", "--accept-licence", "mit", "--dir", str(TMP / "refused")]), 2)
-        self.assertIn("4.73 GB", err.getvalue())
+        self.assertIn("56 MB", err.getvalue())
         self.assertIn("Apache-2.0", err.getvalue())
         self.assertFalse((TMP / "refused").exists())
 
@@ -189,17 +189,18 @@ class Installer(unittest.TestCase):
         from form import config, installer
         sw = installer.get("exemplars.cadevolve")
         self.assertEqual(sw.level, "optional")
-        self.assertIn("4.73 GB", sw.size)
+        self.assertIn("MB", sw.size)
         self.assertEqual(sw.licence, "Apache-2.0")
         cfg = config.load()
         cfg["data"]["dir"] = str(TMP / "data")
         row = installer.survey(cfg, only=["exemplars.cadevolve"])[0]
         self.assertEqual(row["status"], "missing")
         self.assertFalse(row["default"])                                  # never pre-ticked
-        self.assertIn("4.73 GB", row["size"])
+        self.assertEqual(row["module"]["size"], "56 MB")                  # the one file the mirror carries
         self.assertEqual(row["licence"], "Apache-2.0")
         for m in row["methods"]:
-            self.assertIn("4.73 GB", m["note"])
+            self.assertIn("56 MB", m["note"])
+            self.assertIn("module mirror", m["note"])
             self.assertIn("Apache-2.0", m["note"])
             self.assertIn("ABC-*", m["note"])
             self.assertIn("ShapeNet-*", m["note"])

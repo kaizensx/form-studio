@@ -191,6 +191,10 @@ def _settings(cfg: dict) -> dict:
 
 
 def find_app(cfg: dict) -> str | None:
+    from ..modules import apps
+    pinned = apps.pinned("slicer.orca", cfg)          # the tested copy in Form Studio's folder comes first
+    if pinned:
+        return pinned
     st = _settings(cfg)
     if st["app"]:
         return _find([st["app"]])

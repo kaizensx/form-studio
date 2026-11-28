@@ -60,6 +60,10 @@ def make(kind: str, label: str, *, program: str, share: str, conf_name: str, app
         return out
 
     def find_app(cfg: dict) -> str | None:
+        from ..modules import apps as pinned_apps
+        pinned = pinned_apps.pinned(f"slicer.{kind}", cfg)     # the tested copy in Form Studio's folder comes first
+        if pinned:
+            return pinned
         st = settings(cfg)
         return _find([st["app"]]) if st["app"] else _find(apps[platform()])
 
