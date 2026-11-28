@@ -55,7 +55,8 @@ Item {
         // pane): the number and its evidence word stack, right-aligned, and the name keeps its words (frame-fit)
         readonly property bool crowded: br.sub === "" && br.word === "" && ev.text !== ""
             && br.gutter + 30 + Math.ceil(nm.implicitWidth) + 8 + Math.ceil(val.implicitWidth) + 9 + Math.ceil(ev.implicitWidth) + 10 + (star.visible ? star.width + 4 : 0) > br.width
-        columns: br.sub !== "" || crowded ? 1 : 3; columnSpacing: 9; rowSpacing: 2; horizontalItemAlignment: Grid.AlignRight; verticalItemAlignment: Grid.AlignVCenter
+        // as many columns as cells shown: an empty third column kept its spacing and stood the tail 18 px short of the edge
+        columns: br.sub !== "" || crowded ? 1 : Math.max(1, (val.text !== "" ? 1 : 0) + (ev.text !== "" ? 1 : 0) + (br.word !== "" ? 1 : 0)); columnSpacing: 9; rowSpacing: 2; horizontalItemAlignment: Grid.AlignRight; verticalItemAlignment: Grid.AlignVCenter
         opacity: go.visible ? 0 : 1
         readonly property real room: Math.max(60, br.width - br.gutter - 30 - Math.min(Math.ceil(nm.implicitWidth) + 2, br.width * 0.5) - 30)      // the name first: the number takes what is left
         Txt { id: val; objectName: "benchValue"; visible: text !== ""; mono: true; font.pixelSize: br.sub !== "" ? 12 : 11; font.weight: Theme.wMedium; tone: br.sub !== "" ? 1 : 2

@@ -62,7 +62,7 @@ Glass {
         BenchTiles { id: tiles; visible: bs.look === "tiles"; x: 8; width: parent.width - 24; find: Store.benchFind; only: bs.only }
         // The chapters flow into columns (frame-fit). Four columns side by side when they are of a size; when one
         // chapter is less than half the longest (Design with three rows beside Check with thirteen), it stands under
-        // the chapter that leaves the columns most even, and the sheet has three columns, none of them mostly empty.
+        // the chapter that leaves the columns most even, when the stacked column still stands whole in the view.
         // In two columns each chapter goes under the shorter column. Chapters keep their order down each column.
         Item { id: grid; visible: bs.look === "list"; width: parent.width - 8
             readonly property int gapX: 14
@@ -83,9 +83,12 @@ Glass {
                 var best = -1, bestMax = 1e9
                 for (var j = 0; j < n; j++) { if (j === s) continue; var m = Math.max(h[j] + gapY + lo, Math.max.apply(null, h.filter(function (x, q) { return q !== j && q !== s })))
                     if (m < bestMax) { bestMax = m; best = j } }
+                // never at the cost of a row: stacked, the column must still stand whole in the view (or be no longer than
+                // the longest chapter already is); else the four columns stay
+                if (bestMax > Math.max(hi, fl.height - 8)) return [[0], [1], [2], [3]]
                 var out = []
                 for (var c = 0; c < n; c++) { if (c === s) continue; out.push(c === best ? [Math.min(c, s), Math.max(c, s)] : [c]) }
-                return out
+                return out.sort(function (a, b) { return a[0] - b[0] })
             }
             readonly property int ncol: layout.length
             readonly property real cw: Math.floor((width - (ncol - 1) * gapX) / ncol)

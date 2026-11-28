@@ -311,8 +311,8 @@
   while a sheet is open stands on the top row instead of over the sheet's title. The frame grid (one spacing scale,
   one radius scale, one capsule height) is written down in `docs/design/directions/i/IA.md`.
 - **Nothing loses its end.** Module and engine lines in Settings wrap to two lines; a Bench row whose name would be
-  cut stacks its number over how it is known; the shortcuts wrap. The Bench sheet flows its chapters into columns,
-  so a short chapter (Design) stands under another instead of leaving a column mostly empty. On Home the options
+  cut stacks its number over how it is known; the shortcuts wrap. In two columns the Bench sheet flows its chapters
+  under the shorter column, and in four a short chapter stands under another when the sheet still shows every row. On Home the options
   under the composer start on its inner edge and the designs follow closer under them.
 - Result labels on the part (manufacturability findings, CNC marks, loads, the loop's lengths) are seated clear of
   every marker, ring and lock and of each other (`Labels.js` gains a `keep` kind); the CNC leftover label is no
