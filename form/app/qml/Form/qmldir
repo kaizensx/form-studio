@@ -104,3 +104,6 @@ ProjectRail 1.0 ProjectRail.qml
 Knowledge 1.0 Knowledge.qml
 FirstRun 1.0 FirstRun.qml
 Tour 1.0 Tour.qml
+ScanLayer 1.0 ScanLayer.qml
+ScanScale 1.0 ScanScale.qml
+ScanCard 1.0 ScanCard.qml

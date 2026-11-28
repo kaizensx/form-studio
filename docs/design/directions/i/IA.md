@@ -102,6 +102,9 @@ left edge, stage 644 wide between them. Top row on one centre line.
 | Designs, families, import, trash, first-day starts | Home | Before a design is open |
 | Set up for, engines with licence and size, agents, printing, machining, materials, appearance, keys, privacy | Settings | On request |
 | Triage of any input, scans to CAD | Home's composer and the conversation (unchanged) | When something is dropped |
+| Texture (a displacement texture as a feature, its export mesh audited) | Bench, Design chapter; the textured part on the stage | In Design; the stage always draws it |
+| Scan check (a scan's deviation, regions, wall thickness, fits) | Bench, Check chapter; the scan on the part, coloured, with its strip | In Check, once a scan is attached |
+| Mesh quality (a process-grade mesh of the solid with its numbers) | Bench, Make chapter | In Make |
 
 ## How the eye travels
 

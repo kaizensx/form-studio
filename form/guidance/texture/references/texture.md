@@ -11,7 +11,11 @@ TEXTURE, two honest tiers
     from form.craft import MeshTexture
     def mesh_texture(self, v):
         return [MeshTexture("cells", amplitude=0.4, scale=5, features=["shell"])]
-    kinds: noise, cells, grain, hex, weave (carbon-like twill), knurl, ribs, heightmap (image=, projection=planar|
+    The MCP tool texture(project, kind, depth, scale, ...) writes exactly this as a feature with the parameters
+    tex_depth and tex_scale (one revision); texture(file=...) textures a mesh file and audits it (closed, oriented,
+    no self-intersection). Masks: features=, region=, exclude=, skip_up_deg / skip_down_deg (the angle mask).
+    kinds: knurl, hex, leather, wood, carbon (= weave), brick, voronoi (= cells), noise, grain, ribs,
+    heightmap (image=, projection=triplanar|planar|
     cylindrical|spherical). amplitude mm (negative presses in), scale mm, features = which feature ids,
     facing="out" = only the outside of a shell, edge_falloff mm at borders and creases.
     region=((x0, y0, z0), (x1, y1, z1)) keeps it to a box (the flanks of a mouse, a band on a lofted face that is one

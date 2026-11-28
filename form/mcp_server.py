@@ -3601,6 +3601,8 @@ def build() -> MCPServer:
     phototrace.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import parts_tools                 # the parts catalogue and the cut-service specs (form/parts_tools.py)
     parts_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .scan import tools as scan_tools     # texture, mesh_quality, scan_check (form/texturing, form/procmesh, form/scan)
+    scan_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import backup, reports
     reports.register_mcp(mcp, studio, _run)
     backup.register_mcp(mcp, studio, _run)

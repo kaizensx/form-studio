@@ -708,6 +708,21 @@ verification table are in [LATTICES.md](LATTICES.md).
 
 `form lattice`; MCP `lattice_properties`, `lattice_fill`; the Bench's Lattice infill.
 
+## Textures, process meshes and scan checks
+
+- **Displacement textures as a feature**: knurl, hex, leather, wood, carbon, brick, Voronoi, noise, ribs or an
+  image, on a design (two parameters; the STEP keeps the smooth solid) or on any mesh file, with no UV seam, picked
+  by face, box or angle, and audited closed, oriented and free of self-intersection. [TEXTURES.md](TEXTURES.md)
+- **Process-grade meshes** of the solid or a STEP file: watertight, conforming, the solid's edges kept, curvature-
+  adaptive, sliver-free, with min angle, aspect, slivers and deviation stated. [MESHING.md](MESHING.md)
+- **Scan check**: a scan aligned onto the design with its signed deviation on the part, regions, wall thickness,
+  fitted spheres, cylinders and planes and the measurements between them with their uncertainty, flatbed images,
+  cleanup with a measured reduction, and a solid from the scan; the scan's accuracy assumed until given.
+  [SCAN_CHECK.md](SCAN_CHECK.md)
+
+`form texture`, `form mesh quality`, `form scan`; MCP `texture`, `mesh_quality`, `scan_check`; the Bench's Texture
+(Design), Scan check (Check) and Mesh quality (Make).
+
 ## Starts from a photo and from a motion
 
 - **A photo with a reference object to a profile.** A flat part beside a bank card, a coin or two ruler marks becomes
@@ -944,7 +959,7 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 | OpenSCAD | Builds `.scad` designs; Customizer ranges become parameters |
 | Blender | Photoreal renders; its 3D-Print Toolbox checks when the add-on is installed |
 | Your slicer | Slices, and opens the 3MF or G-code in it |
-| Any MCP client | The full engine over 166 tools ([MCP reference](MCP.md)) |
+| Any MCP client | The full engine over 169 tools ([MCP reference](MCP.md)) |
 
 When a program's version outside the supported range is why something failed, the error names the supported versions
 and what to do.

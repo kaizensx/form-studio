@@ -81,6 +81,11 @@
   form urdf|mjcf <project> [--collision auto|coacd|hull|box] [--assume M] [--limits JSON]
                                      robot files (URDF, SRDF, MJCF) with inertia and meshes per link, checked and parsed back
   form sequence <project> [--budget S]   an assembly order and each part's insertion direction (the explode follows it)
+  form texture list|mesh|design ...  a displacement texture (knurl, hex, leather, wood, carbon, brick, voronoi, an
+                                     image) on a mesh file or as a feature of a design, audited; JSON
+  form mesh quality <project>|--step F   a watertight, sliver-free process mesh of the B-rep with its quality numbers
+  form scan check|fit|measure|thickness|flatbed|clean|step ...   a 3D scan against the design: deviation, fits and
+                                     measurements, wall thickness, a flatbed image, cleanup, a solid; JSON
   form lattice props|fill|show|remove|list ...   a strut lattice or TPMS in a region with a skin: B-rep or mesh (and
                                      why), density, stiffness by scaling law, printability; JSON
   form linkage motion|function|path ...  a four-bar from three poses, three angle pairs or a path: lengths, Grashof,
@@ -351,6 +356,9 @@ def main(argv=None):
     if argv[:1] == ["make"]:                       # makers' generators: name tags, lithophanes, jars ... (form/makers)
         from .makers.cli import main as make_main
         return make_main(argv[1:])
+    if argv[:1] in (["texture"], ["mesh"], ["scan"]):   # textures, process meshes, scan checks (form/scan/cli.py)
+        from .scan import cli as scan_cli
+        return {"texture": scan_cli.texture_main, "mesh": scan_cli.mesh_main, "scan": scan_cli.scan_main}[argv[0]](argv[1:])
     if argv[:1] == ["lattice"]:                    # lattices and TPMS infill (form/lattice)
         from .lattice.cli import main as lattice_main
         return lattice_main(argv[1:])

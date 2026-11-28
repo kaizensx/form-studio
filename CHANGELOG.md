@@ -58,6 +58,28 @@
   second click requests them, and the rows read again are kept with their date beside the shipped table. Nothing is
   uploaded and nothing is ordered. MCP `service_specs`, `service_preflight(fetched=True)`, `form sheet specs [--fetch]`.
 
+- **Displacement textures as a feature.** Knurl, hex, leather, wood, carbon, brick, Voronoi, noise, ribs or any
+  grayscale image, on a design's faces or on any mesh you bring (STL, OBJ, PLY, 3MF). On a design it is one feature
+  with two parameters (Texture depth, Texture size): the STEP keeps the smooth solid, the STL, 3MF, OBJ, GLB and the
+  stage carry the texture, and nothing is baked. Triplanar or solid patterns leave no UV seam; knurl and flutes close
+  round the axis; edges are split to the texture's resolution; faces are picked by feature, by a point on a mesh, by a
+  box, or left smooth by angle (the top skin, the underside), with the depth fading out at every border. Every result
+  is audited on its triangles: closed, oriented, its shells, and no two triangles crossing (an exact test); only then
+  is it printable. The Bench's Texture row (Design), `form texture`, MCP `texture`. docs/TEXTURES.md.
+- **Process-grade meshes of the solid.** Watertight, conforming across faces, the solid's edges and corners kept, at
+  a target edge length that shortens where the surface curves so it stays within a chord; near-equilateral and
+  sliver-free by isotropic remeshing. Every result states min angle, aspect, slivers, edge length against the target
+  and the deviation from the surface, beside the kernel tessellation's own (a filleted block with a hole: min angle
+  11° and no slivers, against 93 % slivers). The Bench's Mesh quality row (Make), `form mesh quality`, MCP
+  `mesh_quality`. docs/MESHING.md.
+- **Scan check.** A 3D scan of the made part against the design: aligned by its principal axes and point-to-plane ICP
+  (a symmetric part is said to be ambiguous), its signed deviation drawn on the part (missing material blue, extra
+  warm, the tolerance marked), the regions beyond the tolerance, the scan's wall thickness; least-squares spheres,
+  cylinders and planes with residuals and parameter uncertainties, and the distances and angles between them with a
+  Monte Carlo uncertainty; a flatbed image measured like a measuring microscope, UNCALIBRATED on its dpi until a
+  reference on the glass calibrates it; cleanup and a reduction held within a measured error; a solid through the
+  reconstruction route. Every number is measured from the scan; the scan's accuracy is assumed until you give it, and
+  every answer says which. The Bench's Scan check row (Check), `form scan`, MCP `scan_check`. docs/SCAN_CHECK.md.
 - **Settings › Modules.** One page for everything optional: each module by name (Mesh-to-CAD, Learned
   reconstruction, Collision, Strength, Robot simulation, Example library, Board, Routing and the Slicing modules), what
   it adds, its size on this computer, and where it stands: Not installed, Installing with a percentage, Ready, or Needs

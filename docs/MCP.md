@@ -115,7 +115,7 @@ instead.
 
 ## Tools at a glance
 
-166 tools. Read-only tools never change a project.
+169 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -282,6 +282,9 @@ instead.
 | [`photo_profile`](#photo_profile) | changes | A flat part's outline from a photo with a reference object, as a dimensioned sketch in millimetres. |
 | [`catalogue_parts`](#catalogue_parts) | changes | The parts catalogue: ISO fasteners and maker hardware modelled from the maker's drawing or datasheet (NEMA 8-23 steppers, MISUMI 3030/4040 T-slot profiles, nuts and brackets, V-Slot 2020/2040, HIWIN MGN7-15 rails and blocks, LM bushings and rods, 6xx/68x bearings, GT2 pulleys and idlers, heat-set inserts, Raspberry Pi 4/5/Zero 2 W, Pico, Arduino Uno/Nano, ESP32-DevKitC, USB-C breakout, SG90/MG996R servos, 4010/5015 fans, Omron micro switches and B3F buttons, DC jacks), every dimension with its document and the date it was read (specified) or marked assumed with why. |
 | [`service_specs`](#service_specs) | changes | Read a cut service's published specs again (size per material and thickness, bending chart, K-factors), only when the person asked for it. |
+| [`texture`](#texture) | changes | Put a displacement texture on a design or a mesh. |
+| [`mesh_quality`](#mesh_quality) | read-only | Mesh a design's B-rep (project=) or a STEP file (step=) as a process-grade mesh: watertight, conforming across faces, near-equilateral and sliver-free (isotropic remeshing with the B-rep's edges and corners kept), at target_mm (0: 1/60 of the part's size) shortened where the surface curves so it stays within chord_mm (adaptive). |
+| [`scan_check`](#scan_check) | changes | Check a 3D scan (STL, PLY, OBJ, 3MF, point clouds) against what it should be. |
 | [`test_plan`](#test_plan) | changes | The physical test plan of a design's head revision, from what it claims: one test per brief requirement, per fit (ISO 286 holes and pairs, the fit window, assembly mates), per critical dimension (brief and interface parameters, measured or specified values, the overall size) and per strength-study load. |
 | [`results_report`](#results_report) | changes | The results report of a design's head revision: the design with its revision and hashes, every check and study with its evidence class and stated error, the physical results recorded against the test plan, open items and a verdict. |
 | [`backup`](#backup) | changes | Backups of every design and conversation, and Recently deleted. |
@@ -3599,6 +3602,100 @@ nothing is ordered.
 |---|---|---|
 | `service` | string |  |
 | `confirm` | boolean |  |
+
+### `texture`
+
+Put a displacement texture on a design or a mesh. kind: knurl, hex, leather, wood, carbon, brick, voronoi,
+noise, cells, grain, weave, ribs or heightmap (image= a grayscale PNG/JPEG). depth: mm along the normal
+(negative presses in); scale: mm (cell, pitch, ring or tile size). With project=: one feature in the
+design's source (a mesh_texture() method and the parameters tex_depth, tex_scale), one new revision; the
+STEP keeps the smooth body, the STL, 3MF, OBJ, GLB and the stage carry the texture; remove=True takes it
+out; pass expect_head; out= (.stl or .3mf) also writes the textured export mesh, audited. With file= (STL,
+OBJ, PLY, 3MF): textured and written to out=. Projection is triplanar or solid noise (no UV seam); masks: features= (the design's feature ids), pick=
+[[x, y, z]] (a bare mesh's regions under those points, split at creases), region=[[lo], [hi]], exclude=
+[box, ...], skip_up_deg / skip_down_deg (leave faces near flat smooth), with edge_falloff mm at every border.
+A file result carries an audit computed on the triangles: closed, oriented, shells, self-intersections
+(exact test), min angle; "printable" only when all hold. No kind: the catalogue.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string |  |
+| `file` | string |  |
+| `kind` | string |  |
+| `depth` | number |  |
+| `scale` | number |  |
+| `features` | array \| null |  |
+| `pick` | array \| null |  |
+| `projection` | string \| null |  |
+| `axis` | array \| null |  |
+| `center` | array \| null |  |
+| `image` | string \| null |  |
+| `region` | array \| null |  |
+| `exclude` | array \| null |  |
+| `skip_up_deg` | number \| null |  |
+| `skip_down_deg` | number \| null |  |
+| `edge_falloff` | number \| null |  |
+| `symmetric` | boolean \| null |  |
+| `max_edge` | number \| null |  |
+| `out` | string |  |
+| `remove` | boolean |  |
+| `expect_head` | integer \| null |  |
+
+### `mesh_quality`
+
+*Read-only.*
+
+Mesh a design's B-rep (project=) or a STEP file (step=) as a process-grade mesh: watertight, conforming
+across faces, near-equilateral and sliver-free (isotropic remeshing with the B-rep's edges and corners
+kept), at target_mm (0: 1/60 of the part's size) shortened where the surface curves so it stays within
+chord_mm (adaptive). Returns the quality numbers (min angle, aspect, sliver share, edge length against the
+target), watertight and shells, the deviation measured against the reference tessellation, and the kernel
+tessellation's own numbers beside them; out= writes the mesh (.stl or .3mf). Saves nothing in the design.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string |  |
+| `step` | string |  |
+| `target_mm` | number |  |
+| `chord_mm` | number |  |
+| `adaptive` | boolean |  |
+| `out` | string |  |
+
+### `scan_check`
+
+Check a 3D scan (STL, PLY, OBJ, 3MF, point clouds) against what it should be. action:
+"check" (project=, scan= the first time: attached by SHA-256) aligns it by principal axes and point-to-plane
+ICP, maps its signed deviation (+ extra material, - missing) with the share within ±tolerance, the regions
+beyond it and the scan's wall thickness; the Bench entry "Scan check" and the stage show it.
+"fit" (scan= or project=, kind plane | sphere | cylinder, at=[x, y, z] on the surface, radius= to limit):
+a least-squares fit with residuals and each parameter's standard uncertainty; returns an id.
+"measure" (a=, b= fit ids, what distance | angle): with a Monte Carlo uncertainty.
+"thickness" (scan=): wall thickness, no reference needed. "flatbed" (image=, reference= {"kind": "card"} or
+{"kind": "scale", "points": [[x, y], [x, y]], "length_mm": L}, or dpi=): a flat part measured on a flatbed
+scan, every dimension with its pixel uncertainty (UNCALIBRATED on dpi alone). "clean" (scan=, out=,
+max_error_mm= to reduce within a measured bound, cap_planar= to close a flat open underside). "to_step"
+(scan=): cleaned, then a design through the reconstruction route. Every number is MEASURED from the scan;
+the scan's accuracy is ASSUMED (0.1 mm) unless accuracy_mm is given, and the answer says which.
+
+| Argument | Type | Required |
+|---|---|---|
+| `action` | string |  |
+| `project` | string |  |
+| `scan` | string |  |
+| `kind` | string |  |
+| `at` | array \| null |  |
+| `radius` | number \| null |  |
+| `a` | string |  |
+| `b` | string |  |
+| `what` | string |  |
+| `tolerance` | number |  |
+| `accuracy_mm` | number \| null |  |
+| `image` | string |  |
+| `reference` | object \| null |  |
+| `dpi` | number \| null |  |
+| `out` | string |  |
+| `max_error_mm` | number \| null |  |
+| `cap_planar` | boolean |  |
 
 ### `test_plan`
 

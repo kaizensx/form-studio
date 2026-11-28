@@ -47,7 +47,7 @@ BY = ("engine", "agent", "person")       # who runs it: Form Studio here, the ag
 PROVIDERS: tuple = ("form.massprops", "form.modelling", "form.fea.bench", "form.calc.bench", "form.inverse.bench",
                     "form.dfm", "form.sheet", "form.cam", "form.drawing.bench", "form.bom", "form.motion", "form.board.api",
                     "form.printphys.bench", "form.costing", "form.stack.bench", "form.lattice.bench", "form.reports",
-                    "form.parts_api")   # later waves: each has register_studies(register)
+                    "form.parts_api", "form.scan.bench", "form.surfacebench")   # later waves: each has register_studies(register)
 RUNNING_TTL = 6 * 3600                   # a run marker older than this is a process that died, not a run
 
 
