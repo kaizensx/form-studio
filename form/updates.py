@@ -1,10 +1,17 @@
-"""Is there a newer FORM? Reads the latest public GitHub release, at most once a day. Never downloads or installs.
+"""Is there a newer FORM? Reads the latest public GitHub release, at most once a day. Downloading and applying an
+update is form/appupdate.py, and only when the person presses the button.
 
 The only network request is a GET of public release metadata:
     https://api.github.com/repos/kaizensx/form-studio/releases/latest        (Stable channel)
     https://api.github.com/repos/kaizensx/form-studio/releases?per_page=30   (Preview channel: pre-releases too)
 `main` is stable releases; `dev` is the integration branch whose preview tags are published as pre-releases.
-Choose with `[updates] channel = "stable" | "preview"` in studio.toml (Settings, General).
+Choose with `[updates] channel = "stable" | "preview" | "dev"` in studio.toml (Settings › Setup & Updates). Dev also
+offers builds tagged vX.Y.Z-dev.N when the owner publishes them as pre-releases; preview never does.
+
+Gradual rollout: a release may carry `<!-- form-release: {"rollout": 25} -->` in its notes. A copy then takes it only
+when its bucket (0-99) is below 25. The bucket comes from a random id made once on this computer
+(<data>/.form-install-id) and the version, so it stays the same for a release and differs between releases. The id never
+leaves the computer: no request carries it, and there is no telemetry.
 No token, no identifiers, 5 s timeout. Any failure (offline, rate limit, bad JSON) is silent: the result just
 says no update is known. The answer is cached in the data folder (`.form-updates.json`) for a day.
 
@@ -30,7 +37,7 @@ from . import __version__
 REPO = "kaizensx/form-studio"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 LIST_API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
-CHANNELS = ("stable", "preview")
+CHANNELS = ("stable", "preview", "dev")
 RELEASES = f"https://github.com/{REPO}/releases"
 CACHE = ".form-updates.json"
 DAY = 24 * 3600
@@ -128,13 +135,20 @@ def channel(cfg: dict | None) -> str:
     return c if c in CHANNELS else "stable"
 
 
+def is_dev_tag(tag: str) -> bool:
+    return bool(re.search(r"[-_.]dev", str(tag or ""), re.I))
+
+
 def pick(releases: list, chan: str = "stable") -> dict | None:
-    """The newest release a channel offers, from GitHub's release list. Drafts never; pre-releases only on preview."""
+    """The newest release a channel offers, from GitHub's release list. Drafts never; pre-releases only on preview and
+    dev; builds tagged -dev only on dev."""
     best, best_v = None, None
     for d in releases or []:
         if not isinstance(d, dict) or d.get("draft") or not d.get("tag_name"):
             continue
-        if d.get("prerelease") and chan != "preview":
+        if d.get("prerelease") and chan == "stable":
+            continue
+        if is_dev_tag(d["tag_name"]) and chan != "dev":
             continue
         v = parse(str(d["tag_name"]))
         if v and (best_v is None or v > best_v):
@@ -151,7 +165,7 @@ def _get(url: str):
 
 
 def _fetch(chan: str = "stable") -> dict | None:
-    data = pick(_get(LIST_API), "preview") if chan == "preview" else _get(API)
+    data = pick(_get(LIST_API), chan) if chan in ("preview", "dev") else _get(API)
     return _release(data)
 
 
@@ -159,10 +173,60 @@ def _release(data) -> dict | None:
     if not isinstance(data, dict) or not data.get("tag_name"):
         return None
     return {"version": str(data["tag_name"]).lstrip("vV"), "name": data.get("name") or data["tag_name"],
+            "meta": release_meta(data.get("body") or ""),
             "notes": data.get("body") or "", "url": data.get("html_url") or RELEASES,
             "published": data.get("published_at") or "", "prerelease": bool(data.get("prerelease")),
             "assets": [{"name": a.get("name", ""), "url": a.get("browser_download_url", ""), "size": a.get("size", 0)}
                        for a in data.get("assets") or [] if isinstance(a, dict)]}
+
+
+def release_meta(body: str) -> dict:
+    """The machine-read part of a release's notes: <!-- form-release: {"rollout": 25} -->."""
+    m = re.search(r"<!--\s*form-release:\s*(\{.*?\})\s*-->", body or "", re.S)
+    if not m:
+        return {}
+    try:
+        d = json.loads(m.group(1))
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def install_id(data_dir) -> str:
+    """A random id made once on this computer. Only used to pick a rollout bucket here; never sent anywhere."""
+    import secrets
+    p = Path(data_dir) / ".form-install-id"
+    try:
+        v = p.read_text(encoding="utf-8").strip()
+        if len(v) >= 16:
+            return v
+    except OSError:
+        pass
+    v = secrets.token_hex(16)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(v, encoding="utf-8")
+    except OSError:
+        pass
+    return v
+
+
+def bucket(data_dir, version: str) -> int:
+    import hashlib
+    return int(hashlib.sha256(f"{install_id(data_dir)}:{version}".encode()).hexdigest()[:8], 16) % 100
+
+
+def in_rollout(data_dir, version: str, meta: dict | None) -> tuple[bool, int, int]:
+    """(take it?, this copy's bucket, the release's percentage). No rollout field: everyone."""
+    try:
+        pct = int(float((meta or {}).get("rollout", 100)))
+    except (TypeError, ValueError):
+        pct = 100
+    pct = max(0, min(100, pct))
+    if pct >= 100:
+        return True, -1, 100
+    b = bucket(data_dir, version)
+    return b < pct, b, pct
 
 
 def _fake(v: str) -> dict:
@@ -186,6 +250,7 @@ def check(cfg: dict | None = None, force: bool = False, data_dir: str | None = N
     if not out["enabled"]:
         return out
     data = Path(data_dir or ((cfg or {}).get("data") or {}).get("dir") or Path.home() / "FORM")
+    out["data_dir"] = str(data)
     cache = data / CACHE
     cached = None
     try:
@@ -217,13 +282,22 @@ def _finish(out: dict, latest: dict | None, checked) -> dict:
     out["latest"] = latest["version"]
     out["prerelease"] = bool(latest.get("prerelease"))
     out["available"] = newer(latest["version"], out["current"])
+    if out["available"] and not latest.get("fake") and out.get("data_dir"):
+        take, b, pct = in_rollout(out["data_dir"], latest["version"], latest.get("meta"))
+        if not take:                                  # a gradual rollout that has not reached this copy yet
+            out["available"] = False
+            out["held"] = {"rollout": pct, "bucket": b, "version": latest["version"],
+                           "text": f"Form Studio {latest['version']} is reaching {pct}% of copies first; this one "
+                                   "gets it as the rollout widens."}
     if out["available"]:
         want = asset_name()
         asset = next((a for a in latest.get("assets") or [] if a.get("name") == want), None)
         out["release"] = {"name": latest.get("name"), "notes": latest.get("notes", ""), "url": latest.get("url") or RELEASES,
                           "published": latest.get("published", ""), "fake": bool(latest.get("fake"))}
-        out["download"] = ({"name": asset["name"], "url": asset["url"]} if asset
+        out["download"] = ({"name": asset["name"], "url": asset["url"], "size": asset.get("size", 0)} if asset
                            else {"name": "", "url": latest.get("url") or RELEASES})
+        sums = next((a for a in latest.get("assets") or [] if a.get("name") == "SHA256SUMS"), None)
+        out["sums_url"] = sums["url"] if sums else ""
     return out
 
 

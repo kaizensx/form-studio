@@ -5,6 +5,14 @@ The mirror is the release assets of one tag on a separate repository (MIRROR_REP
 the lock names them. FORM_MODULES_MIRROR replaces the base URL (a file:// folder for tests, a staging copy); it must
 end with "/". There is no fallback: when the mirror cannot be reached the install stops with a message that says so,
 and nothing is fetched from anywhere else.
+
+Requests go through form/net.py: the system's trust store (a company CA that IT installed is trusted), a CA file the
+person named, and the proxy settings. A certificate that cannot be checked is reported as what it usually is: a
+network that replaces HTTPS certificates.
+
+A file already in a seed folder (seeds(): an imported offline bundle, or what a setup run fetched ahead) is read from
+there instead of the network, and checked against the lock exactly like a download. With resume=True a download that
+stops keeps what it got and the next attempt asks only for the rest (an HTTP Range request).
 """
 from __future__ import annotations
 
@@ -33,7 +41,8 @@ def base_url(tag: str) -> str:
 
 
 def url_of(entry: dict, tag: str) -> str:
-    return base_url(tag) + urllib.parse.quote(entry["name"])
+    # a file taken from a newer modules tag (an accepted module update, form/modules/lockindex.py) lives under its tag
+    return base_url(entry.get("tag") or tag) + urllib.parse.quote(entry["name"])
 
 
 def sha256_of(p: Path) -> str:
@@ -52,30 +61,72 @@ def verified(p: Path, entry: dict) -> bool:
         return False
 
 
-def _open(url: str):
-    """A readable stream and its length (or 0). file:// is read from disk; anything else is fetched over https."""
+def seeds() -> list[Path]:
+    """Folders a pinned file may already be in: FORM_MODULES_SEED (folders separated by the path separator), an
+    imported offline bundle (<modules>/offline/<tag>/) and what a setup run fetched ahead (<modules>/.downloads/<tag>/)."""
+    out: list[Path] = [Path(s.strip()).expanduser() for s in os.environ.get("FORM_MODULES_SEED", "").split(os.pathsep)
+                       if s.strip()]
+    try:
+        from . import apps
+        r = apps.root()
+        for sub in ("offline", ".downloads"):
+            d = r / sub
+            if d.is_dir():
+                out += sorted(x for x in d.iterdir() if x.is_dir())
+    except Exception:                                    # noqa: BLE001 (no data folder yet)
+        pass
+    return out
+
+
+def seeded(name: str) -> Path | None:
+    for d in seeds():
+        p = d / name
+        if p.is_file():
+            return p
+    return None
+
+
+def _open(url: str, offset: int = 0):
+    """(a readable stream, its length or 0, whether it starts at `offset`). A file in a seed folder is read from there;
+    file:// from disk; anything else is fetched over https with form/net.py's proxy and certificates."""
     u = urllib.parse.urlsplit(url)
-    if u.scheme == "file":
-        p = Path(urllib.request.url2pathname(u.path))
+    name = urllib.parse.unquote(Path(u.path).name)
+    seed = seeded(name) if name else None
+    if seed is not None or u.scheme == "file":
+        p = seed if seed is not None else Path(urllib.request.url2pathname(u.path))
         if not p.is_file():
             raise MirrorError(f"The module mirror has no {p.name} ({url}).")
-        return open(p, "rb"), p.stat().st_size
+        f = open(p, "rb")
+        size = p.stat().st_size
+        if 0 < offset < size:
+            f.seek(offset)
+            return f, size - offset, True
+        return f, size, False
     if u.scheme != "https":
         raise MirrorError(f"The module mirror must be an https:// or file:// address, not {url}.")
-    req = urllib.request.Request(url, headers={"User-Agent": "form-studio"})
+    headers = {"User-Agent": "form-studio"}
+    if offset > 0:
+        headers["Range"] = f"bytes={offset}-"
+    req = urllib.request.Request(url, headers=headers)
+    from .. import net
     try:
-        r = urllib.request.urlopen(req, timeout=TIMEOUT_S)          # noqa: S310 (https, a pinned file checked below)
+        r = net.opener(url).open(req, timeout=TIMEOUT_S)          # noqa: S310 (https, a pinned file checked below)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             raise MirrorError(f"The module mirror has no {Path(u.path).name} (404). This version of Form Studio expects "
                               "it there; nothing was installed.") from None
+        if e.code == 416 and offset:                     # what is there already is not a beginning of it: start again
+            return _open(url, 0)
         raise MirrorError(f"The module mirror answered {e.code} for {Path(u.path).name}. Nothing was installed; "
                           "try again later.") from None
     except (urllib.error.URLError, OSError) as e:
+        if net.is_tls_failure(e):
+            raise MirrorError(net.tls_message(u.netloc) + " Nothing was installed.") from None
         reason = getattr(e, "reason", e)
         raise MirrorError(f"Form Studio's module mirror could not be reached ({reason}). Nothing was installed. "
                           "Modules come only from that mirror, so check the connection and try again.") from None
-    return r, int(r.headers.get("Content-Length") or 0)
+    resumed = offset > 0 and getattr(r, "status", 200) == 206
+    return r, int(r.headers.get("Content-Length") or 0), resumed
 
 
 def join(entry: dict, parts: list[Path], dest: Path) -> Path:
@@ -101,10 +152,11 @@ def join(entry: dict, parts: list[Path], dest: Path) -> Path:
     return dest
 
 
-def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None) -> Path:
+def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None, resume: bool = False) -> Path:
     """The pinned file in `folder`, downloaded when it is not there yet and checked either way. A file that is not
     the pinned one is deleted and never used. A split file (entry["parts"]) is fetched part by part, each part
-    checked, then joined and checked as a whole; the parts are deleted afterwards."""
+    checked, then joined and checked as a whole; the parts are deleted afterwards. resume=True keeps an unfinished
+    download (<name>.part) for the next call, which asks only for the rest."""
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / entry.get("file", entry["name"])      # a wheel keeps its own name (a "+" in a local version)
     if dest.exists():
@@ -114,7 +166,7 @@ def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None) 
     if entry.get("parts"):
         from . import lock as _lock
         pes = _lock.parts_of(entry, lk)
-        got = [fetch(pe, folder, tag, io) for pe in pes]
+        got = [fetch(pe, folder, tag, io, lk, resume) for pe in pes]
         try:
             return join(entry, got, dest)
         finally:
@@ -124,10 +176,22 @@ def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None) 
     url = url_of(entry, tag)
     h = hashlib.sha256()
     got = 0
+    have = part.stat().st_size if resume and part.is_file() else 0
+    if have >= entry["size"]:                           # a whole (or longer) part that was never checked: start again
+        part.unlink(missing_ok=True)
+        have = 0
+    ok = False
     try:
-        stream, total = _open(url)
-        total = total or entry["size"]
-        with stream as r, open(part, "wb") as f:
+        stream, total, resumed = _open(url, have)
+        mode = "wb"
+        if resumed:
+            with open(part, "rb") as f:                  # the hash covers the whole file: what is there first
+                for b in iter(lambda: f.read(CHUNK), b""):
+                    h.update(b)
+            got, mode = have, "ab"
+            if io is not None:
+                io.say(f"{entry['name']}: resuming at {have / 1e6:.1f} MB")
+        with stream as r, open(part, mode) as f:
             shown = -1
             while True:
                 if io is not None and io.cancelled():
@@ -140,7 +204,7 @@ def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None) 
                 got += len(b)
                 if got > entry["size"]:
                     raise MirrorError(f"{entry['name']} is larger than the pinned {entry['size']} bytes; it was not used.")
-                pct = int(100 * got / total) if total else -1
+                pct = int(100 * got / entry["size"]) if entry["size"] else -1
                 if io is not None and pct != shown and pct % 10 == 0:
                     shown = pct
                     io.say(f"{entry['name']}: {got / 1e6:.1f} MB ({pct}%)")
@@ -153,8 +217,14 @@ def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None) 
             raise MirrorError(f"{entry['name']} has SHA-256 {sha}, not the pinned {entry['sha256']}; it was deleted "
                               "and not used.")
         part.replace(dest)
+        ok = True
+    except MirrorError:
+        if got > entry["size"] or (got == entry["size"]):
+            part.unlink(missing_ok=True)                 # whole but wrong, or too long: never resumed from
+        raise
     finally:
-        part.unlink(missing_ok=True)
+        if not ok and not resume:
+            part.unlink(missing_ok=True)
     return dest
 
 

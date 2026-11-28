@@ -468,8 +468,17 @@ def install(aid: str, cfg: dict | None, io) -> str:
             raise
         if old is not None:
             shutil.rmtree(old, ignore_errors=True)
+        try:                                             # the version the shipped lock pins stays: an older Form
+            keep = _safe_version(_lock.app_version(aid, None, _lock.read_bundled()))   # Studio on this folder runs it
+        except _lock.LockError:
+            keep = ""
+        try:
+            from . import doctor
+            doctor.write_manifest(final)                 # what the health check verifies later
+        except Exception:                                # noqa: BLE001
+            pass
         for d in app_dir(aid, cfg).iterdir():            # other versions this folder held: replaced by the pinned one
-            if d.is_dir() and d != final and not d.name.startswith("."):
+            if d.is_dir() and d != final and not d.name.startswith(".") and d.name != keep:
                 shutil.rmtree(d, ignore_errors=True)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)

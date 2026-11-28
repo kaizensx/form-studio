@@ -1009,7 +1009,7 @@ class Job:
             nxt = (self.log[-1]["n"] + 1) if self.log else 0
         return {"id": self.id, "state": self.state, "steps": [dict(s) for s in self.steps], "after": self.after,
                 "log": lines, "next": nxt, "seconds": round((self.ended or time.time()) - self.started, 1),
-                "fake": bool(os.environ.get("FORM_INSTALL_FAKE"))}
+                "fake": bool(os.environ.get("FORM_INSTALL_FAKE")), "kind": getattr(self, "kind", "install")}
 
     def cancel(self) -> None:
         self._cancel.set()
@@ -1022,12 +1022,80 @@ class Job:
         threading.Thread(target=self.run, daemon=True, name="form-install").start()
         return self
 
+    # -- downloads ahead (form/modules/prefetch.py): every mirror file of every step, several at once, resumable --
+    PREFETCH_METHODS = ("engine", "mirror", "download", "auto")
+
+    def _prefetch(self) -> dict:
+        """Fetch the mirror files of every step first, PARALLEL at a time, each step showing its own progress.
+        Returns {step id: why it could not be fetched}. A step with nothing on the mirror is left to its install."""
+        if os.environ.get("FORM_INSTALL_FAKE") or os.environ.get("FORM_NO_PREFETCH"):
+            return {}
+        ids = []
+        for sw, m in self.pairs:
+            if m.id == "auto":                            # a hands-free run: the method its install will pick
+                try:
+                    m = plan(sw, ctx={"cfg": self.cfg}) or m
+                except Exception:                         # noqa: BLE001
+                    continue
+            if m.id not in self.PREFETCH_METHODS[:3]:
+                continue
+            if not getattr(self, "force", False):         # already here (a repair fetches again)
+                try:
+                    if sw.detect(self.cfg, {}).status == "ok" and not _needs_update(sw.id, self.cfg) and \
+                            not _pinned_offer(sw, self.cfg):
+                        continue
+                except Exception:                         # noqa: BLE001
+                    pass
+            ids.append(sw.id)
+        if not ids:
+            return {}
+        try:
+            from .modules import prefetch
+        except Exception:                                 # noqa: BLE001
+            return {}
+        by = {s["id"]: s for s in self.steps}
+
+        def report(sid, done, total):
+            st = by.get(sid)
+            if st is not None and total:
+                st["progress"] = max(0, min(100, int(100 * done / total)))
+                st["fetched"], st["fetch_total"] = done, total
+                if st["state"] == "waiting":
+                    st["state"] = "downloading"
+        self.say("_", "Downloading what the chosen items need from Form Studio's module mirror, several files at once.",
+                 "note")
+        got = prefetch.run(ids, self.cfg, report, lambda sid, t: self.say(sid, t, "out"), self._cancel.is_set,
+                           force=bool(getattr(self, "force", False)))
+        for sid in ids:
+            st = by.get(sid)
+            if st is not None and st["state"] == "downloading":
+                st["state"] = "waiting"
+        if got.get("files"):
+            self.say("_", f"{got['files']} files ready, {got.get('bytes', 0) / 1e6:.0f} MB downloaded in "
+                          f"{got.get('seconds', 0):.0f} s; sizes and SHA-256 match the lock.", "note")
+        return got.get("errors") or {}
+
+    def _prefetch_clean(self) -> None:
+        if os.environ.get("FORM_INSTALL_FAKE"):
+            return
+        try:
+            from .modules import inventory, prefetch
+            prefetch.clean(self.cfg, [s["id"] for s in self.steps if s["state"] == "done"])
+            inventory.invalidate(self.cfg)
+        except Exception:                                 # noqa: BLE001
+            pass
+
     def run(self) -> None:
         try:
             ensure_user_bin_on_path()
+            pre = self._prefetch()
             for step, (sw, m) in zip(self.steps, self.pairs):
                 if self._cancel.is_set():
                     step.update(state="cancelled", message="not started")
+                    continue
+                if pre.get(sw.id):
+                    step.update(state="failed", message=pre[sw.id])
+                    self.say(sw.id, "Failed: " + pre[sw.id], "err")
                     continue
                 step["state"] = "running"
                 ok, msg = self._one(sw, m)
@@ -1039,6 +1107,7 @@ class Job:
                     ok, msg = self._verify(sw, msg)
                 step.update(state="done" if ok else "failed", message=msg)
                 self.say(sw.id, ("Done: " if ok else "Failed: ") + msg, "note" if ok else "err")
+            self._prefetch_clean()
             rows = survey(self.cfg, only=[s["id"] for s in self.steps])
             self.after = {r["id"]: r for r in rows}
             states = {s["state"] for s in self.steps}
@@ -1289,6 +1358,38 @@ class Installer:
             job.start()
         return job
 
+    def repair(self, ids: list[str], start: bool = True, timeout_s: float | None = None) -> Job:
+        """Reinstall Form Studio's own copy of each module the health check found broken (form/modules/doctor.py),
+        with its usual method, as one install job. Each is built in a temporary folder and replaces the broken one
+        only when it worked. A module Form Studio did not install is refused."""
+        from .modules import doctor
+        ours = {it["id"] for it in doctor.installed_folders(self.cfg)}
+        known = {s.id: s for s in REGISTRY}
+        pairs = []
+        for sid in dict.fromkeys(ids or []):
+            sw = known.get(sid)
+            if sw is None:
+                raise InstallError(f"Unknown item “{sid}”.")
+            if sid not in ours:
+                raise InstallError(f"Form Studio did not install {sw.label} here, so it cannot repair it.",
+                                   "Reinstall your own copy yourself, or install the tested copy under Settings › Modules.")
+            m = plan(sw, ctx={"cfg": self.cfg})
+            if m is None or m.kind not in ("action", "command"):
+                raise InstallError(f"Form Studio cannot reinstall {sw.label} by itself here.")
+            pairs.append((sw, m))
+        if not pairs:
+            raise InstallError("Nothing to repair.")
+        with self._lock:
+            if any(j.state == "running" for j in self.jobs.values()):
+                raise InstallError("An install is already running.", "Wait for it, or cancel it.", status=409)
+            job = Job(self.cfg, pairs, timeout_s or DEFAULT_TIMEOUT_S, self.on_done)
+            job.force = True
+            job.kind = "repair"
+            self.jobs[job.id] = job
+        if start:
+            job.start()
+        return job
+
     # -- upgrading FORM itself (pip / uv / a source checkout; the packaged app is replaced by a download) --
     def update(self, shown: str | None = None, start: bool = True, timeout_s: float | None = None) -> Job:
         """Run FORM's own upgrade command as an install job with a streamed log. `shown` is the command the user
@@ -1520,12 +1621,17 @@ class AutoJob(Job):
     def run(self) -> None:
         try:
             ensure_user_bin_on_path()
+            pre = self._prefetch()
             for step, (sw, _m) in zip(self.steps, self.pairs):
                 if self._cancel.is_set():
                     step.update(state="cancelled", message="not started")
                     continue
                 if sw.id in self._skip:
                     step.update(state="skipped", message="skipped")
+                    continue
+                if pre.get(sw.id):
+                    step.update(state="failed", message=pre[sw.id], action=None)
+                    self.say(sw.id, "Not done: " + pre[sw.id], "err")
                     continue
                 step["state"] = "running"
                 ok, msg = self._auto_one(sw, step)
@@ -1535,6 +1641,7 @@ class AutoJob(Job):
                 if step["state"] != "skipped":
                     step.update(state="done" if ok else "failed", message=msg, action=None)
                     self.say(sw.id, ("Done: " if ok else "Not done: ") + msg, "note" if ok else "err")
+            self._prefetch_clean()
             self.after = {r["id"]: r for r in survey(self.cfg, only=[s["id"] for s in self.steps])}
             states = {s["state"] for s in self.steps}
             self.state = "cancelled" if "cancelled" in states else "failed" if "failed" in states else "done"

@@ -58,6 +58,11 @@ def install(mid: str, dest: Path, io=None, cache: Path | None = None) -> dict:
             shutil.rmtree(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
         part.rename(dest)
+        try:
+            from . import doctor
+            doctor.write_manifest(dest)                 # what the health check verifies later
+        except Exception:                               # noqa: BLE001
+            pass
     except BaseException:
         shutil.rmtree(part, ignore_errors=True)
         raise
