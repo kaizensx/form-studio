@@ -4,8 +4,11 @@ import "F.js" as F
 
 // The Bench, open (direction I, decision 5): the pane widened into all four chapters at once, over the stage. No tabs:
 // every study, route and document of the open design is on one sheet, each with its state; a row that cannot run is
-// dimmed and says what it needs. Filters by state, a find field ("/"), and the selected row opened at the foot with
-// the exact request Run makes. A sheet is for reading, so its glass is denser than a pane's (80 % plate).
+// dimmed and says what it needs. Filters by state, a find field ("/": Enter runs the first match that fits the design
+// in front), stars that pin a row to the head of its chapter, and the selected row opened at the foot: an example
+// picture (rendered by Form Studio from a bundled sample at build time: form/benchcards.py, scripts/bench_examples.py),
+// Works on, You give, You get, Needs (with sizes), and the exact request Run makes. A row the design has nothing for
+// has Start instead of Run: Home's composer, filled with a starter that makes a design it works on. A sheet is for reading, so its glass is denser than a pane's (80 % plate).
 // Ctrl+B, the button in the top right or Esc close it.
 Glass {
     id: bs
@@ -49,6 +52,7 @@ Glass {
             value: bs.look; onPicked: function (v) { bs.look = v } }
         Field { id: finder; objectName: "benchFind"; visible: bs.cols >= 4; anchors.right: lookSeg.left; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: bs.width >= 1180 ? 220 : 136; height: 32
             placeholder: "Find a job   /"; onEdited: function (t) { Store.benchFind = t }
+            onAccepted: function (t) { if (t.trim() !== "") Store.benchEnter(t) }
             // Esc (Main.qml) clears the find first, then closes the sheet
             Connections { target: Store; function onBenchFindChanged() { if (finder.text !== Store.benchFind) finder.text = Store.benchFind } } } }
 
@@ -74,21 +78,46 @@ Glass {
 
     // the selected row, opened: the exact request, and the buttons
     Rectangle { id: foot; objectName: "benchFoot"; x: 28; width: parent.width - 56; anchors.bottom: parent.bottom; anchors.bottomMargin: 22
-        height: bs.sel ? Math.max(84, fc.implicitHeight + 28) : 0; visible: !!bs.sel; radius: 14; color: Theme.alpha(Theme.lineBase, Theme.dark ? 0.045 : 0.035); border.color: Theme.rule
+        height: bs.sel ? Math.max(84, fc.implicitHeight + 28, pic.visible ? pic.height + 28 : 0) : 0; visible: !!bs.sel; radius: 14; color: Theme.alpha(Theme.lineBase, Theme.dark ? 0.045 : 0.035); border.color: Theme.rule
         readonly property bool off: !!bs.sel && (bs.sel.state === "unavailable" || bs.sel.state === "n/a")
-        Column { id: fc; x: 16; y: 14; width: parent.width - 32 - fb.width - 16; spacing: 6
+        readonly property var card: bs.sel && bs.sel.card ? bs.sel.card : null
+        readonly property var ex: card && card.example ? card.example : null
+        // the example: a picture Form Studio rendered from a bundled sample (never a stock image), with what it shows
+        Rectangle { id: pic; objectName: "benchExample"; x: 14; y: 14; visible: !!foot.ex && bs.width >= 760
+            width: 180; height: 110 + capT.implicitHeight + 6; radius: 10; color: "transparent"
+            Rectangle { width: parent.width; height: 110; radius: 10; clip: true; color: Theme.plate2; border.color: Theme.rule
+                Image { anchors.fill: parent; anchors.margins: 1; fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true; asynchronous: true
+                    source: foot.ex ? Qt.resolvedUrl("../../assets/" + foot.ex.image) : "" } }
+            Txt { id: capT; y: 116; width: parent.width; kind: "fine"; tone: 3; maximumLineCount: 3; elide: Text.ElideRight
+                text: foot.ex ? (foot.ex.result ? "Example result: " : "") + foot.ex.caption : "" } }
+        Column { id: fc; x: pic.visible ? pic.x + pic.width + 16 : 16; y: 14; width: parent.width - x - 16 - fb.width - 16; spacing: 6
             Item { width: parent.width; height: 16
                 Txt { id: fl1; mono: true; font.pixelSize: 11; font.weight: Theme.wMedium; font.letterSpacing: 1.0; font.capitalization: Font.AllUppercase; tone: 2; text: bs.sel ? bs.sel.label : ""; wrapMode: Text.NoWrap }
                 Txt { anchors.left: fl1.right; anchors.leftMargin: 12; anchors.baseline: fl1.baseline; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.NoWrap
                     text: !bs.sel ? "" : [Store.benchSays(bs.sel), bs.sel.by === "agent" ? "uses your agent" : bs.sel.by === "person" ? "only you" : "", bs.sel.heavy ? "takes minutes" : "",
                                           bs.sel.headline && bs.sel.state !== "never" ? bs.sel.headline + " " + bs.sel.evidence : ""].filter(function (x) { return x !== "" }).join(" · ") } }
             Txt { width: parent.width; tone: 2; text: bs.sel ? (foot.off ? "Needs: " + (bs.sel.why || "") + ". " : "") + (bs.sel.doc || "") : "" }
+            // Works on · You give · You get · Needs, with sizes (form/benchcards.py)
+            Column { objectName: "benchFacts"; visible: !!foot.card; spacing: 3; width: parent.width
+                Repeater { model: foot.card ? [["Works on", foot.card.works_on], ["You give", foot.card.you_give], ["You get", foot.card.you_get],
+                                                ["Needs", foot.card.needs.map(function (n) { return n.label + (n.size ? " (" + n.size + ")" : "") }).join(" · ")]] : []
+                    Row { required property var modelData; required property int index
+                        objectName: "benchFact" + index
+                        spacing: 10
+                        Txt { width: 64; kind: "fine"; tone: 3; text: modelData[0]; wrapMode: Text.NoWrap }
+                        Txt { width: fc.width - 74; kind: "fine"; color: Theme.ink; wrapMode: Text.WordWrap; text: modelData[1] } } } }
             Txt { objectName: "benchFootRequest"; visible: text !== ""; width: parent.width; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.WrapAnywhere
                 text: bs.sel && !foot.off ? Store.benchRequest(bs.sel).split("\n")[0] : "" } }
         Row { id: fb; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
             Btn { objectName: "benchFootRun"; kind: "primary"; visible: !!bs.sel && !foot.off && bs.sel.state !== "running"
                 text: !bs.sel ? "" : bs.sel.by === "agent" ? "Ask your agent" : bs.sel.by === "person" ? "Go to the release" : bs.sel.state === "current" ? "Run again" : "Run"
                 onClicked: { var e = bs.sel; if (e.by !== "engine") Store.benchOpen = false; Store.runStudy(e.id, e.state === "current") } }
+            Btn { objectName: "benchFootStart"; kind: "primary"; visible: !!bs.sel && bs.sel.state === "n/a" && !!bs.sel.start; text: "Start"
+                tip: bs.sel && bs.sel.start ? "Opens a new design with this written for you: “" + bs.sel.start.text + "”" : ""
+                onClicked: Store.benchStart(bs.sel) }
+            Btn { objectName: "benchFootStar"; kind: "quiet"; small: true; icon: "star"; visible: !!bs.sel && bs.sel.state !== "n/a"
+                active: !!bs.sel && Store.benchStarred(bs.sel.id); tip: bs.sel && Store.benchStarred(bs.sel.id) ? "Unstar" : "Star: lead the chapter, and in the ribbon's More"
+                onClicked: Store.benchStar(bs.sel.id) }
             Btn { kind: "quiet"; visible: !!bs.sel && bs.sel.state === "running"; busy: true; text: "Running…"; enabled: false }
             Btn { objectName: "benchFootOpen"; visible: !!bs.sel; text: "Open in " + (bs.sel ? ({ design: "Design", check: "Check", make: "Make", document: "Document" })[Store.benchChapter(bs.sel)] : "")
                 onClicked: { var e = bs.sel, ch = Store.benchChapter(e); Store.benchOpen = false; Store.setStage(Store.benchModeOf(ch)); if (ch !== "design" || Results.draws(e)) Store.benchPick(ch, e); else Store.openStudy(e) } } } }

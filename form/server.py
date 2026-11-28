@@ -830,6 +830,22 @@ def make_handler(st: Studio):
                 from . import dragface
                 return self._json(dragface.handles(st, p, str(body.get("feature") or ""),
                                                    body.get("values") if isinstance(body.get("values"), dict) else None))
+            # -- the stage's tools that write the design (form/stagetools.py): the gizmo, a dimension typed on the model --
+            if action == "place":
+                from . import stagetools
+                rot = body.get("rotate") if isinstance(body.get("rotate"), dict) else None
+                out = stagetools.place(st, p, str(body.get("part") or ""), body.get("move"), rot,
+                                       body.get("scale", 1), body.get("about"),
+                                       int(body["expect_head"]) if body.get("expect_head") is not None else None,
+                                       body.get("attached") if isinstance(body.get("attached"), list) else None,
+                                       str(body.get("label") or ""))
+                out["job"] = auto(out.pop("project"))
+                return self._json(out)
+            if action == "dim_edit":
+                from . import stagetools
+                return self._json(stagetools.dim_edit(st, p, int(body.get("axis", 0)), body.get("target"),
+                                                      float(body["mm"]) if body.get("mm") is not None else None,
+                                                      body.get("values") if isinstance(body.get("values"), dict) else None))
             # -- selections and annotations (form/selection.py) --
             if action in ("select", "annotate", "annotation", "annotation_delete", "annotation_analyze"):
                 from . import selection

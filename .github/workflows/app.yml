@@ -80,6 +80,8 @@ jobs:
         shell: bash
         run: |
           PY=.venv/bin/python; [ -f "$PY" ] || PY=.venv/Scripts/python.exe
+          # the Bench's example pictures: rendered by Form Studio from its bundled samples, only when one is stale
+          "$PY" scripts/bench_examples.py --if-stale
           "$PY" -m PyInstaller packaging/form.spec --noconfirm
       - name: Start the packaged app
         # Proves the bundle launches on this platform: the window loads, the engine answers, the CAD kernel starts.
