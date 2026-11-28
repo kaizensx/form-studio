@@ -1,6 +1,6 @@
 """Drag a face, change the parameter behind it (form/dragface.py, FaceDrag.qml): Cmd-drag (Ctrl-drag) on the top of a
-storage box raises its height, on its side widens it; the readout names the parameter and the draft's impact; a plain
-drag still orbits. Real presses on real pixels: the pixel to press is found by asking the viewport what is under it."""
+storage box raises its height, on its side widens it; the readout names the parameter and the draft's impact; released, the
+value is saved as one revision (wave N); a plain drag still orbits. Real presses on real pixels: the pixel to press is found by asking the viewport what is under it."""
 import json
 
 from _lib import make
@@ -86,13 +86,14 @@ def journey_drag_top_raises_height(ui):
     label = ui.item("faceDragLabel").property("text")
     ui.check("→" in label and "height" in label.lower(), f"the readout names it: {label}")
     ui.shot("drag-2-top-raised")
+    want = ui.store.get("draftValues")["inner_h"]
+    head = ui.js("Store.project.head")
     release(ui, b)
-    ui.settle(400)
-    ui.check(ui.js("Store.hasDraft"), "the change stays as a draft to commit or discard")
-    S["inner_h"] = ui.store.get("draftValues")["inner_h"]
+    # wave N: released, the value is built and saved as one revision (no draft was open before the drag)
+    ui.wait_until(lambda: ui.js("Store.project.head") == head + 1 and not ui.js("Store.hasDraft"), 120, "one revision on release")
+    ui.eq(ui.store.get("head")["values"]["inner_h"], want, "the revision holds the dragged value")
+    S["inner_h"] = want
     ui.shot("drag-3-released")
-    ui.run_js("Store.discard()")
-    ui.wait_until(lambda: not ui.js("Store.hasDraft"), 10, "the draft to go")
 
 
 def journey_drag_side_widens(ui):
@@ -107,11 +108,11 @@ def journey_drag_side_widens(ui):
     key = _info(ui)["best"]["key"]
     ui.check(key in ("inner_w", "inner_d"), f"the side is a size of the box: {key}")
     ui.wait_until(lambda: key in (ui.store.get("draftValues") or {}), 30, "the size to change")
+    head = ui.js("Store.project.head")
     release(ui, b)
-    ui.wait_until(lambda: ui.store.get("preview") is not None, 120, "the draft to rebuild")
+    ui.wait_until(lambda: ui.js("Store.project.head") == head + 1 and not ui.js("Store.hasDraft"), 120, "one revision on release")
     ui.settle(600)
     ui.shot("drag-5-side-widened")
-    ui.run_js("Store.discard()")
 
 
 def journey_plain_drag_orbits(ui):

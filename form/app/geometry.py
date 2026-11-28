@@ -36,7 +36,8 @@ def smooth_normals(pos: np.ndarray, tri: np.ndarray) -> np.ndarray:
 class MeshGeometry(QQuick3DGeometry):
     """One feature's triangles. `positions` and `indices` are the base64 arrays the engine returns.
 
-    An analysis map (form/analysis.py) also sets `colors` (one sRGB RGBA byte quad per vertex, drawn by clay.frag when
+    An analysis map (form/analysis.py) also brings `normals` (the B-rep's own at each vertex, used instead of the
+    smoothed triangle normals: the zebra stripes are drawn from them), `colors` (one sRGB RGBA byte quad per vertex, drawn by clay.frag when
     its uMap is on) and `values` (one float per vertex, NaN where there is none) for `valueAt`.
     """
     changed = Signal()
@@ -44,7 +45,7 @@ class MeshGeometry(QQuick3DGeometry):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._pos, self._idx = "", ""
-        self._col, self._val = "", ""
+        self._col, self._val, self._nrm = "", "", ""
         self._P = self._T = self._V = self._C = None
         self._lo, self._hi = QVector3D(), QVector3D()
 
@@ -58,7 +59,8 @@ class MeshGeometry(QQuick3DGeometry):
         if not len(pos) or not len(tri):
             self.update()
             return
-        cols = [pos, smooth_normals(pos, tri)]
+        nrm = _b64(self._nrm, np.float32).reshape(-1, 3) if self._nrm else np.zeros((0, 3), dtype=np.float32)
+        cols = [pos, nrm if len(nrm) == len(pos) else smooth_normals(pos, tri)]     # the B-rep's own normals when given
         rgba = _b64(self._col, np.uint8).reshape(-1, 4) if self._col else np.zeros((0, 4), dtype=np.uint8)
         coloured = len(rgba) == len(pos)
         if coloured:                                    # vertex colours are sRGB; the shader works in linear light
@@ -138,6 +140,7 @@ class MeshGeometry(QQuick3DGeometry):
         v = v if isinstance(v, dict) else {}
         self._pos, self._idx = v.get("positions") or "", v.get("indices") or ""
         self._col, self._val = v.get("colors") or "", v.get("values") or ""
+        self._nrm = v.get("normals") or ""
         self._rebuild()
 
     source = Property("QVariant", _get_src, _set_src, notify=changed)
@@ -276,6 +279,57 @@ class LineGeometry(QQuick3DGeometry):
     points = Property("QVariantList", _get_points, _set_points, notify=changed)
     meshPositions = Property(str, _get_mp, _set_mp, notify=changed)
     meshIndices = Property(str, _get_mi, _set_mi, notify=changed)
+
+
+def wide_quads(seg: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Line segments (n, 6) as screen-facing quads for shaders/wideline.vert: four corners a segment, each with the
+    segment's two ends (position, normal) and (side, end) in UV0; two triangles a segment."""
+    seg = np.ascontiguousarray(seg, dtype=np.float32).reshape(-1, 6)
+    n = len(seg)
+    a, b = seg[:, :3], seg[:, 3:]
+    su = np.array([[-1, 0], [1, 0], [-1, 1], [1, 1]], dtype=np.float32)
+    vert = np.concatenate([np.repeat(a, 4, axis=0), np.repeat(b, 4, axis=0), np.tile(su, (n, 1))], axis=1)
+    base = (np.arange(n, dtype=np.uint32) * 4)[:, None]
+    idx = (base + np.array([0, 1, 2, 2, 1, 3], dtype=np.uint32)).reshape(-1)
+    return vert.astype(np.float32), idx.astype(np.uint32)
+
+
+@QmlElement
+class WideLineGeometry(QQuick3DGeometry):
+    """The engine's edge segments (`segments`, base64 like LineGeometry's) drawn as quads a set number of pixels wide
+    (shaders/wideline.vert): Metal and Vulkan draw a line primitive one pixel wide only. `count` is the segments."""
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._data, self._n = "", 0
+
+    def _set_data(self, v):
+        v = v or ""
+        if v == self._data:
+            return
+        self._data = v
+        self.clear()
+        seg = _b64(v, np.float32)
+        seg = seg[: len(seg) - len(seg) % 6].reshape(-1, 6)
+        self._n = int(len(seg))
+        if len(seg):
+            vert, idx = wide_quads(seg)
+            self.setStride(32)
+            self.setVertexData(QByteArray(vert.tobytes()))
+            self.setIndexData(QByteArray(idx.tobytes()))
+            self.setPrimitiveType(QQuick3DGeometry.PrimitiveType.Triangles)
+            self.addAttribute(A.PositionSemantic, 0, A.F32Type)
+            self.addAttribute(A.NormalSemantic, 12, A.F32Type)
+            self.addAttribute(A.TexCoord0Semantic, 24, A.F32Type)
+            self.addAttribute(A.IndexSemantic, 0, A.U32Type)
+            pts = seg.reshape(-1, 3)
+            self.setBounds(QVector3D(*map(float, pts.min(axis=0))), QVector3D(*map(float, pts.max(axis=0))))
+        self.update()
+        self.changed.emit()
+
+    segments = Property(str, lambda self: self._data, _set_data, notify=changed)
+    count = Property(int, lambda self: self._n, notify=changed)
 
 
 @QmlElement

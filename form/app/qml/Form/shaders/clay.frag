@@ -23,6 +23,43 @@ void MAIN()
     // a soft sheen at grazing angles, as a studio's walls give a satin surface (never on an analysis map)
     vec3 sheen = BASE_COLOR.rgb * 0.05 * pow(edge, 3.0) * (1.0 - uMap);
     EMISSIVE_COLOR = ambient + sheen + uGlow.rgb + uRim.rgb * pow(edge, 2.6) * (1.0 - uMap);
+    // wave M's shading presets (Store.shading), never on an analysis map: uShade 1 clay (a matcap lit from the eye:
+    // a key from the upper left of the view, a soft fill and a rim, no shadow or reflection), 2 technical (flat
+    // uFlat with a faint tone by facing so faces still part), 4 silhouette (uFlat alone). 0 is the studio above;
+    // X-ray (3) is the ghost below with every edge drawn by the Viewport.
+    if (uShade > 0.5 && uShade < 1.5) {
+        vec3 vn = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+        float key = clamp(dot(vn, normalize(vec3(-0.45, 0.6, 0.66))) * 0.5 + 0.5, 0.0, 1.0);
+        float rim = pow(1.0 - clamp(vn.z, 0.0, 1.0), 2.4);
+        vec3 c = uColor.rgb;
+        EMISSIVE_COLOR = c * (0.4 + 0.6 * key) + vec3(0.07) * rim + uGlow.rgb + uRim.rgb * pow(edge, 2.6);
+        BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
+        SPECULAR_AMOUNT = 0.0;
+    } else if (uShade > 1.5 && uShade < 2.5) {
+        vec3 vn = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+        EMISSIVE_COLOR = uFlat.rgb * (0.94 + 0.06 * clamp(vn.z, 0.0, 1.0)) + uGlow.rgb * 2.0;
+        BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
+        SPECULAR_AMOUNT = 0.0;
+    } else if (uShade > 3.5) {
+        EMISSIVE_COLOR = uFlat.rgb + uGlow.rgb;
+        BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
+        SPECULAR_AMOUNT = 0.0;
+    }
+    // zebra (uZebra: the number of stripes; 0 = off): light bars reflected in the surface. The phase is the angle of
+    // the reflected view above the view's horizon, as form/analysis.py zebra_field computes it, from the normal the
+    // map's mesh carries (the B-rep's own). The band's edge is smoothed over one pixel's change of phase.
+    if (uZebra > 0.5) {
+        vec3 v = normalize(CAMERA_POSITION - VAR_WORLD_POSITION);     // towards the eye
+        vec3 r = 2.0 * dot(n, v) * n - v;
+        vec3 up = normalize(vec3(VIEW_MATRIX[0][1], VIEW_MATRIX[1][1], VIEW_MATRIX[2][1]));
+        float ph = acos(clamp(dot(r, up), -1.0, 1.0)) / 3.14159265 * uZebra;
+        float t = 0.5 + 0.5 * cos(6.2831853 * ph);
+        float w = max(fwidth(t), 1e-4);
+        float band = smoothstep(0.5 - w, 0.5 + w, t);
+        EMISSIVE_COLOR = mix(vec3(0.011, 0.011, 0.012), vec3(0.84, 0.83, 0.79), band);
+        BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
+        SPECULAR_AMOUNT = 0.0;
+    }
     // a ghost (uGhost → 1: a sketch is open on the part): the clay thinned to a veil, firmer where the surface turns
     // away from the eye, so the silhouette still reads. The material blends it after a depth pass of its own
     // (Viewport.qml), so only the nearest surface is drawn; its own light is halved, so no face burns out.

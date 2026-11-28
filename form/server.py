@@ -270,10 +270,12 @@ def make_handler(st: Studio):
             # -- analysis on the model (form/analysis.py): maps, orientations --
             if rest == "/analysis":
                 from . import analysis
-                return self._json(analysis.run_map(st, p, q.get("map") or "thickness", int(q["rev"]) if q.get("rev") else None))
+                return self._json(analysis.run_map(st, p, q.get("map") or "thickness", int(q["rev"]) if q.get("rev") else None,
+                                                   pull=q.get("pull") or "+z", min_draft=q.get("min_draft") or 1.0))
             if rest == "/analysis.png":
                 from . import analysis
-                r = analysis.run_map(st, p, q.get("map") or "thickness", int(q["rev"]) if q.get("rev") else None)
+                r = analysis.run_map(st, p, q.get("map") or "thickness", int(q["rev"]) if q.get("rev") else None,
+                                     pull=q.get("pull") or "+z", min_draft=q.get("min_draft") or 1.0)
                 return self._send(200, analysis.render_map_png(r, f"{p['name']} - r{r['rev']:02d}", q.get("view") or "iso",
                                                                edges=st.view(p, r["rev"]).get("edges")), "image/png")
             if rest == "/orient":
@@ -824,6 +826,10 @@ def make_handler(st: Studio):
                 return self._json(dragface.find(st, p, body.get("at"), body.get("normal"),
                                                 int(body["rev"]) if body.get("rev") is not None else None,
                                                 body.get("values") if isinstance(body.get("values"), dict) else None))
+            if action == "drag_handles":
+                from . import dragface
+                return self._json(dragface.handles(st, p, str(body.get("feature") or ""),
+                                                   body.get("values") if isinstance(body.get("values"), dict) else None))
             # -- selections and annotations (form/selection.py) --
             if action in ("select", "annotate", "annotation", "annotation_delete", "annotation_analyze"):
                 from . import selection

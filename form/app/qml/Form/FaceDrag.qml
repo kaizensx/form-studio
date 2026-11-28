@@ -1,11 +1,14 @@
 import QtQuick
 import "F.js" as F
 
-// Drag a face, change the parameter behind it (form/dragface.py). Cmd-drag (Ctrl-drag on Windows and Linux) on a face
-// of the part: the engine finds the parameter that moves that face (one rebuild per parameter, measured along the
-// face's normal), then the pointer's travel along the normal on screen becomes the parameter's value. The value goes
-// into the draft (Store.setParam), so the part rebuilds as it moves and the draft's impact (volume, interfaces, fit)
-// is the usual one. Releasing keeps the draft; commit or discard it as with any other change.
+// Direct manipulation on the stage (wave N; form/dragface.py). Cmd-drag (Ctrl-drag on Windows and Linux) a face of the
+// part, or drag the handle drawn on a selected round feature (a fillet, a hole's wall, a boss): the engine finds the
+// parameter that moves that face (one rebuild per parameter, measured along the face's normal), then the pointer's
+// travel along the normal on screen becomes the parameter's value. The part rebuilds in the kernel as it moves (the
+// draft preview). Shift snaps: the value to whole steps, the face level with another flat face parallel to it.
+// On release the value is committed as one revision. A value the design refuses (a constraint, a failed build) is
+// not saved: the readout says why and the part snaps back. A drag over a draft that was already open adds to that
+// draft instead (its other changes are not committed for you).
 // Every other press passes through to the viewport underneath (orbit, pick, measure, annotate).
 Item {
     id: fd
@@ -13,19 +16,27 @@ Item {
     required property var vp
     property bool active: false              // a drag is under way
     property bool asking: false              // waiting for the engine to say which parameter
-    property var info: null                  // the engine's answer: { best, candidates, feature_label, text }
+    property var info: null                  // the engine's answer: { best, candidates, feature_label, text, snaps }
     property real travel: 0                  // mm along the face's normal
     property real value: NaN
     property real from: NaN
     property point down
     property point at
     property var dir: null                   // screen pixels per mm along the face's normal
+    property bool ownDraft: true             // no draft was open when the drag began: release commits it
+    property bool shift: false
+    property string snapped: ""              // what the face snapped to ("" none)
+    // after release: "" | "building" (the last value is built) | "saving" | "saved" | "refused" | "kept" (a draft)
+    property string phase: ""
+    property string said: ""                 // the outcome in words (the refusal's reason)
     readonly property var best: info && info.best ? info.best : null
 
     function valueFor(mm) {                  // dragface.value_for: travel → value, on its step, in its range
         var b = best
         var v = b.value + mm / b.rate
-        if (b.step) v = Math.round(v / b.step) * b.step
+        var st = b.step || 0
+        if (shift) st = Math.max(st, b.unit === "mm" || !b.unit ? 1 : (st || 1) * 5)      // Shift: whole steps
+        if (st) v = Math.round(v / st) * st
         return Math.min(b.max, Math.max(b.min, v))
     }
     function impact() {                      // the draft's computed volume change, when the preview has it
@@ -37,41 +48,44 @@ Item {
         return "Volume " + F.fmt(m.to, 1) + " cm³ (" + (d >= 0 ? "+" : "−") + F.fmt(Math.abs(d), 2) + ")"
     }
 
-    MouseArea {
-        id: area
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        onPressed: function (e) {
-            var cmd = !!(e.modifiers & Qt.ControlModifier)
-            if (!cmd || !fd.vp.interactive || fd.vp.measuring || fd.vp.selecting || fd.vp.mapShown || !Store.pid) { e.accepted = false; return }
-            var h = fd.vp.hitAt(e.x, e.y)
-            if (!h) { e.accepted = false; return }
-            fd.down = Qt.point(e.x, e.y); fd.at = fd.down
-            fd.travel = 0; fd.info = null; fd.value = NaN; fd.from = NaN; fd.active = true; fd.asking = true
-            // which way the face's normal points on screen, in pixels per millimetre
-            var s = Qt.vector3d(h.shown[0], h.shown[1], h.shown[2]).plus(fd.vp.shift)
-            var n = Qt.vector3d(h.normal[0], h.normal[1], h.normal[2])
-            var a = fd.vp._px(s), b = fd.vp._px(s.plus(n.times(10)))
-            var dx = a && b ? (b.x - a.x) / 10 : 0, dy = a && b ? (b.y - a.y) / 10 : 0
-            // a face seen square-on: pull up to push it out
-            fd.dir = Math.hypot(dx, dy) > 0.15 / Math.max(1e-6, fd.vp.mmPerPx) ? Qt.point(dx, dy) : Qt.point(0, -1 / Math.max(1e-6, fd.vp.mmPerPx))
-            // from the open draft's values, so a second drag carries on from where the first left the parameter
-            Store.ppost("/drag_face", { at: h.at, normal: h.normal, values: Store.draftValues || ({}) }).then(function (r) {
-                fd.asking = false
-                if (!fd.active) return
-                fd.info = r
-                if (r.best) { fd.from = r.best.value; fd.apply() }
-            }, function (err) { fd.asking = false; fd.info = { text: err && err.message ? err.message : "This face could not be traced to a parameter." } })
+    // a drag starts at a surface point: from a Cmd-press on the part, or a press on a handle
+    function begin(h, x, y) {
+        down = Qt.point(x, y); at = down
+        travel = 0; info = null; value = NaN; from = NaN; active = true; asking = true; snapped = ""; phase = ""; said = ""
+        hide.stop(); settle.stop()
+        ownDraft = !Store.hasDraft
+        // which way the face's normal points on screen, in pixels per millimetre
+        var s = Qt.vector3d(h.shown[0], h.shown[1], h.shown[2]).plus(vp.shift)
+        var n = Qt.vector3d(h.normal[0], h.normal[1], h.normal[2])
+        var a = vp._px(s), b = vp._px(s.plus(n.times(10)))
+        var dx = a && b ? (b.x - a.x) / 10 : 0, dy = a && b ? (b.y - a.y) / 10 : 0
+        // a face seen square-on: pull up to push it out
+        dir = Math.hypot(dx, dy) > 0.15 / Math.max(1e-6, vp.mmPerPx) ? Qt.point(dx, dy) : Qt.point(0, -1 / Math.max(1e-6, vp.mmPerPx))
+        // from the open draft's values, so a second drag carries on from where the first left the parameter
+        Store.ppost("/drag_face", { at: h.at, normal: h.normal, values: Store.draftValues || ({}) }).then(function (r) {
+            fd.asking = false
+            fd.info = r
+            if (r.best) { fd.from = r.best.value; fd.apply() }
+            if (!fd.active) fd.finish()
+        }, function (err) { fd.asking = false; fd.info = { text: err && err.message ? err.message : "This face could not be traced to a parameter." } })
+    }
+    function move(x, y, mods) {
+        at = Qt.point(x, y)
+        shift = !!(mods & Qt.ShiftModifier)
+        var d = dir, mx = x - down.x, my = y - down.y
+        var t = (mx * d.x + my * d.y) / (d.x * d.x + d.y * d.y)
+        snapped = ""
+        // Shift: level with another flat face parallel to this one, when the pointer is within 8 px of it
+        if (shift && info && info.snaps) {
+            var pxmm = Math.hypot(d.x, d.y), near = null
+            for (var i = 0; i < info.snaps.length; i++) {
+                var sn = info.snaps[i]
+                if (Math.abs(sn.travel_mm - t) * pxmm <= 8 && (!near || Math.abs(sn.travel_mm - t) < Math.abs(near.travel_mm - t))) near = sn
+            }
+            if (near) { t = near.travel_mm; snapped = "level with " + near.label }
         }
-        onPositionChanged: function (e) {
-            if (!fd.active) return
-            fd.at = Qt.point(e.x, e.y)
-            var d = fd.dir, mx = e.x - fd.down.x, my = e.y - fd.down.y
-            fd.travel = (mx * d.x + my * d.y) / (d.x * d.x + d.y * d.y)
-            fd.apply()
-        }
-        onReleased: { fd.active = false; hide.restart() }
-        onCanceled: { fd.active = false; hide.restart() }
+        travel = t
+        apply()
     }
     function apply() {
         if (!best) return
@@ -80,31 +94,156 @@ Item {
         value = v
         Store.setParam(best.key, v)
     }
-    Timer { id: hide; interval: 2600; onTriggered: if (!fd.active) fd.info = null }
+    // released: wait for the last value's build, then keep it as one revision or say why not and put it back
+    function finish() {
+        if (asking) return                              // begin() calls this again with the engine's answer
+        if (!best || isNaN(value) || Math.abs(value - from) < 1e-9) { phase = ""; hide.restart(); return }
+        phase = "building"; settle.n = 0; settle.restart()
+    }
+    function _settled() {
+        var key = best.key, dv = Store.draftValues || ({})
+        if (Store._pvBusy || Store._pvAgain || Store._previewTimer.running) return false
+        if (Store.draftError) return true
+        return !!Store.preview && (dv[key] === undefined || Math.abs(dv[key] - value) < 1e-9)
+    }
+    Timer { id: settle; interval: 60; repeat: true; property int n: 0
+        onTriggered: {
+            n++
+            if (!fd._settled() && n < 1500) return
+            stop()
+            var key = fd.best.key, e = Store.draftError
+            if (e || n >= 1500) {
+                fd.phase = "refused"
+                fd.said = e ? (e.message || "The design refused this value.") + (e.hint ? " " + e.hint : "") : "The kernel did not finish building it."
+                if (fd.ownDraft) Store.discard(); else Store.setParam(key, fd.from, true)     // snap back
+                // (the readout keeps the value that was tried, in the signal colour, with the reason under it)
+                hide.interval = 6000; hide.restart()
+                return
+            }
+            if (!fd.ownDraft) { fd.phase = "kept"; fd.said = "Added to the open draft: commit or discard it with its other changes."; hide.interval = 3600; hide.restart(); return }
+            fd.phase = "saving"
+            Store.draftNote = "Dragged " + fd.best.label + " from " + F.fmt(fd.from, 2) + " to " + F.fmt(fd.value, 2) + (fd.best.unit ? " " + fd.best.unit : "")
+            Store.draftOrigin = "user"
+            var head = Store.project ? Store.project.head : 0
+            Store.commit()
+            saved.head = head; saved.n = 0; saved.restart()
+        } }
+    Timer { id: saved; interval: 80; repeat: true; property int head: 0; property int n: 0
+        onTriggered: {
+            n++
+            if (Store.project && Store.project.head > head && !Store.hasDraft) { stop(); fd.phase = "saved"; fd.said = "Saved as " + F.pad(Store.project.head); hide.interval = 2600; hide.restart() }
+            else if (Store.draftError || n > 400) { stop(); fd.phase = "refused"; fd.said = Store.draftError ? Store.draftError.message : "It could not be saved."
+                if (fd.ownDraft) Store.discard(); hide.interval = 6000; hide.restart() }
+        } }
+    Timer { id: hide; interval: 2600; onTriggered: if (!fd.active) { fd.info = null; fd.phase = ""; fd.said = "" } }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton
+        onPressed: function (e) {
+            var cmd = !!(e.modifiers & Qt.ControlModifier)
+            if (!cmd || !fd.vp.interactive || fd.vp.measuring || fd.vp.selecting || fd.vp.mapShown || !Store.pid || fd.busy) { e.accepted = false; return }
+            var h = fd.vp.hitAt(e.x, e.y)
+            if (!h) { e.accepted = false; return }
+            fd.begin(h, e.x, e.y)
+        }
+        onPositionChanged: function (e) { if (fd.active) fd.move(e.x, e.y, e.modifiers) }
+        onReleased: { fd.active = false; fd.finish() }
+        onCanceled: { fd.active = false; fd.finish() }
+    }
+    readonly property bool busy: phase === "building" || phase === "saving"
+
+    // ── handles: a round feature that is selected (a fillet, a hole's wall, a boss) shows where to drag it ──
+    property var handles: []
+    property string _hkey: ""
+    readonly property string handleKey: Store.feature && Store.project && !vp.asm && !vp.mapShown && !vp.sketching && !Store.compare && vp.interactive && !vp.lite
+                                        ? Store.pid + "|" + Store.project.head + "|" + Store.feature + "|" + JSON.stringify(Store.draftValues || {}) : ""
+    onHandleKeyChanged: handleFetch.restart()
+    Timer { id: handleFetch; interval: 220
+        onTriggered: {
+            // never while a drag is under way: a new list would make the handle being held anew and drop its press
+            if (fd.active || fd.busy) { restart(); return }
+            var k = fd.handleKey
+            if (!k) { fd.handles = []; fd._hkey = ""; return }
+            if (k === fd._hkey) return
+            fd._hkey = k
+            Store.ppost("/drag_handles", { feature: Store.feature, values: Store.draftValues || ({}) }).then(function (r) {
+                if (fd._hkey !== k || fd.active) return
+                // of the points round the face, the one that turns about 55° from the eye: on the side you see, and
+                // with room on screen to drag along its normal
+                var ra = fd.vp.az * Math.PI / 180, re = fd.vp.el * Math.PI / 180
+                var eye = [Math.sin(ra) * Math.cos(re), -Math.cos(ra) * Math.cos(re), Math.sin(re)]
+                var pts = (r.handles || []).filter(function (h) { return h.face !== "plane" }), bestH = null, bs = 9
+                pts.forEach(function (h) { var c = h.normal[0] * eye[0] + h.normal[1] * eye[1] + h.normal[2] * eye[2]
+                    var sc = c < 0.12 ? 5 + Math.abs(c) : Math.abs(c - 0.57); if (sc < bs) { bs = sc; bestH = h } })
+                fd.handles = bestH ? [bestH] : []
+            }, function () { if (fd._hkey === k) fd.handles = [] })
+        } }
+    Repeater {
+        model: fd.handles
+        Item {
+            id: hd
+            objectName: "dragHandle"
+            required property var modelData
+            readonly property var h: ({ at: modelData.at, shown: modelData.at, normal: modelData.normal })
+            // where it is on screen, and which way the normal points there (follows the camera)
+            readonly property var px: { var _d = [fd.vp.dist, fd.vp.az, fd.vp.el, fd.vp.target, fd.vp.shift, fd.vp.fitK, fd.vp.width, fd.vp.height, fd.vp.shownLeft, fd.vp.shownTop]
+                return fd.vp.designPx(Qt.vector3d(modelData.at[0], modelData.at[1], modelData.at[2])) }
+            readonly property var tip: { var _d = px
+                return fd.vp.designPx(Qt.vector3d(modelData.at[0] + modelData.normal[0] * 8, modelData.at[1] + modelData.normal[1] * 8, modelData.at[2] + modelData.normal[2] * 8)) }
+            readonly property real ang: px && tip ? Math.atan2(tip.y - px.y, tip.x - px.x) * 180 / Math.PI : -90
+            // it stays while it is dragged (its press holds the pointer) and only fades
+            visible: !!px
+            opacity: fd.active || fd.busy ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+            x: px ? px.x - 14 : 0; y: px ? px.y - 14 : 0; width: 28; height: 28
+            // a ring with an arrow along the face's normal: drag along it
+            Rectangle { anchors.centerIn: parent; width: hm.containsMouse || hm.pressed ? 16 : 13; height: width; radius: width / 2
+                color: Theme.alpha(Theme.plate2, 0.92); border.width: 2; border.color: Theme.datum
+                Behavior on width { NumberAnimation { duration: Theme.fast } } }
+            Item { anchors.centerIn: parent; width: 28; height: 2; rotation: hd.ang
+                Rectangle { x: 18; y: -1; width: 8; height: 2; radius: 1; color: Theme.datum }
+                Rectangle { x: 23; y: -3; width: 2; height: 6; radius: 1; color: Theme.datum; rotation: 0 } }
+            MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.SizeAllCursor; preventStealing: true
+                onPressed: function (e) { var p = mapToItem(fd, e.x, e.y); fd.begin(hd.h, p.x, p.y) }
+                onPositionChanged: function (e) { if (fd.active) { var p = mapToItem(fd, e.x, e.y); fd.move(p.x, p.y, e.modifiers) } }
+                onReleased: { fd.active = false; fd.finish() }
+                onCanceled: { fd.active = false; fd.finish() } }
+            Tip { show: hm.containsMouse && !hm.pressed; text: "Drag to change it. Shift snaps to whole steps and to other faces. Released, it is saved as one revision." }
+        }
+    }
 
     // the readout beside the pointer: what is changing, from what to what, and what it does
     Rectangle {
         id: tag
         objectName: "faceDragTag"
-        visible: fd.active || !!fd.info
+        visible: fd.active || !!fd.info || fd.phase !== ""
         x: Math.min(fd.at.x + 16, fd.width - width - 8); y: Math.max(8, fd.at.y - height - 14)
-        width: col.implicitWidth + 18; height: col.implicitHeight + 12; radius: Theme.rXs
-        color: Theme.alpha(Theme.plate2, 0.96); border.color: Theme.alpha(Theme.datum, 0.55)
+        width: Math.min(420, col.implicitWidth + 18); height: col.implicitHeight + 12; radius: Theme.rXs
+        color: Theme.alpha(Theme.plate2, 0.96); border.color: Theme.alpha(fd.phase === "refused" ? Theme.signal : Theme.datum, 0.55)
         Column {
             id: col
             x: 9; y: 6; spacing: 2
             Txt {
                 objectName: "faceDragLabel"
-                kind: "fine"; tone: 1; mono: !!fd.best; wrapMode: Text.NoWrap; color: Theme.datum
+                kind: "fine"; tone: 1; mono: !!fd.best; wrapMode: Text.NoWrap; color: fd.phase === "refused" ? Theme.signal : Theme.datum
                 text: fd.asking ? "Finding what drives this face…"
                     : fd.best ? fd.best.label + "  " + F.fmt(fd.from, 2) + " → " + F.fmt(isNaN(fd.value) ? fd.from : fd.value, 2) + " " + (fd.best.unit || "")
                     : fd.info && fd.info.text ? fd.info.text : ""
             }
             Txt {
                 kind: "fine"; tone: 3; wrapMode: Text.NoWrap
-                visible: !!fd.best
-                text: fd.best ? (fd.info.feature_label || "") + " · " + F.fmt(Math.abs(fd.best.rate), 2) + " mm per " + (fd.best.unit || "unit")
+                visible: !!fd.best && fd.phase === ""
+                text: fd.best ? (fd.snapped ? "Shift: " + fd.snapped : (fd.info.feature_label || "") + " · " + F.fmt(Math.abs(fd.best.rate), 2) + " mm per " + (fd.best.unit || "unit"))
                                 + (fd.impact() ? " · " + fd.impact() : "") : ""
+            }
+            Txt {
+                objectName: "faceDragOutcome"
+                kind: "fine"; tone: fd.phase === "refused" ? 1 : 2; width: Math.min(400, implicitWidth); wrapMode: Text.WordWrap
+                visible: fd.phase !== ""
+                color: fd.phase === "refused" ? Theme.signal : Theme.ink2
+                text: fd.phase === "building" ? "Building it in the kernel…" : fd.phase === "saving" ? "Saving…" : fd.said
             }
         }
     }

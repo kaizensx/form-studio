@@ -45,6 +45,23 @@ def cases():
     ]
 
 
+class Snaps(unittest.TestCase):
+    """Wave N: Shift snaps a dragged face level with another flat face parallel to it."""
+
+    def test_levels_of_parallel_faces_nearest_first(self):
+        planes = [((0, 0, 40), (0, 0, 1), "Box top"),           # the face itself: left out
+                  ((5, 5, 25), (0, 0, 1), "Step"),              # 15 mm below, same way
+                  ((0, 0, 0), (0, 0, -1), "Bottom"),            # 40 mm below, facing the other way
+                  ((9, 9, 52.5), (0, 0, 1), "Boss top"),        # 12.5 mm above
+                  ((0, 30, 10), (0, 1, 0), "Side"),             # not parallel: no level
+                  ((1, 1, 25.004), (0, 0, 1), "Step again")]    # the same level as Step: once
+        out = dragface.snap_levels(planes, (0, 0, 40), (0, 0, 1), reach=100)
+        self.assertEqual([o["travel_mm"] for o in out], [12.5, -15.0, -40.0])
+        self.assertEqual([o["label"] for o in out], ["Boss top", "Step", "Bottom"])
+        self.assertTrue(out[2]["facing"])
+        self.assertEqual(dragface.snap_levels(planes, (0, 0, 40), (0, 0, 1), reach=13), [{"travel_mm": 12.5, "label": "Boss top", "facing": False}])
+
+
 class DragFace(unittest.TestCase):
     def test_right_parameter_on_8_of_10(self):
         right, report = 0, []
