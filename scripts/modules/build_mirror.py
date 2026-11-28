@@ -63,19 +63,88 @@ TARGETS = {
     "windows-x86_64": ("x86_64-pc-windows-msvc", ("windows", "x86_64"), "windows-x86_64-none"),
 }
 # the exact source of copyleft components whose PyPI release has no sdist: the upstream tag of the same version
+GITHUB = "https://github.com/"
+OCCT_801 = "https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.tar.gz"
+OCP_BUILD = "https://raw.githubusercontent.com/CadQuery/ocp-build-system/v8.0.1.1.0/"
 SOURCES = {
-    ("netgen-mesher", "6.2.2608"): "https://github.com/NGSolve/netgen/archive/refs/tags/v6.2.2608.tar.gz",
-    ("netgen-occt", "7.8.1"): "https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_8_1.tar.gz",
+    ("netgen-mesher", "6.2.2608"): [("https://github.com/NGSolve/netgen/archive/refs/tags/v6.2.2608.tar.gz",
+                                     "SOURCE-netgen-mesher-6.2.2608.tar.gz")],
+    ("netgen-occt", "7.8.1"): [("https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_8_1.tar.gz",
+                                "SOURCE-netgen-occt-7.8.1.tar.gz")],
+    # cadquery-ocp-novtk 8.0.1.1.0 is built by CadQuery/ocp-build-system at tag v8.0.1.1.0
+    # (.github/workflows/build-ocp.yml: OCCT 8.0.1; .github/actions/build-occt-sdk: OCCT's tag V8_0_1 with
+    # patches/occt-8.0.1/switch-vtk-freetype-cmake-order.patch applied). The recipe itself is mirrored too, so the
+    # build can be repeated. The LGPL libraries it bundles besides OCCT are in BUNDLED below.
+    ("cadquery-ocp-novtk", "8.0.1.1.0"): [
+        (OCCT_801, "SOURCE-occt-8.0.1.tar.gz"),
+        (OCP_BUILD + "patches/occt-8.0.1/switch-vtk-freetype-cmake-order.patch",
+         "SOURCE-occt-8.0.1-switch-vtk-freetype-cmake-order.patch"),
+        ("https://github.com/CadQuery/ocp-build-system/archive/refs/tags/v8.0.1.1.0.tar.gz",
+         "SOURCE-ocp-build-system-8.0.1.1.0.tar.gz")],
 }
+# libraries a wheel bundles (found in the wheel's own library folder) with their licences; a copyleft one has its
+# source here. Read from the wheels: `strings` gives the versions.
+BUNDLED = {
+    "cadquery-ocp-novtk": {
+        "notice": ("Bundles, as unmodified shared libraries: Open CASCADE Technology 8.0.1 (LGPL-2.1 with the Open "
+                   "CASCADE exception; its source and the one patch applied are beside this file, with the build "
+                   "recipe); LibRaw (LGPL-2.1 or CDDL-1.0; 0.22.2 in the macOS and Windows wheels, 0.19.5 as built by "
+                   "AlmaLinux 8 in the Linux wheel; their sources are beside this file); FreeImage (3.18 on macOS and "
+                   "Windows, 3.17 on Linux) and FreeType, each used under its own non-copyleft licence (the FreeImage "
+                   "Public License 1.0 and the FreeType Licence, one of the licences each is offered under); the GCC "
+                   "OpenMP runtime libgomp on Linux (GPL-3.0 with the GCC Runtime Library Exception); and libjpeg, "
+                   "libpng, libtiff, libwebp, OpenJPEG, OpenJPH, jxrlib, JasPer, OpenEXR and Imath, LERC, Little CMS, "
+                   "libdeflate, zlib, zstd, xz, bzip2, fontconfig, libuuid, fmt, LLVM libc++ (macOS) and the Microsoft "
+                   "C++ runtime (Windows), each under its own permissive licence."),
+        "sources": {"0.22.2": [("https://www.libraw.org/data/LibRaw-0.22.2.tar.gz", "SOURCE-libraw-0.22.2.tar.gz")],
+                    # the Linux wheel's LibRaw: upstream 0.19.5 and AlmaLinux 8's source package with its patches
+                    # (the wheel does not record the distro release; 0.19.5-6.el8_10 is the newest at its build date)
+                    "0.19.5": [("https://www.libraw.org/data/LibRaw-0.19.5.tar.gz", "SOURCE-libraw-0.19.5.tar.gz"),
+                               ("https://vault.almalinux.org/8.10/AppStream/Source/Packages/LibRaw-0.19.5-6.el8_10.src.rpm",
+                                "SOURCE-libraw-0.19.5-6.el8_10.src.rpm")]},
+    },
+}
+# libquadmath (LGPL-2.1-or-later, part of GCC) as numpy's and SciPy's wheels bundle it. Linux: the manylinux_2_28
+# (AlmaLinux 8) system library, GCC 8.5.0 (its newest symbol version is GFORTRAN_8); AlmaLinux 8.10's gcc source
+# package carries GCC 8.5.0 and its patches (the wheels do not record the distro release; -31 is the newest).
+# macOS: SciPy 1.18.1's tools/wheels/gfortran_macos.sh installs GCC 15.2.0 from isuruf/gcc (x86_64) and
+# fxcoudert's GCC 12.1 for Apple silicon, built from iains/gcc-12-branch (its 12.1 darwin tag).
+GCC_SOURCES = {
+    "linux": [("https://vault.almalinux.org/8.10/BaseOS/Source/Packages/gcc-8.5.0-31.el8_10.alma.1.src.rpm",
+               "SOURCE-gcc-8.5.0-31.el8_10.alma.1.src.rpm")],
+    "macos-x86_64": [(GITHUB + "isuruf/gcc/archive/refs/tags/gcc-15.2.0.tar.gz", "SOURCE-gcc-15.2.0-isuruf.tar.gz")],
+    "macos-arm64": [(GITHUB + "iains/gcc-12-branch/archive/refs/tags/gcc-12.1-darwin-r0.tar.gz",
+                     "SOURCE-gcc-12.1-darwin-r0.tar.gz")],
+}
+QUADMATH = ("Bundles libquadmath (LGPL-2.1-or-later, the GCC quad-precision maths library) with the GCC runtime "
+            "libgfortran and libgcc (GPL-3.0-or-later with the GCC Runtime Library Exception): from GCC 8.5.0 as "
+            "built by AlmaLinux 8 in the Linux wheel, and from GCC 15.2.0 (Intel) and GCC 12.1 (Apple silicon) in "
+            "the macOS wheels. The matching GCC sources are beside this file.")
+BUNDLED["numpy"] = {"notice": QUADMATH, "sources": {"gcc": GCC_SOURCES["linux"]}}
+BUNDLED["scipy"] = {"notice": QUADMATH, "sources": {"gcc": GCC_SOURCES["linux"] + GCC_SOURCES["macos-x86_64"]
+                                                    + GCC_SOURCES["macos-arm64"]}}
+BUNDLED["shapely"] = {"notice": "Bundles GEOS 3.14.1 (LGPL-2.1-or-later) as shared libraries; its source is beside "
+                                "this file.",
+                      "sources": {"3.14.1": [(GITHUB + "libgeos/geos/archive/refs/tags/3.14.1.tar.gz",
+                                              "SOURCE-geos-3.14.1.tar.gz")]}}
+# Linux: PyTorch from its official CPU-only index, so no CUDA wheels (NVIDIA's own licence, about 2.8 GB) are needed
+CPU_INDEX = {"linux-x86_64": {"torch": "https://download.pytorch.org/whl/cpu/torch/"}}
+CUDA_ONLY = re.compile(r"^(nvidia-|cuda-|triton$)", re.I)
+# a licence read from the project itself where the wheel's metadata names none: (licence, where it was read)
+LICENCE_OVERRIDES: dict[str, tuple[str, str]] = {}
+SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 COPYLEFT = re.compile(r"\b(A?GPL|LGPL|GNU (Lesser |Library |Affero )?General Public)", re.I)
 # wheels whose own metadata names a permissive licence but which bundle a copyleft library: their source is needed too.
 # Without a SOURCES entry the lock lists them under "sources_pending" and publish_mirror.py refuses to publish.
 BUNDLES_COPYLEFT = {
+    "numpy": "bundles libquadmath (LGPL-2.1-or-later) in its Linux wheel",
+    "scipy": "bundles libquadmath (LGPL-2.1-or-later) in its Linux and macOS wheels",
+    "shapely": "bundles GEOS (LGPL-2.1-or-later)",
     "cadquery-ocp-novtk": "bundles Open CASCADE Technology (LGPL-2.1 with the Open CASCADE exception)",
     "cadquery-ocp": "bundles Open CASCADE Technology (LGPL-2.1 with the Open CASCADE exception)",
 }
 # licences a person must check before the file is redistributed (not open-source licences, or none stated)
-REVIEW = re.compile(r"^(None|UNKNOWN|see the licence files below|Copyright.*|Other/Proprietary License.*)$", re.I)
+REVIEW = re.compile(r"^(None|UNKNOWN|see the licence files below|Copyright.*|Other/Proprietary License.*)$", re.I | re.S)
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -198,6 +267,26 @@ def pick_wheel(files: list[dict], plat: str) -> dict | None:
     return best[1] if best else None
 
 
+def cpu_wheel(index: str, version: str, plat: str) -> tuple[str, str, str, int]:
+    """(file name, URL, SHA-256, size) of the +cpu wheel for this platform from PyTorch's CPU index."""
+    with http(index) as r:
+        page = r.read().decode()
+    best = None
+    rank = {t: i for i, t in enumerate(supported_tags(plat))}
+    from packaging.utils import parse_wheel_filename
+    for href in re.findall(r'href="([^"]+)"', page):
+        url, _, frag = href.partition("#sha256=")
+        fn = urllib.parse.unquote(url.rsplit("/", 1)[-1])
+        if not fn.startswith(f"torch-{version}+cpu-") or not frag:
+            continue
+        score = min((rank[str(t)] for t in parse_wheel_filename(fn)[3] if str(t) in rank), default=None)
+        if score is not None and (best is None or score < best[0]):
+            best = (score, fn, urllib.parse.urljoin(index, url), frag)
+    if best is None:
+        raise SystemExit(f"PyTorch's CPU index has no torch {version}+cpu wheel for {plat}")
+    return best[1], best[2], best[3], head_size(best[2])
+
+
 _PYPI: dict = {}
 
 
@@ -217,14 +306,42 @@ def wheel_licence(path: Path) -> tuple[str, str]:
         expr = (meta.get("License-Expression") or "").strip() if meta else ""
         if not expr and meta:
             lic = (meta.get("License") or "").strip()
+            lic = "" if lic.upper() in ("UNKNOWN", "NONE") else lic
             classifiers = [c.split("::")[-1].strip() for c in meta.get_all("Classifier") or [] if c.startswith("License ::")]
+            if lic and len(lic) >= 120:                          # the whole licence text in the field
+                g = guess_licence(lic)
+                lic = f"{g} (from the licence text in its metadata)" if g else lic
             expr = lic if lic and len(lic) < 120 else ", ".join(classifiers) or (lic[:120] if lic else "")
         texts = []
         for n in names:
             base = n.rsplit("/", 1)[-1]
             if ".dist-info/" in n and (("/licenses/" in n) or re.match(r"(LICEN[CS]E|COPYING|NOTICE|AUTHORS)", base, re.I)):
                 texts.append(f"==== {n} ====\n" + z.read(n).decode("utf-8", "replace"))
-    return expr or "see the licence files below", "\n\n".join(texts)
+    text = "\n\n".join(texts)
+    if not expr and texts:
+        g = guess_licence(text)
+        expr = f"{g} (from its licence file)" if g else ""
+    return expr or "see the licence files below", text
+
+
+def guess_licence(text: str) -> str:
+    """The licence a licence file states, from its own words (only when the metadata names none)."""
+    t = " ".join(text.split())
+    if "Apache License" in t and "Version 2.0" in t:
+        return "Apache-2.0"
+    if "Permission is hereby granted, free of charge" in t:
+        return "MIT"
+    if "Permission to use, copy, modify, and/or distribute this software" in t or "ISC License" in t:
+        return "ISC"
+    if "Redistribution and use in source and binary forms" in t:
+        return "BSD-3-Clause" if "Neither the name" in t or "neither the name" in t else "BSD-2-Clause"
+    if "Mozilla Public License" in t and "2.0" in t:
+        return "MPL-2.0"
+    if "GNU LESSER GENERAL PUBLIC LICENSE" in t.upper():
+        return "LGPL"
+    if "GNU GENERAL PUBLIC LICENSE" in t.upper():
+        return "GPL"
+    return ""
 
 
 def tar_licence(path: Path) -> str:
@@ -249,6 +366,8 @@ def build(out: Path, resolve: list[str], fetch: list[str], tag: str, tools: bool
     def add(name: str, kind: str, size: int, sha: str, plat: str | None, mod: str | None = None, **kw) -> dict:
         if not SAFE_NAME.match(name):
             raise SystemExit(f"{name}: not a name the mirror can carry")
+        if "file" in kw and not SAFE_FILE.match(kw["file"]):
+            raise SystemExit(f"{kw['file']}: not a file name")
         f = files.setdefault(name, {"name": name, "kind": kind, "url": base + name, "size": size, "sha256": sha,
                                     "platforms": [], "modules": [], **kw})
         if f["sha256"] != sha:
@@ -303,7 +422,19 @@ def build(out: Path, resolve: list[str], fetch: list[str], tag: str, tools: bool
                     missing.setdefault(mid, {})[plat] = "the pins do not resolve here: " + str(e).splitlines()[-1][:200]
                     continue
                 names, gaps = [], []
+                cpu = CPU_INDEX.get(plat, {})
+                if any(n.lower() in cpu for n, _v in pairs):
+                    dropped = [n for n, _v in pairs if CUDA_ONLY.match(n)]
+                    pairs = [(n, v) for n, v in pairs if not CUDA_ONLY.match(n)]
+                    if dropped:
+                        say(f"{mid} on {plat}: CPU-only PyTorch, so {len(dropped)} CUDA packages are left out")
                 for n, v in pairs:
+                    if n.lower() in cpu:
+                        fn, url, sha, size = cpu_wheel(cpu[n.lower()], v, plat)
+                        asset = fn.replace("+", "-")
+                        add(asset, "wheel", size, sha, plat, mid, package=n, version=v + "+cpu", upstream=url, file=fn)
+                        names.append(asset)
+                        continue
                     meta = pypi(n, v)
                     wf = pick_wheel(meta.get("urls", []), plat)
                     if wf is None:
@@ -345,6 +476,32 @@ def build(out: Path, resolve: list[str], fetch: list[str], tag: str, tools: bool
                     g["licence"] = f_lic
             if f["kind"] == "wheel" and (COPYLEFT.search(f_lic) or f["package"].lower() in BUNDLES_COPYLEFT):
                 copyleft.append((f["package"], f["version"]))
+        with tempfile.TemporaryDirectory() as lw:
+            for f in sorted((f for f in files.values() if f["kind"] == "wheel"), key=lambda f: f["size"]):
+                key = f"{f['package']}-{f['version']}"
+                if key in licences:
+                    continue
+                tmpw = Path(lw) / f["name"]
+                download(f["upstream"], tmpw, f["sha256"], f["size"])
+                expr, text = wheel_licence(tmpw)
+                tmpw.unlink()
+                licences[key] = f"{f['package']} {f['version']}\nLicence: {expr}\n\n{text}\n"
+                for g in files.values():
+                    if g.get("package") == f["package"] and g.get("version") == f["version"]:
+                        g["licence"] = expr
+                if COPYLEFT.search(expr) or f["package"].lower() in BUNDLES_COPYLEFT:
+                    copyleft.append((f["package"], f["version"]))
+        for f in files.values():                                 # read from the project where nothing else says
+            if f["kind"] == "wheel" and REVIEW.match(str(f.get("licence"))) and f["package"].lower() in LICENCE_OVERRIDES:
+                lic, where = LICENCE_OVERRIDES[f["package"].lower()]
+                f["licence"], f["licence_source"] = lic, where
+                key = f"{f['package']}-{f['version']}"
+                licences[key] = licences[key].replace("Licence: ", f"Licence: {lic} (read from {where}); metadata: ", 1)
+        for f in files.values():
+            b = BUNDLED.get(f.get("package", "").lower())
+            key = f"{f.get('package')}-{f.get('version')}"
+            if f["kind"] == "wheel" and b and key in licences and b["notice"] not in licences[key]:
+                licences[key] = licences[key].replace("\n\n", "\n\n" + b["notice"] + "\n\n", 1)
         for key, text in sorted(licences.items()):
             name = re.sub(r"[^A-Za-z0-9._-]", "_", f"LICENCE-{key}.txt")
             (out / name).write_text(text, encoding="utf-8")
@@ -354,19 +511,20 @@ def build(out: Path, resolve: list[str], fetch: list[str], tag: str, tools: bool
         pending: dict[str, str] = {}
         for pkg, ver in sorted(set(copyleft)):
             sd = next((u for u in pypi(pkg, ver).get("urls", []) if u.get("packagetype") == "sdist"), None)
-            if (pkg.lower(), ver) in SOURCES:
-                url = SOURCES[(pkg.lower(), ver)]
-                name, sha = f"SOURCE-{pkg}-{ver}.tar.gz", None
-            elif sd and pkg.lower() not in BUNDLES_COPYLEFT:
-                url, name, sha = sd["url"], sd["filename"], sd["digests"]["sha256"]
-            else:
+            srcs = [(u, n, None) for u, n in SOURCES.get((pkg.lower(), ver), [])]
+            for extra in (BUNDLED.get(pkg.lower(), {}).get("sources") or {}).values():
+                srcs += [(u, n, None) for u, n in extra]
+            if not srcs and sd and pkg.lower() not in BUNDLES_COPYLEFT:
+                srcs = [(sd["url"], sd["filename"], sd["digests"]["sha256"])]
+            if not srcs:
                 pending[f"{pkg}=={ver}"] = BUNDLES_COPYLEFT.get(pkg.lower(), "copyleft") + \
                     ": add the exact upstream source of this version to SOURCES in build_mirror.py"
                 say(f"SOURCE NEEDED: {pkg} {ver} ({pending[f'{pkg}=={ver}']})")
                 continue
-            got = download(url, out / name, sha)
-            add(name, "source", (out / name).stat().st_size, got, None, package=pkg, version=ver, upstream=url)
-            say(f"source of {pkg} {ver} (copyleft): {name}")
+            for url, name, sha in srcs:
+                got = download(url, out / name, sha)
+                add(name, "source", (out / name).stat().st_size, got, None, package=pkg, version=ver, upstream=url)
+                say(f"source for {pkg} {ver} (copyleft): {name}")
         if tools:
             for t in json.loads((Path(__file__).with_name("tools.json")).read_text(encoding="utf-8")).get("tools", []):
                 for kind, url, name in (("tool", t["url"], t["name"]), ("source", t.get("source_url"), t.get("source_name"))):

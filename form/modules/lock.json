@@ -147,8 +147,8 @@
    "name": "LICENCE-cadquery-ocp-novtk-8.0.1.1.0.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-cadquery-ocp-novtk-8.0.1.1.0.txt",
-   "size": 51,
-   "sha256": "786bf92fd2e4ad51a1083d201757db63ef74d18bd340548bf78a7843ae12082b",
+   "size": 985,
+   "sha256": "4262a618938ddd955c3e00e3ed81108e330c1eb2bce92bc26590dc5d91f085e4",
    "platforms": [],
    "modules": [],
    "package": "cadquery-ocp-novtk",
@@ -210,6 +210,17 @@
    "version": "1.0.14"
   },
   {
+   "name": "LICENCE-colorama-0.4.6.txt",
+   "kind": "licence",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-colorama-0.4.6.txt",
+   "size": 1585,
+   "sha256": "df3e9fc75982c98750dc4773b791ec12fa44c5fa1e2afef892c252a81eb2ea36",
+   "platforms": [],
+   "modules": [],
+   "package": "colorama",
+   "version": "0.4.6"
+  },
+  {
    "name": "LICENCE-colorlog-6.12.0.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-colorlog-6.12.0.txt",
@@ -246,8 +257,8 @@
    "name": "LICENCE-embreex-4.4.0.post1.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-embreex-4.4.0.post1.txt",
-   "size": 1560,
-   "sha256": "da600ac1e1465f014f515cbbf69c0950f8ea078e7479db8c0f4b7ca179d84fac",
+   "size": 1492,
+   "sha256": "c2fa141422b3906ffe27cc09fc5e56611e55e879ce82c250ecb60fae834e83b1",
    "platforms": [],
    "modules": [],
    "package": "embreex",
@@ -631,8 +642,8 @@
    "name": "LICENCE-numpy-2.5.4.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-numpy-2.5.4.txt",
-   "size": 95789,
-   "sha256": "5bdb9c83192b7845e59639cdfbf0fa7401c56624f67f7aee06fbfc49ba5bb371",
+   "size": 96155,
+   "sha256": "094ba90b9f06172038a09a1e0aad17efe04ad11ee7c9de0d08c3f0155bde4dd3",
    "platforms": [],
    "modules": [],
    "package": "numpy",
@@ -642,8 +653,8 @@
    "name": "LICENCE-numpy-2.5.5.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-numpy-2.5.5.txt",
-   "size": 94781,
-   "sha256": "8c76bbe47809128ec66422c08ca8020c5976da03c7e3e3ce3190acf4a4e9e4a4",
+   "size": 95147,
+   "sha256": "7a14613a90bb54c7131c9562207a00d5672f8c2f7f6b2dc3ab4c3f4bbc7939cb",
    "platforms": [],
    "modules": [],
    "package": "numpy",
@@ -664,8 +675,8 @@
    "name": "LICENCE-ocpsvg-0.7.0.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-ocpsvg-0.7.0.txt",
-   "size": 11459,
-   "sha256": "5d72dcfb6214d448d7992595984267b7e87dc18a76f94c21b600985c78564aad",
+   "size": 11466,
+   "sha256": "9ef5067d4f49da2ea9872af510a385809c32db6f296bd7528a2d834f943b42bb",
    "platforms": [],
    "modules": [],
    "package": "ocpsvg",
@@ -752,8 +763,8 @@
    "name": "LICENCE-ptyprocess-0.7.0.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-ptyprocess-0.7.0.txt",
-   "size": 986,
-   "sha256": "85a90b3c02cd07bf63e51d58d14caee225ce358abb9f86cc4d67c60d71fcb1f6",
+   "size": 997,
+   "sha256": "30d3a3c41b84cfcb3c4aa1c479e9a7d79415a58269887af2ec1861dfcca3c045",
    "platforms": [],
    "modules": [],
    "package": "ptyprocess",
@@ -917,8 +928,8 @@
    "name": "LICENCE-scipy-1.18.1.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-scipy-1.18.1.txt",
-   "size": 46929,
-   "sha256": "7bd01414ac3a0c5eac3bf4f2ef32c81f1f36456f2eab1b2aa2af22da7161976e",
+   "size": 47336,
+   "sha256": "11b0287c1cebb648173df2a2c8cbc927ebd3cc967e7698fd1e7937ce06bdab26",
    "platforms": [],
    "modules": [],
    "package": "scipy",
@@ -939,8 +950,8 @@
    "name": "LICENCE-shapely-2.2.0.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-shapely-2.2.0.txt",
-   "size": 28567,
-   "sha256": "1b385d879c09a8650133c1bd33c4a9f087c105878d7e891fd199f9205d0c40e8",
+   "size": 28661,
+   "sha256": "6093a3c102a86e143cb1dd8cf4447a043d1cd96f4c0a45bc80b41a24205b44b9",
    "platforms": [],
    "modules": [],
    "package": "shapely",
@@ -1068,6 +1079,17 @@
    "version": "2.11.0"
   },
   {
+   "name": "LICENCE-torch-2.11.0_cpu.txt",
+   "kind": "licence",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-torch-2.11.0_cpu.txt",
+   "size": 375172,
+   "sha256": "1e86cbc5a2b80b7f1e8cc1cf88e81161d1a411077c0aca63e2880cb0ab34bc91",
+   "platforms": [],
+   "modules": [],
+   "package": "torch",
+   "version": "2.11.0+cpu"
+  },
+  {
    "name": "LICENCE-tqdm-4.70.1.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-tqdm-4.70.1.txt",
@@ -1082,8 +1104,8 @@
    "name": "LICENCE-traitlets-5.16.1.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-traitlets-5.16.1.txt",
-   "size": 1630,
-   "sha256": "26d43f1e0dbd49848c16b8dcbc929d52e4105beb48bd9741ffcad2ecbbbce635",
+   "size": 1671,
+   "sha256": "b1285e75fd2cda20ad73a854334148e8ac5324fae81ac360a1bc118cc9cf2fb4",
    "platforms": [],
    "modules": [],
    "package": "traitlets",
@@ -1115,8 +1137,8 @@
    "name": "LICENCE-trimesh-5.2.1.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-trimesh-5.2.1.txt",
-   "size": 1181,
-   "sha256": "3697cc3cca990df13102e8845317e2916017f40ce9b356cb55ec7e0e6a7d6213",
+   "size": 1213,
+   "sha256": "883b0ee36746577bb7928ec53031e4059d229d412a1c5ae00a3366f6c3aa91cd",
    "platforms": [],
    "modules": [],
    "package": "trimesh",
@@ -1126,8 +1148,8 @@
    "name": "LICENCE-trimesh-5.2.2.txt",
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-trimesh-5.2.2.txt",
-   "size": 1181,
-   "sha256": "edd1630fdc82b5dd67a107eb3ccc510d5ae322b4e6cb8bd9dd214fa8b75bc962",
+   "size": 1213,
+   "sha256": "cc57570a779e23bbd401d3502b455eaa5d0c23826b3c4f2152cb1fabf056386a",
    "platforms": [],
    "modules": [],
    "package": "trimesh",
@@ -1193,7 +1215,7 @@
    "kind": "licence",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/LICENCE-vhacdx-0.1.1.txt",
    "size": 2772,
-   "sha256": "89867b87f27fa8a97cefd3e3d7419822efd3bce0e70c0bf129139a4953fe5c3c",
+   "sha256": "e3cd749d9d604081076eb2f41f54c5d42b69fe17380bd8b4396271ccc40c12b9",
    "platforms": [],
    "modules": [],
    "package": "vhacdx",
@@ -1322,6 +1344,83 @@
    "licence": "PSF-2.0 and the licences of the libraries it is built with"
   },
   {
+   "name": "SOURCE-gcc-12.1-darwin-r0.tar.gz",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-gcc-12.1-darwin-r0.tar.gz",
+   "size": 131006433,
+   "sha256": "1c6a27d7a28d41f068a648e78f34b9571ecab8e7b94d791a034728ef19c0ec7f",
+   "platforms": [],
+   "modules": [],
+   "package": "scipy",
+   "version": "1.18.1"
+  },
+  {
+   "name": "SOURCE-gcc-15.2.0-isuruf.tar.gz",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-gcc-15.2.0-isuruf.tar.gz",
+   "size": 130879966,
+   "sha256": "65072e7a9c5dc0a4c88ac54c7fcd8a3615fb647dabfa9ff39390e50246d5e27d",
+   "platforms": [],
+   "modules": [],
+   "package": "scipy",
+   "version": "1.18.1"
+  },
+  {
+   "name": "SOURCE-gcc-8.5.0-31.el8_10.alma.1.src.rpm",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-gcc-8.5.0-31.el8_10.alma.1.src.rpm",
+   "size": 65726542,
+   "sha256": "a348a042f0e712936fe2b58b206ba352c1a12960437fadb5861b990c7ea7f6e2",
+   "platforms": [],
+   "modules": [],
+   "package": "numpy",
+   "version": "2.5.4"
+  },
+  {
+   "name": "SOURCE-geos-3.14.1.tar.gz",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-geos-3.14.1.tar.gz",
+   "size": 7564956,
+   "sha256": "512118b3be3ccefbca66b36b0f3e895576d08d6ff330ba1511a31a306abbb477",
+   "platforms": [],
+   "modules": [],
+   "package": "shapely",
+   "version": "2.2.0"
+  },
+  {
+   "name": "SOURCE-libraw-0.19.5-6.el8_10.src.rpm",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-libraw-0.19.5-6.el8_10.src.rpm",
+   "size": 1331223,
+   "sha256": "31b9a716f8d401ba9e36a992444d7ad20b5ac72f67e8d125ee03c9e5462826ac",
+   "platforms": [],
+   "modules": [],
+   "package": "cadquery-ocp-novtk",
+   "version": "8.0.1.1.0"
+  },
+  {
+   "name": "SOURCE-libraw-0.19.5.tar.gz",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-libraw-0.19.5.tar.gz",
+   "size": 1303806,
+   "sha256": "40a262d7cc71702711a0faec106118ee004f86c86cc228281d12d16da03e02f5",
+   "platforms": [],
+   "modules": [],
+   "package": "cadquery-ocp-novtk",
+   "version": "8.0.1.1.0"
+  },
+  {
+   "name": "SOURCE-libraw-0.22.2.tar.gz",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-libraw-0.22.2.tar.gz",
+   "size": 1682962,
+   "sha256": "de86b035655accff8d4010f1a221fdf50d353cb7b1422ba26f14a0db92612cfa",
+   "platforms": [],
+   "modules": [],
+   "package": "cadquery-ocp-novtk",
+   "version": "8.0.1.1.0"
+  },
+  {
    "name": "SOURCE-netgen-mesher-6.2.2608.tar.gz",
    "kind": "source",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-netgen-mesher-6.2.2608.tar.gz",
@@ -1342,6 +1441,39 @@
    "modules": [],
    "package": "netgen-occt",
    "version": "7.8.1"
+  },
+  {
+   "name": "SOURCE-occt-8.0.1-switch-vtk-freetype-cmake-order.patch",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-occt-8.0.1-switch-vtk-freetype-cmake-order.patch",
+   "size": 1633,
+   "sha256": "8f5564e9166739201ebc77eae7c5c8a09443624d82ab06ad25968f701ae0d764",
+   "platforms": [],
+   "modules": [],
+   "package": "cadquery-ocp-novtk",
+   "version": "8.0.1.1.0"
+  },
+  {
+   "name": "SOURCE-occt-8.0.1.tar.gz",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-occt-8.0.1.tar.gz",
+   "size": 45130339,
+   "sha256": "0d6913eae4bcc09a3653ceced6dda1aec11c35a1513d4c06762c9b002092c68a",
+   "platforms": [],
+   "modules": [],
+   "package": "cadquery-ocp-novtk",
+   "version": "8.0.1.1.0"
+  },
+  {
+   "name": "SOURCE-ocp-build-system-8.0.1.1.0.tar.gz",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/SOURCE-ocp-build-system-8.0.1.1.0.tar.gz",
+   "size": 1406061,
+   "sha256": "582c2bac5576663f7f2c19b523503bca03c4bee384839d96f885aa2836d30584",
+   "platforms": [],
+   "modules": [],
+   "package": "cadquery-ocp-novtk",
+   "version": "8.0.1.1.0"
   },
   {
    "name": "uv-aarch64-apple-darwin.tar.gz",
@@ -1754,7 +1886,8 @@
     "robot.mujoco"
    ],
    "package": "colorama",
-   "version": "0.4.6"
+   "version": "0.4.6",
+   "licence": "BSD License"
   },
   {
    "name": "colorlog-6.12.0-py3-none-any.whl",
@@ -1774,51 +1907,6 @@
    "package": "colorlog",
    "version": "6.12.0",
    "licence": "MIT License"
-  },
-  {
-   "name": "cuda_bindings-13.5.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/cuda_bindings-13.5.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
-   "size": 8378158,
-   "sha256": "a46a8cc84112d769d0f57bf3ae3fedc115cf09348f14da85a1a8200968b6f262",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "cuda-bindings",
-   "version": "13.5.0"
-  },
-  {
-   "name": "cuda_pathfinder-1.9.1-py3-none-any.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/cuda_pathfinder-1.9.1-py3-none-any.whl",
-   "size": 63462,
-   "sha256": "b743c132f90ad2d1e71d43fd28f31ebcde518f943e50fd44aca62b2a80d5230d",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "cuda-pathfinder",
-   "version": "1.9.1"
-  },
-  {
-   "name": "cuda_toolkit-13.0.2-py2.py3-none-any.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/cuda_toolkit-13.0.2-py2.py3-none-any.whl",
-   "size": 2364,
-   "sha256": "b198824cf2f54003f50d64ada3a0f184b42ca0846c1c94192fa269ecd97a66eb",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "cuda-toolkit",
-   "version": "13.0.2"
   },
   {
    "name": "dataclasses_json-0.6.7-py3-none-any.whl",
@@ -1872,7 +1960,7 @@
    ],
    "package": "embreex",
    "version": "4.4.0.post1",
-   "licence": "Copyright (c) 2015, Anthony Scopatz\n        All rights reserved.\n        \n        Redistribution and use in source and b"
+   "licence": "BSD-2-Clause (from the licence text in its metadata)"
   },
   {
    "name": "embreex-4.4.0.post1-cp312-cp312-macosx_13_0_x86_64.whl",
@@ -1888,7 +1976,7 @@
    ],
    "package": "embreex",
    "version": "4.4.0.post1",
-   "licence": "Copyright (c) 2015, Anthony Scopatz\n        All rights reserved.\n        \n        Redistribution and use in source and b"
+   "licence": "BSD-2-Clause (from the licence text in its metadata)"
   },
   {
    "name": "embreex-4.4.0.post1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
@@ -1904,7 +1992,7 @@
    ],
    "package": "embreex",
    "version": "4.4.0.post1",
-   "licence": "Copyright (c) 2015, Anthony Scopatz\n        All rights reserved.\n        \n        Redistribution and use in source and b"
+   "licence": "BSD-2-Clause (from the licence text in its metadata)"
   },
   {
    "name": "embreex-4.4.0.post1-cp312-cp312-win_amd64.whl",
@@ -1920,7 +2008,7 @@
    ],
    "package": "embreex",
    "version": "4.4.0.post1",
-   "licence": "Copyright (c) 2015, Anthony Scopatz\n        All rights reserved.\n        \n        Redistribution and use in source and b"
+   "licence": "BSD-2-Clause (from the licence text in its metadata)"
   },
   {
    "name": "executing-2.3.0-py3-none-any.whl",
@@ -3224,231 +3312,6 @@
    "licence": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
   },
   {
-   "name": "nvidia_cublas-13.1.0.3-py3-none-manylinux_2_27_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cublas-13.1.0.3-py3-none-manylinux_2_27_x86_64.whl",
-   "size": 423133236,
-   "sha256": "ee8722c1f0145ab246bccb9e452153b5e0515fd094c3678df50b2a0888b8b171",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cublas",
-   "version": "13.1.0.3"
-  },
-  {
-   "name": "nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl",
-   "size": 10715597,
-   "sha256": "4eb01c08e859bf924d222250d2e8f8b8ff6d3db4721288cf35d14252a4d933c8",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cuda-cupti",
-   "version": "13.0.85"
-  },
-  {
-   "name": "nvidia_cuda_nvrtc-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cuda_nvrtc-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
-   "size": 90215200,
-   "sha256": "ad9b6d2ead2435f11cbb6868809d2adeeee302e9bb94bcf0539c7a40d80e8575",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cuda-nvrtc",
-   "version": "13.0.88"
-  },
-  {
-   "name": "nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "size": 2243632,
-   "sha256": "7f82250d7782aa23b6cfe765ecc7db554bd3c2870c43f3d1821f1d18aebf0548",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cuda-runtime",
-   "version": "13.0.96"
-  },
-  {
-   "name": "nvidia_cudnn_cu13-9.19.0.56-py3-none-manylinux_2_27_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cudnn_cu13-9.19.0.56-py3-none-manylinux_2_27_x86_64.whl",
-   "size": 366066321,
-   "sha256": "d20e1734305e9d68889a96e3f35094d733ff1f83932ebe462753973e53a572bf",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cudnn-cu13",
-   "version": "9.19.0.56"
-  },
-  {
-   "name": "nvidia_cufft-12.0.0.61-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cufft-12.0.0.61-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "size": 214085489,
-   "sha256": "6c44f692dce8fd5ffd3e3df134b6cdb9c2f72d99cf40b62c32dde45eea9ddad3",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cufft",
-   "version": "12.0.0.61"
-  },
-  {
-   "name": "nvidia_cufile-1.15.1.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cufile-1.15.1.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "size": 1223672,
-   "sha256": "08a3ecefae5a01c7f5117351c64f17c7c62efa5fffdbe24fc7d298da19cd0b44",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cufile",
-   "version": "1.15.1.6"
-  },
-  {
-   "name": "nvidia_curand-10.4.0.35-py3-none-manylinux_2_27_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_curand-10.4.0.35-py3-none-manylinux_2_27_x86_64.whl",
-   "size": 59544258,
-   "sha256": "1aee33a5da6e1db083fe2b90082def8915f30f3248d5896bcec36a579d941bfc",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-curand",
-   "version": "10.4.0.35"
-  },
-  {
-   "name": "nvidia_cusolver-12.0.4.66-py3-none-manylinux_2_27_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cusolver-12.0.4.66-py3-none-manylinux_2_27_x86_64.whl",
-   "size": 200941980,
-   "sha256": "0a759da5dea5c0ea10fd307de75cdeb59e7ea4fcb8add0924859b944babf1112",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cusolver",
-   "version": "12.0.4.66"
-  },
-  {
-   "name": "nvidia_cusparse-12.6.3.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cusparse-12.6.3.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "size": 145942937,
-   "sha256": "2b3c89c88d01ee0e477cb7f82ef60a11a4bcd57b6b87c33f789350b59759360b",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cusparse",
-   "version": "12.6.3.3"
-  },
-  {
-   "name": "nvidia_cusparselt_cu13-0.8.0-py3-none-manylinux2014_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_cusparselt_cu13-0.8.0-py3-none-manylinux2014_x86_64.whl",
-   "size": 169884119,
-   "sha256": "25e30a8a7323935d4ad0340b95a0b69926eee755767e8e0b1cf8dd85b197d3fd",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-cusparselt-cu13",
-   "version": "0.8.0"
-  },
-  {
-   "name": "nvidia_nccl_cu13-2.28.9-py3-none-manylinux_2_18_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_nccl_cu13-2.28.9-py3-none-manylinux_2_18_x86_64.whl",
-   "size": 196493177,
-   "sha256": "e4553a30f34195f3fa1da02a6da3d6337d28f2003943aa0a3d247bbc25fefc42",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-nccl-cu13",
-   "version": "2.28.9"
-  },
-  {
-   "name": "nvidia_nvjitlink-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_nvjitlink-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
-   "size": 40713933,
-   "sha256": "13a74f429e23b921c1109976abefacc69835f2f433ebd323d3946e11d804e47b",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-nvjitlink",
-   "version": "13.0.88"
-  },
-  {
-   "name": "nvidia_nvshmem_cu13-3.4.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_nvshmem_cu13-3.4.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-   "size": 60412546,
-   "sha256": "290f0a2ee94c9f3687a02502f3b9299a9f9fe826e6d0287ee18482e78d495b80",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-nvshmem-cu13",
-   "version": "3.4.5"
-  },
-  {
-   "name": "nvidia_nvtx-13.0.85-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/nvidia_nvtx-13.0.85-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl",
-   "size": 148047,
-   "sha256": "4936d1d6780fbe68db454f5e72a42ff64d1fd6397df9f363ae786930fd5c1cd4",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "nvidia-nvtx",
-   "version": "13.0.85"
-  },
-  {
    "name": "ocp_gordon-0.3.1-py3-none-any.whl",
    "kind": "wheel",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/ocp_gordon-0.3.1-py3-none-any.whl",
@@ -3484,7 +3347,7 @@
    ],
    "package": "ocpsvg",
    "version": "0.7.0",
-   "licence": "see the licence files below"
+   "licence": "Apache-2.0 (from its licence file)"
   },
   {
    "name": "packaging-26.4-py3-none-any.whl",
@@ -3729,7 +3592,7 @@
    ],
    "package": "ptyprocess",
    "version": "0.7.0",
-   "licence": "UNKNOWN"
+   "licence": "ISC License (ISCL)"
   },
   {
    "name": "pure_eval-0.2.4-py3-none-any.whl",
@@ -4338,7 +4201,7 @@
    ],
    "package": "scipy",
    "version": "1.18.1",
-   "licence": "BSD License"
+   "licence": "BSD-3-Clause (from the licence text in its metadata)"
   },
   {
    "name": "scipy-1.18.1-cp312-cp312-macosx_14_0_x86_64.whl",
@@ -4356,7 +4219,7 @@
    ],
    "package": "scipy",
    "version": "1.18.1",
-   "licence": "BSD License"
+   "licence": "BSD-3-Clause (from the licence text in its metadata)"
   },
   {
    "name": "scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
@@ -4374,7 +4237,7 @@
    ],
    "package": "scipy",
    "version": "1.18.1",
-   "licence": "BSD License"
+   "licence": "BSD-3-Clause (from the licence text in its metadata)"
   },
   {
    "name": "scipy-1.18.1-cp312-cp312-win_amd64.whl",
@@ -4392,7 +4255,7 @@
    ],
    "package": "scipy",
    "version": "1.18.1",
-   "licence": "BSD License"
+   "licence": "BSD-3-Clause (from the licence text in its metadata)"
   },
   {
    "name": "setuptools-81.0.0-py3-none-any.whl",
@@ -4713,22 +4576,6 @@
    "licence": "BSD-3-Clause"
   },
   {
-   "name": "torch-2.11.0-cp312-cp312-manylinux_2_28_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/torch-2.11.0-cp312-cp312-manylinux_2_28_x86_64.whl",
-   "size": 530712279,
-   "sha256": "0f68f4ac6d95d12e896c3b7a912b5871619542ec54d3649cf48cc1edd4dd2756",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "torch",
-   "version": "2.11.0",
-   "licence": "BSD-3-Clause"
-  },
-  {
    "name": "torch-2.11.0-cp312-cp312-win_amd64.whl",
    "kind": "wheel",
    "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/torch-2.11.0-cp312-cp312-win_amd64.whl",
@@ -4742,6 +4589,23 @@
    ],
    "package": "torch",
    "version": "2.11.0",
+   "licence": "BSD-3-Clause"
+  },
+  {
+   "name": "torch-2.11.0-cpu-cp312-cp312-manylinux_2_28_x86_64.whl",
+   "kind": "wheel",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/torch-2.11.0-cpu-cp312-cp312-manylinux_2_28_x86_64.whl",
+   "size": 190312281,
+   "sha256": "f82e2ae20c1545bb03997d1cc3143d94e14b800038669ee1aca45808a9acc338",
+   "platforms": [
+    "linux-x86_64"
+   ],
+   "modules": [
+    "recon.learned"
+   ],
+   "package": "torch",
+   "version": "2.11.0+cpu",
+   "file": "torch-2.11.0+cpu-cp312-cp312-manylinux_2_28_x86_64.whl",
    "licence": "BSD-3-Clause"
   },
   {
@@ -4779,7 +4643,7 @@
    ],
    "package": "traitlets",
    "version": "5.16.1",
-   "licence": "BSD License"
+   "licence": "BSD-3-Clause (from the licence text in its metadata)"
   },
   {
    "name": "transformers-4.57.6-py3-none-any.whl",
@@ -4835,7 +4699,7 @@
    ],
    "package": "trimesh",
    "version": "5.2.1",
-   "licence": "MIT License"
+   "licence": "MIT (from the licence text in its metadata)"
   },
   {
    "name": "trimesh-5.2.2-py3-none-any.whl",
@@ -4854,22 +4718,7 @@
    ],
    "package": "trimesh",
    "version": "5.2.2",
-   "licence": "MIT License"
-  },
-  {
-   "name": "triton-3.6.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-   "kind": "wheel",
-   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.0.0/triton-3.6.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-   "size": 188266850,
-   "sha256": "74caf5e34b66d9f3a429af689c1c7128daba1d8208df60e81106b115c00d6fca",
-   "platforms": [
-    "linux-x86_64"
-   ],
-   "modules": [
-    "recon.learned"
-   ],
-   "package": "triton",
-   "version": "3.6.0"
+   "licence": "MIT (from the licence text in its metadata)"
   },
   {
    "name": "typing_extensions-4.16.0-py3-none-any.whl",
@@ -4964,7 +4813,7 @@
    ],
    "package": "vhacdx",
    "version": "0.1.1",
-   "licence": "see the licence files below"
+   "licence": "MIT (from its licence file)"
   },
   {
    "name": "vhacdx-0.1.1-cp312-cp312-macosx_11_0_arm64.whl",
@@ -4980,7 +4829,7 @@
    ],
    "package": "vhacdx",
    "version": "0.1.1",
-   "licence": "see the licence files below"
+   "licence": "MIT (from its licence file)"
   },
   {
    "name": "vhacdx-0.1.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
@@ -4996,7 +4845,7 @@
    ],
    "package": "vhacdx",
    "version": "0.1.1",
-   "licence": "see the licence files below"
+   "licence": "MIT (from its licence file)"
   },
   {
    "name": "vhacdx-0.1.1-cp312-cp312-win_amd64.whl",
@@ -5012,7 +4861,7 @@
    ],
    "package": "vhacdx",
    "version": "0.1.1",
-   "licence": "see the licence files below"
+   "licence": "MIT (from its licence file)"
   },
   {
    "name": "wcwidth-0.9.5-cp310-abi3-macosx_10_9_x86_64.whl",
@@ -5341,9 +5190,6 @@
    "linux-x86_64": [
     "certifi-2026.11.20-py3-none-any.whl",
     "charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
-    "cuda_bindings-13.5.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
-    "cuda_pathfinder-1.9.1-py3-none-any.whl",
-    "cuda_toolkit-13.0.2-py2.py3-none-any.whl",
     "filelock-4.3.2-py3-none-any.whl",
     "fsspec-2026.9.0-py3-none-any.whl",
     "hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
@@ -5354,21 +5200,6 @@
     "mpmath-1.3.0-py3-none-any.whl",
     "networkx-3.7-py3-none-any.whl",
     "numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-    "nvidia_cublas-13.1.0.3-py3-none-manylinux_2_27_x86_64.whl",
-    "nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl",
-    "nvidia_cuda_nvrtc-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
-    "nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-    "nvidia_cudnn_cu13-9.19.0.56-py3-none-manylinux_2_27_x86_64.whl",
-    "nvidia_cufft-12.0.0.61-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-    "nvidia_cufile-1.15.1.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-    "nvidia_curand-10.4.0.35-py3-none-manylinux_2_27_x86_64.whl",
-    "nvidia_cusolver-12.0.4.66-py3-none-manylinux_2_27_x86_64.whl",
-    "nvidia_cusparse-12.6.3.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-    "nvidia_cusparselt_cu13-0.8.0-py3-none-manylinux2014_x86_64.whl",
-    "nvidia_nccl_cu13-2.28.9-py3-none-manylinux_2_18_x86_64.whl",
-    "nvidia_nvjitlink-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
-    "nvidia_nvshmem_cu13-3.4.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-    "nvidia_nvtx-13.0.85-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl",
     "packaging-26.4-py3-none-any.whl",
     "pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
     "regex-2026.11.25-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
@@ -5377,10 +5208,9 @@
     "setuptools-81.0.0-py3-none-any.whl",
     "sympy-1.14.0-py3-none-any.whl",
     "tokenizers-0.22.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
-    "torch-2.11.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    "torch-2.11.0-cpu-cp312-cp312-manylinux_2_28_x86_64.whl",
     "tqdm-4.70.1-py3-none-any.whl",
     "transformers-4.57.6-py3-none-any.whl",
-    "triton-3.6.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
     "typing_extensions-4.16.0-py3-none-any.whl",
     "urllib3-2.8.0-py3-none-any.whl"
    ],
@@ -5868,32 +5698,6 @@
    "macos-x86_64": "no wheel for mujoco-core==4.0.1, mujoco-studio==4.0.1"
   }
  },
- "sources_pending": {
-  "cadquery-ocp-novtk==8.0.1.1.0": "bundles Open CASCADE Technology (LGPL-2.1 with the Open CASCADE exception): add the exact upstream source of this version to SOURCES in build_mirror.py"
- },
- "licence_review": [
-  "colorama==0.4.6",
-  "cuda-bindings==13.5.0",
-  "cuda-pathfinder==1.9.1",
-  "cuda-toolkit==13.0.2",
-  "nvidia-cublas==13.1.0.3",
-  "nvidia-cuda-cupti==13.0.85",
-  "nvidia-cuda-nvrtc==13.0.88",
-  "nvidia-cuda-runtime==13.0.96",
-  "nvidia-cudnn-cu13==9.19.0.56",
-  "nvidia-cufft==12.0.0.61",
-  "nvidia-cufile==1.15.1.6",
-  "nvidia-curand==10.4.0.35",
-  "nvidia-cusolver==12.0.4.66",
-  "nvidia-cusparse==12.6.3.3",
-  "nvidia-cusparselt-cu13==0.8.0",
-  "nvidia-nccl-cu13==2.28.9",
-  "nvidia-nvjitlink==13.0.88",
-  "nvidia-nvshmem-cu13==3.4.5",
-  "nvidia-nvtx==13.0.85",
-  "ocpsvg==0.7.0",
-  "ptyprocess==0.7.0",
-  "triton==3.6.0",
-  "vhacdx==0.1.1"
- ]
+ "sources_pending": {},
+ "licence_review": []
 }

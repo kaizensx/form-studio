@@ -153,6 +153,9 @@ def validate(lk: dict) -> list[str]:
         if n in names:
             bad.append(f"{n} is listed twice")
         names.add(n)
+        fn = f.get("file", n)                       # the name it is saved under, when the asset name differs
+        if not fn or "/" in fn or "\\" in fn or fn.startswith(".") or (fn != n and not fn.endswith(".whl")):
+            bad.append(f"{n}: bad file name {fn!r}")
         if f.get("kind") not in KINDS:
             bad.append(f"{n}: unknown kind {f.get('kind')!r}")
         if not (isinstance(f.get("sha256"), str) and len(f["sha256"]) == 64 and

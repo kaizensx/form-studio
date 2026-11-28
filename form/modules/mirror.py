@@ -82,7 +82,7 @@ def fetch(entry: dict, folder: Path, tag: str, io=None) -> Path:
     """The pinned file in `folder`, downloaded when it is not there yet and checked either way. A file that is not
     the pinned one is deleted and never used."""
     folder.mkdir(parents=True, exist_ok=True)
-    dest = folder / entry["name"]
+    dest = folder / entry.get("file", entry["name"])      # a wheel keeps its own name (a "+" in a local version)
     if dest.exists():
         if verified(dest, entry):
             return dest

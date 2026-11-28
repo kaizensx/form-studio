@@ -49,7 +49,7 @@ class TheShippedLock(unittest.TestCase):
             for plat, names in per.items():
                 have = {by[n]["package"].lower().replace("_", "-"): by[n]["version"] for n in names}
                 for name, ver in pins.items():
-                    self.assertEqual(have.get(name), ver, (mid, plat, name))
+                    self.assertEqual(str(have.get(name)).split("+")[0], ver, (mid, plat, name))   # 2.11.0+cpu is 2.11.0
                 self.assertTrue(all(n.endswith(".whl") for n in names), (mid, plat))
                 self.assertEqual(len(have), len(names), (mid, plat))       # one wheel per package
 
@@ -73,10 +73,28 @@ class TheShippedLock(unittest.TestCase):
         for k in self.lk["sources_pending"]:                               # a gap is named, never hidden
             self.assertIn("==", k)
 
+    def test_linux_pytorch_is_cpu_only_and_nothing_is_under_nvidias_licence(self):
+        by = lock.files_by_name(self.lk)
+        for f in self.lk["files"]:
+            self.assertNotRegex(f.get("package", ""), r"^(nvidia-|cuda-|triton$)", f["name"])
+        torch = [by[n] for n in self.lk["modules"]["recon.learned"]["linux-x86_64"] if by[n]["package"] == "torch"]
+        self.assertEqual(len(torch), 1)
+        self.assertEqual(torch[0]["version"], "2.11.0+cpu")
+        self.assertIn("+cpu", torch[0]["file"])                          # saved under its own wheel name
+        self.assertNotIn("+", torch[0]["name"])                          # a release asset name keeps no "+"
+
+    def test_nothing_is_pending_or_unreviewed(self):
+        self.assertEqual(self.lk["sources_pending"], {})
+        self.assertEqual(self.lk["licence_review"], [])
+        names = {f["name"] for f in self.lk["files"] if f["kind"] == "source"}
+        for must in ("SOURCE-occt-8.0.1.tar.gz", "SOURCE-occt-8.0.1-switch-vtk-freetype-cmake-order.patch",
+                     "SOURCE-ocp-build-system-8.0.1.1.0.tar.gz"):
+            self.assertIn(must, names)
+
     def test_licence_files_travel_with_the_files(self):
         lic = {(f["package"].lower(), f["version"]) for f in self.lk["files"] if f["kind"] == "licence"}
         for f in self.lk["files"]:
-            if f["kind"] == "wheel" and "macos-arm64" in f["platforms"]:
+            if f["kind"] == "wheel":                                     # every platform's, read from its wheel
                 self.assertIn((f["package"].lower(), f["version"]), lic, f["name"])
 
     def test_sizes_and_digests(self):

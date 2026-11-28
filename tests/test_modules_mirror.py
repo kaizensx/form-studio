@@ -224,9 +224,19 @@ class Fetch(Base):
         self.assertTrue(mirror.verified(p2, e))
         self.assertEqual(sorted(x.name for x in cache.iterdir()), [e["name"]])
 
+    def test_a_wheel_is_saved_under_its_own_name(self):
+        e = dict(lock.module_files("game.coacd")[0])
+        local = e["name"].replace("-1.0-", "-1.0+cpu-")
+        e["file"] = local
+        p = mirror.fetch(e, self.tmp / "cache", "modules-test")
+        self.assertEqual(p.name, local)                                  # the asset name on the mirror stays plain
+        self.assertTrue(mirror.verified(p, e))
+
     def test_the_base_url_is_one_constant_on_the_mirror_repo(self):
         os.environ.pop("FORM_MODULES_MIRROR")
         self.assertEqual(mirror.base_url("t1"), "https://github.com/kaizensx/form-studio-modules/releases/download/t1/")
+        os.environ["FORM_MODULES_MIRROR"] = "file:///staged/mirror"          # a staged copy replaces it
+        self.assertEqual(mirror.base_url("t1"), "file:///staged/mirror/")
 
 
 if __name__ == "__main__":

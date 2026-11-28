@@ -156,7 +156,7 @@ metadata or the project's own licence file. The name each one has in the app is 
   download refuses to start until that licence is accepted. Its code (https://github.com/filaPro/cad-recode) is
   CC BY-NC 4.0 too (`LICENSE.md`). The model is built on Qwen2-1.5B (https://huggingface.co/Qwen/Qwen2-1.5B,
   Apache License 2.0), whose tokenizer files are downloaded with the weights. Form Studio ships neither the weights nor
-  CAD-Recode's code. Libraries in its environment: PyTorch 2.11.0 (BSD-3-Clause), transformers 4.57.6, safetensors
+  CAD-Recode's code. Libraries in its environment: PyTorch 2.11.0 (BSD-3-Clause; the CPU-only build on Linux), transformers 4.57.6, safetensors
   0.8.0, tokenizers 0.22.2 and huggingface-hub 0.36.2 (Apache License 2.0), NumPy 2.5.5 (BSD-3-Clause, with parts
   under 0BSD, MIT, Zlib and CC0-1.0).
 - **CADFit** (the Mesh-to-CAD module, `recon.cadfit`): its code is in this repository (see ghadinehme/CADFit above). Libraries in its
@@ -195,12 +195,40 @@ the files unmodified, as published on PyPI, by the uv project and by python-buil
 
 - the licence files of every package, uv and Python build it carries (`LICENCE-<name>-<version>.txt`), taken from
   the files themselves;
-- for every component under the GPL, LGPL or AGPL, the exact source of the same version: `SOURCE-netgen-mesher-
-  6.2.2608.tar.gz` (Netgen, LGPL-2.1, the upstream tag `v6.2.2608`) and `SOURCE-netgen-occt-7.8.1.tar.gz` (Open
-  CASCADE Technology 7.8.1, LGPL-2.1 with the Open CASCADE exception, the upstream tag `V7_8_1`). The wheel
-  cadquery-ocp-novtk 8.0.1.1.0 in the Mesh-to-CAD module bundles Open CASCADE Technology as well; its exact source
-  is recorded as still to be added (`sources_pending` in the lock), and `scripts/modules/publish_mirror.py` refuses
-  to publish until it is there.
+- for every component under the GPL, LGPL or AGPL, and every LGPL library a wheel bundles, the source of the same
+  version (each one is listed in the lock as a `source` file):
+  - Netgen 6.2.2608 (LGPL-2.1): `SOURCE-netgen-mesher-6.2.2608.tar.gz`, the upstream tag `v6.2.2608`.
+  - Open CASCADE Technology 7.8.1 in netgen-occt (LGPL-2.1 with the Open CASCADE exception):
+    `SOURCE-netgen-occt-7.8.1.tar.gz`, the upstream tag `V7_8_1`.
+  - Open CASCADE Technology 8.0.1 in cadquery-ocp-novtk 8.0.1.1.0 (the Mesh-to-CAD module). Its build recipe is
+    CadQuery/ocp-build-system at tag `v8.0.1.1.0`: `.github/workflows/build-ocp.yml` sets OCCT 8.0.1, and
+    `.github/actions/build-occt-sdk` checks out OCCT's tag `V8_0_1` and applies one patch. The mirror carries
+    `SOURCE-occt-8.0.1.tar.gz` (the tag), `SOURCE-occt-8.0.1-switch-vtk-freetype-cmake-order.patch` (the patch) and
+    `SOURCE-ocp-build-system-8.0.1.1.0.tar.gz` (the recipe).
+  - LibRaw in the same wheel (LGPL-2.1 or CDDL-1.0): 0.22.2 in the macOS and Windows wheels
+    (`SOURCE-libraw-0.22.2.tar.gz`); 0.19.5 as built by AlmaLinux 8 in the Linux wheel (`SOURCE-libraw-0.19.5.tar.gz`
+    and AlmaLinux 8.10's source package with its patches, `SOURCE-libraw-0.19.5-6.el8_10.src.rpm`; the wheel does not
+    record the distro release, and this is the newest at its build date). The other libraries it bundles are used
+    under non-copyleft licences: FreeImage under the FreeImage Public License 1.0 and FreeType under the FreeType
+    Licence (each is offered under these or the GPL), and the image, compression and runtime libraries under their
+    own permissive licences, listed in its `LICENCE-` file.
+  - GEOS 3.14.1 in shapely 2.2.0 (LGPL-2.1-or-later): `SOURCE-geos-3.14.1.tar.gz`, the upstream tag `3.14.1`.
+  - libquadmath (part of GCC, LGPL-2.1-or-later) in numpy's Linux wheels and SciPy's Linux and macOS wheels, with the
+    GCC runtime (GPL-3.0-or-later with the GCC Runtime Library Exception, which asks no source). Linux: the
+    manylinux_2_28 system library from GCC 8.5.0 (its newest symbol version is `GFORTRAN_8`), with AlmaLinux 8.10's
+    gcc source package, `SOURCE-gcc-8.5.0-31.el8_10.alma.1.src.rpm` (the newest; the wheels do not record the distro
+    release). macOS: SciPy 1.18.1's `tools/wheels/gfortran_macos.sh` installs GCC 15.2.0 from isuruf/gcc on Intel
+    (`SOURCE-gcc-15.2.0-isuruf.tar.gz`, tag `gcc-15.2.0`) and fxcoudert's GCC 12.1, built from iains/gcc-12-branch, on
+    Apple silicon (`SOURCE-gcc-12.1-darwin-r0.tar.gz`, that branch's 12.1 tag).
+
+On Linux, PyTorch is the CPU-only build from PyTorch's own index (https://download.pytorch.org/whl/cpu,
+`torch-2.11.0+cpu`, BSD-3-Clause), so the mirror carries none of NVIDIA's CUDA wheels.
+
+Where a package's metadata states no licence, the licence is read from the package itself and recorded with where it
+was read (in the lock and its `LICENCE-` file): colorama 0.4.6 (BSD-3-Clause, its classifier and `LICENSE.txt`),
+ptyprocess 0.7.0 (ISC, its classifier and `LICENSE`), ocpsvg 0.7.0 (Apache-2.0, its licence file), vhacdx 0.1.1
+(MIT, its licence file) and embreex 4.4.0.post1 (BSD-2-Clause, the licence text in its metadata). None was found that
+forbids redistribution, so every package stays on the mirror.
 
 Two downloads are not on the mirror and come from their own hosts when you install them: CAD-Recode's weights
 (CC BY-NC 4.0, non-commercial) and the CADEvolve corpus. CAD-Recode's licence allows non-commercial sharing only,
