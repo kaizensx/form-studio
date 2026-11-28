@@ -18,7 +18,7 @@ Rectangle {
     readonly property string action: !e || off || e.state === "running" ? "" : e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release"
         : e.state === "current" ? (opens && !drawn ? openWord : "Run again") : e.state === "stale" ? "Run for " + Store.revWord(e.head) : "Run"
     // what a current entry opens in the window (Store.openStudy); any other with a file shows the file
-    readonly property var surfaces: ["simulate", "mass", "slicerOpen", "lighter", "share", "turntable", "render", "game", "parts", "fit", "orient", "exportProject"]
+    readonly property var surfaces: ["simulate", "mass", "slicerOpen", "lighter", "share", "turntable", "render", "game", "parts", "catalogue", "servicePreflight", "fit", "orient", "exportProject"]
     readonly property bool surface: !!e && ((e.app || "").indexOf("map.") === 0 || surfaces.indexOf(e.app || "") >= 0)
     // an entry whose result is drawn on the part, or as the sheet, while its row is the selected one (Results.qml)
     readonly property bool drawn: Results.draws(e)

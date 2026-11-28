@@ -251,6 +251,9 @@ class Journeys(unittest.TestCase):
     def test_maker_tools(self):
         self.journey("maker_tools.py")
 
+    def test_catalogue(self):               # the parts catalogue: search, a maker part over its cut, placed; the service preflight
+        self.journey("catalogue.py")
+
     def test_modelling(self):               # the Program by hand: roll back, suppress, rename, depends, moves; a fillet on a picked edge
         self.journey("modelling.py", env_extra={"FORM_APPEARANCE": "dark"})
 

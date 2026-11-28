@@ -89,11 +89,11 @@ left edge, stage 644 wide between them. Top row on one centre line.
 | Sketch on a face, constraints as glyphs, degrees of freedom | On the part; counts and values in the opened row | While a sketch is open |
 | Edge handles, gizmos with a number field, edit a dimension on the model | On the part | While the tool is active or a dimension is double-clicked |
 | Source of the design | Design pane, lower half, Source | On request |
-| Contract (proof sheet), make it lighter, optimise, variants, refine | Bench, Design chapter; palette; completions in the conversation | Bench open; proof rows also while a build runs |
+| Contract (proof sheet), make it lighter, optimise, variants, refine, catalogue parts (maker hardware from dated datasheets, placed with their mating cut) | Bench, Design chapter; palette; completions in the conversation | Bench open; proof rows also while a build runs |
 | Checks, mass and inertia, strength, modes, thickness, machinability and other DFM, fit, interference, motion | Check pane (Bench, Check chapter) | In Check; result on the part with its strip |
 | Fixtures and loads | Dock, Check group (anchor); drawn on the part | While a study is being set up or shown |
 | Analysis maps (thickness, draft, access, zebra, curvature), X-ray, explode | Dock, Check group; strip as legend | In Check |
-| 3D print (plates, slice, print simulation), CNC with stock simulation, STEP with PMI, flat pattern, robot files, board and enclosure, renders | Make pane (Bench, Make chapter) | In Make; plates or stock on the stage, a timeline in the strip |
+| 3D print (plates, slice, print simulation), CNC with stock simulation, STEP with PMI, flat pattern, service preflight (a cut service's dated limits, ✅ ❌ ❓ per row), robot files, board and enclosure, renders | Make pane (Bench, Make chapter) | In Make; plates or stock on the stage, a timeline in the strip |
 | Printer and slicer | Top right chip; Settings › Printing | In Make with a print route |
 | Drawings with GD&T, parts list, standard parts, assembly steps, test plan, report, release | Document pane (Bench, Document chapter) | In Document; the sheet on the stage |
 | Brief, purpose, measured values, decisions, open questions, files, family, revisions and branches | Overview (design capsule) | On request |

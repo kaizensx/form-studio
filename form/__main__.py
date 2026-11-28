@@ -706,8 +706,9 @@ def main(argv=None):
                                       "--set k=0.42 --out part.dxf]; sheet profile <project> [--kerf 0.2]; sheet check "
                                       "<file.dxf|project> [--process laser|waterjet|router --set t=2]; sheet bends "
                                       "<project>; sheet preflight <project|file.dxf> [--service sendcutsend --material "
-                                      "al_5052_h32 --thickness 3.175]; sheet tables")
-    sh.add_argument("action", choices=["flat", "profile", "check", "bends", "preflight", "tables"])
+                                      "al_5052_h32 --thickness 3.175 --fetched]; sheet tables; sheet specs [--fetch] (shows the pages; "
+                                      "--fetch reads them again, nothing is uploaded)")
+    sh.add_argument("action", choices=["flat", "profile", "check", "bends", "preflight", "tables", "specs"])
     sh.add_argument("target", nargs="?", default="", help="a project, or a DXF file for check and preflight")
     sh.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="material, k, method (table|din6935), forming (air|bottoming|coining), label, t, punch, die_v")
@@ -718,10 +719,15 @@ def main(argv=None):
     sh.add_argument("--thickness", type=float)
     sh.add_argument("--rev", type=int)
     sh.add_argument("--out", help="write the DXF here too")
+    sh.add_argument("--fetched", action="store_true", help="preflight: use the specs last fetched with sheet specs --fetch")
+    sh.add_argument("--fetch", action="store_true", help="specs: request the service's pages now (only when you ask)")
     # -- standard parts and the parts list (form/catalog.py, form/placement.py, form/bom.py) --
     pa = sub.add_parser("parts", help="standard parts from published tables: parts search QUERY | families | describe "
-                                      "SPEC [--step] | din DESIGNATION | snap|place|list|fit|remove <project> ...")
-    pa.add_argument("action", choices=("search", "families", "describe", "din", "snap", "place", "list", "fit", "remove"))
+                                      "SPEC [--step] | din DESIGNATION | snap|place|list|fit|remove <project> ... | catalogue [QUERY] "
+                                      "[--category C] | preview SPEC --out FILE.png | attach FILE.step --name N [--vendor V "
+                                      "--url U --part-number P] | vendor")
+    pa.add_argument("action", choices=("search", "families", "describe", "din", "snap", "place", "list", "fit", "remove",
+                                       "catalogue", "preview", "attach", "vendor"))
     pa.add_argument("args", nargs="*", help="search: the query; describe: a spec as JSON or family:size; din: the "
                                             "designation; snap/place/list/fit/remove: the project first")
     pa.add_argument("--spec", help='the part as JSON ({"family": "iso4762", "size": "M3", "length": 10}) or family:size')
@@ -733,6 +739,12 @@ def main(argv=None):
     pa.add_argument("--no-snap", action="store_true", help="use --at and --normal as given")
     pa.add_argument("--step", action="store_true", help="describe: also build it and write a STEP")
     pa.add_argument("--expect-head", type=int)
+    pa.add_argument("--category", default="", help="catalogue: fasteners, inserts, motion, frame, electronics, vendor, ...")
+    pa.add_argument("--out", help="preview: the PNG to write")
+    pa.add_argument("--name", default="", help="attach: what the part is")
+    pa.add_argument("--vendor", default="", help="attach: McMaster-Carr, MISUMI or another supplier")
+    pa.add_argument("--url", default="", help="attach: the page the STEP came from, as you have it")
+    pa.add_argument("--part-number", default="", help="attach: the supplier's part number, as you have it")
     bo = sub.add_parser("bom", help="the parts list: bom <project> [--csv FILE | --pdf FILE] | supplier add|remove "
                                     "<project> DESIGNATION ... | catalogue [QUERY] [--confirm]")
     bo.add_argument("args", nargs="+", help="<project>, or supplier add|remove <project> DESIGNATION, or catalogue [QUERY]")
@@ -1261,13 +1273,16 @@ def main(argv=None):
                     _print(sheet.cut_check(a.target, _cc.process_id(a.process), sopts))
                 else:
                     _print(sheet.cut_check(None, _cc.process_id(a.process), sopts, st, st.load(a.target), a.rev))
+            elif a.action == "specs":
+                from .sheet import specs as _specs
+                _print(_specs.fetch(st, a.service, confirm=a.fetch))
             elif a.action == "preflight":
                 if is_file:
-                    _print(sheet.service_preflight(service=a.service, material=a.material or None, t=a.thickness,
-                                                   path=a.target))
+                    _print(sheet.service_preflight(st, None, service=a.service, material=a.material or None,
+                                                   t=a.thickness, path=a.target, fetched=a.fetched))
                 else:
                     _print(sheet.service_preflight(st, st.load(a.target), a.service, a.material or None, a.thickness,
-                                                   rev=a.rev))
+                                                   rev=a.rev, fetched=a.fetched))
             else:
                 p = st.load(a.target)
                 if a.action == "flat":
@@ -1296,6 +1311,25 @@ def main(argv=None):
                 _print({"families": catalog.families()})
             elif a.action == "din":
                 _print(catalog.din(" ".join(args)))
+            elif a.action == "catalogue":
+                from . import catalogue as _cat
+                _print({"categories": _cat.categories(st), "results": _cat.search(" ".join(args), a.category, st=st),
+                        "note": "Local tables only; nothing was sent anywhere."})
+            elif a.action == "preview":
+                import shutil as _sh
+                from . import catalogue as _cat
+                png = _cat.preview(st, spec_of(a.spec or (args[0] if args else "")), a.depth)
+                if a.out:
+                    _sh.copyfile(png, a.out)
+                _print({"png": str(Path(a.out).resolve()) if a.out else str(png)})
+            elif a.action == "attach":
+                from . import vendorparts as _vp
+                if not args:
+                    raise StudioError("parts attach FILE.step --name NAME [--vendor V --url U --part-number P]")
+                _print(_vp.attach(st, args[0], a.name, a.vendor, a.url, a.part_number))
+            elif a.action == "vendor":
+                from . import vendorparts as _vp
+                _print({"vendor_parts": _vp.list_parts(st)})
             elif a.action == "describe":
                 sp = spec_of(a.spec or (args[0] if args else ""))
                 if a.step:

@@ -435,7 +435,8 @@ class Profiles(unittest.TestCase):
 
 class Preflight(unittest.TestCase):
     def test_against_the_service_table(self):
-        flat = {"t": 3.175, "bends": [{"angle": 90}], "size_mm": [100, 200], "holes": [3.0]}
+        flat = {"t": 3.175, "bends": [{"angle": 90}], "size_mm": [100, 200], "holes": [3.5],
+                "flanges": [{"value": 20.0, "bend": 0, "what": "after"}]}
         r = preflight.preflight(flat, "sendcutsend", "5052", today=dt.date(2026, 11, 28))
         st = {x["id"]: x["status"] for x in r["rows"]}
         self.assertEqual(r["verdict"], "pass", r["rows"])
@@ -511,7 +512,11 @@ class Studio(unittest.TestCase):
         o = sheet.bend_order(st, p)
         self.assertTrue(o["feasible"])
         f = sheet.service_preflight(st, p, "sendcutsend", "steel_mild")
-        self.assertEqual(f["verdict"], "pass", f["rows"])
+        # the design bends at r = 1.5 mm; the service's chart bends 1.5 mm mild steel at 0.063 in (1.6 mm): a ❓ row
+        rows = {r["id"]: r for r in f["rows"]}
+        self.assertEqual((rows["svc.radius"]["status"], rows["svc.radius"]["mark"]), ("warn", "❓"))
+        self.assertEqual(rows["svc.min_flange"]["status"], "pass")
+        self.assertEqual(f["verdict"], "warn", [r for r in f["rows"] if r["status"] not in ("pass", "info")])
         self.assertFalse(f["sent"])
 
     def test_cli_prints_json(self):

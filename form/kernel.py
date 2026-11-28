@@ -1415,6 +1415,8 @@ from .drawing.kernel_ops import KERNEL_OPS as _DRAWING_OPS  # noqa: E402  (drawi
 OPS.update(_DRAWING_OPS)
 from .catalog import KERNEL_OPS as _CATALOG_OPS  # noqa: E402  (standard parts: build and measure one part)
 OPS.update(_CATALOG_OPS)
+from .catalogue import KERNEL_OPS as _CATALOGUE_OPS  # noqa: E402  (the catalogue sheet's part pictures)
+OPS.update(_CATALOGUE_OPS)
 from .placement import KERNEL_OPS as _PLACEMENT_OPS  # noqa: E402  (standard parts placed: snap and fit)
 OPS.update(_PLACEMENT_OPS)
 from .board.fit import KERNEL_OPS as _BOARD_OPS  # noqa: E402  (a circuit board against its enclosure)
