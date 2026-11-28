@@ -13,6 +13,7 @@ Local tables only: nothing is sent anywhere.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import re
@@ -27,6 +28,22 @@ CATEGORY_LABELS = {"fasteners": "Fasteners", "inserts": "Inserts", "nuts": "Nuts
 
 
 def _items(st=None) -> list:
+    """Every part, the tables' ones resolved once per process (the Bench lists this on every poll), then the vendor
+    STEP files of this studio."""
+    out = list(_table_items())
+    if st is not None:
+        from . import vendorparts
+        f = catalog.family("vendor_step")
+        for rec in vendorparts.list_parts(st):
+            try:
+                out.append(_row(f, f.resolve(rec["spec"]), rec))
+            except Exception:                          # noqa: BLE001
+                continue
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _table_items() -> tuple:
     out = []
     for f in catalog.FAMILIES.values():
         if f.id == "din912":                         # ordered as ISO 4762 today: search still finds it
@@ -44,15 +61,7 @@ def _items(st=None) -> list:
             except Exception:                          # noqa: BLE001 - a size with no stock length is not listed
                 continue
             out.append(_row(f, r))
-    if st is not None:
-        from . import vendorparts
-        f = catalog.family("vendor_step")
-        for rec in vendorparts.list_parts(st):
-            try:
-                out.append(_row(f, f.resolve(rec["spec"]), rec))
-            except Exception:                          # noqa: BLE001
-                continue
-    return out
+    return tuple(out)
 
 
 def _row(f, it: dict, rec: dict | None = None) -> dict:
