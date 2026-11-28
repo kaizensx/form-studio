@@ -122,6 +122,7 @@ const near = (el, fn) => {
 };
 (async () => {
   near($("#try"), () => import("./desk.js").then((m) => m.initDesk()).catch(console.error));
+  near($("#tour"), () => import("./tour.js").then((m) => m.initTour()).catch(console.error));
   near($("#recon"), () => import("./recon.js").then((m) => m.initRecon()).catch(console.error));
   near($("#how-track"), () => import("./how.js").then((m) => m.initHow()).catch(console.error));
   near($("#moves-track"), () => import("./moves.js").then((m) => m.initMoves()).catch(console.error));

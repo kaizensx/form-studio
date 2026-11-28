@@ -33,7 +33,7 @@ REPO = "https://github.com/kaizensx/form-studio"
 # slug, source, nav title, one line for the index
 PAGES = [
     ("features", "docs/FEATURES.md", "Features", "Everything Form Studio does, from the first idea to editable CAD and the release."),
-    ("app", "docs/APP.md", "The desktop app", "Install, the window, the five stages, keys and settings."),
+    ("app", "docs/APP.md", "The desktop app", "Install, the window, the four modes, keys and settings."),
     ("cli", "docs/CLI.md", "Command line", "Every form command, with its arguments."),
     ("mcp", "docs/MCP.md", "MCP tools", "Every tool an agent can call, generated from the server itself."),
     ("architecture", "docs/ARCHITECTURE.md", "Architecture", "The engine, the kernel worker, adapters, staleness and the fit model."),
@@ -53,6 +53,30 @@ PAGES = [
     ("bench-game", "docs/GAME_BENCH.md", "Bench: game assets", "Six game-asset briefs and a control: validation, levels of detail and the visual rubric."),
 ]
 BY_SOURCE = {src: slug for slug, src, _, _ in PAGES}
+# the sections of the docs menu; a page not named here is listed under "More"
+GROUPS = [
+    ("Start", ["features", "app"]),
+    ("Agents", ["cli", "mcp"]),
+    ("Engines", ["strength", "print-physics", "optimisation", "cost", "tolerances", "lattices", "photo-and-linkages"]),
+    ("Project", ["architecture", "verification", "changelog", "releasing", "history"]),
+    ("Benchmarks", ["bench-recon", "bench-creation", "bench-game"]),
+]
+
+
+def group_of(slug: str) -> str:
+    return next((name for name, slugs in GROUPS if slug in slugs), "More")
+
+
+def ordered() -> list[tuple[str, list[tuple]]]:
+    """The pages by section, in the menu's order (unknown pages last, in PAGES order)."""
+    out = []
+    for name in [g for g, _ in GROUPS] + ["More"]:
+        rows = [p for p in PAGES if group_of(p[0]) == name]
+        if name != "More":
+            rows.sort(key=lambda p: dict(GROUPS)[name].index(p[0]))
+        if rows:
+            out.append((name, rows))
+    return out
 PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -78,22 +102,30 @@ PAGE = """<!doctype html>
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="preload" href="../fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../css/site.css">
+<link rel="stylesheet" href="../css/docs.css">
 <script>document.documentElement.classList.add("js");try{{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 <script type="module" src="../js/nav.js"></script>
+<script type="module" src="../js/docs.js"></script>
 </head>
 <body>
 {navhtml}
 <div class="wrap docs">
   <nav class="docs-nav" aria-label="Docs">
-    <span class="cap">Docs</span>
-    <ul>
+    <details class="dn" open><summary><span class="cap">Docs</span><b>{title}</b></summary>
 {nav}
-    </ul>
-    {src}
+    </details>
   </nav>
-  <main id="main" class="prose">
+  <main id="main" class="docs-main">
+    <p class="crumbs"><a href="./">Docs</a><span aria-hidden="true">/</span>{group}</p>
+    <article class="prose">
 {body}
+    </article>
+{pager}
   </main>
+  <aside class="toc" aria-label="On this page">
+{toc}
+    {src}
+  </aside>
 </div>
 {foothtml}
 </body>
@@ -106,13 +138,42 @@ FOOTHTML = chrome.foot("../")
 
 
 def nav(current: str) -> str:
-    rows = [("index", "Overview")] + [(slug, title) for slug, _, title, _ in PAGES]
-    out = []
-    for slug, title in rows:
-        href = "./" if slug == "index" else f"{slug}.html"
-        cur = ' aria-current="page"' if slug == current else ""
-        out.append(f'      <li><a href="{href}"{cur}>{html.escape(title)}</a></li>')
+    cur = lambda slug: ' aria-current="page"' if slug == current else ""
+    out = [f'      <ul><li><a href="./"{cur("index")}>Overview</a></li></ul>']
+    for name, rows in ordered():
+        items = "".join(f'<li><a href="{slug}.html"{cur(slug)}>{html.escape(title)}</a></li>' for slug, _, title, _ in rows)
+        out.append(f'      <p class="grp">{name}</p><ul>{items}</ul>')
     return "\n".join(out)
+
+
+def toc(tokens: list) -> str:
+    """On this page: the second-level headings, with the third level under the current one's."""
+    rows = []
+    for t in tokens:
+        for h in t.get("children", []) if t.get("level") == 1 else [t]:
+            if h.get("level") != 2:
+                continue
+            rows.append(f'<li><a href="#{h["id"]}">{h["name"]}</a></li>')
+    if len(rows) < 2:
+        return ""
+    return f'    <p class="cap">On this page</p>\n    <ol>{"".join(rows)}</ol>'
+
+
+def pager(slug: str) -> str:
+    flat = [p for _, rows in ordered() for p in rows]
+    i = next((k for k, p in enumerate(flat) if p[0] == slug), None)
+    if i is None:
+        return ""
+    prev = flat[i - 1] if i > 0 else None
+    nxt = flat[i + 1] if i + 1 < len(flat) else None
+    cell = lambda p, cls, word: (f'<a class="{cls}" href="{p[0]}.html"><span>{word}</span><b>{html.escape(p[2])}</b></a>' if p else "<span></span>")
+    return f'    <nav class="pager" aria-label="Next and previous">{cell(prev, "prev", "Previous")}{cell(nxt, "next", "Next")}</nav>'
+
+
+def headings(body: str) -> str:
+    """A link on each section heading, shown on hover and focus."""
+    return re.sub(r'<(h[23]) id="([^"]+)">(.*?)</\1>',
+                  lambda m: f'<{m.group(1)} id="{m.group(2)}">{m.group(3)}<a class="h-link" href="#{m.group(2)}" aria-label="Link to this section">#</a></{m.group(1)}>', body)
 
 
 def image_size(f: Path) -> tuple[int, int] | None:
@@ -171,14 +232,19 @@ def rewrite(body: str, source: str) -> str:
     body = re.sub(r"<p>\s*</p>", "", body)
     body = re.sub(r"<table>", '<div class="tablewrap"><table>', body)
     body = body.replace("</table>", "</table></div>")
-    body = re.sub(r'<pre><code class="language-[\w-]+">', '<pre tabindex="0"><code>', body)
-    body = body.replace("<pre><code>", '<pre tabindex="0"><code>')
+    # code blocks: a header with the language and a copy button (site/js/docs.js turns it on)
+    head = lambda lang: (f'<div class="code"><div class="code-h"><span>{lang}</span>'
+                         '<button type="button" class="copy" hidden>Copy</button></div><pre tabindex="0"><code>')
+    body = re.sub(r'<pre><code class="language-([\w-]+)">', lambda m: head({"sh": "shell", "bash": "shell", "console": "shell"}.get(m.group(1), m.group(1))), body)
+    body = body.replace("<pre><code>", head(""))
+    body = body.replace("</code></pre>", "</code></pre></div>")
     return body
 
 
-def render(text: str) -> str:
+def render(text: str) -> tuple[str, list]:
     md = markdown.Markdown(extensions=["tables", "fenced_code", "sane_lists", "toc"], output_format="html")
-    return md.convert(text)
+    out = md.convert(text)
+    return out, md.toc_tokens
 
 
 def main() -> int:
@@ -188,21 +254,28 @@ def main() -> int:
     urls = ["", "docs/", "measure/", "benchmarks.html"]
     for slug, source, title, desc in PAGES:
         text = (ROOT / source).read_text(encoding="utf-8")
-        body = rewrite(render(text), source)
-        src = f'<p class="src">Source: <a href="{REPO}/blob/main/{source}">{source}</a></p>'
+        out, tokens = render(text)
+        body = headings(rewrite(out, source))
+        src = f'<p class="src"><a href="{REPO}/blob/main/{source}">Edit this page</a> · <a href="{REPO}/issues/new?template=6-docs.yml">Report a mistake</a></p>'
         page = PAGE.format(title=html.escape(title), desc=html.escape(desc), file=f"{slug}.html", base=BASE, repo=REPO,
-                           nav=nav(slug), src=src, body=body, navhtml=NAVHTML, foothtml=FOOTHTML)
+                           nav=nav(slug), src=src, body=body, navhtml=NAVHTML, foothtml=FOOTHTML, group=group_of(slug),
+                           toc=toc(tokens), pager=pager(slug))
         (OUT / f"{slug}.html").write_text(page, encoding="utf-8")
         urls.append(f"docs/{slug}.html")
         print("docs", slug, "<-", source)
 
-    items = "\n".join(f'<li><a href="{slug}.html"><b>{html.escape(title)}</b><span>{html.escape(desc)}</span></a></li>'
-                      for slug, _, title, desc in PAGES)
+    sections = "\n".join(
+        f'<h2 id="{name.lower()}">{name}</h2>\n<ul class="docs-index">'
+        + "".join(f'<li><a href="{slug}.html"><b>{html.escape(title)}</b><span>{html.escape(desc)}</span></a></li>' for slug, _, title, desc in rows)
+        + "</ul>" for name, rows in ordered())
     index = (f"<h1>Documentation</h1>\n<p class=\"lede\">How to use Form Studio, from the desktop app to the command line and the "
              f'MCP server. Spotted something wrong? <a href="{REPO}/issues/new?template=6-docs.yml">Tell us</a>.</p>\n'
-             f'<ul class="docs-index">\n{items}\n</ul>')
+             f'<div class="docs-start"><a href="features.html"><span class="cap">Start here</span><b>Features</b><span>Everything it does, from the first idea to the release.</span></a>'
+             f'<a href="app.html#install"><span class="cap">Install</span><b>The desktop app</b><span>Download, first launch and the window.</span></a>'
+             f'<a href="mcp.html"><span class="cap">For agents</span><b>MCP tools</b><span>Every tool, generated from the server.</span></a></div>\n{sections}')
     (OUT / "index.html").write_text(PAGE.format(title="Docs", desc="Form Studio documentation: features, the desktop app, the command line, MCP tools, architecture and compatibility.",
-                                                file="", base=BASE, repo=REPO, nav=nav("index"), src="", body=index, navhtml=NAVHTML, foothtml=FOOTHTML), encoding="utf-8")
+                                                file="", base=BASE, repo=REPO, nav=nav("index"), src="", body=index, navhtml=NAVHTML, foothtml=FOOTHTML,
+                                                group="Overview", toc="", pager=""), encoding="utf-8")
 
     today = _dt.date.today().isoformat()
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
