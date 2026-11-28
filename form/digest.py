@@ -115,6 +115,13 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
             f", within {cl['deviation_mm']:g} mm of the CAD surface" if cl.get("deviation_mm") is not None else "") + ")" + (
             f": {cl['why']}" if cl.get("why") else "")
     out["recent_revisions"] = [f"r{r['n']:02d} [{r.get('origin', 'user')}] {r['note']}" for r in p["revisions"][-5:]]
+    try:                                             # what is known besides the geometry (form/knowledge.py)
+        from . import knowledge
+        kn = knowledge.for_agent(st, pid)
+        if kn:
+            out["knowledge"] = kn
+    except Exception:                                # noqa: BLE001 - the digest is a view
+        pass
     if s["releases"]:
         out["releases"] = s["releases"]
     if s.get("recovered"):

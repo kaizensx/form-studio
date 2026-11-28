@@ -1712,6 +1712,7 @@ QtObject {
     property var setup: null           // GET /setup: { items, groups, detected, required_ok, first_run, attention }
     property bool setupChecking: false
     property bool welcome: false       // the full-window first-run screen
+    property string overviewPage: "brief"   // the Overview's page: brief | knowledge (Knowledge.qml)
     property var setupPick: ({})       // item id → ticked
     property var setupJob: null        // GET /setup/job/<id> while fixes run, and after
     property var update: null          // GET /updates
@@ -1725,6 +1726,7 @@ QtObject {
             if (r.onboarding) onboardStep = r.onboarding.step
             // the launcher asks what to set up; nothing is installed before its last step (Welcome.qml)
             if (r.first_run && (!headless || empty)) { welcome = true; checkSoftware(); loadCaps() }
+            get("/firstrun").then(function (fr) { s.firstRun = fr }, function () {})
             checkSetup().then(function (st) { if (st && !st.required_ok && (!headless || empty)) welcome = true })
         }, function () {})
         if (!headless) checkUpdates(false)
@@ -1758,7 +1760,23 @@ QtObject {
             toast(j.state === "done" ? "Setup finished" : "Some setup steps failed", j.state === "done" ? "Each item was checked again." : "The output is shown under each step.", j.state !== "done")
         }, function () { _setupPoll.restart() })
     }
-    function closeWelcome(how) { welcome = false; post("/setup/seen", { how: how || "skipped" }).then(function () {}, function () {}) }
+    // the launcher closing starts the first run once (form/firstrun.py): a data folder from before never sees it
+    function closeWelcome(how) { welcome = false; post("/setup/seen", { how: how || "skipped" }).then(function () { s.startFirstRun(false) }, function () {}) }
+    // ── first run (wave T, FirstRun.qml): welcome, the agent, what it is for, a part to try, a first edit, a tour ──
+    property var firstRun: null        // GET /firstrun: { show, step, sample, samples, done }
+    readonly property bool firstRunOn: !!firstRun && firstRun.show && !welcome
+    // asked again (Help › Show Me Around): the tour over a design, else from the start
+    function startFirstRun(again) {
+        return post("/firstrun/start", { again: !!again }).then(function (r) { firstRun = r; if (again) firstRunStep(screen === "work" ? "tour" : "welcome") }, function () {})
+    }
+    function firstRunStep(name, extra) {
+        if (firstRun) firstRun = Object.assign({}, firstRun, { step: name }, extra || {})
+        return post("/firstrun/step", Object.assign({ step: name }, extra || {})).then(function (r) { firstRun = r; return r }, function () {})
+    }
+    function finishFirstRun(how) {
+        if (firstRun) firstRun = Object.assign({}, firstRun, { show: false, done: true })
+        post("/firstrun/finish", { how: how || "done" }).then(function (r) { firstRun = r }, function () {})
+    }
     // ── what Form Studio is set up for (form/capabilities.py): the launcher's cards and Settings › Set up for ──
     // Printing is the capability "print" and is off unless the person turns it on. printOn: printing is on;
     // printUi: printing is on and a design made for printing is open. With no design open (Home, a design being made)

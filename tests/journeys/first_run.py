@@ -1,5 +1,7 @@
-"""First run on an empty data folder: the launcher (what do you want to make, your agent, set up), then the empty Home
-whose composer is the way to start; a first design is made from a recipe and opens. No examples ship with Form Studio.
+"""First run on an empty data folder: the launcher (what do you want to make, your agent, set up), then the first run
+over Home (wave T: welcome, the agent, what it is for, three parts to try), a part built for real, the guided first edit
+(a real revision) and the five-place tour; shown once. Then the empty Home whose composer is the way to start; a
+design is made from a recipe and opens. No examples ship with Form Studio.
 
 Nothing is installed: the journeys run with FORM_NO_AUTO_SETUP=1, and the last step is left with "Open"."""
 DATA = "empty"
@@ -58,6 +60,7 @@ def run(ui):
     ui.wait_until(lambda: ui.store.get("welcome") is False, 5, "the first-run screen to close")
     ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
     ui.wait_until(lambda: ui.api("/setup/state")["first_run"] is False, 5, "the engine to remember that setup was seen")
+    first_steps(ui)
     ui.settle(400)
     ui.shot("first-run-home-empty")
     ui.check(ui.exists("startComposer"), "the empty Home is the composer")
@@ -85,3 +88,74 @@ def run(ui):
     ui.idle(300)
     ui.settle(600)
     ui.shot("first-run-design-open")
+
+
+def first_steps(ui):
+    """The first run over Home, a part built for real, the first edit and the tour (FirstRun.qml, Tour.qml)."""
+    ui.wait_until(lambda: ui.api("/firstrun")["show"] is True, 10, "the engine to start the first run")
+    ui.wait_until(lambda: ui.exists("firstRunCard"), 10, "the first run's card")
+    ui.settle(600)
+    ui.expect("Describe it. Form Studio engineers it.")
+    ui.shot("first-run-t1-welcome")
+    ui.click("firstRunNext")
+    ui.wait_until(lambda: ui.api("/firstrun")["step"] == "agent", 5, "the agent step to be saved")
+    ui.expect("Who designs with you")
+    for a in ui.js("Store.chatAgents"):                 # only agents found on this computer are offered
+        ui.eq(ui.exists("firstRunAgent_" + a["id"]), bool(a["available"]), f"{a['id']} offered only when it is here")
+    ui.settle(400)
+    ui.shot("first-run-t2-agent")
+    ui.click("firstRunNext")
+    ui.expect("What will you make?")
+    ui.check(ui.exists("firstRunPurpose_model") and ui.exists("firstRunPurpose_print"), "a 3D model or 3D printing")
+    ui.click("firstRunPurpose_print")
+    ui.settle(300)
+    ui.expect("3D printing is off", ui.item("firstRunCard"))         # printing was not chosen in the launcher: nothing installs by itself
+    ui.shot("first-run-t3-purpose")
+    ui.click("firstRunPurpose_model")
+    ui.click("firstRunNext")
+    ui.expect("Build a first part, for real")
+    for sid in ("bracket", "enclosure", "hinge"):
+        ui.check(ui.exists("firstRunSample_" + sid), f"the part to try: {sid}")
+    ui.settle(400)
+    ui.shot("first-run-t4-try")
+    before = len(ui.api("/studio")["projects"])
+    ui.click("firstRunSample_bracket")
+    ui.wait_until(lambda: ui.store.get("screen") == "work", 120, "the bracket to be built and open")
+    st = ui.api("/firstrun")
+    pid = st["sample"]
+    ui.eq(len(ui.api("/studio")["projects"]), before + 1, "one real design was made")
+    d = ui.api("/projects/" + pid)
+    ui.check("18 mm" in d["project"]["brief"]["text"], "it carries a real brief")
+    ui.eq(d["purpose"]["purpose"], "model", "made as a 3D model, as chosen")
+    ui.wait_until(lambda: ui.exists("firstEditApply"), 120, "the first edit's card")
+    ui.idle(300)
+    ui.settle(600)
+    ui.shot("first-run-t5-edit")
+    ui.fill(ui.item("firstEditValue"), "400")                # out of range: said on the card, nothing kept
+    ui.click("firstEditApply")
+    ui.wait_until(lambda: ui.sees("outside", ui.item("firstEdit")), 20, "the range to be said on the card")
+    ui.eq(ui.api("/projects/" + pid)["project"]["head"], 1, "nothing was kept")
+    ui.fill(ui.item("firstEditValue"), "145")
+    ui.click("firstEditApply")
+    ui.wait_until(lambda: ui.api("/projects/" + pid)["project"]["head"] == 2, 60, "the first edit to be a revision")
+    rev = ui.api("/projects/" + pid)["project"]["revisions"][-1]
+    ui.eq(rev["values"]["arm"], 145, "the value typed is the one kept")
+    ui.eq(rev["origin"], "user", "the person made it")
+    ui.wait_until(lambda: ui.exists("firstEditTour"), 10, "the tour button")
+    ui.settle(400)
+    ui.shot("first-run-t6-edited")
+    ui.click("firstEditTour")
+    ui.wait_until(lambda: ui.exists("tourCard"), 10, "the tour")
+    titles = []
+    for k in range(5):
+        ui.settle(500)
+        titles.append(ui.item("tourTitle").property("text"))
+        ui.shot(f"first-run-t7-tour{k + 1}")
+        ui.click("tourNext")
+    ui.eq(titles, ["Talk to the agent", "The stages", "The tree", "The tool dock", "The palette"], "five places")
+    ui.wait_until(lambda: ui.api("/firstrun")["done"] is True, 5, "the first run to be done")
+    ui.check(not ui.exists("tourCard") and not ui.exists("firstRunCard"), "nothing of it stays on screen")
+    ui.eq(ui.api("/firstrun/start", {})["show"], False, "closing the launcher again never shows it again")
+    ui.run_js("Store.home()")
+    ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
+    ui.check(not ui.exists("firstRunCard"), "Home without the first run")

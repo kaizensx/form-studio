@@ -50,19 +50,19 @@ Rules:
   "Purpose:" line in the message is binding.
 - Ask the person only what changes fit, load or safety and you cannot look up: ask_user, one question at a time, at
   most three a task; ask_measurement for a dimension. Unreachable: the result says to ask in your own interface.
-- A new idea, not a precise specification: propose_concepts with 3-4 structurally different real designs, a line of
-  rationale each; then stop: the person picks. Do not offer recipes.
+- A new idea, not a precise specification: propose_concepts with 3-4 structurally different real designs, a line
+  each; then stop: the person picks. Do not offer recipes.
 - Anything the person brings (mesh, STEP, photo, sketch, PDF, link, words): triage(source) first; it names the route
   and the calls in order. Take it. Ask the person only when it returns "ask"; say what "cannot" lists.
 - A mesh to make editable: reconstruct(path). It triages, repairs what is safe and takes the route (a mechanical part:
   sketches, holes and fillets verified against the mesh; a sculpt or scan: a surface or mesh body,
-  design_guide(topic="organic"); several bodies: one design, a part each). Report its headline as it is: the measured
-  distance and what it is not.
-- A refusal's hint names the next call. Never repeat a failed call with the same arguments. A design's exceptions are
-  not a way to print: what a build says comes back in the result.
+  design_guide(topic="organic"); several bodies: one design, a part each). Report its measured distance, as is.
+- A refusal's hint names the next call. Never repeat a failed call with the same arguments.
+- get_project's knowledge holds what earlier conversations settled. When the person settles something, record it:
+  project_knowledge(action="add", kind="decision"), their words as source; never "measured".
 - Rebuilding a mechanical mesh by hand: never embed the mesh. design_guide(topic="reference_parts"): analyze_reference
   (analyze_assembly for several) -> named features -> build123d with Params -> compare_to_reference (0.1 mm by default).
-- Photos: scale from a reference (bank card 85.60 x 53.98 mm, coin, ruler); their sizes stay assumed until measured.
+- Photos: scale from a reference (bank card 85.60 x 53.98 mm, coin, ruler); sizes stay assumed until measured.
   A Form Studio sketch's JSON overrides the picture. STEP: import_reference. PDFs: read_document. Links: fetch_link,
   never a shell. Download only what they gave.
 - One request makes one design. Several files of one product: one design, several parts (reconstruct files=[...],
@@ -72,7 +72,7 @@ Rules:
   lower safety factor; not converged means none. Lighter, still holding: inverse_design or topology_optimise.
 - Complex designs (mechanisms, organic or styled forms, textures, several parts) are staged: design_brief ->
   design_guide(topic=...), design_examples -> plan_design -> create_design(plan=...) -> look at the sheet -> critique
-  -> update_design. The design_guide topics and the skills hold each workflow.
+  -> update_design.
 ```
 
 ## Skills
@@ -115,7 +115,7 @@ instead.
 
 ## Tools at a glance
 
-162 tools. Read-only tools never change a project.
+164 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -251,6 +251,8 @@ instead.
 | [`strength_study`](#strength_study) | changes | Run a strength study on the design: will it hold? |
 | [`get_strength_study`](#get_strength_study) | read-only | Read a strength study: its state (never, running with progress, current, stale with the revision the stored result describes, failed with why), and the result. |
 | [`calculate`](#calculate) | changes | Size a part from requirements with a standard's equations, and write it as a design. |
+| [`project_knowledge`](#project_knowledge) | changes | Read or add to a design's knowledge: notes, decisions, open questions and references kept with the design across conversations, files attached to it and documents made from templates. |
+| [`search_projects`](#search_projects) | read-only | Search everything on this computer: designs by name and by what they are (a description written from the brief, building block, features, size, colours and purpose: "red bracket", "case for a board"), their features and parameters, knowledge notes, documents, attached files and conversations. |
 | [`make_name_tag`](#make_name_tag) | changes | Make a name tag or keychain: the text in real font outlines, raised (or engraved, sunk=1) on a rounded plate that grows with it, with a keyring hole (ring=1). |
 | [`make_lithophane`](#make_lithophane) | changes | Make a lithophane or relief from a picture the person gave (an absolute path; read locally, never sent): thick where dark (lithophane) or high where bright (relief), on a frame. |
 | [`make_gridfinity`](#make_gridfinity) | changes | Make a Gridfinity bin, tray or baseplate from the built-in recipes. |
@@ -2880,6 +2882,49 @@ strength study that checks a cantilever hook's deflection by finite elements (ne
 | `expect_head` | integer \| null |  |
 | `purpose` | string \| null |  |
 | `fea` | boolean |  |
+
+### `project_knowledge`
+
+Read or add to a design's knowledge: notes, decisions, open questions and references kept with the design
+across conversations, files attached to it and documents made from templates.
+action: "read" (default; the overview: brief and requirements, decisions with their source line, including
+the questions the person answered in conversations, open questions, notes, files by kind, documents with FMEA
+coverage, the family), "add" (text, kind note|decision|question|reference, evidence, source), "answer"
+(note_id, answer: closes an open question), "remove" (note_id), "attach" (file: a path the person gave),
+"template" (template requirements|prd|fmea|review: a Markdown document filled from the brief, checks and
+decisions), "doc" (doc: a document's slug, returns its text).
+Evidence: "specified" needs a source someone can check ({"type": "person"|"document"|"link"|"standard"|
+"conversation", "ref": ..., "quote": ...}); otherwise "assumed". Never "measured": only the person records
+a measurement (ask with ask_measurement). Record a decision when the person settles something, with their
+words as the quote, so the next conversation knows it.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `action` | string |  |
+| `text` | string |  |
+| `kind` | string |  |
+| `evidence` | string |  |
+| `source` | object \| null |  |
+| `note_id` | string |  |
+| `answer` | string |  |
+| `template` | string |  |
+| `file` | string |  |
+| `doc` | string |  |
+
+### `search_projects`
+
+*Read-only.*
+
+Search everything on this computer: designs by name and by what they are (a description written from the
+brief, building block, features, size, colours and purpose: "red bracket", "case for a board"), their
+features and parameters, knowledge notes, documents, attached files and conversations. Nothing is sent
+anywhere. Returns ranked results, each with its group and the project it belongs to.
+
+| Argument | Type | Required |
+|---|---|---|
+| `query` | string | yes |
+| `limit` | integer |  |
 
 ### `make_name_tag`
 
