@@ -89,6 +89,7 @@ class Describe(unittest.TestCase):
         self.assertEqual(row("gap 3.000 mm; worst case 2.550 to 3.450, RSS 2.7 to 3.2; Cpk 1.20"), "gap 3.000 mm")
         self.assertEqual(row("6 pockets, 38 % lighter, 21.3 g, safety factor 2.10 (at least 1.90)"), "38 % lighter")
         self.assertEqual(row("Injection moulding: review (2 fail, 1 warn)"), "review")
+        self.assertEqual(row("no editable features (no pocket was found); mesh body offered at 55 % of the volume"), "mesh 55 %")
         self.assertLessEqual(len(row("a very long headline with no number in it at all, and more words after")), 28)
 
     def test_3_a_manufacturability_check_is_the_engines_own(self):
