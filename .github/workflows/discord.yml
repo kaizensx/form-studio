@@ -16,7 +16,7 @@ on:
   pull_request_target:
     types: [opened, closed]
   workflow_run:
-    workflows: [CI, Interface tests, Desktop app, Dev builds, Real slicers, Website]   # failures only, in #github
+    workflows: [CI, Interface tests, Desktop app, Dev builds, Real slicers, Website, Nightly, Mirror integrity]   # failures only, in #github
     types: [completed]
   watch:
     types: [started]

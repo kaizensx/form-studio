@@ -58,6 +58,16 @@ def main() -> int:
     errors: list[str] = []
     pages = sorted(SITE.glob("*.html")) + sorted((SITE / "docs").glob("*.html"))
     pages += sorted((SITE / "compat").glob("*.html")) + sorted((SITE / "bench").glob("*.html")) + sorted((SITE / "measure").glob("*.html"))
+    pages += sorted((SITE / "status").glob("*.html"))
+    # the Status page's data, when the build has it: a status.json the page's readers understand (schema 1, add-only)
+    st = SITE / "status" / "status.json"
+    if st.exists():
+        try:
+            sd = json.loads(st.read_text(encoding="utf-8"))
+            if not isinstance(sd, dict) or sd.get("schema") != 1 or not sd.get("generated"):
+                errors.append("status/status.json: not schema 1 with a generated date")
+        except ValueError as e:
+            errors.append(f"status/status.json: not JSON ({e})")
     if not (SITE / "docs" / "index.html").exists():
         errors.append("site/docs is missing: run python site/build.py first")
     # the number of MCP tools on the home page is the one docs/MCP.md states (scripts/gen_mcp_docs.py writes it)

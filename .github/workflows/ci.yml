@@ -3,14 +3,20 @@ on:
   push:
     branches: [main, dev]
   pull_request:
-  schedule:
-    - cron: "23 3 * * *"     # the full suite on both OSes every night, on dev
+  # the full suite every night on dev: nightly.yml calls this workflow with the commit it tests (and adds Windows and
+  # the interface journeys), so the night's unit results and the release gate's record come from one run
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to test (nightly.yml)
+        type: string
+        required: true
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ inputs.ref || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -39,7 +45,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2      # a pull request's merge commit and the base it merges into: what the pull request changes
-          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
+          ref: ${{ inputs.ref || '' }}
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
@@ -126,7 +132,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2      # a pull request's merge commit and the base it merges into: what the pull request changes
-          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
+          ref: ${{ inputs.ref || '' }}
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false

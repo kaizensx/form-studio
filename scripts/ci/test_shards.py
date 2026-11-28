@@ -100,7 +100,8 @@ def timings(path: Path = TIMINGS, os_name: str | None = None) -> dict[str, float
     except FileNotFoundError:
         return {}
     os_name = os_name or os.environ.get("OS") or OSES[0]
-    table = data.get(os_name, data.get("modules", {}))
+    # an OS with no measured section yet (Windows, nightly.yml) is planned with the slowest one measured, macOS
+    table = data.get(os_name) or (data.get("macos-latest") if os_name not in OSES else None) or data.get("modules", {})
     return {k: float(v) for k, v in table.items() if not k.startswith("_")}
 
 
