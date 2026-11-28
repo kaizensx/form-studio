@@ -349,8 +349,13 @@ Column {
                     Txt { x: 34; width: parent.width - 34; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: 11; tone: ln.on ? 1 : 2; wrapMode: Text.NoWrap; elide: Text.ElideRight; textFormat: Text.PlainText; text: ln.modelData } } } }
         Item { width: 1; height: src.visible ? 8 : 0 }
     }
+    // one body or part, picked on the stage or in the tree's Bodies rows (pick-edit)
     Column {
-        visible: !root.f; x: 10; width: parent.width - 20
+        visible: !root.f && Store.parts.length > 0; x: 10; width: parent.width - 20
+        BodyCard { width: parent.width }
+    }
+    Column {
+        visible: !root.f && Store.parts.length === 0; x: 10; width: parent.width - 20
         Sec { title: "General"
             visible: gen.count > 0
             Item { width: parent.width; height: 1 }
@@ -381,9 +386,12 @@ Column {
             options: { var r = root.treeRow(fid); return r && r.options ? r.options : null }
             code: { var r = root.treeRow(fid), src = root.tree && root.tree.source ? String(root.tree.source).split("\n") : []
                     return r && r.lines ? src.slice(r.lines[0] - 1, r.lines[1]).join("\n") : "" } }
+        // a feature written as code: each operation in it, its own section (form/codeops.py)
+        CodeOps { id: codeOps; width: parent.width; visible: !card.visible && ops.length > 0; fid: root.f ? root.f.id : ""; params: root.f ? root.paramsOf(root.f.id) : []
+            ops: { var r = root.treeRow(fid); return r && r.ops ? r.ops : [] } }
         // its own parameters; a feature without any says what shapes it instead: values that follow from standards
         // (below), the design's general parameters and the features built before it (each one click away)
-        Sec { id: drives; objectName: "featureDrives"; visible: !card.visible
+        Sec { id: drives; objectName: "featureDrives"; visible: !card.visible && !codeOps.visible
             readonly property int n: root.f ? root.paramsOf(root.f.id).length : 0
             readonly property var before: {
                 var fs = Store.recipe ? Store.recipe.features : [], out = []

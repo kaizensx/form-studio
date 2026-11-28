@@ -388,6 +388,13 @@ def _spans(source: str) -> dict:
     return out
 
 
+def _params_of(st, p: dict) -> list:
+    try:
+        return [q.public() for q in st.recipes[st.rid(p)].params]
+    except Exception:                                    # noqa: BLE001 - the card then shows keys without labels
+        return []
+
+
 def tree(st, p: dict) -> dict:
     c = _canonical(st, p)
     head = st.rev(p)
@@ -414,6 +421,14 @@ def tree(st, p: dict) -> dict:
             opts = None
         if opts:
             r["options"] = opts
+        else:                                            # a feature written as code: each operation in it (codeops)
+            try:
+                from . import codeops
+                found = codeops.ops(c["source"], r["id"], vals, _params_of(st, p))
+            except Exception:                            # noqa: BLE001 - a method the reader does not follow has none
+                found = []
+            if found:
+                r["ops"] = found
         if r["id"] in made:
             r["made"] = made[r["id"]]
         if r["id"] in spans:

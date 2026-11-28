@@ -119,9 +119,14 @@ def get(model):
     recipe, v = model["recipe"], model["values"]
     spec = recipe.assembly(v) if hasattr(recipe, "assembly") else None
     solids = _ordered_solids(model["shape"])
+    named = None
     if spec is None and len(solids) > 1:               # several bodies, no declaration: still give them a view
         from .recipes.assembly import from_solids
-        spec = from_solids([_bbox(s) for s in solids])
+        named = _named_order(model["shape"], solids)
+        if named is not None:                          # craft.parts(): one part per name, in the order written
+            spec = _named_spec(from_solids([_bbox(solids[k]) for k, _n in named]), named)
+        else:
+            spec = from_solids([_bbox(s) for s in solids])
     if spec is None:
         model["_asm"] = None
         return None
@@ -138,10 +143,50 @@ def get(model):
         for f in s.faces():
             owner[hash(f)] = i
     face_part = [owner.get(hash(f["face"]), -1) for f in model["faces"]]
-    if spec.derived:                                   # name each body after the feature that makes most of it
+    if spec.derived and named is None:   # name each body after the feature that makes most of it
         spec = _name_derived(spec, model, face_part)
     model["_asm"] = {"spec": spec, "error": None, "printed": printed, "placed": placed, "locs": locs, "face_part": face_part}
     return model["_asm"]
+
+
+def _named_order(shape, solids):
+    """[(index into solids, name)] in the order a craft.parts() result names its solids, or None when the solids are
+    not all named once each. The order and the names come from the code, not from where the parts lie, so a part
+    keeps its id (part1, part2...) when a feature moves it: a layout that lays the lid beside the frames does not
+    renumber them."""
+    names = list(getattr(shape, "part_names", None) or [])
+    try:
+        own = list(shape.solids())
+    except Exception:
+        return None
+    if len(names) != len(own) or len(set(names)) != len(names) or len(own) != len(solids):
+        labels = [getattr(s, "label", "") or "" for s in own]
+        if len(own) != len(solids) or not all(labels) or len(set(labels)) != len(labels):
+            return None
+        names = labels
+    at = {}
+    for k, s in enumerate(solids):
+        at.setdefault(hash(s), k)
+    out = []
+    for s, n in zip(own, names):
+        k = at.get(hash(s))
+        if k is None:
+            return None
+        out.append((k, n))
+    return out if len({k for k, _n in out}) == len(out) else None
+
+
+def _human(name: str) -> str:
+    s = str(name).replace("_", " ").strip()
+    return (s[:1].upper() + s[1:]) if s else s
+
+
+def _named_spec(spec, named):
+    """A derived spec whose parts follow craft.parts() names: labels from the names, solid indices into the
+    positional order assembly.get resolves against."""
+    from dataclasses import replace
+    parts = [replace(p, solid=k, label=_human(n)) for p, (k, n) in zip(spec.parts, named)]
+    return replace(spec, parts=parts)
 
 
 def _name_derived(spec, model, face_part):

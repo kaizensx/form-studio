@@ -139,7 +139,8 @@ def _build_brep(recipe_id: str, values: dict):
             f"The result is {len(solids)} solid(s) (valid={final.is_valid}); this design declares {want}", stages[-1].feature,
             "A cut has split the body, or parts touch and fused. Separate parts by a gap, or reduce the last change.")
 
-    feats, tess = _attribute(final, stages, ATTR_TOL)
+    moved: dict = {}
+    feats, tess = _attribute(final, stages, ATTR_TOL, moved)
     bb = final.bounding_box()
     com = final.center(CenterOf.MASS)
     base = {
@@ -148,6 +149,8 @@ def _build_brep(recipe_id: str, values: dict):
         "volume": float(final.volume), "area": float(final.area), "com": (com.X, com.Y, com.Z),
         "t_build": t_build, "t_total": time.perf_counter() - t0, "craft_notes": craft_notes,
         "unchanged_stages": empty, "brep_from": "built", **featureprog.report(),
+        # faces a feature only carried to another place (form/moves.py): [[face index, [features]], ...]
+        "face_moved": sorted([i, f] for i, f in moved.items()),
         # the solid as each feature left it (form/proving.py); not kept on disk: a model read from the store
         # proves its rows on the finished solid only
         "stages": [(s.feature, s.shape) for s in stages],
@@ -196,11 +199,15 @@ def _mesh_faces(shape, faces, tol) -> list:
     return out
 
 
-def _attribute(final, stages, tol):
+def _attribute(final, stages, tol, moved: dict | None = None):
     """The feature of every face of the result (by face index; None for a face with no triangles), and the mesh at
-    tol it was read on. A final face belongs to the last stage that created the surface under it."""
+    tol it was read on. A final face belongs to the last stage that created the surface under it. A stage that only
+    moved a solid (form/moves.py: a layout, an arrangement) did not create its surfaces: the face is followed back
+    through the motion to the feature that made it. moved: filled with {face index: [features that moved it]}."""
     from build123d import Vertex
+    from . import moves as _moves
     skins = [_Skin(s.shape) for s in stages[:-1]]
+    motions = [[]] + [_moves.stage_motions(stages[j - 1].shape, stages[j].shape) for j in range(1, len(stages))]
     faces = list(final.faces())             # a plain list: indexing a ShapeList copies it (O(n) per face)
     tess = _mesh_faces(final, faces, tol)
     feats: list = [None] * len(faces)
@@ -225,10 +232,21 @@ def _attribute(final, stages, tol):
                 pass
         feature = stages[0].feature
         pt = Vertex(*probe)
+        d = max(1.5 * tol, 0.01)
+        f_id = face
         for j in range(len(skins) - 1, -1, -1):
-            if not skins[j].holds(face, probe, pt, max(1.5 * tol, 0.01)):
-                feature = stages[j + 1].feature
-                break
+            if skins[j].holds(f_id, probe, pt, d):
+                continue
+            m = next((x for x in motions[j + 1] if x.holds(probe, d)), None)
+            if m is not None:                       # stage j + 1 moved this solid: where was the point before?
+                q = m.back(probe)
+                if skins[j].holds(None, q, Vertex(*q), d):
+                    if moved is not None:
+                        moved.setdefault(i, []).append(stages[j + 1].feature)
+                    probe, pt, f_id = q, Vertex(*q), None
+                    continue
+            feature = stages[j + 1].feature
+            break
         feats[i] = feature
     return feats, tess
 
@@ -253,7 +271,7 @@ def _tessellated(base, tol):
         tess = _mesh_faces(base["shape"], base["_faces"], tol)
     feats, faces = base["face_features"], base["_faces"]
     model = {k: v for k, v in base.items() if k not in ("_tess", "_faces")}
-    model["faces"] = [{"feature": feats[i], "P": P, "T": T, "face": faces[i], "area": area}
+    model["faces"] = [{"feature": feats[i], "P": P, "T": T, "face": faces[i], "area": area, "index": i}
                       for i, P, T, area in tess if feats[i] is not None]
     model["tol"] = tol
     model["t_mesh"] = time.perf_counter() - t0
@@ -433,7 +451,7 @@ def _brep_put(ck, base) -> None:
 def _meta(base) -> dict:
     """What form/brepstore.py keeps next to the B-rep: everything _tessellated needs besides the shape."""
     return {k: base.get(k) for k in ("face_features", "bbox", "volume", "area", "com", "t_build", "t_total",
-                                       "craft_notes", "unchanged_stages", "log", "skipped", "parts")} | \
+                                       "craft_notes", "unchanged_stages", "log", "skipped", "parts", "face_moved")} | \
         {"n_faces": len(base["_faces"]), "kernel": kernel_id()}
 
 
@@ -447,7 +465,8 @@ def _from_store(ck, recipe, v):
             **{k: meta.get(k) for k in ("face_features", "bbox", "volume", "area", "t_build", "t_total",
                                         "unchanged_stages")},
             "com": tuple(meta.get("com") or (0.0, 0.0, 0.0)), "craft_notes": list(meta.get("craft_notes") or []),
-            "log": list(meta.get("log") or []), "skipped": list(meta.get("skipped") or [])}
+            "log": list(meta.get("log") or []), "skipped": list(meta.get("skipped") or []),
+            "face_moved": list(meta.get("face_moved") or [])}
     if meta.get("parts"):
         base["parts"] = meta["parts"]
     _finish_base(base)
@@ -793,11 +812,57 @@ def op_view(key, recipe_id, values, tol=0.05, edges=True, dock_mass_g=None):
             tm = _textured_parts(model, a["face_part"], [p.id for p in a["spec"].parts]) if tex is not None else None
             # per-part meshes; the parts that carry a mesh texture keep it (the viewer and the render sheets)
             out["mesh"] = tm or asm.mesh(model, _b64, smooth_facets if facets else None)
+    out.update(bodies_of(model, out.get("assembly")))
     if edges:
         out["edges"] = _b64(_mesh_edges(*_mesh_arrays(model), float(getattr(model["recipe"], "crease_deg", 30.0)))
                             if getattr(model["recipe"], "mesh", False)
                             else _edges(model["shape"], facets))
     return out
+
+
+def bodies_of(model, asm_view: dict | None = None) -> dict:
+    """{"bodies": [...], "moved": {feature: [body ids]}}: every separate solid of the design as one body, and the
+    bodies a feature only moved (form/moves.py), for the tree's Bodies rows, the stage's one-solid picking and a
+    layout feature's outlines. A design in several solids uses its assembly's part ids (part1, part2...); a single
+    solid is the body "body". Each body lists the features that made faces on it."""
+    from . import assembly as asm
+    a = asm.get(model)
+    moved_faces = {int(i): list(f) for i, f in (model.get("face_moved") or [])}
+    if a is not None and not a.get("error"):
+        ids = [p.id for p in a["spec"].parts]
+        labels = {p.id: p.label for p in a["spec"].parts}
+        face_part = a["face_part"]
+        solids = a["printed"]
+    else:
+        ids, labels, face_part, solids = ["body"], {"body": getattr(model["recipe"], "title", "") or "Body"}, \
+            [0] * len(model["faces"]), [model["shape"]]
+    feats: dict = {i: [] for i in ids}
+    moved: dict = {}
+    for f, k in zip(model["faces"], face_part):
+        if not 0 <= k < len(ids):
+            continue
+        bid = ids[k]
+        if f["feature"] not in feats[bid]:
+            feats[bid].append(f["feature"])
+        for m in moved_faces.get(f.get("index", -1), []):
+            lst = moved.setdefault(m, [])
+            if bid not in lst:
+                lst.append(bid)
+    order = [x.id for x in getattr(model["recipe"], "features", None) or []]
+    rank = {fid: n for n, fid in enumerate(order)}
+    out = []
+    for k, bid in enumerate(ids):
+        s = solids[k] if k < len(solids) else None
+        try:
+            bb = s.bounding_box()
+            box = [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]]
+            vol = float(s.volume)
+        except Exception:
+            box, vol = None, None
+        out.append({"id": bid, "label": labels.get(bid) or bid, "index": k, "volume_mm3": vol, "bbox": box,
+                    "features": sorted(feats[bid], key=lambda x: rank.get(x, 1 << 20)),
+                    "moved_by": sorted((m for m, b in moved.items() if bid in b), key=lambda x: rank.get(x, 1 << 20))})
+    return {"bodies": out, "moved": moved}
 
 
 def _model_facets(model) -> dict:

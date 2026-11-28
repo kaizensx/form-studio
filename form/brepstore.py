@@ -23,7 +23,7 @@ import threading
 import time
 from pathlib import Path
 
-STORE_VERSION = 1            # bump on any change to what a stored entry holds or how faces are attributed
+STORE_VERSION = 2            # bump on any change to what a stored entry holds or how faces are attributed
 DISK_MAX = 240               # entries kept on disk (the oldest go first)
 PRUNE_EVERY_S = 30.0
 BUILDING_TTL = 3600.0        # a marker older than this is stale whoever wrote it

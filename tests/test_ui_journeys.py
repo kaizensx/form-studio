@@ -263,6 +263,18 @@ class Journeys(unittest.TestCase):
     def test_modelling_small(self):         # the smallest window: Preview and Add stay in view, pinned at the pane's foot
         self.journey("modelling.py", size="1120x700", env_extra={"FORM_APPEARANCE": "dark"})
 
+    def test_pick_independent(self):        # one click, one part; again: its feature, Tab: the face; a layout lights nothing; a section per operation
+        self.journey("pick_independent.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_pick_independent_light(self):  # the same on paper
+        self.journey("pick_independent.py", env_extra={"FORM_APPEARANCE": "light"})
+
+    def test_pick_independent_small(self):  # a 1100 px window, dark and light
+        self.journey("pick_independent.py", size="1100x720", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_pick_independent_small_light(self):
+        self.journey("pick_independent.py", size="1100x720", env_extra={"FORM_APPEARANCE": "light"})
+
     def test_stack_topology(self):          # the tolerance loop and the topology run on the part, from real engine runs
         self.journey("stack_topology.py")
 

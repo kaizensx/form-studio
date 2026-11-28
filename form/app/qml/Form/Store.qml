@@ -562,8 +562,22 @@ QtObject {
     }
 
     // ── selection ────────────────────────────────────────────
+    // ── one solid at a time (pick-edit): the bodies or parts selected on the stage or in the tree's Bodies rows ──
+    property var parts: []
+    property var hiddenParts: []
+    readonly property var bodies: shown && shown.bodies ? shown.bodies : []
+    function bodyById(id) { for (var i = 0; i < bodies.length; i++) if (bodies[i].id === id) return bodies[i]; return null }
+    function pickParts(ids) {
+        parts = ids || []
+        if (parts.length) { feature = ""; steered = true; if (stage !== "shape") setStage("shape") }
+        if (viewer) viewer.selected = feature                                  // viewer.selParts is bound to parts
+    }
+    function togglePart(id) {
+        hiddenParts = hiddenParts.indexOf(id) >= 0 ? hiddenParts.filter(function (x) { return x !== id }) : hiddenParts.concat([id])
+    }
     function select(f) {
         feature = f || ""; if (f) steered = true
+        if (parts.length) parts = []
         if (!viewer) return
         viewer.selected = feature
         if (feature) viewer.focusFeature(feature); else viewer.setView(viewName, true)
@@ -578,7 +592,7 @@ QtObject {
     // A pipeline that starts by itself as a design opens is not news when it ends: the dock and the bar show it.
     property real _openT: 0
     property bool _jobQuiet: false
-    onPidChanged: { _openT = Date.now(); benchSel = ({}); benchOpen = false; benchSheetSel = "" }
+    onPidChanged: { _openT = Date.now(); benchSel = ({}); benchOpen = false; benchSheetSel = ""; parts = []; hiddenParts = [] }
     function track(id) { if (!id) return; job = id; jobSteps = []; _jobT0 = Date.now(); _jobQuiet = _jobT0 - _openT < 4000; _poll.restart(); _actTimer.start() }
     function _tick() {
         var id = job
