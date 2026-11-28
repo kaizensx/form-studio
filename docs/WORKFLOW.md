@@ -27,6 +27,9 @@ stays organised so nothing is lost. The ledger of what is where is [STATUS.md](S
    `premerge.sh` refuses the merge result if anything is wrong; fix it on the merge (or on the branch and merge
    again) before pushing. One merge per branch; when several are ready, merge them one after another and push once.
    The ledger is its own commit after the merge, so the merge commit it cites keeps its hash.
+   **Then delete the branch on GitHub** (`git push origin --delete <name>`): its commits live on in `dev`, so
+   nothing is lost, and the branch list stays at `main`, `dev` and `ci-assets`. A branch that is superseded rather
+   than merged is kept as a tag first: `git tag archive/<name> origin/<name> && git push origin archive/<name>`.
 5. **Deploy to the Mac:** `scripts/deploy_mac.sh` from the merged `dev`. It builds, smoke-tests and installs
    `/Applications/Form Studio.app`, keeping a zip of the one before. Do not wait for CI to deploy.
 6. **Releases** only as [RELEASING.md](RELEASING.md) says: previews at most weekly, stable every 2 to 4 weeks, patches

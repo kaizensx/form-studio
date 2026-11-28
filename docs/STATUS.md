@@ -119,68 +119,11 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `203fe2d4` (2026-11-28). 55 merged, 2 superseded, 2 to read by hand, 1 with a separate history.
+Base `origin/dev` at `119b036d` (2026-11-28). 2 merged, 0 superseded, 0 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `ddeeb44c` 2026-11-28 `Benchmark suites for adfe3b18ac` | its own history (310 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `203fe2d4` 2026-11-28 `STATUS: site-redesign is merged` | merged into dev at `203fe2d4` on 2026-11-28 |
-| `di-dock-sketch` | merged | `5b8c6c59` 2026-11-28 `The dock follows the mode; a sketch is drawn on the part` | merged into dev at `ce05f7e1` on 2026-11-28 |
-| `di-home-settings` | conflicts | `9d00f9d7` 2026-11-28 `WIP: Home, Settings and Palette in progress` | **1 commits not in the base (1 without a patch twin); would conflict in `form/app/qml/Form/CapCards.qml`, `form/app/qml/Form/GenerateSheet.qml`, `form/app/qml/Form/Palette.qml`, `form/app/qml/Form/SettingsSheet.qml`, `form/app/qml/Form/SheetHost.qml`, `form/app/qml/Form/Store.qml` and 2 more; 488 of 555 added lines stand in the base** |
-| `di-home-settings-2` | merged | `dc162605` 2026-11-28 `Changelog and direction I's table: Home, Settings and the palette a...` | merged into dev at `2017d07c` on 2026-11-28 |
-| `di-polish-3` | merged | `ba73261f` 2026-11-28 `Results and sketch: one-line limits, theme accents, tags in sight` | merged into dev at `db1a6662` on 2026-11-28 |
-| `di-polish-stage` | superseded | `62b007c4` 2026-11-28 `WIP: stage polish in progress (results labels, idle, pointer face)` | 1 commits not in the base (1 without a patch twin); merging changes nothing: the work is in the base |
-| `di-polish-stage-2` | merged | `60fa677c` 2026-11-28 `Results: the tolerance loop, the topology run and the fronts; label...` | merged into dev at `85549049` on 2026-11-28 |
-| `di-results` | merged | `4b3d4693` 2026-11-28 `Results on the part: the opened row leads with the result's own num...` | merged into dev at `23a672b2` on 2026-11-28 |
-| `di-talk-2` | merged | `de403758` 2026-11-28 `Figures as figures, rows for what was not opened, a hand edit's car...` | merged into dev at `484a05d6` on 2026-11-28 |
-| `di-talk-home` | merged | `6c5fdbcd` 2026-11-28 `One wording for what the agent does, cards that read in light, the ...` | merged into dev at `8c559200` on 2026-11-28 |
-| `direction-i` | merged | `73fcae99` 2026-11-28 `Merge dev: the Bench, modelling by hand and mass, under the four modes` | merged into dev at `73fcae99` on 2026-11-28 |
-| `direction-i-2` | merged | `818fcea1` 2026-11-28 `The opened row comes into view in a long chapter; the docs say what...` | merged into dev at `818fcea1` on 2026-11-28 |
-| `fix-multiplate` | merged | `7046f3a9` 2026-11-28 `A swung joint never draws a part under the plate` | merged into dev at `7046f3a9` on 2026-11-28 |
-| `frame-fit` | merged | `c3860a8b` 2026-11-28 `The Bench sheet stacks a short chapter only when every row stays in...` | merged into dev at `7bca1315` on 2026-11-28 |
-| `integrate-2` | merged | `a41c381b` 2026-11-28 `The Bench reads in blocks: print studies, then each process's check...` | merged into dev at `328f6beb` on 2026-11-28 |
-| `integrate-3` | merged | `70590062` 2026-11-28 `The Settings tour opens the Costs page too` | merged into dev at `1d8a21e4` on 2026-11-28 |
-| `integrate-abc` | merged | `e50aaaf1` 2026-11-28 `Bench lines for mass and features say the number once, with the evi...` | merged into dev at `73fcae99` on 2026-11-28 |
-| `integrate-aeaf` | superseded | `26e41505` 2026-11-28 `The lithophane's picture dialog opens through Store.ask, the one se...` | 1 commits not in the base (1 without a patch twin); merging changes nothing: the work is in the base |
-| `integrate-polish3` | merged | `15914da0` 2026-11-28 `Bench: a topology run with no editable features reads 'mesh 55 %' i...` | merged into dev at `db1a6662` on 2026-11-28 |
+| `ci-assets` | separate | `fd985485` 2026-11-28 `Benchmark suites for 119b036d15` | its own history (317 commits, no common ancestor with the base): not meant to merge |
+| `dev` | merged | `119b036d` 2026-11-28 `Windows: start with no console (sys.stdout is None in a windowed bu...` | merged into dev at `119b036d` on 2026-11-28 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `modules` | merged | `52f353f9` 2026-11-28 `The shortcuts journey presses Space: with no draft open it makes no...` | merged into dev at `1b8d29bb` on 2026-11-28 |
-| `modules-2` | ahead | `a6690da9` 2026-11-28 `Merge remote-tracking branch 'origin/dev' into modules-2` | **1 commits not in the base (1 without a patch twin); would change `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, `docs/ARCHITECTURE.md`, `docs/BOARDS.md`, `form/adapters/bambu.py`, `form/adapters/blender.py` and 36 more; 2224 of 5896 added lines stand in the base** |
-| `more-features` | merged | `166b5ac6` 2026-11-28 `More modelling features and end conditions, written into the design...` | merged into dev at `c3416621` on 2026-11-28 |
-| `native-partdesign` | merged | `b5ad4f4f` 2026-11-28 `Merge remote-tracking branch 'origin/integrate-2' into native-partd...` | merged into dev at `1d8a21e4` on 2026-11-28 |
-| `parts-services` | merged | `3d99b1d4` 2026-11-28 `Catalogue parts from dated datasheets, and a service preflight with...` | merged into dev at `115a4743` on 2026-11-28 |
-| `parts-services-2` | merged | `07cd9a8d` 2026-11-28 `Merge origin/dev (scan-texture) into parts-services-2: 169 MCP tools` | merged into dev at `115a4743` on 2026-11-28 |
-| `pick-edit` | merged | `9055e4c7` 2026-11-28 `The modelling journey reads the lifted numbers among what Holes dep...` | merged into dev at `eeb5e67f` on 2026-11-28 |
-| `pro-frame` | merged | `917bcc72` 2026-11-28 `More room for the part: the legend folds to one line, the bar is on...` | merged into dev at `8f424d4b` on 2026-11-28 |
-| `pro-surfaces` | merged | `b0aa56a4` 2026-11-28 `Pro surfaces: craft pass at 1440, 1280 and 1100 in both lights (scr...` | merged into dev at `cab15b23` on 2026-11-28 |
-| `pro-surfaces-2` | merged | `3ac5c2fb` 2026-11-28 `Merge remote-tracking branch 'origin/dev' into pro-surfaces-2` | merged into dev at `cab15b23` on 2026-11-28 |
-| `scan-texture` | merged | `f085e2a5` 2026-11-28 `Displacement textures as a feature, process-grade meshes and scan c...` | merged into dev at `d087b962` on 2026-11-28 |
-| `site-redesign` | merged | `e04cfa81` 2026-11-28 `The site's counts agree: badges, tiles, mode lines and list headers...` | merged into dev at `f574c77a` on 2026-11-28 |
-| `stage-room` | merged | `ad2415ad` 2026-11-28 `Merge remote-tracking branch 'origin/dev' into stage-room` | merged into dev at `9107b9cd` on 2026-11-28 |
-| `stage-room-3` | merged | `d5494164` 2026-11-28 `Sheets start right of the folded project rail` | merged into dev at `a7127254` on 2026-11-28 |
-| `stage-tools` | merged | `772be46e` 2026-11-28 `Clarify selection lists the body, face, edge and feature under the ...` | merged into dev at `43d18cb4` on 2026-11-28 |
-| `wave-a-bench` | merged | `5b5d6612` 2026-11-28 `The Bench: every study, route and document of a design, with its state` | merged into dev at `73fcae99` on 2026-11-28 |
-| `wave-aa-print` | merged | `52a8baa9` 2026-11-28 `Merge integrate-2 into print physics: 129 MCP tools; the Bench prov...` | merged into dev at `1d8a21e4` on 2026-11-28 |
-| `wave-ab-inverse` | merged | `3d1b7e33` 2026-11-28 `The five search tools answer over MCP; topology has its own word fo...` | merged into dev at `1d8a21e4` on 2026-11-28 |
-| `wave-ac-cost` | merged | `82baa669` 2026-11-28 `CAM test: the CLI reads the Studio's own data folder, so it passes ...` | merged into dev at `1d8a21e4` on 2026-11-28 |
-| `wave-ae-af` | merged | `d6022fae` 2026-11-28 `Lattices and TPMS infill; a profile from a photo with a reference; ...` | merged into dev at `92406f27` on 2026-11-28 |
-| `wave-b-modelling` | merged | `2ac63914` 2026-11-28 `A line's menu opens where its line is now; the journeys wait for th...` | merged into dev at `73fcae99` on 2026-11-28 |
-| `wave-c-mass` | merged | `7c0f83ec` 2026-11-28 `Mass and inertia in the window, concept cards with mass, docs` | merged into dev at `73fcae99` on 2026-11-28 |
-| `wave-d-strength` | merged | `3fd02397` 2026-11-28 `Merge wave-a-bench: Strength is an entry of the Bench` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-e-dfm` | merged | `5f7e8c09` 2026-11-28 `Manufacturability: the cutter has room beside the part, shared tool...` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-f-drawings` | merged | `4ceb6a71` 2026-11-28 `Drawings: MCP tools, form drawing, app section, placement that keep...` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-g-parts` | merged | `74a3c28b` 2026-11-28 `Standard parts from the standards' tables, placed by picking a hole...` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-h-sheet` | merged | `430dff69` 2026-11-28 `Merge integrate-abc: the Bench lists manufacturability and sheet me...` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-i-motion` | merged | `cfdc6d7c` 2026-11-28 `Motion studies, robot files and assembly sequences` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-j-cam` | merged | `26995773` 2026-11-28 `Merge integrate-abc into the CAM wave: CNC, 3-axis on the Bench, 10...` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-k-board` | merged | `d0d5aff9` 2026-11-28 `Merge integrate-abc into wave K: 108 MCP tools; the Bench providers...` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-k2-router` | merged | `55bfe423` 2026-11-28 `Wave K2: schematic, placement and routing on KiCad's files` | merged into dev at `1abdbfbb` on 2026-11-28 |
-| `wave-l-reports` | merged | `6d839965` 2026-11-28 `Wave L: test plan, results report and backups` | merged into dev at `1d8a21e4` on 2026-11-28 |
-| `wave-s-q` | merged | `e07e77e3` 2026-11-28 `Waves S and Q: makers' generators, and image or words to a mesh to ...` | merged into dev at `e07e77e3` on 2026-11-28 |
-| `wave-v-bench` | merged | `62a704b8` 2026-11-28 `Benchmarks: first published results` | merged into dev at `1d8a21e4` on 2026-11-28 |
-| `wave-x-calculators` | merged | `a981a6b7` 2026-11-28 `Merge integrate-abc: calculators beside hand modelling, mass and th...` | merged into dev at `328f6beb` on 2026-11-28 |
-| `wave-z-stackup` | merged | `80ef6a83` 2026-11-28 `Tolerance stack-up from the assembly: the loop found through the ma...` | merged into dev at `1d8a21e4` on 2026-11-28 |
-| `waves-m-n` | merged | `96e77d5f` 2026-11-28 `The stage shades five ways, draws zebra, curvature and draft, and t...` | merged into dev at `a1e56e18` on 2026-11-28 |
-| `waves-p-t` | merged | `770c55a4` 2026-11-28 `Waves P and T: project knowledge and a first run that builds a part` | merged into dev at `fa32331b` on 2026-11-28 |
-| `workflow` | merged | `3bc15fc3` 2026-11-28 `A workflow that loses nothing: the guide, the ledger of every branc...` | merged into dev at `8e255361` on 2026-11-28 |
 <!-- branches:end -->
