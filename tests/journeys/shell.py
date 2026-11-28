@@ -605,6 +605,17 @@ def journey_every_listed_shortcut(ui):
         wait_job(ui, pid)
         ui.idle(300)
 
+    def do_space():
+        # held over a draft it shows the committed state (tests/journeys/shading.py holds it over one); with no
+        # draft open, a press and release changes nothing: no revision, no draft, no before / after left on
+        click_stage(ui)
+        ui.check(not ui.js("!!Store.preview"), "no draft is open")
+        h = head(ui)
+        ui.key("Space")
+        ui.idle(300)
+        ui.eq(head(ui), h, "Space with no draft makes no revision")
+        ui.check(not ui.js("!!Store.preview") and not ui.js("!!Store.compare"), "and leaves no draft or comparison on")
+
     def do_question():
         ui.key("?")
         open_sheet_wait(ui, "shortcuts")
@@ -702,7 +713,7 @@ def journey_every_listed_shortcut(ui):
         mode_key(1): lambda: (stage(mode_key(2), "prove"), stage(mode_key(1), "shape")), mode_key(2): lambda: stage(mode_key(2), "prove"), mode_key(3): lambda: stage(mode_key(3), "release"),
         mode_key(4): lambda: (stage(mode_key(4), "document"), stage(mode_key(1), "shape")), "Ctrl+I": do_overview,
         TAB_KEY + "+1": lambda: (ui.key(TAB_KEY + "+1"), ui.wait_until(lambda: ui.js("Frame.active") == "design", 3, "the model tab")),
-        "Ctrl+Return": do_commit, "?": do_question,
+        "Ctrl+Return": do_commit, "?": do_question, "Space": do_space,
     }
     missing = [k for k in listed if k not in checks]
     ui.check(not missing, f"the Shortcuts sheet lists keys this journey does not press: {missing}")
