@@ -679,7 +679,7 @@ REGISTRY: list[Software] = [
              "Optional: about 8,000 parametric CadQuery generators from CADEvolve, offered to the agent after Form "
              "Studio's own design examples, labelled reference CadQuery, not the Form API. Read as text, never run.",
              "optional", "engine", _d_corpus, _m_corpus,
-             size="4.73 GB download; only CADEvolve-G/parametric_generators.json is kept",
+             size="about 56 MB, CADEvolve-G/parametric_generators.json only",
              homepage="https://huggingface.co/datasets/kulibinai/cadevolve", licence="Apache-2.0",
              licence_url="https://www.apache.org/licenses/LICENSE-2.0",
              about="A library of about 8,000 parametric CadQuery example programs (CADEvolve) that the agent can look "
@@ -746,9 +746,10 @@ REGISTRY: list[Software] = [
              homepage="https://github.com/freerouting/freerouting", licence="GPL-3.0",
              licence_url="https://github.com/freerouting/freerouting/blob/master/LICENSE",
              about="Freerouting, an open-source board autorouter (GPL-3.0, needs Java). Form Studio routes boards with "
-                   "its own router; with Freerouting installed, its path set in [cad] freerouting and this switch on, "
+                   "its own router; with Freerouting installed (the tested version and its Java, into Form Studio's "
+                   "folder) and this switch on, "
                    "board_route can hand it a Specctra .dsn and read back its .ses. It runs as a separate program on "
-                   "this computer; none of its code is in Form Studio, and Form Studio does not download it.",
+                   "this computer; none of its code is in Form Studio.",
              gives="A second autorouter for your boards, checked the same way as Form Studio's own."),
 ]
 
@@ -817,7 +818,8 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
         if f.status == "ok" and _needs_update(sw.id, cfg):
             f = Found("warn", "Installed, but not the version this Form Studio pins. Update installs the pinned one.",
                       path=f.path)
-        ms = methods_for(sw, platform, which, ctx) if f.status != "ok" else []
+        offer = f.status == "ok" and _pinned_offer(sw, cfg, platform)   # theirs is here; the tested copy is not
+        ms = methods_for(sw, platform, which, ctx) if f.status != "ok" or offer else []
         chosen = next((m for m in ms if m.available and m.kind in ("command", "action", "login")), None)
         rows.append({"id": sw.id, "label": sw.label, "why": sw.why, "about": sw.about or sw.why, "gives": sw.gives,
                      "removable": f.status == "ok" and bool(removable_paths(sw.id, cfg)),
@@ -832,13 +834,22 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
                      "version": f.version, "homepage": sw.homepage, "one_of": sw.one_of, "needs": list(sw.needs),
                      "methods": [m.public() for m in ms], "plan": chosen.public() if chosen else None,
                      "manual": manual(sw, platform, ctx) if f.status != "ok" else "",
-                     "installable": bool(chosen) and f.status in ("missing", "warn") and chosen.kind != "login",
+                     "installable": bool(chosen) and (f.status in ("missing", "warn") or offer) and chosen.kind != "login",
                      "absent": sw.id.startswith("agent.") and f.status == "info"})
         try:                                             # the Modules page: label, purpose, size, state
             from .modules import status as module_status
             rows[-1]["module"] = module_status.module(rows[-1], cfg)
         except Exception:                                # noqa: BLE001 (a broken lock must not break the list)
             rows[-1]["module"] = None
+        rows[-1]["program"] = None
+        if sw.group in ("slicer", "cad"):                # the tested copy and the person's own (form/modules/apps.py)
+            try:
+                from .modules import status as module_status
+                m = rows[-1]["module"]
+                rows[-1]["program"] = ({k: m[k] for k in ("pinned", "own", "state") if k in m} if m and "pinned" in m
+                                       else module_status.program(sw.id, rows[-1], cfg, sw.size))
+            except Exception:                            # noqa: BLE001
+                pass
     by = {r["id"]: r for r in rows}
     families_ok = {r["one_of"] for r in rows if r["one_of"] and r["status"] == "ok"}
     from . import purpose as purpose_mod
@@ -854,6 +865,17 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
         # pre-ticked: recommended or required, missing, and FORM can install it itself
         r["default"] = r["installable"] and r["level"] in ("required", "recommended") and r["status"] == "missing"
     return rows
+
+
+def _pinned_offer(sw: "Software", cfg: dict, platform: str | None = None) -> bool:
+    """A program the person has (their own copy) while the tested copy the lock carries here is not installed."""
+    if sw.group not in ("slicer", "cad"):
+        return False
+    try:
+        from .modules import apps, lock
+        return lock.app_available(sw.id, lock.platform_key(platform_key(platform))) and not apps.installed(sw.id, cfg)
+    except Exception:                                    # noqa: BLE001
+        return False
 
 
 def _needs_update(sid: str, cfg: dict) -> bool:
@@ -1237,7 +1259,7 @@ class Installer:
             if sw is None:
                 raise InstallError(f"Unknown item “{sid}”.", "Known: " + ", ".join(known))
             row = rows[sid]
-            if row["status"] == "ok":
+            if row["status"] == "ok" and not (row["installable"] and _pinned_offer(sw, self.cfg)):
                 raise InstallError(f"{sw.label} is already installed.", row["detail"])
             if row.get("blocked_by"):
                 raise InstallError(f"{sw.label} needs {known[row['blocked_by'][0]].label} first.", "Install that, then try again.")
@@ -1687,3 +1709,43 @@ def _module_names() -> None:
 
 
 _module_names()
+
+
+def _pinned_method(sid: str, ctx: dict) -> Method:
+    from .modules import apps
+    cfg = ctx.get("cfg")
+    if cfg is None:
+        from . import config
+        cfg = config.load()
+
+    def run(io) -> str:
+        return apps.install(sid, cfg, io)
+    from .modules import lock
+    v = lock.app_version(sid)
+    return Method("mirror", "The tested version, from Form Studio's mirror", kind="action", streams=True,
+                  commands=apps.commands(sid, cfg), action=run,
+                  note=f"Installs {v}, the version Form Studio was tested with, into Form Studio's own folder. A copy "
+                       "you installed yourself is left as it is; Settings › Modules can use it instead.")
+
+
+def _pinned_apps() -> None:
+    """A program the module lock carries for this platform installs from the mirror at its tested version, into
+    Form Studio's own folder (form/modules/apps.py). Where the lock has no build for the platform (it says why under
+    "missing"), the earlier route stays: the package manager or the project's download page."""
+    for sw in REGISTRY:
+        if sw.group not in ("slicer", "cad"):
+            continue
+        old = sw.methods
+
+        def methods(platform: str, ctx: dict, _old=old, _sid=sw.id) -> list[Method]:
+            from .modules import lock
+            try:
+                lk = lock.load()
+                here = lock.app_available(_sid, lock.platform_key(platform), lk)
+            except lock.LockError:
+                here = False
+            return [_pinned_method(_sid, ctx)] if here else _old(platform, ctx)
+        sw.methods = methods
+
+
+_pinned_apps()

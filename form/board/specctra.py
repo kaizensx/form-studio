@@ -32,8 +32,9 @@ from .sexpr import atoms, children, first, head, num, parse, walk
 RES = 10                      # units per micrometre
 HOME = "https://github.com/freerouting/freerouting"
 INSTALL = {"id": "freerouting", "page": HOME + "/releases",
-           "how": "Settings > Modules > Routing module: install it from its own releases page (it needs Java), "
-                  "give its path in [cad] freerouting, and switch it on. Form Studio does not download it."}
+           "how": "Settings > Modules > Routing module: installs the tested version with the Java runtime it was "
+                  "tested with into Form Studio's folder; then switch it on. To run your own copy instead, set "
+                  "[cad] freerouting and turn on Use my own copy."}
 TIMEOUT_S = 1800
 
 
@@ -250,7 +251,11 @@ def apply_ses(doc: Pcb, ses: dict) -> dict:
 
 
 # ---- Freerouting, the person's own ---------------------------------------------------------------------------------------
-def _java() -> str | None:
+def _java(exe: str | None = None, cfg: dict | None = None) -> str | None:
+    """The Java to run a .jar with: the pinned runtime when the jar is Form Studio's own copy, else the one on PATH."""
+    from ..modules import apps
+    if exe and apps.java(cfg) and apps.root(cfg).resolve() in Path(exe).resolve().parents:
+        return apps.java(cfg)
     j = shutil.which("java")
     if not j:
         return None
@@ -263,8 +268,13 @@ def _java() -> str | None:
 
 def find(cfg: dict | None = None) -> str | None:
     """The Freerouting the person installed: [cad] freerouting or $FORM_FREEROUTING (a .jar or a launcher), or a
-    `freerouting` launcher on PATH. Nothing is searched for beyond that, and nothing is downloaded."""
-    conf = ((cfg or {}).get("cad") or {}).get("freerouting", "") or os.environ.get("FORM_FREEROUTING", "")
+    `freerouting` launcher on PATH. Nothing is searched for beyond that, and nothing is downloaded. The tested copy
+    Settings › Modules installs into Form Studio's folder comes first, unless the person chose their own."""
+    from ..modules import apps
+    pinned = apps.pinned("freerouting", cfg)
+    if pinned:
+        return pinned
+    conf =((cfg or {}).get("cad") or {}).get("freerouting", "") or os.environ.get("FORM_FREEROUTING", "")
     if conf:
         p = shutil.which(conf) or (conf if Path(conf).expanduser().is_file() else None)
         return str(Path(p).expanduser()) if p else None
@@ -283,14 +293,14 @@ def status(cfg: dict | None = None) -> dict:
         return {"available": False, "path": exe, "install": INSTALL, "licence": "GPL-3.0, a separate program",
                 "reason": "The Routing module is installed but switched off (Settings > Modules, Use in Form Studio). "
                           "It is off until you turn it on."}
-    if exe.lower().endswith(".jar") and not _java():
+    if exe.lower().endswith(".jar") and not _java(exe, cfg):
         return {"available": False, "path": exe, "install": INSTALL, "licence": "GPL-3.0, a separate program",
                 "reason": "Freerouting is a Java program and no Java runtime was found."}
     return {"available": True, "path": exe, "licence": "GPL-3.0, a separate program"}
 
 
-def command(exe: str, dsn: Path, ses: Path, passes: int) -> list[str]:
-    base = [_java() or "java", "-jar", exe] if exe.lower().endswith(".jar") else [exe]
+def command(exe: str, dsn: Path, ses: Path, passes: int, cfg: dict | None = None) -> list[str]:
+    base = [_java(exe, cfg) or "java", "-jar", exe] if exe.lower().endswith(".jar") else [exe]
     return base + ["-de", str(dsn), "-do", str(ses), "-mp", str(int(passes))]
 
 
@@ -305,7 +315,7 @@ def run(doc: Pcb, work: Path, cfg: dict | None = None, passes: int = 20, nets=No
     dsn, ses = work / f"{stem}.dsn", work / f"{stem}.ses"
     ses.unlink(missing_ok=True)
     wrote = write_dsn(doc, dsn, nets)
-    cmd = command(st["path"], dsn, ses, passes)
+    cmd = command(st["path"], dsn, ses, passes, cfg)
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, cwd=str(work))
         log, code = ((r.stdout or "") + (r.stderr or ""))[-4000:], r.returncode

@@ -123,8 +123,19 @@
   libraries for each platform, the installer and the Python it runs on) is listed in a lock that ships with the app,
   with its size and SHA-256, and comes from Form Studio's own mirror. Each file is checked before use and installed
   offline; nothing is fetched from a package index when you install. If the mirror cannot be reached, the install
-  stops and says so. A module changes only when a new Form Studio ships a new lock. Two downloads still come from their
-  own hosts: the Learned reconstruction module's weights and the Example library.
+  stops and says so. A module changes only when a new Form Studio ships a new lock.
+- **Programs and data come from the mirror too, at the version Form Studio was tested with.** The slicers, the Board
+  and Routing modules, Blender, FreeCAD and OpenSCAD install from Form Studio's mirror as their projects' own release
+  files of the tested version (the lock's tag is now `modules-1.1.0`), each checked by size and SHA-256, into Form
+  Studio's own folder: never /Applications, Program Files or a system folder. A copy you installed yourself is left as
+  it is, and Settings › Modules can run it instead ("Use my own copy", with its version and a note when it is not the
+  tested one). The Routing module brings the Java runtime it was tested with. Where a project publishes no build for a
+  platform (the Board module and the slicer for Prusa printers on Linux, Blender on Intel Macs), Form Studio installs
+  it as before and says why.
+  The Example library and the Learned reconstruction module's weights (non-commercial; the licence is still accepted on
+  its row) come from the mirror as well, with their licences and attribution; a file too large for one mirror asset
+  is carried in parts and checked whole after it is joined. Every copyleft program's source of the same version is on
+  the mirror beside it.
 - **Settings › About › Licences.** The licences of everything Form Studio ships or installs, in full, in one place,
   with the licence files and copyleft sources the module mirror keeps next to its files. The README, the docs and the
   site end with one link to the same notices.

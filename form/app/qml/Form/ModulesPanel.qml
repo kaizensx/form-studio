@@ -24,10 +24,24 @@ Column {
         if (step && step.state === "failed") return "Did not install"
         var s = r.module.state
         return s === "ready" ? (r.module.kind === "builtin" ? "In the app" : "Ready") : s === "update" ? "Needs update"
-             : s === "unavailable" ? "Not for this computer" : "Not installed" }
+             : s === "own" ? "Your own copy" : s === "unavailable" ? "Not for this computer" : "Not installed" }
     function stateTint(r) {
         var s = r.module.state
-        return s === "ready" ? Theme.pass : s === "update" ? Theme.amber : "transparent" }
+        return s === "ready" ? Theme.pass : s === "update" || s === "own" ? Theme.amber : "transparent" }
+    // programs installed both ways: Form Studio's tested copy runs unless the person picks their own
+    readonly property var owns: Store.software ? Store.software.software.filter(function (r) {
+        return !!r.program && !!r.program.own && !!r.program.pinned && r.program.pinned.installed }) : []
+    function ownNote(o) {
+        var differs = !!o.version && !!o.tested && o.version.indexOf(o.tested) < 0
+        return "Yours: " + (o.version || "its version is not reported") + "  ·  in " + (o.where || o.path)
+             + (differs ? "  ·  not the version Form Studio was tested with (" + o.tested + ")" : "") }
+    function setOwn(r, on) {
+        var v = ({}); v[r.program.own.key] = on
+        return Store.saveConfig(v, true).then(function (res) {
+            if (!res) return null
+            Store.toast(on ? "Form Studio now runs your own copy" : "Form Studio runs its tested copy again",
+                        on ? "Yours may be another version than the one Form Studio was tested with." : "Version " + r.program.pinned.version + ", in Form Studio's folder.")
+            return Store.checkSoftware() }) }
 
     Row { spacing: 8
         Btn { objectName: "modulesCheck"; small: true; kind: "quiet"; icon: "refresh_cw"; text: "Check again"; busy: Store.softwareChecking; enabled: !Store.installing
@@ -76,16 +90,18 @@ Column {
                                 text: mp.stateText(row.r, row.step) } }
                         Row { anchors.right: parent.right; anchors.rightMargin: 12; y: 13; spacing: 8; layoutDirection: Qt.RightToLeft
                             Btn { objectName: "moduleInstall"; readonly property string sid: row.r.id; small: true
-                                visible: !row.queued && !row.asking && row.r.installable && (row.m.state === "missing" || row.m.state === "update")
-                                text: row.m.state === "update" ? "Update" : "Install"; enabled: !Store.installing
-                                tip: row.m.state === "update" ? "Installs the version this Form Studio pins, then replaces the old one" : "Every file is checked before it is used; the log shows each step"
+                                visible: !row.queued && !row.asking && row.r.installable && (row.m.state === "missing" || row.m.state === "update" || row.m.state === "own")
+                                text: row.m.state === "update" ? "Update" : row.m.state === "own" ? "Install tested" : "Install"; enabled: !Store.installing
+                                tip: row.m.state === "update" ? "Installs the version this Form Studio pins, then replaces the old one"
+                                   : row.m.state === "own" ? "Installs the version Form Studio was tested with into its own folder; your copy stays as it is"
+                                   : "Every file is checked before it is used; the log shows each step"
                                 onClicked: { if (row.r.noncommercial && row.m.state !== "update") mp.confirming = row.r.id; else Store.installSoftware([row.r.id]) } }
                             Btn { objectName: "moduleRemove"; readonly property string sid: row.r.id; small: true; kind: "quiet"
                                 visible: !row.queued && row.ready && !!row.r.removable && !row.removingThis; text: "Remove"; enabled: !Store.installing
                                 tip: "Deletes what Form Studio downloaded for it. Install it again any time."
                                 onClicked: mp.removing = row.r.id }
                             Toggle { objectName: "moduleUse"; readonly property string sid: row.r.id; anchors.verticalCenter: parent.verticalCenter
-                                visible: !row.queued && row.ready && !!row.r.use; checked: Store.useOn(row.r); enabled: !(row.r.use && row.r.use.locked_by) && !Store.installing
+                                visible: !row.queued && (row.ready || row.m.state === "own") && !!row.r.use; checked: Store.useOn(row.r); enabled: !(row.r.use && row.r.use.locked_by) && !Store.installing
                                 onToggled: function (on) { Store.setUse(row.r, on) } }
                             Btn { small: true; kind: "quiet"; visible: !row.queued && row.m.state === "missing" && !row.r.installable && !!row.r.manual
                                 icon: "external_link"; text: "Get it"; tip: "Opens its download page"; onClicked: Bridge.openLink(row.r.manual) } }
@@ -103,5 +119,30 @@ Column {
                             Btn { objectName: "moduleRemoveAccept"; small: true; kind: "danger"; text: "Remove"
                                 onClicked: { mp.removing = ""; Store.removeSoftware(row.r.id) } }
                             Btn { small: true; kind: "quiet"; text: "Cancel"; onClicked: mp.removing = "" } } } } } } }
+    // "Use my own copy": a second switch for a program that is here twice, the tested copy and the person's own
+    Column {
+        id: own
+        objectName: "ownCopies"
+        width: mp.width; spacing: 10; visible: mp.owns.length > 0
+        Column { width: parent.width; spacing: 3
+            Txt { text: "Your own copies"; font.pixelSize: 15; font.weight: Theme.wSemi; font.letterSpacing: -0.15; lineHeight: 1.0; height: 20; verticalAlignment: Text.AlignVCenter }
+            Txt { tone: 2; font.pixelSize: 12; width: Math.min(parent.width, 860)
+                text: "Form Studio runs the version it was tested with, from its own folder. You can run the copy you installed yourself instead; it is left as it is either way." } }
+        Column { width: parent.width
+            Repeater { model: mp.owns
+                Rectangle { id: orow; required property var modelData; required property int index
+                    readonly property var r: modelData
+                    readonly property var o: r.program.own
+                    objectName: "ownCopyRow"; readonly property string sid: r.id
+                    width: own.width; height: 52; radius: 12; color: index % 2 === 0 ? mp.glass3 : "transparent"
+                    Rectangle { x: 13; y: 22; width: 7; height: 7; radius: 3.5; color: orow.o.on ? Theme.amber : Theme.pass }
+                    Column { x: 34; y: 8; width: parent.width - x - ownSw.width - 24; spacing: 2
+                        Txt { width: parent.width; text: orow.r.module ? orow.r.module.label : orow.r.label; font.weight: Theme.wSemi; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
+                        Txt { objectName: "ownCopyNote"; width: parent.width; tone: 2; font.pixelSize: 12; text: mp.ownNote(orow.o); elide: Text.ElideMiddle; wrapMode: Text.NoWrap; lineHeight: 1.0 } }
+                    Row { id: ownSw; anchors.right: parent.right; anchors.rightMargin: 12; y: 15; spacing: 8
+                        Txt { kind: "fine"; tone: 2; anchors.verticalCenter: parent.verticalCenter; text: "Use my own copy" }
+                        Toggle { objectName: "ownCopyUse"; readonly property string sid: orow.r.id; anchors.verticalCenter: parent.verticalCenter
+                            checked: orow.o.on; enabled: !Store.installing
+                            onToggled: function (on) { mp.setOwn(orow.r, on) } } } } } } }
     InstallLog { width: parent.width }
 }

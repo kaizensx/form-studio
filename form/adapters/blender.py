@@ -104,8 +104,13 @@ class BlenderFailed(Exception):
 # ---- finding Blender ---------------------------------------------------------
 
 def candidates(cfg: dict | None = None) -> list[str]:
-    """Where Blender is looked for, first match wins: [blender].app, the platform's usual places, PATH."""
+    """Where Blender is looked for, first match wins: the tested copy in Form Studio's folder (unless the person chose
+    their own), [blender].app, the platform's usual places, PATH."""
+    from ..modules import apps
     out = []
+    pinned = apps.pinned("blender", cfg)
+    if pinned:
+        out.append(pinned)
     conf = ((cfg or {}).get("blender") or {}).get("app") or ""
     if conf:
         out.append(os.path.expanduser(conf))

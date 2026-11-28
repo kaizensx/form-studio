@@ -1,11 +1,25 @@
-"""Build the module mirror: resolve every module's pins, download the files into a staging folder, write the lock.
+"""Build the module mirror: the Python modules' pins, the programs and the data modules, downloaded into a staging
+folder and checked, and the lock that lists them.
 
-    python scripts/modules/build_mirror.py                        resolve all platforms, download this one's files
-    python scripts/modules/build_mirror.py --download all         download every platform's files (what publish needs)
+    python scripts/modules/build_mirror.py                        this platform's files (and every shared file)
+    python scripts/modules/build_mirror.py --download all         every platform's files (what publish needs)
     python scripts/modules/build_mirror.py --check                check the staging folder against the lock, no network
-    python scripts/modules/build_mirror.py --tools                also the program installers in scripts/modules/tools.json
+    python scripts/modules/build_mirror.py --modules resolve      resolve the Python modules' pins again (otherwise the
+                                                                  closure in the current lock is kept as it is)
+    python scripts/modules/build_mirror.py --skip-data            leave the data modules as the current lock has them
 
-What it does, in order:
+The Python modules (--modules reuse, the default) keep the exact files of the current lock: the same wheels, uv and
+Python builds and the same licences and sources, under the new tag. Each is taken from a staging folder that has it
+(--reuse-dir) or from the mirror release of the current lock's tag, and checked against its pinned SHA-256.
+
+The programs, their runtime and helper, and the data modules come from scripts/modules/tools.json (see its _about):
+each file from its upstream URL at the pinned version, refused unless its SHA-256 is the one written there; every
+copyleft program's source archive of the same version, and its licence text read from that source; a data module's
+licence and attribution. A file larger than one release asset may be (2 GiB) is staged as parts of at most
+PART_SIZE bytes, each with its own SHA-256, and the lock lists the whole file with its parts. The example library
+carries one member of its upstream tar (the tar is streamed, checked and not kept).
+
+The Python modules, when resolved again (--modules resolve), in order:
 
 1. Fetches the pinned uv (form/modules/envs.py UV_ASSETS, checked by SHA-256) from its upstream release.
 2. Resolves each module's pins (envs.SPECS) to its whole closure for CPython 3.12 on each platform
@@ -53,7 +67,10 @@ UV_UPSTREAM = f"https://github.com/astral-sh/uv/releases/download/{envs.UV_VERSI
 UV_LICENCES = [f"https://raw.githubusercontent.com/astral-sh/uv/{envs.UV_VERSION}/{n}" for n in ("LICENSE-MIT", "LICENSE-APACHE")]
 PBS_RELEASES = "https://github.com/astral-sh/python-build-standalone/releases/download/"
 PY_MINOR = (3, 12)
-TAG = "modules-1.0.0"
+TAG = "modules-1.1.0"
+TOOLS = Path(__file__).with_name("tools.json")
+PART_SIZE = 2_000_000_000                       # below GitHub's 2 GiB per asset, with room to spare
+LICENCE_FILE = re.compile(r"^(LICEN[CS]E|COPYING)([._-].*)?$", re.I)
 
 # lock platform -> (uv's --python-platform, the UV_ASSETS key, uv's python download key suffix)
 TARGETS = {
@@ -356,7 +373,7 @@ def tar_licence(path: Path) -> str:
 
 # ---- the build ----------------------------------------------------------------------------------------------------
 
-def build(out: Path, resolve: list[str], fetch: list[str], tag: str, tools: bool) -> dict:
+def build(out: Path, resolve: list[str], fetch: list[str], tag: str) -> dict:
     base = mirror.MIRROR_BASE.format(tag=tag)
     files: dict[str, dict] = {}
     modules: dict[str, dict] = {}
@@ -525,13 +542,6 @@ def build(out: Path, resolve: list[str], fetch: list[str], tag: str, tools: bool
                 got = download(url, out / name, sha)
                 add(name, "source", (out / name).stat().st_size, got, None, package=pkg, version=ver, upstream=url)
                 say(f"source for {pkg} {ver} (copyleft): {name}")
-        if tools:
-            for t in json.loads((Path(__file__).with_name("tools.json")).read_text(encoding="utf-8")).get("tools", []):
-                for kind, url, name in (("tool", t["url"], t["name"]), ("source", t.get("source_url"), t.get("source_name"))):
-                    if url:
-                        got = download(url, out / name, t.get("sha256") if kind == "tool" else None)
-                        add(name, kind, (out / name).stat().st_size, got, None, package=t["id"], version=t["version"],
-                            licence=t["licence"], upstream=url)
 
     lk = {"schema": lock.SCHEMA, "tag": tag, "python": pyver, "uv": envs.UV_VERSION, "platforms": resolve,
           "built": time.strftime("%Y-%m-%d"), "files": sorted(files.values(), key=lambda f: (f["kind"], f["name"])),
@@ -547,12 +557,357 @@ def build(out: Path, resolve: list[str], fetch: list[str], tag: str, tools: bool
     return lk
 
 
+
+# ---- the Python modules, kept from the current lock -------------------------------------------------------------
+
+def _place(src: Path, dest: Path) -> None:
+    """A hard link when both are on one disk (no second copy), else a copy."""
+    dest.unlink(missing_ok=True)
+    try:
+        os.link(src, dest)
+    except OSError:
+        shutil.copy2(src, dest)
+
+
+def reuse(prev: dict, out: Path, fetch: list[str], tag: str, reuse_dirs: list[Path]) -> dict:
+    """The current lock's Python modules (wheels, uv, Python, their licences and sources) under the new tag, each file
+    staged from a folder that has it or from the current lock's mirror release, and checked."""
+    base, old_base = mirror.MIRROR_BASE.format(tag=tag), mirror.MIRROR_BASE.format(tag=prev["tag"])
+    lk = {k: prev[k] for k in ("python", "uv", "platforms", "modules", "runtime") if k in prev}
+    lk.update(schema=lock.SCHEMA, tag=tag, built=time.strftime("%Y-%m-%d"),
+              missing={k: v for k, v in (prev.get("missing") or {}).items() if k in (prev.get("modules") or {})
+                       or k in envs.SPECS},
+              sources_pending=prev.get("sources_pending", {}), licence_review=prev.get("licence_review", []))
+    keep_kinds = ("wheel", "uv", "python", "licence", "source")
+    files = []
+    for f in prev["files"]:
+        if f["kind"] not in keep_kinds or (f.get("modules") == [] and f["kind"] in ("licence", "source")
+                                           and f.get("package") in _tool_ids()):
+            continue
+        g = dict(f, url=base + f["name"])
+        files.append(g)
+        wanted = g["kind"] in ("licence", "source") or set(g["platforms"]) & set(fetch)
+        if not wanted:
+            continue
+        dest = out / g["name"]
+        if mirror.verified(dest, g):
+            continue
+        hit = next((d / g["name"] for d in reuse_dirs if mirror.verified(d / g["name"], g)), None)
+        if hit is not None:
+            _place(hit, dest)
+        else:
+            download(old_base + urllib.parse.quote(g["name"]), dest, g["sha256"], g["size"])
+    lk["files"] = files
+    say(f"Python modules: {len(files)} files kept from lock {prev['tag']} (closure unchanged)")
+    return lk
+
+
+def _tool_ids() -> set[str]:
+    t = json.loads(TOOLS.read_text(encoding="utf-8"))
+    return {p["id"] for p in t.get("programs", [])} | {d["id"] for d in t.get("data", [])}
+
+
+# ---- programs and data (tools.json) -------------------------------------------------------------------------------
+
+def _asset_name(url: str) -> str:
+    return urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1])
+
+
+def split(path: Path, size: int = PART_SIZE) -> list[tuple[str, int, str]]:
+    """Cut a file into <name>.part1, .part2, ... of at most `size` bytes; returns [(name, size, sha256)]. The whole
+    file is deleted once its parts are written (they are what the mirror carries)."""
+    out, i = [], 0
+    with open(path, "rb") as f:
+        while True:
+            i += 1
+            name = f"{path.name}.part{i}"
+            h, n = hashlib.sha256(), 0
+            with open(path.with_name(name), "wb") as w:
+                while n < size:
+                    b = f.read(min(1 << 20, size - n))
+                    if not b:
+                        break
+                    w.write(b)
+                    h.update(b)
+                    n += len(b)
+            if n == 0:
+                path.with_name(name).unlink()
+                break
+            out.append((name, n, h.hexdigest()))
+    path.unlink()
+    return out
+
+
+def _source_licence(src: Path) -> str:
+    """Every top-level LICENCE/COPYING file of a source archive (one folder deep, as GitHub's tag archives are)."""
+    texts = []
+    n = src.name.lower()
+    if n.endswith((".tar.gz", ".tgz", ".tar.xz", ".tar.bz2", ".tar")):
+        with tarfile.open(src, "r:*") as t:
+            for m in t:
+                parts = m.name.split("/")
+                if m.isfile() and len(parts) <= 3 and LICENCE_FILE.match(parts[-1]) and m.size < 2_000_000:
+                    texts.append(f"==== {m.name} ====\n" + t.extractfile(m).read().decode("utf-8", "replace"))
+    return "\n\n".join(texts)
+
+
+class _Files:
+    """The lock's file list while it is being built: add one entry (or the parts of a large one)."""
+
+    def __init__(self, lk: dict, tag: str):
+        self.by = {f["name"]: f for f in lk["files"]}
+        self.lk, self.base = lk, mirror.MIRROR_BASE.format(tag=tag)
+
+    def add(self, name: str, kind: str, path: Path, sha: str, plat: str | None, **kw) -> dict:
+        if not SAFE_NAME.match(name):
+            raise SystemExit(f"{name}: not a name the mirror can carry")
+        given = kw.pop("size", None)
+        size = path.stat().st_size if path.exists() else given
+        f = self.by.get(name)
+        if f is None:
+            f = {"name": name, "kind": kind, "url": self.base + name, "size": size, "sha256": sha, "platforms": [],
+                 "modules": [], **kw}
+            self.by[name] = f
+            self.lk["files"].append(f)
+        elif f["sha256"] != sha:
+            raise SystemExit(f"{name} has two different hashes")
+        if plat and plat not in f["platforms"]:
+            f["platforms"].append(plat)
+        return f
+
+    def add_large(self, name: str, kind: str, path: Path, sha: str, plats: list[str], **kw) -> dict:
+        """A file over PART_SIZE: its parts become the assets, and the whole file is listed with them."""
+        size = path.stat().st_size
+        parts = split(path)
+        for pn, ps, psha in parts:
+            self.add(pn, "part", path.with_name(pn), psha, None, package=kw.get("package"), version=kw.get("version"),
+                     part_of=name)
+            for p in plats:
+                if p not in self.by[pn]["platforms"]:
+                    self.by[pn]["platforms"].append(p)
+        f = {"name": name, "kind": kind, "url": "", "size": size, "sha256": sha, "platforms": list(plats), "modules": [],
+             "parts": [pn for pn, _, _ in parts], **kw}
+        self.by[name] = f
+        self.lk["files"].append(f)
+        say(f"  {name}: {size / 1e9:.2f} GB, carried as {len(parts)} parts")
+        return f
+
+
+def _stage_large_or_whole(fl: _Files, out: Path, name: str, kind: str, sha: str, plats: list[str], **kw) -> dict:
+    p = out / name
+    parts = sorted(out.glob(name + ".part*"), key=lambda x: int(x.name.rsplit("part", 1)[1]))
+    if not p.exists() and parts:                    # already split on an earlier run: check the parts join to sha
+        h = hashlib.sha256()
+        size = 0
+        for q in parts:
+            with open(q, "rb") as f:
+                for b in iter(lambda: f.read(1 << 20), b""):
+                    h.update(b)
+                    size += len(b)
+        if h.hexdigest() != sha:
+            raise SystemExit(f"{name}: the staged parts do not join to the pinned SHA-256")
+        f = {"name": name, "kind": kind, "url": "", "size": size, "sha256": sha, "platforms": list(plats),
+             "modules": [], "parts": [q.name for q in parts], **kw}
+        for q in parts:
+            fl.add(q.name, "part", q, mirror.sha256_of(q), None, package=kw.get("package"), version=kw.get("version"),
+                   part_of=name)
+            for pl in plats:
+                if pl not in fl.by[q.name]["platforms"]:
+                    fl.by[q.name]["platforms"].append(pl)
+        fl.by[name] = f
+        fl.lk["files"].append(f)
+        return f
+    if p.stat().st_size > PART_SIZE:
+        return fl.add_large(name, kind, p, sha, plats, **kw)
+    f = None
+    for pl in plats or [None]:
+        f = fl.add(name, kind, p, sha, pl, **kw)
+    return f
+
+
+_PREV: dict[str, str] = {}                      # name -> SHA-256 in the lock this build started from
+
+
+def _fetch_pinned(url: str, dest: Path, sha: str, out: Path) -> str:
+    """A file at its pinned SHA-256 (already staged, or downloaded and checked). Without a digest in tools.json, the
+    one the current lock recorded is the pin (a source archive, a file upstream publishes no digest for); a file seen
+    for the first time takes the digest it was first downloaded with (said so in tools.json's sha256_from)."""
+    sha = sha or _PREV.get(dest.name, "")
+    parts = list(out.glob(dest.name + ".part*"))
+    if not dest.exists() and parts and sha:
+        return sha                                  # staged as parts already; _stage_large_or_whole checks them
+    if dest.exists() and sha and mirror.sha256_of(dest) == sha:
+        return sha
+    say(f"  downloading {dest.name}")
+    return download(url, dest, sha or None)
+
+
+def tools(lk: dict, out: Path, fetch: list[str], tag: str, skip_data: bool, prev: dict | None) -> dict:
+    """Add tools.json's programs and data modules to the lock (and their files to the staging folder)."""
+    t = json.loads(TOOLS.read_text(encoding="utf-8"))
+    fl = _Files(lk, tag)
+    _PREV.update({f["name"]: f["sha256"] for f in (prev or {}).get("files", []) if f["kind"] in ("program", "source", "data")})
+    apps: dict = {}
+    missing = lk.setdefault("missing", {})
+    for p in t.get("programs", []):
+        aid, ver = p["id"], p["version"]
+        a = {"name": p["name"], "version": ver, "licence": p["licence"], "kind": p.get("kind", "app"),
+             "home": p.get("home", ""), "tested": p.get("tested", ""), "needs": p.get("needs", []), "platforms": {},
+             "sources": [], "licences": [], "copyleft": bool(COPYLEFT.search(p["licence"]))}
+        if p.get("sha256_from"):
+            a["sha256_from"] = p["sha256_from"]
+        plats = p["platforms"]
+        for plat, why in (p.get("missing") or {}).items():
+            missing.setdefault(aid, {})[plat] = why
+        for plat, pe in plats.items():
+            src_plat = pe.get("same_as")
+            pe = plats[src_plat] if src_plat else pe
+            uses = list(lock.PLATFORMS) if plat == "all" else [plat]
+            name = pe.get("name") or _asset_name(pe["url"])
+            entry = {"file": name, "format": pe["format"], "exe": pe["exe"]}
+            for k in ("keep", "version", "note"):
+                if pe.get(k):
+                    entry[k] = pe[k]
+            want = plat == "all" or plat in fetch
+            if want:
+                sha = _fetch_pinned(pe["url"], out / name, pe.get("sha256", ""), out)
+                _stage_large_or_whole(fl, out, name, "program", sha, uses, package=aid,
+                                      version=pe.get("version") or ver, licence=p["licence"], upstream=pe["url"])
+            else:                                   # not staged here: the lock still needs its size and hash
+                sha, size = _remote_pin(pe, prev, name)
+                if not sha:
+                    say(f"  {aid} on {plat}: no published SHA-256 and not downloaded here; left out of the lock")
+                    continue
+                fl.add(name, "program", out / name, sha, None, size=size, package=aid,
+                       version=pe.get("version") or ver, licence=p["licence"], upstream=pe["url"])
+                for u in uses:
+                    if u not in fl.by[name]["platforms"]:
+                        fl.by[name]["platforms"].append(u)
+            for w in pe.get("with", []):
+                if want:
+                    wsha = _fetch_pinned(w["url"], out / w["name"], w.get("sha256", ""), out)
+                    fl.add(w["name"], "program", out / w["name"], wsha, None, package=aid, version=ver,
+                           licence=p["licence"], upstream=w["url"])
+                else:
+                    fl.add(w["name"], "program", out / w["name"], w["sha256"], None, size=_head(w["url"]), package=aid,
+                           version=ver, licence=p["licence"], upstream=w["url"])
+                for u in uses:
+                    if u not in fl.by[w["name"]]["platforms"]:
+                        fl.by[w["name"]]["platforms"].append(u)
+            entry["with"] = [w["name"] for w in pe.get("with", [])]
+            a["platforms"][plat] = entry
+        texts = []
+        for s in p.get("sources", []):
+            sha = _fetch_pinned(s["url"], out / s["name"], s.get("sha256", ""), out)
+            _stage_large_or_whole(fl, out, s["name"], "source", sha, [], package=aid, version=ver,
+                                  licence=p["licence"], upstream=s["url"])
+            a["sources"].append(s["name"])
+            if (out / s["name"]).exists():
+                texts.append(_source_licence(out / s["name"]))
+        lic = (f"{p['name']} {ver}\nLicence: {p['licence']}\nHome: {p.get('home', '')}\n"
+               f"Tested: {p.get('tested', '')}\nSource: {', '.join(a['sources'])} (beside this file)\n\n"
+               + "\n\n".join(x for x in texts if x) + "\n")
+        lname = re.sub(r"[^A-Za-z0-9._-]", "_", f"LICENCE-{aid}-{ver}.txt")
+        (out / lname).write_text(lic, encoding="utf-8")
+        fl.add(lname, "licence", out / lname, mirror.sha256_of(out / lname), None, package=aid, version=ver)
+        a["licences"].append(lname)
+        if a["copyleft"] and not any(texts):
+            raise SystemExit(f"{aid}: copyleft, but no licence file was found in its source archive")
+        apps[aid] = a
+        say(f"{p['name']} {ver}: " + ", ".join(sorted(a["platforms"])) +
+            (f"; not for {', '.join((p.get('missing') or {}))}" if p.get("missing") else ""))
+    lk["apps"] = apps
+    lk["data"] = {} if skip_data else _data(t, fl, out, prev)
+    if skip_data and prev and prev.get("data"):
+        lk["data"] = prev["data"]
+        for f in prev["files"]:
+            if f["name"] in {x for d in prev["data"].values() for x in [*(y["file"] for y in d["files"]), *d["licences"]]} \
+                    or f.get("part_of") in {y["file"] for d in prev["data"].values() for y in d["files"]}:
+                fl.by.setdefault(f["name"], f)
+                if f not in lk["files"]:
+                    lk["files"].append(dict(f, url=("" if f.get("parts") else fl.base + f["name"])))
+    return lk
+
+
+def _head(url: str) -> int:
+    return head_size(url)
+
+
+def _remote_pin(pe: dict, prev: dict | None, name: str) -> tuple[str, int]:
+    """(sha256, size) of a program file that is not downloaded on this run: tools.json's digest and the server's size,
+    or what an earlier lock recorded."""
+    if prev:
+        f = next((f for f in prev.get("files", []) if f["name"] == name), None)
+        if f:
+            return f["sha256"], f["size"]
+    if pe.get("sha256"):
+        return pe["sha256"], _head(pe["url"])
+    return "", 0
+
+
+def _data(t: dict, fl: _Files, out: Path, prev: dict | None) -> dict:
+    from form.exemplars import corpus
+    data = {}
+    for d in t.get("data", []):
+        mid = d["id"]
+        entry = {k: d[k] for k in ("name", "version", "licence", "attribution", "home") if k in d}
+        entry["noncommercial"] = bool(d.get("noncommercial"))
+        entry["files"], entry["licences"] = [], []
+        for f in d["files"]:
+            dest = out / f["name"]
+            if "from_tar" in f:
+                ft = f["from_tar"]
+                if not (dest.exists() and dest.stat().st_size):
+                    say(f"  streaming {_asset_name(ft['url'])} ({ft['size'] / 1e9:.2f} GB) for its {ft['member']}")
+                    with tempfile.TemporaryDirectory(dir=out) as w:
+                        r = http(ft["url"])
+                        stream = corpus._Hashing(r, lambda s: None, ft["size"])
+                        got = corpus.extract(stream, Path(w))
+                        stream.drain()
+                        r.close()
+                        if stream.h.hexdigest() != ft["sha256"]:
+                            raise SystemExit(f"{_asset_name(ft['url'])}: SHA-256 {stream.h.hexdigest()}, expected "
+                                             f"{ft['sha256']}. Refused.")
+                        if got != [ft["member"]] and not any(g.endswith(ft["member"]) for g in got):
+                            raise SystemExit(f"{_asset_name(ft['url'])} has no {ft['member']}")
+                        shutil.move(str(Path(w) / corpus.KEEP), str(dest))
+                sha = mirror.sha256_of(dest)
+                _stage_large_or_whole(fl, out, f["name"], "data", sha, [], package=mid, version=d["version"],
+                                      licence=d["licence"], upstream=ft["url"] + "#" + ft["member"],
+                                      upstream_sha256=ft["sha256"])
+            else:
+                sha = _fetch_pinned(f["url"], dest, f.get("sha256", ""), out)
+                _stage_large_or_whole(fl, out, f["name"], "data", sha, [], package=mid, version=d["version"],
+                                      licence=d["licence"], upstream=f["url"])
+            entry["files"].append({"file": f["name"], "path": f["path"]})
+        for lf in d.get("licences", []):
+            dest = out / lf["name"]
+            if lf.get("file"):
+                shutil.copyfile(ROOT / lf["file"], dest)
+            elif not dest.exists():
+                download(lf["url"], dest)
+            fl.add(lf["name"], "licence", dest, mirror.sha256_of(dest), None, package=mid, version=d["version"])
+            entry["licences"].append(lf["name"])
+        data[mid] = entry
+        say(f"{d['name']}: {len(entry['files'])} files, licence {d['licence']}")
+    return data
+
+
+# ---- check and report ---------------------------------------------------------------------------------------------
+
+def _wanted(f: dict, platforms: list[str]) -> bool:
+    if f.get("parts"):
+        return False                                # its parts are the assets
+    if f["kind"] in ("licence", "source", "data") or (f["kind"] == "part" and not f["platforms"]):
+        return True
+    return bool(set(f["platforms"]) & set(platforms))
+
+
 def check(out: Path, lk: dict, platforms: list[str]) -> tuple[int, list[str]]:
-    """Every staged file of these platforms (and every licence and source) is there with the pinned hash."""
+    """Every staged asset of these platforms (and every licence, source and data file) is there with the pinned hash."""
     problems, total = [], 0
     for f in lk["files"]:
-        wanted = f["kind"] in ("licence", "source") or set(f["platforms"]) & set(platforms)
-        if not wanted:
+        if not _wanted(f, platforms):
             continue
         p = out / f["name"]
         if not mirror.verified(p, f):
@@ -563,9 +918,34 @@ def check(out: Path, lk: dict, platforms: list[str]) -> tuple[int, list[str]]:
 
 
 def sizes(lk: dict) -> dict:
-    """Bytes per platform: its own files plus the licences and sources every platform shares."""
-    shared = sum(f["size"] for f in lk["files"] if f["kind"] in ("licence", "source"))
-    return {p: sum(f["size"] for f in lk["files"] if p in f["platforms"]) + shared for p in lk["platforms"]}
+    """Bytes per platform: its own files plus the licences, sources and data every platform shares."""
+    assets = lock.assets(lk)
+    shared = sum(f["size"] for f in assets if f["kind"] in ("licence", "source", "data")
+                 or (f["kind"] == "part" and not f["platforms"]))
+    return {p: sum(f["size"] for f in assets if p in f["platforms"]) + shared for p in lk["platforms"]}
+
+
+def report(lk: dict) -> list[str]:
+    """One line per item: each program per platform, its source, each data module, the Python modules."""
+    by = lock.files_by_name(lk)
+    lines = []
+    for aid, a in (lk.get("apps") or {}).items():
+        per = []
+        for plat, pe in sorted(a["platforms"].items()):
+            fs = [by[pe["file"]], *(by[w] for w in pe.get("with", []))]
+            per.append(f"{plat} {sum(f['size'] for f in fs) / 1e6:.0f} MB")
+        src = sum(by[n]["size"] for n in a.get("sources", []))
+        miss = list((lk.get("missing") or {}).get(aid, {}))
+        lines.append(f"{aid} {a['version']}: " + ", ".join(per) + f"; source {src / 1e6:.0f} MB"
+                     + (f"; missing {', '.join(miss)}" if miss else ""))
+    for mid, d in (lk.get("data") or {}).items():
+        n = sum(by[f["file"]]["size"] for f in d["files"])
+        parts = sum(len(by[f["file"]].get("parts") or []) for f in d["files"])
+        lines.append(f"{mid} (data): {n / 1e6:.0f} MB in {len(d['files'])} files" + (f" ({parts} parts)" if parts else ""))
+    for mid, per in (lk.get("modules") or {}).items():
+        lines.append(f"{mid} (Python): " + ", ".join(f"{p} {sum(by[n]['size'] for n in ns) / 1e6:.0f} MB"
+                                                     for p, ns in sorted(per.items())))
+    return lines
 
 
 def main(argv=None) -> int:
@@ -575,7 +955,10 @@ def main(argv=None) -> int:
     ap.add_argument("--download", default=lock.platform_key(), help="platforms whose files to download (or all)")
     ap.add_argument("--tag", default=TAG)
     ap.add_argument("--lock", default=str(lock.LOCK_FILE), help="where to write the lock")
-    ap.add_argument("--tools", action="store_true", help="also the program installers in tools.json")
+    ap.add_argument("--modules", choices=("reuse", "resolve"), default="reuse",
+                    help="reuse: keep the current lock's Python modules as they are; resolve: resolve their pins again")
+    ap.add_argument("--reuse-dir", action="append", default=[], help="a staging folder that already has files")
+    ap.add_argument("--skip-data", action="store_true", help="keep the data modules as the current lock has them")
     ap.add_argument("--check", action="store_true", help="only check the staging folder against the lock")
     a = ap.parse_args(argv)
     out = Path(a.out).expanduser().resolve()
@@ -587,11 +970,23 @@ def main(argv=None) -> int:
     if a.check:
         lk = json.loads(Path(a.lock).read_text(encoding="utf-8"))
     else:
-        lk = build(out, resolve, fetch, a.tag, a.tools)
+        out.mkdir(parents=True, exist_ok=True)
+        prev = json.loads(Path(a.lock).read_text(encoding="utf-8")) if Path(a.lock).is_file() else None
+        if a.modules == "resolve" or prev is None:
+            lk = build(out, resolve, fetch, a.tag)
+        else:
+            lk = reuse(prev, out, fetch, a.tag, [Path(d).expanduser().resolve() for d in a.reuse_dir])
+        lk = tools(lk, out, fetch, a.tag, a.skip_data, prev)
+        lk["files"] = sorted(lk["files"], key=lambda f: (f["kind"], f["name"]))
+        for f in lk["files"]:
+            f["platforms"].sort()
+        bad = lock.validate(lk)
+        if bad:
+            raise SystemExit("The lock is not valid:\n  " + "\n  ".join(bad))
         text = json.dumps(lk, indent=1, sort_keys=False) + "\n"
         Path(a.lock).write_text(text, encoding="utf-8")
         (out / "lock.json").write_text(text, encoding="utf-8")
-        (out / "SHA256SUMS").write_text("".join(f"{f['sha256']}  {f['name']}\n" for f in lk["files"]
+        (out / "SHA256SUMS").write_text("".join(f"{f['sha256']}  {f['name']}\n" for f in lock.assets(lk)
                                                 if (out / f["name"]).exists()), encoding="utf-8")
         say(f"wrote {a.lock}")
     total, problems = check(out, lk, fetch)
@@ -600,6 +995,8 @@ def main(argv=None) -> int:
     say(f"staged for {', '.join(fetch)}: {total / 1e6:.1f} MB checked" + (f", {len(problems)} problems" if problems else ", all hashes match"))
     for p, n in sizes(lk).items():
         say(f"  mirror for {p}: {n / 1e6:.1f} MB")
+    for line in report(lk):
+        say("  " + line)
     for k, why in lk.get("sources_pending", {}).items():
         say(f"  source still needed before publishing: {k} ({why})")
     if lk.get("licence_review"):

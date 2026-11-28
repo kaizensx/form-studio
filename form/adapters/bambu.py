@@ -81,6 +81,10 @@ def flatten(config_dir: Path, kind: str, name: str, _depth=0) -> dict:
 
 def _app(cfg: dict) -> Path:
     from ..config import DEFAULTS
+    from ..modules import apps
+    pinned = apps.pinned("slicer.bambu", cfg)         # the tested copy in Form Studio's folder comes first
+    if pinned:
+        return Path(pinned)
     s = cfg["slicer"]
     app = Path(shutil.which(s["app"]) or _expand(s["app"]))
     if not app.exists() and s["app"] == DEFAULTS["slicer"]["app"]:

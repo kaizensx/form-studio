@@ -26,12 +26,13 @@ from pathlib import Path
 
 NAME = "CAD-Recode"
 REPO = "filapro/cad-recode"
-REVISION = "main"
+REVISION = "1e070ab9a4ccd56a768444ffb01732230548be45"   # pinned; the files come from Form Studio's module mirror
 TOKENIZER_REPO = "Qwen/Qwen2-1.5B"
+TOKENIZER_REVISION = "8a16abf2848eda07cc5253dec660bf1ce007ad7a"
 LICENCE = "CC BY-NC 4.0 (non-commercial use only)"
 LICENCE_ID = "cc-by-nc-4.0"
 LICENCE_URL = "https://creativecommons.org/licenses/by-nc/4.0/"
-WEIGHTS_BYTES = 3_090_000_000          # model.safetensors, as listed on the model page
+WEIGHTS_BYTES = 3_087_805_256          # model.safetensors at REVISION (its size in the lock)
 SIZE = "3.09 GB of weights, plus about 1 GB of PyTorch and Transformers"
 WEIGHT_FILES = ("config.json", "model.safetensors")
 TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt")

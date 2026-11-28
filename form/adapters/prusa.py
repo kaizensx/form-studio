@@ -218,6 +218,10 @@ class Adapter:
         return out
 
     def find_app(self, cfg: dict) -> str | None:
+        from ..modules import apps
+        pinned = apps.pinned(f"slicer.{self.v.kind}", cfg)    # the tested copy in Form Studio's folder comes first
+        if pinned:
+            return pinned
         st = self.settings(cfg)
         return _find([st["app"]] if st["app"] else self.v.apps[platform()])
 

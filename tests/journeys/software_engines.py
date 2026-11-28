@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CRAFT = ROOT / ".dev" / "craft" / "modules"
-STATES = ("Not installed", "Ready", "In the app", "Needs update", "Not for this computer", "Waiting", "Did not install")
+STATES = ("Not installed", "Ready", "In the app", "Needs update", "Your own copy", "Not for this computer", "Waiting",
+          "Did not install")
 NAMES = re.compile(r"CADFit|CAD-Recode|CoACD|MuJoCo|Netgen|KiCad|Freerouting|OrcaSlicer|PrusaSlicer|Bambu Studio|"
                    r"build123d|OpenCascade|trimesh|PyTorch|SciPy|CADEvolve")
 

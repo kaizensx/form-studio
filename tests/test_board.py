@@ -234,8 +234,11 @@ class KiCadCli(unittest.TestCase):
         from form import installer
         s = installer.get("kicad")
         self.assertEqual(s.level, "optional")
-        ms = installer.methods_for(s, "darwin", which=lambda n: "/x/" + n)
-        self.assertIn("brew install --cask kicad", ms[0].commands[0])
+        ms = installer.methods_for(s, "darwin", which=lambda n: "/x/" + n)   # the official release, from the mirror
+        self.assertEqual(ms[0].id, "mirror")
+        self.assertIn("kicad-unified-universal-10.0.8.dmg", ms[0].commands[0])
+        ms = installer.methods_for(s, "linux", which=lambda n: "/x/" + n)    # no file upstream: the earlier route
+        self.assertIn("flatpak install -y flathub org.kicad.KiCad", ms[0].commands[0])
 
     @unittest.skipUnless(kicad_cli.find(), "KiCad's kicad-cli is not installed")
     def test_real_kicad_runs_drc_on_the_fixture(self):
