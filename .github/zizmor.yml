@@ -1,6 +1,12 @@
 # zizmor (workflow security analysis, .github/workflows/zizmor.yml) settings.
 # Every ignore below was reviewed by hand; each says why the flagged pattern is safe in this repository.
 rules:
+  # every action, ours and GitHub's own, is pinned by commit SHA with its version in a comment; Dependabot moves the
+  # pins (.github/dependabot.yml) and tests/test_release_system.py checks every `uses:` the same way
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin
   dangerous-triggers:
     ignore:
       # pull_request_target: labels and a welcome note; runs only base-branch scripts on the event's own fields and

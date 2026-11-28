@@ -70,7 +70,8 @@ otherwise test the main checkout's code. Do the same when running tests in a wor
 
 Name every journey that drives what the branch changed (`tests/journeys/<name>.py`; the list is
 `tests/test_ui_journeys.py`). Before a release: the whole unit suite (`FORM_SKIP_UI=1 python -m unittest discover
--s tests`) and all journeys.
+-s tests`) and all journeys; the nightly run does both on three systems every night, and the release gate
+(`scripts/ci/release_gate.py`) refuses a tag whose commit lacks a passing night.
 
 ## Commits
 
@@ -194,7 +195,10 @@ the latest compatibility list and the radar's open reports (below), and start fr
 | `COMPAT_SIGNING_KEY` (optional) | The Ed25519 seed the list is signed with, from `python scripts/compat/keygen.py --out <file>` on the owner's computer; put the printed public key in `form/modules/compat.py` `PUBKEY` in the same change | — |
 
 Without `FORM_OPS_TOKEN` both workflows still run and keep their results as artifacts; nothing is published or
-posted. The lock-bump pull requests use the workflow's own token, which needs *Allow GitHub Actions to create and
+posted. The nightly run and the weekly mirror check (`nightly.yml`, `mirror-integrity.yml`;
+[RELEASING.md](RELEASING.md), *The release system*) use the same token for their issues on
+`kaizensx/form-studio-ops` (Issues: read and write), and the workflow's own token for their records on `ci-assets`.
+The signing secrets are listed in [RELEASING.md](RELEASING.md), *Signing*. The lock-bump pull requests use the workflow's own token, which needs *Allow GitHub Actions to create and
 approve pull requests* (Settings › Actions › General). No workflow ever prints a secret.
 
 ## Handing off when context runs out

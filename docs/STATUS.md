@@ -119,12 +119,12 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `27061a62` (2026-11-28). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
+Base `origin/dev` at `f77840d0` (2026-11-28). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `a5c3f696` 2026-11-28 `Benchmarks for 27061a62ea` | its own history (325 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `27061a62` 2026-11-28 `Merge green-suite: the whole unit suite passes (2,818 tests), a ker...` | merged into dev at `27061a62` on 2026-11-28 |
-| `index-devbuilds` | ahead | `a7badb7e` 2026-11-28 `Status: index-devbuilds in the ledger` | **2 commits not in the base (2 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/app.yml`, `.github/workflows/dev-builds.yml`, `.github/workflows/discord.yml`, `CHANGELOG.md`, `docs/RELEASING.md` and 14 more; 10 of 993 added lines stand in the base** |
+| `ci-assets` | separate | `9fad3a6e` 2026-11-28 `Benchmark suites for 919b2af561` | its own history (328 commits, no common ancestor with the base): not meant to merge |
+| `dev` | merged | `f77840d0` 2026-11-28 `STATUS: index-devbuilds is merged` | merged into dev at `f77840d0` on 2026-11-28 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
+| `release-system` | ahead | `85202706` 2026-11-28 `Status: release-system in the ledger` | **2 commits not in the base (2 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/app.yml`, `.github/workflows/benchmarks.yml`, `.github/workflows/ci.yml`, `.github/workflows/dev-builds.yml`, `.github/workflows/discord.yml` and 36 more; 66 of 2724 added lines stand in the base** |
 <!-- branches:end -->

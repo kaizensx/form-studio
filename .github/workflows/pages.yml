@@ -3,7 +3,9 @@ name: Website
 # Publishes site/ to GitHub Pages: https://kaizensx.github.io/form-studio/
 # The pages are hand-written; /docs is generated from the repository's markdown by site/build.py.
 # /compat/ and /bench/ show data the automation keeps on the ci-assets branch (compat.yml, bench.yml); the site is
-# rebuilt from main when either of those workflows finishes, so their pages stay current without a push.
+# rebuilt from main when either of those workflows finishes, so their pages stay current without a push. /status/
+# is built from status/ on ci-assets and the release lists (scripts/ci/status_data.py refresh), and rebuilt when the
+# nightly run or the mirror check finishes.
 on:
   push:
     branches: [main]
@@ -14,7 +16,7 @@ on:
       - "README.md"
       - ".github/workflows/pages.yml"
   workflow_run:
-    workflows: ["Compatibility matrix", "Compatibility watch", "Benchmarks", "Benchmark suites"]
+    workflows: ["Compatibility matrix", "Compatibility watch", "Benchmarks", "Benchmark suites", "Nightly", "Mirror integrity"]
     types: [completed]
   workflow_dispatch:
 
@@ -57,6 +59,13 @@ jobs:
             echo "No verified compatibility list yet; /compat/ says the watch has not run."
             rm -f site/compat/programs.json
           fi
+      - name: The status summary for /status/ (versions, the nightly run, compat, the mirror), built now
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # built from what is published at this moment; site/js/status.js reads the live copy on ci-assets again in
+          # the browser and judges each part's age when the page is read
+          python scripts/ci/status_data.py refresh --out site/status/status.json || rm -f site/status/status.json
       - name: Build the docs pages
         run: |
           python -m pip install --disable-pip-version-check "markdown>=3.6,<4"
