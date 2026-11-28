@@ -277,3 +277,55 @@ def journey_a_building_block_says_why(ui):
     ui.eq(ui.js("Store.project.head"), head, "nothing saved")
     ui.check(ui.js("Store.viewer.gizmoPv") is None, "the part went back")
     ui.no_warnings()
+
+
+def journey_a_handle_on_an_assembly_part(ui):
+    """Handles on a part of an assembly: the box's knuckles, assembled, show a handle that rides with the part; its
+    drag changes the parameter behind it, saved as one revision (FaceDrag.qml, the part's placement applied)."""
+    from direct_drag import _move_to
+    ui.key("Q")                                     # back to Select
+    ui.wait_until(lambda: ui.js("Ws.tool") == "select", 5, "Select")
+    ui.wait_until(lambda: ui.store.get("asmMode") == "assembled", 5, "assembled")
+    ui.settle(800)
+    import json as _j
+    feats = [f["id"] for f in _j.loads(ui.js("JSON.stringify(Store.data.recipe.features)"))]
+    got = None
+    for f in ("knuckles", "box_knuckles", "lid_knuckle") + tuple(feats):
+        if f not in feats:
+            continue
+        ui.run_js(f"Store.select('{f}')")
+        try:
+            ui.wait_until(lambda: ui.exists("dragHandle"), 8, f"a handle on {f}")
+            got = f
+            break
+        except Exception:
+            continue
+    ui.check(got, f"a round feature of an assembly part shows a handle (tried {feats})")
+    part = ui.item("faceDrag").property("handlePart")
+    ui.check(part, f"on its part: {part}")
+    ui.settle(700)
+    ui.shot("gizmo-asm-handle")
+    hd = ui.item("dragHandle")
+    head = ui.js("Store.project.head")
+    from PySide6.QtCore import QPoint, QPointF
+    c = hd.mapToScene(QPointF(hd.width() / 2, hd.height() / 2))
+    a = QPoint(int(c.x()), int(c.y()))
+    ui.T.mouseMove(ui.win, a)
+    ui.T.mousePress(ui.win, ui._btn("left"), ui._mods(), a)
+    ui.wait_until(lambda: not ui.item("faceDrag").property("asking"), 120, "the parameter behind the handle")
+    d = ui.item("faceDrag").property("dir")
+    sx, sy = (d.x(), d.y()) if hasattr(d, "x") else (d["x"], d["y"])
+    n = (sx * sx + sy * sy) ** 0.5 or 1
+    for k in range(1, 9):
+        _move_to(ui, QPoint(a.x() + int(sx / n * 6 * k), a.y() + int(sy / n * 6 * k)), "")
+        ui._pump(60)
+    ui.settle(300)
+    b = QPoint(a.x() + int(sx / n * 48), a.y() + int(sy / n * 48))
+    ui.T.mouseRelease(ui.win, ui._btn("left"), ui._mods(), b)
+    ui.wait_until(lambda: ui.item("faceDrag").property("phase") in ("saved", "refused", ""), 180, "the outcome")
+    ph = ui.item("faceDrag").property("phase")
+    print("ASM-HANDLE", got, part, ph, ui.item("faceDragOutcome").property("text") if ui.exists("faceDragOutcome") else "", flush=True)
+    ui.check(ph in ("saved", "refused"), f"the handle's drag was decided: {ph}")
+    if ph == "saved":
+        ui.eq(ui.js("Store.project.head"), head + 1, "one revision")
+    ui.no_warnings()

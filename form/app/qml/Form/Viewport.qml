@@ -307,6 +307,11 @@ Item {
     // ── points on parts, from the print frame (where the engine computes) to where the part is drawn now ──
     // Measurements and selections keep their points on the part as printed, with the part's id, so they ride along
     // when the view changes between print layout, assembled and exploded, or a joint moves.
+    function partOfFeature(f) {               // the assembly part whose meshes carry feature f ("" when none)
+        var m = _meshByPart || ({})
+        for (var k in m) { var ms = m[k] || []; for (var i = 0; i < ms.length; i++) if (ms[i].feature === f) return k }
+        return ""
+    }
     function partById(id) {
         var ps = asm ? asm.parts : []
         for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i]

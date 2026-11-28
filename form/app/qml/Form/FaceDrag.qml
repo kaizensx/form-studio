@@ -82,7 +82,10 @@ Item {
         ownDraft = !Store.hasDraft
         // which way the face's normal points on screen, in pixels per millimetre
         var s = Qt.vector3d(h.shown[0], h.shown[1], h.shown[2]).plus(vp.shift)
-        var n = Qt.vector3d(h.normal[0], h.normal[1], h.normal[2])
+        // the normal as drawn: a part of an assembly is turned by its placement (h.normal stays in the part's own frame,
+        // which is what the engine measures in)
+        var ns = h.normalShown || h.normal
+        var n = Qt.vector3d(ns[0], ns[1], ns[2])
         var a = vp._px(s), b = vp._px(s.plus(n.times(10)))
         var dx = a && b ? (b.x - a.x) / 10 : 0, dy = a && b ? (b.y - a.y) / 10 : 0
         // a face seen square-on: pull up to push it out
@@ -191,8 +194,11 @@ Item {
     // ── handles: a round feature that is selected (a fillet, a hole's wall, a boss) shows where to drag it ──
     property var handles: []
     property string _hkey: ""
-    readonly property string handleKey: Store.feature && Store.project && !vp.asm && !vp.mapShown && !vp.sketching && !Store.compare && vp.interactive && !vp.lite
-                                        ? Store.pid + "|" + Store.project.head + "|" + Store.feature + "|" + JSON.stringify(Store.draftValues || {}) : ""
+    // on a part of an assembly too: the feature's part is found from what is drawn, and its handle rides with the part
+    // (where it is assembled, exploded or swung by a joint)
+    readonly property string handlePart: vp.asm && Store.feature ? vp.partOfFeature(Store.feature) : ""
+    readonly property string handleKey: Store.feature && Store.project && (!vp.asm || handlePart !== "") && !vp.mapShown && !vp.sketching && !Store.compare && vp.interactive && !vp.lite
+                                        ? Store.pid + "|" + Store.project.head + "|" + Store.feature + "|" + handlePart + "|" + JSON.stringify(Store.draftValues || {}) : ""
     onHandleKeyChanged: handleFetch.restart()
     Timer { id: handleFetch; interval: 220
         onTriggered: {
@@ -209,23 +215,33 @@ Item {
                 var ra = fd.vp.az * Math.PI / 180, re = fd.vp.el * Math.PI / 180
                 var eye = [Math.sin(ra) * Math.cos(re), -Math.cos(ra) * Math.cos(re), Math.sin(re)]
                 var pts = (r.handles || []).filter(function (h) { return h.face !== "plane" }), bestH = null, bs = 9
-                pts.forEach(function (h) { var c = h.normal[0] * eye[0] + h.normal[1] * eye[1] + h.normal[2] * eye[2]
+                var pt = fd.handlePart
+                pts = pts.map(function (h) { return fd.placed(h, pt) })
+                pts.forEach(function (h) { var c = h.normalShown[0] * eye[0] + h.normalShown[1] * eye[1] + h.normalShown[2] * eye[2]
                     var sc = c < 0.12 ? 5 + Math.abs(c) : Math.abs(c - 0.57); if (sc < bs) { bs = sc; bestH = h } })
                 fd.handles = bestH ? [bestH] : []
             }, function () { if (fd._hkey === k) fd.handles = [] })
         } }
+    // a handle where it is drawn: on a part of an assembly, moved and turned by the part's placement now
+    function placed(h, part) {
+        if (!part) return { at: h.at, shown: h.at, normal: h.normal, normalShown: h.normal, face: h.face, part: "" }
+        var x = vp.partXf(vp.partById(part)), a = Qt.vector3d(h.at[0], h.at[1], h.at[2]), n = Qt.vector3d(h.normal[0], h.normal[1], h.normal[2])
+        var s = x.rot.times(a).plus(x.pos), m = x.rot.times(n)
+        return { at: h.at, shown: [s.x, s.y, s.z], normal: h.normal, normalShown: [m.x, m.y, m.z], face: h.face, part: part }
+    }
     Repeater {
         model: fd.handles
         Item {
             id: hd
             objectName: "dragHandle"
             required property var modelData
-            readonly property var h: ({ at: modelData.at, shown: modelData.at, normal: modelData.normal })
+            // re-placed as the part moves (a joint, the explode): the handle stays on its face
+            readonly property var h: { var _d = [fd.vp.pose, fd.vp.explode, fd.vp.asmMode]; return fd.placed(modelData, modelData.part || "") }
             // where it is on screen, and which way the normal points there (follows the camera)
-            readonly property var px: { var _d = [fd.vp.dist, fd.vp.az, fd.vp.el, fd.vp.target, fd.vp.shift, fd.vp.fitK, fd.vp.width, fd.vp.height, fd.vp.shownLeft, fd.vp.shownTop]
-                return fd.vp.designPx(Qt.vector3d(modelData.at[0], modelData.at[1], modelData.at[2])) }
-            readonly property var tip: { var _d = px
-                return fd.vp.designPx(Qt.vector3d(modelData.at[0] + modelData.normal[0] * 8, modelData.at[1] + modelData.normal[1] * 8, modelData.at[2] + modelData.normal[2] * 8)) }
+            readonly property var px: { var _d = [fd.vp.dist, fd.vp.az, fd.vp.el, fd.vp.target, fd.vp.shift, fd.vp.fitK, fd.vp.width, fd.vp.height, fd.vp.shownLeft, fd.vp.shownTop, h]
+                return fd.vp.designPx(Qt.vector3d(h.shown[0], h.shown[1], h.shown[2])) }
+            readonly property var tip: { var _d = px, s = h.shown, n = h.normalShown
+                return fd.vp.designPx(Qt.vector3d(s[0] + n[0] * 8, s[1] + n[1] * 8, s[2] + n[2] * 8)) }
             readonly property real ang: px && tip ? Math.atan2(tip.y - px.y, tip.x - px.x) * 180 / Math.PI : -90
             // it stays while it is dragged (its press holds the pointer) and only fades
             visible: !!px

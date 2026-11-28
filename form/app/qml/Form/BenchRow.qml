@@ -24,7 +24,10 @@ Item {
     property string runTip: ""
     property string tip: ""
     property int gutter: 28              // where the dot's column begins
-    readonly property bool hovered: bm.containsMouse || gm.containsMouse
+    property bool starred: false         // pinned: it leads its chapter and is in the ribbon's More (Store.benchStar)
+    property bool starrable: false
+    signal starClicked()
+    readonly property bool hovered: bm.containsMouse || gm.containsMouse || sm.containsMouse
     readonly property int line: sub !== "" ? 50 : 32
     signal clicked()
     signal run()
@@ -43,7 +46,7 @@ Item {
             SequentialAnimation on opacity { running: br.state === "live" && !Theme.reduced && br.visible; loops: Animation.Infinite
                 NumberAnimation { to: 0.45; duration: 620; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 1; duration: 620; easing.type: Easing.InOutSine } } } }
-    Column { x: br.gutter + 30; anchors.verticalCenter: parent.verticalCenter; width: Math.max(40, tail.x - x - 8); spacing: 1; opacity: br.dim ? 0.5 : 1
+    Column { x: br.gutter + 30; anchors.verticalCenter: parent.verticalCenter; width: Math.max(40, (star.visible ? star.x : tail.x) - x - 8); spacing: 1; opacity: br.dim ? 0.5 : 1
         Txt { id: nm; width: parent.width; text: br.name; font.weight: br.selected ? Theme.wSemi : Theme.wMedium; elide: Text.ElideRight; wrapMode: Text.NoWrap }
         Txt { visible: br.sub !== ""; width: parent.width; text: br.sub; kind: "fine"; tone: 3; elide: Text.ElideRight; wrapMode: Text.NoWrap } }
     // the tail: the number and how it is known, or the state in words. In the sheet's two-line rows they stack.
@@ -67,6 +70,14 @@ Item {
         Rectangle { anchors.fill: parent; radius: 7; color: gm.containsMouse ? Theme.plate4 : Theme.plate3 }
         Icon { anchors.centerIn: parent; size: 12; color: Theme.ink; name: br.runIcon }
         MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: br.run() } }
-    Tip { show: bm.containsMouse && !gm.containsMouse && br.tip !== ""; text: br.tip }
+    // the star: on the row while the pointer is on it, and always once it is starred (in the brand's accent)
+    Item { id: star; objectName: "benchStar"; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter
+        x: Math.round(Math.min(tail.x, go.x) - width - 4)
+        visible: br.starrable && (br.starred || br.hovered)
+        Rectangle { anchors.fill: parent; radius: 6; color: sm.containsMouse ? Theme.washHover : "transparent" }
+        Icon { anchors.centerIn: parent; size: 12; name: "star"; color: br.starred ? Theme.datum : Theme.ink3; opacity: br.starred || sm.containsMouse ? 1 : 0.7 }
+        MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: br.starClicked() } }
+    Tip { show: sm.containsMouse; text: br.starred ? "Unstar: it goes back to its place in the list" : "Star: it leads its chapter and is in the ribbon's More, on every design" }
+    Tip { show: bm.containsMouse && !gm.containsMouse && !sm.containsMouse && br.tip !== ""; text: br.tip }
     Tip { show: gm.containsMouse && br.runTip !== ""; text: br.runTip }
 }

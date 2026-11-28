@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import QtCore
 import FormNative
 import "F.js" as F
 
@@ -2692,6 +2693,59 @@ QtObject {
     property bool benchOpen: false         // the Bench sheet: all four chapters at once (Ctrl+B)
     property string benchSheetSel: ""
     property string benchFind: ""
+    // ── Bench speed: stars, Enter in the find field, Start ──
+    // A star pins a row: starred rows lead their chapter and are listed in the ribbon's More, on every design (the
+    // stars are remembered on this computer, by entry id).
+    property var _benchMem: Settings { category: "bench"; property string stars: "[]" }
+    readonly property var benchStars: { try { var a = JSON.parse(_benchMem.stars); return Array.isArray(a) ? a : [] } catch (e) { return [] } }
+    function benchStarred(id) { return benchStars.indexOf(id) >= 0 }
+    function benchStar(id) {
+        var a = benchStars.slice(), i = a.indexOf(id)
+        if (i >= 0) a.splice(i, 1); else a.push(id)
+        _benchMem.stars = JSON.stringify(a)
+    }
+    // the starred entries of the design in front, in the order they were starred (none that does not apply)
+    readonly property var benchStarredEntries: {
+        var es = bench && bench.project === pid ? bench.entries : [], out = []
+        for (var i = 0; i < benchStars.length; i++) for (var j = 0; j < es.length; j++)
+            if (es[j].id === benchStars[i] && es[j].state !== "n/a") out.push(es[j])
+        return out
+    }
+    function benchFits(e) { return !!e && e.state !== "n/a" && e.state !== "unavailable" && e.state !== "running" }
+    function benchMatches(q) {
+        var es = bench && bench.project === pid ? bench.entries : []
+        q = String(q || "").toLowerCase().trim()
+        if (!q) return []
+        var hit = es.filter(function (e) { return (e.label + " " + (e.doc || "") + " " + e.id).toLowerCase().indexOf(q) >= 0 })
+        // starred first, then the label starting with what was typed, then the Bench's own order
+        function rank(e) { return (benchStarred(e.id) ? 0 : 2) + (e.label.toLowerCase().indexOf(q) === 0 ? 0 : 1) }
+        return hit.map(function (e, i) { return { e: e, i: i } }).sort(function (a, b) { return rank(a.e) - rank(b.e) || a.i - b.i }).map(function (x) { return x.e })
+    }
+    // Enter in the Bench sheet's find field: runs the first match that fits the design in front; when none fits but
+    // one could start from a starter, says so (Start is on its row). Returns what it did.
+    function benchEnter(q) {
+        var ms = benchMatches(q), e = null
+        for (var i = 0; i < ms.length; i++) if (benchFits(ms[i])) { e = ms[i]; break }
+        if (!e) {
+            if (!ms.length) { toast("Nothing on the Bench matches “" + q + "”", ""); return "" }
+            benchSheetSel = ms[0].id
+            toast(ms[0].label + " does not fit this design", ms[0].start ? "Start opens a design it works on." : (ms[0].why || ""))
+            return ""
+        }
+        benchSheetSel = e.id
+        if (e.by !== "engine") benchOpen = false
+        runStudy(e.id, e.state === "current")
+        return e.id
+    }
+    // Start: the design has nothing this row works on; Home's composer is filled with the starter that makes one
+    property string startSeed: ""
+    function benchStart(e) {
+        if (!e || !e.start) return
+        benchOpen = false
+        home()
+        startSeed = ""; startSeed = e.start.text
+        startFocus++
+    }
     property real _bnT: 0
     function toggleBench() { var t = Date.now(); if (t - _bnT < 150) return; _bnT = t; if (!data) return; overview = false; benchOpen = !benchOpen }
     readonly property var benchHome: ({ check: "checks", make: "release" })      // the entry whose opened row is the mode's own panel

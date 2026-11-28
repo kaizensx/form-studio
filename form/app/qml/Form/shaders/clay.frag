@@ -47,8 +47,8 @@ void MAIN()
         // of paper is already a visible lift: the shares are small on purpose. Paper: the stage's (light or slate).
         vec3 vn = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
         vec3 paper = uFilmic > 0.5 ? vec3(0.018, 0.020, 0.024) : vec3(0.80, 0.78, 0.74);
-        float lift = 0.006 * clamp(n.y, 0.0, 1.0);
-        float soft = 0.6 * pow(1.0 - clamp(abs(vn.z), 0.0, 1.0), 5.0);
+        float lift = 0.003 * clamp(n.y, 0.0, 1.0);
+        float soft = 0.5 * smoothstep(0.84, 1.0, 1.0 - clamp(abs(vn.z), 0.0, 1.0));   // only within about 10° of edge-on
         EMISSIVE_COLOR = mix(uFlat.rgb, paper, clamp(lift + soft, 0.0, 1.0)) + uGlow.rgb;
         BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
         SPECULAR_AMOUNT = 0.0;

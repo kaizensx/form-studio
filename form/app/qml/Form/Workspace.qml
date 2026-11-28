@@ -693,7 +693,7 @@ Item {
             visible: ws.ribbonOn
             x: Theme.edge + ws.shift; y: Theme.paneTop
             maxWidth: Math.max(200, (cube.visible ? cube.x : ws.paneX) - Theme.gap - x)
-            groups: ws.ribbonGroups; host: ws; modeKey: Store.mode
+            groups: ws.ribbonGroups; host: ws; modeKey: Store.mode; pinned: Store.benchStarredEntries
             onHideAsked: ws.setRibbon(false)
             opacity: ws.cueOn ? 0.45 : 1; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
         }

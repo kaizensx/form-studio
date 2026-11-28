@@ -38,7 +38,10 @@ Item {
     FileDialog { id: pick; title: "Add a photo, a part or a drawing"; fileMode: FileDialog.OpenFiles
         nameFilters: Bridge.fileFilters("attach")      // one table of formats for every way in (form/formats.py)
         onAccepted: Store.attachFiles(selectedFiles) }
-    Connections { target: Store; function onStartFocusChanged() { ta.forceActiveFocus() } }
+    Connections { target: Store; function onStartFocusChanged() { ta.forceActiveFocus() }
+        // a Bench row's Start: the starter that makes a design it works on, written in for the person to send
+        function onStartSeedChanged() { if (Store.startSeed !== "") { ta.text = Store.startSeed; ta.cursorPosition = ta.text.length; Store.startSeed = "" } } }
+    Component.onCompleted: if (Store.startSeed !== "") { ta.text = Store.startSeed; Store.startSeed = "" }
 
     // one numbered way to start: the key square, then what it does. It lifts a little under the pointer.
     component Chip: Item {
