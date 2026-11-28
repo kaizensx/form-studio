@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- On Windows the app no longer stops at start with "'NoneType' object has no attribute 'isatty'". A windowed build has no console, so its output streams are missing; the app now gives each one the null device, and the setup checks no longer read a stream that is not there.
+
 ### Added
 
 - **One click, one part.** A click on the stage selects the part under the pointer, that solid only, and lights it

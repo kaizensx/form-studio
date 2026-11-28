@@ -338,7 +338,9 @@ def _write_printer(cfg, name, env):
 # ---- terminal UI ------------------------------------------------------------
 
 def _c(code, s):
-    return f"\033[{code}m{s}\033[0m" if sys.stdout.isatty() and not os.environ.get("NO_COLOR") else s
+    out = sys.stdout                     # None in a windowed build with no console
+    tty = out is not None and hasattr(out, "isatty") and out.isatty()
+    return f"\033[{code}m{s}\033[0m" if tty and not os.environ.get("NO_COLOR") else s
 
 
 MARK = {"ok": _c("32", "✔"), "missing": _c("31", "✘"), "warn": _c("33", "▲"), "info": _c("36", "i")}

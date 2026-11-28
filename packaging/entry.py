@@ -10,6 +10,12 @@ import sys
 def main() -> int:
     multiprocessing.freeze_support()          # the CAD kernel runs in a spawned worker process
     import os
+    # A windowed build on Windows starts with no console: sys.stdout, sys.stderr and sys.stdin are None, and the
+    # first print, .write or .isatty() raises. Give each missing stream the null device. A child started with pipes
+    # (the MCP server, the mesher, the painter) has real streams and is not touched.
+    for name, mode in (("stdin", "r"), ("stdout", "w"), ("stderr", "w")):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, mode, encoding="utf-8"))
     try:                                      # https from inside the bundle, and for programs started from it
         import certifi
         os.environ.setdefault("SSL_CERT_FILE", certifi.where())
