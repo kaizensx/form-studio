@@ -1,13 +1,17 @@
 """Wave M's analysis maps against known answers: zebra stripes, curvature and draft, on solids whose answer is
 known by construction (a sphere, a cylinder, a filleted block, a drafted block). Real kernel, in this process."""
 import math
+import sys
 import unittest
+from pathlib import Path
 
-import numpy as np
-from build123d import Align, Axis, Box, Cylinder, Sphere, fillet
+import numpy as np  # noqa: E402
+from build123d import Align, Axis, Box, Cylinder, Sphere, fillet  # noqa: E402
 
-from form import analysis as an
-from test_analysis import arr, put
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from form import analysis as an  # noqa: E402
+from test_analysis import arr, put  # noqa: E402
 
 A = (Align.CENTER, Align.CENTER, Align.MIN)
 
