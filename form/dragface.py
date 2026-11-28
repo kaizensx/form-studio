@@ -181,6 +181,72 @@ def sensitivity(recipe, values: dict, at, normal, feature: str = "", budget_s: f
             "evidence": "computed (one rebuild per parameter: face travel along its normal, and volume change)"}
 
 
+def snap_levels(planes, at, n, reach: float, limit: int = 24) -> list:
+    """Where a dragged face can snap: the travel (mm along its normal n from `at`) that puts it level with another
+    flat face parallel to it. planes: [(point on the face, its unit normal, label)]. Returns
+    [{travel_mm, label, facing}] nearest first, one per level (within 0.01 mm), none closer than 0.05 mm (the face
+    itself) or further than reach."""
+    at, n = np.asarray(at, float), np.asarray(n, float)
+    out = []
+    for q, m, label in planes:
+        c = float(np.dot(np.asarray(m, float), n))
+        if abs(c) < 0.9999:
+            continue
+        t = float(np.dot(np.asarray(q, float) - at, n))
+        if abs(t) < 0.05 or abs(t) > reach:
+            continue
+        if any(abs(t - o["travel_mm"]) < 0.01 for o in out):
+            continue
+        out.append({"travel_mm": round(t, 4), "label": label, "facing": c < 0})
+    return sorted(out, key=lambda o: abs(o["travel_mm"]))[:limit]
+
+
+def _planes(model, labels) -> list:
+    out = []
+    for f in model["faces"]:
+        face = f.get("face")
+        try:
+            if face is None or face.geom_type.name != "PLANE":
+                continue
+            c = face.center()
+            nv = face.normal_at(c)
+            out.append(((c.X, c.Y, c.Z), (nv.X, nv.Y, nv.Z), labels.get(f["feature"], f["feature"])))
+        except Exception:
+            continue
+    return out
+
+
+def op_drag_handles(key, recipe_id, values, feature, tol=0.05):
+    """Worker: where to draw a drag handle on one feature: on its largest round face (a fillet's, a hole's wall, a
+    boss), else its largest face. [{at, normal, face}] in design millimetres, the normal pointing out of the part."""
+    from . import kernel
+    model = kernel._get_near(key, recipe_id, values, tol)
+    best = None
+    for f in model["faces"]:
+        face = f.get("face")
+        if f["feature"] != feature or face is None:
+            continue
+        kind = face.geom_type.name
+        rank = (kind in ("CYLINDER", "TORUS", "CONE", "SPHERE", "BSPLINE"), float(f["area"]))
+        if best is None or rank > best[0]:
+            best = (rank, face, kind)
+    if best is None:
+        return {"handles": []}
+    _r, face, kind = best
+    out = []
+    # a round face: eight points round it at mid-height (the window keeps the one you see best); else its middle
+    for u in ([i / 8 for i in range(8)] if kind != "PLANE" else [0.5]):
+        try:
+            pt = face.position_at(u, 0.5)
+            nv = face.normal_at(pt)
+        except Exception:
+            continue
+        p, n = np.array([pt.X, pt.Y, pt.Z]), np.array([nv.X, nv.Y, nv.Z])
+        n = _outward(model["shape"], p, n)
+        out.append({"at": [float(x) for x in p], "normal": [float(x) for x in n], "face": kind.lower()})
+    return {"handles": out}
+
+
 def op_drag_face(key, recipe_id, values, at, normal=None, tol=0.05):
     """Worker: the parameter that drives the face under `at` (design millimetres), and its rate."""
     from . import kernel
@@ -202,10 +268,12 @@ def op_drag_face(key, recipe_id, values, at, normal=None, tol=0.05):
     out.update({"feature": face["feature"], "at": [float(x) for x in on], "normal": [float(x) for x in nrm]})
     labels = {f.id: f.label for f in model["recipe"].features}
     out["feature_label"] = labels.get(face["feature"], face["feature"])
+    bb = np.asarray(model["bbox"], float)
+    out["snaps"] = snap_levels(_planes(model, labels), on, nrm, reach=float(np.linalg.norm(bb[1] - bb[0])) * 1.5 + 10)
     return out
 
 
-KERNEL_OPS = {"drag_face": op_drag_face}
+KERNEL_OPS = {"drag_face": op_drag_face, "drag_handles": op_drag_handles}
 
 
 # ── engine side ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -241,6 +309,20 @@ def find(st, p: dict, at, normal=None, rev: int | None = None, values: dict | No
                        f"{abs(b['rate']):.2f} mm of travel per {b['unit'] or 'unit'}.")
     else:
         out["text"] = "No parameter moves this face; it follows from the others."
+    return out
+
+
+def handles(st, p: dict, feature: str, values: dict | None = None) -> dict:
+    """Where the window draws a drag handle on a feature (head revision, or the open draft's values)."""
+    from .studio import H
+    r = st.rev(p)
+    vals, key = r["values"], st.keys(p, r["n"])["geometry"]
+    draft = {k: float(v) for k, v in (values or {}).items() if k in vals and isinstance(v, (int, float)) and abs(float(v) - float(vals[k])) > 1e-12}
+    if draft:
+        vals = {**vals, **draft}
+        key = "pv-" + H(st.rid(p, r["n"]), vals)
+    out = st._k("drag_handles", timeout=120, key=key, recipe_id=st.rid(p, r["n"]), values=vals, feature=str(feature or ""), p=p)
+    out.update({"rev": r["n"], "feature": feature})
     return out
 
 

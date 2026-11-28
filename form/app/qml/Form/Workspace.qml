@@ -403,6 +403,7 @@ Item {
             fill: 0.86; lift: Math.round(0.03 * (lay.bottom - lay.top))
             scaleLeft: status.x; scaleFoot: status.y - 12
             floorGrid: Store.floorGrid
+            shading: Store.shadingShown          // the ball under the view cube; X held is X-ray
             results: true                // results of the later engines are drawn on the part here (Results.qml)
             anchors.fill: parent
             visible: !Store.layers
@@ -433,7 +434,7 @@ Item {
             onPicked: function (f) { Store.pick(f) }
             onHoveredFeature: function (f, x, y) { chip.feat = Store.featureById(f); chip.x = Math.min(x + 14, centre.width - chip.width - 8); chip.y = y + 14 }
             // analysis maps and measuring (maps describe the committed revision, so a draft hides them)
-            analysis: Store.hasDraft || Store.compare ? null : Store.analysis
+            analysis: Store.hasDraft || Store.compare ? null : Store.analysisShown
             measuring: Store.measuring; measures: Store.measures; measureFrom: Store.measureFrom
             onProbed: function (hit, reach) { Store.measureClick(hit, reach) }
             massTotal: Store.massOn && Store.massShown ? Store.mass.total || null : null          // MassLayer: centre of mass, principal axes
@@ -565,15 +566,16 @@ Item {
         }
 
         // what is under the pointer: appears at once, no delay
-        Rectangle { id: chip; property var feat: null; visible: !!feat && !Store.layers; z: 5
+        Rectangle { id: chip; property var feat: null; visible: !!feat && !Store.layers && !vp.dragging; z: 5
             width: ct.implicitWidth + 20; height: 26; radius: 13; color: Theme.glassSolid; border.color: Theme.rule2
             Row { id: ct; anchors.centerIn: parent; spacing: 6
                 Txt { text: chip.feat ? chip.feat.label : ""; font.pixelSize: 12; font.weight: 550 }
                 Txt { text: chip.feat ? chip.feat.role : ""; kind: "fine" } } }
         // the map's value under the pointer
         Rectangle { id: vchip; property bool on: false; property real v: 0; z: 5
-            readonly property var lg: Store.analysis ? Store.analysis.legend : null
-            readonly property string say: !lg ? "" : isNaN(v) ? (lg.none || "") : String(lg.hover || "{v}").replace("{v}", F.fmt(v, Store.analysisMap === "thickness" || Store.analysisMap === "features" ? 2 : 0))
+            readonly property var lg: Store.analysisShown ? Store.analysisShown.legend : null
+            readonly property string say: !lg ? "" : isNaN(v) ? (lg.none || "") : String(lg.hover || "{v}").replace("{v}", Store.analysisMap === "curvature" ? (Math.abs(v) < 5e-7 ? "0" : Number(v).toPrecision(3).replace("-", "−"))
+                : F.fmt(v, Store.analysisMap === "thickness" || Store.analysisMap === "features" ? 2 : Store.analysisMap === "draft" ? 1 : 0))
             visible: on && !Store.layers && say !== "" && !!vp.analysis
             width: vt.implicitWidth + 20; height: 26; radius: 13; color: Theme.glassSolid; border.color: Theme.rule2
             Txt { id: vt; anchors.centerIn: parent; mono: true; font.pixelSize: 12; text: vchip.say; wrapMode: Text.NoWrap } }
@@ -776,9 +778,23 @@ Item {
                 Btn { small: true; height: 28; text: "Remove cut"; visible: !!sectionBar.now; onClicked: Store.setSection("", 0.5) }
             }
             HudBar { id: analyzeBar; objectName: "analyzeBar"; shown: ws.tool === "analyze"; maxWidth: opts.room; cut: true
-                Seg { height: 28; visible: !ws.compact; model: Store.analysisMaps.slice(1); value: Store.analysisMap
+                // every map in one row while they fit (a design for printing has seven: a menu then)
+                readonly property bool mapsInRow: !ws.compact && Store.analysisMaps.length <= 5
+                Seg { objectName: "mapSeg"; height: 28; visible: analyzeBar.mapsInRow; model: Store.analysisMaps.slice(1); value: Store.analysisMap
                     onPicked: function (v) { Store.setAnalysis(v === Store.analysisMap ? "" : v) } }
-                Pick { visible: ws.compact; width: 150; height: 28; model: Store.analysisMaps; value: Store.analysisMap; onPicked: function (v) { Store.setAnalysis(v) } }
+                Pick { objectName: "mapPick"; visible: !analyzeBar.mapsInRow; width: 150; height: 28; model: Store.analysisMaps; value: Store.analysisMap; onPicked: function (v) { Store.setAnalysis(v) } }
+                // the curvature drawn (all three are computed at once, so a switch is instant)
+                Seg { objectName: "curvSeg"; height: 28; visible: Store.analysisMap === "curvature"
+                    model: [{ value: "mean", text: "Mean" }, { value: "gaussian", text: "Gaussian" }, { value: "max", text: "Largest" }]
+                    value: Store.curvKind; onPicked: function (v) { Store.curvKind = v } }
+                // the draft's pull direction and its pass/fail threshold
+                Pick { objectName: "draftPull"; visible: Store.analysisMap === "draft"; width: 96; height: 28; value: Store.draftPull
+                    model: [{ value: "+z", text: "Pull +Z" }, { value: "-z", text: "Pull −Z" }, { value: "+x", text: "Pull +X" }, { value: "-x", text: "Pull −X" },
+                            { value: "+y", text: "Pull +Y" }, { value: "-y", text: "Pull −Y" }]
+                    onPicked: function (v) { Store.setDraft(v, 0) } }
+                Pick { objectName: "draftMin"; visible: Store.analysisMap === "draft"; width: 84; height: 28; value: String(Store.draftMin)
+                    model: [{ value: "0.5", text: "0.5° min" }, { value: "1", text: "1° min" }, { value: "2", text: "2° min" }, { value: "3", text: "3° min" }, { value: "5", text: "5° min" }]
+                    onPicked: function (v) { Store.setDraft("", Number(v)) } }
                 Btn { small: true; height: 28; text: "Clear map"; visible: !!Store.analysisMap && !ws.compact; onClicked: Store.setAnalysis("") }
                 Btn { objectName: "massToggle"; small: true; height: 28; icon: "weight"; text: ws.compact ? "" : "Centre of mass"; active: Store.massOn
                     tip: (Store.massOn ? "Hide" : "Show") + " the centre of mass and the principal axes, with the mass and inertia (computed on the B-rep)"
@@ -821,7 +837,7 @@ Item {
         // ── under the part: the legend of the result shown on it ──
         ResultStrip { id: strip; source: studio; z: 5
             on: !!Store.analysisMap && !ws.mapBlocked && !ws.sim && !!Store.view
-            map: Store.analysis; busy: Store.analysisBusy; pending: Store.analysisLabel(Store.analysisMap); check: Store.analysis ? Store.analysisCheck() : null
+            map: Store.analysisShown; busy: Store.analysisBusy; pending: Store.analysisLabel(Store.analysisMap); check: Store.analysis ? Store.analysisCheck() : null
             // clear of the scale cue at the stage's foot (it stands at the size line's left, at most 140 px long)
             readonly property real room0: Math.max(lay.freeL, status.x + 152)
             width: Math.round(Math.max(300, Math.min(616, lay.freeR - room0 - 4)))

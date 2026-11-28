@@ -215,8 +215,33 @@ def _reduced_motion() -> bool:
         return False
 
 
+class _Held(QObject):
+    """Keys held down for a moment on the stage (X for X-ray, Space for the committed state): a press and a release
+    each, auto-repeat left out, with no modifier. Qt Quick's Shortcut only sees presses. Nothing is consumed: the
+    interface decides whether the stage has the keyboard (a text box or a sheet keeps its keys)."""
+    KEYS = {0x58: "x", 0x20: "space"}           # Qt.Key_X, Qt.Key_Space
+
+    def __init__(self, bridge):
+        super().__init__(bridge)
+        self.bridge = bridge
+
+    def eventFilter(self, obj, ev):             # noqa: N802 - Qt's name
+        from PySide6.QtCore import QEvent
+        from PySide6.QtGui import QWindow
+        t = ev.type()
+        if (t == QEvent.Type.KeyPress or t == QEvent.Type.KeyRelease) and isinstance(obj, QWindow):
+            name = self.KEYS.get(ev.key())
+            from PySide6.QtCore import Qt
+            M = Qt.KeyboardModifier
+            held = ev.modifiers() & (M.ShiftModifier | M.ControlModifier | M.AltModifier | M.MetaModifier)
+            if name and not ev.isAutoRepeat() and held == M.NoModifier:
+                self.bridge.keyHeld.emit(name, t == QEvent.Type.KeyPress)
+        return False
+
+
 class Bridge(QObject):
     reply = Signal(int, bool, "QVariant")
+    keyHeld = Signal(str, bool)                # (key, down): X and Space on the stage (_Held)
 
     def __init__(self, host: str, port: int, data_dir: str, version: str, parent=None):
         super().__init__(parent)
@@ -229,6 +254,8 @@ class Bridge(QObject):
         app = QGuiApplication.instance()
         if app is not None:                            # quitting stops the Blender bakes this app started
             app.aboutToQuit.connect(self.stopChildren)
+            self._held = _Held(self)
+            app.installEventFilter(self._held)
 
     @Slot(result=int)
     def stopChildren(self) -> int:

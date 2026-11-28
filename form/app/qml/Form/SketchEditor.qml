@@ -236,9 +236,22 @@ Item {
                 visible: !!e
                 readonly property point m: !e ? Qt.point(0, 0) : e.k === "circle" ? se.px([se.sk.points[e.p[0]][0] + e.r * 0.7, se.sk.points[e.p[0]][1] + e.r * 0.7])
                                                  : se.px([(se.sk.points[e.p[0]][0] + se.sk.points[e.p[1]][0]) / 2, (se.sk.points[e.p[0]][1] + se.sk.points[e.p[1]][1]) / 2])
-                x: m.x - width / 2; y: m.y - height - 4; width: dt.implicitWidth + 10; height: 18; radius: Theme.rXs; color: Theme.plate; border.color: Theme.alpha(Theme.datum, 0.5)
+                x: m.x - width / 2; y: m.y - height - 4; width: dt.implicitWidth + 10; height: 18; radius: Theme.rXs; z: 2
+                color: dm.pressed ? Theme.alpha(Theme.datum, 0.18) : Theme.plate; border.color: Theme.alpha(Theme.datum, dm.containsMouse || dm.pressed ? 0.9 : 0.5)
+                objectName: "sketchDim_" + index
                 Txt { id: dt; anchors.centerIn: parent; mono: true; font.pixelSize: 11; color: Theme.datum
-                    text: (parent.modelData.k === "diameter" ? "Ø" : "") + F.fmt(parent.modelData.value, 1) } } }
+                    text: (parent.modelData.k === "diameter" ? "Ø" : "") + F.fmt(parent.modelData.value, 1) }
+                // wave N: drag a dimension sideways to change it (a millimetre of sketch for a pixel of travel at this
+                // zoom, on 0.1 mm); Shift snaps to whole millimetres. The sketch re-solves as it moves.
+                MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.SizeHorCursor; preventStealing: true
+                    property real x0: 0; property real v0: 0
+                    onPressed: function (ev) { x0 = mapToItem(null, ev.x, 0).x; v0 = parent.modelData.value }
+                    onPositionChanged: function (ev) {
+                        if (!pressed) return
+                        var dx = mapToItem(null, ev.x, 0).x - x0, v = v0 + dx / Math.max(1e-6, se.k)
+                        v = (ev.modifiers & Qt.ShiftModifier) ? Math.round(v) : Math.round(v * 10) / 10
+                        if (v > 0 && Math.abs(v - parent.modelData.value) > 1e-9) se.dimension(parent.modelData.e[0], v) } }
+                Tip { show: dm.containsMouse && !dm.pressed; text: "Drag sideways to change it; Shift for whole millimetres" } } }
         MouseArea {
             id: area; anchors.fill: parent; hoverEnabled: true; focus: true; acceptedButtons: Qt.LeftButton
             onPressed: function (m) {
