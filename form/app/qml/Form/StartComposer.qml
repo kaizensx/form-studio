@@ -15,6 +15,9 @@ Item {
     property bool dragging: false              // a file is being dragged over Home
     property bool linking: false               // the link field is open
     property var latest: null                  // the design changed last, offered as "Continue …" (null: none yet)
+    // the numbered starts under the well. Home draws them as its one quiet line under the pane instead (showStarts:
+    // false); 1, 2 and 3 still pick them while the composer is empty, wherever they are drawn.
+    property bool showStarts: true
     readonly property alias area: ta
     readonly property bool hasAny: ta.text.trim() !== "" || Store.chatAttach.length > 0 || Store.chatLinks.length > 0
     readonly property bool can: hasAny && Store.chatReady && !Store.chatBusy
@@ -251,7 +254,7 @@ Item {
         }
 
         // ════ other ways in, numbered: an empty studio, a replacement for a broken part, the design you were on ════
-        Item { id: starts; objectName: "startAlternatives"; width: parent.width; height: 42
+        Item { id: starts; objectName: "startAlternatives"; visible: sc.showStarts; width: parent.width; height: visible ? 42 : 0
             Chip { id: c1; objectName: "startBlank"; x: 4; y: 6; k: "1"; text: "Start blank"
                 tip: "An empty studio and the workspace. Describe, sketch or import what goes in it."
                 onClicked: sc.start(1) }

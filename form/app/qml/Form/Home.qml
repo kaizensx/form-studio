@@ -61,6 +61,9 @@ Item {
     readonly property real cw: Math.min(width - (width < 1000 ? 48 : 96), 1200)          // content width
     readonly property real heroH: hero.height
     property bool showAll: false              // the shelf shows every row (off: the first row, and "All N designs")
+    // "More ways to start" under the composer is open (the purpose, the agent and model, the makers' generators).
+    // Closed when Home opens; a model pick asked for from elsewhere opens it.
+    property bool moreStarts: false
     // a conversation is open in the column on the left: that is where you type, so the middle does not offer a second box
     readonly property bool chatting: Store.talkOpen && (Store.chatItems.length > 0 || Store.chatBusy)
     // the composer always sits in the middle; the bench behind it stays empty (the part you made last is in the list below)
@@ -81,7 +84,7 @@ Item {
     Timer { interval: 40 + 9 * Theme.stagger + Theme.slow; running: true; onTriggered: home.entered = true }
     Connections { target: Store; function onStudioChanged() { home.loadPhotos() }
         function onSheetChanged() { if (!Store.sheet) Store.loadStart() }                 // a printer chosen in its sheet shows here
-        function onModelPickWanted() { if (Store.screen === "home" && !Store.talkOpen) Qt.callLater(function () { startModel.pick() }) } }
+        function onModelPickWanted() { if (Store.screen === "home" && !Store.talkOpen) { home.moreStarts = true; Qt.callLater(function () { startModel.pick() }) } } }
     function recipeTitle(id) {
         if (!Store.studio) return ""
         if (String(id).indexOf("src:") === 0 || String(id).indexOf("scad:") === 0) return "Designed as code"
@@ -183,6 +186,37 @@ Item {
         }
     }
 
+    // one quiet text button of the line under the composer: a numeral (its key on an empty composer) or a chevron,
+    // and its words; a wash under the pointer, no frame at rest
+    component QuietChip: Item {
+        id: qc
+        property string k: ""
+        property string text: ""
+        property string tip: ""
+        property bool chevron: false
+        property bool lit: false
+        property real maxW: 10000
+        signal clicked()
+        readonly property real full: 10 + (k ? 16 : 0) + Math.ceil(qm.advanceWidth(text)) + (chevron ? 18 : 0) + 10
+        width: Math.max(0, Math.min(full, maxW)); height: 30; y: 2
+        activeFocusOnTab: true
+        Keys.onPressed: function (e) { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { e.accepted = true; qc.clicked() } }
+        FontMetrics { id: qm; font.family: Theme.sans; font.pixelSize: 13; font.letterSpacing: -0.1 }
+        Rectangle { anchors.fill: parent; radius: Theme.rMd
+            color: qma.pressed ? Theme.washPress : qma.containsMouse || qc.lit ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
+        Text { visible: qc.k !== ""; x: 10; anchors.verticalCenter: parent.verticalCenter; text: qc.k; renderType: Theme.textRender
+            font.family: Theme.mono; font.pixelSize: 11; font.weight: Theme.wMedium; color: Theme.ink4 }
+        Text { x: qc.k ? 26 : 10; width: Math.max(0, qc.width - x - (qc.chevron ? 28 : 10)); height: parent.height; verticalAlignment: Text.AlignVCenter
+            text: qc.text; elide: Text.ElideRight; renderType: Theme.textRender
+            font.family: Theme.sans; font.pixelSize: 13; font.letterSpacing: -0.1
+            color: qma.containsMouse || qc.lit ? Theme.ink : Theme.ink2; Behavior on color { Tint {} } }
+        Icon { visible: qc.chevron; x: qc.width - 10 - 12; name: "chevron_down"; size: 12; color: Theme.ink3; anchors.verticalCenter: parent.verticalCenter
+            rotation: qc.lit ? 180 : 0; Behavior on rotation { NumberAnimation { duration: Theme.base } } }
+        FocusRing { on: qc.activeFocus; radius: Theme.rMd + 2 }
+        MouseArea { id: qma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: qc.clicked() }
+        Tip { show: qma.containsMouse && qc.tip !== "" && !qma.pressed; text: qc.tip }
+    }
+
     // one block of Home arriving: a fade and a short rise, `beat` steps after the screen. Reduce Motion: the fade.
     component Arrive: SequentialAnimation {
         id: arr
@@ -206,7 +240,7 @@ Item {
             // ════ the question and the bar ════
             Item {
                 id: hero; width: parent.width
-                height: home.fresh ? home.height : heroCol.y + heroCol.height + Math.round(Math.max(40, Math.min(64, home.height * 0.07)))      // the shelf follows the options closely (frame-fit: 95 px was an empty band)
+                height: home.fresh ? home.height : heroCol.y + heroCol.height + Math.round(Math.max(28, Math.min(44, home.height * 0.05)))      // the shelf follows the quiet line closely (owner-fix-1; frame-fit: 95 px was an empty band)
                 readonly property real colW: home.split ? Math.min(Math.round(parent.width * 0.6), 720) : Math.min(parent.width, 760)
                 readonly property bool big: home.width >= 900
                 Column {
@@ -217,17 +251,15 @@ Item {
                     Column { id: ask; width: parent.width; spacing: 0
                         opacity: 0; transform: Translate { id: askLift }
                         Arrive { item: ask; lift: askLift; beat: 0 }
-                        Txt { mono: true; color: Theme.datum; x: home.split ? 2 : Math.round((parent.width - width) / 2); wrapMode: Text.NoWrap
-                            font.pixelSize: 11; font.weight: Theme.wMedium; font.letterSpacing: 2.2; font.capitalization: Font.AllUppercase; lineHeight: 1.0
-                            text: home.fresh ? "Form Studio" : home.greeting() }
-                        Item { width: 1; height: hero.big ? 8 : 12 }
-                        // one line when the window allows it (it may run wider than the bar under it), else it wraps
+                        // owner-fix-1: one focal point, the composer. The question is a quiet heading over it (no
+                        // greeting, no display size); the first day it is a little larger, beside the turning build.
                         Item { width: parent.width; height: title.height
                             Txt { id: title; objectName: "homeTitle"
                                 readonly property bool oneLine: hero.big && !home.split
                                 width: oneLine ? implicitWidth : parent.width; x: oneLine ? Math.round((parent.width - width) / 2) : 0
                                 wrapMode: oneLine ? Text.NoWrap : Text.WordWrap; horizontalAlignment: home.split ? Text.AlignLeft : Text.AlignHCenter
-                                font.pixelSize: hero.big ? Theme.tDisplay : 42; font.weight: Theme.wSemi; font.letterSpacing: hero.big ? -3 : -1.6; lineHeight: 1.0
+                                font.pixelSize: home.fresh ? (hero.big ? 40 : 32) : (hero.big ? Theme.tH1 : 26); font.weight: Theme.wSemi
+                                font.letterSpacing: home.fresh ? -1.2 : -0.6; lineHeight: 1.0
                                 text: "What do you want to make?" } }
                         // the sentence under the question is for a first visit, or says where the conversation went; once there
                         // are designs the composer's own words are enough
@@ -239,47 +271,76 @@ Item {
                                 : Store.newPurpose === "game" ? "Describe it. Form Studio models it as real CAD, then makes it a game asset: levels of detail, UVs, baked textures and collision for your engine."
                                 : Store.printOn && Store.newPurposeEffective === "print" ? "Describe it. Form Studio engineers it: real, editable CAD, checked and sliced for your printer. Drop a photo, a part or a sketch too."
                                                              : "Describe it. Form Studio engineers it: real, editable CAD you can check, render and export. Drop a photo, a part or a sketch too." }
-                        Item { width: 1; height: hero.big ? 24 : 26 }
+                        Item { width: 1; height: home.fresh ? 24 : 20 }
                     }
                     Row { objectName: "homeChatting"; visible: home.chatting; spacing: 8; anchors.horizontalCenter: parent.horizontalCenter
                         Btn { objectName: "homeNewDesign"; kind: "primary"; icon: "plus"; text: "New design"; keys: "Ctrl+N"; onClicked: Store.startNew() }
                         Btn { kind: "quiet"; icon: "panel_left_close"; text: "Hide the conversation"; onClicked: Store.talkOpen = false } }
-                    StartComposer { id: composer; visible: !home.chatting
+                    StartComposer { id: composer; visible: !home.chatting; showStarts: false
                         Component.onDestruction: if (Store.screen === "designing") {
                             var p = composer.mapToItem(null, 0, 0); Store.morphFrom(Qt.rect(p.x, p.y, composer.width, composer.height)) }
                         width: parent.width; dragging: home.dropping; onSketchWanted: Store.openSheet("sketch")
                         latest: home.fresh ? null : home.latest          // the design you were on, one key away
                         opacity: 0; transform: Translate { id: barLift }
                         Arrive { item: composer; lift: barLift; beat: 1 } }
-                    Item { visible: !home.chatting; width: 1; height: Theme.s4 }
-                    // ── under the bar: what it is for and which printer at the bar's left edge, the agent and model that
-                    // design it at its right edge (StartModel.qml). Every item is one height on one centre line.
-                    Item { id: opts; objectName: "startOptions"; visible: !home.chatting; width: parent.width
-                        readonly property int h: 34
-                        readonly property int inset: 20         // the composer's inner edge: its numbered starts begin here too
-                        height: h
-                        opacity: 0; transform: Translate { id: optsLift }
-                        Arrive { item: opts; lift: optsLift; beat: 2 }
-                        Row { id: forRow; x: opts.inset; height: opts.h; spacing: Theme.s3
-                            // what the next design is made for. Anything is the default; saying "for my A1 mini" in the
-                            // request does the same as picking My printer.
-                            Txt { id: forLbl; tone: 2; text: "Make it for"; height: opts.h; lineHeight: 1.0; verticalAlignment: Text.AlignVCenter; wrapMode: Text.NoWrap }
-                            Seg { id: purposeSeg; objectName: "startPurpose"; anchors.verticalCenter: parent.verticalCenter; implicitHeight: opts.h
-                                value: Store.newPurpose === "print" || Store.newPurpose === "game" ? Store.newPurpose : "any"; onPicked: function (v) { Store.setNewPurpose(v) }
-                                model: [{ value: "any", text: "Anything", tip: "A 3D model: STEP, STL, 3MF and more, for any way of making it." + (Store.printOn ? " Say “for my printer” in the request, or pick My printer, to check and slice it." : "") }]
-                                       .concat(Store.printOn ? [{ value: "print", text: "My printer", tip: Store.printerName ? "Checked and sliced for " + Store.printerName : "Checked for printing; slicing starts once a printer is set up" }] : [])
-                                       .concat([{ value: "game", text: "Game asset", badge: "Beta", tip: "For a game engine: LODs at triangle budgets, UVs, baked textures and collision, for Godot, Unity or Unreal. In Beta: visual quality is still improving." }]) }
-                            Btn { id: printerChip; anchors.verticalCenter: parent.verticalCenter; objectName: "startPrinter"; small: true; height: Theme.hMd; kind: "quiet"; icon: "printer"
-                                visible: Store.printOn && Store.newPurposeEffective === "print"
-                                text: Store.printerName ? Store.printerName : "Choose a printer"
-                                tip: "The printer the next design is checked and sliced for. Click to change it."
-                                onClicked: Store.openSheet("printer") } }
-                        StartModel { id: startModel; x: opts.width - width - 4; room: opts.width - 4 - opts.inset - forRow.width - 14 } }
-                    Item { visible: makers.visible && makers.height > 0; width: 1; height: 6 }
-                    // the makers' generators: a name tag, a lithophane, a jar ... made in one click, still editable
-                    MakersRow { id: makers; visible: !home.chatting; x: opts.inset; width: parent.width - opts.inset - 4
-                        opacity: 0; transform: Translate { id: makersLift }
-                        Arrive { item: makers; lift: makersLift; beat: 2 } }
+                    Item { visible: !home.chatting; width: 1; height: 6 }
+                    // ── the one quiet line under the composer: the numbered starts (1, 2, 3 pick them while the composer
+                    // is empty), and at its right end "More ways to start", which opens what it is made for, the agent
+                    // and model, and the makers' generators. Text only, no frames: the composer stays the one focus.
+                    Item { id: quiet; objectName: "startQuietRow"; visible: !home.chatting; width: parent.width; height: 34
+                        readonly property int inset: 20                 // the composer's inner edge
+                        opacity: 0; transform: Translate { id: quietLift }
+                        Arrive { item: quiet; lift: quietLift; beat: 2 }
+                        Row { id: startsRow; objectName: "startAlternatives"; x: quiet.inset - 10; height: parent.height; spacing: 2
+                            QuietChip { objectName: "startBlank"; k: "1"; text: "Start blank"
+                                tip: "An empty studio and the workspace. Describe, sketch or import what goes in it."
+                                onClicked: composer.start(1) }
+                            QuietChip { objectName: "startReplace"; k: "2"; text: "Replace a broken part"
+                                tip: "From a photo: the agent estimates sizes, asks you for the ones that matter, then designs the new part."
+                                onClicked: composer.start(2) }
+                            QuietChip { id: contChip; objectName: "homeContinue"; k: "3"
+                                readonly property real room: moreChip.x - 12 - startsRow.x - x
+                                visible: !!composer.latest && room > 120
+                                maxW: room
+                                text: composer.latest ? "Continue “" + composer.latest.name + "”" : ""
+                                tip: composer.latest ? "Open the design you changed last: " + F.pad(composer.latest.head) + ", " + F.ago(composer.latest.updated) : ""
+                                onClicked: composer.start(3) } }
+                        QuietChip { id: moreChip; objectName: "homeMoreStarts"; x: quiet.width - width - quiet.inset + 10
+                            // a choice away from the default stays said on the line, so a hidden setting never surprises
+                            text: "More ways to start" + (Store.newPurpose === "game" ? " · Game asset" : Store.printOn && Store.newPurposeEffective === "print" ? " · My printer" : !Store.chatReady && Store.studio ? " · No agent" : "")
+                            chevron: true; lit: home.moreStarts
+                            tip: "What it is made for, the agent and model that design it, and one-click makers: a name tag, a lithophane, a Gridfinity bin and more"
+                            onClicked: home.moreStarts = !home.moreStarts } }
+                    // ── More ways to start, opened: the options that were always on screen before ──
+                    Item { id: moreBox; objectName: "startMore"; visible: !home.chatting && height > 0.5; width: parent.width; clip: true
+                        height: home.moreStarts ? moreCol.implicitHeight + 6 : 0
+                        opacity: home.moreStarts ? 1 : 0
+                        Behavior on height { enabled: home.entered; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        Behavior on opacity { enabled: home.entered; NumberAnimation { duration: Theme.base } }
+                        Column { id: moreCol; y: 6; width: parent.width; spacing: 6
+                            // what it is for and which printer at the left, the agent and model that design it at the right
+                            // (StartModel.qml). Every item is one height on one centre line.
+                            Item { id: opts; objectName: "startOptions"; width: parent.width
+                                readonly property int h: 34
+                                readonly property int inset: 20         // the composer's inner edge
+                                height: h
+                                Row { id: forRow; x: opts.inset; height: opts.h; spacing: Theme.s3
+                                    // what the next design is made for. Anything is the default; saying "for my A1 mini" in the
+                                    // request does the same as picking My printer.
+                                    Txt { id: forLbl; tone: 2; text: "Make it for"; height: opts.h; lineHeight: 1.0; verticalAlignment: Text.AlignVCenter; wrapMode: Text.NoWrap }
+                                    Seg { id: purposeSeg; objectName: "startPurpose"; anchors.verticalCenter: parent.verticalCenter; implicitHeight: opts.h
+                                        value: Store.newPurpose === "print" || Store.newPurpose === "game" ? Store.newPurpose : "any"; onPicked: function (v) { Store.setNewPurpose(v) }
+                                        model: [{ value: "any", text: "Anything", tip: "A 3D model: STEP, STL, 3MF and more, for any way of making it." + (Store.printOn ? " Say “for my printer” in the request, or pick My printer, to check and slice it." : "") }]
+                                               .concat(Store.printOn ? [{ value: "print", text: "My printer", tip: Store.printerName ? "Checked and sliced for " + Store.printerName : "Checked for printing; slicing starts once a printer is set up" }] : [])
+                                               .concat([{ value: "game", text: "Game asset", badge: "Beta", tip: "For a game engine: LODs at triangle budgets, UVs, baked textures and collision, for Godot, Unity or Unreal. In Beta: visual quality is still improving." }]) }
+                                    Btn { id: printerChip; anchors.verticalCenter: parent.verticalCenter; objectName: "startPrinter"; small: true; height: Theme.hMd; kind: "quiet"; icon: "printer"
+                                        visible: Store.printOn && Store.newPurposeEffective === "print"
+                                        text: Store.printerName ? Store.printerName : "Choose a printer"
+                                        tip: "The printer the next design is checked and sliced for. Click to change it."
+                                        onClicked: Store.openSheet("printer") } }
+                                StartModel { id: startModel; x: opts.width - width - 4; room: opts.width - 4 - opts.inset - forRow.width - 14 } }
+                            // the makers' generators: a name tag, a lithophane, a jar ... made in one click, still editable
+                            MakersRow { id: makers; x: opts.inset; width: parent.width - opts.inset - 4 } } }
                     Note { visible: !!Store.fatal; width: parent.width; kind: "red"; title: Store.fatal ? Store.fatal.message : ""; text: Store.fatal ? (Store.fatal.hint || "") : "" }
                 }
                 // first day: what is turning on the bench, said honestly (kernel geometry, an example, not one of yours)
