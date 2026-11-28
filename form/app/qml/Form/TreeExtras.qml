@@ -83,14 +83,14 @@ Column {
         onClicked: Ws.setOpen("tree.pmi", !tx.pmiOpen) }
     Repeater {
         model: tx.part !== "pmi" || !tx.pmi || !tx.pmiOpen ? [] : [].concat(
-            tx.pmi.datums.map(function (d) { return { k: "datum", icon: "flag", n: "Datum " + (d.letter || "?"), v: d.by === "you" ? "by you" : "by the design" } }),
+            tx.pmi.datums.map(function (d) { return { k: "datum", icon: "map_pin", n: "Datum " + (d.letter || "?"), v: d.by === "you" ? "by you" : "by the design" } }),
             tx.pmi.fits.map(function (f) { var sp = Store.recipe ? Store.recipe.params.filter(function (p) { return p.key === f.param })[0] : null
                 return { k: "fit", icon: "diameter", n: (sp ? sp.label : (f.param || "a size")) + " " + (f["class"] || ""),
                          v: f.limits ? F.trim(f.limits.min, 3) + " – " + F.trim(f.limits.max, 3) + " mm" : "limits when drawn" } }),
             tx.pmi.gdt.map(function (g) { return { k: "gdt", icon: "target", n: String(g.type || "tolerance").replace(/_/g, " "), v: g.tol !== undefined ? F.trim(g.tol, 3) + " mm" + (g.datums && g.datums.length ? " | " + g.datums.join(" | ") : "") : "" } }),
             tx.pmi.surface.map(function (s) { return { k: "surface", icon: "scan_line", n: "Surface", v: s.ra !== undefined ? "Ra " + F.trim(s.ra, 2) : (s.text || "") } }),
             tx.pmi.notes.map(function (n) { return { k: "note", icon: "message_square_text", n: n.text || "", v: n.by === "you" ? "by you" : "note" } }))
-        Row_ { required property var modelData; required property int index; objectName: "treePmi-" + modelData.k + "-" + index; indent: 14; icon: modelData.icon === "flag" ? "map_pin" : modelData.icon
+        Row_ { required property var modelData; required property int index; objectName: "treePmi-" + modelData.k + "-" + index; indent: 14; icon: modelData.icon
             name: modelData.n; value: modelData.v; tip: "Opens the drawing in Document"
             onClicked: Store.setStage("document") } }
 }

@@ -128,6 +128,7 @@ class JourneyHooks(unittest.TestCase):
             src = f.read_text(encoding="utf-8")
             used |= set(re.findall(r'(?:ui\.(?:item|click|hover|fill|drag|wheel|right_click|scroll_to)\(|name=|no_overlaps\(ui, )"([A-Za-z]+)"', src))
             used |= {m + "-" for m in re.findall(r'"((?:stage|feature|param)-)" \+', src)}
+            declared |= set(re.findall(r'objectName: "([A-Za-z-]+)"', src))   # a fixture the journey builds itself
         used -= {"left", "right", "middle"}
         self.assertGreater(len(used), 40)
         self.assertEqual(sorted(used - declared), [])
@@ -192,7 +193,7 @@ class DrawingSheetLook(unittest.TestCase):
             self.assertRegex(theme, r"readonly property color " + t + r": dark \? ")
 
     def test_captions_and_tags_are_lettered_in_mono(self):
-        self.assertIn('mono || kind === "cap" ? Theme.mono', (QML / "Txt.qml").read_text(encoding="utf-8"))
+        self.assertIn('(mono || kind === "cap") && !count ? Theme.mono', (QML / "Txt.qml").read_text(encoding="utf-8"))
         self.assertIn("font.family: Theme.mono", (QML / "Tag.qml").read_text(encoding="utf-8"))
 
     def test_the_unseen_window_is_for_development_runs_only(self):
