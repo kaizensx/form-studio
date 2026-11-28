@@ -22,7 +22,7 @@ import math
 from pathlib import Path
 
 KINDS = {"strength": "field", "cam": "cam", "dfm": "dfm", "sheet": "flat", "drawing": "drawing", "motion": "motion",
-         "stack": "stack", "topology": "topology", "inverse": "front", "printOrient": "front", "lattice": "lattice"}
+         "stack": "stack", "topology": "topology", "inverse": "front", "printOrient": "front", "lattice": "lattice", "scan": "scan"}
 # Hooks of engines that are not on this branch yet: their Bench entries will name these apps. Until then `describe`
 # answers {"kind": "none", "state": "unavailable"} for them and the window draws nothing.
 LATER: dict = {}
@@ -87,7 +87,7 @@ def describe(st, p: dict, sid: str, opts: dict | None = None) -> dict:
         out = (_inverse if app == "inverse" else _orient)(st, p, e, opts)
     else:
         out = {"field": _strength, "dfm": _dfm, "cam": _cam, "flat": _flat, "drawing": _drawing, "motion": _motion,
-               "stack": _stack, "topology": _topology, "lattice": _lattice}[kind](st, p, e, opts)
+               "stack": _stack, "topology": _topology, "lattice": _lattice, "scan": _scan}[kind](st, p, e, opts)
     out.setdefault("kind", kind)
     out.setdefault("id", sid)
     out.setdefault("head", p.get("head"))
@@ -604,6 +604,34 @@ def _lattice(st, p: dict, e: dict, opts: dict) -> dict:
             "representation": built.get("representation") or "", "output": built.get("output") or "",
             "headline": r.get("headline") or "", "evidence": e.get("evidence") or "computed; measured on the built solid",
             "not": "Not told here: how the lattice fails, fatigue, and powder or resin left inside."}
+
+
+# ---- scan check: the scan on the part, coloured by its signed deviation (form/scan) -------------------------------
+
+def _scan(st, p: dict, e: dict, opts: dict) -> dict:
+    """The attached scan, aligned onto the design, with its signed deviation per vertex (the check's view file)."""
+    from . import scan as S
+    if e.get("state") != "current":
+        return {**_none(e, "scan", e.get("why") or ""), "state": e.get("state") or "never"}
+    r = S.last(st, p)
+    if not r:
+        return _none(e, "scan", "Not run yet.")
+    f = S._dir(st, p) / r["view"]
+    if not f.is_file():
+        return {**_none(e, "scan", "The check's view is missing: run it again."), "state": "stale"}
+    dv, un = r["deviation"], r["uncertainty"]
+    acc = un.get("scan_accuracy") or {}
+    return {"kind": "scan", "state": "current", "rev": r.get("rev"), "file": str(f), "range": r["range"],
+            "tolerance": r["tolerance_mm"], "stats": dv, "regions": r.get("regions") or [],
+            "thickness": r.get("thickness"), "alignment": {k: r["alignment"].get(k) for k in ("how", "rms_mm", "used_share",
+                                                                                         "ambiguous")},
+            "uncertainty": {k: un.get(k) for k in ("u_max_mm", "u_median_mm", "scan_mm", "pose_max_mm", "cad_chord_mm")},
+            "accuracy_given": bool(acc.get("given")), "scan": r.get("scan"), "headline": r.get("headline") or "",
+            "evidence": r.get("evidence") or e.get("evidence") or "",
+            "known": ("Measured from the scan against the design; ±%.3f mm (k = 1) from the scan's accuracy (%s), the "
+                      "alignment and the design's tessellation" % (un.get("u_max_mm") or 0, "given" if acc.get("given") else "ASSUMED")),
+            "not": "Not told here: the made part's dimensions where the scan saw nothing (deep pockets, the inside), "
+                   "and anything finer than the scanner resolves."}
 
 
 # ---- fronts: inverse design and print orientation (a Pareto chart in the card) -----------------------------------

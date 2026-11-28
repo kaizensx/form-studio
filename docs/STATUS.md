@@ -119,12 +119,12 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `a5491779` (2026-11-28). 47 merged, 2 superseded, 2 to read by hand, 1 with a separate history.
+Base `origin/dev` at `26a34aff` (2026-11-28). 50 merged, 2 superseded, 6 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `7d730835` 2026-11-28 `Benchmark suites for a5491779c2` | its own history (296 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `a5491779` 2026-11-28 `The recon bench page names its parts as CAD parts` | merged into dev at `a5491779` on 2026-11-28 |
+| `ci-assets` | separate | `671089f5` 2026-11-28 `Interface baselines from dev 7174438122` | its own history (302 commits, no common ancestor with the base): not meant to merge |
+| `dev` | merged | `26a34aff` 2026-11-28 `STATUS: scan-texture is merged` | merged into dev at `26a34aff` on 2026-11-28 |
 | `di-dock-sketch` | merged | `5b8c6c59` 2026-11-28 `The dock follows the mode; a sketch is drawn on the part` | merged into dev at `ce05f7e1` on 2026-11-28 |
 | `di-home-settings` | conflicts | `9d00f9d7` 2026-11-28 `WIP: Home, Settings and Palette in progress` | **1 commits not in the base (1 without a patch twin); would conflict in `form/app/qml/Form/CapCards.qml`, `form/app/qml/Form/GenerateSheet.qml`, `form/app/qml/Form/Palette.qml`, `form/app/qml/Form/SettingsSheet.qml`, `form/app/qml/Form/Store.qml`, `form/conversations.py` and 1 more; 491 of 555 added lines stand in the base** |
 | `di-home-settings-2` | merged | `dc162605` 2026-11-28 `Changelog and direction I's table: Home, Settings and the palette a...` | merged into dev at `2017d07c` on 2026-11-28 |
@@ -137,6 +137,7 @@ Base `origin/dev` at `a5491779` (2026-11-28). 47 merged, 2 superseded, 2 to read
 | `direction-i` | merged | `73fcae99` 2026-11-28 `Merge dev: the Bench, modelling by hand and mass, under the four modes` | merged into dev at `73fcae99` on 2026-11-28 |
 | `direction-i-2` | merged | `818fcea1` 2026-11-28 `The opened row comes into view in a long chapter; the docs say what...` | merged into dev at `818fcea1` on 2026-11-28 |
 | `fix-multiplate` | merged | `7046f3a9` 2026-11-28 `A swung joint never draws a part under the plate` | merged into dev at `7046f3a9` on 2026-11-28 |
+| `frame-fit` | ahead | `c3860a8b` 2026-11-28 `The Bench sheet stacks a short chapter only when every row stays in...` | **4 commits not in the base (4 without a patch twin); would change `CHANGELOG.md`, `docs/design/directions/i/IA.md`, `form/app/qml/Form/AboutSheet.qml`, `form/app/qml/Form/ActivityBar.qml`, `form/app/qml/Form/BenchRow.qml`, `form/app/qml/Form/BenchSheet.qml` and 21 more; 5 of 434 added lines stand in the base** |
 | `integrate-2` | merged | `a41c381b` 2026-11-28 `The Bench reads in blocks: print studies, then each process's check...` | merged into dev at `328f6beb` on 2026-11-28 |
 | `integrate-3` | merged | `70590062` 2026-11-28 `The Settings tour opens the Costs page too` | merged into dev at `1d8a21e4` on 2026-11-28 |
 | `integrate-abc` | merged | `e50aaaf1` 2026-11-28 `Bench lines for mass and features say the number once, with the evi...` | merged into dev at `73fcae99` on 2026-11-28 |
@@ -146,11 +147,17 @@ Base `origin/dev` at `a5491779` (2026-11-28). 47 merged, 2 superseded, 2 to read
 | `modules` | merged | `52f353f9` 2026-11-28 `The shortcuts journey presses Space: with no draft open it makes no...` | merged into dev at `1b8d29bb` on 2026-11-28 |
 | `more-features` | merged | `166b5ac6` 2026-11-28 `More modelling features and end conditions, written into the design...` | merged into dev at `c3416621` on 2026-11-28 |
 | `native-partdesign` | merged | `b5ad4f4f` 2026-11-28 `Merge remote-tracking branch 'origin/integrate-2' into native-partd...` | merged into dev at `1d8a21e4` on 2026-11-28 |
+| `parts-services` | conflicts | `3d99b1d4` 2026-11-28 `Catalogue parts from dated datasheets, and a service preflight with...` | **1 commits not in the base (1 without a patch twin); would conflict in `CHANGELOG.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `docs/MCP.md`, `docs/readme/feature-headless-dark.svg` and 6 more; 52 of 3871 added lines stand in the base** |
+| `parts-services-2` | ahead | `07cd9a8d` 2026-11-28 `Merge origin/dev (scan-texture) into parts-services-2: 169 MCP tools` | **2 commits not in the base (2 without a patch twin); would change `AGENTS.md`, `CHANGELOG.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/CLI.md`, `docs/FEATURES.md` and 41 more; 51 of 3879 added lines stand in the base** |
+| `pick-edit` | conflicts | `c3d97c67` 2026-11-28 `WIP: one click picks one part; Bodies rows and cards; a section per...` | **3 commits not in the base (3 without a patch twin); would conflict in `form/app/qml/Form/Viewport.qml`, `form/app/qml/Form/qmldir`; 46 of 2038 added lines stand in the base** |
 | `pro-frame` | merged | `917bcc72` 2026-11-28 `More room for the part: the legend folds to one line, the bar is on...` | merged into dev at `8f424d4b` on 2026-11-28 |
 | `pro-surfaces` | merged | `b0aa56a4` 2026-11-28 `Pro surfaces: craft pass at 1440, 1280 and 1100 in both lights (scr...` | merged into dev at `cab15b23` on 2026-11-28 |
 | `pro-surfaces-2` | merged | `3ac5c2fb` 2026-11-28 `Merge remote-tracking branch 'origin/dev' into pro-surfaces-2` | merged into dev at `cab15b23` on 2026-11-28 |
+| `scan-texture` | merged | `f085e2a5` 2026-11-28 `Displacement textures as a feature, process-grade meshes and scan c...` | merged into dev at `d087b962` on 2026-11-28 |
+| `site-redesign` | conflicts | `0a774de4` 2026-11-28 `The tour draws a real engine run: the motor mount built, checked an...` | **2 commits not in the base (2 without a patch twin); would conflict in `CHANGELOG.md`; 26 of 1630 added lines stand in the base** |
 | `stage-room` | merged | `ad2415ad` 2026-11-28 `Merge remote-tracking branch 'origin/dev' into stage-room` | merged into dev at `9107b9cd` on 2026-11-28 |
 | `stage-room-3` | merged | `d5494164` 2026-11-28 `Sheets start right of the folded project rail` | merged into dev at `a7127254` on 2026-11-28 |
+| `stage-tools` | merged | `772be46e` 2026-11-28 `Clarify selection lists the body, face, edge and feature under the ...` | merged into dev at `43d18cb4` on 2026-11-28 |
 | `wave-a-bench` | merged | `5b5d6612` 2026-11-28 `The Bench: every study, route and document of a design, with its state` | merged into dev at `73fcae99` on 2026-11-28 |
 | `wave-aa-print` | merged | `52a8baa9` 2026-11-28 `Merge integrate-2 into print physics: 129 MCP tools; the Bench prov...` | merged into dev at `1d8a21e4` on 2026-11-28 |
 | `wave-ab-inverse` | merged | `3d1b7e33` 2026-11-28 `The five search tools answer over MCP; topology has its own word fo...` | merged into dev at `1d8a21e4` on 2026-11-28 |
@@ -174,5 +181,5 @@ Base `origin/dev` at `a5491779` (2026-11-28). 47 merged, 2 superseded, 2 to read
 | `wave-z-stackup` | merged | `80ef6a83` 2026-11-28 `Tolerance stack-up from the assembly: the loop found through the ma...` | merged into dev at `1d8a21e4` on 2026-11-28 |
 | `waves-m-n` | merged | `96e77d5f` 2026-11-28 `The stage shades five ways, draws zebra, curvature and draft, and t...` | merged into dev at `a1e56e18` on 2026-11-28 |
 | `waves-p-t` | merged | `770c55a4` 2026-11-28 `Waves P and T: project knowledge and a first run that builds a part` | merged into dev at `fa32331b` on 2026-11-28 |
-| `workflow` | ahead | `3bc15fc3` 2026-11-28 `A workflow that loses nothing: the guide, the ledger of every branc...` | **1 commits not in the base (1 without a patch twin); would change `AGENTS.md`, `docs/STATUS.md`, `docs/WORKFLOW.md`, `scripts/premerge.sh`, `scripts/status.py`, `tests/test_status.py`; 0 of 617 added lines stand in the base** |
+| `workflow` | merged | `3bc15fc3` 2026-11-28 `A workflow that loses nothing: the guide, the ledger of every branc...` | merged into dev at `8e255361` on 2026-11-28 |
 <!-- branches:end -->

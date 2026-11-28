@@ -340,6 +340,10 @@ def make_handler(st: Studio):
             if rest == "/parts/search":
                 from . import catalog
                 return self._json({"results": catalog.search(q.get("q") or "")})
+            if rest.startswith("/catalogue") or rest.startswith("/service"):   # form/parts_api.py: catalogue, preflight
+                from . import parts_api
+                got = parts_api.get(st, p, rest, q)
+                return self._send(200, got, "image/png") if isinstance(got, bytes) else self._json(got)
             if rest == "/parts/fit":
                 from . import placement
                 return self._json(placement.fit(st, p))
@@ -830,6 +834,22 @@ def make_handler(st: Studio):
                 from . import dragface
                 return self._json(dragface.handles(st, p, str(body.get("feature") or ""),
                                                    body.get("values") if isinstance(body.get("values"), dict) else None))
+            # -- the stage's tools that write the design (form/stagetools.py): the gizmo, a dimension typed on the model --
+            if action == "place":
+                from . import stagetools
+                rot = body.get("rotate") if isinstance(body.get("rotate"), dict) else None
+                out = stagetools.place(st, p, str(body.get("part") or ""), body.get("move"), rot,
+                                       body.get("scale", 1), body.get("about"),
+                                       int(body["expect_head"]) if body.get("expect_head") is not None else None,
+                                       body.get("attached") if isinstance(body.get("attached"), list) else None,
+                                       str(body.get("label") or ""))
+                out["job"] = auto(out.pop("project"))
+                return self._json(out)
+            if action == "dim_edit":
+                from . import stagetools
+                return self._json(stagetools.dim_edit(st, p, int(body.get("axis", 0)), body.get("target"),
+                                                      float(body["mm"]) if body.get("mm") is not None else None,
+                                                      body.get("values") if isinstance(body.get("values"), dict) else None))
             # -- selections and annotations (form/selection.py) --
             if action in ("select", "annotate", "annotation", "annotation_delete", "annotation_analyze"):
                 from . import selection
@@ -877,6 +897,9 @@ def make_handler(st: Studio):
                 st.activity(pid, "design", f"Standard part: r{out['head']:02d}.", by="you")
                 out["job"] = auto(st.load(pid))
                 return self._json(out)
+            if action in ("service_specs", "vendor_attach"):            # form/parts_api.py
+                from . import parts_api
+                return self._json(parts_api.post(st, p, action, body))
             if action in ("supplier_add", "supplier_remove"):
                 from . import bom
                 if action == "supplier_remove":

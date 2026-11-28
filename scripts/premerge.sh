@@ -106,6 +106,11 @@ sys.exit(1 if bad else 0)
 EOF
 fi
 
+step "ledger"
+# the ledger follows git: new agent branches appear on the remote all the time, so the merge writes it fresh
+# (commit docs/STATUS.md after the merge, as docs/WORKFLOW.md says)
+"$PY" scripts/status.py >/dev/null || fail "ledger"
+
 step "unit-test smoke set"
 (cd tests && FORM_SKIP_UI=1 "$PY" -m unittest -q test_studio test_mcp test_brepstore test_packaging_data test_status) \
   || fail "unit-test smoke set"

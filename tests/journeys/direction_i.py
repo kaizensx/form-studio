@@ -83,12 +83,18 @@ def run(ui):
     ui.check(not ui.exists("viewsCapsule"), "the view buttons at the foot are gone")
     c, pane, dock = _rect(ui, "viewCube"), _rect(ui, "programPane"), _lead(ui)
     ui.check(c[0] + c[2] <= pane[0] - 8 and c[0] > dock[0] + dock[2] and abs(c[1] - pane[1]) <= 1, f"the cube stands at the stage's top right: {c} beside {pane}")
-    for fx, fy, name in ((0.5, 0.36, "top"), (0.38, 0.62, "front"), (0.62, 0.58, "side"), (0.5, 0.94, "iso")):
+    # the cube is drawn from the camera: each pick is clicked where that region is drawn now (ViewCube.pointOf)
+    import json as _json
+    cube = ui.item("viewCube")
+    for name in ("front", "front-side", "side", "top-front-side", "top"):
         ui.wait(450)                                   # not a double click
-        ui.click("viewCube", fx, fy)
+        pt = _json.loads(ui.js("JSON.stringify(Store.viewCube.pointOf(%r))" % name))
+        ui.check(pt, f"{name} is on the cube from {ui.store.get('viewName')}")
+        ui.click("viewCube", pt["x"] / cube.width(), pt["y"] / cube.height())
         ui.wait_until(lambda: ui.store.get("viewName") == name, 3, f"the cube's {name} view")
+        ui.wait_until(lambda: ui.js("Store.viewCube.current") == name, 4, f"the camera at {name}")
     ui.wait(450)
-    ui.dclick("viewCube", 0.5, 0.94)
+    ui.dclick("viewCube", 0.5, 0.5)
     ui.wait_until(lambda: ui.store.get("viewName") == "under", 3, "a double click to look from under")
     ui.key("1")
     ui.wait_until(lambda: ui.store.get("viewName") == "iso", 3, "key 1")

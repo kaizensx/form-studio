@@ -66,7 +66,7 @@ class PhotoError(ValueError):
 
 # ── image to loops ───────────────────────────────────────────────────────────────────────────────────────────────
 
-def load(path) -> tuple[np.ndarray, float]:
+def load(path, max_side: int = MAX_SIDE) -> tuple[np.ndarray, float]:
     """(the image as float RGB in 0..1, the factor it was shrunk by)."""
     from PIL import Image, ImageOps
     p = Path(str(path)).expanduser()
@@ -77,8 +77,8 @@ def load(path) -> tuple[np.ndarray, float]:
     except Exception as e:                                  # noqa: BLE001 - Pillow raises many things for a bad file
         raise PhotoError(f"{p.name} is not a picture Form Studio can read ({type(e).__name__}).") from None
     f = 1.0
-    if max(im.size) > MAX_SIDE:
-        f = MAX_SIDE / max(im.size)
+    if max(im.size) > max_side:
+        f = max_side / max(im.size)
         im = im.resize((max(1, round(im.size[0] * f)), max(1, round(im.size[1] * f))), Image.LANCZOS)
     return np.asarray(im, dtype=np.float64) / 255.0, f
 
@@ -673,13 +673,13 @@ def _dimension(sketch: dict, loops_prims: list, dims: list) -> dict:
 
 
 def trace(path, reference: dict | None = None, part_at=None, tolerance_mm: float | None = None,
-          min_hole_mm: float = 1.0) -> dict:
+          min_hole_mm: float = 1.0, max_side: int | None = None) -> dict:
     """The part in a photo as a dimensioned profile in millimetres. reference: {"kind": "card"} (default),
     {"kind": "coin", "coin": "eur_1" | "diameter_mm": d}, {"kind": "scale", "points": [[x, y], [x, y]], "length_mm": L};
     with "at": [x, y] (pixels) when the reference must be pointed at. part_at: a pixel on the part (default: the
     largest object that is not the reference). tolerance_mm: how closely lines and arcs follow the outline (default:
     1.5 pixels, at least 0.1 mm)."""
-    img, shrink = load(path)
+    img, shrink = load(path, max_side or MAX_SIDE)
     d, t = foreground(img)
     loops = contours(d, t)
     if not loops:
@@ -756,7 +756,7 @@ def trace(path, reference: dict | None = None, part_at=None, tolerance_mm: float
         "tolerance_mm": round(tol, 4), "rotation_deg": round(math.degrees(rot), 3),
         "size_mm": [round(float(size[0]), 3), round(float(size[1]), 3)],
         "profile": {"loops": len(prims), "holes": len(prims) - 1, **counts, "largest_fit_residual_mm": round(float(worst), 4)},
-        "dimensions": dims, "sketch": sketch,
+        "dimensions": dims, "sketch": sketch, "primitives": _plain(prims),
         "outline_mm": [[round(float(x), 3), round(float(y), 3)] for x, y in P[:: max(1, len(P) // 400)]],
         "uncertainty": {
             "coverage": "k = 2 (about 95 %)", "edge_px": U_EDGE_PX, "edge_mm": round(U_EDGE_PX * px_mm, 4),
@@ -774,6 +774,19 @@ def trace(path, reference: dict | None = None, part_at=None, tolerance_mm: float
                        f"{out['mm_per_px']:.3f} mm per pixel; overall size ±{dims[-2]['uncertainty_mm']:.2f} mm (k = 2), "
                        f"estimated from the photo.")
     return out
+
+
+def _plain(x):
+    """Fitted primitives as plain JSON values (numpy arrays and scalars to lists and floats)."""
+    if isinstance(x, dict):
+        return {k: _plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return [_plain(v) for v in x.tolist()]
+    if isinstance(x, (np.floating, np.integer)):
+        return x.item()
+    return x
 
 
 def solved(result: dict) -> dict:

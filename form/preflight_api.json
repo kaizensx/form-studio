@@ -3963,9 +3963,14 @@
 "facing",
 "extra",
 "region",
-"exclude"
+"exclude",
+"up",
+"skip_up_deg",
+"skip_down_deg",
+"symmetric",
+"blur_px"
 ],
-"pos": 19
+"pos": 24
 }
 },
 "PCO1881": {

@@ -34,6 +34,8 @@ datas += [(str(ROOT / "form" / "dfm" / "rules"), "form/dfm/rules"),
           (str(ROOT / "form" / "sheet" / "rules"), "form/sheet/rules"),
           (str(ROOT / "form" / "sheet" / "tables"), "form/sheet/tables"),
           (str(ROOT / "form" / "sheet" / "services"), "form/sheet/services"),
+          # maker hardware for the parts catalogue, each number with its datasheet and date (form/makerparts.py)
+          (str(ROOT / "form" / "parts_data"), "form/parts_data"),
           # CAM's speeds and feeds table with its sources (form/cam/feeds.py)
           (str(ROOT / "form" / "cam" / "feeds.toml"), "form/cam"),
           # the cost models' sourced rates (form/costing)

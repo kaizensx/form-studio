@@ -154,10 +154,41 @@ SendCutSend compensate kerf themselves, so it is off by default.
 with their thickness lists and the thickest they bend (0.250 in), bend angle up to 130°, flat size of a bent part
 0.375 × 1.5 in to 30 × 44 in, smallest laser hole 50 % of t, and the cut-file rules. The service bends with its own
 radius and K-factor per thickness ("we don't offer custom bend radii"), so its flat can differ from this one by the
-difference in allowance; the result says so. The maximum size of a flat part is not checked: the 5052 page states
-two different figures. A table read more than 90 days ago says so on every result. Nothing is sent.
+difference in allowance; the result says so. A table read more than 90 days ago says so on every result. Nothing
+is sent.
+
+### Rule tables per material and thickness
+
+The same file holds the service's charts row by row, read 2026-11-28: the Min/Max Part Size Chart (cutting: max size
+for an instant quote, for a custom quote, and the minimum), the Processing Size Chart's bending rows (min and max flat
+size, effective bend radius at 90°, max bend length, min flange before and after the bend, or N/A where the
+thickness is not bent) and the Bending Calculator's K-factor and bend deduction for the same thickness. From them the
+preflight adds:
+
+| Row | Checked against | Mark |
+|---|---|---|
+| `svc.cut_size` | the part's narrowest enclosing rectangle against the chart for its material and thickness | ✅ within instant, ❓ custom quote, ❌ too big or too small |
+| `svc.bend_chart` | a bent part at a thickness the chart marks N/A | ❌ |
+| `svc.radius` | each bend's inside radius against the service's effective radius (within 0.1 mm, Form Studio's tolerance) | ✅ or ❓ with the change in arc length |
+| `svc.k_factor` | the service's K-factor, to use as the shop's value in `flat_pattern` | ℹ |
+| `svc.min_flange` | the shortest flange of the unfold (`form/sheet/analysis.py`) against the minimum before the bend | ✅ ❌, ❓ from a DXF alone |
+| `svc.bend_length`, `svc.bend_chart_size` | the longest bend line and the flat's size | ✅ ❌ |
+| `svc.hole_material`, `svc.hole_edge` | 5052 only: the material page's 1 × t hole and 2 × t hole to edge | ✅ ❌, ❓ between the guidelines' 0.5 t and the page's 1 t |
+
+Every row names its page and date. The flat size of an unbent part is now checked with the chart; before, the 5052
+page's two different figures left it unchecked.
+
+### Fetching the current published specs
+
+`form sheet specs` (MCP `service_specs`, the sheet's **Fetch the current published specs…**) lists the three pages it
+would read and requests nothing. `--fetch` (`confirm=True`, the sheet's second button) requests each with one plain
+GET, reads the same rows again (`form/sheet/specs.py`), says what changed against the shipped table, and keeps the rows
+with the date under the studio's data (`sheet_specs/<service>.json`). `form sheet preflight --fetched` (MCP
+`fetched=True`, the sheet's toggle) then uses them; every row says "read" with the fetch date. A page whose layout no
+longer parses keeps nothing and says so. Nothing is uploaded and nothing is ordered.
 
 ## On the Bench
 
 `register_studies` adds **Flat pattern, DXF** (a route), **Cut-file check** and **Bend order** (studies), keyed by
-the geometry and the bend table's hash.
+the geometry and the bend table's hash. `form/parts_api.py` adds **Service preflight** to the Make
+chapter, keyed by the geometry, the service table's hash and the options (material, thickness, fetched).

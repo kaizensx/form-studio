@@ -306,6 +306,9 @@ def gaps(spec: dict, depth: float) -> list[dict]:
         add("section", v(d, "section"), v(m, "groove_width"), "O-ring section across its groove")
     elif fid == "tnut":
         add("screw", 5.0, v(m, "hole_d"), "M5 screw in the clearance hole")
+    elif hasattr(f, "gap_rows"):                          # families that say their own gaps (form/makerparts.py)
+        for name, part, cut, what in f.gap_rows(it, depth):
+            add(name, part, cut, what)
     return rows
 
 

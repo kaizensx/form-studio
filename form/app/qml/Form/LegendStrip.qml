@@ -32,7 +32,7 @@ Glass {
 
     readonly property string title: !d ? "" : dk === "field" ? (d.quantity ? d.quantity.charAt(0).toUpperCase() + d.quantity.slice(1) : d.title)
         : dk === "dfm" ? "Manufacturability" : dk === "cam" ? "CNC, 3-axis" : dk === "flat" ? "Flat pattern" : dk === "motion" ? "Motion"
-        : dk === "stack" ? "Tolerance loop" : dk === "topology" ? "Material removed" : dk === "lattice" ? "Relative density" : d.title || ""
+        : dk === "stack" ? "Tolerance loop" : dk === "topology" ? "Material removed" : dk === "lattice" ? "Relative density" : dk === "scan" ? "Deviation from the design" : d.title || ""
     readonly property string sub: {
         if (!d) return ""
         var rev = F.pad(d.rev), bits = []
@@ -43,6 +43,7 @@ Glass {
         else if (dk === "motion") { bits.push(rev); bits.push((d.drivers || []).join("; ")) }
         else if (dk === "stack") { bits.push(rev); if (d.name) bits.push(d.name); bits.push("gap " + Results.fmt(d.gap.nominal, "mm")) }
         else if (dk === "lattice") { bits.push(rev); bits.push(d.label); bits.push(F.fmt(d.cell, 1) + " mm cell") }
+        else if (dk === "scan") { bits.push(rev); if (d.scan) bits.push(d.scan.name); bits.push(F.fmt(100 * d.stats.within_tol_share, 1) + " % within ±" + Results.fmt(d.tolerance, "mm")) }
         else if (dk === "topology") { bits.push(rev); bits.push("iteration " + Results.iteration + " of " + Results.duration); if (d.volfrac) bits.push(Math.round(d.volfrac * 100) + " % of the material kept") }
         return bits.filter(function (x) { return !!x }).join(" · ")
     }
@@ -72,6 +73,7 @@ Glass {
             return (d.output === "mesh" ? "Mesh body" : "B-rep") + (d.skin ? ", " + F.fmt(d.skin, 1) + " mm skin" : "") + ". "
                 + "Cell " + Results.fmt(dn.computed, "") + " computed" + (dn.measured !== null && dn.measured !== undefined ? ", built " + Results.fmt(dn.measured, "") + " measured" : "")
                 + (d.clipped ? "; first " + d.triangles + " triangles drawn" : "") + "." }
+        if (dk === "scan") return (d.known || "") + ". RMS " + Results.fmt(d.stats.rms_mm, "mm") + ", " + Results.fmt(d.stats.min_mm, "") + " to " + Results.fmt(d.stats.max_mm, "mm") + "."
         if (dk === "topology") { var h = d.history || [], a = h.length > 1 ? h[1] : null, b = h.length ? h[h.length - 1] : null
             return (d.converged ? "Converged" : "Stopped before converging") + " after " + Math.max(0, h.length - 1) + " iterations" + (a && b && a.compliance && b.compliance ? "; compliance " + Results.fmt(a.compliance, "") + " to " + Results.fmt(b.compliance, "") : "") + "." }
         return ""
@@ -119,6 +121,8 @@ Glass {
             Txt { visible: parent.graded; y: 14; anchors.right: parent.right; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.NoWrap; text: Results.fmt(parent.rg[1], "") }
             Txt { objectName: "latticeValue"; visible: !parent.graded; y: 14; x: Math.round(parent.width / 2 - width / 2); mono: true; font.pixelSize: 11; tone: 1; wrapMode: Text.NoWrap
                 text: Results.fmt(parent.rg[0], "") + " of solid, uniform" } }
+        // scan check: signed deviation on its diverging ramp, the tolerance marked (ScanScale.qml)
+        ScanScale { d: ls.dk === "scan" ? ls.d : null }
         // stack: what each tolerance adds to the gap's spread
         Row { objectName: "stackShares"; width: parent.width; spacing: 14; visible: ls.dk === "stack"
             Repeater { model: ls.dk === "stack" ? ls.d.chart.slice(0, 3) : []

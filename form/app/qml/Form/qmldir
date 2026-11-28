@@ -106,3 +106,6 @@ FirstRun 1.0 FirstRun.qml
 Tour 1.0 Tour.qml
 BodyCard 1.0 BodyCard.qml
 CodeOps 1.0 CodeOps.qml
+ScanLayer 1.0 ScanLayer.qml
+ScanScale 1.0 ScanScale.qml
+ScanCard 1.0 ScanCard.qml

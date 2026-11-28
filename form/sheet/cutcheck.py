@@ -242,7 +242,8 @@ def measure(entities: list, texts: list, bends: list, options: dict, units: dict
                             f"each part's narrowest enclosing rectangle against {mx[0]:g} × {mx[1]:g} mm")
     data = {"contours": len(loops), "open_chains": len(opens), "parts": len(outer), "holes": len(holes),
             "cut_entities": len(cut), "layers": cut_layers, "part_sizes_mm": [[round(w, 3), round(L, 3)] for w, L in sizes],
-            "loops": [{"depth": lp["depth"], "area_mm2": round(abs(lp["area"]), 4), "n": len(lp["items"])} for lp in loops]}
+            "loops": [{"depth": lp["depth"], "area_mm2": round(abs(lp["area"]), 4), "n": len(lp["items"])} for lp in loops],
+            "hole_widths_mm": [x["value"] for x in hw], "hole_edges_mm": [x["value"] for x in he]}
     return m, data
 
 

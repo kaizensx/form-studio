@@ -15,6 +15,7 @@ Glass {
     property Item host: null
     property real maxWidth: 800
     property string modeKey: ""                // the mode: the tools cross-fade when it changes
+    property var pinned: []                    // Bench rows starred (Store.benchStarredEntries): listed in More, after the tools
     signal hideAsked()
     height: 38; radius: 19
 
@@ -49,7 +50,7 @@ Glass {
         var compact = gs.map(function (g) { return !!g.fixed }), shown = gs.map(function (g) { return g.tools.slice() })
         var f0 = n && gs[0].fixed ? 1 : 0
         var caps = true, more = []
-        function fits() { return rb._width(gs, compact, caps, shown, more.length > 0) <= room }
+        function fits() { return rb._width(gs, compact, caps, shown, more.length > 0 || rb.pinned.length > 0) <= room }
         function out(i, j) { more.push({ group: gs[i].caption, gi: i, ti: gs[i].tools.indexOf(shown[i][j]), tool: shown[i][j] }); shown[i].splice(j, 1) }
         for (var i = n - 1; i >= f0 + 1 && !fits(); i--) compact[i] = true
         for (var g = n - 1; g >= f0 && !fits(); g--)
@@ -61,7 +62,7 @@ Glass {
         more.sort(function (x, y) { return x.gi - y.gi || x.ti - y.ti })
         return { compact: compact, caps: caps, shown: shown, more: more }
     }
-    width: Math.round(Math.min(maxWidth, _width(groups || [], plan.compact, plan.caps, plan.shown, plan.more.length > 0)))
+    width: Math.round(Math.min(maxWidth, _width(groups || [], plan.compact, plan.caps, plan.shown, plan.more.length > 0 || pinned.length > 0)))
     Behavior on width { enabled: rb.settled; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     property bool settled: false
     Component.onCompleted: Qt.callLater(function () { rb.settled = true })
@@ -109,11 +110,11 @@ Glass {
                 }
             }
             // More: the tools that did not fit, by group
-            Item { visible: rb.plan.more.length > 0; width: rb.sepW; height: parent.height
+            Item { visible: rb.plan.more.length > 0 || rb.pinned.length > 0; width: rb.sepW; height: parent.height
                 Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 1; height: 18; color: Theme.rule } }
             RibbonBtn {
-                id: moreBtn; objectName: "ribbonMore"; tipTo: rb; visible: rb.plan.more.length > 0; anchors.verticalCenter: parent.verticalCenter
-                icon: "ellipsis"; label: "More"; compact: true; hint: rb.plan.more.map(function (m) { return m.tool.label }).join(", ")
+                id: moreBtn; objectName: "ribbonMore"; tipTo: rb; visible: rb.plan.more.length > 0 || rb.pinned.length > 0; anchors.verticalCenter: parent.verticalCenter
+                icon: "ellipsis"; label: "More"; compact: true; hint: rb.plan.more.map(function (m) { return m.tool.label }).concat(rb.pinned.map(function (e) { return e.label })).join(", ")
                 active: moreMenu.opened
                 marked: { if (!rb.host) return false; for (var i = 0; i < rb.plan.more.length; i++) if (rb.host.toolState(rb.plan.more[i].tool.id).active) return true; return false }
                 onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
@@ -126,6 +127,15 @@ Glass {
                             last = m.group
                             out.push({ name: "ribbonMore-" + m.tool.id, icon: m.tool.icon, text: s.label || m.tool.label, keys: m.tool.keys || "",
                                        enabled: s.enabled !== false, checked: !!s.active, run: (function (id) { return function () { rb.host.toolRun(id) } })(m.tool.id) })
+                        }
+                        // the Bench rows starred: each opens its row in its chapter, as its tool would
+                        if (rb.pinned.length) {
+                            if (out.length) out.push({ sep: true })
+                            for (var k = 0; k < rb.pinned.length; k++) {
+                                var e = rb.pinned[k]
+                                out.push({ name: "ribbonStar-" + e.id, icon: "star", text: e.label, keys: "", enabled: true, checked: false,
+                                           run: (function (en) { return function () { var ch = Store.benchChapter(en); if (Store.mode !== Store.benchModeOf(ch)) Store.setStage(Store.benchModeOf(ch)); Store.benchPick(ch, en) } })(e) })
+                            }
                         }
                         return out
                     } }
