@@ -46,6 +46,57 @@ def point_at(ui, idx):
     return x / w, y / h
 
 
+def hover_labels(ui, pts, name):
+    """Every point under the pointer names itself on a plate that crosses neither the front's line nor another point
+    and stays inside the chart, in the window as it is and at 1100 x 700 (the pane at its narrowest)."""
+    from PySide6.QtCore import QPointF
+    import _results as RS
+    was = (ui.win.width(), ui.win.height())
+    sizes = [was] + ([(1100, 700)] if was[0] != 1100 else [])
+    for w, h in sizes:
+        if (w, h) != (ui.win.width(), ui.win.height()):
+            ui.resize(w, h)
+            ui.run_js("Store.talkCalm = true")
+            ui.settle(800)
+            ui.scroll_to(ui.item("frontChart"), 0.5)
+            ui.settle(300)
+        ch = ui.item("frontChart")
+        W, H = ch.width(), ch.height()
+        at = {p["index"]: point_at(ui, p["index"]) for p in pts}
+        xy = {i: (fx * W, fy * H) for i, (fx, fy) in at.items()}
+        fr = sorted((p for p in pts if p["state"] == "front"), key=lambda p: p["at"][0])
+        for p in pts:
+            ui.hover("frontChart", *at[p["index"]])
+            ui.settle(120)
+            plate = ui.item("frontHotPlate")
+            ui.check(plate is not None and plate.isVisible(), f"{w}: point {p['index']} names itself")
+            o = plate.mapToItem(ch, QPointF(0, 0))
+            L, T, R, B = o.x(), o.y(), o.x() + plate.width(), o.y() + plate.height()
+            ui.check(L >= 0 and T >= 0 and R <= W + 0.5 and B <= H + 0.5,
+                     f"{w}: point {p['index']}'s label inside the chart: {L:.0f},{T:.0f},{R:.0f},{B:.0f} / {W:.0f}x{H:.0f}")
+            hits = [q["index"] for q in pts if q["index"] != p["index"]
+                    and L - 3 <= xy[q["index"]][0] <= R + 3 and T - 3 <= xy[q["index"]][1] <= B + 3]
+            own = L - 3 <= xy[p["index"]][0] <= R + 3 and T - 3 <= xy[p["index"]][1] <= B + 3
+            line = 0
+            for k in range(1, len(fr)):
+                (x0, y0), (x1, y1) = xy[fr[k - 1]["index"]], xy[fr[k]["index"]]
+                line += any(L <= x0 + (x1 - x0) * j / 40 <= R and T <= y0 + (y1 - y0) * j / 40 <= B for j in range(41))
+            print(f"FRONT {w}: point {p['index']} label {L:.0f},{T:.0f} {R - L:.0f}x{B - T:.0f}, "
+                  f"crosses {line} segments, covers {hits}", flush=True)
+            ui.check(not own, f"{w}: point {p['index']}'s label leaves the point itself in sight")
+            # (a crowded front may leave no clear seat: then the label may touch one other point, never the line)
+            ui.check(line == 0 or len(pts) > 12, f"{w}: point {p['index']}'s label crosses the front's line {line} times")
+            ui.check(len(hits) <= (0 if len(pts) <= 8 else 1), f"{w}: point {p['index']}'s label covers points {hits}")
+            if p is pts[0] or p is fr[len(fr) // 2]:
+                RS.stage_crops(ui, f"front-hover-{name}-{p['index']}", items=("frontChart",))
+        ui.hover("viewport", 0.5, 0.5)
+    if (ui.win.width(), ui.win.height()) != was:
+        ui.resize(*was)
+        ui.settle(600)
+        ui.scroll_to(ui.item("frontChart"), 0.5)
+        ui.settle(300)
+
+
 def journey_orientation(ui):
     printing_on(ui)
     st = ui.studio
@@ -63,6 +114,7 @@ def journey_orientation(ui):
     ui.check(len(pts) >= 2 and all(p.get("id") for p in pts), f"every point of the front names its orientation ({len(pts)} points)")
     ui.scroll_to(ui.item("frontChart"), 0.5)
     ui.settle(300)
+    hover_labels(ui, pts, "orient")
     pick = next((p for p in pts if not p.get("current") and p.get("down") and abs(p["down"][2] + 1) > 1e-3), None)
     ui.check(pick is not None, "a point of the front that is not the part as it stands")
     ui.click("frontChart", *point_at(ui, pick["index"]))

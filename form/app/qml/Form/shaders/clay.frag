@@ -1,4 +1,4 @@
-// The part: matte clay, cut by the section plane. Back faces are the cut and read as solid datum colour.
+// The part: matte clay, cut by the section plane. Back faces are the cut and read as solid datum colour, hatched.
 // With an analysis map on (uMap → 1) the base colour comes from the mesh's vertex colours instead of uColor.
 // uRim lights the silhouette of a selected or hovered feature (black = none). It is never added to a map:
 // analysis colours are shown as the engine computed them. Compare cuts it at a vertical line on screen (uWipe).
@@ -26,13 +26,20 @@ void MAIN()
     // a ghost (uGhost → 1: a sketch is open on the part): the clay thinned to a veil, firmer where the surface turns
     // away from the eye, so the silhouette still reads. The material blends it after a depth pass of its own
     // (Viewport.qml), so only the nearest surface is drawn; its own light is halved, so no face burns out.
+    // (a veil has no inside: its back faces would draw the section's cap through it)
+    if (uGhost > 0.5 && !gl_FrontFacing)
+        discard;
     if (uGhost > 0.0) {
         BASE_COLOR.a = mix(1.0, 0.2 + 0.4 * pow(edge, 1.6), uGhost);
         EMISSIVE_COLOR *= mix(1.0, 0.5, uGhost);
     }
     if (!gl_FrontFacing) {
+        // the section's cap: what the cut opens is solid material, drawn flat in the datum's green with a drafting
+        // hatch at 45 degrees (9 render pixels apart, about 2 wide, their edges smoothed), as a drawing hatches a cut
         BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
-        EMISSIVE_COLOR = vec3(0.36, 0.56, 0.49);
+        float hd = fract((FRAGCOORD.x - FRAGCOORD.y) / 9.0);
+        float hl = 1.0 - smoothstep(0.06, 0.16, min(hd, 1.0 - hd));
+        EMISSIVE_COLOR = vec3(0.36, 0.56, 0.49) * (1.0 - 0.38 * hl);
         ROUGHNESS = 1.0;
     }
 }

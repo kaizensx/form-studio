@@ -118,7 +118,7 @@ class JourneyHooks(unittest.TestCase):
     """The journeys find controls by objectName; a rename in QML must not silently turn a journey into a no-op."""
 
     def test_every_object_name_a_journey_uses_exists_in_the_qml(self):
-        qml = "\n".join(p.read_text(encoding="utf-8") for p in QML.glob("*.qml"))
+        qml = "\n".join(p.read_text(encoding="utf-8") for p in [*QML.glob("*.qml"), QML.parent / "Main.qml"])
         declared = set(re.findall(r'objectName: "([A-Za-z-]+)"', qml)) | {m + "-" for m in re.findall(r'objectName: "([a-z]+-)" \+', qml)}
         declared |= set(re.findall(r'\{ name: "([A-Za-z-]+)"', qml))      # a named entry of a menu (PopMenu gives it as the row's objectName)
         for expr in re.findall(r'objectName: ([^;\n]*\?[^;\n]*)', qml):     # one name or another: a ? "a" : "b"

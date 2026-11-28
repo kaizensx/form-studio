@@ -6,7 +6,9 @@ there is no tool dock, so it starts right of the conversation's column or of the
 and 1100, the column open and folded, the part's box fills at least 70 % of the free stage's binding side (height or
 width, whichever binds) and at most 82 %; it stands a little above the free stage's middle, never below it. The free
 stage keeps most of the window's height (the head and the bottom stack stay slim), nothing is left of the dock, and an
-idle tool leaves no options capsule on the stage. FORM_CRAFT_OUT: pictures of each case, dark or light.
+idle tool leaves no options capsule on the stage. The conversation column is 320 px from the window's gutter by default;
+dragging its edge resizes it between 280 and 520 px, the part is framed again in what is left, and the width is
+remembered. FORM_CRAFT_OUT: pictures of each case, dark or light.
 FORM_SPACE_REPORT=1 prints the numbers and checks nothing (the before pictures of a pass)."""
 import json
 import os
@@ -112,3 +114,55 @@ def run(ui):
                 shot(ui, "space-check-result")
                 ui.run_js("var m = Object.assign({}, Store.benchSel); m.check = ''; Store.benchSel = m")
     ui.resize(1440, 900)
+    coast(ui)
+    section_cap(ui)
+    column_drag(ui)
+
+
+def coast(ui):
+    """An orbit let go while moving coasts on a little, then stops; a press stops it at once."""
+    ui.run_js("Store.talkCalm = true")
+    ui.settle(400)
+    a0 = ui.js("Store.viewer.az")
+    ui.drag("viewport", (160, 0), fx=0.5, fy=0.55, steps=8)
+    a1 = ui.js("Store.viewer.az")
+    ui.check(ui.js("Store.viewer.coasting") is True, "let go while turning: the view coasts")
+    ui.wait_until(lambda: ui.js("Store.viewer.coasting") is False, 3, "the coast to settle")
+    a2 = ui.js("Store.viewer.az")
+    print(f"COAST: the drag turned {a0 - a1:.1f} degrees, the coast {a1 - a2:.1f} more", flush=True)
+    ui.check(0.5 < a1 - a2 < 0.6 * (a0 - a1), f"the coast carries on in the drag's direction, less than the drag: {a1 - a2:.1f} of {a0 - a1:.1f}")
+    ui.drag("viewport", (160, 0), fx=0.5, fy=0.55, steps=8)
+    ui.click("viewport", 0.5, 0.55)
+    ui.check(ui.js("Store.viewer.coasting") is False, "a press stops the coast")
+    ui.run_js("Store.viewer.setView('iso')")
+    ui.settle(800)
+
+
+def section_cap(ui):
+    """The section's cap (the cut drawn flat and hatched, shaders/clay.frag): the section on, pictured with the stage."""
+    ui.run_js("Store.talkCalm = true; Store.viewer.setSection('y', 0.5)")
+    ui.settle(900)
+    ui.check(ui.js("Store.viewer.clipOn") is True, "the section is on")
+    shot(ui, "space-section")
+    ui.run_js("Store.viewer.setSection('')")
+    ui.settle(300)
+
+
+def column_drag(ui):
+    """The column's edge, dragged by hand: wider, to its limits, back; the part framed again each time; remembered."""
+    ui.run_js("Store.talkOpen = true; Store.chatItems = %s; Store.talkCalm = false; Store.setStage('shape')" % json.dumps(TALK))
+    ui.settle(800)
+    edge = ui.js("Theme.edge")
+    ui.eq(ui.js("Store.talkCol"), edge + 320, "the column is 320 px from the gutter by default")
+    for dx, want in ((120, 440), (400, 520), (-600, 280), (40, 320)):
+        ui.drag("talkEdge", (dx, 0), steps=10)
+        ui.settle(600)
+        ui.eq(ui.js("Store.colWidth"), want, f"the edge dragged by {dx} px: the column is {want} px")
+        ui.eq(ui.js("Store.talkCol"), edge + want, f"the stage starts right of the {want} px column")
+        m = measure(ui, f"design col dragged to {want}", 0.6, idle=True)
+        ui.check(m["free"][0] >= edge + want, f"{want}: the free stage starts right of the column: {m['free']}")
+    ui.drag("talkEdge", (60, 0), steps=6)
+    ui.settle(400)
+    ui.run_js("win.remember()")
+    ui.eq(ui.js("mem.colWidth"), 380, "the dragged width is remembered with the window")
+    ui.run_js("Store.colWidth = 320; win.remember()")

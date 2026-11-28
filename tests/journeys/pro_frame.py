@@ -317,7 +317,7 @@ def journey_rail(ui):
             rr = rect(ui, "projectRail")
             ui.eq(rr[2], 44.0, f"{w}: folded, 44 px")
             if col:
-                ui.eq(ui.js("Store.talkCol"), ui.js("Theme.edge") + min(480, max(300, min(w - 700, 340))), f"{w}: the conversation gives the rail its room; the stage starts where it did")
+                ui.eq(ui.js("Store.talkCol"), ui.js("Theme.edge") + max(280, min(520, w - 700, 320)), f"{w}: the conversation gives the rail its room; the stage starts where it did")
                 ui.check(rect(ui, "talk")[0] >= rr[0] + rr[2] + 4, f"{w}: the conversation stands right of the rail")
             else:
                 # no dock with the ribbon: the rail stands under the ribbon at the stage's edge, and the stage starts right of it

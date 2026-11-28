@@ -35,6 +35,40 @@ def crop(ui, name):
     R.stage_crops(ui, name)
 
 
+def gap_faces_seen(ui, r):
+    """The gap's two faces sit inside the assembly: while the loop is drawn the parts are a veil (Viewport.xray) and
+    the pixels at its triangles' middles (its own tessellation, away from the gap's line), read from the window, carry
+    the accent (blue over red), not clay: at least half of them on each face."""
+    import base64
+
+    import numpy as np
+    from PySide6.QtCore import QPointF
+    ui.check(res(ui, "Store.viewer.xray") is True, "the parts are x-rayed while the stack-up is drawn")
+    ui.wait_until(lambda: res(ui, "Store.viewer.ghostParts") > 0.999, 3, "the veil")
+    ui.settle(300)
+    img = ui.win.grabWindow()
+    k = img.width() / ui.win.width()
+    vp = ui.item("viewport")
+    for f in r["draw"]["faces"]:
+        if f.get("role") not in ("gap_a", "gap_b") or not f.get("mesh"):
+            continue
+        P = np.frombuffer(base64.b64decode(f["mesh"]["positions"]), np.float32).reshape(-1, 3)
+        T = np.frombuffer(base64.b64decode(f["mesh"]["indices"]), np.uint32).reshape(-1, 3)
+        mids = P[T].mean(axis=1)
+        pick = mids[np.linspace(0, len(mids) - 1, min(8, len(mids))).astype(int)]
+        seen, cols = 0, []
+        for c in pick:
+            q = res(ui, "(function(){var q=Store.viewer._px(Qt.vector3d(%f,%f,%f));return q?[q.x,q.y]:null})()" % tuple(float(x) for x in c))
+            if q is None:
+                continue
+            p = vp.mapToScene(QPointF(q[0], q[1]))
+            px = img.pixelColor(int(p.x() * k), int(p.y() * k))
+            cols.append((px.red(), px.green(), px.blue()))
+            seen += px.blue() - px.red() >= 25
+        print(f"STACK {f['role']}: {seen} of {len(cols)} samples carry the accent: {cols}", flush=True)
+        ui.check(cols and seen * 2 >= len(cols), f"{f['role']}: the face is seen through the parts ({seen} of {len(cols)}: {cols})")
+
+
 def journey_stack(ui):
     from form.stack import tools
     st = ui.studio
@@ -65,6 +99,7 @@ def journey_stack(ui):
     ui.check("Not told here" in R.limits(ui), "the strip says what the loop does not tell")
     ui.check(ui.sees("Worst case", within=ui.item("benchCard")), "the card has the numbers")
     crop(ui, "stack")
+    gap_faces_seen(ui, r)
     # labels never sit on one another
     labs = [x for x in ui.find_all(name="stackLinkLabel") if x.isVisible()] + ([gl] if gl else [])
     rects = []

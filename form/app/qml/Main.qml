@@ -26,14 +26,14 @@ Window {
     // ── remembered between runs: window place and size, the agent column, recent commands ──
     Settings { id: mem; category: "window"
         property real x: -1; property real y: -1; property real w: 0; property real h: 0
-        property real talkWidth: 340; property bool talkOpen: true; property string recent: "[]"; property bool paneFolded: false }
+        property real talkWidth: 340; property real colWidth: 320; property bool talkOpen: true; property string recent: "[]"; property bool paneFolded: false }
     property bool restored: false
     function restore() {
         if (!headless) {
             if (mem.w >= minimumWidth && mem.h >= minimumHeight) { width = Math.min(mem.w, Screen.desktopAvailableWidth); height = Math.min(mem.h, Screen.desktopAvailableHeight) }
             // only where it is still on a screen
             if (mem.x >= 0 && mem.y >= 0 && mem.x < Screen.virtualX + Screen.desktopAvailableWidth - 120 && mem.y < Screen.virtualY + Screen.desktopAvailableHeight - 120) { x = mem.x; y = mem.y }
-            Store.talkWidth = Math.max(talk.minW, Math.min(talk.maxW, mem.talkWidth)); Store.talkOpen = mem.talkOpen && width >= 1200      // a narrow window starts with the conversation folded: the part and its panes first
+            Store.talkWidth = Math.max(talk.minW, Math.min(talk.maxW, mem.talkWidth)); Store.colWidth = Math.max(talk.colMin, Math.min(talk.colMax, mem.colWidth)); Store.talkOpen = mem.talkOpen && width >= 1200      // a narrow window starts with the conversation folded: the part and its panes first
             try { Store.paletteRecent = JSON.parse(mem.recent) } catch (e) { Store.paletteRecent = [] }
             Store.paneFolded = mem.paneFolded
         }
@@ -42,7 +42,7 @@ Window {
     function remember() {
         if (!restored || headless) return
         if (visibility === Window.Windowed) { mem.x = x; mem.y = y; mem.w = width; mem.h = height }
-        mem.talkWidth = Store.talkWidth; mem.talkOpen = Store.talkOpen; mem.recent = JSON.stringify(Store.paletteRecent); mem.paneFolded = Store.paneFolded
+        mem.talkWidth = Store.talkWidth; mem.colWidth = Store.colWidth; mem.talkOpen = Store.talkOpen; mem.recent = JSON.stringify(Store.paletteRecent); mem.paneFolded = Store.paneFolded
     }
     Timer { id: later; interval: 600; onTriggered: win.remember() }
     onXChanged: later.restart(); onYChanged: later.restart()
@@ -127,8 +127,12 @@ Window {
             NumberAnimation { target: talk; property: "veil"; to: 1; duration: Theme.base; easing.type: Easing.OutCubic }
         }
         readonly property int glideMs: 340
-        // 340 px wide unless its edge was dragged (300 to 480, remembered with the window)
-        readonly property int colW: Math.round(Math.max(300, Math.min(480, win.width - 700, Store.talkWidth)))
+        // In a workspace the column is 320 px from the window's gutter to its right edge (the folded rail's room
+        // included) unless its edge was dragged: 280 to 520, never leaving the stage and the panes under 700 px,
+        // remembered with the window. A single exchange needs no more; the part keeps the rest.
+        readonly property int colMin: 280
+        readonly property int colMax: 520
+        readonly property int colW: Math.round(Math.max(colMin, Math.min(colMax, win.width - 700, Store.colWidth)))
         bar: win.plates && !col
         docked: col
         drawer: Store.screen !== "work"
@@ -178,14 +182,20 @@ Window {
         Component.onCompleted: { col = wantCol; Store.barY = bar ? y : win.height; Store.barX = x; Store.barW = width }
         // the column on Home: drag the edge to resize; double-click puts it back
         MouseArea {
+            objectName: "talkEdge"
             visible: talk.shown && !talk.bar; z: 9
             anchors.right: parent.right; anchors.rightMargin: -4; width: 9; height: parent.height
             hoverEnabled: true; cursorShape: Qt.SplitHCursor; preventStealing: true
             property real x0: 0; property real w0: 0
-            onPressed: function (e) { talk.dragging = true; Store.talkDragging = true; x0 = mapToItem(null, e.x, 0).x; w0 = talk.width }
-            onPositionChanged: function (e) { if (pressed) Store.talkWidth = Math.max(talk.minW, Math.min(talk.col ? 480 : talk.maxW, w0 + mapToItem(null, e.x, 0).x - x0)) }
+            // (in a workspace the column's own width; on Home the drawer's)
+            onPressed: function (e) { talk.dragging = true; Store.talkDragging = true; x0 = mapToItem(null, e.x, 0).x; w0 = talk.col ? talk.colW : talk.width }
+            onPositionChanged: function (e) {
+                if (!pressed) return
+                var w = w0 + mapToItem(null, e.x, 0).x - x0
+                if (talk.col) Store.colWidth = Math.round(Math.max(talk.colMin, Math.min(talk.colMax, win.width - 700, w)))
+                else Store.talkWidth = Math.max(talk.minW, Math.min(talk.maxW, w)) }
             onReleased: { talk.dragging = false; Store.talkDragging = false }
-            onDoubleClicked: Store.talkWidth = 340
+            onDoubleClicked: if (talk.col) Store.colWidth = 320; else Store.talkWidth = 340
         }
     }
     Item {

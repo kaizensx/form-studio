@@ -2351,7 +2351,8 @@ QtObject {
     }
 
     // ── app shell: column width, lightbox, palette memory, project housekeeping ──
-    property real talkWidth: 340                 // the agent column in a project; dragged by its edge, remembered by Main.qml
+    property real talkWidth: 340                 // the conversation's drawer on Home; dragged by its edge, remembered by Main.qml
+    property real colWidth: 320                  // the conversation column in a workspace (280 to 520), dragged by its edge, remembered by Main.qml
     property var lightbox: null                  // { url, caption, note } — an image shown large over the window
     function showImage(url, caption, note) { lightbox = { url: url, caption: caption || "", note: note || "" } }
     property var paletteRecent: []               // ids of the commands run last, newest first (remembered by Main.qml)
