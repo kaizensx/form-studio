@@ -714,6 +714,10 @@ def journey_every_listed_shortcut(ui):
         mode_key(4): lambda: (stage(mode_key(4), "document"), stage(mode_key(1), "shape")), "Ctrl+I": do_overview,
         TAB_KEY + "+1": lambda: (ui.key(TAB_KEY + "+1"), ui.wait_until(lambda: ui.js("Frame.active") == "design", 3, "the model tab")),
         "Ctrl+Return": do_commit, "?": do_question, "Space": do_space,
+        "Q": lambda: (a_tool("Q", "transform"), ui.key("V")),
+        # pressed for real elsewhere: Alt+click opens the pick list (tests/journeys/viewcube_picks.py), a double
+        # click on a dimension edits it (tests/journeys/dim_on_model.py)
+        "Alt+click": lambda: None, "Double-click": lambda: None,
     }
     missing = [k for k in listed if k not in checks]
     ui.check(not missing, f"the Shortcuts sheet lists keys this journey does not press: {missing}")
