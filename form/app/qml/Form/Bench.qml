@@ -16,7 +16,9 @@ Column {
     readonly property var b: Store.bench && Store.bench.project === Store.pid ? Store.bench : null
     readonly property var mine: b ? b.entries.filter(function (e) { return Store.benchChapter(e) === root.chapter }) : []
     readonly property var na: mine.filter(function (e) { return e.state === "n/a" })
-    readonly property var lines: mine.filter(function (e) {
+    // starred rows lead the chapter (Store.benchStar), in the Bench's own order among themselves
+    readonly property var lines: _lines.filter(function (e) { return Store.benchStarred(e.id) }).concat(_lines.filter(function (e) { return !Store.benchStarred(e.id) }))
+    readonly property var _lines: mine.filter(function (e) {
         if (e.state === "n/a" && !(root.showNa || root.only === "needs")) return false
         if (root.only !== "" && Store.benchClass(e) !== root.only) return false
         if (root.find !== "") { var q = root.find.toLowerCase(); if ((e.label + " " + e.doc + " " + e.id).toLowerCase().indexOf(q) < 0) return false }
@@ -49,11 +51,15 @@ Column {
             word: Store.benchWord(e); wordColor: e.state === "stale" ? Theme.amber : e.state === "failed" ? Theme.signal : e.state === "running" ? Theme.datum : Theme.ink3
             selected: root.sheet ? Store.benchSheetSel === e.id : (root.sel === e.id || (!!e.app && e.app.indexOf("map.") === 0 && Store.analysisMap === e.app.slice(4)))
             lights: Store.benchLights(e)
-            runIcon: off || e.state === "running" ? "" : e.by === "agent" ? "sparkles" : e.by === "person" ? "arrow_right" : e.state === "current" ? "rotate_ccw" : "play"
-            runTip: e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release" : e.state === "current" ? "Run again" : "Run"
+            // a row the design has nothing for: Start opens a design it works on (form/benchcards.py starter)
+            readonly property bool starts: e.state === "n/a" && !!e.start
+            runIcon: starts ? "plus" : off || e.state === "running" ? "" : e.by === "agent" ? "sparkles" : e.by === "person" ? "arrow_right" : e.state === "current" ? "rotate_ccw" : "play"
+            runTip: starts ? "Start: " + e.start.text : e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release" : e.state === "current" ? "Run again" : "Run"
+            starred: Store.benchStarred(e.id); starrable: e.state !== "n/a"
+            onStarClicked: Store.benchStar(e.id)
             tip: off && !root.sheet ? (e.why || "") : ""
             onClicked: { if (root.sheet) Store.benchSheetSel = e.id; else Store.benchPick(root.chapter, e, true) }
-            onRun: Store.runStudy(e.id, e.state === "current")
+            onRun: { if (starts) Store.benchStart(e); else Store.runStudy(e.id, e.state === "current") }
         }
     }
     // what does not apply to this design: one quiet line, open on click

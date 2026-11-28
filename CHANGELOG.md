@@ -4,6 +4,82 @@
 
 ### Added
 
+- **Move, rotate and scale on the stage, written into the design.** Move (Q) puts a gizmo on the part: arrows move
+  along X, Y and Z, rings turn about them through the part's middle, and on the body of a one-body design a square
+  scales it about its middle. On a part of an assembly the new placement is written into that part's declaration
+  (its `move=` and `rotate=`), and the parts fixed to it move with it; on a body it is a Placement feature with the
+  numbers in it. Each placement is one revision built from the source. Parts are placed at rest, assembled. A
+  building block with no source, or a placement the code computes, says why and nothing is saved.
+- **Type the value while you drag.** Dragging a face, a handle or the gizmo, type a number: it shows beside the
+  pointer, and Enter sets exactly that value (not rounded to a step). Outside the parameter's range it is refused with
+  the range.
+- **Edit a dimension on the model.** Double-click an overall dimension's number on the stage and type the size: Form
+  Studio finds the parameter that sets it (a rebuild per candidate), solves the value that gives the size (each step a
+  rebuild), says which parameter and the size it measured, and saves it as one revision. Past the parameter's range it
+  goes as far as the range allows and says so.
+- **The view cube has all 26 views.** The cube is drawn from where the camera stands and turns with it: a face's middle,
+  an edge's band or a corner looks from there, and the camera glides. The region under the pointer is lit, and so is
+  the view you are looking from.
+- **Clarify selection.** Faces that lie on each other under the pointer, or any Alt-click, list what is there, nearest
+  first, with the depth of each; a row picks it.
+- **The Bench sheet is faster to use.** Enter in its find field runs the first match that fits the design in front
+  (one that does not fit is opened instead). A star pins a row: starred rows lead their chapter, are remembered on
+  this computer, and are listed in the ribbon's More. A row the design has nothing for has Start instead of Run, which
+  opens a new design with a starter written in. The opened row shows an example picture, rendered by Form Studio from a
+  bundled sample when the app is built (a map's picture is the map computed on the sample), and says what it works
+  on, what you give, what you get and what it needs, with sizes.
+
+### Changed
+
+- **Silhouette and X-ray read better on paper.** Silhouette is a soft ink on the paper rather than a black block: flat,
+  lifting a breath on faces that look up and giving way to the paper at grazing angles. X-ray is a cool tinted glass,
+  nearly clear where it faces you and firm at its outline, with the edges through it drawn crisper.
+- **Calmer curvature and draft maps.** Curvature has a neutral band near zero, a tint up to the 95th percentile and
+  full colour only past twice that, so a part of plain cylinders no longer reads as all amber. Draft colours only the
+  failing area in full; a passing face carries a faint tint of its side that fades within 12° of the threshold. Each
+  legend states the thresholds.
+- **Catalogue parts: maker hardware from the makers' own drawings.** NEMA 8, 11 and 14 steppers beside 17 and 23,
+  MISUMI 3030 and 4040 T-slot profiles with their pre-assembly nuts and corner brackets, HIWIN MGN7 to MGN15 rails and
+  blocks, 68x miniature bearings, GT2 idlers, the Raspberry Pi 4, 5, Zero 2 W and Pico, Arduino Uno and Nano,
+  ESP32-DevKitC and a USB-C breakout, SG90 and MG996R servos, 4010 and 5015 fans, Omron SS-5 and D2F micro switches,
+  B3F buttons and two DC jacks. Each is a parametric model whose every number names the datasheet or drawing, where on
+  it, and the date it was read (specified); what no document gave is marked assumed with the reason, or asked for (a
+  NEMA 14's hole spacing). Search them by category in Bench › Design › Catalogue parts, see each one over its mating
+  cut, and place it on a picked hole or face in one action: the holes, pocket or cut-out cut, the part in the parts
+  list with its document, the fit checked. MCP `catalogue_parts`, `form parts catalogue|preview`.
+- **Vendor STEP files as parts.** A McMaster-Carr or MISUMI STEP you attach becomes a purchased part with the link and
+  the date; a part number only when you give one, never a price. `catalogue_parts` action `attach_step`,
+  `form parts attach`.
+- **Service preflight with dated rule tables.** The flat pattern or a DXF against a cut service's charts per material
+  and thickness: part size for cutting (instant and custom quote), bending offered, the service's bend radius and
+  K-factor, the minimum flange before the bend, bend length, the material page's hole and hole-to-edge rules. Each row
+  is ✅, ❌ or ❓ with its page and the date it was read; where two of the service's pages disagree the row says so.
+  Bench › Make › Service preflight. **Fetch the current published specs** first shows the pages it would read; only a
+  second click requests them, and the rows read again are kept with their date beside the shipped table. Nothing is
+  uploaded and nothing is ordered. MCP `service_specs`, `service_preflight(fetched=True)`, `form sheet specs [--fetch]`.
+
+- **Displacement textures as a feature.** Knurl, hex, leather, wood, carbon, brick, Voronoi, noise, ribs or any
+  grayscale image, on a design's faces or on any mesh you bring (STL, OBJ, PLY, 3MF). On a design it is one feature
+  with two parameters (Texture depth, Texture size): the STEP keeps the smooth solid, the STL, 3MF, OBJ, GLB and the
+  stage carry the texture, and nothing is baked. Triplanar or solid patterns leave no UV seam; knurl and flutes close
+  round the axis; edges are split to the texture's resolution; faces are picked by feature, by a point on a mesh, by a
+  box, or left smooth by angle (the top skin, the underside), with the depth fading out at every border. Every result
+  is audited on its triangles: closed, oriented, its shells, and no two triangles crossing (an exact test); only then
+  is it printable. The Bench's Texture row (Design), `form texture`, MCP `texture`. docs/TEXTURES.md.
+- **Process-grade meshes of the solid.** Watertight, conforming across faces, the solid's edges and corners kept, at
+  a target edge length that shortens where the surface curves so it stays within a chord; near-equilateral and
+  sliver-free by isotropic remeshing. Every result states min angle, aspect, slivers, edge length against the target
+  and the deviation from the surface, beside the kernel tessellation's own (a filleted block with a hole: min angle
+  11° and no slivers, against 93 % slivers). The Bench's Mesh quality row (Make), `form mesh quality`, MCP
+  `mesh_quality`. docs/MESHING.md.
+- **Scan check.** A 3D scan of the made part against the design: aligned by its principal axes and point-to-plane ICP
+  (a symmetric part is said to be ambiguous), its signed deviation drawn on the part (missing material blue, extra
+  warm, the tolerance marked), the regions beyond the tolerance, the scan's wall thickness; least-squares spheres,
+  cylinders and planes with residuals and parameter uncertainties, and the distances and angles between them with a
+  Monte Carlo uncertainty; a flatbed image measured like a measuring microscope, UNCALIBRATED on its dpi until a
+  reference on the glass calibrates it; cleanup and a reduction held within a measured error; a solid through the
+  reconstruction route. Every number is measured from the scan; the scan's accuracy is assumed until you give it, and
+  every answer says which. The Bench's Scan check row (Check), `form scan`, MCP `scan_check`. docs/SCAN_CHECK.md.
 - **Settings › Modules.** One page for everything optional: each module by name (Mesh-to-CAD, Learned
   reconstruction, Collision, Strength, Robot simulation, Example library, Board, Routing and the Slicing modules), what
   it adds, its size on this computer, and where it stands: Not installed, Installing with a percentage, Ready, or Needs

@@ -9,6 +9,8 @@ import "F.js" as F
 // On release the value is committed as one revision. A value the design refuses (a constraint, a failed build) is
 // not saved: the readout says why and the part snaps back. A drag over a draft that was already open adds to that
 // draft instead (its other changes are not committed for you).
+// Typed values: while the drag is under way, typing a number shows it beside the pointer, and Enter sets exactly that
+// value (not rounded to a step; outside the parameter's range it is refused with the range) and ends the drag there.
 // Every other press passes through to the viewport underneath (orbit, pick, measure, annotate).
 Item {
     id: fd
@@ -30,6 +32,29 @@ Item {
     property string phase: ""
     property string said: ""                 // the outcome in words (the refusal's reason)
     readonly property var best: info && info.best ? info.best : null
+    property real _typedWait: NaN            // a number typed and entered before the engine said which parameter
+    property bool _typedDone: false          // ended by Enter: the mouse's release that follows changes nothing
+    TypeIn { id: typeIn
+        onEntered: function (v) { if (!fd.best) { fd._typedWait = v; return } fd.typed(v) }
+        onCancelled: if (fd.active) { fd.active = false; typeIn.stop(); if (fd.best && !isNaN(fd.value)) { fd.value = fd.from; Store.setParam(fd.best.key, fd.from, true) } fd.finish() } }
+    readonly property alias typedText: typeIn.text
+    // Enter on a typed number: exactly that value, or the range it must be in
+    function typed(v) {
+        var b = best
+        typeIn.stop()
+        if (v < b.min - 1e-9 || v > b.max + 1e-9) {
+            active = false; _typedDone = true
+            if (!isNaN(value) && value !== from) Store.setParam(b.key, from, true)
+            value = v; phase = "refused"
+            said = b.label + " is between " + F.fmt(b.min, 2) + " and " + F.fmt(b.max, 2) + (b.unit ? " " + b.unit : "") + ": " + F.fmt(v, 2) + " is not kept."
+            hide.interval = 6000; hide.restart()
+            return
+        }
+        value = v
+        Store.setParam(b.key, v)
+        active = false; _typedDone = true
+        finish()
+    }
 
     function valueFor(mm) {                  // dragface.value_for: travel → value, on its step, in its range
         var b = best
@@ -52,11 +77,15 @@ Item {
     function begin(h, x, y) {
         down = Qt.point(x, y); at = down
         travel = 0; info = null; value = NaN; from = NaN; active = true; asking = true; snapped = ""; phase = ""; said = ""
+        _typedWait = NaN; _typedDone = false; typeIn.start()
         hide.stop(); settle.stop()
         ownDraft = !Store.hasDraft
         // which way the face's normal points on screen, in pixels per millimetre
         var s = Qt.vector3d(h.shown[0], h.shown[1], h.shown[2]).plus(vp.shift)
-        var n = Qt.vector3d(h.normal[0], h.normal[1], h.normal[2])
+        // the normal as drawn: a part of an assembly is turned by its placement (h.normal stays in the part's own frame,
+        // which is what the engine measures in)
+        var ns = h.normalShown || h.normal
+        var n = Qt.vector3d(ns[0], ns[1], ns[2])
         var a = vp._px(s), b = vp._px(s.plus(n.times(10)))
         var dx = a && b ? (b.x - a.x) / 10 : 0, dy = a && b ? (b.y - a.y) / 10 : 0
         // a face seen square-on: pull up to push it out
@@ -66,11 +95,13 @@ Item {
             fd.asking = false
             fd.info = r
             if (r.best) { fd.from = r.best.value; fd.apply() }
+            if (r.best && !isNaN(fd._typedWait)) { var tv = fd._typedWait; fd._typedWait = NaN; fd.typed(tv); return }
             if (!fd.active) fd.finish()
         }, function (err) { fd.asking = false; fd.info = { text: err && err.message ? err.message : "This face could not be traced to a parameter." } })
     }
     function move(x, y, mods) {
         at = Qt.point(x, y)
+        if (typeIn.typing) return                // a typed number holds the value; the pointer only carries the readout
         shift = !!(mods & Qt.ShiftModifier)
         var d = dir, mx = x - down.x, my = y - down.y
         var t = (mx * d.x + my * d.y) / (d.x * d.x + d.y * d.y)
@@ -149,16 +180,25 @@ Item {
             fd.begin(h, e.x, e.y)
         }
         onPositionChanged: function (e) { if (fd.active) fd.move(e.x, e.y, e.modifiers) }
-        onReleased: { fd.active = false; fd.finish() }
-        onCanceled: { fd.active = false; fd.finish() }
+        onReleased: fd.release()
+        onCanceled: fd.release()
     }
     readonly property bool busy: phase === "building" || phase === "saving"
+    // the mouse let go: a number being typed keeps the drag open until Enter (or Esc); else the value is kept
+    function release() {
+        if (_typedDone) { _typedDone = false; return }
+        if (typeIn.typing && active) return
+        active = false; typeIn.stop(); finish()
+    }
 
     // ── handles: a round feature that is selected (a fillet, a hole's wall, a boss) shows where to drag it ──
     property var handles: []
     property string _hkey: ""
-    readonly property string handleKey: Store.feature && Store.project && !vp.asm && !vp.mapShown && !vp.sketching && !Store.compare && vp.interactive && !vp.lite
-                                        ? Store.pid + "|" + Store.project.head + "|" + Store.feature + "|" + JSON.stringify(Store.draftValues || {}) : ""
+    // on a part of an assembly too: the feature's part is found from what is drawn, and its handle rides with the part
+    // (where it is assembled, exploded or swung by a joint)
+    readonly property string handlePart: vp.asm && Store.feature ? vp.partOfFeature(Store.feature) : ""
+    readonly property string handleKey: Store.feature && Store.project && (!vp.asm || handlePart !== "") && !vp.mapShown && !vp.sketching && !Store.compare && vp.interactive && !vp.lite
+                                        ? Store.pid + "|" + Store.project.head + "|" + Store.feature + "|" + handlePart + "|" + JSON.stringify(Store.draftValues || {}) : ""
     onHandleKeyChanged: handleFetch.restart()
     Timer { id: handleFetch; interval: 220
         onTriggered: {
@@ -175,23 +215,33 @@ Item {
                 var ra = fd.vp.az * Math.PI / 180, re = fd.vp.el * Math.PI / 180
                 var eye = [Math.sin(ra) * Math.cos(re), -Math.cos(ra) * Math.cos(re), Math.sin(re)]
                 var pts = (r.handles || []).filter(function (h) { return h.face !== "plane" }), bestH = null, bs = 9
-                pts.forEach(function (h) { var c = h.normal[0] * eye[0] + h.normal[1] * eye[1] + h.normal[2] * eye[2]
+                var pt = fd.handlePart
+                pts = pts.map(function (h) { return fd.placed(h, pt) })
+                pts.forEach(function (h) { var c = h.normalShown[0] * eye[0] + h.normalShown[1] * eye[1] + h.normalShown[2] * eye[2]
                     var sc = c < 0.12 ? 5 + Math.abs(c) : Math.abs(c - 0.57); if (sc < bs) { bs = sc; bestH = h } })
                 fd.handles = bestH ? [bestH] : []
             }, function () { if (fd._hkey === k) fd.handles = [] })
         } }
+    // a handle where it is drawn: on a part of an assembly, moved and turned by the part's placement now
+    function placed(h, part) {
+        if (!part) return { at: h.at, shown: h.at, normal: h.normal, normalShown: h.normal, face: h.face, part: "" }
+        var x = vp.partXf(vp.partById(part)), a = Qt.vector3d(h.at[0], h.at[1], h.at[2]), n = Qt.vector3d(h.normal[0], h.normal[1], h.normal[2])
+        var s = x.rot.times(a).plus(x.pos), m = x.rot.times(n)
+        return { at: h.at, shown: [s.x, s.y, s.z], normal: h.normal, normalShown: [m.x, m.y, m.z], face: h.face, part: part }
+    }
     Repeater {
         model: fd.handles
         Item {
             id: hd
             objectName: "dragHandle"
             required property var modelData
-            readonly property var h: ({ at: modelData.at, shown: modelData.at, normal: modelData.normal })
+            // re-placed as the part moves (a joint, the explode): the handle stays on its face
+            readonly property var h: { var _d = [fd.vp.pose, fd.vp.explode, fd.vp.asmMode]; return fd.placed(modelData, modelData.part || "") }
             // where it is on screen, and which way the normal points there (follows the camera)
-            readonly property var px: { var _d = [fd.vp.dist, fd.vp.az, fd.vp.el, fd.vp.target, fd.vp.shift, fd.vp.fitK, fd.vp.width, fd.vp.height, fd.vp.shownLeft, fd.vp.shownTop]
-                return fd.vp.designPx(Qt.vector3d(modelData.at[0], modelData.at[1], modelData.at[2])) }
-            readonly property var tip: { var _d = px
-                return fd.vp.designPx(Qt.vector3d(modelData.at[0] + modelData.normal[0] * 8, modelData.at[1] + modelData.normal[1] * 8, modelData.at[2] + modelData.normal[2] * 8)) }
+            readonly property var px: { var _d = [fd.vp.dist, fd.vp.az, fd.vp.el, fd.vp.target, fd.vp.shift, fd.vp.fitK, fd.vp.width, fd.vp.height, fd.vp.shownLeft, fd.vp.shownTop, h]
+                return fd.vp.designPx(Qt.vector3d(h.shown[0], h.shown[1], h.shown[2])) }
+            readonly property var tip: { var _d = px, s = h.shown, n = h.normalShown
+                return fd.vp.designPx(Qt.vector3d(s[0] + n[0] * 8, s[1] + n[1] * 8, s[2] + n[2] * 8)) }
             readonly property real ang: px && tip ? Math.atan2(tip.y - px.y, tip.x - px.x) * 180 / Math.PI : -90
             // it stays while it is dragged (its press holds the pointer) and only fades
             visible: !!px
@@ -208,8 +258,8 @@ Item {
             MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.SizeAllCursor; preventStealing: true
                 onPressed: function (e) { var p = mapToItem(fd, e.x, e.y); fd.begin(hd.h, p.x, p.y) }
                 onPositionChanged: function (e) { if (fd.active) { var p = mapToItem(fd, e.x, e.y); fd.move(p.x, p.y, e.modifiers) } }
-                onReleased: { fd.active = false; fd.finish() }
-                onCanceled: { fd.active = false; fd.finish() } }
+                onReleased: fd.release()
+                onCanceled: fd.release() }
             Tip { show: hm.containsMouse && !hm.pressed; text: "Drag to change it. Shift snaps to whole steps and to other faces. Released, it is saved as one revision." }
         }
     }
@@ -219,7 +269,9 @@ Item {
         id: tag
         objectName: "faceDragTag"
         visible: fd.active || !!fd.info || fd.phase !== ""
-        x: Math.min(fd.at.x + 16, fd.width - width - 8); y: Math.max(8, fd.at.y - height - 14)
+        // beside the pointer, never under the pane at the stage's right or the view cube beside it
+        readonly property real roomR: Math.min(fd.width, fd.vp.labelRight > 0 ? fd.vp.labelRight - 84 : fd.width) - 8
+        x: Math.max(8, Math.min(fd.at.x + 16, roomR - width)); y: Math.max(8, fd.at.y - height - 14)
         width: Math.min(420, col.implicitWidth + 18); height: col.implicitHeight + 12; radius: Theme.rXs
         color: Theme.alpha(Theme.plate2, 0.96); border.color: Theme.alpha(fd.phase === "refused" ? Theme.signal : Theme.datum, 0.55)
         Column {
@@ -228,7 +280,8 @@ Item {
             Txt {
                 objectName: "faceDragLabel"
                 kind: "fine"; tone: 1; mono: !!fd.best; wrapMode: Text.NoWrap; color: fd.phase === "refused" ? Theme.signal : Theme.datum
-                text: fd.asking ? "Finding what drives this face…"
+                text: fd.asking ? "Finding what drives this face…" + (fd.typedText ? "  " + fd.typedText + " ⏎" : "")
+                    : fd.best && fd.typedText && fd.active ? fd.best.label + "  " + F.fmt(fd.from, 2) + " → " + fd.typedText + " " + (fd.best.unit || "") + "   Enter sets it"
                     : fd.best ? fd.best.label + "  " + F.fmt(fd.from, 2) + " → " + F.fmt(isNaN(fd.value) ? fd.from : fd.value, 2) + " " + (fd.best.unit || "")
                     : fd.info && fd.info.text ? fd.info.text : ""
             }
@@ -236,7 +289,7 @@ Item {
                 kind: "fine"; tone: 3; wrapMode: Text.NoWrap
                 visible: !!fd.best && fd.phase === ""
                 text: fd.best ? (fd.snapped ? "Shift: " + fd.snapped : (fd.info.feature_label || "") + " · " + F.fmt(Math.abs(fd.best.rate), 2) + " mm per " + (fd.best.unit || "unit"))
-                                + (fd.impact() ? " · " + fd.impact() : "") : ""
+                                + (fd.impact() ? " · " + fd.impact() : "") + (fd.active && !fd.typedText ? " · type a number for an exact value" : "") : ""
             }
             Txt {
                 objectName: "faceDragOutcome"

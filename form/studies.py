@@ -46,7 +46,8 @@ STATES = ("never", "current", "stale", "failed", "running", "unavailable", "n/a"
 BY = ("engine", "agent", "person")       # who runs it: Form Studio here, the agent (it must look), or a person
 PROVIDERS: tuple = ("form.massprops", "form.modelling", "form.fea.bench", "form.calc.bench", "form.inverse.bench",
                     "form.dfm", "form.sheet", "form.cam", "form.drawing.bench", "form.bom", "form.motion", "form.board.api",
-                    "form.printphys.bench", "form.costing", "form.stack.bench", "form.lattice.bench", "form.reports")   # later waves: each has register_studies(register)
+                    "form.printphys.bench", "form.costing", "form.stack.bench", "form.lattice.bench", "form.reports",
+                    "form.parts_api", "form.scan.bench", "form.surfacebench")   # later waves: each has register_studies(register)
 RUNNING_TTL = 6 * 3600                   # a run marker older than this is a process that died, not a run
 
 
@@ -480,6 +481,13 @@ def _store_state(ctx, s: Study, full: bool) -> dict:
 def listing(st, p: dict, group: str | None = None, include_na: bool = True) -> dict:
     ctx = Ctx(st, p)
     rows = [entry(ctx, s) for s in registry() if group in (None, s.group)]
+    from . import benchcards                      # the opened row: works on, you give, you get, needs, an example
+    for r in rows:
+        try:
+            r["card"] = benchcards.card(r)
+            r["start"] = benchcards.starter(r, st.cfg)
+        except Exception:                         # noqa: BLE001 - a card never breaks the list
+            r["card"], r["start"] = None, None
     if not include_na:
         rows = [r for r in rows if r["state"] != "n/a"]
     counts = {k: sum(1 for r in rows if r["state"] == k) for k in STATES}

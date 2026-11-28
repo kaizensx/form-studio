@@ -23,6 +23,7 @@ Column {
         : kind === "stack" ? [Results.fmt(r.gap.nominal, ""), "mm gap, RSS " + Results.fmt(r.rss[0], "") + " to " + Results.fmt(r.rss[1], "mm")]
         : kind === "topology" ? [String(Math.max(0, (r.history || []).length - 1)), "iterations" + (r.converged ? ", converged" : ", stopped before converging")]
         : kind === "lattice" ? [Results.fmt(r.density.measured !== null && r.density.measured !== undefined ? r.density.measured : r.density.computed, ""), "relative density, " + r.label]
+        : kind === "scan" ? [F.fmt(100 * r.stats.within_tol_share, 1) + " %", "of the scan within ±" + Results.fmt(r.tolerance, "mm")]
         : kind === "front" ? [String(r.front.length), r.app === "inverse" ? "variants on the front" : "orientations on the front"]
         : kind === "motion" && r.clearance && r.clearance.min ? [Results.fmt(r.clearance.min.clearance_mm, ""), "mm smallest gap, at " + Results.fmt(r.clearance.min.t, "s")] : null
     spacing: 10
@@ -169,6 +170,8 @@ Column {
             Line { required property var modelData; objectName: "stackShare"; k: modelData.label; v: F.fmt(modelData.percent, 1) + " %"; ev: "computed" } }
     }
 
+    // ── a scan check: its numbers, how they are known, the regions (ScanCard.qml) ──
+    ScanCard { width: parent.width; r: rc.kind === "scan" ? rc.r : null }
     // ── topology: the run, iteration by iteration ──
     // ── a lattice: its density three ways, and what was built ──
     Column { width: parent.width; spacing: 2; visible: rc.kind === "lattice"

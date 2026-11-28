@@ -25,6 +25,7 @@ var MODES = {
             { id: "rib", icon: "separator_vertical", label: "Rib", hint: "A thin wall from an open profile, grown to the faces around it.", extra: true, need: { kind: ["rib"] }, ask: "Add a rib to this design: an open line from  to , 2 mm thick." }
         ] },
         { id: "modify", caption: "Modify", tools: [
+            { id: "transform", icon: "move_3d", label: "Move", keys: "Q", hint: "Move, rotate or scale the body, or move and rotate a part of the assembly, with a gizmo. Type a number while dragging for an exact value. The placement is written into the design as one revision." },
             { id: "fillet", icon: "radius", label: "Fillet", keys: "Shift+F", hint: "Pick the edges to round." },
             { id: "chamfer", icon: "triangle", label: "Chamfer", keys: "Shift+C", hint: "Pick the edges to bevel." },
             { id: "hole", icon: "circle_dot", label: "Hole", keys: "Shift+H", hint: "Pick a flat face: a hole there, to a standard size." },

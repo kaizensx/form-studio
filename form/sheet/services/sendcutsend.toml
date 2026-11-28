@@ -76,3 +76,567 @@ radius_note = "Bend radius and K factor are set per material thickness ... we do
 radius_source = "scs-bending"
 box_note = "we're unable to form boxes that close in on themselves"
 max_flat_note = "The 5052 page gives 44 × 68 in (instant) and 59 × 119 in (custom) in its spec section and 30 × 44 in (instant) and 30 × 56 in (custom) in its FAQ; the limit for flat parts is not checked until the pages agree."
+
+# ---- rule tables per material and thickness (read 2026-11-28) -----------------------------------------------------
+# Copied row by row from the service's published charts. Each row names its page; a thickness that is not a row here
+# is not checked. The pages carry no dates: `form sheet specs --fetch` reads them again, only when a person asks,
+# showing the URLs first; nothing is uploaded and nothing is ordered.
+
+[[source]]
+id = "scs-minmax"
+title = "Min/Max Part Size Chart (cutting), Metals"
+publisher = "SendCutSend"
+url = "https://sendcutsend.com/materials/min-max/"
+published = "undated"
+read = "2026-11-28"
+
+[[source]]
+id = "scs-processing"
+title = "Processing Size Chart, Min/max part sizes for bending"
+publisher = "SendCutSend"
+url = "https://sendcutsend.com/materials/processing-min-max/"
+published = "undated"
+read = "2026-11-28"
+
+[[source]]
+id = "scs-bend-calc"
+title = "Bending Calculator, Bending specifications per material"
+publisher = "SendCutSend"
+url = "https://sendcutsend.com/bending-calculator/"
+published = "undated"
+read = "2026-11-28"
+
+[[source]]
+id = "scs-5052-faq"
+title = "5052 Aluminum sheet guide, Minimum features and hole sizes in 5052"
+publisher = "SendCutSend"
+url = "https://sendcutsend.com/materials/5052-aluminum/"
+published = "undated"
+read = "2026-11-28"
+
+[rules]
+# Minimum hole: the cutting guidelines give 50 % of t, the 5052 page gives 1 × t. Between the two the row is ❓.
+hole_min_strict = 1.0
+hole_min_strict_source = "scs-5052-faq"
+hole_min_strict_quote = "Minimum hole size: Equal to material thickness"
+hole_min_strict_materials = ["al_5052_h32"]
+hole_edge = 2.0
+hole_edge_source = "scs-5052-faq"
+hole_edge_quote = "Spacing from edges: Leave at least 2x thickness between a hole and an edge"
+hole_edge_materials = ["al_5052_h32"]
+u_channel_ratio = 2.0
+u_channel_source = "scs-bending"
+u_channel_quote = "Sheet metal: base must be at least 2x the flange length (2:1 ratio)"
+fetch_urls = ["https://sendcutsend.com/materials/min-max/", "https://sendcutsend.com/materials/processing-min-max/", "https://sendcutsend.com/bending-calculator/"]
+# In each [[bend]] row, k, bend_deduction_in, calc_radius_in and calc_min_flange_in are the Bending Calculator's
+# columns (scs-bend-calc) for the same thickness; the rest is the Processing Size Chart (scs-processing).
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.04
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.063
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.08
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.09
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.1
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.125
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.187
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.5, 0.75]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.25
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.5, 0.75]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.313
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [0.75, 1]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.375
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [0.75, 1]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "al_5052_h32"
+t_in = 0.5
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [1, 1]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.03
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.048
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.059
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.074
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.104
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.119
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.135
+max_instant_in = [68, 44]
+max_custom_in = [119, 59]
+min_in = [0.25, 0.375]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.187
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [0.5, 0.75]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.25
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [0.5, 0.75]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.313
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [1, 1]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.375
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [1, 1]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[cut_size]]
+material = "steel_mild"
+t_in = 0.5
+max_instant_in = [56, 44]
+max_custom_in = [119, 59]
+min_in = [1, 1]
+process = "Fiber Laser"
+source = "scs-minmax"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.04
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.024
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.255
+min_flange_formed_in = 0.286
+k = 0.45
+bend_deduction_in = 0.062
+calc_radius_in = 0.024
+calc_min_flange_in = 0.286
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.063
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.035
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.255
+min_flange_formed_in = 0.303
+k = 0.42
+bend_deduction_in = 0.096
+calc_radius_in = 0.035
+calc_min_flange_in = 0.303
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.08
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.038
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.255
+min_flange_formed_in = 0.313
+k = 0.48
+bend_deduction_in = 0.116
+calc_radius_in = 0.038
+calc_min_flange_in = 0.313
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.09
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.032
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.255
+min_flange_formed_in = 0.326
+k = 0.37
+bend_deduction_in = 0.142
+calc_radius_in = 0.032
+calc_min_flange_in = 0.326
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.1
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.125
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.368
+min_flange_formed_in = 0.463
+k = 0.4
+bend_deduction_in = 0.191
+calc_radius_in = 0.125
+calc_min_flange_in = 0.463
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.125
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.125
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.368
+min_flange_formed_in = 0.476
+k = 0.44
+bend_deduction_in = 0.216
+calc_radius_in = 0.125
+calc_min_flange_in = 0.476
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.187
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.25
+max_bend_length_in = 58.0
+min_flange_flat_in = 0.62
+min_flange_formed_in = 0.798
+k = 0.43
+bend_deduction_in = 0.356
+calc_radius_in = 0.25
+calc_min_flange_in = 0.798
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.25
+bendable = true
+min_flat_in = [0.375, 2.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.25
+max_bend_length_in = 58.0
+min_flange_flat_in = 1.15
+min_flange_formed_in = 1.371
+k = 0.42
+bend_deduction_in = 0.442
+calc_radius_in = 0.25
+calc_min_flange_in = 1.371
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.375
+bendable = false
+source = "scs-processing"
+
+[[bend]]
+material = "al_5052_h32"
+t_in = 0.5
+bendable = false
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.03
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.045
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.255
+min_flange_formed_in = 0.286
+k = 0.38
+bend_deduction_in = 0.061
+calc_radius_in = 0.045
+calc_min_flange_in = 0.286
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.048
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.045
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.255
+min_flange_formed_in = 0.298
+k = 0.38
+bend_deduction_in = 0.086
+calc_radius_in = 0.045
+calc_min_flange_in = 0.298
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.059
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.063
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.255
+min_flange_formed_in = 0.309
+k = 0.4
+bend_deduction_in = 0.108
+calc_radius_in = 0.063
+calc_min_flange_in = 0.309
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.074
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.063
+max_bend_length_in = 96.0
+min_flange_flat_in = 0.255
+min_flange_formed_in = 0.32
+k = 0.4
+bend_deduction_in = 0.129
+calc_radius_in = 0.063
+calc_min_flange_in = 0.32
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.104
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.063
+max_bend_length_in = 72.0
+min_flange_flat_in = 0.368
+min_flange_formed_in = 0.459
+k = 0.34
+bend_deduction_in = 0.1815
+calc_radius_in = 0.063
+calc_min_flange_in = 0.459
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.119
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.063
+max_bend_length_in = 56.0
+min_flange_flat_in = 0.368
+min_flange_formed_in = 0.466
+k = 0.38
+bend_deduction_in = 0.1955
+calc_radius_in = 0.063
+calc_min_flange_in = 0.466
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.135
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.1
+max_bend_length_in = 50.0
+min_flange_flat_in = 0.62
+min_flange_formed_in = 0.742
+k = 0.32
+bend_deduction_in = 0.244
+calc_radius_in = 0.1
+calc_min_flange_in = 0.742
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.187
+bendable = true
+min_flat_in = [0.375, 1.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.125
+max_bend_length_in = 46.0
+min_flange_flat_in = 0.62
+min_flange_formed_in = 0.781
+k = 0.36
+bend_deduction_in = 0.3225
+calc_radius_in = 0.125
+calc_min_flange_in = 0.781
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.25
+bendable = true
+min_flat_in = [0.375, 2.5]
+max_flat_in = [30.0, 44.0]
+radius_in = 0.15
+max_bend_length_in = 40.0
+min_flange_flat_in = 1.15
+min_flange_formed_in = 1.361
+k = 0.36
+bend_deduction_in = 0.4215
+calc_radius_in = 0.15
+calc_min_flange_in = 1.361
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.313
+bendable = false
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.375
+bendable = false
+source = "scs-processing"
+
+[[bend]]
+material = "steel_mild"
+t_in = 0.5
+bendable = false
+source = "scs-processing"
+

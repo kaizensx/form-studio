@@ -1377,6 +1377,12 @@ FAMILIES: dict[str, Family] = {f.id: f for f in (
     ISO4762(), DIN912(), ISO7380(), ISO10642(), ISO4032(), ISO7089(), HeatInsert(), Bearing(), Dowel(), ShaftCollar(),
     LinearRod(), LinearBushing(), GT2Pulley(), GT2Belt(), Nema(), Extrusion(), TNut(), Magnet(), ORing())}
 
+# Maker hardware from datasheets (form/makerparts.py, data in form/parts_data/maker.toml) and parts from vendor STEP
+# files the person attached (form/vendorparts.py).
+from . import makerparts as _makerparts, vendorparts as _vendorparts  # noqa: E402
+_makerparts.register(FAMILIES)
+_vendorparts.register(FAMILIES)
+
 
 # ── the API ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def family(fid: str) -> Family:

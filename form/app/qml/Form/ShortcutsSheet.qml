@@ -22,6 +22,7 @@ Column {
             ["Space", "Held over a draft: the committed state"],
             ["A", "Analyze: thickness, zebra, curvature, draft and more"],
             ["E", "Assembly views and joints"],
+            ["Q", "Move, rotate or scale with the gizmo; type a number while dragging"],
             ["T", "History: the revision timeline"],
             ["Esc", "Leave the tool or clear the selection"]] },
          { title: "Conversation", rows: [
@@ -34,7 +35,9 @@ Column {
             [".", "Reset the view"],
             ["H", "Hide or show the selected feature"],
             ["Alt+H", "Show all features"],
-            ["Right-click", "Quick actions for a feature"]] },
+            ["Right-click", "Quick actions for a feature"],
+            ["Alt+click", "List everything under the pointer"],
+            ["Double-click", "On a dimension: type the size"]] },
          { title: "Inside Measure and Annotate", rows: [
             ["D", "Measure: distance"], ["G", "Measure or Annotate: face"], ["O", "Measure: diameter"],
             ["R", "Annotate: edge"], ["P", "Annotate: point"], ["B", "Annotate: brush"], ["L", "Annotate: lasso"],
