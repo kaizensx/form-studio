@@ -206,7 +206,7 @@ Item {
             // ════ the question and the bar ════
             Item {
                 id: hero; width: parent.width
-                height: home.fresh ? home.height : heroCol.y + heroCol.height + Math.round(Math.max(52, Math.min(95, home.height * 0.107)))
+                height: home.fresh ? home.height : heroCol.y + heroCol.height + Math.round(Math.max(40, Math.min(64, home.height * 0.07)))      // the shelf follows the options closely (frame-fit: 95 px was an empty band)
                 readonly property real colW: home.split ? Math.min(Math.round(parent.width * 0.6), 720) : Math.min(parent.width, 760)
                 readonly property bool big: home.width >= 900
                 Column {
@@ -256,7 +256,7 @@ Item {
                     // design it at its right edge (StartModel.qml). Every item is one height on one centre line.
                     Item { id: opts; objectName: "startOptions"; visible: !home.chatting; width: parent.width
                         readonly property int h: 34
-                        readonly property int inset: 10
+                        readonly property int inset: 20         // the composer's inner edge: its numbered starts begin here too
                         height: h
                         opacity: 0; transform: Translate { id: optsLift }
                         Arrive { item: opts; lift: optsLift; beat: 2 }

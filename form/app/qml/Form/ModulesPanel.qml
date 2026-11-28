@@ -58,13 +58,14 @@ Column {
                         readonly property real stateW: 132
                         readonly property real actW: 176
                         objectName: "moduleRow"; readonly property string sid: r.id
-                        width: grp.width; height: asking || removingThis ? 82 : 52; radius: 12; color: index % 2 === 0 ? mp.glass3 : "transparent"
+                        readonly property real baseH: Math.max(52, Math.ceil(txts.implicitHeight) + 16)
+                        width: grp.width; height: baseH + (asking || removingThis ? 30 : 0); radius: 12; color: index % 2 === 0 ? mp.glass3 : "transparent"
                         Rectangle { x: 13; y: 22; width: 7; height: 7; radius: 3.5; color: mp.stateTint(row.r)
                             border.width: row.ready || row.m.state === "update" ? 0 : 1.5; border.color: Theme.ink3 }
-                        Column { x: 34; y: 8; width: parent.width - x - row.sizeW - row.stateW - row.actW - 24; spacing: 2
+                        Column { id: txts; x: 34; y: 8; width: parent.width - x - row.sizeW - row.stateW - row.actW - 24; spacing: 2
                             Txt { width: parent.width; text: row.m.label; font.weight: Theme.wSemi; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
-                            Txt { width: parent.width; tone: 2; font.pixelSize: 12; text: row.m.purpose; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 } }
-                        MouseArea { id: rm; x: 0; width: parent.width - row.actW - 12; height: 52; hoverEnabled: true }
+                            Txt { width: parent.width; tone: 2; font.pixelSize: 12; text: row.m.purpose; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 1.0 } }
+                        MouseArea { id: rm; x: 0; width: parent.width - row.actW - 12; height: row.baseH; hoverEnabled: true }
                         Tip { show: rm.containsMouse; text: row.r.about || row.m.purpose }
                         Txt { visible: row.sizeW > 0; x: parent.width - row.actW - row.stateW - row.sizeW - 12; y: 18; width: row.sizeW - 8
                             mono: true; tone: 2; font.pixelSize: 11; text: row.m.size || ""; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
@@ -89,14 +90,14 @@ Column {
                             Btn { small: true; kind: "quiet"; visible: !row.queued && row.m.state === "missing" && !row.r.installable && !!row.r.manual
                                 icon: "external_link"; text: "Get it"; tip: "Opens its download page"; onClicked: Bridge.openLink(row.r.manual) } }
                         // a non-commercial module: one line, then Install
-                        Row { visible: row.asking; x: 34; y: 50; spacing: 10
+                        Row { visible: row.asking; x: 34; y: row.baseH - 2; spacing: 10
                             Txt { kind: "fine"; tone: 2; anchors.verticalCenter: parent.verticalCenter
                                 text: "Non-commercial use only. Installing accepts its licence (Settings › About › Licences)." }
                             Btn { objectName: "moduleAccept"; small: true; kind: "primary"; text: "Accept and install"
                                 onClicked: { mp.confirming = ""; Store.installSoftware([row.r.id]) } }
                             Btn { small: true; kind: "quiet"; text: "Cancel"; onClicked: mp.confirming = "" } }
                         // Remove asks once: what goes, and that designs stay
-                        Row { objectName: "moduleRemoveConfirm"; readonly property string sid: row.r.id; visible: row.removingThis; x: 34; y: 50; spacing: 10
+                        Row { objectName: "moduleRemoveConfirm"; readonly property string sid: row.r.id; visible: row.removingThis; x: 34; y: row.baseH - 2; spacing: 10
                             Txt { kind: "fine"; tone: 2; anchors.verticalCenter: parent.verticalCenter
                                 text: "Deletes what Form Studio downloaded for it. Your designs are not affected." }
                             Btn { objectName: "moduleRemoveAccept"; small: true; kind: "danger"; text: "Remove"

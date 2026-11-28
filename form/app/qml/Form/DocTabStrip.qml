@@ -10,7 +10,7 @@ Glass {
     property real room: 400                   // the width it may take
     readonly property var model: Frame.all
     readonly property bool on: model.length > 1
-    height: 44; radius: 22
+    height: Theme.capH; radius: height / 2
     FontMetrics { id: fm; font.family: Theme.sans; font.pixelSize: 12; font.weight: Theme.wMedium }
     function natural(t) { return t ? Math.ceil(fm.advanceWidth(t.title)) + 14 + 6 + 20 + (t.key === "design" ? 0 : 18) : 0 }
     readonly property real need: { var w = 8; for (var i = 0; i < model.length; i++) w += Math.min(168, natural(model[i])) + (i ? 2 : 0); return w }
@@ -41,12 +41,12 @@ Glass {
                     color: tab.front ? (Theme.dark ? Theme.glass2 : Theme.plate3) : tm.pressed ? Theme.washPress : tm.containsMouse ? Theme.washHover : "transparent"
                     border.width: tab.front && !Theme.dark ? 1 : 0; border.color: Theme.rule
                     Behavior on color { Tint {} } }
-                Row { x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                Row { x: 10; height: parent.height; spacing: 6
                     Icon { name: tab.modelData.icon || "file"; size: 14; anchors.verticalCenter: parent.verticalCenter
                         color: tab.front ? Theme.datum : tm.containsMouse ? Theme.ink : Theme.ink3 }
-                    Txt { text: tab.modelData.title; font.pixelSize: 12; font.weight: Theme.wMedium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                    Txt { objectName: "docTabTitle"; text: tab.modelData.title; font.pixelSize: 12; font.weight: Theme.wMedium; wrapMode: Text.NoWrap; elide: Text.ElideRight
                         width: Math.min(implicitWidth, tab.width - 10 - 14 - 6 - (tab.modelData.key === "design" ? 10 : 28))
-                        anchors.verticalCenter: parent.verticalCenter; color: tab.front || tm.containsMouse ? Theme.ink : Theme.ink2 } }
+                        anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase; color: tab.front || tm.containsMouse ? Theme.ink : Theme.ink2 } }
                 MouseArea {
                     id: tm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                     preventStealing: true          // the top row moves the window when dragged; a tab keeps its own drag
@@ -88,7 +88,8 @@ Glass {
             id: rest; objectName: "docTabsMore"; visible: ts.hidden > 0; width: 56; height: row.height
             Rectangle { anchors.fill: parent; radius: height / 2; color: rm.pressed ? Theme.washPress : rm.containsMouse || restMenu.opened ? Theme.washHover : "transparent" }
             Row { anchors.centerIn: parent; spacing: 4
-                Txt { mono: true; font.pixelSize: 12; text: "+" + ts.hidden; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap }
+                Txt { mono: true; font.pixelSize: 12; text: "+" + ts.hidden; wrapMode: Text.NoWrap
+                      anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase }
                 Icon { name: "chevron_down"; size: 12; color: Theme.ink3; anchors.verticalCenter: parent.verticalCenter } }
             MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; onClicked: restMenu.opened ? restMenu.close() : restMenu.open() }
             Tip { show: rm.containsMouse; below: true; text: ts.model.length + " open: " + ts.model.map(function (t) { return t.full || t.title }).join(", ") }

@@ -46,6 +46,29 @@ def shot(ui, name):
     img.save(str(Path(out) / f"{name}-{ui.win.width()}-{col}-{os.environ.get('FORM_APPEARANCE', 'dark')}.png"))
 
 
+FRAME = """(function(){function b(n){var it=null;(function walk(x){if(it||!x)return;if(x.objectName===n&&x.visible&&x.width>0){it=x;return}
+var k=x.children||[];for(var i=0;i<k.length;i++)walk(k[i])})(win.contentItem);if(!it)return null;var p=it.mapToItem(null,0,0);
+return {x:p.x,y:p.y,w:it.width,h:it.height,bandL:it.bandL,bandR:it.bandR}}
+return {r:b('toolRibbon'),caps:['titleCapsule','docTabs','stageTabs','toolsCapsule'].map(b).filter(function(c){return !!c})}})()"""
+
+
+def frame(ui, what):
+    """The frame grid: the ribbon centred in its band within 2 px; every capsule of the top row one height and one
+    centre line."""
+    f = ui.js(FRAME)
+    r = f["r"]
+    if r:
+        left, right = r["x"] - r["bandL"], r["bandR"] - (r["x"] + r["w"])
+        print(f"FRAME {what}: ribbon {r['x']:.0f}+{r['w']:.0f} in {r['bandL']:.0f}..{r['bandR']:.0f}: {left:.1f} left, {right:.1f} right", flush=True)
+        if os.environ.get("FORM_SPACE_REPORT") != "1":
+            ui.check(abs(left - right) <= 2 and min(left, right) >= -0.5, f"{what}: the ribbon is centred in its band: {left:.1f} left, {right:.1f} right")
+    hs = sorted({round(c["h"], 1) for c in f["caps"]})
+    cs = sorted({round(c["y"] + c["h"] / 2, 1) for c in f["caps"]})
+    print(f"FRAME {what}: top-row capsules {len(f['caps'])}, heights {hs}, centre lines {cs}", flush=True)
+    if os.environ.get("FORM_SPACE_REPORT") != "1":
+        ui.check(len(f["caps"]) >= 3 and len(hs) == 1 and len(cs) == 1, f"{what}: every top-row capsule is one height on one centre line: {hs} {cs}")
+
+
 def measure(ui, what, tall=None, idle=False):
     ui.settle(1500)
     m = ui.js(BOX)
@@ -64,6 +87,7 @@ def measure(ui, what, tall=None, idle=False):
         ui.check(h >= tall, f"{what}: the free stage is {h:.0%} of the window's height; at least {tall:.0%}")
     # the ribbon holds the four tools: no dock on the stage
     ui.check(not ui.exists("toolDock"), f"{what}: no tool dock while the ribbon shows")
+    frame(ui, what)
     if idle:
         ui.check(not ui.exists("toolCapsule"), f"{what}: no options capsule while no tool has anything to say")
     return m

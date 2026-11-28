@@ -1,10 +1,11 @@
 import QtQuick
 import "F.js" as F
 
-// The four modes of a design as one glass capsule in the middle of the top bar: Design, Check, Make, Document, each
-// with one line that says where it stands (how many features, what the checks say, whether it can be released, how
-// many documents there are). The lit segment glides to the mode you pick (180 ms); its line is in the accent, because
-// that is where you are. Green and amber on the other lines are states, never decoration.
+// The four modes of a design as one glass capsule in the top bar: Design, Check, Make, Document. It is one height
+// with the rest of the top row (Theme.capH) and its words stand on the row's baseline. Where a mode stands (how many
+// features, what the checks say, whether it can be released, how many documents there are) is said in its tooltip;
+// a state worth seeing at a glance (all pass, to review, failed, a draft open, released) is a dot after the word.
+// The lit segment glides to the mode you pick (180 ms). Green, amber and red are states, never decoration.
 // Describe is the Overview (the design capsule opens it) and Fit is a study in Check: neither is a mode.
 Glass {
     id: tabs
@@ -23,16 +24,16 @@ Glass {
     }
     function noteColor(c) { return c === "ok" ? Theme.pass : c === "warn" ? Theme.amber : c === "fail" ? Theme.signal : c === "draft" ? Theme.datum : Theme.ink3 }
 
-    // each segment is 118 wide when there is room for that (the mockup's), wider when its words need it
+    // each segment is 112 wide when there is room for that, wider when its words need it
     property var needs: [0, 0, 0, 0]
     function setNeed(i, w) { if (needs[i] === w) return; var n = needs.slice(); n[i] = w; needs = n }
     readonly property int count: Store.stages.length
-    readonly property real least: Math.max(64, Math.min(118, (room - 8 - 2 * (count - 1)) / Math.max(1, count)))
+    readonly property real least: Math.max(64, Math.min(112, (room - 8 - 2 * (count - 1)) / Math.max(1, count)))
     function segW(i) { return Math.max(least, Math.min(needs[i] + 32, Math.max(least, (room - 8) / Math.max(1, count)))) }
     // as wide as it is when every segment has its words in full (the top bar centres it when there is room for that)
     readonly property real natural: { var t = 8; for (var i = 0; i < count; i++) t += Math.max(64, needs[i] + 32) + (i ? 2 : 0); return t }
     readonly property real total: { var t = 8; for (var i = 0; i < count; i++) t += segW(i) + (i ? 2 : 0); return t }
-    width: Math.min(room, total); height: 52; radius: 26
+    width: Math.min(room, total); height: Theme.capH; radius: height / 2
 
     Rectangle { id: lit; y: 4; height: tabs.height - 8; radius: height / 2; color: Theme.dark ? Theme.glass2 : Theme.plate3
         readonly property Item seg: stageRep.count > tabs.at ? stageRep.itemAt(tabs.at) : null
@@ -54,22 +55,24 @@ Glass {
                 required property int index
                 readonly property bool on: Store.mode === modelData.id
                 readonly property var note: tabs.stageNote(modelData.id)
-                readonly property real need: Math.ceil(Math.max(tl.implicitWidth, tn.implicitWidth))
+                readonly property bool dotted: note[1] !== ""
+                readonly property real need: Math.ceil(tl.implicitWidth) + (dotted ? 12 : 0)
                 onNeedChanged: tabs.setNeed(index, need)
                 Component.onCompleted: tabs.setNeed(index, need)
                 width: tabs.segW(index); height: row.height
                 Rectangle { anchors.fill: parent; radius: height / 2; color: tab.on ? "transparent" : tm.pressed ? Theme.washPress : tm.containsMouse ? Theme.washHover : "transparent"
                     Behavior on color { Tint {} } }
-                Column { anchors.centerIn: parent; spacing: 2
-                    Txt { id: tl; anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.title; font.weight: Theme.wSemi; font.pixelSize: 13; font.letterSpacing: -0.1
+                Item { anchors.horizontalCenter: parent.horizontalCenter; width: tab.need; height: parent.height
+                    Txt { id: tl; objectName: "stageTitle"; text: tab.modelData.title; font.weight: Theme.wSemi; font.pixelSize: 13; font.letterSpacing: -0.1
+                        anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase
                         color: tab.on || tm.containsMouse ? Theme.ink : Theme.ink2; Behavior on color { Tint {} } wrapMode: Text.NoWrap }
-                    Txt { id: tn; anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: Theme.tFine; text: tab.note[0]; wrapMode: Text.NoWrap; visible: text !== ""
-                        width: Math.min(implicitWidth, tab.width - 12); elide: Text.ElideRight
-                        // where you are is in the accent; elsewhere a line is only coloured when it is a state
-                        color: tab.note[1] === "fail" ? Theme.signal : tab.on ? (tab.note[1] === "warn" ? Theme.amber : Theme.datum) : tabs.noteColor(tab.note[1])
-                        Behavior on color { Tint {} } } }
+                    // the state, at a glance: on the words' x-height, after the word
+                    Rectangle { objectName: "stageDot-" + tab.modelData.id; visible: tab.dotted; width: 6; height: 6; radius: 3
+                        x: tl.width + 6; y: Math.round(parent.height / 2 + Theme.capBase - 4.5 - height / 2)
+                        color: tabs.noteColor(tab.note[1]); Behavior on color { Tint {} } } }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.setStage(tab.modelData.id) }
-                Tip { show: tm.containsMouse; below: true; text: tab.modelData.hint; keys: Theme.modeMod + "+" + Store.stageKey[tab.modelData.id] }
+                Tip { show: tm.containsMouse; below: true; text: (tab.note[0] ? tab.note[0] + ". " : "") + tab.modelData.hint
+                      keys: Theme.modeMod + "+" + Store.stageKey[tab.modelData.id] }
             }
         }
     }

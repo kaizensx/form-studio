@@ -342,12 +342,12 @@ Item {
                             readonly property real metaW: st.narrow ? 0 : Math.min(270, Math.round(width * 0.3))
                             readonly property real nameW: Math.min(220, Math.round(width * 0.21))
                             objectName: "engineRow"; readonly property string sid: r.id
-                            width: engList.width; height: 44; radius: 12; color: index % 2 === 0 ? st.glass3 : "transparent"
+                            width: engList.width; height: Math.max(44, Math.ceil(Math.max(en.implicitHeight, ew.implicitHeight)) + 18); radius: 12; color: index % 2 === 0 ? st.glass3 : "transparent"
                             Rectangle { x: 13; width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
                                 color: er.ok ? Theme.pass : "transparent"; border.width: er.ok ? 0 : 1.5; border.color: Theme.ink3 }
-                            Txt { id: en; x: 34; width: er.nameW; anchors.verticalCenter: parent.verticalCenter; text: er.modelData.name; font.weight: Theme.wSemi; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
-                            Txt { x: 34 + er.nameW + 12; width: Math.max(0, parent.width - x - er.metaW - 12 - 128); anchors.verticalCenter: parent.verticalCenter; tone: 2; font.pixelSize: 12
-                                text: er.modelData.why; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
+                            Txt { id: en; x: 34; width: er.nameW; anchors.verticalCenter: parent.verticalCenter; text: er.modelData.name; font.weight: Theme.wSemi; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 1.0 }
+                            Txt { id: ew; x: 34 + er.nameW + 12; width: Math.max(0, parent.width - x - er.metaW - 12 - 128); anchors.verticalCenter: parent.verticalCenter; tone: 2; font.pixelSize: 12
+                                text: er.modelData.why; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 1.0 }
                             Txt { visible: er.metaW > 0; x: parent.width - 128 - er.metaW; width: er.metaW - 8; anchors.verticalCenter: parent.verticalCenter; mono: true; tone: 2; font.pixelSize: 11
                                 text: er.modelData.meta; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
                             MouseArea { id: erm; anchors.fill: parent; anchors.rightMargin: 128; hoverEnabled: true; onClicked: st.go("software") }

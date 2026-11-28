@@ -8,7 +8,8 @@ Column {
     property int sheetWidth: Theme.sheetM
     readonly property var env: Store.studio ? Store.studio.env : null
     spacing: 18
-    property Component footerLeft: Row { spacing: 4
+    // quiet buttons stand on their own padding: moved out by it, their icons line up with the words above them
+    property Component footerLeft: Row { spacing: 4; transform: Translate { x: -13 }
         Btn { kind: "quiet"; icon: "external_link"; text: "Source"; onClicked: Bridge.openLink("https://github.com/kaizensx/form-studio") }
         Btn { kind: "quiet"; icon: "sparkle"; text: "What’s new"; onClicked: Store.showWhatsNew() }
         Btn { kind: "quiet"; icon: "circle_alert"; text: "Report a problem"; onClicked: Bridge.openLink("https://github.com/kaizensx/form-studio/issues") } }
@@ -35,7 +36,7 @@ Column {
         KV { k: "Projects folder"; value: Bridge.dataDirShort.length > 46 ? "…" + Bridge.dataDirShort.slice(-45) : Bridge.dataDirShort
             Btn { small: true; kind: "quiet"; icon: "folder_open"; tip: "Open the folder"; onClicked: Bridge.openDataFolder() } } }
 
-    Row { spacing: 8
+    Row { spacing: 8; x: -13
         Btn { objectName: "aboutLicences"; kind: "quiet"; icon: "scroll_text"; text: "Open-source licences"
             tip: "Settings › About › Licences"; onClicked: Store.openSettings("about") } }
     Txt { kind: "fine"; width: parent.width

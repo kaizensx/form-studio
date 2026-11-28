@@ -74,7 +74,7 @@ Window {
     // the project rail of a workspace (ProjectRail.qml): folded, the conversation's column gives it its 52 px, so the
     // stage keeps its width; opened, the column and the stage move right of it
     readonly property bool railOn: Store.screen === "work" && !Store.focusView
-    readonly property real railRoom: railOn ? (Frame.railOpen ? 220 + Theme.gap : 44 + 8) : 0
+    readonly property real railRoom: railOn ? (Frame.railOpen ? 220 + Theme.gap : 44 + Theme.gap) : 0
     ProjectRail {
         id: rail; z: 6; source: Store.backdrop
         col: talk.col

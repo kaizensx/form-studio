@@ -15,7 +15,7 @@ Item {
     property bool toggle: false           // a view switch: on is bright ink, never the filled disc
     signal clicked()
     readonly property real full: Math.ceil(lt.implicitWidth) + 16 + 6 + 22
-    width: compact ? 32 : full; height: 30
+    width: compact ? 32 : full; height: 32
     opacity: enabled ? 1 : 0.38
     activeFocusOnTab: true
     Keys.onSpacePressed: if (b.enabled) b.clicked()

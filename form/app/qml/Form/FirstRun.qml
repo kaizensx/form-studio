@@ -29,8 +29,10 @@ Item {
     function skip() { Store.finishFirstRun("skipped"); Store.toast("Skipped", "Help › Show Me Around brings the tour back.") }
 
     // ── the cards over Home ──────────────────────────────────
-    Rectangle { anchors.fill: parent; visible: fr.carded; color: Theme.alpha(Theme.plate, Theme.dark ? 0.8 : 0.74)
-        MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: function (w) { w.accepted = true } } }
+    // the veil reaches over the top bar too (the bar's capsules stand below its strip), so no capsule is half dimmed;
+    // the strip itself keeps its clicks and its drag
+    Rectangle { anchors.fill: parent; anchors.topMargin: -Theme.paneTop; visible: fr.carded; color: Theme.alpha(Theme.plate, Theme.dark ? 0.8 : 0.74)
+        MouseArea { anchors.fill: parent; anchors.topMargin: Theme.paneTop; hoverEnabled: true; onWheel: function (w) { w.accepted = true } } }
     Glass {
         id: card; objectName: "firstRunCard"
         visible: fr.carded
