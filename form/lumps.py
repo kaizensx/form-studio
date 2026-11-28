@@ -537,7 +537,32 @@ def split(source: str, fid: str) -> tuple[str, list]:
     ind = lines[fn.lineno - 1][:len(lines[fn.lineno - 1]) - len(lines[fn.lineno - 1].lstrip())]
     new = "\n\n".join(textwrap.indent(m, ind) for m in methods).splitlines()
     out = "\n".join(lines[:a - 1] + new + lines[fn.end_lineno:]) + "\n"
-    if fid not in ids:                                # parameters that named the feature follow its first piece
-        out = re.sub(r'(Param\([^)]*,\s*)"' + re.escape(fid) + r'"(\s*\))', r'\1"' + ids[0] + r'"\2', out)
+    out = _reassign_params(out, fid, ids)
     ast.parse(out)
     return out, ids
+
+
+def _reassign_params(source: str, fid: str, ids: list) -> str:
+    """Parameters that drove the split feature now drive the piece that reads them (the first piece otherwise)."""
+    from . import edits
+    tree = ast.parse(source)
+    cls = _feature_class(tree)
+    reads = {}
+    for fn in cls.body:
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and fn.name in ids:
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "v" \
+                        and isinstance(n.slice, ast.Constant) and isinstance(n.slice.value, str):
+                    reads.setdefault(n.slice.value, fn.name)
+    _lst, calls = edits._param_calls(tree)
+    for key, call in sorted(calls.items(), key=lambda kv: (-kv[1].lineno, -kv[1].col_offset)):
+        fields = edits._param_fields(call)
+        feat = fields.get("feature")
+        if not (isinstance(feat, ast.Constant) and feat.value == fid):
+            continue
+        to = reads.get(key, ids[0])
+        if to == fid:
+            continue
+        q = (ast.get_source_segment(source, feat) or '"')[0]
+        source = edits._cut(source, feat, f"{q}{to}{q}")
+    return source

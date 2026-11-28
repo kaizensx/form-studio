@@ -611,8 +611,12 @@ def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "",
             raise StudioError("The ops change nothing.", "Check the op list.")
         p = st.commit(p, info["values"], note, origin, expect_head=head0)
     else:
+        touched = list(info["features"]["changed"]) + list(info["features"]["added"])
+        lift_only = touched                                    # an edit lifts the features it wrote
+        if any(isinstance(o, dict) and o.get("op") == "unlift" for o in ops):
+            lift_only = []
         p = st.update_design(p, new, note or _note(info), info["values"] or None, origin, head0, "python",
-                             partial=partial, draft=draft)
+                             partial=partial, draft=draft, lift_only=lift_only)
     head = st.rev(p)
     log = head.get("build_log") or []
     out = {"project": p, "head": p["head"], "source_sha": st.rid(p).split(":", 1)[-1],

@@ -73,6 +73,22 @@ def _pairs(ra: list, rb: list):
     return list(zip(ka, kb))
 
 
+def _quarter_turns() -> list:
+    import itertools
+    out = []
+    for perm in itertools.permutations(range(3)):
+        for signs in itertools.product((1.0, -1.0), repeat=3):
+            R = np.zeros((3, 3))
+            for i, j in enumerate(perm):
+                R[i, j] = signs[i]
+            if np.linalg.det(R) > 0 and not np.allclose(R, np.eye(3)):
+                out.append(R)
+    return out
+
+
+_QUARTER = _quarter_turns()
+
+
 def _kabsch(P: np.ndarray, Q: np.ndarray):
     """R, t with R @ P_i + t ~= Q_i (least squares)."""
     cp, cq = P.mean(axis=0), Q.mean(axis=0)
@@ -112,7 +128,14 @@ def rigid(a_key, b_key):
     eye = np.eye(3)
     if _fits(eye, t, ca, cb):
         return eye, t
-    # a rotation: fitted on the faces whose (type, area) is unique to them, where the pairing cannot be wrong
+    # a quarter-turn rotation (laid on its back, flipped, turned to the side): the 23 others of the cube's group,
+    # each tried about the centres' middle; a symmetric part, whose faces cannot be paired by area, is found here
+    ma, mb = np.mean(ca, axis=0), np.mean(cb, axis=0)
+    for R in _QUARTER:
+        t = ma - R @ mb
+        if _fits(R, t, ca, cb):
+            return R, t
+    # any other rotation: fitted on the faces whose (type, area) is unique to them, where the pairing cannot be wrong
     keys = [(r[0], round(r[1], 4)) for r in ra]
     uniq = [(i, j) for i, j in pairs if keys.count(keys[i]) == 1]
     if len(uniq) < 3:

@@ -983,7 +983,7 @@ class Studio:
 
     def update_design(self, p: dict, source: str, note: str = "", values: dict | None = None, origin: str = "agent",
                       expect_head: int | None = None, language: str | None = None, partial: bool = False,
-                      draft: str | None = None) -> dict:
+                      draft: str | None = None, lift_only: list | None = None) -> dict:
         """New revision with new source. Values for parameters that still exist carry over.
 
         partial: when a feature fails, save what built before it as a partial revision (release blocked) instead of
@@ -994,7 +994,7 @@ class Studio:
             from . import featureprog
             from . import lift as lift_mod
             source = featureprog.strip_partial(source)
-            source, lifted, _keys = lift_mod.auto(source)      # a literal written again wins over the carried value
+            source, lifted, _keys = lift_mod.auto(source, lift_only)   # a literal written again wins over the carried value
             if lifted:
                 values = {**lifted, **(values or {})}
         rid = self._load_design(source, language)

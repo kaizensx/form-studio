@@ -55,8 +55,8 @@ class Design(FeatureDesign):
         Param("edge_r", "Top and bottom edge radius", 2, 0.5, 5, 0.25, "mm", "form", "box"),
         Param("inset", "Post inset", 9, 6, 30, 0.5, "mm", "interface", "posts", "Post centre from the outside edges."),
         Param("post_d", "Post diameter", 8, 6, 14, 0.5, "mm", "form", "posts"),
-        Param("lip", "Lip height", 2.5, 0, 6, 0.5, "mm", "interface", "split"),
-        Param("gap", "Lip gap", 0.2, 0.1, 0.5, 0.05, "mm", "interface", "split"),
+        Param("lip", "Lip height", 2.5, 0, 6, 0.5, "mm", "interface", "lip"),
+        Param("gap", "Lip gap", 0.2, 0.1, 0.5, 0.05, "mm", "interface", "lip"),
     ]
 
     def setup(self, v):
@@ -103,20 +103,30 @@ class Design(FeatureDesign):
             body = body - Pos(x, y, v["height"] - 1.2) * Cylinder(3.2, 2, align=UP)          # head counterbore
         return body
 
-    @feature("Lid split and lip", role="interface")
+    @feature("Lid split", role="interface")
     def split(self, v, body):
-        t, top = v["wall"], self.ctx["split"]
+        top = self.ctx["split"]
         big = max(v["width"], v["length"]) * 2
         lid = body & Pos(0, 0, top) * Box(big, big, v["height"], align=UP)
         base = body - Pos(0, 0, top) * Box(big, big, v["height"], align=UP)
-        if v["lip"] > 0:
-            g = v["gap"]
-            w, l, r = v["width"] - 2 * t - 2 * g, v["length"] - 2 * t - 2 * g, v["side_r"] - t - g
-            ring = extrude(RectangleRounded(w, l, r), v["lip"]) - \
-                extrude(RectangleRounded(w - 2.4, l - 2.4, max(r - 1.2, 0.5)), v["lip"])
-            for x, y in self.ctx["posts"]:                  # notch the lip round each post
-                ring = ring - Pos(x, y, -1) * Cylinder(v["post_d"] / 2 + g + 0.3, v["lip"] + 2, align=UP)
-            lid = craft.safe_union(lid, Pos(0, 0, top - v["lip"] + 0.01) * ring)
-        # lay the lid beside the base, outside face down, lip up
-        lid = Pos(v["width"] + 12, 0, v["height"]) * Rot(180, 0, 0) * lid
-        return craft.parts(base=base, lid=lid, clearance=1.0)
+        return craft.parts(base=base, lid=lid, clearance=0.0)          # two parts, still where they meet
+
+    @feature("Lid lip", role="interface")
+    def lip(self, v, body):
+        named = craft.named_parts(body)
+        if v["lip"] <= 0:
+            return body
+        t, top, g = v["wall"], self.ctx["split"], v["gap"]
+        w, l, r = v["width"] - 2 * t - 2 * g, v["length"] - 2 * t - 2 * g, v["side_r"] - t - g
+        ring = extrude(RectangleRounded(w, l, r), v["lip"]) - \
+            extrude(RectangleRounded(w - 2.4, l - 2.4, max(r - 1.2, 0.5)), v["lip"])
+        for x, y in self.ctx["posts"]:                      # notch the lip round each post
+            ring = ring - Pos(x, y, -1) * Cylinder(v["post_d"] / 2 + g + 0.3, v["lip"] + 2, align=UP)
+        lid = craft.safe_union(named["lid"], Pos(0, 0, top - v["lip"] + 0.01) * ring)
+        return craft.parts(base=named["base"], lid=lid, clearance=0.0)
+
+    @feature("Lid laid out", role="structure")
+    def lid_layout(self, v, body):
+        named = craft.named_parts(body)                     # beside the base, outside face down, lip up
+        lid = Pos(v["width"] + 12, 0, v["height"]) * Rot(180, 0, 0) * named["lid"]
+        return craft.parts(base=named["base"], lid=lid, clearance=1.0)

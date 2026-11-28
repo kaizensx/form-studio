@@ -67,17 +67,24 @@ def enabled(source: str = "") -> bool:
     return not re.search(r"^\s+" + re.escape(OPT_OUT) + r"\s*(#.*)?$", source or "", re.M)
 
 
-def auto(source: str) -> tuple[str, dict, list]:
+def auto(source: str, only: list | None = None) -> tuple[str, dict, list]:
     """(source, values, new keys) for create_design and update_design: the source lifted when it is a FeatureDesign
     that has not opted out; the source unchanged, never an error, otherwise (a source the lift cannot read is the
-    build's to report)."""
-    if not enabled(source) or not featureprog.is_feature_design(source):
+    build's to report). only: lift these features alone (an edit lifts what it changed, so the features it did not
+    touch keep their code and load from their checkpoints). values: every lifted literal, so the number the code
+    says wins over a value the head carried for the same key."""
+    if not enabled(source) or not featureprog.is_feature_design(source) or only == []:
         return source, {}, []
+    vals, keys = {}, []
     try:
-        r = lift(source)
+        for f in (only if only is not None else [None]):
+            r = lift(source, feature=f)
+            source = r["source"]
+            vals.update(r["values"])
+            keys += r["params"]
     except Exception:                                    # noqa: BLE001 - lifting is a help, never a refusal
-        return source, {}, []
-    return r["source"], r["values"], r["params"]
+        return source, vals, keys
+    return source, vals, keys
 
 
 def _name(f) -> str:
@@ -110,6 +117,10 @@ def _slug(s: str) -> str:
 
 def _walk(fn, fid: str, sites: list, skipped: list) -> None:
     """Every number in fn that shapes geometry (sites) and every one left as it is with the reason (skipped)."""
+    if _by_hand(fn):
+        skipped.append({"feature": fid, "line": fn.lineno, "literal": "", "why": "made by hand in Form Studio: its "
+                        "sizes are parameters already, and the rest is the picked geometry it finds again"})
+        return
     parents = {}
     for n in ast.walk(fn):
         for c in ast.iter_child_nodes(n):
@@ -145,6 +156,8 @@ def _why_not(n, val, parents, fn) -> str:
     for c, up in zip(chain, chain[1:] + [None]):
         if isinstance(up, ast.Subscript) and c is up.slice:
             return "an index or key"
+        if isinstance(up, ast.Dict):
+            return "data of a query or a sketch, not a size"
         if isinstance(up, (ast.Compare, ast.If, ast.While, ast.IfExp, ast.Assert)) and c is not getattr(up, "body", None) \
                 and (isinstance(up, ast.Compare) or c is getattr(up, "test", None)):
             return "part of a test, not a size"
@@ -154,13 +167,13 @@ def _why_not(n, val, parents, fn) -> str:
             return "the default of v.get"
         if isinstance(up, ast.Call) and _name(up.func) in ("feature", "Param", "Feature"):
             return "a declaration, not geometry"
-        if isinstance(up, (ast.Lambda,)) and False:
-            pass
+        if isinstance(up, ast.Call) and isinstance(up.func, ast.Attribute) and _name(up.func.value) in RUNTIME:
+            return f"{_name(up.func.value)}.{up.func.attr}: not geometry"
     if isinstance(p, ast.BinOp) and p.right is n:
         if isinstance(p.op, ast.Pow):
             return "an exponent"
-        if isinstance(p.op, (ast.Div, ast.FloorDiv, ast.Mod)) and val in (2, 2.0):
-            return "halving a value"
+        if isinstance(p.op, (ast.Div, ast.FloorDiv, ast.Mod)):
+            return "halving a value" if val in (2, 2.0) else "a ratio of another value, not a size"
         if isinstance(p.op, ast.Mult) and val in (2, 2.0, 0.5, -1):
             return "doubling, halving or flipping a value"
     if isinstance(p, ast.BinOp) and p.left is n and isinstance(p.op, ast.Mult) and val in (2, 2.0, 0.5, -1):
@@ -170,6 +183,20 @@ def _why_not(n, val, parents, fn) -> str:
              and _name(parents[p].func) in ("Axis", "Plane", "Vector") and val in (1, -1)):
         return "a direction, not a size"
     return ""
+
+
+HAND = ("handfeat", "handsketch", "handmore")
+RUNTIME = {"os", "sys", "time", "signal", "random", "threading", "subprocess", "json", "re", "logging"}
+
+
+def _by_hand(fn) -> bool:
+    """A feature Form Studio wrote for a pick or a sketch (form/modelling.py): it calls form.handfeat & co."""
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Name) and n.id in HAND:
+            return True
+        if isinstance(n, ast.ImportFrom) and any(a.name in HAND for a in n.names):
+            return True
+    return False
 
 
 def _name_site(s: _Site, parents) -> None:
@@ -219,9 +246,11 @@ def _name_site(s: _Site, parents) -> None:
     else:
         span = max(abs(v) * 2, 20.0)
         s.unit, s.lo, s.hi, s.step = "mm", _r(v - span), _r(v + span), _step(v)
-    s.is_int = s.is_int and s.unit == ""            # a count stays whole; 3 in Box(..., 3) is 3 mm and may be 2.5
-    if s.label.endswith("count") is False and s.unit == "" and ctx == "range":
-        s.label = s.fid.replace("_", " ").capitalize() + ": count"
+    # a whole number stays whole unless it is a size handed to a call known to take any number: 3 in Box(..., 3)
+    # is 3 mm and may become 2.5, while a 2 used as an index, a count or a repeat elsewhere must stay an int
+    s.is_int = s.is_int and (s.unit == "" or ctx not in ARGS or ctx == "range")
+    if s.is_int and s.step < 1:
+        s.step = 1.0
 
 
 def _r(x: float) -> float:
@@ -330,10 +359,9 @@ def lift(source: str, feature: str | None = None) -> dict:
             s.label = f"{s.label} {i - 1}"[:60]
         s.key = k
         used_now.add(k)
-        s.text = ast.unparse(s.node)
-        if k in old:
-            values[k] = float(s.value)
-        else:
+        s.text = ast.get_source_segment(source, s.node) or ast.unparse(s.node)
+        values[k] = float(s.value)
+        if k not in old:
             new_params.append(s)
     # the code: each literal becomes a read of its parameter (whole numbers stay whole: int(v[...]))
     off = _offsets(source)
