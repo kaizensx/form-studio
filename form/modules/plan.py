@@ -160,14 +160,15 @@ def _wants(cfg: dict, use: dict, inv: dict, rows: dict) -> dict:
         w["freecad"] = ("need", "You set Form Studio up for CAD exchange")
         w["openscad"] = ("need", "You set Form Studio up for CAD exchange")
     if "print" in caps:
-        brands = list(dict.fromkeys([*((inv.get("printers") or {}).get("brands") or []),
-                                     *filter(None, (brand_of(m) for m in use.get("machines", []))),
-                                     *filter(None, [str((cfg.get("setup") or {}).get("printer_brand") or "")])]))
+        chosen = str((cfg.get("setup") or {}).get("printer_brand") or "")
+        # the brand the person picked wins; otherwise the printers set up in the slicers and the designs' printers
+        brands = [chosen] if chosen else list(dict.fromkeys([*((inv.get("printers") or {}).get("brands") or []),
+                                                             *filter(None, (brand_of(m) for m in use.get("machines", [])))]))
         have = [r for r in rows.values() if r["id"].startswith("slicer.") and r["status"] == "ok"]
         for b in brands:
             sid = slicer_for(b)
             if sid in rows:
-                w[sid] = ("need", f"Slices for your {BRAND_LABEL.get(b, b)} printer")
+                w[sid] = ("need", "Slices for most printers, yours included" if b == "orca" else f"Slices for your {BRAND_LABEL.get(b, b)} printer")
         if not brands:
             if have:
                 w[have[0]["id"]] = ("need", "Slices designs made for printing")

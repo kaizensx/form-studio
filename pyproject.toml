@@ -35,6 +35,7 @@ dependencies = [
   "pillow>=10.1",
   "mcp>=2.3,<3",
   "pypdfium2>=4.30",
+  "truststore>=0.10",  # form/net.py: the operating system's certificate store (company CAs, TLS interception)
 ]
 
 [project.optional-dependencies]

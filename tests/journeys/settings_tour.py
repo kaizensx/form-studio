@@ -6,7 +6,7 @@ Environment (tests/test_ui_journeys.py test_settings_tour): FORM_APPEARANCE pick
 from _lib import open_sheet_wait
 
 PAGES = (("general", "General"), ("chat", "Agents & models"), ("software", "Modules"), ("costs", "Costs"),
-         ("apps", "Other apps"), ("appearance", "Appearance"), ("backups", "Backups"), ("updates", "Updates"), ("advanced", "Advanced"))
+         ("apps", "Other apps"), ("appearance", "Appearance"), ("backups", "Backups"), ("updates", "Setup & Updates"), ("advanced", "Advanced"))
 
 
 def _row(ui, name, sid):
@@ -128,5 +128,5 @@ def run(ui):
     ui.settle(300)
     ui.shot(f"settings-search-{theme}")
     ui.click("settingsNav_updates")
-    ui.wait_until(lambda: ui.item("settingsSheet").property("pageTitle") == "Updates", 5, "a page to end the search")
+    ui.wait_until(lambda: ui.item("settingsSheet").property("pageTitle") == "Setup & Updates", 5, "a page to end the search")
     ui.key("Escape")

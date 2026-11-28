@@ -8,6 +8,32 @@
 
 ### Added
 
+- **A setup that knows what you have and what you need.** Settings › Setup & Updates measures this computer (system,
+  processor, memory, GPU with Metal or CUDA, free space at the data folder) and finds every program, agent and module
+  Form Studio can use, with its version and whether the tested copy or your own runs. From what you make (what Form
+  Studio is set up for, your printers' brands, designs with boards or assemblies, the strength studies you ran) it
+  lists You have, You need and Optional, each with its size, a time and why. One click, Set up everything I need,
+  checks the free space first, then downloads several files at once, each row with its own progress; a stopped
+  download goes on where it stopped, and each module is still built aside and moved into place only when it worked.
+  The first run uses the same plan, so a Bambu printer gets the slicing module for Bambu printers.
+- **Health check and Repair.** Once a day, or when you ask, every installed module is checked against the SHA-256 of
+  each file it was installed with, each program is started once for five seconds at most, and the data folder is
+  checked for space and write access. Repair reinstalls what is broken and says why; your own copies are never
+  touched. `form doctor` reports the same, and `form doctor --repair` fixes it.
+- **Updates in channels, applied on restart.** Stable, Preview or Dev, chosen in Settings and applied at once. The
+  packaged app downloads an update in the background, checks it against the release's SHA256SUMS (and its signature
+  when it carries one), and puts it in place when you restart, never while a design builds or an install runs; the
+  version before is kept for one-click rollback on Mac, Windows and Linux. A release can reach a share of copies
+  first: each copy's bucket comes from a random number made on it that never leaves it. No telemetry is sent.
+- **Module updates that never break an older app.** Newer modules are offered only when they are meant for your
+  version and the compatibility list says they work with it; a program installs beside the version your app shipped
+  with, so an older Form Studio on the same folder keeps its own. Security advisories for the libraries in use are
+  looked up on osv.dev when you ask, with what fixes them.
+- **Company networks and offline computers.** Downloads use the system's certificate store (a company CA that IT
+  installed is trusted), the system proxy or HTTPS_PROXY and NO_PROXY, or a proxy and a CA file you name. A network
+  that replaces HTTPS certificates is named as such, with where to add the CA. `form modules bundle --for plan` writes
+  a zip of everything a plan needs; the app imports it from a folder or a USB drive and refuses it whole if any file
+  does not match this version's lock. Nothing needs administrator rights: everything installs for you alone.
 - **Every module checked against what its program has published since.** A daily compatibility watch installs each
   newer release with Form Studio's own installer and runs it through the adapters on macOS, Windows and Linux, for dev
   and the two latest stable releases. Settings › Modules says on each row whether the version that runs is known to

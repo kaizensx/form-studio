@@ -1144,6 +1144,17 @@ class Job:
         if m.kind == "action":
             if os.environ.get("FORM_INSTALL_FAKE"):
                 self.say(sw.id, "FORM_INSTALL_FAKE is set: simulated, no file was changed.", "note")
+                if os.environ.get("FORM_INSTALL_FAKE_PROGRESS"):      # screenshots: a download, then an install
+                    st = next((s for s in self.steps if s["id"] == sw.id), None)
+                    secs = _fake_s() or 6.0
+                    for i in range(20):
+                        if st is not None:
+                            st["state"] = "downloading" if i < 12 else "running"
+                            st["progress"] = int(100 * (i + 1) / 12) if i < 12 else -1
+                        if self._cancel.wait(secs / 20):
+                            return False, "cancelled"
+                    if st is not None:
+                        st["state"], st["progress"] = "running", -1
                 return True, "simulated"
             work = tempfile.mkdtemp(prefix="form-install-")
             try:

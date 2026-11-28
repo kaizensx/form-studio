@@ -230,7 +230,7 @@ def describe(cfg: dict | None = None) -> dict:
     ts = truststore_available()
     return {"proxy": {"url": _redact(px["https"] or px["http"]), "source": px["source"], "no_proxy": px["no_proxy"]},
             "trust": {"system": ts, "certifi": bool(ca_file()), "custom": custom or "",
-                      "text": ("The system's trust store" if ts else "OpenSSL's certificates") +
+                      "text": ("the system's trust store" if ts else "OpenSSL's certificates") +
                               (" and Form Studio's bundle" if ca_file() else "") + (f", plus {Path(custom).name}" if custom else "")},
             "fallback": "" if ts else ("A CA installed only in the system's certificate store is not seen here; name "
                                        "its file under Network instead."),
