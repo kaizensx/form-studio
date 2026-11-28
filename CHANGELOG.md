@@ -8,6 +8,14 @@
 
 ### Added
 
+- **Every module checked against what its program has published since.** A daily compatibility watch installs each
+  newer release with Form Studio's own installer and runs it through the adapters on macOS, Windows and Linux, for dev
+  and the two latest stable releases. Settings › Modules says on each row whether the version that runs is known to
+  work with this Form Studio; your own copy runs as it is when it is known to work, gets a short local test when it is
+  not on the list, and the tested copy is one click away when it is known not to work. The Compatibility page shows
+  every module, platform and Form Studio version with the date it was checked. Versions that pass on every platform
+  move into the lock; every version stays on the module mirror, which never removes a file, so older releases keep
+  working.
 - **One click, one part.** A click on the stage selects the part under the pointer, that solid only, and lights it
   alone; clicking it again goes down to the feature that made the face there, then the face, then the edge (Tab does
   the same); Shift adds parts. The tree has a Parts row (Bodies for a design in one solid) with a row per solid: hide

@@ -35,6 +35,14 @@ Column {
         var differs = !!o.version && !!o.tested && o.version.indexOf(o.tested) < 0
         return "Yours: " + (o.version || "its version is not reported") + "  ·  in " + (o.where || o.path)
              + (differs ? "  ·  not the version Form Studio was tested with (" + o.tested + ")" : "") }
+    // the compatibility watch's verdict for the copy that runs (form/modules/compat.py); nothing while there is no list
+    function compatText(m) {
+        var c = m ? m.compat : null
+        if (!c || !c.listed) return ""
+        return (m.state === "own" || (m.own && m.own.on)) ? c.text : c.pinned_text }
+    function compatBad(m) {
+        var c = m ? m.compat : null
+        return !!c && c.action === "offer_pinned" && (m.state === "own" || (!!m.own && m.own.on)) }
     function setOwn(r, on) {
         var v = ({}); v[r.program.own.key] = on
         return Store.saveConfig(v, true).then(function (res) {
@@ -78,7 +86,10 @@ Column {
                             border.width: row.ready || row.m.state === "update" ? 0 : 1.5; border.color: Theme.ink3 }
                         Column { id: txts; x: 34; y: 8; width: parent.width - x - row.sizeW - row.stateW - row.actW - 24; spacing: 2
                             Txt { width: parent.width; text: row.m.label; font.weight: Theme.wSemi; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
-                            Txt { width: parent.width; tone: 2; font.pixelSize: 12; text: row.m.purpose; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 1.0 } }
+                            Txt { width: parent.width; tone: 2; font.pixelSize: 12; text: row.m.purpose; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 1.0 }
+                            Txt { objectName: "moduleCompat"; readonly property string sid: row.r.id; width: parent.width; font.pixelSize: 11
+                                visible: text !== ""; text: mp.compatText(row.m); color: mp.compatBad(row.m) ? Theme.amber : Theme.ink3
+                                wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 1.0 } }
                         MouseArea { id: rm; x: 0; width: parent.width - row.actW - 12; height: row.baseH; hoverEnabled: true }
                         Tip { show: rm.containsMouse; text: row.r.about || row.m.purpose }
                         Txt { visible: row.sizeW > 0; x: parent.width - row.actW - row.stateW - row.sizeW - 12; y: 18; width: row.sizeW - 8
@@ -138,8 +149,13 @@ Column {
                     Rectangle { x: 13; y: 22; width: 7; height: 7; radius: 3.5; color: orow.o.on ? Theme.amber : Theme.pass }
                     Column { x: 34; y: 8; width: parent.width - x - ownSw.width - 24; spacing: 2
                         Txt { width: parent.width; text: orow.r.module ? orow.r.module.label : orow.r.label; font.weight: Theme.wSemi; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
-                        Txt { objectName: "ownCopyNote"; width: parent.width; tone: 2; font.pixelSize: 12; text: mp.ownNote(orow.o); elide: Text.ElideMiddle; wrapMode: Text.NoWrap; lineHeight: 1.0 } }
+                        Txt { objectName: "ownCopyNote"; width: parent.width; tone: 2; font.pixelSize: 12; text: mp.ownNote(orow.o) + (orow.r.program.compat && orow.r.program.compat.listed && orow.r.program.compat.own ? "  ·  " + orow.r.program.compat.text : ""); elide: Text.ElideMiddle; wrapMode: Text.NoWrap; lineHeight: 1.0 } }
                     Row { id: ownSw; anchors.right: parent.right; anchors.rightMargin: 12; y: 15; spacing: 8
+                        Btn { objectName: "ownCopyUseTested"; readonly property string sid: orow.r.id; small: true; kind: "quiet"
+                            visible: orow.o.on && !!orow.r.program.compat && orow.r.program.compat.action === "offer_pinned"
+                            text: "Use tested copy"; enabled: !Store.installing; anchors.verticalCenter: parent.verticalCenter
+                            tip: orow.r.program.compat ? orow.r.program.compat.text : ""
+                            onClicked: mp.setOwn(orow.r, false) }
                         Txt { kind: "fine"; tone: 2; anchors.verticalCenter: parent.verticalCenter; text: "Use my own copy" }
                         Toggle { objectName: "ownCopyUse"; readonly property string sid: orow.r.id; anchors.verticalCenter: parent.verticalCenter
                             checked: orow.o.on; enabled: !Store.installing

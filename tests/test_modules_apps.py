@@ -57,7 +57,9 @@ class Base(unittest.TestCase):
         self.lk = self.m["lk"]
         self.env = mock.patch.dict(os.environ, {"FORM_MODULES_LOCK": self.m["lock"], "FORM_MODULES_MIRROR": self.m["mirror"],
                                                 "FORM_CONFIG": str(self.tmp / "studio.toml"),
-                                                "FORM_DATA": str(self.tmp / "data")})
+                                                "FORM_DATA": str(self.tmp / "data"),
+                                                # the compatibility list is fetched in the background; not here
+                                                "FORM_NO_COMPAT_CHECK": "1"})
         self.env.start()
         os.environ.pop("FORM_MODULES_DIR", None)
         self.net = mock.patch("urllib.request.urlopen", _no_network)

@@ -846,7 +846,7 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
             try:
                 from .modules import status as module_status
                 m = rows[-1]["module"]
-                rows[-1]["program"] = ({k: m[k] for k in ("pinned", "own", "state") if k in m} if m and "pinned" in m
+                rows[-1]["program"] = ({k: m[k] for k in ("pinned", "own", "state", "compat") if k in m} if m and "pinned" in m
                                        else module_status.program(sw.id, rows[-1], cfg, sw.size))
             except Exception:                            # noqa: BLE001
                 pass

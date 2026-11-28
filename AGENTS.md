@@ -131,6 +131,12 @@ Skill text is instructions an agent follows: no steps that fetch, download or ru
 - **OCCT runs only in the worker process** (`form/worker.py`). The MCP server, the app's engine and the CLI must stay importable without it.
 - **Software Form Studio drives sits behind adapters** (`form/adapters/`). To add a slicer, write a module with the interface described in `form/adapters/__init__.py`, register it in `SLICERS`, and select it with `[slicer].kind`.
 - **New recipe:** subclass `Recipe` with typed `Param`s, ordered `Stage`s named after `Feature`s, and `constraints()` that return `RecipeError`s naming a feature, the parameters involved and a hint.
+- **Modules move to the newest version that passes our real tests.** Before module, adapter or lock work, check
+  upstream: the compatibility watch's list (`compat.json` on the mirror's `compat` branch) and the upstream radar's
+  reports. Every version we work with is stored on the module mirror, which is append-only: never delete or replace
+  a tag or an asset there. `compat.json` only gains fields. Supported Form Studio versions are dev, the latest stable
+  and the previous stable. `docs/WORKFLOW.md` (*The newest version that passes*) and `docs/RELEASING.md` (*Supported
+  versions*) have the details.
 - **Project mutations take `Studio.lock(pid)`.** It locks across processes, because the app, MCP servers and the CLI can run at the same time.
 
 Commands:

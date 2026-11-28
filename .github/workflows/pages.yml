@@ -14,7 +14,7 @@ on:
       - "README.md"
       - ".github/workflows/pages.yml"
   workflow_run:
-    workflows: ["Compatibility matrix", "Benchmarks", "Benchmark suites"]
+    workflows: ["Compatibility matrix", "Compatibility watch", "Benchmarks", "Benchmark suites"]
     types: [completed]
   workflow_dispatch:
 
@@ -45,6 +45,17 @@ jobs:
             python -c "from form.bench.publish import publish; print(publish())"
           else
             echo "No suite results on ci-assets yet; /benchmarks.html is the committed one."
+          fi
+      - name: The compatibility watch's list (compat-watch.yml), checked against its SHA-256, for /compat/
+        run: |
+          base=https://raw.githubusercontent.com/kaizensx/form-studio-modules/compat
+          if curl -fsSL --retry 3 -o "$RUNNER_TEMP/compat.json" "$base/compat.json" &&
+             curl -fsSL --retry 3 -o "$RUNNER_TEMP/compat.json.sha256" "$base/compat.json.sha256" &&
+             [ "$(sha256sum "$RUNNER_TEMP/compat.json" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$RUNNER_TEMP/compat.json.sha256")" ]; then
+            cp "$RUNNER_TEMP/compat.json" site/compat/programs.json
+          else
+            echo "No verified compatibility list yet; /compat/ says the watch has not run."
+            rm -f site/compat/programs.json
           fi
       - name: Build the docs pages
         run: |

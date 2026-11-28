@@ -3,7 +3,8 @@
     python site/build.py            (needs the `markdown` package: pip install markdown)
 
 Reads the markdown listed in PAGES and writes site/docs/*.html, site/sitemap.xml and site/robots.txt. The home
-page, How we measure, Build timings and Slicer compatibility are hand-written; only their shared nav and footer are stamped. The GitHub Pages workflow runs this before it
+page, How we measure, Build timings and Compatibility are hand-written; only their shared nav and footer are stamped (and, on
+Compatibility, the modules section from site/compat/programs.json: site/tools/compat_programs.py). The GitHub Pages workflow runs this before it
 uploads site/.
 """
 from __future__ import annotations
@@ -285,6 +286,10 @@ def main() -> int:
     (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     for page in chrome.stamp(SITE):
         print("nav and footer ->", page)
+    import compat_programs                             # /compat/: the compatibility watch's verdicts (programs.json)
+    if compat_programs.stamp(SITE):
+        print("modules ->", "compat/index.html", "(from compat/programs.json)" if compat_programs.load(SITE) else
+              "(the watch has not run: pinned versions only)")
     print("wrote", OUT, "and sitemap.xml")
     return 0
 

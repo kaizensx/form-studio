@@ -2,3 +2,5 @@
 docs/
 sitemap.xml
 robots.txt
+# copied from the compatibility watch's compat.json at deploy (pages.yml)
+compat/programs.json

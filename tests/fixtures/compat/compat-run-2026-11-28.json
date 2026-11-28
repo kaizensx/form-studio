@@ -1,0 +1,257 @@
+{
+ "schema": 1,
+ "generated": "2026-11-28T21:18:03Z",
+ "run_url": "",
+ "entries": [
+  {
+   "program": "kicad",
+   "version": "10.0.8",
+   "platform": "macos-arm64",
+   "app": "1.0.0",
+   "verdict": "untested",
+   "date": "2026-11-28T21:17:27Z",
+   "step": "adapter",
+   "message": "this Form Studio has no board adapter call (No module named 'form.board')",
+   "adapters": "a2f6f65096d2e58af232fab18bf62ca69c0d85e6",
+   "sha256": "501d3e2933a385f1833497469f55326662df7e5d40401239826c40d6fa583f16",
+   "last_good": ""
+  },
+  {
+   "program": "kicad",
+   "version": "10.0.8",
+   "platform": "macos-arm64",
+   "app": "1.1.0",
+   "verdict": "untested",
+   "date": "2026-11-28T21:17:27Z",
+   "step": "adapter",
+   "message": "this Form Studio has no board adapter call (No module named 'form.board')",
+   "adapters": "24c366ce42d7fdda2b16b85e6943c21c97b716dd",
+   "sha256": "501d3e2933a385f1833497469f55326662df7e5d40401239826c40d6fa583f16",
+   "last_good": ""
+  },
+  {
+   "program": "kicad",
+   "version": "10.0.8",
+   "platform": "macos-arm64",
+   "app": "dev",
+   "verdict": "works",
+   "date": "2026-11-28T21:17:27Z",
+   "step": "",
+   "message": "",
+   "adapters": "119b036d15cd78e7a425b868830b528d02177f89",
+   "sha256": "501d3e2933a385f1833497469f55326662df7e5d40401239826c40d6fa583f16",
+   "last_good": "10.0.8"
+  },
+  {
+   "program": "slicer.orca",
+   "version": "2.5.3",
+   "platform": "macos-arm64",
+   "app": "1.0.0",
+   "verdict": "works",
+   "date": "2026-11-28T21:16:56Z",
+   "step": "",
+   "message": "",
+   "adapters": "a2f6f65096d2e58af232fab18bf62ca69c0d85e6",
+   "sha256": "7bc16298bf452f6c497e639c7e87d7f91725c0758ba97828fb48282a129af7bc",
+   "last_good": "2.5.3"
+  },
+  {
+   "program": "slicer.orca",
+   "version": "2.5.3",
+   "platform": "macos-arm64",
+   "app": "1.1.0",
+   "verdict": "works",
+   "date": "2026-11-28T21:16:55Z",
+   "step": "",
+   "message": "",
+   "adapters": "24c366ce42d7fdda2b16b85e6943c21c97b716dd",
+   "sha256": "7bc16298bf452f6c497e639c7e87d7f91725c0758ba97828fb48282a129af7bc",
+   "last_good": "2.5.3"
+  },
+  {
+   "program": "slicer.orca",
+   "version": "2.5.3",
+   "platform": "macos-arm64",
+   "app": "dev",
+   "verdict": "works",
+   "date": "2026-11-28T21:16:54Z",
+   "step": "",
+   "message": "",
+   "adapters": "119b036d15cd78e7a425b868830b528d02177f89",
+   "sha256": "7bc16298bf452f6c497e639c7e87d7f91725c0758ba97828fb48282a129af7bc",
+   "last_good": "2.5.3"
+  }
+ ],
+ "history": [
+  {
+   "date": "2026-11-28T21:17:27Z",
+   "program": "kicad",
+   "version": "10.0.8",
+   "platform": "macos-arm64",
+   "app": "1.0.0",
+   "verdict": "untested",
+   "step": "adapter"
+  },
+  {
+   "date": "2026-11-28T21:17:27Z",
+   "program": "kicad",
+   "version": "10.0.8",
+   "platform": "macos-arm64",
+   "app": "1.1.0",
+   "verdict": "untested",
+   "step": "adapter"
+  },
+  {
+   "date": "2026-11-28T21:17:27Z",
+   "program": "kicad",
+   "version": "10.0.8",
+   "platform": "macos-arm64",
+   "app": "dev",
+   "verdict": "works",
+   "step": ""
+  },
+  {
+   "date": "2026-11-28T21:16:56Z",
+   "program": "slicer.orca",
+   "version": "2.5.3",
+   "platform": "macos-arm64",
+   "app": "1.0.0",
+   "verdict": "works",
+   "step": ""
+  },
+  {
+   "date": "2026-11-28T21:16:55Z",
+   "program": "slicer.orca",
+   "version": "2.5.3",
+   "platform": "macos-arm64",
+   "app": "1.1.0",
+   "verdict": "works",
+   "step": ""
+  },
+  {
+   "date": "2026-11-28T21:16:54Z",
+   "program": "slicer.orca",
+   "version": "2.5.3",
+   "platform": "macos-arm64",
+   "app": "dev",
+   "verdict": "works",
+   "step": ""
+  }
+ ],
+ "form_studio": {
+  "dev": "1.2.0-dev",
+  "stable": "1.1.0",
+  "previous_stable": "1.0.0"
+ },
+ "apps": [
+  {
+   "version": "dev",
+   "ref": "dev",
+   "commit": "119b036d15cd78e7a425b868830b528d02177f89",
+   "channel": "dev",
+   "form_studio": "1.2.0-dev"
+  },
+  {
+   "version": "1.1.0",
+   "ref": "v1.1.0",
+   "commit": "24c366ce42d7fdda2b16b85e6943c21c97b716dd",
+   "channel": "stable",
+   "form_studio": "1.1.0"
+  },
+  {
+   "version": "1.0.0",
+   "ref": "v1.0.0",
+   "commit": "a2f6f65096d2e58af232fab18bf62ca69c0d85e6",
+   "channel": "previous_stable",
+   "form_studio": "1.0.0"
+  }
+ ],
+ "programs": {
+  "slicer.orca": {
+   "label": "Slicing for most printers",
+   "latest": "2.5.3",
+   "checked": "2026-11-28T21:13:27Z",
+   "pinned": {
+    "dev": "2.5.1"
+   }
+  },
+  "kicad": {
+   "label": "Board module",
+   "latest": "10.0.8",
+   "checked": "2026-11-28T21:13:27Z",
+   "pinned": {
+    "dev": "10.0.8"
+   }
+  },
+  "freerouting": {
+   "label": "Routing module",
+   "latest": "2.6.0",
+   "checked": "2026-11-28T21:13:27Z",
+   "pinned": {
+    "dev": "2.5.0"
+   }
+  },
+  "runtime.java": {
+   "label": "Routing module's Java runtime",
+   "latest": "25.0.5.1+2",
+   "checked": "2026-11-28T21:13:27Z",
+   "pinned": {
+    "dev": "25.0.5.1+2"
+   }
+  },
+  "slicer.bambu": {
+   "label": "Slicing for Bambu printers",
+   "pinned": {
+    "dev": "02.09.01.70"
+   }
+  },
+  "slicer.prusa": {
+   "label": "Slicing for Prusa printers",
+   "pinned": {
+    "dev": "2.9.7"
+   }
+  },
+  "slicer.superslicer": {
+   "label": "Slicing with extra settings",
+   "pinned": {
+    "dev": "2.5.59.13"
+   }
+  },
+  "slicer.qidi": {
+   "label": "Slicing for QIDI printers",
+   "pinned": {
+    "dev": "1.2.5"
+   }
+  },
+  "slicer.elegoo": {
+   "label": "Slicing for Elegoo printers",
+   "pinned": {
+    "dev": "1.5.3.5"
+   }
+  },
+  "slicer.snapmaker": {
+   "label": "Slicing for Snapmaker printers",
+   "pinned": {
+    "dev": "2.4.1"
+   }
+  },
+  "openscad": {
+   "label": "Script CAD module",
+   "pinned": {
+    "dev": "2026.10.11"
+   }
+  },
+  "blender": {
+   "label": "Render module",
+   "pinned": {
+    "dev": "5.2.3"
+   }
+  },
+  "freecad": {
+   "label": "CAD exchange module",
+   "pinned": {
+    "dev": "1.1.4"
+   }
+  }
+ }
+}

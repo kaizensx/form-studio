@@ -117,6 +117,14 @@ def program(aid: str, row: dict, cfg: dict, size_hint: str = "") -> dict:
         out["state"] = "own" if pv else "ready"         # no tested copy for this platform: theirs is the one
     else:
         out["state"] = "missing"
+    out["compat"] = None
+    if pv:                                              # the compatibility watch's verdict (form/modules/compat.py)
+        try:
+            from . import compat
+            out["compat"] = compat.row(m.id, cfg, {"path_full": own_path, "version": own_version} if own_path else None,
+                                       bool(inst))
+        except Exception:                               # noqa: BLE001 (the list is optional; the page must not break)
+            out["compat"] = None
     return out
 
 
