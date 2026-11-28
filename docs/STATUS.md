@@ -119,12 +119,13 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `ba540c8a` (2026-11-28). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
+Base `origin/dev` at `ba540c8a` (2026-11-28). 2 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
 | `ci-assets` | separate | `a82f8194` 2026-11-28 `Interface baselines from dev 119b036d15` | its own history (318 commits, no common ancestor with the base): not meant to merge |
-| `compat-watch` | ahead | `cec5c01c` 2026-11-28 `Status: compat-watch` | **2 commits not in the base (2 without a patch twin); would change `.github/workflows/compat-watch.yml`, `.github/workflows/pages.yml`, `.github/workflows/upstream-radar.yml`, `AGENTS.md`, `CHANGELOG.md`, `docs/RELEASING.md` and 31 more; 21 of 4240 added lines stand in the base** |
+| `compat-watch` | ahead | `b242d8f7` 2026-11-28 `Radar: a program is "update now" only when the watch passed it with...` | **3 commits not in the base (3 without a patch twin); would change `.github/workflows/compat-watch.yml`, `.github/workflows/pages.yml`, `.github/workflows/upstream-radar.yml`, `AGENTS.md`, `CHANGELOG.md`, `docs/RELEASING.md` and 31 more; 21 of 4256 added lines stand in the base** |
 | `dev` | merged | `ba540c8a` 2026-11-28 `Workflow: delete a branch on GitHub once it is merged; superseded b...` | merged into dev at `ba540c8a` on 2026-11-28 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
+| `smart-setup` | ahead | `d254c0a2` 2026-11-28 `WIP: smart setup backend (inventory, plan, parallel resumable downl...` | **1 commits not in the base (1 without a patch twin); would change `form/__main__.py`, `form/appupdate.py`, `form/config.py`, `form/config_edit.py`, `form/installer.py`, `form/modules/apps.py` and 14 more; 66 of 2360 added lines stand in the base** |
 <!-- branches:end -->
