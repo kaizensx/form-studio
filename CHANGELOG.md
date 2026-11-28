@@ -251,6 +251,8 @@
 
 ### Fixed
 
+- **The folded project rail stood over the Overview and the Bench sheet.** Both now start right of it, so their words
+  keep the sheet's own margin.
 - **A front's hover label sat on its line.** The name of the point under the pointer now takes the nearest place
   that crosses neither the front's line nor a point, inside the chart, on a plate of its own.
 - **A light-theme lattice faded into the paper.** Its density ramp on paper runs slate to deep ink (every stop at

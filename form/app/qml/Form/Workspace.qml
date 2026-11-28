@@ -110,6 +110,9 @@ Item {
     readonly property real headY: Theme.paneTop + (ribbonOn ? 44 : 0)
     // the folded project rail stands on the stage's left edge (the conversation folded, the rail not opened; Main.qml)
     readonly property bool railOnStage: !col && !Frame.railOpen && !Store.focusView
+    // where a sheet over the stage (the Overview, the Bench) begins: right of the conversation's column or the opened
+    // rail, and right of the folded rail too, so the rail never stands over a sheet
+    readonly property real sheetL: Theme.edge + shift + (railOnStage ? 44 + Theme.gap : 0)
     // the feature kinds the engine builds (GET /studio, form/modelling.py KINDS): a tool waiting for one appears
     // when it is listed (sweep, loft, rib, mirror, draft, split, move face, planes)
     readonly property var kinds: Store.studio && Store.studio.feature_kinds ? Store.studio.feature_kinds
@@ -984,7 +987,7 @@ Item {
     // ── the Overview of the design, over the stage and the pane; the conversation stays ──
     Overview {
         id: overview; source: studio; z: 9; on: Store.overview && !!Store.data
-        x: Theme.edge + ws.shift; y: Theme.paneTop
+        x: ws.sheetL; y: Theme.paneTop
         width: ws.width - Theme.edge - x; height: Math.round((ws.col ? ws.height - Theme.edge : Math.min(ws.height - Theme.edge, Store.barY - Theme.gap)) - y)
     }
 
