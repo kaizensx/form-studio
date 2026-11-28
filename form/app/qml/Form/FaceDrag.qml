@@ -269,7 +269,9 @@ Item {
         id: tag
         objectName: "faceDragTag"
         visible: fd.active || !!fd.info || fd.phase !== ""
-        x: Math.min(fd.at.x + 16, fd.width - width - 8); y: Math.max(8, fd.at.y - height - 14)
+        // beside the pointer, never under the pane at the stage's right or the view cube beside it
+        readonly property real roomR: Math.min(fd.width, fd.vp.labelRight > 0 ? fd.vp.labelRight - 84 : fd.width) - 8
+        x: Math.max(8, Math.min(fd.at.x + 16, roomR - width)); y: Math.max(8, fd.at.y - height - 14)
         width: Math.min(420, col.implicitWidth + 18); height: col.implicitHeight + 12; radius: Theme.rXs
         color: Theme.alpha(Theme.plate2, 0.96); border.color: Theme.alpha(fd.phase === "refused" ? Theme.signal : Theme.datum, 0.55)
         Column {

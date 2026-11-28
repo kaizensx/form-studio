@@ -227,7 +227,7 @@ Item {
                     var d = gz.dirOf(i); if (!d.k) continue
                     var ex = c.x + d.x * gz.armPx, ey = c.y + d.y * gz.armPx
                     // a soft halo under each line, so it reads over the part and the floor alike
-                    g.strokeStyle = Theme.alpha(Theme.dark ? "#000000" : "#ffffff", 0.55); g.lineWidth = lit ? 7 : 5.5
+                    g.strokeStyle = Theme.alpha(Theme.dark ? "#000000" : "#ffffff", dim ? 0 : 0.55); g.lineWidth = lit ? 7 : 5.5
                     g.beginPath(); g.moveTo(c.x + d.x * 14, c.y + d.y * 14); g.lineTo(ex, ey); g.stroke()
                     g.strokeStyle = gz.tones[i]; g.lineWidth = lit ? 3.2 : 2.4
                     g.beginPath(); g.moveTo(c.x + d.x * 14, c.y + d.y * 14); g.lineTo(ex, ey); g.stroke()
@@ -239,7 +239,7 @@ Item {
                     g.font = "600 10px sans-serif"; g.fillText(gz.axisName[i], ex + d.x * 16 - 3, ey + d.y * 16 + 4)
                 } else {
                     var pts = gz.ring(i, 64)
-                    for (var pass = 0; pass < 2; pass++) {
+                    for (var pass = dim ? 1 : 0; pass < 2; pass++) {          // a dimmed ring has no halo
                         g.strokeStyle = pass ? gz.tones[i] : Theme.alpha(Theme.dark ? "#000000" : "#ffffff", 0.5)
                         g.lineWidth = pass ? (lit ? 3.2 : 2.2) : (lit ? 7 : 5.5)
                         g.beginPath()
@@ -292,7 +292,9 @@ Item {
         id: tag
         objectName: "gizmoTag"
         visible: gz.on && (gz.active || gz.phase !== "")
-        x: Math.min(gz.at.x + 16, gz.width - width - 8); y: Math.max(8, gz.at.y - height - 14)
+        // beside the pointer, never under the pane at the stage's right or the view cube beside it
+        readonly property real roomR: Math.min(gz.width, gz.vp.labelRight > 0 ? gz.vp.labelRight - 84 : gz.width) - 8
+        x: Math.max(8, Math.min(gz.at.x + 16, roomR - width)); y: Math.max(bar.y + bar.height + 8, gz.at.y - height - 14)      // under the modes bar
         width: Math.min(440, col.implicitWidth + 18); height: col.implicitHeight + 12; radius: Theme.rXs
         color: Theme.alpha(Theme.plate2, 0.96); border.color: Theme.alpha(gz.phase === "refused" ? Theme.signal : Theme.datum, 0.55)
         Column {

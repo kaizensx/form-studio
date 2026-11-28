@@ -238,7 +238,7 @@ def place(st, p: dict, part: str = "", move=None, rotate=None, scale: float = 1.
     if rid.startswith(SCAD_PREFIX) or not is_source(rid):
         raise StudioError("This design is a built-in building block: where its parts stand is fixed by its recipe, "
                           "with no source to write a placement into.",
-                          "Ask the agent to write it as a design of its own (create_design), then place its parts here.",
+                          "Ask the agent to write it as a design of its own; its parts can then be placed here.",
                           status=409)
     if move is not None:
         move = [float(x) for x in move]
