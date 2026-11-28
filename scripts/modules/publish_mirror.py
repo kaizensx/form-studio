@@ -10,6 +10,11 @@ as its parts; the whole file is not an asset. An asset already on the
 release with the same name is left alone when its size matches and refused when it differs: a published file never
 changes under the same tag. A new module version is a new tag and a new lock.
 
+The mirror is append-only: a release or an asset on it is never deleted, replaced or edited, so every lock any Form
+Studio release ships keeps resolving for as long as people run that release (docs/RELEASING.md). gh() refuses
+`release delete`, `release delete-asset`, `release edit`, `repo delete` and `upload --clobber` whatever calls it, and
+`scripts/compat/watch.py mirror-tags` checks in CI that every released lock's assets are still there.
+
 The mirror is a separate repository (form/modules/mirror.py MIRROR_REPO) so its releases never reach the main repo's
 release list or its release announcements.
 """
@@ -41,6 +46,9 @@ Each release tag matches one lock file shipped with Form Studio (`form/modules/l
 here with its size and SHA-256. Form Studio checks both before it uses a file. A file larger than one release asset
 may be is carried as `.partN` files; Form Studio joins them and checks the whole file as well as each part.
 
+Releases here are never deleted and their files never change, so every Form Studio release keeps finding the files
+its lock names. The `compat` branch holds the compatibility list (`compat.json`) Form Studio and its website read.
+
 The learned-reconstruction weights are licensed CC BY-NC 4.0: non-commercial use only. Their licence and attribution
 are beside them (`LICENCE-CAD-Recode-CC-BY-NC-4.0.txt`, `ATTRIBUTION-CAD-Recode-*.md`).
 
@@ -49,7 +57,23 @@ Every file keeps its own licence; see the `LICENCE-*.txt` and `SOURCE-*` assets 
 """
 
 
+class AppendOnly(RuntimeError):
+    pass
+
+
+def refuse_destructive(args: tuple[str, ...]) -> None:
+    """The mirror is append-only: nothing here may delete, replace or edit what is published."""
+    a = [x.lower() for x in args]
+    if "--clobber" in a or (a[:1] == ["repo"] and "delete" in a[:2]) or \
+            (a[:1] == ["release"] and len(a) > 1 and a[1] in ("delete", "delete-asset", "edit")) or \
+            (a[:1] == ["api"] and any(x in ("delete", "-xdelete", "--method=delete") for x in a)) or \
+            (a[:1] == ["api"] and "-x" in a and a[a.index("-x") + 1:a.index("-x") + 2] in (["delete"], ["patch"])):
+        raise AppendOnly(f"refused: `gh {' '.join(args)}` would delete or replace something on the mirror, which is "
+                         "append-only (a new version is a new tag).")
+
+
 def gh(*args: str, check: bool = True, capture: bool = True) -> subprocess.CompletedProcess:
+    refuse_destructive(args)
     return subprocess.run(["gh", *args], check=check, capture_output=capture, text=True)
 
 

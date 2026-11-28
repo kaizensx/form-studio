@@ -1,0 +1,29 @@
+{
+ "_about": "What each reference part (scripts/compat/smoke.py parts()) gave with the pinned version of a slicer, through the CI presets (.github/ci-<kind>.toml). The watch checks a new version against these: layers within 2, print time within 35 %, filament within 25 %, the same temperatures. A slicer not listed here is checked against sanity bands only, and its results say so. Add a slicer by running the watch on its pinned version (plan --include-pinned) and copying the numbers from that run.",
+ "slicers": {
+  "orca": {
+   "_source": "OrcaSlicer 2.5.1 (pinned), the compatibility watch's smoke step on macos-arm64, 2026-11-28",
+   "cube20": {
+    "layers": 100,
+    "time_s": 1164.0,
+    "filament_g": 3.71,
+    "nozzle_c": 220.0,
+    "bed_c": 60.0
+   },
+   "cyl20x10": {
+    "layers": 50,
+    "time_s": 774.0,
+    "filament_g": 1.7,
+    "nozzle_c": 220.0,
+    "bed_c": 60.0
+   },
+   "star24x15": {
+    "layers": 75,
+    "time_s": 1057.0,
+    "filament_g": 2.67,
+    "nozzle_c": 220.0,
+    "bed_c": 60.0
+   }
+  }
+ }
+}

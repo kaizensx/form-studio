@@ -23,6 +23,25 @@ who watch the repository or the Discord server are told about something worth th
 
 A patch carries fixes only, never features. The fix lands on `main` and is merged back into `dev` the same day.
 
+## Supported versions
+
+Form Studio supports **dev, the latest stable release and the stable release before it**. A version stays supported
+until the second stable release after it is published (so for 4 to 8 weeks at the cadence above); a patch release
+replaces its own minor version (1.1.1 is supported in place of 1.1.0). Supported means:
+
+- the compatibility watch (`.github/workflows/compat-watch.yml`) tests every new program version against that
+  version's own adapters, checked out from its tag, and writes the verdicts under its version in `compat.json`;
+- the module mirror keeps every file its lock names. **The mirror is never pruned**: a tag on
+  `kaizensx/form-studio-modules` (`modules-1.0.0`, `modules-1.1.0`, ...) is never deleted, and no asset under it is
+  replaced, edited or removed, also after the version that ships it leaves support, because people may not have
+  updated. A new program or library version is a new tag and a new lock. `scripts/modules/publish_mirror.py` refuses
+  anything that deletes or replaces, and the watch's `mirror` job checks every day that every asset of every released
+  lock still resolves.
+
+A release older than that keeps working with what it pinned; it is not tested against newer programs any more.
+Releases before the module lock (1.0.0 and 1.1.0) have no compatibility reader: they install programs their own way
+and are unaffected by the list.
+
 ## The version on dev
 
 `dev` always carries the number of the release it is building towards, with `-dev`: after 1.0.0 it says `1.1.0-dev`

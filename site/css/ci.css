@@ -54,3 +54,15 @@
 .ci-svg a:hover .pt, .ci-svg a:focus .pt { fill: var(--blueprint); }
 .ci-empty { padding: 40px; text-align: center; color: var(--ink2); border: 1px dashed var(--rule2); border-radius: var(--r-lg); }
 @media (max-width: 640px) { .ci-tile .v { font-size: 1.6rem; } }
+
+/* /compat/ modules: the compatibility watch's verdicts (site/tools/compat_programs.py, site/js/compat.js) */
+.ci-modules { margin-bottom: 48px; }
+.ci-modules h2, .ci-slicer-head h2 { font-size: 1.5rem; letter-spacing: -.02em; margin-bottom: 6px; }
+.ci-versions { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; color: var(--ink2); margin: 4px 0 6px; }
+.ci-versions b { font-family: var(--mono); font-weight: 500; }
+.ci-sub { font-size: 1.05rem; font-weight: 560; margin: 22px 0 10px; }
+.ci-programs tbody th { white-space: normal; min-width: 220px; }
+.ci-cell.pin { --c: var(--ink3); }
+.ci-cell.stale { opacity: .72; }
+.ci-history { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 13px; color: var(--ink2); }
+.ci-history span { font-family: var(--mono); color: var(--ink3); margin-right: 6px; }

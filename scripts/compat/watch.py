@@ -1,0 +1,731 @@
+"""The compatibility watch (.github/workflows/compat-watch.yml): every program in the lock against what upstream has
+published since, installed with Form Studio's own installer and run through its adapters, per platform and per
+supported Form Studio version.
+
+    python scripts/compat/watch.py apps --out apps.json                 the Form Studio versions to test against
+    python scripts/compat/watch.py plan --out plan.json [--include-pinned] [--only ID,ID]
+    python scripts/compat/watch.py test --plan plan.json --platform macos-arm64 --apps apps.json --out DIR
+    python scripts/compat/watch.py merge --in DIR --prev compat.json --apps apps.json --plan plan.json --out compat.json
+    python scripts/compat/watch.py publish --file compat.json [--repo R] [--branch compat] [--yes]
+    python scripts/compat/watch.py promote --compat compat.json --plan plan.json --out promote.json
+    python scripts/compat/watch.py bump --promote promote.json [--tools scripts/modules/tools.json]
+    python scripts/compat/watch.py issues --in DIR --out issues.json
+    python scripts/compat/watch.py mirror-tags [--locks-from-tags]       every released lock's mirror assets resolve
+
+Supported Form Studio versions (docs/RELEASING.md): dev, the latest stable release and the one before it. `test`
+checks each one's tag out beside the dev checkout (git worktree) and runs scripts/compat/smoke.py with that tree first
+on PYTHONPATH, so the verdict is about that version's adapters. The installer is always the dev checkout's
+(form/modules/apps.py): it is what puts the program in place.
+
+Never a pass that did not run: a platform upstream publishes no file for, a download that failed, a release whose
+adapters lack the call, all stay "untested" with the reason.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import upstream  # noqa: E402
+
+MIRROR_REPO = "kaizensx/form-studio-modules"
+COMPAT_BRANCH = "compat"
+HISTORY_MAX = 4000
+APP_PROGRAMS_SKIP = ("helper.7zip",)            # the unpacking tool is exercised by the Windows installs it unpacks
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _lock(path: Path | None = None) -> dict:
+    return json.loads((path or ROOT / "form" / "modules" / "lock.json").read_text(encoding="utf-8"))
+
+
+def _git(*a, cwd: Path = ROOT, check: bool = True) -> str:
+    return subprocess.run(["git", *a], cwd=cwd, capture_output=True, text=True, check=check).stdout.strip()
+
+
+# ---- the Form Studio versions -------------------------------------------------------------------------------------
+
+def stable_tags(tags: list[str]) -> list[str]:
+    """Release tags without a pre-release suffix, newest first (v1.1.0, v1.0.0; never v1.1.0-preview.1)."""
+    out = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+    return sorted(out, key=upstream.vtuple, reverse=True)
+
+
+def supported_apps(tags: list[str], dev_version: str, dev_commit: str = "") -> list[dict]:
+    """dev, the latest stable and the previous stable: what the watch tests and the app reads verdicts for."""
+    st = stable_tags(tags)
+    out = [{"version": "dev", "ref": "dev", "channel": "dev", "form_studio": dev_version, "commit": dev_commit}]
+    for i, t in enumerate(st[:2]):
+        out.append({"version": t[1:], "ref": t, "channel": "stable" if i == 0 else "previous_stable",
+                    "form_studio": t[1:], "commit": ""})
+    return out
+
+
+def cmd_apps(a) -> int:
+    tags = _git("tag", "-l", "v*").split()
+    sys.path.insert(0, str(ROOT))
+    import form
+    apps = supported_apps(tags, form.__version__, _git("rev-parse", "HEAD", check=False))
+    for x in apps[1:]:
+        x["commit"] = _git("rev-list", "-n", "1", x["ref"], check=False)
+    Path(a.out).write_text(json.dumps(apps, indent=1), encoding="utf-8")
+    print(json.dumps(apps))
+    return 0
+
+
+# ---- what to test -------------------------------------------------------------------------------------------------
+
+def plan(lock: dict, tools: dict, include_pinned: bool = False, only: set | None = None, limit: int = 2,
+         cand_fn=None) -> dict:
+    """{"generated", "programs": {id: {"pinned", "latest", "candidates": [...], "error"}}, "jobs": [...]} where each
+    job is one program version on one platform: {"program", "version", "platform", "url", "name", "sha256",
+    "sha256_from", "format", "exe", "keep", "pinned": bool} or with "no_build": the reason."""
+    cand_fn = cand_fn or upstream.candidates
+    out = {"generated": _now(), "programs": {}, "jobs": []}
+    for p in tools["programs"]:
+        aid = p["id"]
+        if aid in APP_PROGRAMS_SKIP or (only and aid not in only) or aid not in (lock.get("apps") or {}):
+            continue
+        rec = {"pinned": p["version"], "latest": p["version"], "candidates": [], "error": ""}
+        try:
+            cands = cand_fn(p, limit)
+        except upstream.UpstreamError as e:
+            cands, rec["error"] = [], str(e)
+        if include_pinned:
+            files = {plat: {"url": pe["url"], "name": pe.get("name") or pe["url"].rsplit("/", 1)[1],
+                            "sha256": pe.get("sha256", ""), "sha256_from": "tools.json" if pe.get("sha256") else "",
+                            **{k: pe[k] for k in ("format", "exe", "keep") if k in pe}}
+                     for plat, pe in upstream.platforms(p).items()}
+            cands = [*cands, {"version": p["version"], "tag": "", "files": files, "no_build": [], "pinned": True}]
+        for c in cands:
+            rec["candidates"].append({k: c.get(k) for k in ("version", "tag", "date", "url")})
+            if not c.get("pinned") and upstream.newer(c["version"], rec["latest"]):
+                rec["latest"] = c["version"]
+            for plat, f in c["files"].items():
+                out["jobs"].append({"program": aid, "version": c["version"], "platform": plat,
+                                    "pinned": bool(c.get("pinned")), **f})
+            for plat in c.get("no_build", []):
+                out["jobs"].append({"program": aid, "version": c["version"], "platform": plat,
+                                    "pinned": bool(c.get("pinned")),
+                                    "no_build": "upstream publishes no file for this platform in this release"})
+        out["programs"][aid] = rec
+    return out
+
+
+def cmd_plan(a) -> int:
+    only = set(a.only.split(",")) if a.only else None
+    p = plan(_lock(), upstream.tools(), a.include_pinned, only)
+    Path(a.out).write_text(json.dumps(p, indent=1), encoding="utf-8")
+    plats = sorted({j["platform"] for j in p["jobs"] if not j.get("no_build")} - {"all"})
+    if any(j["platform"] == "all" for j in p["jobs"]):          # a jar runs on every runner
+        plats = sorted(set(plats) | {"linux-x86_64", "macos-arm64", "windows-x86_64"})
+    print(json.dumps({"jobs": len(p["jobs"]), "platforms": plats}))
+    if a.github_output and os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write(f"platforms={json.dumps(plats)}\n")
+    return 0
+
+
+# ---- running one platform -----------------------------------------------------------------------------------------
+
+def download(job: dict, dest: Path) -> tuple[Path, str]:
+    """The upstream file, checked against its published SHA-256 when there is one. Returns (path, its SHA-256)."""
+    dest.mkdir(parents=True, exist_ok=True)
+    f = dest / job["name"]
+    if not f.is_file():
+        req = urllib.request.Request(job["url"], headers={"User-Agent": "form-studio-compat-watch"})
+        part = f.with_name(f.name + ".part")
+        with urllib.request.urlopen(req, timeout=120) as r, open(part, "wb") as w:    # noqa: S310 (upstream https)
+            shutil.copyfileobj(r, w, 1 << 20)
+        part.replace(f)
+    h = hashlib.sha256()
+    with open(f, "rb") as fh:
+        for b in iter(lambda: fh.read(1 << 20), b""):
+            h.update(b)
+    sha = h.hexdigest()
+    if job.get("sha256") and job["sha256"].lower() != sha:
+        f.unlink(missing_ok=True)
+        raise RuntimeError(f"{job['name']}: SHA-256 {sha} is not the published {job['sha256']}")
+    return f, sha
+
+
+def trial_lock(lock: dict, job: dict, path: Path, sha: str) -> dict:
+    """The lock with this one program at the version under test (its file served from the download folder)."""
+    lk = json.loads(json.dumps(lock))
+    a = lk["apps"][job["program"]]
+    a["version"] = job["version"]
+    entry = {"file": job["name"], "format": job["format"], "exe": job["exe"], "with": []}
+    if job.get("keep"):
+        entry["keep"] = job["keep"]
+    a["platforms"] = {job["platform"]: entry}
+    lk["files"] = [f for f in lk["files"] if f["name"] != job["name"]]
+    lk["files"].append({"name": job["name"], "kind": "program", "url": "file-under-test/" + job["name"],
+                        "size": path.stat().st_size, "sha256": sha, "platforms": [job["platform"]], "modules": [],
+                        "package": job["program"], "version": job["version"], "licence": a.get("licence", ""),
+                        "upstream": job["url"]})
+    return lk
+
+
+def upstream_platform() -> str:
+    sys.path.insert(0, str(ROOT))
+    from form.modules import lock as _l
+    return _l.platform_key()
+
+
+class _IO:
+    def __init__(self, log):
+        self.log = log
+
+    def say(self, t):
+        self.log.append(str(t))
+
+    def cancelled(self):
+        return False
+
+    def progress(self, *_a):
+        pass
+
+
+def install_trial(job: dict, lock: dict, work: Path) -> dict:
+    """Download the version under test, install it (and what it needs, at the pinned version) with Form Studio's own
+    installer into a temporary modules folder. Returns {"exe", "java", "jar", "sha256", "log"}."""
+    dl = work / "dl"
+    path, sha = download(job, dl)
+    sys.path.insert(0, str(ROOT))
+    from form.modules import apps, mirror
+    lk = trial_lock(lock, job, path, sha)
+    by = {f["name"]: f for f in lk["files"]}
+    needs = list(lk["apps"][job["program"]].get("needs", []))
+    if job["program"] == "runtime.java":
+        needs = ["freerouting"]
+    if job.get("format") in ("7z", "nsis"):          # Windows archives open with the pinned 7-Zip
+        needs.append("helper.7zip")
+    plat = job["platform"] if job["platform"] != "all" else upstream_platform()
+    for need in list(needs):                          # what they need in turn (Freerouting: the Java runtime)
+        needs += [x for x in lk["apps"][need].get("needs", []) if x not in needs and x != job["program"]]
+    for need in needs:                                # pinned files from the real mirror, into the same folder
+        pe = lk["apps"][need]["platforms"].get(plat) or lk["apps"][need]["platforms"].get("all")
+        for n in [pe["file"], *pe.get("with", [])]:
+            mirror.fetch(by[n], dl, lk["tag"], None, lk)
+    lp = work / "lock.json"
+    lp.write_text(json.dumps(lk), encoding="utf-8")
+    env_keep = {k: os.environ.get(k) for k in ("FORM_MODULES_LOCK", "FORM_MODULES_MIRROR", "FORM_MODULES_DIR")}
+    os.environ.update({"FORM_MODULES_LOCK": str(lp), "FORM_MODULES_MIRROR": dl.resolve().as_uri() + "/",
+                       "FORM_MODULES_DIR": str(work / "modules")})
+    log: list[str] = []
+    try:
+        cfg = {"data": {"dir": str(work / "data")}}
+        apps.install(job["program"], cfg, _IO(log))
+        for need in needs:
+            if not apps.installed(need, cfg):
+                apps.install(need, cfg, _IO(log))
+        exe = apps.installed(job["program"], cfg)["exe"]
+        java = apps.java(cfg)
+        jar = (apps.installed("freerouting", cfg) or {}).get("exe") if job["program"] == "runtime.java" else ""
+    finally:
+        for k, v in env_keep.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    return {"exe": exe, "java": java or "", "jar": jar or "", "sha256": sha, "log": log[-40:], "lock": str(lp),
+            "modules": str(work / "modules")}
+
+
+def app_tree(app: dict, base: Path) -> Path:
+    """The Form Studio tree whose adapters are tested: the dev checkout, or the release tag checked out beside it."""
+    if app["ref"] == "dev":
+        return ROOT
+    d = base / f"app-{app['ref']}"
+    if not d.exists():
+        _git("worktree", "add", "--detach", str(d), app["ref"])
+    return d
+
+
+def run_smoke(job: dict, inst: dict, tree: Path, out: Path, python: str) -> dict:
+    env = {**os.environ, "PYTHONPATH": str(tree), "FORM_TREE": str(tree), "FORM_NO_UPDATE_CHECK": "1",
+           "FORM_DATA": tempfile.mkdtemp(prefix="watch-data-")}
+    if tree == ROOT:                                  # the dev tree's adapters find the trial install as pinned
+        env.update({"FORM_MODULES_LOCK": inst["lock"], "FORM_MODULES_DIR": inst["modules"]})
+    else:
+        for k in ("FORM_MODULES_LOCK", "FORM_MODULES_DIR", "FORM_MODULES_MIRROR"):
+            env.pop(k, None)
+    cmd = [python, str(HERE / "smoke.py"), "--program", job["program"], "--exe", inst["exe"], "--out", str(out),
+           "--version", job["version"]]
+    if inst.get("java"):
+        cmd += ["--java", inst["java"]]
+    if inst.get("jar"):
+        cmd += ["--jar", inst["jar"]]
+    try:
+        subprocess.run(cmd, cwd=str(tree), env=env, timeout=3600, capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        return {"verdict": "not_working", "step": "smoke", "message": "the smoke test did not finish within an hour"}
+    try:
+        return json.loads(out.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"verdict": "untested", "step": "harness", "message": "the smoke test wrote no result"}
+
+
+def fragment(job: dict, app: dict, res: dict, extra: dict | None = None, platform: str = "") -> dict:
+    return {"program": job["program"], "version": job["version"],
+            "platform": platform if job["platform"] == "all" and platform else job["platform"], "app": app["version"],
+            "app_ref": app["ref"], "adapters": app.get("commit", ""), "verdict": res.get("verdict", "untested"),
+            "date": _now(), "step": res.get("step", ""), "message": res.get("message", ""),
+            "checks": res.get("checks", []), "pinned": bool(job.get("pinned")), "url": job.get("url", ""),
+            "runner": os.environ.get("RUNNER_OS", "") + "/" + os.environ.get("RUNNER_ARCH", ""), **(extra or {})}
+
+
+def cmd_test(a) -> int:
+    p = json.loads(Path(a.plan).read_text(encoding="utf-8"))
+    apps = json.loads(Path(a.apps).read_text(encoding="utf-8"))
+    if a.app:
+        apps = [x for x in apps if x["version"] in a.app.split(",")]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    base = Path(a.work or tempfile.mkdtemp(prefix="watch-"))
+    lock = _lock()
+    n = 0
+    for job in [j for j in p["jobs"] if j["platform"] in (a.platform, "all")]:
+        tag = f"{job['program']}-{re.sub(r'[^A-Za-z0-9._-]', '_', job['version'])}-{a.platform}"
+        if job.get("no_build"):
+            for app in apps:
+                fr = fragment(job, app, {"verdict": "untested", "step": "no build", "message": job["no_build"]},
+                              platform=a.platform)
+                (out / f"{tag}-{app['version']}.json").write_text(json.dumps(fr, indent=1), encoding="utf-8")
+            continue
+        work = base / tag
+        try:
+            inst = install_trial(job, lock, work)
+            extra = {"sha256": inst["sha256"], "sha256_from": job.get("sha256_from") or "computed by the watch"}
+            failed = None
+        except Exception as e:                       # noqa: BLE001 (a download or unpack that failed is the finding)
+            msg = f"{type(e).__name__}: {e}"[:400]
+            step = "download" if "SHA-256" in msg or "urlopen" in msg or "HTTP" in msg else "install"
+            failed = {"verdict": "untested" if step == "download" else "not_working", "step": step, "message": msg}
+            extra = {}
+        for app in apps:
+            if failed:
+                res = failed
+            else:
+                tree = app_tree(app, base)
+                res = run_smoke(job, inst, tree, work / f"smoke-{app['version']}.json", a.python or sys.executable)
+            fr = fragment(job, app, res, extra, platform=a.platform)
+            (out / f"{tag}-{app['version']}.json").write_text(json.dumps(fr, indent=1), encoding="utf-8")
+            print(json.dumps({k: fr[k] for k in ("program", "version", "platform", "app", "verdict", "step", "message")}))
+            n += 1
+        if not a.keep:
+            shutil.rmtree(work, ignore_errors=True)
+    if not a.keep:                                    # the release trees checked out beside the checkout
+        for app in apps:
+            d = base / f"app-{app['ref']}"
+            if app["ref"] != "dev" and d.exists():
+                _git("worktree", "remove", "--force", str(d), check=False)
+    print(f"{n} results in {out}")
+    return 0
+
+
+# ---- merging into compat.json -------------------------------------------------------------------------------------
+
+LABELS = {"kicad": "Board module", "freerouting": "Routing module", "runtime.java": "Routing module's Java runtime",
+          "blender": "Render module", "freecad": "CAD exchange module", "openscad": "Script CAD module"}
+
+
+def label(aid: str) -> str:
+    """A program by its module name (the site and the app never name the project). Slicers by printer brand."""
+    if aid in LABELS:
+        return LABELS[aid]
+    sys.path.insert(0, str(ROOT))
+    from form.modules import registry
+    m = registry.get(aid)
+    if m and aid.startswith("slicer."):
+        return m.label.replace("Slicing module", "Slicing")
+    return m.label if m else aid
+
+
+def last_good(entries: list[dict], program: str, platform: str, app: str) -> str:
+    vs = [e["version"] for e in entries if e.get("program") == program and e["platform"] == platform and e["app"] == app
+          and e["verdict"] == "works"]
+    return max(vs, key=upstream.vtuple) if vs else ""
+
+
+def merge(frags: list[dict], prev: dict | None, apps: list[dict], plan_: dict | None, pinned: dict) -> dict:
+    """The new compat.json: the previous list, this run's results replacing the same (program, version, platform,
+    Form Studio version), last_good worked out again, the history extended. Unknown fields of the previous list are
+    kept as they were (a newer writer's fields survive an older one's run)."""
+    doc = dict(prev or {})
+    doc["schema"] = max(1, int(doc.get("schema", 1) or 1))
+    doc["generated"] = _now()
+    doc["run_url"] = (f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['GITHUB_REPOSITORY']}"
+                      f"/actions/runs/{os.environ['GITHUB_RUN_ID']}") if os.environ.get("GITHUB_RUN_ID") else ""
+    keyed = ("program", "version", "platform", "app")
+    prev_entries = doc.get("entries") or []
+    other = [e for e in prev_entries if not (isinstance(e, dict) and all(isinstance(e.get(k), str) for k in keyed))]
+    by = {tuple(e[k] for k in keyed): e for e in prev_entries if e not in other}
+    hist = list(doc.get("history") or [])
+    for f in sorted(frags, key=lambda f: f.get("date", "")):
+        key = (f["program"], f["version"], f["platform"], f["app"])
+        old = by.get(key, {})
+        e = {**old, **{k: f.get(k, "") for k in ("program", "version", "platform", "app", "verdict", "date", "step",
+                                                    "message", "adapters")}}
+        if f.get("sha256"):
+            e["sha256"] = f["sha256"]
+        by[key] = e
+        hist.append({k: f.get(k, "") for k in ("date", "program", "version", "platform", "app", "verdict", "step")})
+    entries = sorted(by.values(), key=lambda e: (e["program"], e["platform"], e["app"], upstream.vtuple(e["version"])))
+    for e in entries:
+        e["last_good"] = last_good(entries, e["program"], e["platform"], e["app"])
+    doc["entries"] = entries + other              # what this writer cannot key stays as a newer writer left it
+    doc["history"] = hist[-HISTORY_MAX:]
+    dev = next((x for x in apps if x["version"] == "dev"), {})
+    st = [x["version"] for x in apps if x["channel"] in ("stable", "previous_stable")]
+    doc["form_studio"] = {**(doc.get("form_studio") or {}), "dev": dev.get("form_studio", ""),
+                          "stable": st[0] if st else "", "previous_stable": st[1] if len(st) > 1 else ""}
+    doc["apps"] = [{k: x.get(k, "") for k in ("version", "ref", "commit", "channel", "form_studio")} for x in apps]
+    progs = dict(doc.get("programs") or {})
+    for aid, rec in ((plan_ or {}).get("programs") or {}).items():
+        cur = dict(progs.get(aid) or {})
+        cur["label"] = label(aid)
+        cur["latest"] = rec.get("latest", cur.get("latest", ""))
+        cur["checked"] = (plan_ or {}).get("generated", "")
+        if rec.get("error"):
+            cur["upstream_error"] = rec["error"]
+        else:
+            cur.pop("upstream_error", None)
+        progs[aid] = cur
+    for aid, per in pinned.items():
+        cur = dict(progs.get(aid) or {"label": label(aid)})
+        cur["pinned"] = {**(cur.get("pinned") or {}), **per}
+        cur.setdefault("label", label(aid))
+        progs[aid] = cur
+    doc["programs"] = progs
+    return doc
+
+
+def pinned_versions(apps: list[dict]) -> dict:
+    """{program: {Form Studio version: pinned program version}} from each supported version's lock."""
+    out: dict[str, dict] = {}
+    for app in apps:
+        if app["ref"] == "dev":
+            text = (ROOT / "form" / "modules" / "lock.json").read_text(encoding="utf-8")
+        else:
+            try:
+                text = _git("show", f"{app['ref']}:form/modules/lock.json")
+            except subprocess.CalledProcessError:
+                continue                              # that release has no lock: it installs programs its own way
+        try:
+            lk = json.loads(text)
+        except ValueError:
+            continue
+        for aid, a in (lk.get("apps") or {}).items():
+            if a.get("kind", "app") == "helper":
+                continue
+            out.setdefault(aid, {})[app["version"]] = a.get("version", "")
+    return out
+
+
+def cmd_merge(a) -> int:
+    frags = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(a.inp).rglob("*.json"))]
+    prev = json.loads(Path(a.prev).read_text(encoding="utf-8")) if a.prev and Path(a.prev).is_file() else None
+    apps = json.loads(Path(a.apps).read_text(encoding="utf-8"))
+    plan_ = json.loads(Path(a.plan).read_text(encoding="utf-8")) if a.plan and Path(a.plan).is_file() else None
+    doc = merge(frags, prev, apps, plan_, pinned_versions(apps))
+    body = json.dumps(doc, indent=1, sort_keys=False).encode("utf-8") + b"\n"
+    Path(a.out).write_bytes(body)
+    Path(a.out + ".sha256").write_text(hashlib.sha256(body).hexdigest() + "  compat.json\n", encoding="ascii")
+    sign_file(Path(a.out))
+    print(f"{len(frags)} results merged; {len(doc['entries'])} entries")
+    return 0
+
+
+def sign_file(path: Path) -> bool:
+    """compat.json.sig when COMPAT_SIGNING_KEY (an Ed25519 seed, hex) is set. The key is never printed or written."""
+    seed = os.environ.get("COMPAT_SIGNING_KEY", "").strip()
+    sig = path.with_name(path.name + ".sig")
+    if not seed:
+        sig.unlink(missing_ok=True)
+        return False
+    sys.path.insert(0, str(ROOT))
+    from form.modules import ed25519
+    try:
+        s = ed25519.sign(bytes.fromhex(seed), path.read_bytes())
+    except ValueError:
+        print("COMPAT_SIGNING_KEY is set but is not a 32-byte hex seed; the list is published unsigned.")
+        sig.unlink(missing_ok=True)
+        return False
+    sig.write_text(s.hex() + "\n", encoding="ascii")
+    return True
+
+
+# ---- publishing (the compat branch of the mirror repository) ------------------------------------------------------
+
+def cmd_publish(a) -> int:
+    """compat.json, its .sha256 and .sig as files on the mirror repo's `compat` branch (one commit per run, so the
+    URL never changes and every earlier list stays in the branch's history). Releases are never touched."""
+    import base64
+    files = [Path(a.file), Path(a.file + ".sha256")]
+    if Path(a.file + ".sig").is_file():
+        files.append(Path(a.file + ".sig"))
+    if not a.yes:
+        print("dry run: would commit " + ", ".join(f.name for f in files) + f" to {a.repo}@{a.branch}")
+        return 0
+
+    def gh(*args, check=True):
+        return subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=check)
+    r = gh(f"repos/{a.repo}/branches/{a.branch}", check=False)
+    if r.returncode != 0:
+        head = json.loads(gh(f"repos/{a.repo}").stdout)["default_branch"]
+        sha = json.loads(gh(f"repos/{a.repo}/git/ref/heads/{head}").stdout)["object"]["sha"]
+        gh(f"repos/{a.repo}/git/refs", "-X", "POST", "-f", f"ref=refs/heads/{a.branch}", "-f", f"sha={sha}")
+    for f in files:
+        name = "compat.json" + f.name[len(Path(a.file).name):]
+        cur = gh(f"repos/{a.repo}/contents/{name}?ref={a.branch}", check=False)
+        args = [f"repos/{a.repo}/contents/{name}", "-X", "PUT", "-f", f"message=Compatibility list {_now()[:10]}",
+                "-f", f"branch={a.branch}", "-f", "content=" + base64.b64encode(f.read_bytes()).decode()]
+        if cur.returncode == 0:
+            args += ["-f", "sha=" + json.loads(cur.stdout)["sha"]]
+        gh(*args)
+        print(f"published {name}")
+    return 0
+
+
+# ---- promoting a version that passed ------------------------------------------------------------------------------
+
+def promotable(doc: dict, plan_: dict, lock: dict) -> list[dict]:
+    """The newest candidate of each program that works with dev on every platform the lock pins it for. Only those
+    move the lock: the rule is "the newest version that passes our real tests"."""
+    out = []
+    ent = doc.get("entries") or []
+    for aid, rec in (plan_.get("programs") or {}).items():
+        need = set(((lock.get("apps") or {}).get(aid) or {}).get("platforms") or {})
+        if "all" in need:
+            need = {"linux-x86_64", "macos-arm64", "windows-x86_64"} & {e["platform"] for e in ent if e["program"] == aid}
+        for c in sorted(rec.get("candidates") or [], key=lambda c: upstream.vtuple(c["version"]), reverse=True):
+            if not upstream.newer(c["version"], rec.get("pinned", "")):
+                continue
+            ok = {e["platform"] for e in ent if e["program"] == aid and e["app"] == "dev"
+                  and e["verdict"] == "works" and upstream.vtuple(e["version"]) == upstream.vtuple(c["version"])}
+            if need and need <= ok:
+                jobs = [j for j in plan_["jobs"] if j["program"] == aid and j["version"] == c["version"]
+                        and not j.get("no_build")]
+                shas = {e["platform"]: e.get("sha256", "") for e in ent if e["program"] == aid
+                        and upstream.vtuple(e["version"]) == upstream.vtuple(c["version"]) and e["app"] == "dev"}
+                out.append({"program": aid, "from": rec["pinned"], "to": c["version"], "platforms": sorted(ok),
+                            "files": {j["platform"]: {**{k: j[k] for k in ("url", "name", "format", "exe") if k in j},
+                                                      "sha256": j.get("sha256") or shas.get(j["platform"], "")}
+                                      for j in jobs}})
+                break
+    return out
+
+
+def cmd_promote(a) -> int:
+    doc = json.loads(Path(a.compat).read_text(encoding="utf-8"))
+    plan_ = json.loads(Path(a.plan).read_text(encoding="utf-8"))
+    pr = promotable(doc, plan_, _lock())
+    Path(a.out).write_text(json.dumps(pr, indent=1), encoding="utf-8")
+    print(json.dumps([{k: x[k] for k in ("program", "from", "to")} for x in pr]))
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write(f"count={len(pr)}\n")
+    return 0
+
+
+def bump_tools(tools: dict, promo: list[dict], run: str = "") -> dict:
+    """tools.json with each promoted program at its new version: its files per platform, its source archive."""
+    t = json.loads(json.dumps(tools))
+    for pr in promo:
+        p = upstream.program(pr["program"], t)
+        old = p["version"]
+        p["version"] = pr["to"]
+        for plat, pe in list(p["platforms"].items()):
+            if pe.get("same_as"):
+                continue
+            f = pr["files"].get(plat)
+            if not f:
+                continue
+            pe["url"] = f["url"]
+            if pe.get("name"):
+                pe["name"] = f["name"]
+            pe["sha256"] = f.get("sha256", "")
+            pe.pop("version", None)
+        for s in p.get("sources", []):
+            for k in ("url", "name"):
+                s[k] = s[k].replace(old, pr["to"])
+            s.pop("sha256", None)
+        p["tested"] = (f"the compatibility watch on {_now()[:10]} ({', '.join(pr['platforms'])})"
+                       + (f", {run}" if run else ""))
+    return t
+
+
+def next_tag(tag: str) -> str:
+    m = re.fullmatch(r"modules-(\d+)\.(\d+)\.(\d+)", tag)
+    if not m:
+        raise ValueError(f"not a modules tag: {tag}")
+    return f"modules-{m.group(1)}.{m.group(2)}.{int(m.group(3)) + 1}"
+
+
+def cmd_bump(a) -> int:
+    promo = json.loads(Path(a.promote).read_text(encoding="utf-8"))
+    tp = Path(a.tools)
+    t = bump_tools(json.loads(tp.read_text(encoding="utf-8")), promo, a.run)
+    tp.write_text(json.dumps(t, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    nt = next_tag(_lock()["tag"])
+    print(nt)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write(f"tag={nt}\n")
+    return 0
+
+
+# ---- issues for the failures --------------------------------------------------------------------------------------
+
+def issues(frags: list[dict]) -> list[dict]:
+    """One issue per (program, version) that does not work somewhere: its title (searched first, so a failure is
+    reported once) and a body with every failing step."""
+    out: dict[tuple, dict] = {}
+    for f in frags:
+        if f["verdict"] != "not_working":
+            continue
+        k = (f["program"], f["version"])
+        i = out.setdefault(k, {"title": f"compat: {f['program']} {f['version']} does not work", "rows": []})
+        i["rows"].append(f)
+    res = []
+    for (aid, ver), i in out.items():
+        lines = [f"The compatibility watch installed {aid} {ver} with Form Studio's installer and ran it through the "
+                 "adapters. It failed here:", "", "| Platform | Form Studio | Step | Message |", "|---|---|---|---|"]
+        for f in i["rows"]:
+            lines.append(f"| {f['platform']} | {f['app']} ({f.get('app_ref', '')}) | {f['step']} | "
+                         f"{str(f['message']).replace('|', '/')[:300]} |")
+        lines += ["", f"Run: {os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}"
+                      f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}" if os.environ.get("GITHUB_RUN_ID") else ""]
+        res.append({"title": i["title"], "body": "\n".join(lines), "labels": ["compat-watch"]})
+    return res
+
+
+def cmd_issues(a) -> int:
+    frags = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(a.inp).rglob("*.json"))]
+    out = issues(frags)
+    Path(a.out).write_text(json.dumps(out, indent=1), encoding="utf-8")
+    print(f"{len(out)} issues")
+    return 0
+
+
+# ---- every released lock still resolves ---------------------------------------------------------------------------
+
+def released_locks(include_head: bool = True) -> dict[str, dict]:
+    """{where: lock} for every release tag that ships a lock, and this checkout's."""
+    out = {}
+    for t in _git("tag", "-l", "v*").split():
+        try:
+            out[t] = json.loads(_git("show", f"{t}:form/modules/lock.json"))
+        except (subprocess.CalledProcessError, ValueError):
+            continue
+    if include_head:
+        out["HEAD"] = _lock()
+    return out
+
+
+def lock_urls(locks: dict[str, dict]) -> dict[str, list[str]]:
+    """{asset URL: [the locks that name it]}: every file one mirror asset (split files by their parts), and each tag's
+    lock.json."""
+    out: dict[str, list[str]] = {}
+    for where, lk in locks.items():
+        base = f"https://github.com/{MIRROR_REPO}/releases/download/{lk.get('tag', '')}/"
+        for f in lk.get("files", []):
+            if f.get("parts"):
+                continue
+            out.setdefault(f.get("url") or base + f["name"], []).append(where)
+        out.setdefault(base + "lock.json", []).append(where)
+    return out
+
+
+def head_ok(url: str, opener=None) -> tuple[bool, str]:
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "form-studio-mirror-check"})
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=60) as r:     # noqa: S310 (the mirror, https)
+            return r.status < 400, str(r.status)
+    except urllib.error.HTTPError as e:
+        return False, str(e.code)
+    except (urllib.error.URLError, OSError) as e:
+        return False, str(getattr(e, "reason", e))
+
+
+def cmd_mirror_tags(a) -> int:
+    urls = lock_urls(released_locks())
+    bad = []
+    with cf.ThreadPoolExecutor(8) as ex:
+        for url, (ok, why) in zip(urls, ex.map(head_ok, urls)):
+            if not ok:
+                bad.append((url, why, urls[url]))
+    tags = sorted({u.split("/releases/download/")[1].split("/")[0] for u in urls})
+    print(f"{len(urls)} assets on {len(tags)} mirror tags ({', '.join(tags)}): {len(urls) - len(bad)} resolve")
+    for url, why, where in bad[:50]:
+        print(f"  MISSING {why} {url} (named by {', '.join(where)})")
+    return 1 if bad else 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("apps")
+    s.add_argument("--out", required=True)
+    s = sub.add_parser("plan")
+    s.add_argument("--out", required=True)
+    s.add_argument("--include-pinned", action="store_true")
+    s.add_argument("--only", default="")
+    s.add_argument("--github-output", action="store_true")
+    s = sub.add_parser("test")
+    s.add_argument("--plan", required=True)
+    s.add_argument("--platform", required=True)
+    s.add_argument("--apps", required=True)
+    s.add_argument("--app", default="", help="only these Form Studio versions (comma list)")
+    s.add_argument("--out", required=True)
+    s.add_argument("--work", default="")
+    s.add_argument("--python", default="")
+    s.add_argument("--keep", action="store_true")
+    s = sub.add_parser("merge")
+    s.add_argument("--in", dest="inp", required=True)
+    s.add_argument("--prev", default="")
+    s.add_argument("--apps", required=True)
+    s.add_argument("--plan", default="")
+    s.add_argument("--out", required=True)
+    s = sub.add_parser("publish")
+    s.add_argument("--file", required=True)
+    s.add_argument("--repo", default=MIRROR_REPO)
+    s.add_argument("--branch", default=COMPAT_BRANCH)
+    s.add_argument("--yes", action="store_true")
+    s = sub.add_parser("promote")
+    s.add_argument("--compat", required=True)
+    s.add_argument("--plan", required=True)
+    s.add_argument("--out", required=True)
+    s = sub.add_parser("bump")
+    s.add_argument("--promote", required=True)
+    s.add_argument("--tools", default=str(upstream.TOOLS))
+    s.add_argument("--run", default="")
+    s = sub.add_parser("issues")
+    s.add_argument("--in", dest="inp", required=True)
+    s.add_argument("--out", required=True)
+    sub.add_parser("mirror-tags")
+    a = ap.parse_args(argv)
+    return {"apps": cmd_apps, "plan": cmd_plan, "test": cmd_test, "merge": cmd_merge, "publish": cmd_publish,
+            "promote": cmd_promote, "bump": cmd_bump, "issues": cmd_issues, "mirror-tags": cmd_mirror_tags}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
