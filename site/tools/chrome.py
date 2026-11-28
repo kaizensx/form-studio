@@ -108,6 +108,7 @@ def foot(prefix: str) -> str:
       <nav aria-label="Community"><span class="cap">Community</span><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="{REPO}/discussions">Discussions</a><a href="{REPO}/issues/new/choose">Report an issue</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contributing</a></nav>
     </div>
     <p class="foot-note">No cookies, trackers or third-party requests. Form Studio runs on your computer and never uploads your files or sends them to a machine on its own.</p>
+    <p class="foot-note"><a href="{REPO}/blob/main/THIRD_PARTY_NOTICES.md">Open-source licences</a></p>
   </div>
 </footer>
 <!--/foot-->"""

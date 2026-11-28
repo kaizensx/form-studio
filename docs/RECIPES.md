@@ -75,7 +75,7 @@ Each `Stage` is the whole solid after that feature has been applied. After the b
 - the colours in renders,
 - "features touched" in change impact.
 
-> **Tip:** when two stages leave coplanar faces, OpenCascade fuses them into one face, which then belongs to one feature. Give them slightly different heights; the Gridfinity dividers stop 1.5 mm below the label shelf for this reason.
+> **Tip:** when two stages leave coplanar faces, the CAD kernel fuses them into one face, which then belongs to one feature. Give them slightly different heights; the Gridfinity dividers stop 1.5 mm below the label shelf for this reason.
 
 ## 3. Constraints that explain themselves
 

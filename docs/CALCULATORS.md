@@ -198,7 +198,7 @@ helical teeth (then with the virtual tooth count). Internal pairs and racks take
 Tip interference of an internal pair is not computed: a rule of thumb, labelled assumed, warns under ten teeth of
 difference.
 
-The solids are written with py_gearworks' involute generator and placed in mesh at the working centre distance. A
+The solids are written with the Standard parts module's involute generator and placed in mesh at the working centre distance. A
 rack's flanks are straight lines at the pressure angle, which is exact. The built tooth is measured against the exact
 involute ([below](#the-solids-measured)).
 
@@ -366,11 +366,11 @@ the largest displacement at the top of the hook.
 | POM, l 30, h 2, b 6 mm, y 1.82 mm, P 2.33 N | Peak stress at the root | 17.50 MPa | 17.30 MPa ± 0.6 % | −1.2 % |
 | ″ | Largest displacement (top of the hook) | 2.15 mm | 2.25 mm | +4.3 % |
 
-Run with the strength engine (Netgen 6.2.2608, scikit-fem 12.0.2), converged, peak stress at the root. The solid
+Run with the Strength module, converged, peak stress at the root. The solid
 moves a little more than the beam because the root and the pad give and the beam equation has no shear. A stubby hook
 (length under five thicknesses) is warned on the sheet: there the solid moves far more than the equation says.
 
-Without the strength engine the study is defined and says it cannot run; nothing is made up. Finite elements are not
+Without the Strength module the study is defined and says it cannot run; nothing is made up. Finite elements are not
 applied to the other calculators in this version.
 
 ## What is not covered

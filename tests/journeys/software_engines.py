@@ -1,9 +1,18 @@
-"""Settings › Engines & software: every optional engine has its own Install button, its size and licence on the card, and a
-non-commercial licence is one line in a confirmation before anything is downloaded.
+"""Settings › Modules: every module by its neutral name, with what it adds, its size and where it stands; Install,
+Remove and the Use switch on its row; a non-commercial module asks once on its row before anything starts; and
+Settings › About › Licences holds the notices. 200% crops of both pages land in .dev/craft/modules/.
 
-Environment the test suite sets (test_software_engines): FORM_INSTALL_MOCK_DOWNLOADS=1 (the CADEvolve download is a
-small local stand-in: nothing is downloaded). CAD-Recode is never accepted here (that would install PyTorch); CADFit is
-accepted, which in a source checkout with its libraries only writes [recon] cadfit = true to this run's own studio.toml."""
+Environment the test suite sets (test_software_engines): FORM_INSTALL_MOCK_DOWNLOADS=1 (the Example library's download
+is a small local stand-in: nothing is downloaded). The Learned reconstruction module is never accepted here."""
+import os
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CRAFT = ROOT / ".dev" / "craft" / "modules"
+STATES = ("Not installed", "Ready", "In the app", "Needs update", "Not for this computer", "Waiting", "Did not install")
+NAMES = re.compile(r"CADFit|CAD-Recode|CoACD|MuJoCo|Netgen|KiCad|Freerouting|OrcaSlicer|PrusaSlicer|Bambu Studio|"
+                   r"build123d|OpenCascade|trimesh|PyTorch|SciPy|CADEvolve")
 
 
 def _row(ui, name, sid):
@@ -13,8 +22,32 @@ def _row(ui, name, sid):
     return None
 
 
-def _status(ui, sid):
-    return ui.js(f"(Store.softwareItem({sid!r}) || {{}}).status")
+def _state(ui, sid):
+    return ui.js(f"((Store.softwareItem({sid!r}) || {{}}).module || {{}}).state")
+
+
+def crop(ui, item, name):
+    """A 200% crop of one item: the window's own pixels (2x on a Retina screen), scaled to 2x where they are not."""
+    from PIL import Image
+    full = ui.shot(f"_{name}-full")
+    img = Image.open(full)
+    dpr = img.width / max(1, ui.win.width())
+    p = item.mapToScene(item.boundingRect().topLeft()) if hasattr(item, "mapToScene") else None
+    x, y = (p.x(), p.y()) if p is not None else (0, 0)
+    sheet = ui.find(name="settingsScroll")
+    bottom = y + item.height()
+    if sheet is not None:                                        # what the page shows, not what scrolls under its edge
+        sp = sheet.mapToScene(sheet.boundingRect().topLeft())
+        bottom = min(bottom, sp.y() + sheet.height())
+        y = max(y, sp.y())
+    box = [int(round(v * dpr)) for v in (x - 8, y - 8, x + item.width() + 8, bottom + 4)]
+    box = [max(0, box[0]), max(0, box[1]), min(img.width, box[2]), min(img.height, box[3])]
+    out = img.crop(box)
+    if dpr < 2:
+        out = out.resize((round(out.width * 2 / dpr), round(out.height * 2 / dpr)), Image.LANCZOS)
+    CRAFT.mkdir(parents=True, exist_ok=True)
+    out.save(CRAFT / f"{name}.png")
+    full.unlink(missing_ok=True)
 
 
 def run(ui):
@@ -23,122 +56,103 @@ def run(ui):
     ui.run_js("Store.checkSoftware()")
     ui.wait_until(lambda: ui.store.get("software") is not None, 90, "the software check")
     ui.wait_until(lambda: ui.find(name="sheetCard") is not None, 10, "the Settings sheet")
-    ui.wait_until(lambda: _row(ui, "softwareInstall", "exemplars.cadevolve") is not None, 30, "the engine rows")
-    ui.settle(500)
-    ui.shot(f"software-top-{theme}")
+    ui.wait_until(lambda: _row(ui, "moduleRow", "exemplars.cadevolve") is not None, 30, "the module rows")
+    ui.settle(600)
 
-    # size and licence on every engine card, always
-    for sid, want in (("recon.learned", "CC BY-NC 4.0"), ("recon.cadfit", "CC BY-NC 4.0"), ("exemplars.cadevolve", "Apache-2.0")):
-        meta = _row(ui, "softwareMeta", sid)
-        ui.check(meta is not None, f"{sid} shows its size and licence")
-        txt = meta.property("text")
-        ui.check("Size: " in txt and want in txt, f"{sid}: {txt}")
-        ui.check(_row(ui, "softwareInstall", sid) is not None, f"{sid} has its own Install button")
-
-    # every optional row that is not there has an action: Install, or a page
-    for r in ui.js("Store.software.software"):
-        if r["id"] == "claude.signin" or r.get("absent") or r["status"] in ("ok", "info") or r["level"] == "required":
+    # every module row: its neutral name, what it adds, a state; no project names on the page
+    rows = [r for r in ui.js("Store.software.software") if r.get("module")]
+    ui.check(len(rows) >= 10, f"{len(rows)} modules")
+    for r in rows:
+        row = _row(ui, "moduleRow", r["id"])
+        if r["module"]["group"] == "slicing" and not ui.js("Store.printOn"):
             continue
-        ui.check(r["installable"] or r["manual"] or r.get("blocked_by"), f"{r['id']} has an Install button or a page")
-
-    # CADEvolve (Apache-2.0): one click, no question; the download is a local stand-in
-    btn = _row(ui, "softwareInstall", "exemplars.cadevolve")
-    ui.scroll_to(btn)
+        ui.check(row is not None, f"{r['id']} has a row")
+        st = _row(ui, "moduleState", r["id"])
+        txt = " ".join(ui.texts(row))
+        ui.check(r["module"]["label"] in txt and r["module"]["purpose"] in txt, f"{r['id']}: {txt[:160]}")
+        ui.check(any(s in txt for s in STATES) or "Installing" in txt, f"{r['id']} says where it stands: {txt[:160]}")
+        ui.check(NAMES.search(txt) is None, f"{r['id']} names no project: {txt[:160]}")
+        del st
+    panel = ui.find(name="modulesPanel")
+    ui.check(NAMES.search(" ".join(ui.texts(panel))) is None, "the Modules page names no project")
+    ui.scroll_to(panel)
     ui.settle(300)
-    ui.shot(f"software-engines-{theme}")
+    crop(ui, panel, f"modules-{theme}")
+
+    # the Example library (Apache-2.0): one click, no question; the download is a local stand-in
+    btn = _row(ui, "moduleInstall", "exemplars.cadevolve")
+    ui.check(btn is not None and btn.isVisible(), "the Example library has its Install button")
+    ui.scroll_to(btn)
     ui.click(btn)
     ui.wait_until(lambda: ui.js("Store.installJob") is not None, 10, "the install to start")
-    ui.check(_row(ui, "licenceConfirm", "exemplars.cadevolve") is None or not _row(ui, "licenceConfirm", "exemplars.cadevolve").isVisible(),
-             "an Apache-2.0 corpus asks no licence question")
-    ui.wait_until(lambda: ui.js("Store.installJob.state") != "running", 60, "the CADEvolve install to finish")
-    ui.eq(ui.js("Store.installJob.state"), "done", "CADEvolve installed")
-    ui.wait_until(lambda: _status(ui, "exemplars.cadevolve") == "ok", 30, "the CADEvolve row to turn ok")
-    log = " ".join(l["text"] for l in ui.js("Store.installLog"))
-    ui.check("FORM_INSTALL_MOCK_DOWNLOADS" in log, "the log says the download was a stand-in")
+    ui.check(not _row(ui, "moduleAccept", "exemplars.cadevolve") or not _row(ui, "moduleAccept", "exemplars.cadevolve").isVisible(),
+             "an Apache-2.0 module asks no licence question")
+    ui.wait_until(lambda: ui.js("Store.installJob.state") != "running", 60, "the install to finish")
+    ui.eq(ui.js("Store.installJob.state"), "done", "the Example library installed")
+    ui.wait_until(lambda: _state(ui, "exemplars.cadevolve") == "ready", 30, "its row to say Ready")
+    ui.wait_until(lambda: "Ready" in ui.texts(_row(ui, "moduleState", "exemplars.cadevolve")) or
+                  _row(ui, "moduleState", "exemplars.cadevolve").property("text") == "Ready", 10, "Ready on the row")
 
-    # CAD-Recode (CC BY-NC 4.0): Install shows the licence line first; Cancel starts nothing
+    # the Learned reconstruction module (non-commercial): Install shows one line first; Cancel starts nothing
     job = ui.js("Store.installJob.id")
-    btn = _row(ui, "softwareInstall", "recon.learned")
+    btn = _row(ui, "moduleInstall", "recon.learned")
     ui.scroll_to(btn)
     ui.click(btn)
-    ui.wait_until(lambda: _row(ui, "licenceConfirm", "recon.learned").isVisible(), 5, "the CAD-Recode licence confirmation")
-    conf = _row(ui, "licenceConfirm", "recon.learned")
-    ui.check(ui.sees("CC BY-NC 4.0", conf) or any("CC BY-NC 4.0" in t for t in ui.texts(conf)), "the licence is named")
-    ui.check(any("non-commercial" in t and "accepts" in t for t in ui.texts(conf)), f"one licence line: {ui.texts(conf)}")
-    ui.settle(300)
-    ui.shot(f"software-licence-cadrecode-{theme}")
+    acc = ui.wait_until(lambda: (lambda b: b if b is not None and b.isVisible() else None)(_row(ui, "moduleAccept", "recon.learned")) or
+                        next((b for b in ui.find_all(name="moduleAccept") if b.isVisible()), None), 5, "the licence line")
+    row = _row(ui, "moduleRow", "recon.learned")
+    ui.check(any("Non-commercial use only" in t for t in ui.texts(row)), f"one licence line: {ui.texts(row)}")
+    ui.settle(250)
+    crop(ui, row, f"modules-licence-line-{theme}")
     ui.eq(ui.js("Store.installJob.id"), job, "nothing started before the licence was accepted")
-    ui.click_text("Cancel", within=conf)
-    ui.wait_until(lambda: not _row(ui, "licenceConfirm", "recon.learned").isVisible(), 5, "the confirmation to close")
+    ui.click_text("Cancel", within=row)
+    ui.wait_until(lambda: not acc.isVisible(), 5, "the line to close")
     ui.eq(ui.js("Store.installJob.id"), job, "Cancel started nothing")
 
-    # CADFit (CC BY-NC 4.0, with its author's permission): the same confirmation; Install there accepts it
-    btn = _row(ui, "softwareInstall", "recon.cadfit")
-    ui.scroll_to(btn)
-    ui.click(btn)
-    ui.wait_until(lambda: _row(ui, "licenceConfirm", "recon.cadfit").isVisible(), 5, "the CADFit licence confirmation")
-    conf = _row(ui, "licenceConfirm", "recon.cadfit")
-    ui.check(any("CC BY-NC 4.0" in t for t in ui.texts(conf)), f"the CADFit licence is named: {ui.texts(conf)}")
-    ui.settle(300)
-    ui.shot(f"software-licence-cadfit-{theme}")
-    plan = ui.js("Store.softwareItem('recon.cadfit').plan")
-    if plan and plan["id"] == "enable":            # its libraries are in this Python: accepting only turns it on
-        ui.click(ui.item("licenceAccept", within=conf))
-        ui.wait_until(lambda: ui.js("Store.installJob.id") != job and ui.js("Store.installJob.state") != "running", 30,
-                      "CADFit to be turned on")
-        ui.eq(ui.js("Store.installJob.state"), "done", "CADFit accepted and on")
-        ui.wait_until(lambda: _status(ui, "recon.cadfit") == "ok", 30, "the CADFit row to turn ok")
-    else:
-        ui.click_text("Cancel", within=conf)
-    ui.settle(400)
-    ui.shot(f"software-after-{theme}")
-
-    # installed and used are separate: the corpus is installed now, and its card has the switch, on by default
-    use = _row(ui, "softwareUse", "exemplars.cadevolve")
-    ui.check(use is not None and use.isVisible() and use.property("checked") is True, "the installed corpus has its Use switch, on")
-    ui.check(not _row(ui, "softwareUse", "recon.learned").isVisible(), "CAD-Recode is not installed: no switch yet")
-    ui.scroll_to(use)
+    # installed and used are separate: the Use switch on the row
+    use = _row(ui, "moduleUse", "exemplars.cadevolve")
+    ui.check(use is not None and use.isVisible() and use.property("checked") is True, "the installed library has its Use switch, on")
     ui.click(use)
-    ui.wait_until(lambda: ui.js("Store.softwareItem('exemplars.cadevolve').use.on") is False, 60, "the corpus to be switched off")
-    ui.eq(_status(ui, "exemplars.cadevolve"), "ok", "switched off, it is still installed")
-    import tomllib as _toml
-    ui.eq(_toml.loads(open(__import__("os").environ["FORM_CONFIG"], "rb").read().decode())["use"]["corpus"], False, "written to studio.toml")
-    ui.settle(300)
-    ui.shot(f"software-use-off-{theme}")
-    ui.click(_row(ui, "softwareUse", "exemplars.cadevolve"))
-    ui.wait_until(lambda: ui.js("Store.softwareItem('exemplars.cadevolve').use.on") is True, 60, "the corpus to be switched on again")
+    ui.wait_until(lambda: ui.js("Store.softwareItem('exemplars.cadevolve').use.on") is False, 60, "switched off")
+    ui.eq(_state(ui, "exemplars.cadevolve"), "ready", "switched off, it is still installed")
+    ui.click(_row(ui, "moduleUse", "exemplars.cadevolve"))
+    ui.wait_until(lambda: ui.js("Store.softwareItem('exemplars.cadevolve').use.on") is True, 60, "switched on again")
 
-    # every engine card says what it does and when you would want it, and what it gives you
-    for sid in ("recon.learned", "recon.cadfit", "game.coacd", "exemplars.cadevolve"):
-        about = _row(ui, "softwareAbout", sid)
-        gives = _row(ui, "softwareGives", sid)
-        ui.check(about is not None and len(about.property("text")) > 60, f"{sid} says what it does")
-        ui.check(gives is not None and "What this gives you" in gives.property("text"), f"{sid} says what it gives you")
-
-    # Remove: what Form Studio downloaded for the corpus goes, after one question; Cancel removes nothing
-    ui.wait_until(lambda: ui.js("(Store.softwareItem('exemplars.cadevolve') || {}).removable") is True, 20, "CADEvolve to be removable")
-    more = _row(ui, "softwareMore", "exemplars.cadevolve")      # Remove is with the details, behind the chevron
-    ui.scroll_to(more)
-    ui.click(more)
-    rm = ui.wait_until(lambda: (lambda b: b if b is not None and b.isVisible() else None)(_row(ui, "softwareRemove", "exemplars.cadevolve")),
-                       10, "its Remove button")
+    # Remove asks once; Cancel removes nothing; Remove deletes only what Form Studio downloaded
+    ui.wait_until(lambda: ui.js("(Store.softwareItem('exemplars.cadevolve') || {}).removable") is True, 20, "removable")
+    rm = _row(ui, "moduleRemove", "exemplars.cadevolve")
     ui.scroll_to(rm)
-    ui.settle(200)
     ui.click(rm)
-    conf = ui.wait_until(lambda: (lambda c: c if c is not None and c.isVisible() else None)(_row(ui, "removeConfirm", "exemplars.cadevolve")),
+    conf = ui.wait_until(lambda: (lambda c: c if c is not None and c.isVisible() else None)(_row(ui, "moduleRemoveConfirm", "exemplars.cadevolve")),
                          5, "the Remove question")
     ui.check(any("Your designs are not affected" in t for t in ui.texts(conf)), f"the question says what goes: {ui.texts(conf)}")
-    ui.settle(200)
-    ui.shot(f"software-remove-{theme}")
     ui.click_text("Cancel", within=conf)
-    ui.wait_until(lambda: not _row(ui, "removeConfirm", "exemplars.cadevolve").isVisible(), 5, "the question to close")
-    ui.eq(_status(ui, "exemplars.cadevolve"), "ok", "Cancel removed nothing")
-    ui.click(_row(ui, "softwareRemove", "exemplars.cadevolve"))
-    conf = ui.wait_until(lambda: (lambda c: c if c is not None and c.isVisible() else None)(_row(ui, "removeConfirm", "exemplars.cadevolve")),
+    ui.eq(_state(ui, "exemplars.cadevolve"), "ready", "Cancel removed nothing")
+    ui.click(_row(ui, "moduleRemove", "exemplars.cadevolve"))
+    conf = ui.wait_until(lambda: (lambda c: c if c is not None and c.isVisible() else None)(_row(ui, "moduleRemoveConfirm", "exemplars.cadevolve")),
                          5, "the Remove question again")
-    ui.click(ui.item("removeAccept", within=conf))
-    ui.wait_until(lambda: _status(ui, "exemplars.cadevolve") == "missing", 30, "the CADEvolve row to say not installed")
-    import os
-    from pathlib import Path
-    ui.check(not (Path(os.environ["FORM_DATA"]) / "corpus" / "cadevolve").exists(), "the corpus folder is gone")
-    ui.check(_row(ui, "softwareInstall", "exemplars.cadevolve") is not None, "it can be installed again")
+    ui.click(ui.item("moduleRemoveAccept", within=conf))
+    ui.wait_until(lambda: _state(ui, "exemplars.cadevolve") == "missing", 30, "the row to say Not installed")
+    ui.check(not (Path(os.environ["FORM_DATA"]) / "corpus" / "cadevolve").exists(), "the library's folder is gone")
+
+    # agents and other apps follow, without the modules again
+    ui.check(ui.find(name="softwareInstall") is None or all(it.property("sid") not in [r["id"] for r in rows]
+                                                             for it in ui.find_all(name="softwareInstall")),
+             "no module is listed twice")
+
+    # Settings › About › Licences: the notices, by section, and the mirror's files
+    ui.run_js('Store.openSheet("settings", { tab: "about" })')
+    view = ui.wait_until(lambda: ui.find(name="licencesView"), 10, "the Licences view")
+    ui.wait_until(lambda: ui.js("true") and len(ui.find_all(name="licenceRead")) > 8, 20, "the notices")
+    txt = " ".join(ui.texts(view))
+    ui.check("The module mirror" in txt and "Libraries the app is built on" in txt, txt[:200])
+    ui.settle(3500)                                              # the Remove toast has gone
+    crop(ui, view, f"licences-{theme}")
+    from form.modules import status
+    at = 5 + [s["title"] for s in status.licences()["notices"]].index("The module mirror")
+    reads = ui.find_all(name="licenceRead")
+    ui.scroll_to(reads[at])
+    ui.click(reads[at])
+    ui.settle(500)
+    ui.check(any(len(t) > 200 for t in ui.texts(view)), "a notice unfolds in full")
+    crop(ui, view, f"licences-open-{theme}")

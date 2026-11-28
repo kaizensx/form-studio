@@ -57,7 +57,7 @@
 <h1>Benchmarks</h1>
 <p class="lede">Every number here comes from a run you can repeat, with the commit, the machine and the date it ran on. Failures are printed with the rest. This page is written by <code>form bench publish</code> from <code>docs/benchmarks/suites.json</code> and <code>docs/benchmarks/cadbench.json</code>; never edit it by hand.</p>
 <h2>Parametric CAD Bench v3</h2>
-<p><a href="https://arxiv.org/abs/2611.02659">Parametric CAD Bench v3</a> (Chen, Xia and Mao, 2026) gives an agent 100 FreeCAD tasks: 30 text to CAD, 30 create then edit, 40 engineering drawing to CAD. A separate verifier scores the saved model&#x27;s geometry and its consistency with a held-back specification, between 0 and 1. The tasks (<a href="https://hub.harborframework.com/datasets/gnucleus-ai/cad-bench/v3"><code>gnucleus-ai/cad-bench@v3</code></a>, content digest <code>sha256:8a786725d3648a76282fc5868df06da3d5e00d603f283573a53430803465d78a</code>), their reference models and the <a href="https://github.com/gNucleus-AI/cad-bench-submission">submission tools</a> are Apache-2.0; the <a href="https://github.com/gNucleus-AI/freecad-validator">scorer</a> is Apache-2.0 too. FreeCAD and Open CASCADE are LGPL-2.1.</p>
+<p><a href="https://arxiv.org/abs/2611.02659">Parametric CAD Bench v3</a> (Chen, Xia and Mao, 2026) gives an agent 100 FreeCAD tasks: 30 text to CAD, 30 create then edit, 40 engineering drawing to CAD. A separate verifier scores the saved model&#x27;s geometry and its consistency with a held-back specification, between 0 and 1. The tasks (<a href="https://hub.harborframework.com/datasets/gnucleus-ai/cad-bench/v3"><code>gnucleus-ai/cad-bench@v3</code></a>, content digest <code>sha256:8a786725d3648a76282fc5868df06da3d5e00d603f283573a53430803465d78a</code>), their reference models and the <a href="https://github.com/gNucleus-AI/cad-bench-submission">submission tools</a> are Apache-2.0; the <a href="https://github.com/gNucleus-AI/freecad-validator">scorer</a> is Apache-2.0 too. FreeCAD is LGPL-2.1.</p>
 <p><strong>Score: pending a run with a real model.</strong> The harness, the scoring and the plumbing are proven below; the score itself needs an agent and model run with their owner&#x27;s account. To run it:</p>
 <pre><code>form bench cadbench --download ~/cadbench-v3
 form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model id&gt; --effort &lt;effort&gt;</code></pre>
@@ -108,7 +108,7 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
 </tbody></table></div>
 <a id="strength"></a>
 <h3>Strength studies against textbook and NAFEMS cases</h3>
-<p>Wave D. 30 rows, 30 pass, 0 fail. Commit <code>3fd02397f8 (wave-d-strength)</code>, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28. Versions: scikit-fem 12.0.2, scipy 1.18.1, numpy 2.5.5, pyamg 5.4.1, netgen-mesher 6.2.2608.</p>
+<p>Wave D. 30 rows, 30 pass, 0 fail. Commit <code>3fd02397f8 (wave-d-strength)</code>, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28. Strength module with its pinned libraries.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Group</th><th>Quantity</th><th>Expected</th><th>Computed</th><th>Unit</th><th>Error</th><th>Accepted</th><th>Result</th><th>Source</th></tr></thead>
 <tbody>
@@ -643,6 +643,7 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
       <nav aria-label="Community"><span class="cap">Community</span><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="https://github.com/kaizensx/form-studio/discussions">Discussions</a><a href="https://github.com/kaizensx/form-studio/issues/new/choose">Report an issue</a><a href="https://github.com/kaizensx/form-studio/blob/main/CONTRIBUTING.md">Contributing</a></nav>
     </div>
     <p class="foot-note">No cookies, trackers or third-party requests. Form Studio runs on your computer and never uploads your files or sends them to a machine on its own.</p>
+    <p class="foot-note"><a href="https://github.com/kaizensx/form-studio/blob/main/THIRD_PARTY_NOTICES.md">Open-source licences</a></p>
   </div>
 </footer>
 <!--/foot-->

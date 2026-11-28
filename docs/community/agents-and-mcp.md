@@ -101,7 +101,7 @@ form tool            # every MCP tool with a one-line summary
 
 ## When the agent does not answer
 
-- Open **Settings › Engines & software** (or run `form setup --check`): it shows whether the agent was found and whether it is signed in.
+- Open **Settings › Modules** (or run `form setup --check`): it shows whether the agent was found and whether it is signed in.
 - Sign in once in the agent's own terminal (for example `claude`, `codex`, `cursor-agent login`, `opencode auth login`) or add an API key in Settings › Agents & models.
 - An agent that reached its plan's limit is named, with when it can work again and what is kept.
 - Still stuck: post in #help with the tag **Agents & models**, your agent, your model and what `form setup --check` printed.

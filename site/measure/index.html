@@ -58,7 +58,7 @@
 <p class="lede">Every number on this site comes from a run you can repeat. Three benches live in the repository; each is a script that builds real designs with the engine, measures the result and writes its own report. The figures below are from the runs of 25 November 2026.</p>
 
 <h2 id="recon">Mesh to editable CAD</h2>
-<p>Seven synthetic parts are built with build123d, exported as STL and handed to <strong>Make editable</strong>, plus three copies of one part with scan artifacts (vertex noise, quantised coordinates, missing triangles). The result is compared with the mesh it came from. <strong>B-rep</strong> is the share of the surface that became real CAD faces instead of a facet copy. <strong>Editable</strong> is the share of the parameters that are real dimensions: each one is moved 0.5 mm and the part must still build. <strong>Deviation</strong> is the two-sided Hausdorff distance to the mesh.</p>
+<p>Seven synthetic parts are built in the CAD kernel, exported as STL and handed to <strong>Make editable</strong>, plus three copies of one part with scan artifacts (vertex noise, quantised coordinates, missing triangles). The result is compared with the mesh it came from. <strong>B-rep</strong> is the share of the surface that became real CAD faces instead of a facet copy. <strong>Editable</strong> is the share of the parameters that are real dimensions: each one is moved 0.5 mm and the part must still build. <strong>Deviation</strong> is the two-sided Hausdorff distance to the mesh.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Part</th><th>Triangles</th><th>B-rep</th><th>Editable</th><th>Parameters</th><th>Deviation</th><th>Time</th></tr></thead>
 <tbody>
@@ -122,6 +122,7 @@
       <nav aria-label="Community"><span class="cap">Community</span><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="https://github.com/kaizensx/form-studio/discussions">Discussions</a><a href="https://github.com/kaizensx/form-studio/issues/new/choose">Report an issue</a><a href="https://github.com/kaizensx/form-studio/blob/main/CONTRIBUTING.md">Contributing</a></nav>
     </div>
     <p class="foot-note">No cookies, trackers or third-party requests. Form Studio runs on your computer and never uploads your files or sends them to a machine on its own.</p>
+    <p class="foot-note"><a href="https://github.com/kaizensx/form-studio/blob/main/THIRD_PARTY_NOTICES.md">Open-source licences</a></p>
   </div>
 </footer>
 <!--/foot-->

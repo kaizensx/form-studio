@@ -24,11 +24,11 @@ CATALOGUE = [
      "sub": "Describe a part and the agent builds it as exact, editable CAD. STEP, STL, 3MF, OBJ and GLB exports.",
      "installs": "The CAD kernel (ships with Form Studio)"},
     {"id": "parts", "title": "Mechanical parts", "icon": "cog", "level": "recommended", "default": True,
-     "sub": "Real screws, threads, bearings and gears from standard-parts libraries.",
-     "installs": "bd_warehouse and py_gearworks"},
+     "sub": "Real screws, threads, bearings and gears at their catalogue sizes.",
+     "installs": "The standard parts module"},
     {"id": "mesh", "title": "Mesh to CAD", "icon": "box", "level": "recommended", "default": True,
      "sub": "Bring in STL and mesh references and work from them.",
-     "installs": "Nothing to download: trimesh and scipy ship with Form Studio"},
+     "installs": "Nothing to download: it ships with Form Studio"},
     {"id": "render", "title": "Photoreal renders", "icon": "camera", "level": "optional", "default": False,
      "sub": "Studio-lit pictures of a design in Blender. Never used for measurements.",
      "installs": "Blender"},
@@ -37,7 +37,7 @@ CATALOGUE = [
      "installs": "FreeCAD and OpenSCAD"},
     {"id": "print", "title": "3D printing", "icon": "printer", "level": "optional", "default": False,
      "sub": "Checks against your printer, slicing, print simulation, fit calibration and filament cost.",
-     "installs": "One slicer (Bambu Studio, OrcaSlicer or PrusaSlicer)"},
+     "installs": "One slicing module, for your printer"},
 ]
 IDS = [c["id"] for c in CATALOGUE]
 DEFAULTS = [c["id"] for c in CATALOGUE if c["default"]]

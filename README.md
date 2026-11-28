@@ -5,7 +5,7 @@
 <h1 align="center">Form Studio</h1>
 
 <p align="center"><b>An engineer-grade agent builds what you describe as real, editable CAD.</b><br>
-Parametric build123d on OpenCascade, every requirement proved on the solid, on your computer.</p>
+Parametric B-rep CAD, every requirement proved on the solid, on your computer.</p>
 
 <p align="center">
   <a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-macos-arm64.zip"><img src="docs/readme/download-macos-arm64.svg" width="168" height="56" alt="Download for macOS, Apple silicon"></a>
@@ -51,7 +51,7 @@ Parametric build123d on OpenCascade, every requirement proved on the solid, on y
   <a href="https://github.com/kaizensx/form-studio/discussions"><img alt="Discussions" src="https://img.shields.io/github/discussions/kaizensx/form-studio?style=flat-square"></a>
 </p>
 
-**Form Studio is the open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real, editable CAD.** Type what you need, drop a photo or a sketch, or bring a part. The agent of your choice writes a parametric design in [build123d](https://github.com/gumyr/build123d), and the OpenCascade kernel builds it as a B-rep solid while you watch: features you can click, parameters you can change, and every revision checked on the solid itself. Take it out as STEP for your CAD program or a CNC shop, as meshes for renders and the web, or to your own slicer if you print. Everything runs on your computer.
+**Form Studio is the open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real, editable CAD.** Type what you need, drop a photo or a sketch, or bring a part. The agent of your choice writes a parametric design as code, and the CAD kernel builds it as a B-rep solid while you watch: features you can click, parameters you can change, and every revision checked on the solid itself. Take it out as STEP for your CAD program or a CNC shop, as meshes for renders and the web, or to your own slicer if you print. Everything runs on your computer.
 
 <p align="center">
   <picture>
@@ -69,7 +69,7 @@ Parametric build123d on OpenCascade, every requirement proved on the solid, on y
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/steps-1-dark.svg">
-    <img src="docs/readme/steps-1-light.svg" width="414" alt="1, Describe: words, a photo, a sketch, a part or a link. 2, Build: your agent writes real build123d CAD, and it grows in front of you.">
+    <img src="docs/readme/steps-1-light.svg" width="414" alt="1, Describe: words, a photo, a sketch, a part or a link. 2, Build: your agent writes real parametric CAD, and it grows in front of you.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/steps-2-dark.svg">
@@ -87,7 +87,7 @@ Form Studio sits between your agent and the CAD kernel and keeps the record of w
 flowchart LR
   you(["You: words, a photo,<br/>a sketch, a part, a link"]) --> agent["Your agent<br/>app, model API or local model"]
   agent -- "164 MCP tools · form CLI" --> engine["Form Studio engine<br/>parameters with provenance<br/>revisions · hashed outputs"]
-  engine --> kernel["CAD kernel<br/>build123d on OpenCascade"]
+  engine --> kernel["CAD kernel<br/>B-rep solids, feature by feature"]
   kernel --> checks["Checks<br/>solid · mesh · fits · joints"]
   checks --> release{{"You approve<br/>files frozen with SHA-256"}}
   release --> out["STEP · STL · OBJ · GLB<br/>renders · your slicer"]
@@ -137,7 +137,7 @@ Start from words, a photo with a card or coin for scale, a sketch with real dime
 
 Agents design with engineering parts that carry their sources: ISO 273 screw clearances, heat-set insert pockets, nut traps, bearing seats, printable threads and involute gears. Assemblies are declared as parts, joints and mates; every joint is swept through its range and checked for collisions, with Assembled and Exploded views and assembly instructions as a PDF. Constraints refuse impossible combinations with the feature, the parameters and a way forward, and an optimiser finds the best values under the requirements you state.
 
-Bring a circuit board (KiCad `.kicad_pcb` or IDF) and the agent makes an enclosure around it: standoffs on its mounting holes, openings aligned to its connectors, a lid with a lip. The board is checked against the enclosure on the solids at every revision, so a moved connector or a taller part shows up as a failed check; with KiCad installed, its own DRC and ERC and the fab files come from your copy ([docs/BOARDS.md](docs/BOARDS.md)).
+Bring a circuit board (a `.kicad_pcb` board file or IDF) and the agent makes an enclosure around it: standoffs on its mounting holes, openings aligned to its connectors, a lid with a lip. The board is checked against the enclosure on the solids at every revision, so a moved connector or a taller part shows up as a failed check; with the Board module installed, its DRC and ERC run on the board and it writes the fab files ([docs/BOARDS.md](docs/BOARDS.md)).
 
 A library of design helpers gives the agent proven building blocks for mechanisms (hinges, snap fits, bayonets, ratchets, cams, gear trains and planetary sets), for surfaces (lofts, sweeps, shells and variable fillets), for organic forms (helmet shells, grips, handles) and for texture (knurls and embossed patterns on the solid itself, fine grain as a mesh texture), each with typed fallbacks and a clear error when a value cannot work.
 
@@ -177,7 +177,7 @@ Every revision is checked on the B-rep and its mesh: a valid solid, a closed exp
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-slicer-dark.svg">
-    <img src="docs/readme/feature-slicer-light.svg" width="414" alt="Your slicer, if you print: one layer of the planetary gearbox, its ring, gears and carrier laid out on the plate, drawn line type by line type from the slicer's G-code. Bambu Studio, OrcaSlicer, PrusaSlicer, SuperSlicer, QIDISlicer, ElegooSlicer and Snapmaker Orca.">
+    <img src="docs/readme/feature-slicer-light.svg" width="414" alt="Your slicer, if you print: one layer of the planetary gearbox, its ring, gears and carrier laid out on the plate, drawn line type by line type from the slicer's G-code by the Slicing module, with a slicer for most printers and one each for Bambu, Prusa, QIDI, Elegoo and Snapmaker printers.">
   </picture>
 </p>
 
@@ -194,7 +194,7 @@ One design, the output you need:
 Also in Form Studio: automatic refinement you can undo change by change, a switch in Settings for every engine you install, concepts that come back as several genuinely different designs, screw bosses and snap-fit hooks placed with a click, text on any flat face, what changed between two revisions on the solids, assembly instructions as a PDF and turntable videos. All of it is in the [changelog](CHANGELOG.md) and [docs/FEATURES.md](docs/FEATURES.md).
 
 > [!NOTE]
-> Nothing on this page is mocked up. The parts are the CAD kernel's own meshes and edges, and the gears turn by their own tooth counts. The two designs at the top are build123d code in [`scripts/readme_designs/`](scripts/readme_designs), built through the same `create_design` tool an agent calls; the checks, ratios, G-code layer, joint sweep and file hashes are what a real run of the engine produced. [`scripts/readme_art.py`](scripts/readme_art.py) draws every picture again from a fresh run.
+> Nothing on this page is mocked up. The parts are the CAD kernel's own meshes and edges, and the gears turn by their own tooth counts. The two designs at the top are parametric CAD code in [`scripts/readme_designs/`](scripts/readme_designs), built through the same `create_design` tool an agent calls; the checks, ratios, G-code layer, joint sweep and file hashes are what a real run of the engine produced. [`scripts/readme_art.py`](scripts/readme_art.py) draws every picture again from a fresh run.
 
 ## Install
 
@@ -218,7 +218,7 @@ form app
 <summary><b>Windows</b> &nbsp;·&nbsp; 10 and 11</summary>
 <br>
 
-Download [`FORM-windows-x64.zip`](https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip), unzip it and run `FORM.exe`; in SmartScreen choose **More info** › **Run anyway**. Or with [uv](https://docs.astral.sh/uv/):
+Download [`FORM-windows-x64.zip`](https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip), unzip it and run `FORM.exe`; in SmartScreen choose **More info** › **Run anyway**. Or from a terminal:
 
 ```powershell
 uv tool install --python 3.12 "form-studio[all] @ git+https://github.com/kaizensx/form-studio"
@@ -359,6 +359,6 @@ form tool get_project '{"project": "desk-stand"}'                               
 
 ## Licence
 
-MIT. Form Studio calls build123d (Apache-2.0), OpenCascade (LGPL-2.1), your slicer and other programs as separate programs; none of them is bundled into its code. py_gearworks (Apache-2.0) draws involute gears, bd_warehouse (Apache-2.0) builds standard hardware, and bd_materials and threejs-materials (Apache-2.0) give engineering materials their density and look. three.js (MIT) draws the website. Geist and Geist Mono (SIL OFL 1.1) are drawn in the app and in the pictures on this page, and Instrument Sans (SIL OFL 1.1) on share cards and renders, and Lucide icons (ISC) in the app. The Gridfinity system was created by Zack Freedman and SKÅDIS is a product of IKEA; Form Studio's building blocks follow their published dimensions and are not affiliated with either.
+Form Studio is MIT licensed, except the folder [`form/recon/cadfit/`](form/recon/cadfit/PERMISSION.md), which is under its own licence (CC BY-NC 4.0, non-commercial). The Gridfinity system was created by Zack Freedman and SKÅDIS is a product of IKEA; Form Studio's building blocks follow their published dimensions and are not affiliated with either.
 
-One folder is not MIT: [`form/recon/cadfit/`](form/recon/cadfit/PERMISSION.md) holds code from CADFit (Nehme, Whalen, Ahmed), licensed CC BY-NC 4.0 and included and modified with its author's permission. It is an optional mesh-to-CAD candidate, off unless `[recon] cadfit = true`; see its [PERMISSION.md](form/recon/cadfit/PERMISSION.md) and [LICENSE](form/recon/cadfit/LICENSE). Optional engines installed from Settings › Engines & software keep their own licences, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[Open-source licences](THIRD_PARTY_NOTICES.md)

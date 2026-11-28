@@ -43,7 +43,7 @@ The gap is measured along a direction n. By default n is face A's outward normal
 faces into it. Pass `direction=` for any other direction, and always when face A is not planar.
 
 The gap is `level(B) − level(A)`. A face's level is its extreme along n on the side that faces the gap. On a plane
-square to n this is exact. On any other face it is OCCT's optimal bounding box in a frame whose Z is n.
+square to n this is exact. On any other face it is the CAD kernel's optimal bounding box in a frame whose Z is n.
 
 ## How the loop is found
 

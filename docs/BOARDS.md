@@ -5,9 +5,9 @@ board changes, the checks say what no longer lines up.
 
 ```
 form board import board.kicad_pcb                       # a new design: the enclosure around the board
-form board check <project>                              # the board against the enclosure, KiCad's DRC/ERC, fab limits
+form board check <project>                              # the board against the enclosure, DRC/ERC, fab limits
 form board import board-v2.kicad_pcb --project <project> # the board changed: the checks say what moved
-form board fab <project>                                # Gerbers, drill, pick-and-place, BOM, board STEP (your KiCad)
+form board fab <project>                                # Gerbers, drill, pick-and-place, BOM, board STEP (Board module)
 ```
 
 MCP: `board_import`, `board_check`, `board_fab`. The Bench lists **Board and enclosure**, **Board checks** and
@@ -19,21 +19,21 @@ routing) is designed with `board_schematic`, `board_place` and `board_route`: se
 
 | File | Read by | What comes out |
 |---|---|---|
-| KiCad `.kicad_pcb` (KiCad 5 to 9) | Form Studio's own S-expression parser (`form/board/sexpr.py`); no KiCad needed | outline and its holes and cut-outs (`Edge.Cuts`, arcs included), thickness, every footprint with its courtyard (pads when it has none), side, rotation and the height its footprint states, mounting holes, keep-out zones, track widths, vias, pad drills and annular rings |
-| KiCad `.kicad_pro` beside it | JSON | the board's own rules: minimum clearance, track width, net classes |
+| `.kicad_pcb` board file (format versions 5 to 9) | Form Studio's own S-expression parser (`form/board/sexpr.py`); no module needed | outline and its holes and cut-outs (`Edge.Cuts`, arcs included), thickness, every footprint with its courtyard (pads when it has none), side, rotation and the height its footprint states, mounting holes, keep-out zones, track widths, vias, pad drills and annular rings |
+| `.kicad_pro` project file beside it | JSON | the board's own rules: minimum clearance, track width, net classes |
 | IDF 3.0 `.emn` with its `.emp` | `form/board/idf.py` | outline (arcs included), thickness, drilled holes, placed parts with outline and height from the library |
-| KiCad's board STEP (`step=`) | the kernel (`op_board_step`) | each part's height, measured over its courtyard; the STEP moved into the enclosure for drawing |
+| A board STEP (`step=`) | the kernel (`op_board_step`) | each part's height, measured over its courtyard; the STEP moved into the enclosure for drawing |
 
 IPC-2581 is not read yet; export IDF or the `.kicad_pcb` instead.
 
-**The board frame.** Millimetres; x right, y away from the viewer seen from the top (KiCad's y points down, so it is
+**The board frame.** Millimetres; x right, y away from the viewer seen from the top (the board file's y points down, so it is
 negated), z up from the board's underside; origin at the centre of the outline's bounding box. The board model
 keeps where that centre is in the file, and a board imported again into the same design is placed in the first
 import's frame, so a connector that moved reads as moved.
 
 **Heights are never guessed.** They come from a footprint property (`Height`, `Component Height`, `3D Height`,
 `Max Height`), an IDF library, a board STEP, or the person (`heights={"C1": 10.5}`). A part without one is "not
-checked" against the lid, never a pass. `use_kicad_step=True` has the person's KiCad export the STEP.
+checked" against the lid, never a pass. `use_kicad_step=True` has the Board module export the STEP.
 
 **Mounting holes** are mounting-hole footprints, non-plated holes of 2.1 mm and more, and round holes in the outline.
 Each gets the largest metric screw whose ISO 273 close clearance hole fits it (Ø3.2 takes M3).
@@ -79,13 +79,13 @@ revision's solids. Every row is computed on the B-rep in the kernel worker (`for
 
 **Board checks** (`what="board"`):
 
-- **KiCad's own DRC and ERC**, when `kicad-cli` (KiCad 8 or later) is installed: `kicad-cli pcb drc` and
-  `kicad-cli sch erc` with `--format json --severity-all`; the report is kept as KiCad wrote it and read into rows
-  that say "KiCad DRC" or "KiCad ERC". Without KiCad, the result says it is not installed and names the install route
-  (Settings › Engines & software › KiCad, `form install kicad`); nothing is run in its place. ERC needs the
+- **The Board module's DRC and ERC**, when the Board module is installed: its board DRC and schematic ERC with
+  every severity, as JSON; the report is kept as the module wrote it and read into rows that say "Board module DRC"
+  or "Board module ERC". Without the module, the result says it is not installed and names the install route
+  (Settings › Modules › Board module, `form install kicad`); nothing is run in its place. ERC needs the
   `.kicad_sch` beside the board.
 - **Fab limits** for JLCPCB, PCBWay and OSH Park (`form/board/fabs.py`): track width, track to track spacing
-  (computed on the track segments of different nets; pads, vias and zones are KiCad DRC's job), the board's own
+  (computed on the track segments of different nets; pads, vias and zones are the Board module DRC's job), the board's own
   clearance rule, the smallest plated and via drill, non-plated holes, annular rings, board size and thickness. Every
   limit is quoted from the fab's own capability page with its URL and the date it was read (2026-11-28):
 
@@ -97,14 +97,14 @@ revision's solids. Every row is computed on the B-rep in the kernel worker (`for
 | OSH Park 2 layer | 0.1524 / 0.1524 mm | 0.254 mm | 0.127 mm | 6.35 × 6.35 to 406.4 × 558.8 mm, 1.6 mm thick | https://docs.oshpark.com/services/two-layer/ |
 | OSH Park 4 layer | 0.127 / 0.127 mm | 0.254 mm | 0.1016 mm | same | https://docs.oshpark.com/services/four-layer/ |
 
-A limit is the fab's published claim about its standard process, not an approval. No findings from KiCad is KiCad's
-result, not a manufacturability approval. Read the fab's page again before ordering.
+A limit is the fab's published claim about its standard process, not an approval. No findings from the Board module is that
+module's result, not a manufacturability approval. Read the fab's page again before ordering.
 
 ## Fab files
 
-`board_fab` runs the person's `kicad-cli` (`pcb export gerbers`, `pcb export drill` with a PDF map, `pcb export pos`,
-`sch export bom`, `pcb export step`) into `<project>/board/fab/<board hash>/`. Gerbers without an Edge.Cuts layer are
-called out. Without KiCad only the board STEP is made, from Form Studio's plain model, and it says so. Nothing is
+`board_fab` has the Board module write Gerbers, drill files with a PDF map, pick-and-place positions, the BOM and the
+board STEP into `<project>/board/fab/<board hash>/`. Gerbers without an Edge.Cuts layer are
+called out. Without the Board module only the board STEP is made, from Form Studio's plain model, and it says so. Nothing is
 uploaded or sent to a fab.
 
 ## Files and evidence
@@ -112,17 +112,17 @@ uploaded or sent to a fab.
 The board's files are copied into `<project>/board/` (the `.kicad_pcb` with its `.kicad_pro` and `.kicad_sch`, or
 the `.emn` with its `.emp`) and never changed where they are. `board.json` is the board model; `p["board"]` records
 the file, its SHA-256 and its key. The fit check is keyed by the head's geometry and the board model; the board
-checks by the board, KiCad's version and the fab table's date; a change to any of them makes the Bench entry stale.
+checks by the board, the Board module's version and the fab table's date; a change to any of them makes the Bench entry stale.
 
 ## K2: schematic, placement and routing
 
-The board itself is designed here, on KiCad's file formats, so a product's board and its enclosure are designed
-together. Everything below is Form Studio's own code; no KiCad code and no Freerouting code is in it.
+The board itself is designed here, on the same board file formats, so a product's board and its enclosure are
+designed together. Everything below is Form Studio's own code; no code of the Board or Routing module is in it.
 
 ```
 form board schematic edit new.kicad_sch --lib My.kicad_sym --ops @ops.json   # place symbols, join pins, annotate
 form board schematic netlist <project or file.kicad_sch>                     # nets with their pins, parts with footprints
-form board schematic erc <project or file.kicad_sch>                         # Form Studio's subset, then KiCad's when installed
+form board schematic erc <project or file.kicad_sch>                         # Form Studio's subset, then the Board module's when installed
 form board schematic to_board file.kicad_sch --size 40,30 --out board.kicad_pcb
 form board place <project or board.kicad_pcb> [--check-only]                 # against the enclosure's constraints
 form board route <project or board.kicad_pcb> [--engine form|freerouting]    # segments and vias into the .kicad_pcb
@@ -139,21 +139,21 @@ file given is never written.
 
 | Result | Whose it is | When it runs |
 |---|---|---|
-| `check` of `board_route`, **Board copper** | "Form Studio geometric check (not KiCad's DRC)" | always |
-| `kicad_drc` of `board_route` | KiCad's DRC report, read as KiCad wrote it | only when kicad-cli is installed; otherwise it says it did not run |
-| `form` of `board_schematic erc`, **Schematic checks** | "Form Studio ERC (a subset; not KiCad's ERC)" | always |
-| `kicad` of `board_schematic erc` | KiCad's ERC report | only when kicad-cli is installed |
+| `check` of `board_route`, **Board copper** | "Form Studio geometric check (not the Board module's DRC)" | always |
+| `kicad_drc` of `board_route` | The Board module's DRC report, read as the module wrote it | only when the Board module is installed; otherwise it says it did not run |
+| `form` of `board_schematic erc`, **Schematic checks** | "Form Studio ERC (a subset; not the Board module's ERC)" | always |
+| `kicad` of `board_schematic erc` | The Board module's ERC report | only when the Board module is installed |
 
-No findings from Form Studio's checks is not KiCad's verdict, and neither is a manufacturability approval. Each
+No findings from Form Studio's checks is not the Board module's verdict, and neither is a manufacturability approval. Each
 result lists what it does not look at (`not_checked`).
 
 ### Schematic (`form/board/schematic.py`)
 
-`.kicad_sch` (KiCad 6 to 9) is read into a tree and written back atom for atom: a quoted string stays quoted, a bare
+`.kicad_sch` (format versions 6 to 9) is read into a tree and written back atom for atom: a quoted string stays quoted, a bare
 symbol stays bare, and what Form Studio does not understand is kept as it was.
 
 **The netlist.** A pin's connection point is its symbol's position plus the pin's library position turned by the
-symbol's rotation (KiCad's orientation matrices: 0° x, −y; 90° −y, −x; 180° −x, y; 270° y, x) and then its mirror.
+symbol's rotation (the format's orientation matrices: 0° x, −y; 90° −y, −x; 180° −x, y; 270° y, x) and then its mirror.
 A wire joins what is at its two ends; a pin, label, junction or another wire's end lying on a wire joins it; two
 wires that only cross do not join without a junction. Labels with the same text name one net; a power symbol names a
 global net by its Value. Unnamed nets are `Net-(R1-Pad1)`, single pins `unconnected-(U2-PA1)`. This sheet only:
@@ -162,12 +162,12 @@ sub-sheets are listed, not opened, and buses are not expanded; the result says s
 **Form Studio's ERC subset.** Pins not connected (a no-connect mark or a no-connect pin excuses one), power inputs
 no power output or `PWR_FLAG` drives, inputs nothing drives, two drivers on one net (output and power-output pairs,
 open collector against a push-pull output), dangling labels, missing and duplicate references. The pin-pair table is
-Form Studio's own short list, not KiCad's full matrix.
+Form Studio's own short list, not the Board module's full matrix.
 
-**Editing.** Operations in order, all or nothing: `place` (the library symbol is copied into the file, as KiCad
-does; `extends` is resolved), `net` (a label on each pin), `connect` (a wire; refused when it would run over another
+**Editing.** Operations in order, all or nothing: `place` (the library symbol is copied into the file, as the format
+expects; `extends` is resolved), `net` (a label on each pin), `connect` (a wire; refused when it would run over another
 pin), `wire`, `label`, `power`, `junction`, `no_connect`, `set`, `remove`, `annotate`. Symbols come from the
-`.kicad_sym` libraries on the person's computer: KiCad's standard folders where it is installed, `[cad]
+`.kicad_sym` libraries on the person's computer: the Board module's standard folders where it is installed, `[cad]
 kicad_symbols`, or `libraries=[...]`. A symbol is found by its block in the file, so a large library costs only the
 symbol asked for. Nothing is downloaded.
 
@@ -217,7 +217,7 @@ against the lid. The check is on courtyard rectangles in the plane; the 3D fit i
    vias and pad entries stay where they are.
 8. **Rules.** Width, clearance, via size and drill per net class from the `.kicad_pro` beside the board (classes,
    `netclass_patterns`, `netclass_assignments`), the board's edge and hole clearances from its design rules. Without
-   a `.kicad_pro`, KiCad's values for a new project are used and marked assumed.
+   a `.kicad_pro`, the format's defaults for a new project are used and marked assumed.
 9. **Output.** `(segment ...)` and `(via ...)` in the `.kicad_pcb`, with ids derived from the copper so a rerun
    writes the same file.
 
@@ -237,10 +237,10 @@ A net that cannot be finished is in `unrouted` with the reason, the pads left ou
 | channel of 8 tracks, negotiated congestion only | 7 of 8 | | | 0 | 40, not settled | 0 findings, 1 connection not made | 9 s |
 
 Negotiation alone does not settle a channel that holds exactly its tracks; rip-up does. None of these boards was
-checked by KiCad's DRC here: this machine has no KiCad.
+checked by the Board module's DRC here: this machine does not have it installed.
 
 **Limits.** Two layers (F.Cu and B.Cu; inner layers are left alone). Through vias only. Zone fills are not seen:
-fill the zones again in KiCad. No differential pairs, length matching or teardrops. Arcs already on the board are
+fill the zones again in your board editor. No differential pairs, length matching or teardrops. Arcs already on the board are
 treated as their chord. Pure Python: a board is capped at 450 000 cells per layer, above which the pitch grows and
 the result says so.
 
@@ -254,13 +254,13 @@ close, widths under the board's minimum, and for each net the groups of pads its
 at, and listed: zone fills, mask and silkscreen, courtyards, annular rings, differential pairs, `.kicad_dru` rules,
 pads of one footprint against each other; a custom-shaped pad is its bounding rectangle.
 
-### Freerouting, the person's own (`form/board/specctra.py`)
+### The Routing module (`form/board/specctra.py`)
 
-Freerouting (GPL-3.0) is a separate program. Form Studio does not contain it and does not download it. It is an
-opt-in engine: Settings › Engines & software › Freerouting opens its releases page, `[cad] freerouting` gives the
-path of the `.jar` or launcher, and `[use] freerouting` is off until the person turns it on. `board_route
+The Routing module is a separate program; Form Studio does not contain it and does not download it. It is an opt-in module: Settings ›
+Modules › Routing module opens its download page, `[cad] freerouting` gives the path of the `.jar` or launcher, and
+`[use] freerouting` is off until the person turns it on. `board_route
 engine="freerouting"` then writes a Specctra `.dsn` (outline, keep-outs, every pad's shape where it is on the board,
-nets, classes, kept wiring as protected), runs `freerouting -de board.dsn -do board.ses -mp <passes>` as its own
+nets, classes, kept wiring as protected), runs the Routing module on it as its own
 process, reads the `.ses` and writes its wires and vias into the `.kicad_pcb`, checked like any other copper. When
 it is not installed or not on, the result says so and nothing is routed.
 
@@ -270,10 +270,10 @@ it is not installed or not on, the result says so and nothing is routed.
 schematic); the netlist of hand-written wires, junctions, crossings, rotations and mirrors; the ERC subset's
 findings; the router to completion with no clearance violation, measured by the check and again by a separate
 segment-distance formula; an unreachable pad reported; rip-up and negotiation each finishing the rooms board;
-determinism; planted violations found by the check; placement constraints; the `.dsn` and `.ses`; Freerouting never
+determinism; planted violations found by the check; placement constraints; the `.dsn` and `.ses`; the Routing module never
 started unless installed and on.
 
-Not verified here, because this machine has neither program: a routed board through KiCad's own DRC (the test is
-skipped without kicad-cli), files written here opened in KiCad itself, the pin positions of a schematic drawn in
-KiCad (the matrices above are KiCad's as documented, exercised only on hand-written files), and the `.dsn` read by
-Freerouting itself (the hand-over is exercised with a stand-in program).
+Not verified here, because this machine has neither module: a routed board through the Board module's DRC (the test
+is skipped without it), files written here opened in a board editor, the pin positions of a schematic drawn in a
+board editor (the matrices above are the format's as documented, exercised only on hand-written files), and the
+`.dsn` read by the Routing module itself (the hand-over is exercised with a stand-in program).

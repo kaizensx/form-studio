@@ -409,7 +409,7 @@ def slicer_printers(cfg: dict, kind: str) -> dict:
     if not app:
         return out
     if not slicer_mod.used(kind, cfg):                  # installed, but its "Use in Form Studio" switch is off
-        out.update(off=True, reason=f"{a.LABEL} is switched off in Settings › Engines & software.")
+        out.update(off=True, reason=f"{a.LABEL} is switched off in Settings › Modules.")
         return out
     try:
         inv = _bbl_printers(kind, a, cfg) if kind in BBL_KINDS else _prusa_printers(kind, a, cfg)
@@ -453,7 +453,7 @@ def options(cfg: dict, kind: str, machine: str) -> dict:
     if not _app(a, cfg):
         raise PrinterError(f"{a.LABEL} is not installed.")
     if not slicer_mod.used(kind, cfg):
-        raise PrinterError(f"{a.LABEL} is switched off in Settings › Engines & software.", "Turn “Use in Form Studio” on for it.")
+        raise PrinterError(f"{a.LABEL} is switched off in Settings › Modules.", "Turn “Use in Form Studio” on for it.")
     fn = _bbl_options if kind in BBL_KINDS else _prusa_options
     out = fn(kind, a, cfg, machine)
     out.update(kind=kind, machine=machine, slicer=a.LABEL)

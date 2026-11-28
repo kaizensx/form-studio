@@ -32,7 +32,7 @@ from .sexpr import atoms, children, first, head, num, parse, walk
 RES = 10                      # units per micrometre
 HOME = "https://github.com/freerouting/freerouting"
 INSTALL = {"id": "freerouting", "page": HOME + "/releases",
-           "how": "Settings > Engines & software > Freerouting: install it from its own releases page (it needs Java), "
+           "how": "Settings > Modules > Routing module: install it from its own releases page (it needs Java), "
                   "give its path in [cad] freerouting, and switch it on. Form Studio does not download it."}
 TIMEOUT_S = 1800
 
@@ -281,7 +281,7 @@ def status(cfg: dict | None = None) -> dict:
                 "install": INSTALL, "licence": "GPL-3.0, a separate program"}
     if not use.on("freerouting", cfg):
         return {"available": False, "path": exe, "install": INSTALL, "licence": "GPL-3.0, a separate program",
-                "reason": "Freerouting is installed but switched off (Settings > Engines & software, Use in Form Studio). "
+                "reason": "The Routing module is installed but switched off (Settings > Modules, Use in Form Studio). "
                           "It is off until you turn it on."}
     if exe.lower().endswith(".jar") and not _java():
         return {"available": False, "path": exe, "install": INSTALL, "licence": "GPL-3.0, a separate program",

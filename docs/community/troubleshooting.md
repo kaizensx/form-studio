@@ -4,7 +4,7 @@ Most problems are one of five things: the app will not open, something was not f
 
 ## First: see what Form Studio found
 
-Open **Settings › Engines & software**, or run:
+Open **Settings › Modules**, or run:
 
 ```bash
 form setup --check
@@ -22,7 +22,7 @@ It lists what Form Studio found on your computer, which slicers and agents it ca
 
 ## The agent does not answer
 
-- Settings › Engines & software shows whether the agent app was found and whether it is signed in.
+- Settings › Modules shows whether the agent app was found and whether it is signed in.
 - Sign in once in the agent's own terminal, or add an API key in **Settings › Agents & models**. Keys are stored privately and never shown again.
 - A local model must be running: Form Studio finds Ollama, LM Studio and llama.cpp from their running servers.
 - A model that cannot call tools is left out of the model menu. If your model is missing, that is usually why.
@@ -43,11 +43,11 @@ It lists what Form Studio found on your computer, which slicers and agents it ca
 - When a program's version outside the supported range is why something failed, the error names the supported versions and what to do.
 - The slicers and versions tested are in [Compatibility and testing](https://github.com/kaizensx/form-studio/blob/main/docs/VERIFICATION.md).
 
-## An optional engine will not install
+## An optional module will not install
 
-- The install log in Settings › Engines & software shows every command and where it stopped.
+- The install log in Settings › Modules shows every command and where it stopped.
 - A failed or cancelled install leaves nothing new behind, so it is safe to press Install again.
-- CAD-Recode needs about 4 GB free, and the CADEvolve corpus is a 4.73 GB download.
+- The Learned reconstruction module needs about 4 GB free, and the Example library module is a 4.73 GB download.
 
 ## Ask for help
 

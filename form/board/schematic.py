@@ -105,7 +105,7 @@ class Libraries:
         return {"libraries": len(self.files), "folders": [str(d) for d in self.dirs],
                 "available": bool(self.files),
                 "note": "" if self.files else "No KiCad symbol libraries were found on this computer. Install KiCad "
-                        "(Settings > Engines & software > KiCad), or give libraries=[...] with your .kicad_sym files."}
+                        "(Settings > Modules > Board module), or give libraries=[...] with your .kicad_sym files."}
 
     def _read(self, lib: str) -> str:
         if lib not in self._text:

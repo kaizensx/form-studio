@@ -1,6 +1,6 @@
 # Mesh to editable CAD: benchmark
 
-Written by `scripts/recon_bench.py` from real runs of `form/recon` on synthetic build123d parts (`tests/recon_fixtures.py`, exported as STL). Two numbers, never merged:
+Written by `scripts/recon_bench.py` from real runs of `form/recon` on synthetic CAD parts (`tests/recon_fixtures.py`, exported as STL). Two numbers, never merged:
 
 - **B-rep**: share of the result's surface that is real CAD faces (analytic, B-spline, or made by a feature) rather than a facet copy of the mesh, counted only when the result is within the tolerance.
 - **Editable**: share of the result's Params that are real dimensions and move 0.5 mm with the part still building. *Feature area* is the share of the surface the parametric features make.
@@ -15,9 +15,9 @@ The critics compare the result's STEP with the part (`form/recon/gates.py`, `for
 - **Scan artifacts**: `bolt_flange` with Gaussian vertex noise (0.01 mm), coordinates quantised to 0.02 mm, or 1 % of its triangles removed. Its critics are measured against the clean part. The pipeline fills small holes (form/recon/mesh.py fill_holes) and measures the noise; a noisy mesh is read through a denoised copy (form/recon/denoise.py) and verified against the mesh as given.
 - **Gates in the pipeline**: since this run the pipeline itself ranks its candidates by verified, then these gates, then editable share, within 4 % of the budget (pipeline._Gates).
 
-Optional learned engine (CAD-Recode, non-commercial licence): not installed on the machine that wrote this, so only *without* is measured.
+Optional Learned reconstruction module (non-commercial licence): not installed on the machine that wrote this, so only *without* is measured.
 
-| Class | Part | Tol (mm) | Triangles | B-rep | Editable | Params moving / all | Feature area | Deviation (mm) | Within tol | Occupancy IoU | GMS | Gates | Time (s) | Method | With learned engine |
+| Class | Part | Tol (mm) | Triangles | B-rep | Editable | Params moving / all | Feature area | Deviation (mm) | Within tol | Occupancy IoU | GMS | Gates | Time (s) | Method | With learned module |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | bracket | filleted_bracket | 0.02 | 1800 | 100% | 100% | 11 / 11 | 100% | 0.00119 | yes | 1 | 0.9856 | pass (0.23 s) | 55.5 | feature tree | not installed |
 | bracket | stepped_bracket | 0.02 | 3216 | 100% | 100% | 18 / 18 | 100% | 0.001711 | yes | 1 | 0.9774 | pass (0.42 s) | 88.6 | feature tree | not installed |
@@ -45,7 +45,7 @@ Before this run (the previous version of this file, same parts):
 | bolt_flange+quantised | 100% | 100% | 100% | 100% | 15 | 15.1 |
 | bolt_flange+dropout | 100% | 100% | 100% | 100% | 14.8 | 15 |
 
-Per class, without the learned engine (median over its parts):
+Per class, without the learned module (median over its parts):
 
 | Class | Parts | B-rep | Editable |
 |---|---|---|---|

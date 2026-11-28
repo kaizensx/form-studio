@@ -34,8 +34,8 @@ Six original game-asset briefs (tests/design_bench/game_briefs.json) and one del
 
 How it is measured:
 
-- **Model**: the exemplar's model_mesh op list run in Blender's fixed runner (blocks, bevel, inset, panel_line, trim_strip, kit_place); ops tagged high_only build the bake source only. The remote is a kernel design (build123d).
-- **Build**: the design created with the purpose "game" and built by the kernel; STEP exported and read back with OCCT.
+- **Model**: the exemplar's model_mesh op list run in Blender's fixed runner (blocks, bevel, inset, panel_line, trim_strip, kit_place); ops tagged high_only build the bake source only. The remote is a kernel design.
+- **Build**: the design created with the purpose "game" and built by the kernel; STEP exported and read back by the CAD kernel.
 - **SubD to CAD**: per connected cage part, the CAD patches against the Catmull-Clark limit surface (form/craft/subd_report.py); the worst part's max deviation per 100 mm of its size.
 - **Game asset**: form/game (Blender bakes; the GLB is written and checked here): every validation check, LOD triangles against budgets (2% over passes).
 - **Game evidence** (form/critique.game_evidence, computed; thresholds proposed): *bevel* coverage (share of LOD0's feature-edge length that is not a raw hard edge: bevelled in the mesh, or baked: the normal map leans >= 12 deg just inside it); *materials* (distinct kind and tint); *contrast* (base colour luminance p95 - p5 over LOD0); *scales* (primary: LOD3 shows more than one mass; secondary: LOD0 holds forms LOD3 drops; tertiary: the normal map carries surface detail); *silhouette* complexity (1 - mean solidity of LOD0's outline in four views); *wear* (a worn material and a lit curvature mask).
@@ -201,4 +201,4 @@ Technical: nothing failed.
 Rubric: below the gate: Sci-fi helmet prop, Stylised treasure chest, Fantasy sword, Modular wall kit piece, Vehicle wheel, Remote control, CAD plus asset.
 See each brief above for the measured reason.
 
-Runs: the off run above is the first of this pass. Its first refinement-on run is not used: the engine kept end piers on the wall, but the refined design built as two solids in the kernel (OCCT's fuse left one pier apart: its faces were flush with the wall's end and floor), so the commit was refused and the wall shipped unrefined. The piers now stand a hair in and have rounder edges; the on run above is the run after that fix (the other briefs do not use the pier operator). The engine judges a cage candidate on its quick bake, not on a kernel build, so a candidate the kernel cannot build is found only at the commit; that is open work.
+Runs: the off run above is the first of this pass. Its first refinement-on run is not used: the engine kept end piers on the wall, but the refined design built as two solids in the kernel (the kernel's fuse left one pier apart: its faces were flush with the wall's end and floor), so the commit was refused and the wall shipped unrefined. The piers now stand a hair in and have rounder edges; the on run above is the run after that fix (the other briefs do not use the pier operator). The engine judges a cage candidate on its quick bake, not on a kernel build, so a candidate the kernel cannot build is found only at the commit; that is open work.

@@ -9,7 +9,7 @@ the budget in `form/recon/pipeline.py`) and the numbers before and after.
 
 Three parts of one product (a plate with rails, a tray and a toothed part), private meshes measured on one Mac only:
 nothing of them, and nothing derived from their geometry, is in the repository. Tolerance 0.1 mm (a remodel's default), budget
-240 s (the default), program route on, CADFit off, dev at `a20b175`, the parts one after another (581 s in all). The
+240 s (the default), program route on, Mesh-to-CAD module off, dev at `a20b175`, the parts one after another (581 s in all). The
 same Mac ran other work at the same time, so times are a few tens of percent noisy.
 
 | Part | Result | Analytic surface (Layer 1) | Editable | Time |
@@ -94,7 +94,7 @@ floor before it: `flanged_shaft` 145 s â†’ 207 s, `enclosure_with_holes` 154 s â
 
 ## Synthetic failure classes (committed)
 
-`tests/recon_fixtures.py` rebuilds each failure class with build123d, none of the private geometry:
+`tests/recon_fixtures.py` rebuilds each failure class in the CAD kernel, none of the private geometry:
 
 | Fixture | Failure class | Checked in `tests/test_recon_mixed.py` |
 |---|---|---|

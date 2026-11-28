@@ -19,6 +19,9 @@ import numpy as np
 
 from form import config, engines, installer
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import modules_fixture  # noqa: E402
+
 POSIX = os.name != "nt"
 
 
@@ -101,7 +104,9 @@ class EveryRowHasAnAction(Base):
             self.assertTrue(rows[sid]["noncommercial"])
             self.assertIn("CC BY-NC 4.0", rows[sid]["licence_notice"])
             self.assertIn("accepts", rows[sid]["licence_notice"])
-            self.assertTrue(any("uv-" in c and engines.UV_VERSION in c for c in rows[sid]["plan"]["commands"]))
+            cmds = rows[sid]["plan"]["commands"]
+            self.assertTrue(any("SHA-256" in c and "module mirror" not in c.lower() or "pinned files" in c for c in cmds), cmds)
+            self.assertTrue(any("--require-hashes" in c and "--no-index" in c for c in cmds), cmds)
         self.assertFalse(rows["exemplars.cadevolve"]["noncommercial"])
         self.assertEqual(rows["exemplars.cadevolve"]["licence_notice"], "")
         self.assertIn("--accept-licence cc-by-nc-4.0", rows["recon.learned"]["plan"]["commands"][-1])
@@ -128,6 +133,14 @@ def _uv_stand_in(folder: Path, pip_exit: int = 0) -> Path:
 
 @unittest.skipUnless(POSIX, "the uv stand-in is a shell script")
 class BuildAnEnvironment(Base):
+    """Built from a file:// module mirror in the temp folder (tests/modules_fixture.py); uv is a stand-in."""
+
+    def setUp(self):
+        super().setUp()
+        m = modules_fixture.make(self.tmp / "modules", modules=("recon.cadfit", "recon.learned"))
+        self.mirror = mock.patch.dict(os.environ, {"FORM_MODULES_LOCK": m["lock"], "FORM_MODULES_MIRROR": m["mirror"]})
+        self.mirror.start()
+        self.addCleanup(self.mirror.stop)
     def install(self, uv: Path, ids=("recon.cadfit",)):
         with mock.patch.object(installer, "frozen", lambda: True), \
              mock.patch.object(engines, "ensure_uv", lambda r, io: uv), \
@@ -147,8 +160,13 @@ class BuildAnEnvironment(Base):
         self.assertIn("[recon]\ncadfit = true", (self.tmp / "studio.toml").read_text(encoding="utf-8"))
         self.assertEqual(job.after["recon.cadfit"]["status"], "ok")
         cmds = [l["text"] for l in job.public()["log"] if l["kind"] == "cmd"]
-        self.assertTrue(any(" venv --python 3.12 " in c for c in cmds), cmds)
-        self.assertTrue(any(" pip install --python " in c and "trimesh==" in c for c in cmds), cmds)
+        self.assertTrue(any(" venv --python " in c and "cpython-3.12" in c for c in cmds), cmds)
+        self.assertTrue(any(" pip install --python " in c and "--require-hashes" in c and "--no-index" in c
+                            and "--offline" in c for c in cmds), cmds)
+        marker = json.loads((self.tmp / "engines" / "recon.cadfit" / engines.MARKER).read_text())
+        self.assertEqual(marker["lock"], "modules-test")
+        self.assertEqual(engines.state("recon.cadfit", self.cfg), "ready")
+        self.assertFalse((self.tmp / "engines" / ".cache").exists() and any((self.tmp / "engines" / ".cache").rglob("*.whl")))
         self.assertEqual([p.name for p in (self.tmp / "engines").iterdir() if ".partial" in p.name], [])
 
     def test_a_failed_install_leaves_things_as_they_were(self):
@@ -158,7 +176,8 @@ class BuildAnEnvironment(Base):
         job = self.install(_uv_stand_in(self.tmp, pip_exit=1))
         self.assertEqual(job.state, "failed")
         self.assertIn("exited with 1", job.steps[0]["message"])
-        self.assertEqual(sorted(p.name for p in (self.tmp / "engines").iterdir()), ["recon.cadfit"])
+        # only the shared, checked Python build may stay (like uv); nothing of the module and no fetched wheels
+        self.assertEqual(sorted(p.name for p in (self.tmp / "engines").iterdir() if p.name != ".python"), ["recon.cadfit"])
         self.assertEqual([p.name for p in old.iterdir()], ["left-by-an-earlier-try"])
         self.assertIsNone(engines.python("recon.cadfit", self.cfg))
         self.assertFalse(self.cfg["recon"]["cadfit"])
@@ -327,7 +346,7 @@ class Corpus(Base):
 
 
 class CardsSayWhatTheyDo(Base):
-    """Settings › Engines & software: every optional engine says what it does and when you would want it, and what it gives
+    """Settings › Modules: every optional engine says what it does and when you would want it, and what it gives
     you; the texts name what the code really does (no fillets in CADFit, MIT CoACD, reference-only corpus)."""
 
     def test_every_engine_card_has_a_description_and_what_it_gives(self):
@@ -361,7 +380,7 @@ class RemoveWhatFormStudioDownloaded(Base):
         r = installer.remove("game.coacd", self.cfg)
         self.assertFalse((self.tmp / "engines" / "game.coacd").exists())
         self.assertTrue(other.exists(), "another engine is left alone")
-        self.assertIn("Removed CoACD", r["message"])
+        self.assertIn("Removed the Collision module", r["message"])
         rows = {r["id"]: r for r in installer.survey(self.cfg, only=["game.coacd"])}
         self.assertEqual(rows["game.coacd"]["status"], "missing")
         self.assertFalse(rows["game.coacd"]["removable"])

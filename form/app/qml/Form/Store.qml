@@ -1832,7 +1832,7 @@ QtObject {
             checkSoftware(); checkSetup()
             var c = r.capabilities.filter(function (x) { return x.id === id })[0]
             if (on && c && c.install.length) runSetup(c.install)
-            else toast((c ? c.title : id) + (on ? " is on" : " is off"), on ? (c && c.manual.length ? "Some of it is downloaded from its own page: Settings › Engines & software." : "Nothing to download.") : "Hidden in Form Studio. Nothing was uninstalled.")
+            else toast((c ? c.title : id) + (on ? " is on" : " is off"), on ? (c && c.manual.length ? "Some of it is downloaded from its own page: Settings › Modules." : "Nothing to download.") : "Hidden in Form Studio. Nothing was uninstalled.")
             return r }, function (e) { fail(e); return null })
     }
     // a setup run of exactly these registry ids, with every command in the log (form/installer.py AutoJob)
@@ -1976,7 +1976,7 @@ QtObject {
     function openSettings(tab) {
         var t = tab === "agents" ? "chat" : tab
         if (t === "engines") t = "software"
-        if (["general", "printer", "chat", "costs", "apps", "appearance", "backups", "updates", "advanced", "software"].indexOf(t) < 0 || (t === "printer" && !printOn)) t = "general"
+        if (["general", "printer", "chat", "costs", "apps", "appearance", "backups", "updates", "advanced", "software", "about"].indexOf(t) < 0 || (t === "printer" && !printOn)) t = "general"
         openSheet("settings", { tab: t }); loadConfig(); checkSoftware(); loadCaps()
     }
     // "Update now" (pip / uv / source installs): the upgrade command runs as an install job with a streamed log.

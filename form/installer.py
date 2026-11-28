@@ -110,7 +110,7 @@ class Software:
     licence: str = ""           # shown before anything is downloaded when it is not Form Studio's own (e.g. model weights)
     licence_url: str = ""
     noncommercial: bool = False # the app asks for the licence to be accepted (one line, then Install) before downloading
-    about: str = ""             # Settings › Engines & software's card: what it does for the person and when they would want it
+    about: str = ""             # Settings › Modules's card: what it does for the person and when they would want it
     gives: str = ""             # the card's one line "What this gives you"
 
     def __post_init__(self):
@@ -200,8 +200,8 @@ def claude_auth(cfg: dict | None = None, exe: str | None = None) -> dict:
 def _d_kernel(cfg, ctx) -> Found:
     have = all(importlib.util.find_spec(m) is not None for m in ("build123d", "OCP"))
     if have:
-        return Found("ok", "build123d and OpenCascade are " + ("included in this app" if frozen() else "installed"))
-    return Found("missing", "build123d / OCP not found in Form Studio's Python environment")
+        return Found("ok", "The CAD kernel is " + ("included in this app" if frozen() else "installed"))
+    return Found("missing", "The CAD kernel was not found in Form Studio's Python environment")
 
 
 def _d_data(cfg, ctx) -> Found:
@@ -220,10 +220,10 @@ def _d_parts(cfg, ctx) -> Found:
     importlib.invalidate_caches()
     missing = [m for m in ("bd_warehouse", "py_gearworks") if importlib.util.find_spec(m) is None]
     if not missing:
-        return Found("ok", "bd_warehouse and py_gearworks are " + ("included in this app" if frozen() else "installed"))
+        return Found("ok", "The standard parts are " + ("included in this app" if frozen() else "installed"))
     if frozen():
-        return Found("warn", f"This build of Form Studio was packaged without {' and '.join(missing)}.")
-    return Found("missing", f"{' and '.join(missing)} not installed. Screws, threads, bearings and gears from the standard-parts "
+        return Found("warn", "This build of Form Studio was packaged without the standard parts.")
+    return Found("missing", "Not installed. Screws, threads, bearings and gears from the standard-parts "
                             "library need them; everything else works.")
 
 
@@ -285,10 +285,10 @@ def _d_kicad(cfg, ctx) -> Found:
     from .board import kicad_cli
     exe = kicad_cli.find(cfg)
     if not exe:
-        return Found("missing", "Not installed. Only KiCad's own board checks (DRC, ERC) and board fab files need it; "
+        return Found("missing", "Not installed. Only the board design-rule and electrical-rule checks and board fab files need it; "
                                 "boards are read and enclosures checked without it.")
     v = kicad_cli.version(exe)
-    return Found("ok", f"kicad-cli {v} · {exe}", version=v, path=exe)
+    return Found("ok", f"{v} · {exe}", version=v, path=exe)
 
 
 def _d_freerouting(cfg, ctx) -> Found:
@@ -297,7 +297,7 @@ def _d_freerouting(cfg, ctx) -> Found:
     if not exe:
         return Found("missing", "Not installed, or its path is not set in [cad] freerouting. Form Studio routes boards "
                                 "with its own router without it.")
-    return Found("ok", f"Freerouting · {exe}", path=exe)
+    return Found("ok", f"Installed · {exe}", path=exe)
 
 
 def _d_blender(cfg, ctx) -> Found:
@@ -378,325 +378,6 @@ def _m_parts(platform, ctx) -> list[Method]:
     pins = " ".join(PARTS_PINS)
     return [Method("uv", "uv", commands=[f"uv pip install --python {_q(sys.executable, platform)} {pins}"], needs=("uv",)),
             Method("pip", "pip", commands=[f"{_q(sys.executable, platform)} -m pip install {pins}"], needs=("#pip",))]
-
-
-def _d_learned(cfg, ctx) -> Found:
-    from .recon import learned
-    st = learned.status(Path(cfg["data"]["dir"]).expanduser() / "models" / "cad-recode"
-                        if not os.environ.get("FORM_CADRECODE_DIR") else None)
-    if st["installed"]:
-        return Found("ok", f"{learned.NAME} is installed in {st['folder']} (licence {learned.LICENCE})", path=st["folder"])
-    what = []
-    if st.get("missing_libraries"):
-        what.append(" and ".join(st["missing_libraries"]) + " not installed")
-    if st.get("missing_weights"):
-        what.append("weights not downloaded")
-    return Found("missing", f"Optional. {'; '.join(what)}. Mesh to CAD works fully without it.", path=st["folder"])
-
-
-def _weights_dir(cfg: dict) -> Path:
-    from .recon import learned
-    if os.environ.get("FORM_CADRECODE_DIR"):
-        return learned.model_dir()
-    return Path(cfg["data"]["dir"]).expanduser() / "models" / "cad-recode"
-
-
-def _learned_engine(cfg: dict):
-    """Install CAD-Recode in the packaged app: its own Python with PyTorch (form/engines.py), then its weights, both
-    into temporary folders that are moved into place only when everything worked."""
-    def run(io) -> str:
-        from . import engines
-        from .recon import learned
-        weights = _weights_dir(cfg)
-        need_weights = bool(learned.status(weights).get("missing_weights"))
-        part = weights.with_name(weights.name + f".partial-{os.getpid()}")
-        shutil.rmtree(part, ignore_errors=True)
-
-        def fetch(py) -> Callable[[], None] | None:
-            if not need_weights:
-                return None
-            io.run([str(py), "-m", "form.recon.learned", "download", "--accept-licence", learned.LICENCE_ID,
-                    "--dir", str(part)], env=engines.child_env())
-
-            def commit():
-                if weights.exists():                    # an incomplete earlier download (no marker): replaced
-                    shutil.rmtree(weights)
-                part.rename(weights)
-            return commit
-        try:
-            have = engines.python(learned.ENGINE_ID, cfg)
-            if have is not None:                        # the environment is there; only the weights are missing
-                c = fetch(have)
-                if c:
-                    c()
-                return f"Weights of {learned.NAME} downloaded to {engines._tilde(weights)}"
-            return engines.build(learned.ENGINE_ID, cfg, io, extra=lambda tmp, py, io_: fetch(py))
-        except BaseException:
-            shutil.rmtree(part, ignore_errors=True)
-            raise
-    return run
-
-
-def _m_learned(platform, ctx) -> list[Method]:
-    from .recon import learned
-    note = (f"Downloads {learned.SIZE}. Licence: {learned.LICENCE} ({learned.LICENCE_URL}); by installing you accept it. "
-            f"Model: huggingface.co/{learned.REPO}. Runs offline once downloaded.")
-    if frozen():
-        from . import engines
-        cfg = ctx.get("cfg") or _cfg_default()
-        fetch = (f"python -m form.recon.learned download --accept-licence {learned.LICENCE_ID}   "
-                 f"({learned.WEIGHTS_BYTES / 1e9:.2f} GB from huggingface.co/{learned.REPO})")
-        return [Method("engine", "Its own Python, set up by Form Studio", kind="action", streams=True,
-                       commands=engines.commands(learned.ENGINE_ID, cfg, [fetch]), action=_learned_engine(cfg),
-                       note=note + " PyTorch runs in that environment, never inside the app.")]
-    py = _q(sys.executable, platform)
-    pins = " ".join(_q(x, platform) for x in learned.PIP)
-    fetch = f"{py} -m form.recon.learned download --accept-licence {learned.LICENCE_ID}"
-    return [Method("uv", "uv", commands=[f"uv pip install --python {py} {pins}", fetch], needs=("uv",), note=note),
-            Method("pip", "pip", commands=[f"{py} -m pip install {pins}", fetch], needs=("#pip",), note=note)]
-
-
-def _d_corpus(cfg, ctx) -> Found:
-    from .exemplars import corpus
-    st = corpus.status(Path(cfg["data"]["dir"]).expanduser() / "corpus" / "cadevolve"
-                       if not os.environ.get("FORM_EXEMPLAR_CORPUS_DIR") else None)
-    if st["installed"]:
-        return Found("ok", f"{st.get('entries', 0)} reference generators in {st['folder']} (licence {corpus.LICENCE})",
-                     path=st["folder"])
-    return Found("missing", "Optional. Not downloaded. Design examples work fully without it.", path=st["folder"])
-
-
-def _corpus_dir(cfg: dict) -> Path:
-    from .exemplars import corpus
-    if os.environ.get("FORM_EXEMPLAR_CORPUS_DIR"):
-        return corpus.corpus_dir()
-    return Path(cfg["data"]["dir"]).expanduser() / "corpus" / "cadevolve"
-
-
-def _mock_corpus():
-    """FORM_INSTALL_MOCK_DOWNLOADS: a tiny tar shaped like the dataset's, served from memory (tests, screenshots)."""
-    import hashlib
-    import io as _io
-    import tarfile
-    body = json.dumps([{"name": "stand_in_box", "code": "import cadquery as cq\nresult = cq.Workplane().box(10, 10, 10)"}])
-    buf = _io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w") as t:
-        data = body.encode()
-        info = tarfile.TarInfo("cadevolve/CADEvolve-G/parametric_generators.json")
-        info.size = len(data)
-        t.addfile(info, _io.BytesIO(data))
-    raw = buf.getvalue()
-    return (lambda: _io.BytesIO(raw)), hashlib.sha256(raw).hexdigest()
-
-
-def _corpus_action(cfg: dict):
-    def run(io) -> str:
-        from .exemplars import corpus
-        dest = _corpus_dir(cfg)
-        part = dest.with_name(dest.name + f".partial-{os.getpid()}")
-        shutil.rmtree(part, ignore_errors=True)
-        mock = bool(os.environ.get("FORM_INSTALL_MOCK_DOWNLOADS"))
-        opener, sha = _mock_corpus() if mock else (None, corpus.TAR_SHA256)
-        if mock:
-            io.say("FORM_INSTALL_MOCK_DOWNLOADS is set: a small local stand-in is used, nothing is downloaded.")
-        else:
-            io.say(f"Downloading {corpus.URL}")
-        try:
-            got = corpus.download(part, echo=io.say, opener=opener, sha256=sha, cancelled=io.cancelled)
-            if dest.exists():
-                shutil.rmtree(dest)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            part.rename(dest)
-        except BaseException:
-            shutil.rmtree(part, ignore_errors=True)
-            raise
-        home = str(Path.home())
-        where = str(dest).replace(home, "~") if len(home) > 1 else str(dest)
-        return f"Kept {', '.join(got['kept'])} in {where}" + (" (stand-in download)" if mock else "")
-    return run
-
-
-def _m_corpus(platform, ctx) -> list[Method]:
-    from .exemplars import corpus
-    cfg = ctx.get("cfg") or _cfg_default()
-    note = (f"Downloads {corpus.TAR_BYTES / 1e9:.2f} GB from huggingface.co/datasets/{corpus.REPO} and keeps only "
-            f"CADEvolve-G/parametric_generators.json (never the ABC-* or ShapeNet-* folders). Licence: {corpus.LICENCE} "
-            f"({corpus.LICENCE_URL}); by installing you accept it. Read as reference text, never run.")
-    return [Method("download", "Download in the app", kind="action", streams=True, action=_corpus_action(cfg), note=note,
-                   commands=[f"download {corpus.URL}", f"check SHA-256 {corpus.TAR_SHA256[:16]}…, keep only "
-                             f"{corpus.KEEP_FOLDER}/{corpus.KEEP}"])]
-
-
-# ---- CADFit (form/recon/cadfit): on in Settings, its libraries in its own environment in the packaged app -----------
-
-def _cfg_default() -> dict:
-    from . import config
-    return config.load()
-
-
-def _cadfit_ready(cfg: dict) -> str:
-    """Where CADFit's search can run ("" when nowhere yet): its own environment, or this Python with its libraries."""
-    from . import engines
-    from .recon import cadfit
-    py = engines.python(cadfit.ENGINE_ID, cfg)
-    if py is not None:
-        return "its own Python (" + engines._tilde(engines.env_dir(cadfit.ENGINE_ID, cfg)) + ")"
-    if not frozen() and importlib.util.find_spec("form.recon.cadfit.driver") is not None:
-        missing = [m for m in cadfit.LIBRARIES if importlib.util.find_spec(m) is None]
-        if not missing:
-            return "Form Studio's Python"
-    return ""
-
-
-def _cadfit_on(cfg: dict) -> bool:
-    from . import use
-    return use.on("recon.cadfit", cfg)
-
-
-def _d_cadfit(cfg, ctx) -> Found:
-    importlib.invalidate_caches()
-    where = _cadfit_ready(cfg)
-    if where:                                            # installed; whether it is used is its switch (form/use.py)
-        return Found("ok", f"Runs in {where}. Licence CC BY-NC 4.0 (non-commercial), included with its author's permission.")
-    return Found("missing", "Optional. Not installed. Mesh to CAD works fully without it.")
-
-
-def _enable_cadfit(cfg: dict) -> str:
-    from . import config_edit
-    config_edit.set_values(cfg, {"recon.cadfit": True})
-    return "Turned on: [recon] cadfit = true"
-
-
-def _cadfit_engine(cfg: dict):
-    def run(io) -> str:
-        from . import engines
-        from .recon import cadfit
-        msg = engines.build(cadfit.ENGINE_ID, cfg, io)
-        return msg + ". " + _enable_cadfit(cfg)
-    return run
-
-
-def _cadfit_into_this_python(tool: str, cfg: dict):
-    def run(io) -> str:
-        from . import engines
-        pins = list(engines.SPECS["recon.cadfit"]["pins"])
-        argv = ([shutil.which("uv") or "uv", "pip", "install", "--python", sys.executable, *pins] if tool == "uv"
-                else [sys.executable, "-m", "pip", "install", *pins])
-        io.run(argv)
-        return _enable_cadfit(cfg)
-    return run
-
-
-def _m_cadfit(platform, ctx) -> list[Method]:
-    from . import engines
-    from .recon import cadfit
-    cfg = ctx.get("cfg") or _cfg_default()
-    note = ("CADFit's code is CC BY-NC 4.0 (non-commercial use only), included with its author's permission "
-            "(form/recon/cadfit/PERMISSION.md); by installing you accept that licence. Off until installed.")
-    eng = Method("engine", "Its own Python, set up by Form Studio", kind="action", streams=True,
-                 commands=engines.commands(cadfit.ENGINE_ID, cfg, ["set [recon] cadfit = true in studio.toml"]),
-                 action=_cadfit_engine(cfg), note=note + " Its search runs in that environment, out of the app.")
-    if frozen():
-        return [eng]
-    pins = " ".join(engines.SPECS["recon.cadfit"]["pins"])
-    py = _q(sys.executable, platform)
-    return [Method("uv", "uv", kind="action", streams=True, needs=("uv",), action=_cadfit_into_this_python("uv", cfg),
-                   commands=[f"uv pip install --python {py} {pins}", "set [recon] cadfit = true in studio.toml"], note=note),
-            Method("pip", "pip", kind="action", streams=True, needs=("#pip",), action=_cadfit_into_this_python("pip", cfg),
-                   commands=[f"{py} -m pip install {pins}", "set [recon] cadfit = true in studio.toml"], note=note),
-            eng]
-
-
-# ---- CoACD (form/game/lod.py): optional convex decomposition for game collision, in its own environment -------------
-
-def _coacd_ready(cfg: dict) -> str:
-    from . import engines
-    from .game import lod
-    if engines.python(lod.COACD_ENGINE, cfg) is not None:
-        return "its own Python (" + engines._tilde(engines.env_dir(lod.COACD_ENGINE, cfg)) + ")"
-    return ""
-
-
-def _d_coacd(cfg, ctx) -> Found:
-    where = _coacd_ready(cfg)
-    if where:
-        return Found("ok", f"Installed in {where}. Game assets can ask for collision=\"coacd\".")
-    return Found("missing", "Optional. Not installed. Game assets get a convex hull per part without it.")
-
-
-def _coacd_engine(cfg: dict):
-    def run(io) -> str:
-        from . import engines
-        from .game import lod
-        return engines.build(lod.COACD_ENGINE, cfg, io)
-    return run
-
-
-def _m_coacd(platform, ctx) -> list[Method]:
-    from . import engines
-    from .game import lod
-    cfg = ctx.get("cfg") or _cfg_default()
-    note = ("CoACD is MIT licensed (SarahWeiii/CoACD). It runs out of the app, in a Python of its own; nothing else "
-            "changes. Off until a game asset asks for collision=\"coacd\".")
-    return [Method("engine", "Its own Python, set up by Form Studio", kind="action", streams=True,
-                   commands=engines.commands(lod.COACD_ENGINE, cfg), action=_coacd_engine(cfg), note=note)]
-
-
-# ---- Strength studies (form/fea): Netgen, scikit-fem, SciPy and PyAMG in an environment of their own -----------------
-
-def _d_fea(cfg, ctx) -> Found:
-    from . import engines, fea
-    if engines.python(fea.ENGINE, cfg) is not None:
-        return Found("ok", "Installed in its own Python (" + engines._tilde(engines.env_dir(fea.ENGINE, cfg)) +
-                     "). Strength, modal and buckling studies can run.")
-    return Found("missing", "Optional. Not installed. Strength studies say so and compute nothing without it.")
-
-
-def _fea_engine(cfg: dict):
-    def run(io) -> str:
-        from . import engines, fea
-        return engines.build(fea.ENGINE, cfg, io)
-    return run
-
-
-def _m_fea(platform, ctx) -> list[Method]:
-    from . import engines, fea
-    cfg = ctx.get("cfg") or _cfg_default()
-    note = ("Netgen (the mesher, with its own Open CASCADE build) is LGPL-2.1 and is used as unmodified wheels from "
-            "PyPI; scikit-fem and SciPy are BSD-3-Clause, PyAMG is MIT. They run out of the app, in a Python of "
-            "their own; nothing else changes.")
-    return [Method("engine", "Its own Python, set up by Form Studio", kind="action", streams=True,
-                   commands=engines.commands(fea.ENGINE, cfg), action=_fea_engine(cfg), note=note)]
-
-
-def _mujoco_ready(cfg: dict) -> str:
-    from . import engines, robot
-    if engines.python(robot.ENGINE, cfg) is not None:
-        return "its own Python (" + engines._tilde(engines.env_dir(robot.ENGINE, cfg)) + ")"
-    return ""
-
-
-def _d_mujoco(cfg, ctx) -> Found:
-    where = _mujoco_ready(cfg)
-    if where:
-        return Found("ok", f"Installed in {where}. Robot files are loaded by yourdfpy and MuJoCo.")
-    return Found("missing", "Optional. Not installed. Robot files are validated structurally without it.")
-
-
-def _mujoco_engine(cfg: dict):
-    def run(io) -> str:
-        from . import engines, robot
-        return engines.build(robot.ENGINE, cfg, io)
-    return run
-
-
-def _m_mujoco(platform, ctx) -> list[Method]:
-    from . import engines, robot
-    cfg = ctx.get("cfg") or _cfg_default()
-    note = ("MuJoCo is Apache-2.0 (google-deepmind/mujoco), yourdfpy MIT (clemense/yourdfpy). They run out of the app, "
-            "in a Python of their own, only to load the robot files Form Studio writes.")
-    return [Method("engine", "Its own Python, set up by Form Studio", kind="action", streams=True,
-                   commands=engines.commands(robot.ENGINE, cfg), action=_mujoco_engine(cfg), note=note)]
 
 
 def _m_claude(platform, ctx) -> list[Method]:
@@ -865,6 +546,42 @@ def _agent_software() -> list["Software"]:
     return out
 
 
+from .modules.items import (  # noqa: E402  (the modules' rows; they import Found and Method from here)
+    REMOVABLE,
+    _cadfit_engine,
+    _cadfit_into_this_python,
+    _cadfit_on,
+    _cadfit_ready,
+    _cfg_default,
+    _coacd_engine,
+    _coacd_ready,
+    _corpus_action,
+    _corpus_dir,
+    _d_cadfit,
+    _d_coacd,
+    _d_corpus,
+    _d_fea,
+    _d_learned,
+    _d_mujoco,
+    _enable_cadfit,
+    _fea_engine,
+    _folder_bytes,
+    _learned_engine,
+    _m_cadfit,
+    _m_coacd,
+    _m_corpus,
+    _m_fea,
+    _m_learned,
+    _m_mujoco,
+    _mock_corpus,
+    _mujoco_engine,
+    _mujoco_ready,
+    _weights_dir,
+    removable_paths,
+    remove,
+)
+
+
 def _slicer(kind, label, why, brew, winget, flatpak, url, size, level) -> Software:
     return Software(f"slicer.{kind}", label, why, level, "slicer", _d_slicer(kind),
                     _app_methods(brew, winget, flatpak, url), size=size, homepage=url, one_of="slicer",
@@ -1025,7 +742,7 @@ REGISTRY: list[Software] = [
              gives="KiCad's own DRC and ERC on your board, and its Gerbers, drill files and board STEP."),
     Software("freerouting", "Freerouting", "A second board router, run as its own program when you ask for it.",
              "optional", "cad", _d_freerouting, lambda platform, ctx: [_open("https://github.com/freerouting/freerouting/releases",
-                                                                           "Open Freerouting's releases page")],
+                                                                           "Open its download page")],
              homepage="https://github.com/freerouting/freerouting", licence="GPL-3.0",
              licence_url="https://github.com/freerouting/freerouting/blob/master/LICENSE",
              about="Freerouting, an open-source board autorouter (GPL-3.0, needs Java). Form Studio routes boards with "
@@ -1041,73 +758,6 @@ def get(sid: str) -> Software:
         if s.id == sid:
             return s
     raise KeyError(sid)
-
-
-# ---- Remove: what Form Studio itself downloaded for an optional engine ----------------------------------------------
-# Only folders Form Studio made, inside its data folder or its engines folder: an engine's own Python
-# (<data>/.engines/<id>), CAD-Recode's weights, the CADEvolve corpus. Software installed by another installer (a
-# slicer, Blender, an agent app, libraries in Form Studio's own Python) is never removed here. A folder named by an
-# environment variable (FORM_CADRECODE_DIR, FORM_EXEMPLAR_CORPUS_DIR) belongs to whoever set it and is left alone.
-REMOVABLE = ("recon.learned", "recon.cadfit", "game.coacd", "fea", "robot.mujoco", "exemplars.cadevolve")
-
-
-def removable_paths(sid: str, cfg: dict) -> list[Path]:
-    if sid not in REMOVABLE:
-        return []
-    from . import engines
-    out: list[Path] = []
-    if sid in ("recon.learned", "recon.cadfit", "game.coacd", "fea", "robot.mujoco"):
-        out.append(engines.env_dir(sid, cfg))
-    if sid == "recon.learned" and not os.environ.get("FORM_CADRECODE_DIR"):
-        out.append(_weights_dir(cfg))
-    if sid == "exemplars.cadevolve" and not os.environ.get("FORM_EXEMPLAR_CORPUS_DIR"):
-        out.append(_corpus_dir(cfg))
-    roots = [Path(cfg["data"]["dir"]).expanduser().resolve(), engines.root(cfg).expanduser().resolve()]
-    safe = []
-    for p in out:
-        try:
-            rp = p.expanduser().resolve()
-        except OSError:
-            continue
-        if rp.is_dir() and any(rp != r and r in rp.parents for r in roots):
-            safe.append(rp)
-    return safe
-
-
-def _folder_bytes(p: Path) -> int:
-    n = 0
-    for f in p.rglob("*"):
-        try:
-            if f.is_file() and not f.is_symlink():
-                n += f.stat().st_size
-        except OSError:
-            pass
-    return n
-
-
-def remove(sid: str, cfg: dict) -> dict:
-    """Delete what Form Studio downloaded for one optional engine (see REMOVABLE). It can be installed again later."""
-    try:
-        sw = get(sid)
-    except KeyError:
-        raise InstallError(f"Unknown software “{sid}”.", status=404) from None
-    paths = removable_paths(sid, cfg)
-    if not paths:
-        raise InstallError(f"Form Studio has nothing of {sw.label} to remove here.",
-                           hint="Only what Form Studio downloaded itself can be removed from Settings › Engines & software.")
-    from . import fsutil
-    freed = 0
-    for p in paths:
-        freed += _folder_bytes(p)
-        fsutil.rmtree(p)
-    if sid == "recon.cadfit" and _cadfit_on(cfg):
-        from . import config_edit
-        config_edit.set_values(cfg, {"recon.cadfit": False})
-    home = str(Path.home())
-    shown = [str(p).replace(home, "~", 1) if len(home) > 1 else str(p) for p in paths]
-    return {"id": sid, "label": sw.label, "removed": shown, "freed_bytes": freed,
-            "message": f"Removed {sw.label} ({freed / 1e9:.2f} GB). Install it again any time."
-                       if freed >= 1e8 else f"Removed {sw.label}. Install it again any time."}
 
 
 def _has_pip() -> bool:
@@ -1164,6 +814,9 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
                 if _pretend_missing(sw.id) else sw.detect(cfg, ctx)
         except Exception as e:                           # detection must never break the list
             f = Found("warn", f"Could not check: {type(e).__name__}: {e}")
+        if f.status == "ok" and _needs_update(sw.id, cfg):
+            f = Found("warn", "Installed, but not the version this Form Studio pins. Update installs the pinned one.",
+                      path=f.path)
         ms = methods_for(sw, platform, which, ctx) if f.status != "ok" else []
         chosen = next((m for m in ms if m.available and m.kind in ("command", "action", "login")), None)
         rows.append({"id": sw.id, "label": sw.label, "why": sw.why, "about": sw.about or sw.why, "gives": sw.gives,
@@ -1181,6 +834,11 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
                      "manual": manual(sw, platform, ctx) if f.status != "ok" else "",
                      "installable": bool(chosen) and f.status in ("missing", "warn") and chosen.kind != "login",
                      "absent": sw.id.startswith("agent.") and f.status == "info"})
+        try:                                             # the Modules page: label, purpose, size, state
+            from .modules import status as module_status
+            rows[-1]["module"] = module_status.module(rows[-1], cfg)
+        except Exception:                                # noqa: BLE001 (a broken lock must not break the list)
+            rows[-1]["module"] = None
     by = {r["id"]: r for r in rows}
     families_ok = {r["one_of"] for r in rows if r["one_of"] and r["status"] == "ok"}
     from . import purpose as purpose_mod
@@ -1196,6 +854,17 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
         # pre-ticked: recommended or required, missing, and FORM can install it itself
         r["default"] = r["installable"] and r["level"] in ("required", "recommended") and r["status"] == "missing"
     return rows
+
+
+def _needs_update(sid: str, cfg: dict) -> bool:
+    """A module environment built from other pins or another lock than this Form Studio's (form/modules/envs.py)."""
+    from . import engines
+    if sid not in engines.SPECS:
+        return False
+    try:
+        return engines.state(sid, cfg) == "update"
+    except Exception:                                    # noqa: BLE001
+        return False
 
 
 def summary(rows: list[dict]) -> dict:
@@ -1256,6 +925,13 @@ class _Runner:
     def cancelled(self) -> bool:
         return self.job._cancel.is_set()
 
+    def progress(self, done: int, total: int) -> None:
+        """How far the downloads of this step are, as a whole percent on the step (the Modules page shows it)."""
+        pct = max(0, min(100, int(100 * done / total))) if total else -1
+        for st in self.job.steps:
+            if st["id"] == self.sid:
+                st["progress"] = pct
+
     def run(self, argv: list, env: dict | None = None, timeout: float | None = None) -> None:
         argv = [str(a) for a in argv]
         home = str(Path.home())
@@ -1290,7 +966,8 @@ class Job:
         self.ended: float | None = None
         self.log: list[dict] = []                         # {"n", "step", "t", "text", "kind": cmd|out|note|err}
         self.steps = [{"id": s.id, "label": s.label, "method": m.id, "method_label": m.label, "commands": list(m.commands),
-                       "edits_file": m.kind == "action", "state": "waiting", "message": ""} for s, m in steps]
+                       "edits_file": m.kind == "action", "state": "waiting", "message": "", "progress": -1}
+                      for s, m in steps]
         self.after: dict = {}
         self._proc: subprocess.Popen | None = None
         self._cancel = threading.Event()
@@ -1992,3 +1669,21 @@ def _add_slicers() -> None:
 
 
 _add_slicers()
+
+
+def _module_names() -> None:
+    """Every module row takes its label, purpose, card text and size from the module table (form/modules/registry.py),
+    so the names a person sees are neutral and live in one place."""
+    from .modules import registry
+    for sw in REGISTRY:
+        m = registry.get(sw.id)
+        if m is None:
+            continue
+        sw.label, sw.why, sw.gives = m.label, m.purpose, m.purpose
+        sw.about = (m.about or m.purpose) + (" Only needed if you 3D print; one slicer is enough."
+                                             if m.group == "slicing" else "")
+        if m.size:
+            sw.size = m.size
+
+
+_module_names()

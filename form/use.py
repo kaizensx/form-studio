@@ -24,23 +24,23 @@ _SLICERS = ("bambu", "orca", "prusa", "superslicer", "qidi", "elegoo", "snapmake
 # id -> key, default, what the switch changes (one concrete line, shown next to it), what it is called when off
 SWITCHES: dict[str, dict] = {
     "recon.learned": {
-        "key": "recon.learned", "default": True, "name": "CAD-Recode",
+        "key": "recon.learned", "default": True, "name": "the Learned reconstruction module",
         "effect": "On: making a mesh editable also asks CAD-Recode for a sketch-and-extrude program (up to 30% of the "
                   "time), kept only when it matches the mesh better. Off: Form Studio's own route only."},
     "recon.cadfit": {
-        "key": "recon.cadfit", "default": False, "name": "CADFit", "env": ("FORM_RECON_CADFIT",),
+        "key": "recon.cadfit", "default": False, "name": "the Mesh-to-CAD module", "env": ("FORM_RECON_CADFIT",),
         "effect": "On: making a mesh editable also runs CADFit's search (20 to 120 s more per mesh), kept only when "
                   "it verifies and is better. Off: it is never started."},
     "game.coacd": {
-        "key": "use.coacd", "default": True, "name": "CoACD",
+        "key": "use.coacd", "default": True, "name": "the Collision module",
         "effect": "On: a game asset may ask for collision=\"coacd\" (several convex pieces). Off: every game asset "
                   "gets one convex hull per part."},
     "robot.mujoco": {
-        "key": "use.mujoco", "default": True, "name": "MuJoCo",
+        "key": "use.mujoco", "default": True, "name": "the Robot simulation module",
         "effect": "On: robot files are loaded by yourdfpy and MuJoCo (and the MJCF stepped for a second) when it is "
                   "installed. Off: they are validated structurally only, and say so."},
     "exemplars.cadevolve": {
-        "key": "use.corpus", "default": True, "name": "the CADEvolve corpus",
+        "key": "use.corpus", "default": True, "name": "the Example library module",
         "effect": "On: the agent's example search adds reference CadQuery programs from this corpus after Form "
                   "Studio's own examples. Off: only Form Studio's examples."},
     "blender": {
@@ -56,11 +56,11 @@ SWITCHES: dict[str, dict] = {
         "effect": "On: designs written in OpenSCAD build here. Off: they are refused with a message; designs in "
                   "Python are not affected."},
     "kicad": {
-        "key": "use.kicad", "default": True, "name": "KiCad",
+        "key": "use.kicad", "default": True, "name": "the Board module",
         "effect": "On: board checks run KiCad's own DRC and ERC, and board fab files (Gerbers, drill, pick-and-place, "
                   "BOM, STEP) are made with it. Off: boards are still read and enclosures checked; KiCad is never started."},
     "freerouting": {
-        "key": "use.freerouting", "default": False, "name": "Freerouting",
+        "key": "use.freerouting", "default": False, "name": "the Routing module",
         "effect": "On: board_route may hand a board to your Freerouting (a separate GPL-3.0 program) when asked with "
                   "engine=\"freerouting\". Off: it is never started; Form Studio's own router is used."},
     **{f"slicer.{k}": {
@@ -112,7 +112,7 @@ def off_reason(eid: str) -> str:
     sw = SWITCHES.get(eid) or {}
     name = sw.get("name", eid)
     name = name[0].upper() + name[1:]
-    return f"{name} is switched off in Settings › Engines & software (“Use in Form Studio”)."
+    return f"{name} is switched off in Settings › Modules (“Use in Form Studio”)."
 
 
 def describe(eid: str, cfg: dict | None = None) -> dict | None:

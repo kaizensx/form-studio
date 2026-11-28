@@ -44,7 +44,7 @@ Rectangle {
                     // one of
                     Pick { visible: row.r.type === "choice"; width: 220; value: row.v
                         model: (row.r.choices || []).map(function (c) {
-                            var t = ({ auto: "Automatic", bambu: "Bambu Studio", orca: "OrcaSlicer", prusa: "PrusaSlicer", superslicer: "SuperSlicer", qidi: "QIDISlicer", elegoo: "ElegooSlicer", snapmaker: "Snapmaker Orca", stable: "Stable", preview: "Preview", model: "A 3D model", print: "3D printing", hourly: "Every hour", daily: "Every day", weekly: "Every week" })[c] || c
+                            var t = ({ auto: "Automatic", bambu: "For Bambu printers", orca: "For most printers", prusa: "For Prusa printers", superslicer: "With extra settings", qidi: "For QIDI printers", elegoo: "For Elegoo printers", snapmaker: "For Snapmaker printers", stable: "Stable", preview: "Preview", model: "A 3D model", print: "3D printing", hourly: "Every hour", daily: "Every day", weekly: "Every week" })[c] || c
                             return { value: c, text: t + (row.r.detected && typeof row.r.detected !== "string" && row.r.detected.indexOf(c) >= 0 ? "  · installed" : "") } })
                         onPicked: function (val) { rc.sheet.setEdit(row.r, val) } }
                     // agents, models and efforts: picked from what is set up here

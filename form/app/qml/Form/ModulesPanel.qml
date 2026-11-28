@@ -1,0 +1,106 @@
+import QtQuick
+import FormNative
+
+// Settings › Modules: every module by its neutral name (form/modules/registry.py), one row each. A row says what the
+// module adds, its size on this computer, where it stands (Not installed, Installing 40%, Ready, Needs update to the
+// pinned version) and the one thing to do about it: Install, Update or Remove. A module that is installed and has a
+// "Use in Form Studio" switch shows it. A non-commercial module asks once, on its row, before it installs.
+// The rows come from the installer survey (GET /api/install, row.module); licences are under Settings › About.
+Column {
+    id: mp
+    objectName: "modulesPanel"
+    width: parent ? parent.width : 0
+    spacing: 22
+    property var glass3: Theme.dark ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(1, 1, 1, 0.42)
+    property string confirming: ""           // the non-commercial row whose licence line is showing
+    property string removing: ""             // the row whose Remove question is showing
+    readonly property var rows: Store.software ? Store.software.software.filter(function (r) { return !!r.module }) : []
+    readonly property var groups: [
+        { id: "modules", title: "Modules", sub: "Each adds one thing to Form Studio. Every file is pinned and checked before it is used; nothing is installed until you choose Install." },
+        { id: "slicing", title: "Slicing", sub: Store.printOn ? "Only for 3D printing. One slicing module is enough: pick the one for your printer." : "Only for 3D printing, which is off. Turn it on under General." }]
+    function stateText(r, step) {
+        if (step && step.state === "running") return "Installing" + (step.progress >= 0 ? " " + step.progress + "%" : "…")
+        if (step && step.state === "waiting") return "Waiting"
+        if (step && step.state === "failed") return "Did not install"
+        var s = r.module.state
+        return s === "ready" ? (r.module.kind === "builtin" ? "In the app" : "Ready") : s === "update" ? "Needs update"
+             : s === "unavailable" ? "Not for this computer" : "Not installed" }
+    function stateTint(r) {
+        var s = r.module.state
+        return s === "ready" ? Theme.pass : s === "update" ? Theme.amber : "transparent" }
+
+    Row { spacing: 8
+        Btn { objectName: "modulesCheck"; small: true; kind: "quiet"; icon: "refresh_cw"; text: "Check again"; busy: Store.softwareChecking; enabled: !Store.installing
+            onClicked: Store.checkSoftware() }
+        Btn { visible: Store.installing; small: true; kind: "quiet"; icon: "x"; text: "Cancel"; onClicked: Store.cancelInstall() } }
+
+    Repeater {
+        model: mp.groups
+        Column {
+            id: grp
+            required property var modelData
+            readonly property var list: mp.rows.filter(function (r) { return r.module.group === grp.modelData.id })
+            width: mp.width; spacing: 10; visible: list.length > 0
+            Column { width: parent.width; spacing: 3
+                Txt { text: grp.modelData.title; font.pixelSize: 15; font.weight: Theme.wSemi; font.letterSpacing: -0.15; lineHeight: 1.0; height: 20; verticalAlignment: Text.AlignVCenter }
+                Txt { tone: 2; font.pixelSize: 12; width: Math.min(parent.width, 860); text: grp.modelData.sub } }
+            Column { width: parent.width
+                Repeater { model: grp.list
+                    Rectangle { id: row; required property var modelData; required property int index
+                        readonly property var r: modelData
+                        readonly property var m: r.module
+                        readonly property var step: Store.installStep(r.id)
+                        readonly property bool queued: !!step && (step.state === "running" || step.state === "waiting")
+                        readonly property bool ready: m.state === "ready"
+                        readonly property bool asking: mp.confirming === r.id
+                        readonly property bool removingThis: mp.removing === r.id
+                        readonly property real sizeW: mp.width < 760 ? 0 : 92
+                        readonly property real stateW: 132
+                        readonly property real actW: 176
+                        objectName: "moduleRow"; readonly property string sid: r.id
+                        width: grp.width; height: asking || removingThis ? 82 : 52; radius: 12; color: index % 2 === 0 ? mp.glass3 : "transparent"
+                        Rectangle { x: 13; y: 22; width: 7; height: 7; radius: 3.5; color: mp.stateTint(row.r)
+                            border.width: row.ready || row.m.state === "update" ? 0 : 1.5; border.color: Theme.ink3 }
+                        Column { x: 34; y: 8; width: parent.width - x - row.sizeW - row.stateW - row.actW - 24; spacing: 2
+                            Txt { width: parent.width; text: row.m.label; font.weight: Theme.wSemi; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
+                            Txt { width: parent.width; tone: 2; font.pixelSize: 12; text: row.m.purpose; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 } }
+                        MouseArea { id: rm; x: 0; width: parent.width - row.actW - 12; height: 52; hoverEnabled: true }
+                        Tip { show: rm.containsMouse; text: row.r.about || row.m.purpose }
+                        Txt { visible: row.sizeW > 0; x: parent.width - row.actW - row.stateW - row.sizeW - 12; y: 18; width: row.sizeW - 8
+                            mono: true; tone: 2; font.pixelSize: 11; text: row.m.size || ""; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
+                        Row { x: parent.width - row.actW - row.stateW - 12; y: 16; width: row.stateW; spacing: 6
+                            Spinner { visible: row.queued; size: 12; anchors.verticalCenter: parent.verticalCenter }
+                            Txt { objectName: "moduleState"; kind: "fine"; anchors.verticalCenter: parent.verticalCenter
+                                color: row.m.state === "update" && !row.queued ? Theme.amber : row.ready || row.queued ? Theme.ink2 : Theme.ink3
+                                text: mp.stateText(row.r, row.step) } }
+                        Row { anchors.right: parent.right; anchors.rightMargin: 12; y: 13; spacing: 8; layoutDirection: Qt.RightToLeft
+                            Btn { objectName: "moduleInstall"; readonly property string sid: row.r.id; small: true
+                                visible: !row.queued && !row.asking && row.r.installable && (row.m.state === "missing" || row.m.state === "update")
+                                text: row.m.state === "update" ? "Update" : "Install"; enabled: !Store.installing
+                                tip: row.m.state === "update" ? "Installs the version this Form Studio pins, then replaces the old one" : "Every file is checked before it is used; the log shows each step"
+                                onClicked: { if (row.r.noncommercial && row.m.state !== "update") mp.confirming = row.r.id; else Store.installSoftware([row.r.id]) } }
+                            Btn { objectName: "moduleRemove"; readonly property string sid: row.r.id; small: true; kind: "quiet"
+                                visible: !row.queued && row.ready && !!row.r.removable && !row.removingThis; text: "Remove"; enabled: !Store.installing
+                                tip: "Deletes what Form Studio downloaded for it. Install it again any time."
+                                onClicked: mp.removing = row.r.id }
+                            Toggle { objectName: "moduleUse"; readonly property string sid: row.r.id; anchors.verticalCenter: parent.verticalCenter
+                                visible: !row.queued && row.ready && !!row.r.use; checked: Store.useOn(row.r); enabled: !(row.r.use && row.r.use.locked_by) && !Store.installing
+                                onToggled: function (on) { Store.setUse(row.r, on) } }
+                            Btn { small: true; kind: "quiet"; visible: !row.queued && row.m.state === "missing" && !row.r.installable && !!row.r.manual
+                                icon: "external_link"; text: "Get it"; tip: "Opens its download page"; onClicked: Bridge.openLink(row.r.manual) } }
+                        // a non-commercial module: one line, then Install
+                        Row { visible: row.asking; x: 34; y: 50; spacing: 10
+                            Txt { kind: "fine"; tone: 2; anchors.verticalCenter: parent.verticalCenter
+                                text: "Non-commercial use only. Installing accepts its licence (Settings › About › Licences)." }
+                            Btn { objectName: "moduleAccept"; small: true; kind: "primary"; text: "Accept and install"
+                                onClicked: { mp.confirming = ""; Store.installSoftware([row.r.id]) } }
+                            Btn { small: true; kind: "quiet"; text: "Cancel"; onClicked: mp.confirming = "" } }
+                        // Remove asks once: what goes, and that designs stay
+                        Row { objectName: "moduleRemoveConfirm"; readonly property string sid: row.r.id; visible: row.removingThis; x: 34; y: 50; spacing: 10
+                            Txt { kind: "fine"; tone: 2; anchors.verticalCenter: parent.verticalCenter
+                                text: "Deletes what Form Studio downloaded for it. Your designs are not affected." }
+                            Btn { objectName: "moduleRemoveAccept"; small: true; kind: "danger"; text: "Remove"
+                                onClicked: { mp.removing = ""; Store.removeSoftware(row.r.id) } }
+                            Btn { small: true; kind: "quiet"; text: "Cancel"; onClicked: mp.removing = "" } } } } } } }
+    InstallLog { width: parent.width }
+}
