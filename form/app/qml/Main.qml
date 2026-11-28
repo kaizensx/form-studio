@@ -227,6 +227,8 @@ Window {
             active: Store.screen === "designing"; onLoaded: stage.enter(item); sourceComponent: Designing {} }
     }
     Loader { anchors.top: top.bottom; anchors.bottom: parent.bottom; width: parent.width; z: 30; active: Store.welcome; sourceComponent: Welcome {} }
+    // the first run, once, after the launcher: its cards over Home, a first edit and a tour over the design (FirstRun.qml)
+    Loader { anchors.top: top.bottom; anchors.bottom: parent.bottom; width: parent.width; z: 29; active: Store.firstRunOn && Store.screen !== "boot"; sourceComponent: FirstRun {} }
     // the opening screen: the mark is drawn on its origin while the engine starts, then travels to the top bar's logo.
     // It stays until the mark is drawn (under a second), never longer than the engine needs.
     Splash { id: splash; anchors.fill: parent; z: 90; visible: !win.headless && !Bridge.underTest && showing; landOn: top.logo

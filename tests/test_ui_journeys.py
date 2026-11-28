@@ -322,6 +322,12 @@ class Journeys(unittest.TestCase):
     def test_home(self):
         self.journey("home.py")
 
+    def test_knowledge(self):               # the Overview's Knowledge page: decisions with sources, a measurement, a question answered, an FMEA covered, search by what it is
+        self.journey("knowledge.py")
+
+    def test_knowledge_light_small(self):   # the same on paper, in the smallest window
+        self.journey("knowledge.py", size="1100x700", env_extra={"FORM_APPEARANCE": "light"})
+
     def test_open_conversation(self):        # a conversation opens its design; a strip for several; "No design yet"
         self.journey("open_conv.py")
 

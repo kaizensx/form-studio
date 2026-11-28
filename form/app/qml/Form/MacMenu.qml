@@ -81,6 +81,7 @@ P.MenuBar {
     P.Menu { title: "Window"
         P.MenuItem { text: "Software: Install or Check…"; onTriggered: Store.openSetup() }
         P.MenuItem { text: "Run the First-time Setup Again"; onTriggered: { Store.setOnboardStep(0); Store.checkSoftware(); Store.welcome = true } }
+        P.MenuItem { text: "Show Me Around"; onTriggered: Store.startFirstRun(true) }
     }
     P.Menu { title: "Help"
         P.MenuItem { text: "What’s New"; onTriggered: Store.showWhatsNew() }

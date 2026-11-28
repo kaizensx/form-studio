@@ -13,6 +13,11 @@ Glass {
     readonly property var p: Store.project
     readonly property var revs: p && p.revisions ? p.revisions.slice().reverse() : []
     readonly property bool wide: width >= 760
+    // Brief: what Describe was (Brief.qml). Knowledge: notes, decisions, questions, files and documents (Knowledge.qml)
+    property string page: Store.overviewPage || "brief"
+    // the closed project rail (Main.qml: 44 px at the window's left edge) stands over the sheet's left side: the
+    // words start clear of it
+    readonly property real lx: Store.screen === "work" && !Store.focusView && !Frame.railOpen ? Math.max(28, Theme.edge + 2 + 44 + 18 - ov.x) : 28
     radius: Theme.rPane
     opacity: on ? 1 : 0; visible: opacity > 0.01
     Behavior on opacity { NumberAnimation { duration: ov.on ? Theme.base : Theme.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeMode } }
@@ -25,9 +30,12 @@ Glass {
     focus: on
     Keys.onEscapePressed: Store.overview = false
 
-    Item { id: head; x: 28; y: 22; width: parent.width - 56; height: 40
+    Item { id: head; x: ov.lx; y: 22; width: parent.width - ov.lx - 28; height: 40
         Txt { id: nm; objectName: "overviewName"; kind: "h2"; text: ov.p ? ov.p.name : ""; anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, parent.width - 60 - (ov.wide ? meta.implicitWidth + 16 : 0)); elide: Text.ElideRight; wrapMode: Text.NoWrap }
+            width: Math.min(implicitWidth, parent.width - 60 - pages.width - 16 - (ov.wide ? meta.implicitWidth + 16 : 0)); elide: Text.ElideRight; wrapMode: Text.NoWrap }
+        Seg { id: pages; objectName: "overviewPages"; anchors.right: parent.right; anchors.rightMargin: 44; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 30
+            value: ov.page; onPicked: function (v) { Store.overviewPage = v }
+            model: [{ value: "brief", text: "Brief" }, { value: "knowledge", text: "Knowledge", tip: "Notes, decisions, questions, files and documents the agent reads" }] }
         Txt { id: meta; visible: ov.wide; anchors.left: nm.right; anchors.leftMargin: 16; anchors.baseline: nm.baseline; mono: true; font.pixelSize: 12; tone: 2; wrapMode: Text.NoWrap
             text: !ov.p || !Store.data ? "" : [F.pad(ov.p.head), Store.data.approval.state === "approved" ? "released" : "unreleased",
                 Store.purpose === "print" ? "for 3D printing" : Store.purpose === "game" ? "game asset" : "3D model"].join(" · ") }
@@ -35,10 +43,10 @@ Glass {
             onClicked: Store.overview = false } }
 
     Flickable { id: left; objectName: "overviewBrief"
-        x: 28; y: 72; width: ov.wide ? Math.round((parent.width - 56 - 40) * 0.58) : parent.width - 56; height: parent.height - y - foot.height - 22 - 18
+        x: ov.lx; y: 72; width: ov.wide ? Math.round((parent.width - ov.lx - 28 - 40) * 0.58) : parent.width - ov.lx - 28; height: parent.height - y - foot.height - 22 - 18
         contentHeight: brief.implicitHeight + 16; clip: true; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { width: 6 }
-        Loader { id: brief; width: parent.width - 8; active: ov.visible && !!Store.data; source: "Brief.qml" } }
+        Loader { id: brief; width: parent.width - 8; active: ov.visible && !!Store.data; source: ov.page === "knowledge" ? "Knowledge.qml" : "Brief.qml" } }
 
     Item { id: right; visible: ov.wide; x: left.x + left.width + 40; y: 72; width: parent.width - x - 28; height: left.height
         Item { id: rh; width: parent.width; height: 32
@@ -65,7 +73,7 @@ Glass {
                     cursorShape: Qt.PointingHandCursor; onClicked: { Store.overview = false; Store.openSheet("compare", { a: rv.modelData.n, b: ov.p.head }) } }
                 Tip { show: rvm.containsMouse; text: "What changed from " + F.pad(rv.modelData.n) + " to the head" } } } }
 
-    Row { id: foot; x: 28; anchors.bottom: parent.bottom; anchors.bottomMargin: 22; spacing: 8; height: 32
+    Row { id: foot; x: ov.lx; anchors.bottom: parent.bottom; anchors.bottomMargin: 22; spacing: 8; height: 32
         Btn { text: "Revisions on the part"; icon: "history"; onClicked: { Store.overview = false; Store.timelineOpen = true } }
         Btn { text: "Export as one file"; icon: "archive"; onClicked: Store.exportProject(Store.pid) }
         Btn { visible: ov.wide; text: "Duplicate"; kind: "quiet"; onClicked: Store.duplicateProject(Store.pid) } }

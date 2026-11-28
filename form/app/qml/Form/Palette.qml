@@ -20,10 +20,30 @@ Item {
     property bool everywhere: false
     property var found: []                     // conversations whose messages hold the words: { id, title, updated, match }
     property string foundFor: ""               // the words `found` answers
+    property var hits: []                      // GET /search: { group, project, name, text, feature?, param?, note? }
+    property string hitsFor: ""
+    readonly property var hitIcon: ({ Designs: "cuboid", Features: "layers", Parameters: "sliders_horizontal", Knowledge: "sparkles", Documents: "file_text", Files: "paperclip" })
+    function openHit(h) {
+        var after = function () {
+            if (h.feature) Store.pick(h.feature)
+            if (h.group === "Knowledge" || h.group === "Documents" || h.group === "Files") { Store.overviewPage = "knowledge"; Store.overview = true } }
+        if (Store.pid === h.project && Store.screen === "work") after()
+        else { pal._afterFor = h.project; pal._after = after; Store.open(h.project) }
+    }
+    property var _after: null
+    property string _afterFor: ""
+    // once the design that was asked for has loaded (not the one still in front)
+    Connections { target: Store; function onDataChanged() {
+        if (pal._after && Store.data && Store.data.project.id === pal._afterFor) { var f = pal._after; pal._after = null; f() } } }
     function toggleEverywhere() { everywhere = !everywhere; if (everywhere && !Store.config) Store.loadConfig(); seek.restart() }
     function look() {
         var t = q.text.trim()
-        if (!everywhere || t.length < 2) { found = []; foundFor = ""; return }
+        if (!everywhere || t.length < 2) { found = []; foundFor = ""; hits = []; return }
+        // designs by name and by what they are, features, parameters, knowledge, documents and files (form/knowledge.py)
+        Store.get("/search?q=" + encodeURIComponent(t) + "&limit=12").then(function (r) {
+            if (q.text.trim() !== t || !pal.everywhere) return
+            pal.hits = (r.results || []).filter(function (x) { return x.group !== "Conversations" }); pal.hitsFor = t
+            Qt.callLater(pal.pickBest) }, function () {})
         Store.get("/conversations?q=" + encodeURIComponent(t)).then(function (r) {
             if (q.text.trim() !== t || !pal.everywhere) return           // the words moved on while the engine read
             pal.found = (r.conversations || []).filter(function (c) { return c.messages > 0 && !!c.match }).slice(0, 6); pal.foundFor = t
@@ -157,6 +177,7 @@ Item {
         add("Settings", "software", "wrench", "Software: install or check", "Slicer, agents, CAD apps", function () { Store.openSettings("software") })
         add("Settings", "setup", "list_checks", "Setup checklist", "What Form Studio found on this computer", function () { Store.openSetup() })
         add("Settings", "onboard", "sparkles", "Run the first-time setup again", "Three short steps", function () { Store.setOnboardStep(0); Store.checkSoftware(); Store.welcome = true })
+        add("Settings", "tour", "mouse_pointer_click", "Show me around", "The first run again: a part to try, a first edit, a tour of the window", function () { Store.startFirstRun(true) })
         add("Settings", "updates", "refresh_cw", "Check for updates", "Form Studio " + Bridge.version, function () { pal.updates() })
         add("Settings", "shortcuts", "keyboard", "Keyboard shortcuts", "", function () { Store.openSheet("shortcuts") }, "?")
         add("Settings", "folder", "folder_open", "Open the projects folder", Bridge.dataDirShort, function () { Bridge.openDataFolder() })
@@ -236,6 +257,10 @@ Item {
                     items.push({ g: "Everywhere", id: "found." + cv.id, icon: "message_square", text: qt.text, at: qt.at, score: 400 - k, n: 9000 + k,
                                  hint: "in " + cv.title, value: F.ago(cv.updated), keys: "",
                                  run: function () { Store.openConv(cv.id); Store.talkOpen = true } }) })
+                if (pal.hitsFor === q.text.trim()) pal.hits.forEach(function (h, k) {
+                    items.push({ g: "Everywhere", id: "hit." + k, icon: pal.hitIcon[h.group] || "search", text: h.group === "Designs" ? h.name : h.text, at: [], score: 600 - k, n: 8000 + k,
+                                 hint: h.group === "Designs" ? (h.why === "description" ? "a design, by what it is" : "a design") : h.group.toLowerCase().replace(/s$/, "") + " in " + h.name,
+                                 value: h.evidence || "", keys: "", run: function () { pal.openHit(h) } }) })
                 // every setting by name: it opens its page
                 var names = { general: "General", printer: "Printing", chat: "Agents & models", apps: "Other apps", costs: "Costs", appearance: "Appearance", backups: "Backups", updates: "Updates", advanced: "Advanced" }
                 var sets = []

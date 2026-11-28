@@ -15,6 +15,25 @@
   with a 45° drafting hatch, on the part and on results drawn on it.
 - **The view coasts.** An orbit let go while the hand still moves carries on for a moment and settles (a 90 ms
   decay, 22° at most), then stops drawing; a press stops it at once, and Reduce Motion turns it off.
+- **What is known about a design, kept with it.** The Overview has a Knowledge page: what the design is, then notes,
+  decisions and open questions, each with its evidence. A note is specified when it names a source someone can check,
+  otherwise assumed; measured only when you measured it and say with what, and the agent can never write it. Decisions
+  list yours, the agent's, the questions you answered in a conversation (with the conversation) and Form Studio's own
+  log. Attach a datasheet or a photo; make a requirements list, a PRD, an FMEA or a design review from a template,
+  filled from the brief and the checks, and the FMEA says how many of its rows a passing check covers. Everything lives
+  in the design's folder, so export, duplicate and backups carry it. The agent reads it in every conversation about
+  the design, and through two new MCP tools, `project_knowledge` and `search_projects` (164 in all).
+- **Search finds a design by what it is.** The palette's search everywhere (Tab) also looks through designs by a
+  description written from the brief, the building block, the features, the size, the colours and what it is for
+  ("box for a board", "red bracket"), and through features, parameters, notes, documents and attached files. It runs
+  on this computer and matches words, with a few near words; nothing is sent.
+- **A first run that builds something.** After the setup launcher, once: welcome, the agent to start with (only the
+  ones found on this computer), 3D models or 3D printing (and a printer only for printing), then three parts to try:
+  a shelf bracket, an enclosure and a hinged case, each a real brief built in the kernel. Over the part that opens,
+  a guided first edit makes one real change as a new revision, and a short tour shows the composer, the stages, the
+  tree, the tool dock and the palette, waiting while the agent works. Skip ends it for good; Help › Show Me Around
+  brings it back.
+
 - **The stage gives the part more room.** Select, Measure, Section and Annotate are the first group of the ribbon,
   as icons; while the ribbon shows there is no tool dock inside the stage (Hide brings the dock back with all its
   tools). The options of a tool are one compact line sized to what they say, at the ribbon's right end when the line
