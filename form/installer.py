@@ -1028,7 +1028,7 @@ class Job:
     def _prefetch(self) -> dict:
         """Fetch the mirror files of every step first, PARALLEL at a time, each step showing its own progress.
         Returns {step id: why it could not be fetched}. A step with nothing on the mirror is left to its install."""
-        if os.environ.get("FORM_INSTALL_FAKE") or os.environ.get("FORM_NO_PREFETCH"):
+        if os.environ.get("FORM_INSTALL_FAKE") or os.environ.get("FORM_NO_PREFETCH") or os.environ.get("FORM_INSTALL_MOCK_DOWNLOADS"):
             return {}
         ids = []
         for sw, m in self.pairs:
@@ -1064,8 +1064,13 @@ class Job:
                     st["state"] = "downloading"
         self.say("_", "Downloading what the chosen items need from Form Studio's module mirror, several files at once.",
                  "note")
-        got = prefetch.run(ids, self.cfg, report, lambda sid, t: self.say(sid, t, "out"), self._cancel.is_set,
-                           force=bool(getattr(self, "force", False)))
+        try:
+            got = prefetch.run(ids, self.cfg, report, lambda sid, t: self.say(sid, t, "out"), self._cancel.is_set,
+                               force=bool(getattr(self, "force", False)))
+        except Exception as e:                            # noqa: BLE001 (each install still fetches what it needs)
+            self.say("_", f"Downloading ahead did not work ({type(e).__name__}: {e}); each install fetches its own.",
+                     "note")
+            got = {}
         for sid in ids:
             st = by.get(sid)
             if st is not None and st["state"] == "downloading":

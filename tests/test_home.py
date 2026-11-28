@@ -457,7 +457,7 @@ class Channel(unittest.TestCase):
         self.assertEqual(updates.channel({"updates": {"channel": "Preview"}}), "preview")
         self.assertEqual(updates.channel({"updates": {"channel": "nightly"}}), "stable")
         from form import config_edit
-        self.assertEqual(config_edit.SCHEMA["updates.channel"]["choices"], ["stable", "preview"])
+        self.assertEqual(config_edit.SCHEMA["updates.channel"]["choices"], ["stable", "preview", "dev"])
 
     def test_the_cache_follows_the_channel(self):
         tmp = Path(tempfile.mkdtemp())

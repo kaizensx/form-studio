@@ -134,7 +134,7 @@ class InstallFromTheMirror(Base):
         os.environ.pop("FORM_MODULES_MIRROR")
         tried = []
 
-        def down(req, timeout=None):
+        def down(req, timeout=None, **kw):
             tried.append(req.full_url)
             raise urllib.error.URLError("nodename nor servname provided")
         with mock.patch("urllib.request.urlopen", down):
@@ -149,7 +149,7 @@ class InstallFromTheMirror(Base):
     def test_a_mirror_that_answers_404_is_refused(self):
         os.environ.pop("FORM_MODULES_MIRROR")
 
-        def gone(req, timeout=None):
+        def gone(req, timeout=None, **kw):
             raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
         with mock.patch("urllib.request.urlopen", gone), self.assertRaises(engines.EngineError) as e:
             engines.build("game.coacd", None, IO())

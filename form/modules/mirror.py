@@ -110,7 +110,7 @@ def _open(url: str, offset: int = 0):
     req = urllib.request.Request(url, headers=headers)
     from .. import net
     try:
-        r = net.opener(url).open(req, timeout=TIMEOUT_S)          # noqa: S310 (https, a pinned file checked below)
+        r = net.urlopen(req, timeout=TIMEOUT_S)                   # https, a pinned file checked below
     except urllib.error.HTTPError as e:
         if e.code == 404:
             raise MirrorError(f"The module mirror has no {Path(u.path).name} (404). This version of Form Studio expects "
