@@ -123,8 +123,8 @@ Base `origin/dev` at `27061a62` (2026-11-28). 2 merged, 0 superseded, 1 to read 
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `2e428d18` 2026-11-28 `Interface baselines from dev 919b2af561` | its own history (324 commits, no common ancestor with the base): not meant to merge |
+| `ci-assets` | separate | `a5c3f696` 2026-11-28 `Benchmarks for 27061a62ea` | its own history (325 commits, no common ancestor with the base): not meant to merge |
 | `dev` | merged | `27061a62` 2026-11-28 `Merge green-suite: the whole unit suite passes (2,818 tests), a ker...` | merged into dev at `27061a62` on 2026-11-28 |
-| `index-devbuilds` | ahead | `8ce10927` 2026-11-28 `Modules index on the mirror's index branch, and dev builds for the ...` | **1 commits not in the base (1 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/app.yml`, `.github/workflows/dev-builds.yml`, `.github/workflows/discord.yml`, `CHANGELOG.md`, `docs/RELEASING.md` and 13 more; 10 of 989 added lines stand in the base** |
+| `index-devbuilds` | ahead | `a7badb7e` 2026-11-28 `Status: index-devbuilds in the ledger` | **2 commits not in the base (2 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/app.yml`, `.github/workflows/dev-builds.yml`, `.github/workflows/discord.yml`, `CHANGELOG.md`, `docs/RELEASING.md` and 14 more; 10 of 993 added lines stand in the base** |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
 <!-- branches:end -->
