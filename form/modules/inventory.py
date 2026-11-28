@@ -201,7 +201,7 @@ def programs(rows: list[dict]) -> list[dict]:
         out.append({"id": r["id"], "label": r["label"], "found": r["status"] == "ok", "copy": copy,
                     "path": own.get("path", "") if copy == "own" else "", "version": version,
                     "pinned_version": pin.get("version", ""), "pinned_available": bool(pin.get("available")),
-                    "verdict": verdicts.verdict(r["id"], version) if version else "untested",
+                    "verdict": verdicts.of_row(r),
                     "state": st, "group": r["group"]})
     return out
 

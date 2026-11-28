@@ -246,6 +246,8 @@ class Setup:
         self.fresh = studio is not None and _fresh(Path(cfg["data"]["dir"]))
         self._lock = threading.Lock()
         self.installer = installer.Installer(cfg, on_done=self._installed)
+        from . import setup_routes                         # an accepted module lock; the daily health check
+        setup_routes.start(self)
 
     def _installed(self, job) -> None:
         if self.studio is not None:                         # a new slicer or CLI: the engine should see it at once
@@ -316,6 +318,10 @@ def software(cfg: dict) -> dict:
 def route_get(st, path: str, q: dict):
     """Returns the JSON for a GET this module owns, or None."""
     sa: Setup = st.setup_app
+    from . import setup_routes                            # Settings › Setup & Updates (form/setup_routes.py)
+    got = setup_routes.route_get(st, path, q)
+    if got is not None:
+        return got
     if path == "/api/install":
         return software(st.cfg)
     m = re.fullmatch(r"/api/install/job/([0-9a-f]{10})", path)
@@ -372,6 +378,10 @@ def route_post(st, path: str, body):
     """Returns the JSON for a POST this module owns, or None."""
     sa: Setup = st.setup_app
     body = body if isinstance(body, dict) else {}
+    from . import setup_routes                            # Settings › Setup & Updates (form/setup_routes.py)
+    got = setup_routes.route_post(st, path, body)
+    if got is not None:
+        return got
     if path == "/api/setup/step":
         return set_step(st.cfg, body.get("step"))
     if path == "/api/install":

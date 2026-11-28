@@ -106,6 +106,7 @@ DEFAULTS = {
     # downloaded or installed). Off: check = false, or set FORM_NO_UPDATE_CHECK=1.
     "updates": {"check": True, "channel": "stable"},
     "network": {"proxy": "", "no_proxy": "", "ca_file": ""},
+    "setup": {"printer_brand": ""},
     # Optional in-app model consultation through a local `claude` CLI. Off by
     # default: when FORM is used over MCP, the calling agent is the intelligence.
     "models": {

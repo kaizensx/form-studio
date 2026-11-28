@@ -79,6 +79,10 @@ SCHEMA: dict[str, dict] = {
     "updates.channel": {"type": "choice", "tab": "updates", "label": "Update channel", "choices": ["stable", "preview", "dev"],
                         "help": "Stable: releases only. Preview: also pre-releases from the dev branch, where new features are tested first. "
                                 "Dev: also the builds of the dev branch itself, when they are published; the least tested."},
+    # the printer brand the setup plan picks a slicing module for (form/modules/plan.py), when no printer says it
+    "setup.printer_brand": {"type": "choice", "tab": "updates", "hidden": True, "label": "Printer brand",
+                            "choices": ["", "bambu", "prusa", "qidi", "elegoo", "snapmaker", "orca"],
+                            "help": "Empty: from the printers set up in your slicers and your designs."},
     # company networks (form/net.py): a proxy and a CA certificate, when the system's own settings are not enough
     "network.proxy": {"type": "str", "tab": "updates", "label": "Proxy",
                       "help": "Empty: the system's proxy settings, or HTTPS_PROXY. Otherwise an address such as "

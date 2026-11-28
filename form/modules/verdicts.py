@@ -1,15 +1,12 @@
-"""Does a program at a version work with this Form Studio? One small interface the setup and the updates read:
+"""Does a program at a version work with this Form Studio? The one question the setup plan and the module updates ask,
+answered by the compatibility watch's list (form/modules/compat.py):
 
     verdict(program_id, version, app_version) -> "works" | "not_working" | "untested"
+    of_row(survey row)                        -> the verdict of the copy that runs, as Settings › Modules shows it
 
-The answer comes from form/modules/compat.py (compat.json: the daily watch's record of which versions were run against
-which Form Studio) when that module is installed in this copy, through its own verdict() function. Until then, and
-for anything compat.json does not cover, only what is certain is said:
-
-    the version the shipped lock pins for this platform     works      (Form Studio was tested with exactly it)
-    anything else                                           untested
-
-Nothing here reaches the network.
+The list is read from compat.py's cache (fetched at most once a day, in the background); when it is missing, offline
+or does not name the version, the answer is "untested": never a pass that did not run. The words a person reads come
+from compat.summary(), so the setup page and Settings › Modules say the same thing.
 """
 from __future__ import annotations
 
@@ -19,37 +16,41 @@ VERDICTS = (WORKS, NOT_WORKING, UNTESTED)
 
 def _compat():
     try:
-        from . import compat              # the compat watch's module (form/modules/compat.py), when it is here
-    except Exception:                     # noqa: BLE001 (not merged yet, or a broken compat.json)
-        return None
-    return compat if callable(getattr(compat, "verdict", None)) else None
-
-
-def _norm(v: str) -> str:
-    return str(v or "").strip().lstrip("vV")
-
-
-def verdict(program_id: str, version: str, app_version: str | None = None) -> str:
-    from .. import __version__
-    app_version = app_version or __version__
-    c = _compat()
-    if c is not None:
-        try:
-            got = c.verdict(program_id, version, app_version)
-            if got in VERDICTS and got != UNTESTED:
-                return got
-        except Exception:                 # noqa: BLE001 (its record must never break setup)
-            pass
-    try:
-        from . import lock
-        pinned = lock.app_version(program_id, None, lock.read_bundled())
+        from . import compat
+        return compat
     except Exception:                     # noqa: BLE001
-        pinned = ""
-    if pinned and _norm(version) and _norm(version) == _norm(pinned):
-        return WORKS
-    return UNTESTED
+        return None
+
+
+def verdict(program_id: str, version: str, app_version: str | None = None, cfg: dict | None = None,
+            plat: str | None = None) -> str:
+    c = _compat()
+    if c is None or not version:
+        return UNTESTED
+    try:
+        doc = c.current(cfg)
+        v = c.verdict(doc, program_id, version, plat, c.app_key(app_version))["verdict"]
+    except Exception:                     # noqa: BLE001 (the list is optional; setup must not break)
+        return UNTESTED
+    return v if v in VERDICTS else UNTESTED
+
+
+def of_row(row: dict) -> str:
+    """The verdict on the copy that runs, from a survey row's program.compat (compat.row)."""
+    pg = row.get("program") or {}
+    c = pg.get("compat") or {}
+    own = pg.get("own") or {}
+    pick = c.get("own") if own.get("on") or pg.get("state") == "own" else c.get("pinned")
+    v = (pick or {}).get("verdict", UNTESTED)
+    return v if v in VERDICTS else UNTESTED
 
 
 def label(v: str) -> str:
-    return {WORKS: "Works with this version", NOT_WORKING: "Known not to work with this version",
-            UNTESTED: "Not tested with this version"}.get(v, "Not tested with this version")
+    c = _compat()
+    if c is not None:
+        try:
+            return c.summary({"verdict": v, "date": "", "step": "", "last_good": ""})
+        except Exception:                 # noqa: BLE001
+            pass
+    return {WORKS: "Works with this Form Studio", NOT_WORKING: "Not working with this Form Studio"}.get(
+        v, "Not tested yet with this Form Studio")

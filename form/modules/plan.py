@@ -222,8 +222,8 @@ def compute(cfg: dict, rows: list[dict] | None = None, inv: dict | None = None, 
                 "verdict": "", "level": level}
         if r["group"] in ("slicer", "cad"):
             from . import verdicts
-            pv = ((r.get("program") or {}).get("pinned") or {}).get("version") or r.get("version") or ""
-            item["verdict"] = verdicts.verdict(sid, pv) if pv else "untested"
+            item["verdict"] = verdicts.of_row(r)            # the same words as Settings › Modules (compat.row)
+            item["verdict_text"] = ((r.get("program") or {}).get("compat") or {}).get("text", "")
         ok = r["status"] == "ok" and state not in ("broken", "update", "missing")
         if ok or kind == "builtin" and r["status"] == "ok":
             item["status"] = "have"
