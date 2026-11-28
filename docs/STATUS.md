@@ -126,5 +126,5 @@ Base `origin/dev` at `7cee98a0` (2026-11-28). 2 merged, 0 superseded, 1 to read 
 | `ci-assets` | separate | `e609ecff` 2026-11-28 `Benchmark suites for 7cee98a0a5` | its own history (321 commits, no common ancestor with the base): not meant to merge |
 | `dev` | merged | `7cee98a0` 2026-11-28 `STATUS: compat-watch is merged` | merged into dev at `7cee98a0` on 2026-11-28 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `smart-setup` | ahead | `71e5eacb` 2026-11-28 `Settings › Setup & Updates: this computer, what you need with one s...` | **5 commits not in the base (5 without a patch twin); would change `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, `docs/CLI.md`, `docs/RELEASING.md`, `docs/SETUP_AND_UPDATES.md`, `docs/STATUS.md` and 39 more; 69 of 3997 added lines stand in the base** |
+| `smart-setup` | ahead | `39365200` 2026-11-28 `Health: the daily check starts only Form Studio's own copies; clear...` | **6 commits not in the base (6 without a patch twin); would change `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, `docs/CLI.md`, `docs/RELEASING.md`, `docs/SETUP_AND_UPDATES.md`, `docs/STATUS.md` and 39 more; 69 of 3998 added lines stand in the base** |
 <!-- branches:end -->
