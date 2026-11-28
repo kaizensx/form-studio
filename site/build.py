@@ -3,8 +3,9 @@
     python site/build.py            (needs the `markdown` package: pip install markdown)
 
 Reads the markdown listed in PAGES and writes site/docs/*.html, site/sitemap.xml and site/robots.txt. The home
-page, How we measure, Build timings and Compatibility are hand-written; only their shared nav and footer are stamped (and, on
-Compatibility, the modules section from site/compat/programs.json: site/tools/compat_programs.py). The GitHub Pages workflow runs this before it
+page, How we measure, Build timings, Compatibility and Status are hand-written; only their shared nav and footer are stamped (and, on
+Compatibility, the modules section from site/compat/programs.json: site/tools/compat_programs.py; on Status, everything
+below the heading from site/status/status.json: site/tools/status_page.py). The GitHub Pages workflow runs this before it
 uploads site/.
 """
 from __future__ import annotations
@@ -252,7 +253,7 @@ def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    urls = ["", "docs/", "measure/", "benchmarks.html"]
+    urls = ["", "docs/", "measure/", "benchmarks.html", "status/"]
     for slug, source, title, desc in PAGES:
         text = (ROOT / source).read_text(encoding="utf-8")
         out, tokens = render(text)
@@ -290,6 +291,10 @@ def main() -> int:
     if compat_programs.stamp(SITE):
         print("modules ->", "compat/index.html", "(from compat/programs.json)" if compat_programs.load(SITE) else
               "(the watch has not run: pinned versions only)")
+    import status_page                                 # /status/: versions, nightly, compat, mirror (status.json)
+    if status_page.stamp(SITE):
+        print("status ->", "status/index.html", "(from status/status.json)" if status_page.load(SITE) else
+              "(no status data: each part says it has not run)")
     print("wrote", OUT, "and sitemap.xml")
     return 0
 

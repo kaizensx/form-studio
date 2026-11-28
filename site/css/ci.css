@@ -66,3 +66,5 @@
 .ci-cell.stale { opacity: .72; }
 .ci-history { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 13px; color: var(--ink2); }
 .ci-history span { font-family: var(--mono); color: var(--ink3); margin-right: 6px; }
+/* /status/: the mirror's four facts in a row */
+.st-mirror { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }

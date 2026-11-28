@@ -10,7 +10,9 @@ notes stay under NOTES_MAX characters (GitHub refuses a release body over 125,00
 download (SHA256SUMS and the build attestations).
 
 `draft` keeps one draft release named "Unreleased" up to date with the pull requests merged into dev since the latest
-published release, grouped by their type: label. It never publishes anything; maintainers turn it into the CHANGELOG.
+published release, grouped by their type: label, and the branches merged into dev (merge commits, as docs/WORKFLOW.md
+merges them). It opens with the version scripts/ci/next_version.py proposes for the next release and whether it is
+ready to cut. It never publishes anything; maintainers turn it into the CHANGELOG, tag, and the release gate decides.
 """
 from __future__ import annotations
 
@@ -91,7 +93,9 @@ def notes_for(tag: str, changelog: str) -> str:
         "```bash\n"
         f"gh attestation verify FORM-macos-arm64.zip --repo {REPO}\n"
         "```\n\n"
-        "`form-studio-sbom.spdx.json` is the software bill of materials (SPDX) of this release's source tree."
+        "`form-studio-sbom.spdx.json` is the software bill of materials (SPDX) of this release's source tree, and "
+        "`form-studio-<version>.cdx.json` the CycloneDX one of the app as built, with every package in each download "
+        "and every file of the module lock it pins; both are attested for each download."
     )
     return head + body + verify
 
@@ -120,6 +124,37 @@ def draft_body(prs: list[dict], since: str | None) -> str:
     return "\n".join(out).strip() + "\n"
 
 
+def proposal_lines(releases: list[dict], subjects: list[str], root: Path | None = None) -> list[str]:
+    """The next version, as next_version.py proposes it from the releases, the CHANGELOG and the commit subjects."""
+    import next_version
+    root = root or Path(__file__).resolve().parents[2]
+    try:
+        p = next_version.propose("auto", next_version.dev_version((root / "form" / "__init__.py").read_text(encoding="utf-8")),
+                                 [r.get("tag_name", "") for r in releases if r.get("tag_name")], releases,
+                                 (root / "CHANGELOG.md").read_text(encoding="utf-8"), subjects)
+    except (OSError, ValueError) as e:
+        return [f"Next version: not proposed ({e}).", ""]
+    out = [f"**Next: `{p['tag']}`** ({p['kind']}, {'ready to cut' if p['ready'] else 'not ready yet'}; "
+           "proposed by `scripts/ci/next_version.py`, checked by `scripts/ci/release_gate.py` when tagged)."]
+    out += [f"- Not ready: {r}" for r in p["reasons"]] + [f"- Note: {n}" for n in p["notes"]]
+    return out + [""]
+
+
+def merge_lines(commits: list[dict]) -> list[str]:
+    """The branches merged into dev: each merge commit's first line."""
+    rows = []
+    for c in commits:
+        if len(c.get("parents") or []) < 2:
+            continue
+        first = ((c.get("commit") or {}).get("message") or "").splitlines()[0].strip()
+        head = first.split(":", 1)[0]
+        if " into " in head or head.startswith("Merge remote-tracking"):
+            continue                       # dev merged into a branch to bring it up to date: not a change of its own
+        if first:
+            rows.append(f"- {re.sub(r'[<>@]', '', first)[:200]} ({str(c.get('sha', ''))[:7]})")
+    return (["### Merged into dev", ""] + rows + [""]) if rows else []
+
+
 def cmd_draft(a) -> int:
     gh = GitHub(dry_run=a.dry_run)
     releases = gh.paginate(gh.r("/releases"), 200)
@@ -138,7 +173,14 @@ def cmd_draft(a) -> int:
         prs += items
         if len(items) < 100:
             break
-    body = draft_body(prs, since_tag)
+    commits = []
+    if since_tag:
+        cmp = gh.request("GET", gh.r(f"/compare/{since_tag}...{a.base}?per_page=250")) or {}
+        commits = cmp.get("commits") or []
+    subjects = [((c.get("commit") or {}).get("message") or "").splitlines()[0] for c in commits
+                if (c.get("commit") or {}).get("message")]
+    body = "\n".join(proposal_lines(releases, subjects)) + draft_body(prs, since_tag) + "\n" + \
+        "\n".join(merge_lines(commits[::-1][:120]))
     existing = next((r for r in releases if r.get("draft") and r.get("name") == DRAFT_NAME), None)
     if a.dry_run:
         print(body)

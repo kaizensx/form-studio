@@ -4,9 +4,32 @@
 
 ### Fixed
 
+- The headless interface runner now fails when a journey fails; before, the log's pipe hid the journeys' exit code.
 - On Windows the app no longer stops at start with "'NoneType' object has no attribute 'isatty'". A windowed build has no console, so its output streams are missing; the app now gives each one the null device, and the setup checks no longer read a stream that is not there.
 
 ### Added
+
+- **A nightly run on every system.** Every night one commit of dev runs the whole unit suite and every interface
+  journey on macOS, Windows and Linux. Its record is kept per night and per system, a failure is posted once in the
+  Discord server's #github channel and tracked as an issue until a night passes again.
+- **A release gate.** A preview, stable release or patch is published only when its commit passed the nightly run and
+  the full suite, the compatibility watch has no failure for the pinned programs, every released module file still
+  resolves on the mirror, the changelog has the version's section and the neutral-names check passes. A tag that
+  fails it builds and publishes nothing.
+- **The next version, proposed.** `scripts/ci/next_version.py` reads the published releases, the changelog and the
+  commits and proposes the next preview, stable release, patch or major version by the release rules, with what is
+  still missing. The release draft opens with it and lists the branches merged since the last release. A stable
+  release stays a draft until the owner publishes it.
+- **A bill of materials and provenance on every download.** Releases and dev builds carry a CycloneDX SBOM of the app as
+  built, with every package in each download and every file of the module lock it pins, and signed build-provenance
+  and SBOM attestations; dev builds now have them too.
+- **A weekly mirror check.** A random sample of every mirror tag's files is downloaded and checked against its SHA-256,
+  each tag's lock against the modules index, and the index and the compatibility list against their own checks.
+- **A Status page on the website** with the current stable, preview and dev versions, the last nightly result per
+  system, the compatibility summary and the mirror's health, each with the date it was checked; a part that has not
+  run for a while says so instead of looking current.
+- **Signing ready for certificates.** The macOS build signs with a Developer ID and notarizes, and the Windows build
+  signs its executables, as soon as the certificates are added as secrets; without them the builds stay as they are.
 
 - **A setup that knows what you have and what you need.** Settings › Setup & Updates measures this computer (system,
   processor, memory, GPU with Metal or CUDA, free space at the data folder) and finds every program, agent and module
@@ -91,6 +114,8 @@
 
 ### Changed
 
+- **Every action pinned by commit, checked.** The workflow security check now requires every action, GitHub's own
+  included, to be pinned by its full commit, and a test checks every workflow the same way.
 - **Silhouette and X-ray read better on paper.** Silhouette is a soft ink on the paper rather than a black block: flat,
   lifting a breath on faces that look up and giving way to the paper at grazing angles. X-ray is a cool tinted glass,
   nearly clear where it faces you and firm at its outline, with the edges through it drawn crisper.

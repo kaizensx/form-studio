@@ -11,6 +11,9 @@ supported Form Studio version.
     python scripts/compat/watch.py bump --promote promote.json [--tools scripts/modules/tools.json]
     python scripts/compat/watch.py issues --in DIR --out issues.json
     python scripts/compat/watch.py mirror-tags [--locks-from-tags]       every released lock's mirror assets resolve
+    python scripts/compat/watch.py mirror-integrity --out result.json [--per-tag 3] [--max-mb 300] [--seed S]
+        the weekly check (mirror-integrity.yml): the same, plus a random sample of every tag's files downloaded and
+        checked against their SHA-256, every tag's lock.json against the index, and the index and compat URLs
 
 Supported Form Studio versions (docs/RELEASING.md): dev, the latest stable release and the one before it. `test`
 checks each one's tag out beside the dev checkout (git worktree) and runs scripts/compat/smoke.py with that tree first
@@ -680,6 +683,140 @@ def cmd_mirror_tags(a) -> int:
     return 1 if bad else 0
 
 
+# ---- the weekly integrity check: a random sample of every tag downloaded and hashed --------------------------------
+
+INDEX_URL = f"https://raw.githubusercontent.com/{MIRROR_REPO}/index/index.json"
+COMPAT_URL = f"https://raw.githubusercontent.com/{MIRROR_REPO}/{COMPAT_BRANCH}/compat.json"
+
+
+def _fetch(url: str, limit: int = 50_000_000, opener=None) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "form-studio-mirror-check"})
+    with (opener or urllib.request.urlopen)(req, timeout=120) as r:      # noqa: S310 (the mirror, https)
+        data = r.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"larger than {limit} bytes")
+    return data
+
+
+def sha256_url(url: str, opener=None) -> tuple[str, int]:
+    """Stream a file and return its SHA-256 and size; nothing is kept on disk."""
+    h, n = hashlib.sha256(), 0
+    req = urllib.request.Request(url, headers={"User-Agent": "form-studio-mirror-check"})
+    with (opener or urllib.request.urlopen)(req, timeout=300) as r:      # noqa: S310
+        while chunk := r.read(1 << 20):
+            h.update(chunk)
+            n += len(chunk)
+    return h.hexdigest(), n
+
+
+def sample(files: list[dict], k: int, max_bytes: int, rng) -> list[dict]:
+    """Up to k files a lock names (whole files, or the parts of a split one), each at most max_bytes, picked at
+    random; every file with a SHA-256 is a candidate, whatever its kind."""
+    pool = [f for f in files if not f.get("parts") and len(str(f.get("sha256", ""))) == 64
+            and int(f.get("size") or 0) <= max_bytes]
+    return rng.sample(pool, min(k, len(pool)))
+
+
+def integrity(per_tag: int = 3, max_bytes: int = 300_000_000, seed: str = "", fetch=None, hasher=None,
+              locks: dict | None = None) -> dict:
+    """The weekly mirror check: every tag in the index and every released lock, a random sample of each tag's files
+    downloaded and checked against the lock's SHA-256, each tag's lock.json against the index's SHA-256, and the index
+    and compat branch URLs. Returns a result for scripts/ci/status_data.py mirror."""
+    import random
+    sys.path.insert(0, str(ROOT))
+    from form.modules import compat as fcompat
+    from form.modules import lockindex
+    fetch = fetch or _fetch
+    hasher = hasher or sha256_url
+    seed = seed or _now()[:10]
+    rng = random.Random(seed)
+    problems: list[str] = []
+    res = {"date": _now(), "seed": seed, "per_tag": per_tag, "tags": [], "sampled": 0, "verified": 0,
+           "index": "failed", "compat": "failed"}
+    # the index
+    tag_locks: dict[str, dict] = {}
+    try:
+        idx = json.loads(fetch(INDEX_URL))
+        bad = lockindex.problems(idx)
+        problems += [f"index.json: {b}" for b in bad]
+        for e in idx.get("locks", []):
+            try:
+                raw = fetch(e["url"])
+            except (OSError, ValueError, KeyError, urllib.error.URLError) as ex:
+                problems.append(f"index.json: {e.get('tag')}: its lock.json does not download ({ex})")
+                continue
+            if hashlib.sha256(raw).hexdigest() != e.get("sha256"):
+                problems.append(f"index.json: {e.get('tag')}: lock.json does not match the index's SHA-256")
+                continue
+            tag_locks[e["tag"]] = json.loads(raw)
+        if not bad:
+            res["index"] = "ok"
+    except (OSError, ValueError, urllib.error.URLError) as ex:
+        problems.append(f"index.json does not download or read ({ex})")
+    # compat.json and its SHA-256
+    try:
+        body = fetch(COMPAT_URL)
+        sha = fetch(COMPAT_URL + ".sha256").decode("utf-8", "replace")
+        fcompat.verify(body, sha)
+        fcompat.parse(body)
+        res["compat"] = "ok"
+    except urllib.error.HTTPError as ex:
+        problems.append(f"compat.json: HTTP {ex.code}" + (" (the compatibility watch has not published it yet)"
+                                                           if ex.code == 404 else ""))
+    except (OSError, ValueError, urllib.error.URLError, fcompat.CompatError) as ex:
+        problems.append(f"compat.json: {ex}")
+    # every tag: the released locks too (a release's lock may name a tag the index does not list)
+    for where, lk in (locks if locks is not None else released_locks()).items():
+        if lk.get("tag") and lk["tag"] not in tag_locks:
+            tag_locks[lk["tag"]] = lk
+    for tag in sorted(tag_locks):
+        lk = tag_locks[tag]
+        base = f"https://github.com/{MIRROR_REPO}/releases/download/{tag}/"
+        picked = sample(lk.get("files", []), per_tag, max_bytes, rng)
+        row = {"tag": tag, "files": len(lk.get("files", [])), "sampled": [f["name"] for f in picked], "bad": []}
+        for f in picked:
+            url = f.get("url") or base + f["name"]
+            res["sampled"] += 1
+            try:
+                got, size = hasher(url)
+            except (OSError, urllib.error.URLError) as ex:
+                row["bad"].append(f"{f['name']}: does not download ({getattr(ex, 'code', '') or ex})")
+                continue
+            if got != f["sha256"]:
+                row["bad"].append(f"{f['name']}: SHA-256 {got[:12]}… is not the lock's {f['sha256'][:12]}…")
+            elif f.get("size") and size != f["size"]:
+                row["bad"].append(f"{f['name']}: {size} bytes, the lock says {f['size']}")
+            else:
+                res["verified"] += 1
+        problems += [f"{tag}: {b}" for b in row["bad"]]
+        res["tags"].append(row)
+    res["problems"] = problems
+    res["result"] = "passed" if not problems else "failed"
+    return res
+
+
+def cmd_mirror_integrity(a) -> int:
+    urls = lock_urls(released_locks())
+    bad = []
+    with cf.ThreadPoolExecutor(8) as ex:
+        for url, (ok, why) in zip(urls, ex.map(head_ok, urls)):
+            if not ok:
+                bad.append(f"MISSING {why} {url}")
+    res = integrity(a.per_tag, int(a.max_mb * 1_000_000), a.seed)
+    res["assets"] = len(urls)
+    res["resolved"] = len(urls) - len(bad)
+    res["problems"] = bad[:50] + res["problems"]
+    res["result"] = "passed" if not res["problems"] else "failed"
+    res["run_url"] = os.environ.get("RUN_URL", "")
+    Path(a.out).write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+    print(f"mirror: {res['resolved']}/{res['assets']} assets resolve; {res['verified']}/{res['sampled']} sampled "
+          f"files verified on {len(res['tags'])} tags (seed {res['seed']}); index {res['index']}, compat "
+          f"{res['compat']}: {res['result']}")
+    for p in res["problems"][:60]:
+        print("  " + p)
+    return 0 if res["result"] == "passed" else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -722,9 +859,15 @@ def main(argv=None) -> int:
     s.add_argument("--in", dest="inp", required=True)
     s.add_argument("--out", required=True)
     sub.add_parser("mirror-tags")
+    s = sub.add_parser("mirror-integrity")
+    s.add_argument("--per-tag", type=int, default=3)
+    s.add_argument("--max-mb", type=float, default=300)
+    s.add_argument("--seed", default="")
+    s.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     return {"apps": cmd_apps, "plan": cmd_plan, "test": cmd_test, "merge": cmd_merge, "publish": cmd_publish,
-            "promote": cmd_promote, "bump": cmd_bump, "issues": cmd_issues, "mirror-tags": cmd_mirror_tags}[a.cmd](a)
+            "promote": cmd_promote, "bump": cmd_bump, "issues": cmd_issues, "mirror-tags": cmd_mirror_tags,
+            "mirror-integrity": cmd_mirror_integrity}[a.cmd](a)
 
 
 if __name__ == "__main__":

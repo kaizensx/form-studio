@@ -156,6 +156,8 @@ Commands:
 .venv/bin/python scripts/gen_mcp_docs.py            # regenerates docs/MCP.md
 .venv/bin/python scripts/gen_preflight_api.py       # regenerates form/preflight_api.json (the API preflight checks names against)
 .venv/bin/python scripts/proof_demo.py              # brief with a trap, a red proof row, one edit op, a green sheet (real MCP, no model)
+python3 scripts/ci/next_version.py                  # the next release's version by docs/RELEASING.md, and whether it is ready
+python3 scripts/ci/release_gate.py --tag vX.Y.Z     # every release condition on the tag's commit (docs/RELEASING.md, The release system)
 ```
 
 Branches: `main` holds releases; `dev` is where work lands first. Open pull requests against `dev`.

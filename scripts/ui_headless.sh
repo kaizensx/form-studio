@@ -22,10 +22,14 @@ if ! docker image inspect "$IMG" >/dev/null 2>&1; then
 fi
 TESTS=${*:-tests.test_ui_journeys}
 # The checkout is copied inside the container (read-only mount), so its .venv and build files are never touched.
-docker run --rm -v "$SRC":/mnt/src:ro -v "$OUT":/out "$IMG" sh -c "
+# The journeys' exit code is kept through the log's pipe (sh has no pipefail): a failing journey fails this script.
+rm -f "$OUT/rc"
+{ docker run --rm -v "$SRC":/mnt/src:ro -v "$OUT":/out "$IMG" sh -c "
   set -e
   tar -C /mnt/src --exclude=./.venv --exclude=./.git --exclude=./dist --exclude=./build --exclude=./.claude -cf - . | tar -C /src -xf -
   uv pip install -q --python /venv/bin/python --no-deps -e /src
   export FORM_UI_TESTS=1 FORM_UI_SHOTS=/out/shots FORM_UI_STUDIO_TOML=/src/.github/ci-prusa.toml FORM_DATA=/tmp/form-data HOME=/tmp/home
   mkdir -p \$HOME
-  xvfb-run -a -s '-screen 0 1920x1200x24' /venv/bin/python -m unittest -v $TESTS" 2>&1 | tee "$OUT/last.log"
+  xvfb-run -a -s '-screen 0 1920x1200x24' /venv/bin/python -m unittest -v $TESTS" 2>&1; echo $? > "$OUT/rc"; } \
+  | tee "$OUT/last.log"
+exit "$(cat "$OUT/rc" 2>/dev/null || echo 1)"

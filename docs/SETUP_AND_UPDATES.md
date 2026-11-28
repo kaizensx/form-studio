@@ -131,8 +131,9 @@ says why it was broken. Your own copies are never touched.
 ## What needs the owner
 
 - **Signing**: a Developer ID certificate and notarization for macOS (the release workflow signs ad hoc today) and an
-  Authenticode certificate for Windows. The update verifier already accepts signed artifacts and refuses a signature
-  that does not verify.
+  Authenticode certificate for Windows. The build steps are in place and read the certificates from secrets when
+  they are added ([RELEASING.md](RELEASING.md), *Signing*, lists each one); without them the builds stay as they are.
+  The update verifier already accepts signed artifacts and refuses a signature that does not verify.
 - **Dev builds need a token that can write to `kaizensx/form-studio-dev`.** The workflow publishes with the secret
   `FORM_OPS_TOKEN`; add `kaizensx/form-studio-dev` to that fine-grained token's repositories with **Contents: Read and
   write**. Until then the publish step fails with a message saying so, and nothing is published.
