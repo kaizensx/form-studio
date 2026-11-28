@@ -38,6 +38,25 @@
   full colour only past twice that, so a part of plain cylinders no longer reads as all amber. Draft colours only the
   failing area in full; a passing face carries a faint tint of its side that fades within 12° of the threshold. Each
   legend states the thresholds.
+- **Catalogue parts: maker hardware from the makers' own drawings.** NEMA 8, 11 and 14 steppers beside 17 and 23,
+  MISUMI 3030 and 4040 T-slot profiles with their pre-assembly nuts and corner brackets, HIWIN MGN7 to MGN15 rails and
+  blocks, 68x miniature bearings, GT2 idlers, the Raspberry Pi 4, 5, Zero 2 W and Pico, Arduino Uno and Nano,
+  ESP32-DevKitC and a USB-C breakout, SG90 and MG996R servos, 4010 and 5015 fans, Omron SS-5 and D2F micro switches,
+  B3F buttons and two DC jacks. Each is a parametric model whose every number names the datasheet or drawing, where on
+  it, and the date it was read (specified); what no document gave is marked assumed with the reason, or asked for (a
+  NEMA 14's hole spacing). Search them by category in Bench › Design › Catalogue parts, see each one over its mating
+  cut, and place it on a picked hole or face in one action: the holes, pocket or cut-out cut, the part in the parts
+  list with its document, the fit checked. MCP `catalogue_parts`, `form parts catalogue|preview`.
+- **Vendor STEP files as parts.** A McMaster-Carr or MISUMI STEP you attach becomes a purchased part with the link and
+  the date; a part number only when you give one, never a price. `catalogue_parts` action `attach_step`,
+  `form parts attach`.
+- **Service preflight with dated rule tables.** The flat pattern or a DXF against a cut service's charts per material
+  and thickness: part size for cutting (instant and custom quote), bending offered, the service's bend radius and
+  K-factor, the minimum flange before the bend, bend length, the material page's hole and hole-to-edge rules. Each row
+  is ✅, ❌ or ❓ with its page and the date it was read; where two of the service's pages disagree the row says so.
+  Bench › Make › Service preflight. **Fetch the current published specs** first shows the pages it would read; only a
+  second click requests them, and the rows read again are kept with their date beside the shipped table. Nothing is
+  uploaded and nothing is ordered. MCP `service_specs`, `service_preflight(fetched=True)`, `form sheet specs [--fetch]`.
 
 - **Displacement textures as a feature.** Knurl, hex, leather, wood, carbon, brick, Voronoi, noise, ribs or any
   grayscale image, on a design's faces or on any mesh you bring (STL, OBJ, PLY, 3MF). On a design it is one feature

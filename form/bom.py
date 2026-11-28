@@ -190,7 +190,8 @@ def build(st, p, made: bool = True) -> dict:
             mk, what, _why = f.material(it)
             g = groups[dsg] = {"designation": dsg, "standard": f.standard, "family": f.id, "label": f.label,
                                "quantity": 0, "material": what, "material_key": mk, "unit": info["mass"],
-                               "placed_as": [], "source_table": f.source(), "spec": it}
+                               "placed_as": [], "spec": it,
+                               "source_table": f.item_source(it) if hasattr(f, "item_source") else f.source()}
         g["quantity"] += int(q.get("qty", 1))
         g["placed_as"].append(q["id"])
     for h in _declared_hardware(st, p):

@@ -1518,21 +1518,23 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RO)
     async def service_preflight(project: str = "", path: str = "", service: str = "sendcutsend", material: str = "",
-                                thickness: float | None = None) -> dict:
-        """Check a part against a cutting and bending service's published materials, thicknesses and limits before
-        a person sends it: material offered, thickness on the service's list, bending offered at that thickness,
-        bend angle, flat size of a bent part, smallest laser hole, and the cut-file rules. Every limit names the page
-        and the date it was read; a table read more than 90 days ago says so. Nothing is uploaded and nothing is
-        ordered. project (its flat pattern or profile) or path (a DXF; give thickness in mm). service: sendcutsend.
-        material: al_5052_h32 or steel_mild (or their names)."""
+                                thickness: float | None = None, fetched: bool = False) -> dict:
+        """Check a part's flat pattern or DXF against a cut service's dated rule tables before a person sends it:
+        material and thickness offered, part size per material and thickness, bending offered, bend angle, the
+        service's bend radius and K-factor, minimum flange, bend length, smallest hole, hole to edge, and the cut-file
+        rules. Each row is pass/fail/warn/not_checked with a mark (✅ ❌ ❓) and the page and date it was read; a table
+        read over 90 days ago says so. Nothing is uploaded and nothing is ordered. project or path (a DXF; give
+        thickness in mm). service: sendcutsend. material: al_5052_h32 or steel_mild. fetched=True: the tables the
+        person last fetched (service_specs)."""
         st = studio()
         def go():
             from . import sheet
             if path:
-                return sheet.service_preflight(service=service, material=material or None, t=thickness, path=path)
+                return sheet.service_preflight(st, None, service=service, material=material or None, t=thickness,
+                                               path=path, fetched=fetched)
             if not project:
                 raise StudioError("Give project or path.")
-            return sheet.service_preflight(st, st.load(project), service, material or None, thickness)
+            return sheet.service_preflight(st, st.load(project), service, material or None, thickness, fetched=fetched)
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -3597,6 +3599,8 @@ def build() -> MCPServer:
     linkage_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import phototrace                  # a photo with a reference to a dimensioned profile: photo_profile
     phototrace.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import parts_tools                 # the parts catalogue and the cut-service specs (form/parts_tools.py)
+    parts_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from .scan import tools as scan_tools     # texture, mesh_quality, scan_check (form/texturing, form/procmesh, form/scan)
     scan_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import backup, reports

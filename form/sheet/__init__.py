@@ -238,18 +238,26 @@ def bend_order(st, p: dict, options: dict | None = None, rev: int | None = None)
 
 def service_preflight(st=None, p=None, service: str = "sendcutsend", material: str | None = None,
                       t: float | None = None, path: str | None = None, rev: int | None = None,
-                      options: dict | None = None) -> dict:
-    from . import cutcheck, preflight
+                      options: dict | None = None, fetched: bool = False) -> dict:
+    """A part (its flat pattern or profile) or a DXF against a cut service's dated tables (form/sheet/preflight.py).
+    fetched=True uses the tables a person last fetched from the service's pages (form/sheet/specs.py), when there."""
+    from . import analysis, cutcheck, preflight, specs
     o = dict(options or {})
     if service not in tables.services():
         raise _err(f"No table for service “{service}”.", "Services: " + ", ".join(tables.services()) + ".")
+    table = specs.table(st, service) if fetched else None
+
+    def holes(cc):
+        hw = cc["data"].get("hole_widths_mm") or []
+        if hw:
+            return hw
+        hole_row = next((r for r in cc["rows"] if r["id"] == "laser.hole"), None)
+        return [hole_row["value"]] if hole_row and hole_row.get("value") is not None else []
     if path:
         cc = cutcheck.check_file(path, "cut_laser", {**o, **({"t": t} if t else {})})
-        flat = {"t": t, "bends": [], "size_mm": (cc["data"]["part_sizes_mm"] or [None])[0], "holes": []}
-        hole_row = next((r for r in cc["rows"] if r["id"] == "laser.hole"), None)
-        if hole_row and hole_row.get("value") is not None:
-            flat["holes"] = [hole_row["value"]]
-        out = preflight.preflight(flat, service, material or o.get("material"), t, cc["rows"])
+        flat = {"t": t, "bends": [], "size_mm": (cc["data"]["part_sizes_mm"] or [None])[0], "holes": holes(cc),
+                "hole_edge": cc["data"].get("hole_edges_mm") or []}
+        out = preflight.preflight(flat, service, material or o.get("material"), t, cc["rows"], table=table)
         out["file"] = str(path)
         return out
     if st is None or p is None:
@@ -258,10 +266,14 @@ def service_preflight(st=None, p=None, service: str = "sendcutsend", material: s
     if not res.get("dxf"):
         raise _err("The design has no flat pattern or profile.", "; ".join(r["why"] for r in res.get("reasons", [])[:3]))
     cc = cutcheck.check_file(res["dxf"], "cut_laser", {"t": t or res.get("t")})
-    hole_row = next((r for r in cc["rows"] if r["id"] == "laser.hole"), None)
-    flat = {"t": res.get("t"), "bends": res.get("bends") or [], "size_mm": res.get("size_mm"),
-            "holes": [hole_row["value"]] if hole_row and hole_row.get("value") is not None else []}
-    out = preflight.preflight(flat, service, material or o.get("material"), t, cc["rows"])
+    flat = {"t": res.get("t"), "bends": res.get("bends") or [], "size_mm": res.get("size_mm"), "holes": holes(cc),
+            "hole_edge": cc["data"].get("hole_edges_mm") or []}
+    if res.get("bends") and res.get("entities"):
+        try:
+            flat["flanges"] = analysis.flanges(res)
+        except (KeyError, ValueError, TypeError):
+            pass
+    out = preflight.preflight(flat, service, material or o.get("material"), t, cc["rows"], table=table)
     out.update({"project": p["id"], "rev": res.get("rev"), "dxf": res["dxf"], "from": res.get("kind")})
     return out
 

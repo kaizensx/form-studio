@@ -340,6 +340,10 @@ def make_handler(st: Studio):
             if rest == "/parts/search":
                 from . import catalog
                 return self._json({"results": catalog.search(q.get("q") or "")})
+            if rest.startswith("/catalogue") or rest.startswith("/service"):   # form/parts_api.py: catalogue, preflight
+                from . import parts_api
+                got = parts_api.get(st, p, rest, q)
+                return self._send(200, got, "image/png") if isinstance(got, bytes) else self._json(got)
             if rest == "/parts/fit":
                 from . import placement
                 return self._json(placement.fit(st, p))
@@ -893,6 +897,9 @@ def make_handler(st: Studio):
                 st.activity(pid, "design", f"Standard part: r{out['head']:02d}.", by="you")
                 out["job"] = auto(st.load(pid))
                 return self._json(out)
+            if action in ("service_specs", "vendor_attach"):            # form/parts_api.py
+                from . import parts_api
+                return self._json(parts_api.post(st, p, action, body))
             if action in ("supplier_add", "supplier_remove"):
                 from . import bom
                 if action == "supplier_remove":
