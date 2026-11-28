@@ -119,12 +119,12 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `eeb5e67f` (2026-11-28). 54 merged, 2 superseded, 3 to read by hand, 1 with a separate history.
+Base `origin/dev` at `203fe2d4` (2026-11-28). 55 merged, 2 superseded, 2 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
 | `ci-assets` | separate | `ddeeb44c` 2026-11-28 `Benchmark suites for adfe3b18ac` | its own history (310 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `eeb5e67f` 2026-11-28 `Merge pick-edit: one click picks one part, a feature row lights onl...` | merged into dev at `eeb5e67f` on 2026-11-28 |
+| `dev` | merged | `203fe2d4` 2026-11-28 `STATUS: site-redesign is merged` | merged into dev at `203fe2d4` on 2026-11-28 |
 | `di-dock-sketch` | merged | `5b8c6c59` 2026-11-28 `The dock follows the mode; a sketch is drawn on the part` | merged into dev at `ce05f7e1` on 2026-11-28 |
 | `di-home-settings` | conflicts | `9d00f9d7` 2026-11-28 `WIP: Home, Settings and Palette in progress` | **1 commits not in the base (1 without a patch twin); would conflict in `form/app/qml/Form/CapCards.qml`, `form/app/qml/Form/GenerateSheet.qml`, `form/app/qml/Form/Palette.qml`, `form/app/qml/Form/SettingsSheet.qml`, `form/app/qml/Form/SheetHost.qml`, `form/app/qml/Form/Store.qml` and 2 more; 488 of 555 added lines stand in the base** |
 | `di-home-settings-2` | merged | `dc162605` 2026-11-28 `Changelog and direction I's table: Home, Settings and the palette a...` | merged into dev at `2017d07c` on 2026-11-28 |
@@ -155,7 +155,7 @@ Base `origin/dev` at `eeb5e67f` (2026-11-28). 54 merged, 2 superseded, 3 to read
 | `pro-surfaces` | merged | `b0aa56a4` 2026-11-28 `Pro surfaces: craft pass at 1440, 1280 and 1100 in both lights (scr...` | merged into dev at `cab15b23` on 2026-11-28 |
 | `pro-surfaces-2` | merged | `3ac5c2fb` 2026-11-28 `Merge remote-tracking branch 'origin/dev' into pro-surfaces-2` | merged into dev at `cab15b23` on 2026-11-28 |
 | `scan-texture` | merged | `f085e2a5` 2026-11-28 `Displacement textures as a feature, process-grade meshes and scan c...` | merged into dev at `d087b962` on 2026-11-28 |
-| `site-redesign` | conflicts | `e04cfa81` 2026-11-28 `The site's counts agree: badges, tiles, mode lines and list headers...` | **3 commits not in the base (3 without a patch twin); would conflict in `CHANGELOG.md`; 27 of 1642 added lines stand in the base** |
+| `site-redesign` | merged | `e04cfa81` 2026-11-28 `The site's counts agree: badges, tiles, mode lines and list headers...` | merged into dev at `f574c77a` on 2026-11-28 |
 | `stage-room` | merged | `ad2415ad` 2026-11-28 `Merge remote-tracking branch 'origin/dev' into stage-room` | merged into dev at `9107b9cd` on 2026-11-28 |
 | `stage-room-3` | merged | `d5494164` 2026-11-28 `Sheets start right of the folded project rail` | merged into dev at `a7127254` on 2026-11-28 |
 | `stage-tools` | merged | `772be46e` 2026-11-28 `Clarify selection lists the body, face, edge and feature under the ...` | merged into dev at `43d18cb4` on 2026-11-28 |
