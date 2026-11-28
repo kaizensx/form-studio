@@ -43,7 +43,7 @@ computed change impact, checks with evidence classes, the fit model, printer cal
 | Sheet metal | `form/sheet/` | Sheet-metal features, the B-rep unfold proved by folding back, flat pattern DXF, the cut-file checker, bend order on a press-brake model, flat profiles with kerf, service preflight |
 | Manufacturability | `form/dfm/` | Rules per process with their sources (`form/dfm/rules/`), measured on the B-rep; fixes written into the source and proved by checking again |
 | CAM | `form/cam/` | 3-axis toolpaths by Form Studio's own drop-cutter, speeds and feeds from a cited table (`form/cam/feeds.toml`), five posts read back, a stock simulation that measures gouge and leftover |
-| Strength studies | `form/fea/` | Static, modal, buckling and thermal studies meshed from the B-rep and solved in an engine of their own (`engines.build("fea")`), refined until converged, with the error stated |
+| Strength studies | `form/fea/` | Static, modal, buckling and thermal studies meshed from the B-rep and solved in an engine of their own (`form/modules/envs.py` `build("fea")`), refined until converged, with the error stated |
 | Engineering calculators | `form/calc/` | Snap fits, hinges, springs, bolted joints, gears, cams and fits at temperature by a named standard's equations, written as a design that keeps its calculation |
 | Drawings | `form/drawing/`, `form/iso286.py` | Hidden-line views, sections and details, dimensions bound to parameters, ISO 286 fits (the one ISO 286 module), GD&T, AP242 PMI, the drawing check |
 | Motion and robot files | `form/motion.py`, `form/robot.py`, `form/sequence.py` | Mechanisms played over time, URDF/SRDF/MJCF with inertia from the B-rep, assembly order and insertion directions |
@@ -56,6 +56,7 @@ computed change impact, checks with evidence classes, the fit model, printer cal
 | CLI | `form/__main__.py` | Every capability as a JSON-printing command |
 | Archives | `form/bundle.py` | `.formstudio` files: a project, its conversations and the code it was built from, checked before anything is written |
 | Installer | `form/installer.py`, `form/setup.py` | Finds and installs slicers, agents and libraries, with consent; hands-free on first start |
+| Modules | `form/modules/` | The module table (neutral names), the lock of every pinned file, the mirror client and the module environments, installed offline from Form Studio's own mirror |
 
 ## Principles
 
@@ -176,6 +177,31 @@ Blender runs as `blender -b --factory-startup -noaudio -Y` (scripts inside .blen
 whole process group at the time limit. Nothing is written until Blender has finished, so a failed or stopped run leaves
 the project as it was. **Network access is not isolated by the operating system:** `--offline-mode` is Blender's own
 switch and the runner has no network code, but nothing outside Blender stops a Blender process from connecting.
+
+## Modules
+
+The optional parts a person installs from Settings › Modules live in one package, `form/modules/`:
+
+| File | What it is |
+|---|---|
+| `registry.py` | The module table: id (stable: the installer id, the environment's folder and the settings key), the neutral label, one line on what it adds, its kind (`env`, `download`, `builtin`, `app`) and a size. Every user-facing string about a module comes from here; the installer registry takes its labels from it (`installer._module_names`). |
+| `lock.json`, `lock.py` | The lock: every file a module install may use, per platform (`macos-arm64`, `macos-x86_64`, `linux-x86_64`, `windows-x86_64`), with its size, SHA-256 and URL on the mirror; each module's whole wheel closure; uv and the Python build per platform; what is not offered where and why; copyleft sources still to add. `digest()` hashes one module's files so an installed environment knows when a newer lock changed it. |
+| `mirror.py` | The mirror client. `MIRROR_BASE` is the one constant: the release assets of one tag on `kaizensx/form-studio-modules` (a separate repository, so its releases never reach the main repo's release list or its announcer). `FORM_MODULES_MIRROR` replaces it (a `file://` folder in tests). A file is used only when its size and SHA-256 match the lock; an unreachable mirror stops the install with a message, with no fallback. |
+| `envs.py` | Module environments (`form/engines.py` is this module under its old name, via `sys.modules`). An install fetches the module's wheels, uv and the Python build from the mirror, checks each, unpacks Python into `<engines>/.python/<build>`, makes the environment in a temporary folder with `uv venv`, installs with `uv pip install --offline --no-index --find-links <cache> --require-hashes --no-deps --no-build`, runs the module's import check and its own extra step, writes `form-engine.json` (pins, lock tag, digest) last and moves the folder into place. Any failure deletes the temporary folder and the fetched files and leaves the previous environment as it was. `state()` is missing, ready or update. |
+| `items.py` | The modules' rows in the installer registry: detect, install methods, remove. `installer.py` re-exports every name. |
+| `status.py` | What the Modules page and Settings › About › Licences show: each module's label, purpose, size and state (on every `GET /api/install` row as `module`), and `GET /api/licences` (THIRD_PARTY_NOTICES.md by section, and the mirror's licence and source files). |
+
+The mirror is built by `scripts/modules/build_mirror.py` (it resolves each module's pins for each platform with the
+pinned uv against PyPI, picks each wheel and its PyPI hash, picks the Python build and its hash from that release's
+SHA256SUMS, downloads the chosen platforms' files into a staging folder, writes `LICENCE-<name>-<version>.txt` from
+each file's own licence files, fetches the exact source of every GPL, LGPL or AGPL component, and writes the lock). It
+is published by `scripts/modules/publish_mirror.py`, which the owner runs: it refuses unless every file is staged
+with its pinned hash and no copyleft source is pending, never replaces an asset under the same tag, and creates the
+mirror repository only with `--create`. A module changes only when a new lock ships with a new Form Studio.
+
+The projects the modules are built on are named in `THIRD_PARTY_NOTICES.md`, which the app shows under Settings ›
+About › Licences; the app's other pages, the README, the docs and the site use the module names
+(`tests/test_neutral_names.py`). A slicer is chosen by the printers it is for.
 
 ## Fit model
 

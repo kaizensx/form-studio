@@ -75,7 +75,7 @@ DEFAULTS = {
     # Mesh to CAD. cadfit: also try CADFit's IoU search as a candidate (form/recon/cadfit; CC BY-NC 4.0 code included
     # with its author's permission, needs `pip install form-studio[cadfit]`). Off by default.
     # learned: also ask CAD-Recode (form/recon/learned, CC BY-NC 4.0 weights) when it is installed. On by default.
-    # Both are the "Use in Form Studio" switches of Settings › Engines & software (form/use.py).
+    # Both are the "Use in Form Studio" switches of Settings › Modules (form/use.py).
     "recon": {"cadfit": False, "learned": True},
     # "Use in Form Studio" for the other optional engines and apps (form/use.py): false = installed but never called.
     "use": {"coacd": True, "mujoco": True, "corpus": True, "blender": True, "freecad": True, "openscad": True, "kicad": True,

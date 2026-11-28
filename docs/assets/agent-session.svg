@@ -8,7 +8,7 @@
 <text class="l1" x="24" y="79" fill="#f4f1ea">  with the case. Make me a desk dock and tell me if it's ready.</text>
 <text class="l2" x="24" y="100" fill="#000"></text>
 <text class="l3" x="24" y="121" fill="#9fd3a6"><tspan fill="#e24d26">● </tspan>form_overview</text>
-<text class="l4" x="24" y="142" fill="#9a968c">  build123d 0.13.0 / OCP 8.0.1.1 · Bambu Studio 02.09.01.70 · A1 mini</text>
+<text class="l4" x="24" y="142" fill="#9a968c">  CAD kernel ready · Slicing module, for Bambu printers · A1 mini</text>
 <text class="l5" x="24" y="163" fill="#9fd3a6"><tspan fill="#e24d26">● </tspan>describe_recipe dock</text>
 <text class="l6" x="24" y="184" fill="#9a968c">  20 parameters (mm, deg, g) · 6 features · fit: pocket &lt;-&gt; device</text>
 <text class="l7" x="24" y="205" fill="#9fd3a6"><tspan fill="#e24d26">● </tspan>create_project "Desk phone dock"</text>

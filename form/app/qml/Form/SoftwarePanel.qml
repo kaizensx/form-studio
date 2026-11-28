@@ -2,7 +2,7 @@ import QtQuick
 import FormNative
 
 // The whole installer registry in its groups, with one install button, a re-check and the live log.
-// Used by Settings › Engines & software and the Software sheet. Each group is a titled card of rows (SetupList):
+// Used by Settings › Modules and the Software sheet. Each group is a titled card of rows (SetupList):
 // installed or not, Install, and "Use in Form Studio" for what is installed.
 Column {
     id: sp
@@ -12,18 +12,20 @@ Column {
     readonly property int chosen: Store.installChosen.length
     property bool actions: true              // false when the host (Settings) puts Install / Check again in its action bar
     property bool intro: true                // false when the host says it in its own page header
-    readonly property var list: sw ? sw.software.filter(function (r) { return r.id !== "claude.signin" && !r.absent }) : []
+    property bool skipModules: false         // Settings › Modules lists the modules itself (ModulesPanel): only the rest here
+    function isModule(id) { var r = Store.softwareItem(id); return !!r && !!r.module }
+    readonly property var list: sw ? sw.software.filter(function (r) { return r.id !== "claude.signin" && !r.absent && !(sp.skipModules && !!r.module) }) : []
     readonly property int nInstalled: list.filter(function (r) { return r.status === "ok" }).length
     readonly property int nOff: list.filter(function (r) { return r.status === "ok" && !!r.use && !Store.useOn(r) }).length
     // what each group is, in one line under its title
     readonly property var subs: ({
-        engine: "The geometry kernel, and optional engines that run on this computer.",
+        engine: "Form Studio's own parts.",
         ai: "Anthropic's agent, on your own account.",
         agents: "Other agents that can drive Form Studio. Pick one per conversation.",
         cad: "Apps Form Studio runs in the background or hands a design to.",
         slicer: "Only for 3D printing. One slicer is enough." })
     Txt { visible: sp.intro; tone: 2; width: parent.width
-        text: "What Form Studio uses on this computer. Only the CAD kernel is required. Install sets one up in one click, and every command is shown before it runs. Once something is installed, “Use in Form Studio” says whether Form Studio calls it." }
+        text: "What else Form Studio uses on this computer. Only the CAD kernel is required. Install sets one up in one click, and every command is shown before it runs. Once something is installed, “Use in Form Studio” says whether Form Studio calls it." }
     // at a glance
     Row { objectName: "softwareSummary"; visible: !!sp.sw; spacing: 8
         Repeater {
@@ -39,7 +41,7 @@ Column {
                     Txt { kind: "fine"; tone: 2; text: parent.parent.modelData.t; anchors.verticalCenter: parent.verticalCenter } } }
         }
         Txt { anchors.verticalCenter: parent.verticalCenter; kind: "fine"; visible: !!sp.sw && sp.sw.packaged; leftPadding: 4
-            text: "Packaged app: the CAD kernel and parts libraries are included." } }
+            text: "Packaged app: the CAD kernel and the standard parts are included." } }
     Row { spacing: 8; visible: sp.actions
         Btn { kind: "primary"; icon: "download"; enabled: sp.chosen > 0; busy: Store.installing
             text: Store.installing ? "Installing…" : sp.chosen ? "Install " + sp.chosen + " selected" : "Install selected"
@@ -56,11 +58,12 @@ Column {
         Column {
             id: grp
             required property var modelData
-            width: sp.width; spacing: 8; visible: list.rows.length > 0
+            readonly property var ids: grp.modelData.items.filter(function (id) { return !(sp.skipModules && sp.isModule(id)) })
+            width: sp.width; spacing: 8; visible: list.rows.length > 0 && ids.length > 0
             Column { width: parent.width; spacing: 2
                 Txt { kind: "cap"; text: grp.modelData.title + (grp.modelData.id === "slicer" && !Store.printOn ? "  ·  3D printing is off" : "") }
                 Txt { kind: "fine"; tone: 3; width: parent.width; visible: text !== ""; text: sp.subs[grp.modelData.id] || "" } }
-            SetupList { id: list; width: parent.width; ids: grp.modelData.items }
+            SetupList { id: list; width: parent.width; ids: grp.ids }
             ClaudeSignIn { width: parent.width; visible: grp.modelData.id === "ai" }
         }
     }

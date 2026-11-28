@@ -306,9 +306,9 @@ Column {
                     text: Store.slicerOpened ? (Store.slicerOpened.settings_in_file ? "Every setting was read back from the project file. " : "Some settings were not found in the project file. ")
                         + "Time and grams are " + Store.slicerOpened.slicer + "'s simulation, not a print." : "" } } }
         Txt { kind: "fine"; width: parent.width
-            text: "A slice shows the toolpaths " + ((root.sl && root.sl.slicer_name) || "Bambu Studio") + " would send with these presets. It is not a print: adhesion, warping and fit are only known after printing." }
+            text: "A slice shows the toolpaths the slicing module would send with these presets. It is not a print: adhesion, warping and fit are only known after printing." }
         Fold { title: "Slice details"; key: "prove.slice"
-            note: root.sl ? "supports " + (root.sl.support_used ? "generated" : "none") + " · " + (root.sl.slicer_name || "Bambu Studio") + " " + root.sl.slicer_version : ""
+            note: root.sl ? "supports " + (root.sl.support_used ? "generated" : "none") + " · slicing module " + root.sl.slicer_version : ""
             Column { width: parent.width
                 KV { first: true; k: "Supports generated"; value: root.sl ? (root.sl.support_used ? "yes" : "none") : "" }
                 KV { k: "Presets"
@@ -316,7 +316,7 @@ Column {
                         Repeater { model: root.sl ? F.vals(root.sl.presets) : []
                             Txt { required property var modelData; kind: "fine"; tone: 2; text: modelData.name; width: 250; horizontalAlignment: Text.AlignRight
                                 wrapMode: Text.NoWrap; elide: Text.ElideLeft } } } }
-                KV { k: "Slicer"; value: root.sl ? (root.sl.slicer_name || "Bambu Studio") + " " + root.sl.slicer_version + " · " + root.sl.seconds + "s" : "" }
+                KV { k: "Slicer"; value: root.sl ? "Slicing module " + root.sl.slicer_version + " · " + root.sl.seconds + "s" : "" }
             }
             Txt { kind: "fine"; width: parent.width
                 visible: !!root.sl && (root.sl.plate_warnings || []).length > 0
@@ -334,7 +334,7 @@ Column {
                     layer.effect: MultiEffect { maskEnabled: true; maskSource: mask } }
                 Rectangle { anchors.fill: parent; radius: Theme.rMd; color: "transparent"; border.width: 1; border.color: Theme.rule2 }
             }
-            Txt { kind: "fine"; visible: plate.visible; text: "Plate preview rendered by " + ((root.sl && root.sl.slicer_name) || "Bambu Studio") + "." }
+            Txt { kind: "fine"; visible: plate.visible; text: "Plate preview rendered by the slicing module." }
         }
     }
 

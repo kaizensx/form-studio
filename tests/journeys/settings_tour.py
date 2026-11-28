@@ -1,11 +1,11 @@
 """Settings, page by page: the nav opens every page (the sheet names the page in front: pageTitle), each page has its
-groups, General has its tiles and its list of engines, the search finds rows on every page, and Engines & software shows “Use in Form Studio” for what is installed. A picture of each page is kept
+groups, General has its tiles and its list of engines, the search finds rows on every page, and Modules shows “Use in Form Studio” for what is installed. A picture of each page is kept
 (settings-<page>-<dark|light>.png).
 
 Environment (tests/test_ui_journeys.py test_settings_tour): FORM_APPEARANCE picks the appearance for the run."""
 from _lib import open_sheet_wait
 
-PAGES = (("general", "General"), ("chat", "Agents & models"), ("software", "Engines & software"), ("costs", "Costs"),
+PAGES = (("general", "General"), ("chat", "Agents & models"), ("software", "Modules"), ("costs", "Costs"),
          ("apps", "Other apps"), ("appearance", "Appearance"), ("backups", "Backups"), ("updates", "Updates"), ("advanced", "Advanced"))
 
 
@@ -33,9 +33,12 @@ def run(ui):
     group = {i: g["id"] for g in ui.js("Store.software.groups") for i in g["items"]}
     ui.check(not any(group.get(e) in ("ai", "agents") for e in engines), "agents are not listed with the engines")
     ui.check({"fea", "robot.mujoco", "kicad", "freerouting"} <= engines, f"FEA, MuJoCo, KiCad and Freerouting are engines: {sorted(engines)}")
-    # a row says it in a few words: the licence without its notes, the size as a number, a program as your copy
+    # a row says it in a few words: the module's name, its size as a number, a program as your copy; licences are
+    # under Settings › About › Licences, never on a row
     meta = {r.property("sid"): " ".join(ui.texts(r)) for r in ui.find_all(name="engineRow", shown=False)}
-    ui.check("LGPL-2.1, BSD-3, MIT" in meta["fea"] and "190 MB" in meta["fea"], f"the FEA row: {meta['fea']}")
+    size = ui.js("Store.softwareItem('fea').module.size")
+    ui.check(meta["fea"].startswith("Strength module") and size and size in meta["fea"], f"the FEA row: {meta['fea']}")
+    ui.check("LGPL" not in meta["fea"].split("Size:")[0], f"no licence on the row: {meta['fea']}")
     ui.check("your copy" in meta["kicad"], f"KiCad is the person's own program: {meta['kicad']}")
     # the mesh generators stand in the same list with their switch (off until turned on; a switch sends nothing)
     gens = ui.wait_until(lambda: ui.find_all(name="generatorUse", shown=False), 10, "the mesh generators' switches")
@@ -75,7 +78,7 @@ def run(ui):
 
     # the rail keeps its place while a long page scrolls
     ui.click("settingsNav_software")
-    ui.wait_until(lambda: _row(ui, "softwareStatus", "kernel") is not None, 30, "the engine rows")
+    ui.wait_until(lambda: _row(ui, "moduleRow", "kernel") is not None, 30, "the module rows")
     y0 = ui.item("settingsNav_general").mapToScene(ui.item("settingsNav_general").position()).y()
     ui.wheel(ui.item("settingsScroll"), -720)
     ui.settle(300)
@@ -83,19 +86,24 @@ def run(ui):
     ui.eq(ui.item("settingsNav_general").mapToScene(ui.item("settingsNav_general").position()).y(), y0, "the rail did not move")
 
     # installed and used are two things: the kernel has no switch, an optional engine that is installed has one
-    ui.check(_row(ui, "softwareUse", "kernel") is None or not _row(ui, "softwareUse", "kernel").isVisible(), "the kernel has no switch")
+    ui.check(_row(ui, "moduleUse", "kernel") is None or not _row(ui, "moduleUse", "kernel").isVisible(), "the kernel has no switch")
     rows = ui.js("Store.software.software")
-    switched = [r for r in rows if r["status"] == "ok" and r.get("use")]
-    for r in [r for r in rows if r.get("use")]:
-        sw = _row(ui, "softwareUse", r["id"])
-        ui.check(sw is not None, f"{r['id']} has a Use switch on its card")
+    printing = ui.js("Store.printOn")
+
+    def use_of(r):                       # a module's switch is on its Modules row; an app's on its card below
+        return _row(ui, "moduleUse" if r.get("module") else "softwareUse", r["id"])
+    shown = [r for r in rows if r.get("use") and not (r.get("module") and r["module"]["group"] == "slicing" and not printing
+                                                     and r["status"] != "ok")]
+    switched = [r for r in shown if r["status"] == "ok" and r.get("module")]
+    for r in shown:
+        sw = use_of(r)
+        ui.check(sw is not None, f"{r['id']} has a Use switch on its row")
         ui.eq(sw.isVisible(), r["status"] == "ok", f"{r['id']}: the switch shows only once it is installed")
     if switched:
         r = switched[0]
-        sw = _row(ui, "softwareUse", r["id"])
+        sw = use_of(r)
         ui.scroll_to(sw)
         ui.settle(300)
-        ui.check(len(_row(ui, "softwareUseEffect", r["id"]).property("text")) > 30, "the card says what the switch changes")
         ui.shot(f"settings-use-on-{theme}")
         ui.click(sw)
         sec, key = r["use"]["key"].split(".", 1)
@@ -105,7 +113,7 @@ def run(ui):
         ui.eq(ui.js(f"Store.softwareItem({r['id']!r}).status"), "ok", "it is still installed")
         ui.settle(400)
         ui.shot(f"settings-use-off-{theme}")
-        ui.click(_row(ui, "softwareUse", r["id"]))
+        ui.click(use_of(r))
         ui.wait_until(lambda: ui.js(f"Store.softwareItem({r['id']!r}).use.on") is r["use"]["on"], 60, "the switch back")
     ui.settle(300)
 

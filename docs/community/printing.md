@@ -19,9 +19,9 @@ A 3D model is checked as a model: size, a valid solid, a closed mesh, the STEP r
 
 Form Studio does not replace your slicer. It drives the one you already use:
 
-- Bambu Studio, OrcaSlicer, PrusaSlicer, SuperSlicer, QIDISlicer, ElegooSlicer and Snapmaker Orca.
+- The Slicing module: a slicer for most printers, and one each for Bambu, Prusa, QIDI, Elegoo and Snapmaker printers.
 - It finds every printer set up in every installed slicer and lets you choose printer, filament and process per design or as the default.
-- OrcaSlicer 2.5 packed profiles (`.opc`) are read directly. A profile never has to be exported by hand.
+- Packed profiles (`.opc`) from the slicer for most printers are read directly. A profile never has to be exported by hand.
 - `form printers` lists them; agents use `list_printers` and `choose_printer`.
 
 ## Checks for a printed part
@@ -50,7 +50,7 @@ Measurements from a printed fit coupon calibrate the printer profile and are reu
 
 ## Open in your slicer, ready to print
 
-Review › **Open in Bambu Studio** (or OrcaSlicer, PrusaSlicer and the others) chooses the settings for this part on this printer and says why, one line each, labelled computed or heuristic: orientation, layer height, walls, top and bottom layers, infill, supports only where overhangs need them, a brim for tall, narrow or warping parts, the seam, the filament and the speed profile.
+Review › **Open in slicer** (the slicer you chose for your printer) chooses the settings for this part on this printer and says why, one line each, labelled computed or heuristic: orientation, layer height, walls, top and bottom layers, infill, supports only where overhangs need them, a brim for tall, narrow or warping parts, the seam, the filament and the speed profile.
 
 It starts from the slicer's preset and overrides only those keys, slices for real so time and grams show first, writes a project 3MF with the plate, the oriented part, the settings and the filament, and opens it in the slicer. `form slicer-open`; MCP `open_in_slicer`.
 

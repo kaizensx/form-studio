@@ -39,16 +39,20 @@ class PackageLicences(unittest.TestCase):
         self.assertIn("threejs-materials", notices)
         self.assertIn(f"uv** {engines.UV_VERSION}", notices)
         for eid, spec in engines.SPECS.items():
-            self.assertIn(spec["label"], notices, eid)
+            self.assertIn(spec["project"], notices, eid)
+            self.assertIn(f"the {spec['label']}", notices, eid)            # the name the app gives it
             for pin in spec["pins"]:
                 name, version = pin.split("==")
                 self.assertIn(version, notices, pin)
 
-    def test_readme_names_the_shipped_libraries(self):
+    def test_the_notices_name_the_shipped_libraries_and_the_readme_links_them(self):
+        notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+        for name in ("bd_warehouse", "bd_materials", "threejs-materials", "py_gearworks", "CC BY-NC 4.0", "build123d",
+                     "Open CASCADE Technology", "PySide6", "three.js", "Geist", "Lucide", "Freerouting", "KiCad"):
+            self.assertIn(name, notices)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        licence = readme[readme.index("## Licence"):]
-        for name in ("bd_warehouse", "bd_materials", "threejs-materials", "py_gearworks", "CC BY-NC 4.0"):
-            self.assertIn(name, licence)
+        self.assertTrue(readme.rstrip().endswith("[Open-source licences](THIRD_PARTY_NOTICES.md)"))
+        self.assertIn("form/recon/cadfit/", readme[readme.index("## Licence"):])     # the one folder that is not MIT
 
 
 if __name__ == "__main__":

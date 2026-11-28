@@ -30,7 +30,7 @@ curl -LsSf https://raw.githubusercontent.com/kaizensx/form-studio/main/install.s
 form app
 ```
 
-The script installs [uv](https://docs.astral.sh/uv/) if it is missing (after asking), then Form Studio with its own
+The script installs its package installer if it is missing (after asking), then Form Studio with its own
 Python 3.12, then runs `form setup`. On Windows, or to manage the install yourself:
 
 ```bash
@@ -168,7 +168,7 @@ In the conversation: Return sends, Shift Return adds a line, Up brings back your
 ## Settings
 
 Settings (Ctrl/⌘ ,) edits `studio.toml` for you, with a backup of the file. The pages are listed in a rail on the
-left (General, Agents & models, Engines & software, Printing, Other apps, Backups, Updates, Advanced) and each page is a set of
+left (General, Agents & models, Modules, Printing, Other apps, Backups, Updates, Advanced) and each page is a set of
 titled cards. The search box in the rail finds a setting on any page, numbers
 are checked as you type, every value can be reset to its default, and changes apply at once: choosing the default
 printer updates the printer chip, the plate and the open design's checks without a restart. General › Appearance has **Reduce motion**: movement becomes a short fade (the system's own setting turns it on too).
@@ -184,7 +184,7 @@ printer updates the printer chip, the plate and the open design's checks without
 | Backups | Back up now, the last backup and when the next one runs; on a schedule (hourly, daily, weekly) to a folder you choose, how many to keep, with or without conversations and built outputs; optionally a Git repository you created, pushed with your own sign-in; the backups in the folder with Verify and Restore; Recently deleted, 30 days, with Put back |
 | Updates | The daily check for a newer Form Studio, and the Stable or Preview channel |
 | Advanced | The slice time limit, how long the agent waits for your answers, the Claude Code command, and the printer name used when none is chosen |
-| Engines & software | Everything Form Studio uses: installed or not, its size and licence, an Install button, and for each optional engine or app that is installed a **Use in Form Studio** switch with one line on what it changes. Installed and used are separate: switched off, an engine stays on the computer and is never called. The switch applies at once |
+| Modules | Everything Form Studio uses: installed or not, its size and licence, an Install button, and for each optional module or app that is installed a **Use in Form Studio** switch with one line on what it changes. Installed and used are separate: switched off, a module stays on the computer and is never called. The switch applies at once |
 
 ![Settings › Agents & models](images/settings-agents.webp)
 
@@ -206,5 +206,5 @@ uv pip install --python .venv -e ".[all]" pyinstaller
 .venv/bin/pyinstaller packaging/form.spec --noconfirm # build the bundle into dist/
 ```
 
-The bundle is about 800 MB unpacked, because it carries the OpenCascade kernel and Qt. Notes for working on the
+The bundle is about 800 MB unpacked, because it carries the CAD kernel and Qt. Notes for working on the
 interface: [form/app/qml/CONTRIBUTING-UI.md](../form/app/qml/CONTRIBUTING-UI.md).

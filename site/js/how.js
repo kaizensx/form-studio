@@ -1,6 +1,6 @@
 // How it works: a Form Studio window pinned while four beats scroll past. Each beat is a screen of the app drawn in
 // code from the sample project's real data: the brief typed on Home, the solid the CAD kernel built (sample.glb),
-// the checks Form Studio's engine ran, and the toolpath Bambu Studio wrote (toolpath.bin). The scroll is the clock.
+// the checks Form Studio's engine ran, and the toolpath the slicer wrote (toolpath.bin). The scroll is the clock.
 import { siteData, loadGLB, toolpath, fmtDur, INKS } from "./data.js";
 import { scrub, span, clamp, easeOut, easeInOut } from "./motion.js";
 
@@ -63,7 +63,7 @@ function home(d) {
 // ---------- 2. CAD: the kernel's solid, feature by feature, turning as you scroll ----------
 function cad(d) {
   const canvas = $("#hw-gl"), list = $("#hw-feats");
-  $("#hw-cad").textContent = `${d.size.map((v) => v.toFixed(1)).join(" × ")} mm · ${d.faces} faces · ${d.volume_cm3} cm³ · built in ${d.build_ms >= 1000 ? (d.build_ms / 1000).toFixed(1) + " s" : d.build_ms + " ms"} · ${d.kernel}`;
+  $("#hw-cad").textContent = `${d.size.map((v) => v.toFixed(1)).join(" × ")} mm · ${d.faces} faces · ${d.volume_cm3} cm³ · built in ${d.build_ms >= 1000 ? (d.build_ms / 1000).toFixed(1) + " s" : d.build_ms + " ms"} · CAD kernel`;
   let ready = null, three = null, last = -1;
   const boot = () => (ready ||= (async () => {
     const THREE = await import("three");
@@ -193,7 +193,7 @@ function print(d) {
     $("#hw-layer").textContent = `Layer ${cur + 1} of ${n}`;
     $("#hw-z").textContent = `z ${m.z[cur].toFixed(2)} mm`;
     $("#hw-pbar").style.setProperty("--f", clamp(elapsed / m.total_time_s).toFixed(4));
-    $("#hw-read").textContent = `${fmtDur(elapsed)} of ${fmtDur(m.total_time_s)} · ${sm.filament_g} g · Bambu Studio ${sm.slicer_version}, ${sm.presets.machine.name}`;
+    $("#hw-read").textContent = `${fmtDur(elapsed)} of ${fmtDur(m.total_time_s)} · ${sm.filament_g} g · slicer for Bambu printers ${sm.slicer_version}, ${sm.presets.machine.name}`;
   }
   new ResizeObserver(() => tp && draw(last)).observe(c);
   return draw;

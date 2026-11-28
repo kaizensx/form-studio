@@ -4,6 +4,21 @@
 
 ### Added
 
+- **Settings › Modules.** One page for everything optional: each module by name (Mesh-to-CAD, Learned
+  reconstruction, Collision, Strength, Robot simulation, Example library, Board, Routing and the Slicing modules), what
+  it adds, its size on this computer, and where it stands: Not installed, Installing with a percentage, Ready, or Needs
+  update when this Form Studio pins another version. Install, Update and Remove are on its row; a non-commercial
+  module asks once, on the row. Agents and other apps follow below it. A slicer is picked by the printers it is for.
+- **Modules install only the versions Form Studio pins, from its own mirror.** Every file a module uses (its
+  libraries for each platform, the installer and the Python it runs on) is listed in a lock that ships with the app,
+  with its size and SHA-256, and comes from Form Studio's own mirror. Each file is checked before use and installed
+  offline; nothing is fetched from a package index when you install. If the mirror cannot be reached, the install
+  stops and says so. A module changes only when a new Form Studio ships a new lock. Two downloads still come from their
+  own hosts: the Learned reconstruction module's weights and the Example library.
+- **Settings › About › Licences.** The licences of everything Form Studio ships or installs, in full, in one place,
+  with the licence files and copyleft sources the module mirror keeps next to its files. The README, the docs and the
+  site end with one link to the same notices.
+
 - **A narrower conversation column you can size.** In a design the column is 320 px from the window's edge (it was
   340), so the stage starts 20 px further left; drag its edge to make it anything from 280 to 520 px (double-click
   puts it back). The width is remembered with the window, and the part is framed again in what is left as you drag.

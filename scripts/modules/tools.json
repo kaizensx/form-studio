@@ -1,0 +1,4 @@
+{
+ "_about": "Program installers carried by the module mirror (build_mirror.py --tools). Each entry: id, version, name (the asset name), url (upstream, at that exact version), sha256 when the project publishes one, licence, and for GPL, LGPL or AGPL programs source_url and source_name (the source archive of the same version). Empty until the owner chooses which programs the mirror carries; until then the app installs programs through the platform's package manager or the project's own page.",
+ "tools": []
+}

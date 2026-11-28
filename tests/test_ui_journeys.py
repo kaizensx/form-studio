@@ -457,8 +457,11 @@ class Journeys(unittest.TestCase):
         self.journey("install.py", env_extra={"FORM_INSTALL_FAKE": "3", "FORM_SETUP_PRETEND_MISSING": "parts,claude.signin",
                                               "FORM_NO_AUTO_SETUP": ""})
 
-    def test_software_engines(self):        # one Install per engine row; a non-commercial licence is confirmed first
-        self.journey("software_engines.py", env_extra={"FORM_INSTALL_MOCK_DOWNLOADS": "1"})
+    def test_software_engines(self):        # Settings › Modules and About › Licences; a non-commercial module asks first
+        self.journey("software_engines.py", env_extra={"FORM_INSTALL_MOCK_DOWNLOADS": "1", "FORM_APPEARANCE": "dark"})
+
+    def test_software_engines_light(self):  # the same in the light appearance
+        self.journey("software_engines.py", env_extra={"FORM_INSTALL_MOCK_DOWNLOADS": "1", "FORM_APPEARANCE": "light"})
 
     def test_settings_tour(self):           # every Settings page from the rail, the Use switch, search across pages
         self.journey("settings_tour.py", env_extra={"FORM_APPEARANCE": "dark"})

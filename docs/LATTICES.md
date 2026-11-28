@@ -41,15 +41,15 @@ Size a cell by one of `density` (relative density), `wall` (mm, a sheet TPMS) or
 ## What is built: B-rep or mesh, and why
 
 The region is the body, or the part of it inside a `region` box. The inner region is the region offset inward by
-`skin` (an exact OCCT offset). The lattice's open space inside the inner region is cut out of the body, so the skin
+`skin` (an exact offset in the CAD kernel). The lattice's open space inside the inner region is cut out of the body, so the skin
 and everything outside the region keep the body's own exact faces.
 
 | Lattice | Output | Why |
 |---|---|---|
-| Struts, up to about 900 | **Exact B-rep**: cylinders and spheres fused in OCCT. Written to STEP. | The fuse of that many struts takes about half a minute. |
-| Struts, more | **Mesh body**: the same cylinders (16-sided) and spheres as facets, combined by manifold3d. | OCCT's fuse grows to minutes. |
-| TPMS, small | **Faceted B-rep**: the surface as planar triangles, cut into the exact body in OCCT. A valid solid; STEP holds facets where the lattice is. | A level set of sines has no exact B-rep. |
-| TPMS, large | **Mesh body**: everything facets, combined by manifold3d. Not written to STEP. | Above about 60,000 facets (6,000 when there is no skin and the open space reaches the body's surface) OCCT's cut takes minutes. |
+| Struts, up to about 900 | **Exact B-rep**: cylinders and spheres fused in the CAD kernel. Written to STEP. | The fuse of that many struts takes about half a minute. |
+| Struts, more | **Mesh body**: the same cylinders (16-sided) and spheres as facets, combined as a mesh. | The kernel's fuse grows to minutes. |
+| TPMS, small | **Faceted B-rep**: the surface as planar triangles, cut into the exact body in the CAD kernel. A valid solid; STEP holds facets where the lattice is. | A level set of sines has no exact B-rep. |
+| TPMS, large | **Mesh body**: everything facets, combined as a mesh. Not written to STEP. | Above about 60,000 facets (6,000 when there is no skin and the open space reaches the body's surface) the kernel's cut takes minutes. |
 
 `output="auto"` decides on the body in the kernel and the result says which it produced and why (`plan.output`,
 `plan.why`, `built.representation`). `output="brep"` or `"mesh"` forces one; a request that cannot be met is refused
@@ -85,7 +85,7 @@ goes in. A graded TPMS varies its level in space; graded struts each take the ra
 |---|---|
 | Relative density | **computed (unit cell)**: a smoothed count on the cell (the union of struts and node spheres, or the level set). Beside it the first-order strut formula π r² L / a³, or for a sheet the thin-wall estimate A t / a from the published area of the minimal surface. Once built: **measured on the built solid**. |
 | Stiffness, strength | **computed (scaling law)**: Gibson and Ashby, E* / Es = C ρⁿ and σ* / σys = Cs ρᵐ, with the class of the cell. |
-| Stiffness of one cell by FE | **computed** (`verify=True`): a periodic frame of Timoshenko beams for struts; periodic voxels for a TPMS (needs SciPy). Returned beside the law with the difference. |
+| Stiffness of one cell by FE | **computed** (`verify=True`): a periodic frame of Timoshenko beams for struts; periodic voxels for a TPMS (needs the Strength module). Returned beside the law with the difference. |
 
 The scaling laws:
 
@@ -118,7 +118,7 @@ Given `process=` (fdm, sla, sls, mjf, lpbf):
 ## On the stage
 
 Selecting *Lattice infill* in Check draws the lattice alone, in place of the clay part: the same struts or level set
-the build used, intersected with the inner region (manifold3d), so what shows is the material inside the skin, cut
+the build used, intersected with the inner region as a mesh, so what shows is the material inside the skin, cut
 off where the region ends (kernel op `lattice_view`, written once per geometry to
 `artifacts/lattice/view-<key>.json`, format `form-lattice-view/1`). The region's box is a hairline round it. The
 colour is the relative density on the field's ramp: a graded lattice spans its range (the density the grading asks

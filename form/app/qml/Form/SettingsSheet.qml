@@ -11,7 +11,8 @@ import "F.js" as F
 //   General              what Form Studio is set up for (tiles with a switch), the engines (and mesh generators)
 //                        with their licence, size and state, how designs are refined, the project folder
 //   Agents & models      every way chat can reach a model, and the defaults for new conversations
-//   Engines & software   the installer registry: installed or not, Install, and "Use in Form Studio" for each engine
+//   Modules              every module by its neutral name: what it adds, its size, Not installed / Installing x% /
+//                        Ready / Needs update, Install, Update or Remove (ModulesPanel); then agents and other apps
 //   Printing             only with the 3D printing capability: the default printer, the slicer, the plate
 //   Costs                the cost models' rates: published (cited, dated), assumed parameters, or yours per shop
 //   Other apps           where Blender, OpenSCAD and FreeCAD are, and what "Open in…" hands files to
@@ -19,13 +20,14 @@ import "F.js" as F
 //   Backups              the schedule and destinations, the last backup, verify and restore, Recently deleted
 //   Updates              update checks and the channel, the version you run
 //   Advanced             limits and fallbacks, with the key each one has in studio.toml
+//   About                the version, and Licences: the one place the app names what it is built on (LicencesView)
 //
 // A page is titled groups of rows on thin glass. Rows that edit studio.toml collect in `edits`; while there are any, a
 // bar floats at the foot of the page with what is saved where, Revert and Save: only the changed keys are rewritten,
 // comments and other keys stay, and the previous file is kept as a backup next to it (form/config_edit.py). Things
 // that apply at once say so and do not wait for Save: appearance, "Set up for" (form/capabilities.py: on installs
 // what it needs, off hides it and never uninstalls), the default printer, and "Use in Form Studio".
-// Open with Store.openSettings("general" | "printer" | "chat" | "costs" | "apps" | "appearance" | "backups" | "updates" | "advanced" | "software").
+// Open with Store.openSettings("general" | "printer" | "chat" | "costs" | "apps" | "appearance" | "backups" | "updates" | "advanced" | "software" | "about").
 // The search under the title finds rows on every page.
 Item {
     id: st
@@ -43,7 +45,7 @@ Item {
     readonly property var sections: [
         { value: "general", text: "General", icon: "sliders_horizontal", group: "Studio" },
         { value: "chat", text: "Agents & models", icon: "sparkles", group: "Studio" },
-        { value: "software", text: "Engines & software", icon: "package", group: "Studio",
+        { value: "software", text: "Modules", icon: "package", group: "Studio",
           badge: Store.setupAttention && Store.setupAttention.length ? Store.setupAttention.length : 0 }]
         .concat(Store.printOn ? [{ value: "printer", text: "Printing", icon: "printer", group: "Making" }] : [])
         .concat([
@@ -52,8 +54,9 @@ Item {
         { value: "appearance", text: "Appearance", icon: "palette", group: "System" },
         { value: "backups", text: "Backups", icon: "archive", group: "System" },
         { value: "updates", text: "Updates", icon: "refresh_cw", group: "System" },
-        { value: "advanced", text: "Advanced", icon: "wrench", group: "System" }])
-    readonly property var tabNames: ({ general: "General", printer: "Printing", chat: "Agents & models", apps: "Other apps", costs: "Costs", appearance: "Appearance", backups: "Backups", updates: "Updates", advanced: "Advanced", software: "Engines & software" })
+        { value: "advanced", text: "Advanced", icon: "wrench", group: "System" },
+        { value: "about", text: "About", icon: "info", group: "System" }])
+    readonly property var tabNames: ({ general: "General", printer: "Printing", chat: "Agents & models", apps: "Other apps", costs: "Costs", appearance: "Appearance", backups: "Backups", updates: "Updates", advanced: "Advanced", software: "Modules", about: "About" })
     readonly property var section: { for (var i = 0; i < sections.length; i++) if (sections[i].value === tab) return sections[i]; return sections[0] }
     readonly property string pageTitle: searching ? "Search" : section.text        // the page in front, by name
     function accept() { if (dirty > 0) save() }
@@ -132,7 +135,7 @@ Item {
         return { g: g, name: st.shortName(g.title),
                  why: g.kind === "local" ? "a mesh from words or a picture, made here" : "a mesh from words or a picture, on your key",
                  meta: [/terms of service|licen[cs]e/i.test(lic) ? "" : lic, g.kind === "local" ? "on this computer" : "hosted"].filter(function (x) { return x }).join(" · ") } })
-    // an engine's row says it in a few words: the registry's long sentences stay in the tip and on Engines & software
+    // an engine's row says it in a few words: the registry's long sentences stay in the tip and on Modules
     function shortName(s) { return String(s || "").replace(/\s*\([^)]*\)\s*$/, "") }
     function shortWhy(s) {
         var t = String(s || "").replace(/^Optional[^:]*:\s*/, "").replace(/\s*\([^)]*\)/g, "").replace(/\.\s*$/, "")
@@ -147,7 +150,7 @@ Item {
         if (g === "cad" || g === "slicer") return "your copy"          // their own program, the person's copy
         var m = String(r.size || "").match(/(\d[\d.,]*)\s*(KB|MB|GB)/)
         return m ? m[1] + " " + m[2] : "" }
-    function engineMeta(r) { return [st.shortLicence(r.licence), st.shortSize(r)].filter(function (x) { return x }).join(" · ") }
+    function engineMeta(r) { return r.module && r.module.size ? r.module.size : st.shortSize(r) }
     function groupOf(id) {
         var gs = Store.software ? Store.software.groups : []
         for (var i = 0; i < gs.length; i++) if (gs[i].items.indexOf(id) >= 0) return gs[i].id
@@ -268,6 +271,7 @@ Item {
             Loader { width: parent.width; active: !st.searching && st.tab === "backups" && !!st.cfg; visible: active; sourceComponent: backupsPage }
             Loader { width: parent.width; active: !st.searching && st.tab === "updates" && !!st.cfg; visible: active; sourceComponent: updatesPage }
             Loader { width: parent.width; active: !st.searching && st.tab === "advanced" && !!st.cfg; visible: active; sourceComponent: advancedPage }
+            Loader { width: parent.width; active: !st.searching && st.tab === "about"; visible: active; sourceComponent: aboutPage }
         }
     }
     // the page slides under the sheet's edges
@@ -323,9 +327,9 @@ Item {
                     onToggled: function (id, on) { Store.setCap(id, on) } }
                 InstallLog { width: parent.width } }
             // every engine by name, with its licence and size and where it stands. A switch says whether Form Studio
-            // calls one that is installed; Install sets one up; the rest is on Engines & software.
+            // calls one that is installed; Install sets one up; the rest is on Modules.
             Group { title: "Engines"
-                sub: "Named with their licence and size. Nothing is downloaded until you choose Install."
+                sub: "Each with its size here. Nothing is downloaded until you choose Install; Modules has them all."
                 Txt { visible: !Store.software; kind: "fine"; tone: 3; text: "Looking at what is installed…" }
                 Column { id: engList; objectName: "settingsEngines"; width: parent.width; visible: st.engineRows.length > 0
                     Repeater { model: st.engineRows
@@ -347,7 +351,7 @@ Item {
                             Txt { visible: er.metaW > 0; x: parent.width - 128 - er.metaW; width: er.metaW - 8; anchors.verticalCenter: parent.verticalCenter; mono: true; tone: 2; font.pixelSize: 11
                                 text: er.modelData.meta; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
                             MouseArea { id: erm; anchors.fill: parent; anchors.rightMargin: 128; hoverEnabled: true; onClicked: st.go("software") }
-                            Tip { show: erm.containsMouse; text: er.r.label + ": " + er.r.why + (er.r.licence ? "\nLicence: " + er.r.licence : "") + (er.r.size ? "\nSize: " + er.r.size : "") }
+                            Tip { show: erm.containsMouse; text: er.r.label + ": " + (er.r.about || er.r.why) + (er.r.size ? "\nSize: " + er.r.size : "") }
                             // where it stands, and the one thing to do about it
                             Row { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                                 Spinner { visible: er.queued; size: 12; anchors.verticalCenter: parent.verticalCenter }
@@ -361,11 +365,11 @@ Item {
                                     Txt { id: inT; anchors.centerIn: parent; font.pixelSize: 12; tone: 2; text: "Installed"; lineHeight: 1.0 } }
                                 Btn { objectName: "engineInstall"; readonly property string sid: er.r.id; small: true; anchors.verticalCenter: parent.verticalCenter
                                     visible: !er.queued && !er.ok && er.r.status !== "info" && er.r.installable; text: "Install"; enabled: !Store.installing
-                                    tip: er.r.noncommercial ? "Its licence wants a look first: Engines & software" : "Every command is shown in the log as it runs"
+                                    tip: er.r.noncommercial ? "Non-commercial use only: accept it on Modules first" : "Every file is checked before it is used"
                                     onClicked: { if (er.r.noncommercial) st.go("software"); else Store.installSoftware([er.r.id]) } }
                                 Btn { small: true; kind: "quiet"; anchors.verticalCenter: parent.verticalCenter
                                     visible: !er.queued && !er.ok && !(er.r.status !== "info" && er.r.installable); text: er.r.status === "info" ? "Details" : "Not found"
-                                    tip: "Where it is looked for, and its page: Engines & software"; onClicked: st.go("software") } } } }
+                                    tip: "Where it is looked for, and its page: Modules"; onClicked: st.go("software") } } } }
                     // the mesh generators (form/generate): words or a picture to a mesh, rebuilt as CAD. Each is off
                     // until its switch here is on; a hosted one also needs its key (Agents & models). A switch sends
                     // nothing: Home › Or make › More › Generate shows what a run sends before it sends it.
@@ -473,7 +477,7 @@ Item {
                 visible: st.rowsOf("chat").length > 0
                 SettingsRows { sheet: st; rows: st.rowsOf("chat", st.isDefaultsRow) } }
             Group { title: "Agent apps on this computer"
-                sub: "Each runs on its own account with Form Studio's tools. Install more under Engines & software."
+                sub: "Each runs on its own account with Form Studio's tools. Install more under Modules."
                 Rectangle { visible: st.cliAgents.length > 0; width: parent.width; height: agList.implicitHeight; radius: 16
                     color: Theme.glass
                     Column { id: agList; width: parent.width
@@ -536,10 +540,24 @@ Item {
                 SettingsRows { sheet: st; rows: st.rowsOf("chat", function (r) { return !st.isDefaultsRow(r) }) } }
         } }
 
-    // ── Engines & software ───────────────────────────────────────────────────────────────────────────────────────
+    // ── Modules ───────────────────────────────────────────────────────────────────────────────────────
     Component { id: softwarePage
         Column { spacing: 26
-            SoftwarePanel { }
+            ModulesPanel { width: parent.width }
+            Group { title: "Agents and other apps"; sub: "Agents that can drive Form Studio, and apps it hands a design to."
+                SoftwarePanel { skipModules: true; intro: false } }
+        } }
+
+    // ── About: the version, and the licences of everything Form Studio ships or installs ─────────────────────
+    Component { id: aboutPage
+        Column { spacing: 26
+            Group { title: "Form Studio"; sub: "The version you run and where your designs are kept."
+                Column { width: parent.width
+                    KV { first: true; k: "Version"; value: Bridge.version }
+                    KV { k: "Interface"; value: "Qt " + Bridge.qtVersion + " · Python " + Bridge.pythonVersion }
+                    KV { k: "Projects folder"; value: Bridge.dataDirShort } } }
+            Group { title: "Licences"; objectName: "settingsLicences"
+                LicencesView { width: parent.width } }
         } }
 
     // ── Printing: the default printer, picked from the printers set up in your slicers ───────────────────────────
@@ -558,7 +576,7 @@ Item {
                         Txt { kind: "fine"; width: parent.width; wrapMode: Text.Wrap
                             text: dpCard.sl.available ? dpCard.sl.presets.filament.name + "  ·  " + dpCard.sl.presets.process.name + "  ·  " + (dpCard.sl.label || "")
                                   + (Store.studio && Store.studio.env.printer && Store.studio.env.printer.slicer ? "  ·  chosen in Form Studio" : "  ·  as selected in the slicer")
-                                : (dpCard.sl.reason || "Install a slicer under Engines & software, or set the bed size under Advanced.") } }
+                                : (dpCard.sl.reason || "Install a slicer under Modules, or set the bed size under Advanced.") } }
                     Btn { id: chooseBtn; objectName: "settingsChoosePrinter"; icon: "printer"; text: "Choose printer…"
                         anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
                         tip: "Every printer set up in your slicers, with its filaments and processes"; onClicked: Store.openSheet("printer") } }
@@ -578,7 +596,7 @@ Item {
                 SettingsRows { sheet: st; rows: st.rowsOf("printer") }
                 Row { spacing: 10
                     Btn { small: true; icon: "printer"; text: "Compare slicers…"; onClicked: Store.openSheet("slicer") }
-                    Btn { small: true; kind: "quiet"; icon: "package"; text: "Slicers under Engines & software"; onClicked: st.tab = "software" } } }
+                    Btn { small: true; kind: "quiet"; icon: "package"; text: "Slicers under Modules"; onClicked: st.tab = "software" } } }
         } }
 
     // ── Costs: the rates cost estimates use, per shop (form/costing/rates.py) ─────────────────────────────────────
@@ -591,7 +609,7 @@ Item {
     // ── Other apps ───────────────────────────────────────────────────────────────────────────────────────────────
     Component { id: appsPage
         Column { spacing: 26
-            Group { title: "Where they are"; sub: "Leave a path empty and Form Studio looks in the usual places. Whether Form Studio uses an app that is installed is its switch under Engines & software."
+            Group { title: "Where they are"; sub: "Leave a path empty and Form Studio looks in the usual places. Whether Form Studio uses an app that is installed is its switch under Modules."
                 SettingsRows { sheet: st; rows: st.rowsOf("apps", function (r) { return r.type === "path" }) } }
             Group { title: "Open in…"; sub: "What a file is handed to when you open it from Form Studio."
                 SettingsRows { sheet: st; rows: st.rowsOf("apps", function (r) { return r.type !== "path" }) } }

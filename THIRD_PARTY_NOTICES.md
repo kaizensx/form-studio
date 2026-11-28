@@ -8,7 +8,8 @@ Each entry says what was taken and whether any code or material was copied. Most
 contain outside material, under their own licences: kulibinai/CADEvolve (exemplars hand-ported from its seed examples,
 Apache License 2.0) and CADFit (its code included and modified, CC BY-NC 4.0, with its author's permission). Each entry
 names the exact commit that was read. The last two sections list the libraries the app ships and the optional engines
-that Settings › Engines & software installs only when you ask.
+(modules) that Settings › Modules installs only when you ask. In the app these notices appear under Settings ›
+About › Licences; the app's other pages use the neutral module names given below.
 
 ## nickpagz/stl2step
 
@@ -85,6 +86,23 @@ that Settings › Engines & software installs only when you ask.
   form-studio[cadfit]`. The packaged app does not include the vendored search code; it ships the hook and this
   folder's `LICENSE` and `PERMISSION.md`, and reports that CADFit needs form-studio[cadfit].
 
+## Libraries the app is built on
+
+Used as libraries, installed from PyPI and bundled unmodified in the packaged app by `packaging/form.spec`. Until
+2026-11-28 the README and the About sheet credited these; this section keeps every one of those credits.
+
+- **build123d** 0.13.0 (https://github.com/gumyr/build123d). Licence: Apache License 2.0. The modelling library every
+  design is written with (in the app: the CAD kernel).
+- **Open CASCADE Technology**, through the OCP bindings (cadquery-ocp, https://github.com/CadQuery/OCP, Apache License
+  2.0). OCCT itself (https://dev.opencascade.org) is GNU LGPL 2.1 with the Open CASCADE exception
+  (https://dev.opencascade.org/resources/licensing): the geometry kernel, as unmodified shared libraries.
+- **Qt** and **PySide6** (https://doc.qt.io/qtforpython-6/licenses.html). Licence: GNU LGPL 3.0. The interface
+  toolkit, as unmodified shared libraries.
+- **NumPy** (BSD-3-Clause), **Pillow** (MIT-CMU), **pypdfium2** (Apache License 2.0 or BSD-3-Clause; PDFium is
+  BSD-3-Clause and Apache License 2.0) and the **MCP Python SDK** (MIT): numerics, images, PDF pages and the agent
+  protocol. The full list of the app's dependencies is in `pyproject.toml` and `requirements.lock`.
+- **three.js** (https://threejs.org). Licence: MIT. Draws the website (`site/vendor/`).
+
 ## Fonts that ship with the app
 
 - **Geist** and **Geist Mono** (The Geist Project Authors, https://github.com/vercel/geist-font): SIL Open Font
@@ -125,13 +143,15 @@ tables against the library.
   dependencies). Used as a library by `form/sheet/dxf.py` to write flat patterns and cut profiles and to read DXF
   files for the cut-file check, and by `form/triage.py`. Nothing copied.
 
-## Optional engines, installed only when you ask
+## Optional engines (modules), installed only when you ask
 
-None of these is bundled. Settings › Engines & software (or `form install`) installs each one into an environment of its own
-under the data folder (`form/engines.py`), showing its size and licence first. The versions are the pins in
-`form/engines.py`; licences are from each package's published metadata or the project's own licence file.
+None of these is bundled. Settings › Modules (or `form install`) installs each one into an environment of its own
+under the data folder (`form/modules/envs.py`), only from Form Studio's module mirror (see below) and only after
+every file's size and SHA-256 match the lock. The top-level versions are the pins in `form/modules/envs.py`; the
+whole resolved closure per platform is in `form/modules/lock.json`. Licences are from each package's published
+metadata or the project's own licence file. The name each one has in the app is given in brackets.
 
-- **CAD-Recode** (learned mesh-to-CAD, `recon.learned`). Weights: https://huggingface.co/filapro/cad-recode, licence
+- **CAD-Recode** (the Learned reconstruction module, `recon.learned`). Weights: https://huggingface.co/filapro/cad-recode, licence
   Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0), **non-commercial use only**; the
   download refuses to start until that licence is accepted. Its code (https://github.com/filaPro/cad-recode) is
   CC BY-NC 4.0 too (`LICENSE.md`). The model is built on Qwen2-1.5B (https://huggingface.co/Qwen/Qwen2-1.5B,
@@ -139,11 +159,11 @@ under the data folder (`form/engines.py`), showing its size and licence first. T
   CAD-Recode's code. Libraries in its environment: PyTorch 2.11.0 (BSD-3-Clause), transformers 4.57.6, safetensors
   0.8.0, tokenizers 0.22.2 and huggingface-hub 0.36.2 (Apache License 2.0), NumPy 2.5.5 (BSD-3-Clause, with parts
   under 0BSD, MIT, Zlib and CC0-1.0).
-- **CADFit** (`recon.cadfit`): its code is in this repository (see ghadinehme/CADFit above). Libraries in its
+- **CADFit** (the Mesh-to-CAD module, `recon.cadfit`): its code is in this repository (see ghadinehme/CADFit above). Libraries in its
   environment: build123d 0.13.0 (Apache License 2.0), NumPy 2.5.4, SciPy 1.18.1 and scikit-learn 1.9.1
   (BSD-3-Clause), trimesh 5.2.1 (MIT), manifold3d 3.5.5 (Apache License 2.0).
-- **CoACD** 1.0.14 (game collision, `game.coacd`; https://github.com/SarahWeiii/CoACD). Licence: MIT. With NumPy 2.5.4.
-- **Strength studies (FEA)** (`fea`, `form/fea/`). Libraries in its environment, each used as the unmodified wheel
+- **CoACD** 1.0.14 (the Collision module, `game.coacd`; https://github.com/SarahWeiii/CoACD). Licence: MIT. With NumPy 2.5.4.
+- **Strength studies (FEA)** (the Strength module, `fea`, `form/fea/`). Libraries in its environment, each used as the unmodified wheel
   from PyPI and loaded only by that environment's own Python, never linked into Form Studio:
   **Netgen** (netgen-mesher 6.2.2608, https://github.com/NGSolve/netgen), the tetrahedral mesher, GNU Lesser General
   Public License 2.1 (`LGPL-2.1-only` in its metadata); **netgen-occt** 7.8.1, the Open CASCADE Technology build Netgen
@@ -155,19 +175,51 @@ under the data folder (`form/engines.py`), showing its size and licence first. T
   Because the LGPL libraries are separate, replaceable files in an environment the person can change, Form Studio's
   own code stays MIT. Gmsh (GPL-2.0-or-later) and CalculiX (GPL-2.0-or-later) were considered and are not used,
   shipped or downloaded.
-- **MuJoCo** 4.0.1 (robot files loaded and stepped, `robot.mujoco`; https://github.com/google-deepmind/mujoco).
+- **MuJoCo** 4.0.1 (the Robot simulation module, `robot.mujoco`; https://github.com/google-deepmind/mujoco).
   Licence: Apache License 2.0. With **yourdfpy** 0.0.60 (https://github.com/clemense/yourdfpy, MIT), its dependencies
   trimesh (MIT) and lxml (BSD-3-Clause), and NumPy 2.5.5. Licences read from the installed packages' metadata.
-- **uv** 0.13.7 (https://github.com/astral-sh/uv), downloaded from its GitHub release and checked against a pinned
-  SHA-256 before use, makes these environments. Licence: MIT OR Apache-2.0. The Python 3.12 it installs for them is
-  CPython (Python Software Foundation License) from uv's managed builds.
+- **uv** 0.13.7 (https://github.com/astral-sh/uv), downloaded from Form Studio's module mirror and checked against a
+  pinned SHA-256 before use, makes these environments offline. Licence: MIT OR Apache-2.0. The Python 3.12 they run
+  on is CPython (Python Software Foundation License) as built by python-build-standalone
+  (https://github.com/astral-sh/python-build-standalone, MPL-2.0 for its build scripts), with the licences of the
+  libraries it is built with; the mirror carries that build and its licence files.
+- Every other package in these environments (the dependencies of the pins above) is listed by name, version and
+  SHA-256 in `form/modules/lock.json`, and its licence files travel with it on the mirror as
+  `LICENCE-<name>-<version>.txt`.
+
+## The module mirror
+
+Form Studio installs modules only from its own mirror: the release assets of one tag on
+https://github.com/kaizensx/form-studio-modules, one per lock (`form/modules/lock.json`). The mirror redistributes
+the files unmodified, as published on PyPI, by the uv project and by python-build-standalone, and keeps beside them:
+
+- the licence files of every package, uv and Python build it carries (`LICENCE-<name>-<version>.txt`), taken from
+  the files themselves;
+- for every component under the GPL, LGPL or AGPL, the exact source of the same version: `SOURCE-netgen-mesher-
+  6.2.2608.tar.gz` (Netgen, LGPL-2.1, the upstream tag `v6.2.2608`) and `SOURCE-netgen-occt-7.8.1.tar.gz` (Open
+  CASCADE Technology 7.8.1, LGPL-2.1 with the Open CASCADE exception, the upstream tag `V7_8_1`). The wheel
+  cadquery-ocp-novtk 8.0.1.1.0 in the Mesh-to-CAD module bundles Open CASCADE Technology as well; its exact source
+  is recorded as still to be added (`sources_pending` in the lock), and `scripts/modules/publish_mirror.py` refuses
+  to publish until it is there.
+
+Two downloads are not on the mirror and come from their own hosts when you install them: CAD-Recode's weights
+(CC BY-NC 4.0, non-commercial) and the CADEvolve corpus. CAD-Recode's licence allows non-commercial sharing only,
+so Form Studio does not redistribute the weights.
 
 ## Programs run when you have them
 
-- **KiCad** (https://www.kicad.org, GPL-3.0-or-later) is never bundled or downloaded by Form Studio. When you have
+- **KiCad** (the Board module; https://www.kicad.org, GPL-3.0-or-later) is never bundled or downloaded by Form Studio. When you have
   installed it, its `kicad-cli` runs as a separate process for board checks (DRC, ERC) and board fab files; its
   reports and files are kept as KiCad wrote them. Form Studio reads `.kicad_pcb` files with its own parser
   (`form/board/sexpr.py`); no KiCad code and no third-party KiCad parser is in Form Studio.
+- **Freerouting** (the Routing module; https://github.com/freerouting/freerouting, GPL-3.0) is never bundled or
+  downloaded by Form Studio. When you have installed it and set its path, it runs as a separate program on a
+  Specctra .dsn that Form Studio writes, and Form Studio reads its .ses back. None of its code is in Form Studio.
+- **Slicers** (the Slicing modules): Bambu Studio, OrcaSlicer, PrusaSlicer, SuperSlicer, QIDISlicer, ElegooSlicer
+  and Snapmaker Orca (each AGPL-3.0) are never bundled or downloaded by Form Studio: you install them from their
+  own pages or your package manager, and Form Studio runs their command line as a separate program.
+- **Blender** (GPL-2.0-or-later), **FreeCAD** (LGPL-2.1-or-later) and **OpenSCAD** (GPL-2.0-or-later) are run the
+  same way when you have them, as separate programs; none of their code is in Form Studio.
 
 ## Fonts
 

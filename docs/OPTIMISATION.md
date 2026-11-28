@@ -12,7 +12,7 @@ build next. None of them is ever the result.
 Both read the load case from the design's static strength study ([STRENGTH.md](STRENGTH.md)): the faces that are
 held, the faces that are loaded, the material with its sources. Nothing is entered twice. Both run in the background
 with progress and cancel, store their record beside the revision, and appear in the Bench (Design chapter) as
-**Inverse design** and **Topology optimisation**. Both need the optional strength engine; without it nothing is
+**Inverse design** and **Topology optimisation**. Both need the optional Strength module; without it nothing is
 computed and the call says so.
 
 `optimize` (goal seek, one objective) and `make_lighter` are unchanged. Use `optimize` for a quick single-objective
@@ -125,7 +125,7 @@ distance (IGD) to 500 points of the known front.
 | ZDT1 with x₁ ≥ 0.3, surrogate-assisted | 50 | 0.031 | ≤ 0.08, no front point violates it |
 
 The tests also hold the evaluation limit, a stop signal and an evaluator that runs out, and that failed and
-infeasible evaluations are kept and never on a front. With the engine installed, a real search on a real design
+infeasible evaluations are kept and never on a front. With the Strength module installed, a real search on a real design
 checks that every front variant was built and solved, meets the requirement at its lower value, and that nothing
 dominated is on the front.
 
@@ -147,7 +147,7 @@ as in Sigmund's 99 lines (2001) and the 88 lines of Andreassen et al. (2011): on
 E_min + ρ³ (E₀ − E_min), a density filter of radius `rmin` that sets the smallest member, and the optimality
 criteria update with a move limit of 0.2.
 
-The elements are the strength study's own: quadratic tetrahedra from Netgen, solved by the same solvers
+The elements are the strength study's own: quadratic tetrahedra from the Strength module, solved by the same solvers
 (`form/topo/mesh3d.py`). One mesh is used for the whole optimisation.
 
 - **Non-design regions.** Elements within `keep` millimetres of the faces that carry supports and loads stay
@@ -264,7 +264,7 @@ compliance are reported (within 7 % of the density result's), and no safety fact
 
 ### Verification
 
-`form optimize topology --verify` (`form/topo/verify.py`, `tests/test_topology.py`), in the engine's Python.
+`form optimize topology --verify` (`form/topo/verify.py`, `tests/test_topology.py`), in the Strength module's environment.
 
 **The published benchmark.** Half of the MBB beam, 50 % volume, penalty 3, on a grid of unit squares: the problem
 of Sigmund (2001) and Andreassen et al. (2011), whose paper prints the final compliance under its designs. The
@@ -285,7 +285,7 @@ support and under the load; void in the triangles between the diagonals. With th
 the solid equals the work of the loads (to 3 × 10⁻¹³), the volume constraint is met, the compliance does not rise
 after the first iterations, and the layout is stiffer than the same material spread evenly (3.3 times).
 
-**The chain.** With the engine installed, a whole run on a real design: the limits kept and stated, the density
+**The chain.** With the Strength module installed, a whole run on a real design: the limits kept and stated, the density
 field of every iteration stored, the layout rebuilt as features that build, the kernel's cut volume equal to the
 outlines' own area through the thickness (0.2 %), the rebuilt part's study converged, its safety factor inside the
 stated band of the density result's, mass, compliance and displacement within 12 to 20 %, and the revision that

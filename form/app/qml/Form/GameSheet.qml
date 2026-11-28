@@ -67,7 +67,7 @@ Column {
         Btn { objectName: "gameExport"; kind: gs.a ? "primary" : "quiet"; icon: "download"; enabled: gs.canBuild && !Store.gameBusy
             text: "Export for " + (gs.presetLabel[gs.preset] || gs.preset) + "…"; onClicked: gs.exportNow() } }
 
-    // ── no Blender: the install card (Settings › Engines & software's row, one click) ──
+    // ── no Blender: the install card (Settings › Modules's row, one click) ──
     Column { objectName: "gameInstall"; width: parent.width; spacing: 8; visible: !!gs.sw && !gs.sw.blender
         Note { kind: "amber"; title: "Blender bakes the game asset"
             text: "LODs, UVs and baked maps are made in Blender 4.2 or newer, run in the background by Form Studio. Install it once; nothing else changes." }
@@ -135,10 +135,10 @@ Column {
     Note { objectName: "gameProblem"; width: parent.width; visible: !!Store.gameError; kind: "amber"
         title: "The game asset was not built"
         text: Store.gameError ? Store.gameError.trim() + (/[.!?]$/.test(Store.gameError.trim()) ? "" : ".") + "\n"
-              + (Store.gameErrorHint || "Nothing was changed. Build again; if it stops in the same place, check Blender under Settings › Engines & software.") : ""
+              + (Store.gameErrorHint || "Nothing was changed. Build again; if it stops in the same place, check Blender under Settings › Modules.") : ""
         Row { spacing: Theme.s2; topPadding: Theme.s1
             Btn { objectName: "gameRetry"; visible: !!gs.a; small: true; icon: "refresh_cw"; text: "Build again"; enabled: gs.canBuild && !Store.gameBusy; onClicked: gs.build() }
-            Btn { small: true; kind: "quiet"; icon: "settings"; text: "Settings › Engines & software"; onClicked: Store.openSettings("software") } } }
+            Btn { small: true; kind: "quiet"; icon: "settings"; text: "Settings › Modules"; onClicked: Store.openSettings("software") } } }
     Txt { objectName: "gameStatus"; width: parent.width; visible: !!gs.a && !Store.gameError
         color: gs.a && gs.a.validation.ok ? Theme.pass : Theme.amber
         text: gs.a ? (gs.a.validation.ok ? "Every check passed" : gs.a.validation.failed.length + " check(s) failed: " + gs.a.validation.failed.map(function (c) { return c.label + " (" + c.value + ")" }).join("; "))
@@ -150,8 +150,8 @@ Column {
     Txt { kind: "fine"; width: parent.width; visible: !!gs.a
         text: (gs.a && gs.a.retopology_note ? gs.a.retopology_note + " " : "") + "Checks are computed from the written GLB; budgets and thresholds are proposed values, not engine rules." }
     Fold { title: "Collision by convex decomposition"; key: "game.coacd"; visible: !!gs.sw && !gs.sw.coacd
-        note: "optional · CoACD"
+        note: "optional · Collision module"
         Txt { kind: "fine"; width: parent.width
-            text: "A convex hull per part is the default. CoACD splits a concave part into several hulls; it runs in its own Python, set up in one click." }
+            text: "A convex hull per part is the default. The Collision module splits a concave part into several hulls; it runs in its own Python, set up in one click." }
         SetupList { width: parent.width; ids: ["game.coacd"] } }
 }

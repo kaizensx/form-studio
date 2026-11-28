@@ -8,7 +8,7 @@ The guides of the Form Studio Discord server, kept here so they are reviewed lik
 | [Agents and MCP](agents-and-mcp.md) | Claude Code, Codex and any other MCP agent, model APIs and local models |
 | [Mesh to editable CAD](mesh-to-cad.md) | Turning STL, OBJ and 3MF files into CAD you can change |
 | [Game assets](game-assets.md) | LODs, UVs, baked maps and collision for Unreal, Unity, Godot and glTF |
-| [Optional engines and programs](optional-engines.md) | CAD-Recode, CADFit, CoACD, the CADEvolve corpus, Blender, FreeCAD, OpenSCAD and slicers |
+| [Optional modules and programs](optional-engines.md) | Mesh-to-CAD, learned reconstruction, collision and example library modules, Blender, FreeCAD, OpenSCAD and slicers |
 | [3D printing (optional)](printing.md) | Slicers, printers, fit and print simulation |
 | [Troubleshooting and reporting bugs](troubleshooting.md) | Fixing common problems, asking for help and writing a bug report |
 | [Contributing](contributing.md) | Where contributions go, the development setup and pull requests |

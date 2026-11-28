@@ -19,6 +19,8 @@ The installer registry (form/installer.py), sign-in, settings and capabilities, 
     POST /api/claude/login          start `claude auth login` in the background → job with the sign-in link
     GET  /api/claude/login/<id>     POST …/code {code}     POST …/cancel
     GET  /api/config                studio.toml settings and their schema;  POST /api/config {values} writes them
+    GET  /api/licences              Settings › About › Licences: THIRD_PARTY_NOTICES.md by section, and the licence and
+                                    source files the module mirror carries (form/modules/status.py)
     GET  /api/capabilities          what Form Studio is set up for (form/capabilities.py): each capability, whether it
                                     is on, what it needs and what turning it on would download
     POST /api/capabilities {capabilities: [...]} or {id, on}   writes [general].capabilities; returns the same plus
@@ -326,6 +328,9 @@ def route_get(st, path: str, q: dict):
                 "ids": capabilities.install_ids(st.cfg, installer.survey(st.cfg))}
     if path == "/api/capabilities":
         return capabilities_view(st.cfg)
+    if path == "/api/licences":                   # Settings › About › Licences: the notices and the mirror's files
+        from .modules import status as module_status
+        return module_status.licences()
     if path == "/api/claude/auth":
         return installer.claude_auth(st.cfg)
     m = re.fullmatch(r"/api/claude/login/([0-9a-f]{10})", path)
@@ -390,7 +395,7 @@ def route_post(st, path: str, body):
         import os
         if os.environ.get("FORM_NO_AUTO_SETUP", "") == "1" and not os.environ.get("FORM_INSTALL_FAKE"):
             raise StudioError("Setup runs are turned off here (FORM_NO_AUTO_SETUP=1).",
-                              hint="Install single items under Settings › Engines & software, or run `form setup`.", status=409)
+                              hint="Install single items under Settings › Modules, or run `form setup`.", status=409)
         job = _wrap(lambda: sa.installer.auto(ids))
         if job.steps:
             st.activity(None, "setup", "Setting up: " + ", ".join(s["label"] for s in job.steps), by="you")

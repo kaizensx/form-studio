@@ -132,7 +132,7 @@ def journey_settings_saves_to_the_file(ui):
     ui.wait_until(lambda: tomllib.loads(cfg.read_text(encoding="utf-8"))[sec][key] == row["value"], 10, "the setting to be restored by Enter")
     ui.check(any(p.name.startswith(cfg.name) and p != cfg for p in cfg.parent.iterdir()), "a backup was made next to studio.toml")
     # the other pages render
-    for tab in ("Printing", "Agents & models", "Other apps", "Advanced", "Engines & software"):
+    for tab in ("Printing", "Agents & models", "Other apps", "Advanced", "Modules"):
         ui.click_text(tab, within=card)
         ui.settle(300)
     ui.shot("sheet-settings-software")
@@ -342,11 +342,13 @@ def journey_about(ui):
     palette(ui, "about form", "About Form Studio")
     open_sheet_wait(ui, "about")
     card = ui.item("sheetCard")
-    read = ui.find_all(text="Read", within=card)
-    ui.check(read, "the licences can be read")
+    # the licences are under Settings › About › Licences; About leads there
+    ui.click(ui.item("aboutLicences", within=card))
+    ui.wait_until(lambda: ui.find(name="licencesView") is not None, 10, "Settings › About › Licences")
+    read = ui.wait_until(lambda: ui.find_all(name="licenceRead"), 10, "the licences can be read")
     ui.click(read[0])
     ui.settle(300)
-    ui.expect("Hide", within=card)
+    ui.expect("Hide", within=ui.item("sheetCard"))
     close_sheet_esc(ui)
 
 
