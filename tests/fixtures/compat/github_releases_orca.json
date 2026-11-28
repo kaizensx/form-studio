@@ -1,0 +1,167 @@
+[
+ {
+  "tag_name": "v2.5.3",
+  "prerelease": false,
+  "draft": false,
+  "published_at": "2026-11-28T14:41:42Z",
+  "html_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.5.3",
+  "body": "# What's Changed\n\nThis is the OrcaSlicer V2.5.3 release, a maintenance update on top of 2.5.2. Thank you to everyone who reported problems with 2.5.2!\n\nIt fixes crashes on the Calibration tab, in the Move gizmo and when slicing after a printer switch, and a G-code export that could hang with **Staggered inner seams**. Assemblies with one large flat part among many small ones slice quickly again instead of taking half an hour or more, and Bambu Lab print time estimates with **Arc fitting** on are accurate again.\n\nViewing a G-code file no longer sets the flush multiplier to 1, which made every later multicolor print purge several times as much. The **Prusa MK4S MMU3** and the **Anycubic Kobra 3 Max V2** have profiles, and the Flashforge Creator 5 and 5 Pro can run their firmware's flow calibration before a print.\n\n**If you print on an IDEX or IQEX printer**, tools are now numbered from T1, like the filaments in the sidebar, and **Tool 0 Position** is renamed **Tool 1 Position**. See **Interface Fixes** below.\n\n<!-- downloads:start -->\n\n## Downloads\n\n| Platform | File |\n| --- | --- |\n| Windows installer (x64) | [OrcaSlicer_Windows_Installer_V2.5.3_x64.exe](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Windows_Installer_V2.5.3_x64.exe) |\n| Windows installer (ARM64) | [OrcaSlicer_Windows_Installer_V2.5.3_arm64.exe](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Windows_Installer_V2.5.3_arm64.exe) |\n| Windows portable (x6",
+  "assets": [
+   {
+    "name": "OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V2.5.3.AppImage",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V2.5.3.AppImage",
+    "size": 196774408,
+    "digest": "sha256:c81ccb6553e92d138d3a67e887029cf82f7f68c44df7a6c9fea9eb0675f53810"
+   },
+   {
+    "name": "OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.3.AppImage",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.3.AppImage",
+    "size": 201165304,
+    "digest": "sha256:9f267beb0d6264d0326c888616d2a5a81461acb847de1c44a5a3178b3049b89a"
+   },
+   {
+    "name": "OrcaSlicer_Mac_universal_V2.5.3.dmg",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Mac_universal_V2.5.3.dmg",
+    "size": 364915932,
+    "digest": "sha256:7bc16298bf452f6c497e639c7e87d7f91725c0758ba97828fb48282a129af7bc"
+   },
+   {
+    "name": "OrcaSlicer_Windows_Installer_V2.5.3_arm64.exe",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Windows_Installer_V2.5.3_arm64.exe",
+    "size": 144141816,
+    "digest": "sha256:c4b0c201bf5366e3ba34ec9e0bd6ff464d01f31309b25142b100d1d258dd0568"
+   },
+   {
+    "name": "OrcaSlicer_Windows_Installer_V2.5.3_x64.exe",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Windows_Installer_V2.5.3_x64.exe",
+    "size": 159387376,
+    "digest": "sha256:ea19b629da6b115e71ad2c0fc100dfe8ae3839207dadb596834cd9daa945be8b"
+   },
+   {
+    "name": "OrcaSlicer_Windows_V2.5.3_arm64_portable.zip",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Windows_V2.5.3_arm64_portable.zip",
+    "size": 184593188,
+    "digest": "sha256:a5ec688b22de39c0e5b1a5147a03e9adf4a8404c490ba1fe486759364b29e785"
+   },
+   {
+    "name": "OrcaSlicer_Windows_V2.5.3_x64_portable.zip",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Windows_V2.5.3_x64_portable.zip",
+    "size": 202093883,
+    "digest": "sha256:b584b648c650e317fa506490317a57f38d1cf9b71d94656c717ce8ed395ea5e2"
+   }
+  ]
+ },
+ {
+  "tag_name": "v2.5.2",
+  "prerelease": false,
+  "draft": false,
+  "published_at": "2026-11-21T17:44:42Z",
+  "html_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.5.2",
+  "body": "# What's Changed\r\n\r\nThis is the OrcaSlicer V2.5.2 release, a maintenance update on top of 2.5.1. Thank you to everyone who reported problems with 2.5.1!\r\n\r\nIt fixes crashes while slicing, STEP files that imported with faces missing, the Linux AppImage freezing on Wayland, and parts close to the size of the bed that wouldn't arrange. On Bambu Lab printers and others with the Type 1 prime tower, you can now set the **Prime volume** of each filament, for example to make the tower smaller. Building OrcaSlicer from source works again too.\r\n\r\n**If you print on a Prusa CORE One or a Snapmaker U1**, see **Printer & Filament Profiles** below: CORE One presets slow down for the steepest overhangs, and the U1 checks rod clearance more strictly when printing by object.\r\n\r\n<!-- downloads:start -->\r\n\r\n## Downloads\r\n\r\n| Platform | File |\r\n| --- | --- |\r\n| Windows installer (x64) | [OrcaSlicer_Windows_Installer_V2.5.2_x64.exe](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Windows_Installer_V2.5.2_x64.exe) |\r\n| Windows installer (ARM64) | [OrcaSlicer_Windows_Installer_V2.5.2_arm64.exe](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Windows_Installer_V2.5.2_arm64.exe) |\r\n| Windows portable (x64) | [OrcaSlicer_Windows_V2.5.2_x64_portable.zip](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Windows_V2.5.2_x64_portable.zip) |\r\n| Windows portable (ARM64) | [OrcaSlicer_Windows_V2.5.2_arm64_portable.zip](https:",
+  "assets": [
+   {
+    "name": "OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V2.5.2.AppImage",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V2.5.2.AppImage",
+    "size": 196807176,
+    "digest": "sha256:297aa2d8a83e8ea0a26b39e383a00f992bc0e3c1076368cad79b35704502a254"
+   },
+   {
+    "name": "OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.2.AppImage",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.2.AppImage",
+    "size": 201034232,
+    "digest": "sha256:22fa88884dec3fdbd29e90cba9912fcff6fb57a60b1bdc1a6c189c61a6b0a870"
+   },
+   {
+    "name": "OrcaSlicer_Mac_universal_V2.5.2.dmg",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Mac_universal_V2.5.2.dmg",
+    "size": 359667480,
+    "digest": "sha256:6ea1afcdffb7e9ab011e2d6f6db665cb18463d1c4774591cd5db7ee0225479d9"
+   },
+   {
+    "name": "OrcaSlicer_Windows_Installer_V2.5.2_arm64.exe",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Windows_Installer_V2.5.2_arm64.exe",
+    "size": 144093760,
+    "digest": "sha256:4d46b8ccfe3861b8559028e316fb9cee1bdd093bc7acfd25ff7e4f4baaeb753d"
+   },
+   {
+    "name": "OrcaSlicer_Windows_Installer_V2.5.2_x64.exe",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Windows_Installer_V2.5.2_x64.exe",
+    "size": 159315576,
+    "digest": "sha256:e4f9bcd30e23c35d51ff6895a2df54be2050350e8a03d4b2450b823aa940241e"
+   },
+   {
+    "name": "OrcaSlicer_Windows_V2.5.2_arm64_portable.zip",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Windows_V2.5.2_arm64_portable.zip",
+    "size": 184418618,
+    "digest": "sha256:af17953d1735f8081abf8f65feb14a0439f97f4b6a63bc9f68b40b1ac3efd6cd"
+   },
+   {
+    "name": "OrcaSlicer_Windows_V2.5.2_x64_portable.zip",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.2/OrcaSlicer_Windows_V2.5.2_x64_portable.zip",
+    "size": 201919243,
+    "digest": "sha256:730892ef174b0197e896234b8ade9df184966d2bec80cc83c8522715a25df54f"
+   }
+  ]
+ },
+ {
+  "tag_name": "v2.5.1",
+  "prerelease": false,
+  "draft": false,
+  "published_at": "2026-11-14T12:29:26Z",
+  "html_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.5.1",
+  "body": "# What's Changed\r\n\r\nThis is the OrcaSlicer V2.5.1 release, a maintenance update on top of 2.5.0. Thank you to everyone who reported problems with 2.5.0!\r\n\r\nIt fixes problems connecting and uploading to printers, crashes, slicing bugs and security issues. Toolchangers can now copy per-nozzle settings to every tool, and **Reload from disk** gets a keyboard shortcut.\r\n\r\nIf you chose an HTTPS CA file for a LAN printer before 2.5.1, see **Security** below: you may need to choose it again.\r\n\r\n<!-- downloads:start -->\r\n\r\n## Downloads\r\n\r\n| Platform | File |\r\n| --- | --- |\r\n| Windows installer (x64) | [OrcaSlicer_Windows_Installer_V2.5.1_x64.exe](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_Installer_V2.5.1_x64.exe) |\r\n| Windows installer (ARM64) | [OrcaSlicer_Windows_Installer_V2.5.1_arm64.exe](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_Installer_V2.5.1_arm64.exe) |\r\n| Windows portable (x64) | [OrcaSlicer_Windows_V2.5.1_x64_portable.zip](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_V2.5.1_x64_portable.zip) |\r\n| Windows portable (ARM64) | [OrcaSlicer_Windows_V2.5.1_arm64_portable.zip](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_V2.5.1_arm64_portable.zip) |\r\n| macOS (Apple Silicon and Intel) | [OrcaSlicer_Mac_universal_V2.5.1.dmg](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Mac_universal_V2.5.",
+  "assets": [
+   {
+    "name": "OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V2.5.1.AppImage",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V2.5.1.AppImage",
+    "size": 196819464,
+    "digest": "sha256:1336bbae0359466632066697780f314a8564542f8278e9ea4cdf18ec61383fc0"
+   },
+   {
+    "name": "OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage",
+    "size": 201116152,
+    "digest": "sha256:073b8105c928356141db0ddbce88b81d52c7a9e2442f9baae0a9089c89ff04eb"
+   },
+   {
+    "name": "OrcaSlicer_Mac_universal_V2.5.1.dmg",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Mac_universal_V2.5.1.dmg",
+    "size": 364654009,
+    "digest": "sha256:ddf48a7f34785a4d5b4313e4dc4d7ad01769d48bc4c8d825f809da96593e6f46"
+   },
+   {
+    "name": "OrcaSlicer_Windows_Installer_V2.5.1_arm64.exe",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_Installer_V2.5.1_arm64.exe",
+    "size": 144082280,
+    "digest": "sha256:dbc0370ef9d6873d093bcba31b45f40bbb5647aa276666a826aaeb7521791af8"
+   },
+   {
+    "name": "OrcaSlicer_Windows_Installer_V2.5.1_x64.exe",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_Installer_V2.5.1_x64.exe",
+    "size": 159302224,
+    "digest": "sha256:bfbdcd51fdfe8af1a9922bc0aec979e02c9207ef1934413ad320e7e7ab0818af"
+   },
+   {
+    "name": "OrcaSlicer_Windows_V2.5.1_arm64_portable.zip",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_V2.5.1_arm64_portable.zip",
+    "size": 184407191,
+    "digest": "sha256:cebdc5fd938f2cf78c5da5426d5738f14e75b12bf5dc1804fcf9704e6989ac7d"
+   },
+   {
+    "name": "OrcaSlicer_Windows_V2.5.1_x64_portable.zip",
+    "browser_download_url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_V2.5.1_x64_portable.zip",
+    "size": 201859696,
+    "digest": "sha256:f73194789c9a114974e3587f646bb627fa69c7686d949bf040fdb710c41515e8"
+   }
+  ]
+ },
+ {
+  "tag_name": "v2.6.0-beta",
+  "prerelease": true,
+  "draft": false,
+  "published_at": "2026-11-27T00:00:00Z",
+  "html_url": "",
+  "body": "beta",
+  "assets": []
+ }
+]

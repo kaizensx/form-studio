@@ -139,6 +139,56 @@ never from a package index at install time.
   tag and a new lock.
 - A branch that changes `envs.py` must rebuild the lock in the same branch, and say in its report that the mirror
   needs a publish before release.
+- **The mirror is append-only.** Never delete, replace or edit a release or an asset on it: every tag stays at its
+  URLs for as long as anyone may run the Form Studio that ships its lock ([RELEASING.md](RELEASING.md), *Supported
+  versions*). `publish_mirror.py` refuses `release delete`, `delete-asset`, `edit`, `--clobber` and `repo delete`;
+  `scripts/compat/watch.py mirror-tags` (the watch's daily `mirror` job) fails when any asset of any released lock
+  stops resolving.
+
+## The newest version that passes
+
+**Always move to the newest version of a program or library that passes our real tests, store every version we work
+with on the mirror, and check upstream before module work.** Before changing a module, an adapter or the lock, read
+the latest compatibility list and the radar's open reports (below), and start from the newest version that works.
+
+- **The compatibility watch** (`.github/workflows/compat-watch.yml`, daily and on demand; `scripts/compat/watch.py`,
+  `smoke.py`, `upstream.py`). For every program in the lock it asks upstream (GitHub releases, or the vendor's own
+  download page) for versions newer than the pinned one. Each one, on macOS arm64, macOS x86_64, Windows and Linux
+  where upstream publishes a build, is downloaded (its published SHA-256 checked when there is one), installed with
+  `form/modules/apps.py` into a temporary folder, and run through our adapters: three reference parts sliced with
+  G-code invariants (layers, filament, temperatures, time within a band around `scripts/compat/baselines.json`, the
+  slicer's own version in the G-code); the board DRC and Gerber and drill export; a routed test board; a render; the
+  STEP re-import script; a rendered test file. It runs against dev and against the latest and previous stable
+  releases, each with its own adapters checked out from its tag, so every verdict belongs to one Form Studio version.
+  Results go to `compat.json` on the `compat` branch of the mirror repository (with `.sha256`, and `.sig` when signed).
+  A version that passes on every platform the lock pins is staged and published under a new modules tag and a
+  lock-bump pull request is opened here; a failure becomes an issue on the operations repository. Nothing that did
+  not run is ever a pass: no build, a failed download, or a release without that adapter stay "untested".
+- **`compat.json` only grows.** It carries a `schema` number; fields are added, never renamed or removed, and every
+  reader ignores fields and verdicts it does not know (`form/modules/compat.py`; the 1.2.0 reader is frozen in
+  `tests/fixtures/compat/reader_v1.py` and tested against today's writer). A change that cannot be additive is
+  published as `compat-v2.json` beside the old file, which keeps being updated.
+- **The app** reads the list at most once a day (cached, verified; offline it keeps working) and decides per program:
+  the person's own copy known to work runs as it is; an unknown version runs a 5-second local test first; a version
+  known not to work is flagged with the tested copy one click away; with nothing installed, the pinned copy is
+  installed. Settings › Modules shows the verdict on each row.
+- **The upstream radar** (`.github/workflows/upstream-radar.yml`, weekly, and daily for new advisories;
+  `scripts/compat/radar.py`): for every pinned library (the module environments' pins) and every program, the newer
+  versions, their notes (what changed, breaking changes, security), what we could integrate, the advisories (OSV for
+  PyPI packages, GitHub for the programs), the watch's verdict and a recommendation (update now, wait, ignore), as
+  one issue per item on the private repository `kaizensx/form-studio-ops`. A library whose new version installs,
+  imports and passes the module tests gets a lock-bump pull request here.
+
+**Secrets the owner adds** (Settings › Secrets and variables › Actions on `kaizensx/form-studio`):
+
+| Secret | What it is | Scope |
+|---|---|---|
+| `FORM_OPS_TOKEN` | A fine-grained personal access token, resource owner `kaizensx`, repositories `kaizensx/form-studio-modules` and `kaizensx/form-studio-ops` only | Contents: read and write (the `compat` branch and new modules tags on the mirror); Issues: read and write (the reports); Metadata: read |
+| `COMPAT_SIGNING_KEY` (optional) | The Ed25519 seed the list is signed with, from `python scripts/compat/keygen.py --out <file>` on the owner's computer; put the printed public key in `form/modules/compat.py` `PUBKEY` in the same change | — |
+
+Without `FORM_OPS_TOKEN` both workflows still run and keep their results as artifacts; nothing is published or
+posted. The lock-bump pull requests use the workflow's own token, which needs *Allow GitHub Actions to create and
+approve pull requests* (Settings › Actions › General). No workflow ever prints a secret.
 
 ## Handing off when context runs out
 

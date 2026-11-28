@@ -1,4 +1,6 @@
-// /compat/: the nightly slicer matrix (data.json and history.json, copied from the ci-assets branch at deploy).
+// /compat/: the modules section (programs.json, the compatibility watch's compat.json copied at deploy; drawn again
+// here so how old it is is judged when the page is read) and the nightly slicer matrix (data.json and history.json,
+// copied from the ci-assets branch at deploy). The section's first drawing is site/tools/compat_programs.py's.
 import "./nav.js";
 import { ago, esc, lineChart, loadJSON, tile, when } from "./cidata.js";
 
@@ -21,7 +23,102 @@ function cell(c) {
   return `<td><div class="ci-cell ${cls}" title="${esc(tip)}"><b>${esc(head)}</b><span>${esc(sub || fails || (c.error || "").slice(0, 40))}</span></div></td>`;
 }
 
+const PLATS = [["macos-arm64", "macOS · Apple silicon"], ["macos-x86_64", "macOS · Intel"], ["windows-x86_64", "Windows"],
+  ["linux-x86_64", "Linux"]];
+const STALE_DAYS = 2;
+const vt = (v) => {
+  const [main, build = ""] = String(v || "").split("+");
+  const n = (main.match(/\d+/g) || []).map(Number);
+  while (n.length && n.length < 6) n.push(0);
+  return n.concat((build.match(/\d+/g) || []).map(Number));
+};
+const cmpV = (a, b) => {
+  const x = vt(a), y = vt(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? -1) - (y[i] ?? -1);
+    if (d) return d;
+  }
+  return 0;
+};
+const day = (iso) => String(iso || "").slice(0, 10);
+
+function progCell(e, pinned, offered, stale) {
+  if (e && e.verdict === "works")
+    return `<div class="ci-cell ok${stale ? " stale" : ""}"><b>${stale ? "✅ Worked" : "✅ Works"}</b><span>${esc(day(e.date))}</span></div>`;
+  if (e && e.verdict === "not_working") {
+    const sub = [e.step || "", e.last_good ? `last good ${e.last_good}` : ""].filter(Boolean).join(" · ");
+    return `<div class="ci-cell bad"><b>❌ Not working on this version</b><span>${esc(sub)}</span></div>`;
+  }
+  if (!offered && !e) return '<div class="ci-cell err"><b>—</b><span>no build here</span></div>';
+  if (e && e.step === "adapter") return '<div class="ci-cell err"><b>—</b><span>not in this Form Studio version</span></div>';
+  if (e && e.step === "no build") return '<div class="ci-cell err"><b>⚠️ Not tested yet</b><span>no build for this platform</span></div>';
+  if (pinned && !e) return '<div class="ci-cell pin"><b>Pinned version</b><span>not run by the watch yet</span></div>';
+  return '<div class="ci-cell warn"><b>⚠️ Not tested yet</b><span></span></div>';
+}
+
+function progTable(doc, app, pins, stale, names) {
+  const label = (a) => ((doc.programs || {})[a] || {}).label || names[a] || a;
+  const entries = (doc.entries || []).filter((e) => e && e.app === app);
+  const kind = (a) => (a.startsWith("slicer.") ? 0 : 1);
+  const progs = [...new Set([...Object.keys(pins), ...entries.map((e) => e.program).filter(Boolean)])]
+    .sort((a, b) => kind(a) - kind(b) || label(a).localeCompare(label(b)));
+  const rows = [];
+  for (const aid of progs) {
+    const pv = (((doc.programs || {})[aid] || {}).pinned || {})[app] || (app === "dev" ? (pins[aid] || {}).version : "") || "";
+    const vers = [...new Set([...entries.filter((e) => e.program === aid).map((e) => e.version), ...(pv ? [pv] : [])])]
+      .sort((a, b) => cmpV(b, a)).slice(0, 3);
+    for (const v of vers) {
+      const tds = PLATS.map(([p]) => {
+        const e = entries.find((x) => x.program === aid && cmpV(x.version, v) === 0 && x.platform === p);
+        const offered = ((pins[aid] || {}).platforms || PLATS.map((q) => q[0])).includes(p);
+        return `<td>${progCell(e, v === pv, offered, stale)}</td>`;
+      }).join("");
+      rows.push(`<tr><th scope="row">${esc(label(aid))} · ${esc(v)}${v === pv ? '<span class="tag">Pinned</span>' : ""}</th>${tds}</tr>`);
+    }
+  }
+  return `<div class="ci-scroll" tabindex="0" role="region" aria-label="Modules with Form Studio ${esc(app)}"><table class="ci-matrix ci-programs">` +
+    `<thead><tr><th scope="col">Module · version</th>${PLATS.map(([, n]) => `<th scope="col">${esc(n)}</th>`).join("")}</tr></thead>` +
+    `<tbody>${rows.join("")}</tbody></table></div>`;
+}
+
+async function programs() {
+  const box = $("#programs");
+  const meta = document.getElementById("prog-pins");
+  if (!box || !meta) return;
+  let doc;
+  try {
+    doc = await loadJSON("programs.json");
+  } catch {
+    return;                                               // the stamped section stands: the watch has not run
+  }
+  if (!doc || !(doc.schema >= 1)) return;
+  const { pins, dev: devBuilt, labels: names = {} } = JSON.parse(meta.textContent);
+  const fs = doc.form_studio || {};
+  const dev = fs.dev || devBuilt, stable = fs.stable || "";
+  const gen = Date.parse(doc.generated || "");
+  const days = gen ? Math.floor((Date.now() - gen) / 86400000) : 0;
+  const stale = !!gen && days >= STALE_DAYS;
+  let h = `<div class="ci-versions"><span>Form Studio stable <b>${esc(stable || "—")}</b></span><span>dev <b>${esc(dev)}</b></span></div>`;
+  h += `<p class="ci-stamp" id="prog-stamp">Last checked ${esc(day(doc.generated))} (${esc(ago(doc.generated))})` +
+    (stale ? ` · the watch has not run for ${days} days, so these are past results, not current ones` : "") +
+    (doc.run_url ? ` · <a href="${esc(doc.run_url)}">workflow run</a>` : "") + "</p>";
+  const secs = [...(stable ? [[stable, `With Form Studio ${stable}`]] : []), ["dev", `With Form Studio dev (${dev})`]];
+  for (const [app, title] of secs) h += `<h3 class="ci-sub">${esc(title)}</h3>` + progTable(doc, app, pins, stale, names);
+  const label = (a) => ((doc.programs || {})[a] || {}).label || names[a] || a;
+  const plats = Object.fromEntries(PLATS);
+  const word = { works: "works", not_working: "not working" };
+  const hist = (doc.history || []).filter((x) => x && x.program).slice(-20).reverse();
+  if (hist.length) {
+    h += '<h3 class="ci-sub">History</h3><ul class="ci-history">' + hist.map((x) =>
+      `<li><span>${esc(day(x.date))}</span> ${esc(label(x.program))} · ${esc(x.version)} · ${esc(plats[x.platform] || x.platform)}` +
+      ` · Form Studio ${esc(x.app)}: <b>${esc(word[x.verdict] || "not tested")}</b></li>`).join("") + "</ul>";
+  }
+  h += meta.outerHTML;
+  box.innerHTML = h;
+}
+
 async function main() {
+  programs();
   let d;
   try {
     d = await loadJSON("data.json");
