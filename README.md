@@ -15,7 +15,7 @@ Parametric B-rep CAD, every requirement proved on the solid, on your computer.</
 </p>
 
 <p align="center">
-  <sub><a href="https://github.com/kaizensx/form-studio/releases/latest"><b>Version 1.1.0</b></a>: a new look, bring anything, scans and sculpts as designs &nbsp;·&nbsp; <a href="CHANGELOG.md">What is in it</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#try">Try it in your browser</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/docs/">Docs</a> &nbsp;·&nbsp; <a href="https://discord.gg/b6ZgyndkmS">Discord</a></sub>
+  <sub><a href="https://github.com/kaizensx/form-studio/releases/latest"><b>Version 1.1.0</b></a>: a new look, bring anything, scans and sculpts as designs &nbsp;·&nbsp; <a href="CHANGELOG.md">What is in it</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#try">Try it in your browser</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#tour">A tour of the app</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#faq">Questions</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/docs/">Docs</a> &nbsp;·&nbsp; <a href="https://discord.gg/b6ZgyndkmS">Discord</a></sub>
 </p>
 
 <p align="center">

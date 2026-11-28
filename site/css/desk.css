@@ -83,6 +83,15 @@
 .d-seg.on { background: var(--d-glass2); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); } .d-seg.on b { color: var(--d-ink); } .d-seg.on span { color: var(--d-accent); }
 .d-seg .pass { color: var(--d-pass); } .d-seg .warn { color: var(--d-warn); }
 
+.d-ribbon { position: absolute; left: 20px; top: 76px; height: 40px; max-width: 996px; overflow: hidden; border-radius: 20px; padding: 0 5px; display: flex; align-items: center; gap: 1px; white-space: nowrap; font-size: 13.5px; color: var(--d-ink2); transition: opacity 300ms, left 340ms var(--ease-out); }
+.d-ribbon .t { flex: none; height: 30px; padding: 0 10px; border-radius: 15px; display: inline-flex; align-items: center; gap: 7px; } .d-ribbon .t em { font-style: normal; }
+.d-ribbon .t.io { width: 32px; padding: 0; justify-content: center; } .d-ribbon .t.on { background: var(--d-send); color: var(--d-send-ink); }
+.d-ribbon .cap { flex: none; font: 500 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--d-ink3); padding: 0 6px 0 8px; }
+.d-ribbon > i { flex: none; width: 1px; height: 18px; background: var(--d-line); margin: 0 6px; }
+.d-rail { position: absolute; left: 20px; top: 130px; width: 44px; border-radius: 22px; padding: 6px; display: grid; gap: 6px; justify-items: center; color: var(--d-ink2); transition: opacity 300ms; }
+.d-rail span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 16px; }
+.d-rail .me { font: 600 12px var(--sans); color: var(--d-accent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--d-accent) 60%, transparent); background: color-mix(in srgb, var(--d-accent) 12%, transparent); }
+.desk.talking .d-rail { opacity: 0; } .desk-frame:not(.compact) .desk.talking .d-ribbon { left: 364px; max-width: 712px; } .desk.talking .d-ribbon .cap, .desk.talking .d-ribbon .t:not(.io) em { display: none; }
 .d-dock { position: absolute; left: 20px; top: 80px; width: 48px; border-radius: 24px; padding: 6px; display: grid; gap: 2px; justify-items: center; transition: opacity 300ms; }
 .d-dock span { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--d-ink2); }
 .d-dock span.on { background: var(--d-send); color: var(--d-send-ink); } .d-dock hr { width: 20px; border: 0; border-top: 1px solid var(--d-line); margin: 4px 0; }
@@ -93,13 +102,16 @@
 .d-pipe .mono { font-size: 11.5px; letter-spacing: -.02em; color: var(--d-ink2); margin: 0 auto 0 6px; white-space: nowrap; }
 .d-switch { flex: none; width: 30px; height: 18px; border-radius: 9px; background: var(--d-accent); padding: 0 !important; position: relative; } .d-switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--d-send-ink); }
 
-.d-views { position: absolute; left: 20px; bottom: 20px; height: 40px; border-radius: 20px; padding: 0 5px 0 13px; display: flex; align-items: center; gap: 2px; color: var(--d-ink2); font-size: 12.5px; transition: opacity 300ms; }
+.d-views { position: absolute; left: 1028px; top: 76px; width: 64px; display: grid; justify-items: center; gap: 10px; transition: opacity 300ms; }
+.d-cube { width: 64px; height: 64px; border-radius: 18px !important; display: grid !important; place-items: center; } .d-cube svg { width: 40px; height: 40px; } .d-cube path { stroke: var(--d-accent); stroke-width: 1.3; stroke-linejoin: round; }
+.d-cube .t { fill: color-mix(in srgb, var(--d-accent) 34%, transparent); } .d-cube .l { fill: color-mix(in srgb, var(--d-accent) 12%, transparent); } .d-cube .r { fill: color-mix(in srgb, var(--d-accent) 22%, transparent); }
+.d-ball { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; } .d-ball i { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c9c4ba 45%, #6d6a64); }
 .d-views .ic { margin-right: 6px; } .d-views button { height: 30px; padding: 0 11px; border-radius: 15px; display: grid; place-items: center; }
 .d-views button:hover { color: var(--d-ink); } .d-views button[aria-pressed="true"] { background: var(--d-glass2); color: var(--d-ink); font-weight: 600; }
-.desk.building .d-dock, .desk.building .d-views { opacity: .45; }
+.desk.building .d-dock, .desk.building .d-views, .desk.building .d-ribbon, .desk.building .d-rail { opacity: .45; }
 
 /* the size line, small, above the view buttons; the dimensions themselves are on the part */
-.d-readout { position: absolute; left: 34px; bottom: 74px; font-size: 12px; color: var(--d-ink); white-space: nowrap; } .d-readout i { margin: 0 8px; color: var(--d-ink3); font-style: normal; }
+.d-readout { position: absolute; left: 34px; bottom: 28px; font-size: 12px; color: var(--d-ink); white-space: nowrap; } .d-readout i { margin: 0 8px; color: var(--d-ink3); font-style: normal; }
 .d-readout em { display: block; font: 400 12px var(--sans); color: var(--d-ink3); margin-top: 3px; }
 
 /* dimension lines on the part: drawn over the 3D view, from the solid's own bounding box */
@@ -114,6 +126,7 @@
 .d-program header { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
 .d-program header b { font-size: 13.5px; font-weight: 600; } .d-program header span { color: var(--d-ink3); font-size: 11px; }
 .d-program header em { margin-left: auto; font-style: normal; font-size: 11.5px; color: var(--d-ink3); }
+.d-program header .rest { display: inline-flex; padding: 3px; gap: 2px; border-radius: 13px; background: var(--d-glass); font-size: 12px; } .d-program header .rest i { font-style: normal; padding: 2px 9px; border-radius: 10px; } .d-program header .rest i.on { background: var(--d-glass2); color: var(--d-ink); font-weight: 560; }
 .d-program header .run { display: none; color: var(--d-accent); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; align-items: center; gap: 9px; }
 .d-program.running header .run { display: flex; } .d-program.running header .rest { display: none; }
 .d-live { width: 6px; height: 6px; border-radius: 50%; background: var(--d-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--d-accent) 22%, transparent); display: inline-block; flex: none; }
@@ -191,7 +204,7 @@ html:not([data-theme="dark"]) .d-k { box-shadow: inset 0 0 0 1px color-mix(in sr
 .desk-frame:not(.compact) .desk.talking .d-sugg { grid-template-columns: 1fr; max-height: 140px; padding: 0 0 6px; } .desk-frame:not(.compact) .desk.talking .d-sugg button { height: 30px; }
 .desk-frame:not(.compact) .desk.talking .d-well footer em { display: none; } .desk-frame:not(.compact) .desk.talking .d-well footer .d-send { margin-left: auto; }
 .desk-frame:not(.compact) .desk.talking .d-prompt p { font-size: 14px; }
-.desk-frame:not(.compact) .desk.talking :is(.d-dock, .d-views) { translate: 344px 0; } .desk-frame:not(.compact) .desk.talking :is(.d-readout, .d-pick) { translate: 352px 0; }
+.desk-frame:not(.compact) .desk.talking .d-dock { translate: 344px 0; } .desk-frame:not(.compact) .desk.talking :is(.d-readout, .d-pick) { translate: 352px 0; }
 .desk-frame:not(.compact) .desk.talking .d-pool { translate: 130px 20px; }
 
 /* the cue: a lower-third title on a pane of glass while a feature is being built */
@@ -218,7 +231,7 @@ html:not([data-theme="dark"]) .d-k { box-shadow: inset 0 0 0 1px color-mix(in sr
 .desk-frame.compact { aspect-ratio: 390 / 640; border-radius: 22px; }
 .compact .desk { width: 390px; height: 640px; }
 .compact .d-gl { width: 390px; height: 640px; }
-.compact .d-stages, .compact .d-dock, .compact .d-pipe, .compact .d-views, .compact .d-cap.tr .printer, .compact .d-cap.tr > i, .compact .d-cap.tr kbd, .compact .d-well footer em, .compact .d-agent .ic:last-child, .compact .d-lead, .compact .d-program .d-ln:not(.now):not(.sel), .compact .d-program::before, .compact .d-pc { display: none; }
+.compact .d-stages, .compact .d-dock, .compact .d-ribbon, .compact .d-rail, .compact .d-pipe, .compact .d-views, .compact .d-cap.tr .printer, .compact .d-cap.tr > i, .compact .d-cap.tr kbd, .compact .d-well footer em, .compact .d-agent .ic:last-child, .compact .d-lead, .compact .d-program .d-ln:not(.now):not(.sel), .compact .d-program::before, .compact .d-pc { display: none; }
 .compact .d-cap { top: 12px; height: 40px; } .compact .d-cap.tl { left: 12px; } .compact .d-cap.tr { right: 12px; padding: 0 4px; }
 .compact .d-pool { left: -20px; top: 190px; width: 430px; height: 200px; }
 .compact .d-program { left: 12px; right: 12px; top: 60px; width: auto; border-radius: 20px; padding: 4px; }

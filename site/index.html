@@ -28,6 +28,7 @@
 <link rel="preload" href="fonts/lucide-form.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/desk.css">
+<link rel="stylesheet" href="css/tour.css">
 <script>document.documentElement.classList.add("js");if(/[?&]reduce/.test(location.search))document.documentElement.classList.add("reduce");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module" src="js/main.js"></script>
@@ -45,7 +46,7 @@
 <header class="nav" id="nav">
   <div class="wrap">
     <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg" alt="Form Studio" width="143" height="22"><img class="lk-l" src="assets/lockup-light.svg" alt="" width="143" height="22"></a>
-    <nav class="nav-links" aria-label="Site"><ul><li><a href="./#make">What it makes</a></li><li><a href="./#how">How it works</a></li><li><a href="./#agent">Your agent</a></li><li><a href="docs/">Docs</a></li></ul></nav>
+    <nav class="nav-links" aria-label="Site"><ul><li><a href="./#tour">The app</a></li><li><a href="./#make">What it makes</a></li><li><a href="./#how">How it works</a></li><li><a href="./#agent">Your agent</a></li><li><a href="docs/">Docs</a></li></ul></nav>
     <div class="end">
       <button class="theme" type="button" id="theme" aria-label="Switch between light and dark"><svg class="ic sun" aria-hidden="true"><use href="#ic-sun"/></svg><svg class="ic moon" aria-hidden="true"><use href="#ic-moon"/></svg></button>
       <a class="gh" href="https://discord.gg/b6ZgyndkmS"><svg class="ic" aria-hidden="true"><use href="#ic-dc"/></svg><span>Discord</span></a>
@@ -55,7 +56,7 @@
     </div>
   </div>
   <div class="menu" id="menu" hidden>
-    <ul><li><a href="./#make">What it makes</a></li><li><a href="./#how">How it works</a></li><li><a href="./#agent">Your agent</a></li><li><a href="docs/">Docs</a></li><li><a href="https://discord.gg/b6ZgyndkmS">Discord</a></li><li><a href="https://github.com/kaizensx/form-studio">GitHub</a></li></ul>
+    <ul><li><a href="./#tour">The app</a></li><li><a href="./#make">What it makes</a></li><li><a href="./#how">How it works</a></li><li><a href="./#agent">Your agent</a></li><li><a href="docs/">Docs</a></li><li><a href="https://discord.gg/b6ZgyndkmS">Discord</a></li><li><a href="https://github.com/kaizensx/form-studio">GitHub</a></li></ul>
   </div>
   <span class="scrolled-bar" id="scroll-bar" aria-hidden="true"></span>
 </header>
@@ -85,12 +86,64 @@
       </div>
     </div>
     <div class="stage-cap">
-      <p><b>The app, drawn in this page.</b> The solid is the CAD kernel’s own, the checks and the slice are the engine’s. Drag the part, choose a line of the program, press 1 to 4 to open the conversation.</p>
+      <p><b>The app, drawn in this page.</b> The solid is the CAD kernel’s own, the checks and the slice are the engine’s. Drag the part, choose a line of the tree, press 1 to 4 to open the conversation.</p>
       <button class="story-ctl" type="button" id="desk-replay"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span class="lbl">Run the program</span></button>
     </div>
   </div>
 </section>
 
+
+
+<section class="facts" aria-label="Form Studio in four numbers">
+  <div class="wrap">
+    <ul class="rv">
+      <li><b>MIT</b><span>Free and open source: the app, the engine and its skills.</span></li>
+      <li><b>3</b><span>Platforms: macOS, Windows and Linux, on your own computer.</span></li>
+      <li><b id="facts-tools">164</b><span>MCP tools for any agent, each also a <code>form</code> command.</span></li>
+      <li><b>0</b><span>Uploads of your files by Form Studio on its own.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="tour" id="tour" aria-labelledby="tour-title">
+  <div class="wrap tour-head">
+    <p class="eyebrow rv">The app</p>
+    <h2 id="tour-title" class="rv">Four modes.<br class="br"> One window.</h2>
+    <p class="rv">Design it, check it, make it, document it. Every result lands on the part, and every number says how it is known.</p>
+  </div>
+  <div class="tour-track" id="tour-track">
+    <div class="tour-pin">
+      <div class="wrap tour-top">
+        <ol class="tour-tabs" aria-label="Chapters">
+          <li><button type="button"><span>01</span>Modes</button></li>
+          <li><button type="button"><span>02</span>Ribbon</button></li>
+          <li><button type="button"><span>03</span>Drag a face</button></li>
+          <li><button type="button"><span>04</span>Results</button></li>
+          <li><button type="button"><span>05</span>Maps</button></li>
+          <li><button type="button"><span>06</span>Shading</button></li>
+          <li><button type="button"><span>07</span>The Bench</button></li>
+          <li><button type="button"><span>08</span>Knowledge</button></li>
+          <li><button type="button"><span>09</span>First run</button></li>
+        </ol>
+        <ol class="tour-copy">
+          <li><span class="k">01 · Four modes</span><h3>Design it, check it, make it, document it.</h3><p>Everything Form Studio does to a design is one of four modes, each with one line of state: how many features, what is left to review, which routes are ready, how many sheets. The pane on the right is that mode’s chapter of the Bench.</p></li>
+          <li><span class="k">02 · The ribbon</span><h3>Every tool, labelled, where you need it.</h3><p>Each mode has its tools in captioned groups at the head of the stage: Create, Modify and Insert in Design; Inspect, Studies and Review in Check; Print, Machine and Output in Make; Sheets, Lists and Picture in Document. A tool shows only when it can do something, and in a narrow window the labels fold before anything moves.</p></li>
+          <li><span class="k">03 · Direct manipulation</span><h3>Pull a face. The parameter follows.</h3><p>⌘-drag a face and Form Studio finds the parameter that moves it, rebuilds as you pull and says from and to, millimetres per unit and the change in volume. Shift snaps to whole steps and to parallel faces; letting go keeps one revision. A value the design refuses says why, and nothing is kept.</p></li>
+          <li><span class="k">04 · Results on the part</span><h3>A result is drawn where it happens.</h3><p>Strength, manufacturability, CNC toolpaths, bends, motion and tolerance loops are drawn on the part. The strip under it gives the scale, the stated error, the evidence and what the result does not tell you. A study that did not converge says so, and is never coloured as if it had.</p></li>
+          <li><span class="k">05 · Analysis maps</span><h3>Read the surface.</h3><p>Draft against a pull direction with your threshold, curvature (mean, Gaussian or largest) and zebra stripes, computed from the solid’s own normals and curvature. Hold Space over a draft to see the revision before it.</p></li>
+          <li><span class="k">06 · Shading presets</span><h3>Five ways to look at it.</h3><p>Studio, Clay, Technical with the hidden edges dashed through the part, X-ray with everything but the selection as a ghost, and Silhouette. Hold X for X-ray while the key is down. A still view draws no frames at all.</p></li>
+          <li><span class="k">07 · The Bench</span><h3>Every study, route and document in one place.</h3><p>⌘B opens the Bench: four chapters in one row grammar. A state, a name, a number, and the word that says how the number is known: computed, heuristic, simulated, specified, measured or assumed. Filter it, find in it, and open a row on the part.</p></li>
+          <li><span class="k">08 · Project knowledge</span><h3>The design remembers why.</h3><p>The Overview’s Knowledge page says what the design is and keeps notes, decisions and open questions, each with its evidence: assumed, specified with a source, or measured by you with the instrument. Requirements, PRD, FMEA and design-review documents start from templates, and your agent reads the page before it answers.</p></li>
+          <li><span class="k">09 · First run</span><h3>Ready in four steps.</h3><p>Once, after setup: a welcome, the agents found on your computer, 3D models or 3D printing, and three parts to try, each a real brief built in the kernel. Then a guided first edit and a short tour of the window. Skip ends it for good.</p></li>
+        </ol>
+      </div>
+      <div class="wrap tour-stage">
+        <div class="desk-frame tw-frame" id="tw-frame" role="img" aria-label="Form Studio’s window, drawn in this page: the chapter named above, on a motor mount"></div>
+      </div>
+    </div>
+  </div>
+  <p class="wrap tour-note">Drawn in this page from the app’s own layout. The motor mount and its study numbers illustrate the layout; the window at the top of the page is a real engine run.</p>
+</section>
 
 <section class="make" id="make" aria-labelledby="make-title">
   <div class="wrap">
@@ -314,6 +367,27 @@
   </div>
 </section>
 
+
+<section class="cmp" id="compare" aria-labelledby="cmp-title">
+  <div class="wrap">
+    <div class="cmp-head">
+      <p class="eyebrow rv">Where Form Studio leads</p>
+      <h2 id="cmp-title" class="rv">More of the work,<br class="br"> and the proof with it.</h2>
+      <p class="rv">Set beside the public screens of a leading text-to-CAD studio. Where both do the same, the row is left out.</p>
+    </div>
+    <div class="cmp-table rv" role="table" aria-label="Form Studio beside a leading text-to-CAD studio">
+      <div class="cmp-row h" role="row"><span role="columnheader">What</span><span class="us" role="columnheader">Form Studio</span><span role="columnheader">A leading text-to-CAD studio</span></div>
+      <div class="cmp-row" role="row"><b role="rowheader">Study results</b><p class="us" role="cell" data-l="Form Studio">Drawn on the part, with a strip that gives the scale, the stated error, singular zones and what the result does not tell.</p><p role="cell" data-l="Text-to-CAD studio">A colour scale and a sentence.</p></div>
+      <div class="cmp-row" role="row"><b role="rowheader">How a number is known</b><p class="us" role="cell" data-l="Form Studio">Every number carries its evidence word, and the Sources under a reply come from the tool log.</p><p role="cell" data-l="Text-to-CAD studio">No evidence class on its numbers.</p></div>
+      <div class="cmp-row" role="row"><b role="rowheader">Room for the part</b><p class="us" role="cell" data-l="Form Studio">The conversation and the pane leave the middle of the window to the part; the Bench opens as a sheet when you ask for it.</p><p role="cell" data-l="Text-to-CAD studio">Chat and tree take about 700 px of a 1440 px window, and the toolbox lies over the part.</p></div>
+      <div class="cmp-row" role="row"><b role="rowheader">Printing</b><p class="us" role="cell" data-l="Form Studio">The real slicer for your printer, several plates, and every layer played back before you print.</p><p role="cell" data-l="Text-to-CAD studio">Not on its public screens.</p></div>
+      <div class="cmp-row" role="row"><b role="rowheader">CNC</b><p class="us" role="cell" data-l="Form Studio">3-axis toolpaths and G-code for your controller, read back and run on a stock model.</p><p role="cell" data-l="Text-to-CAD studio">Not on its public screens.</p></div>
+      <div class="cmp-row" role="row"><b role="rowheader">Optimisation</b><p class="us" role="cell" data-l="Form Studio">Inverse design as a Pareto front of built and studied variants, and topology optimisation written back as editable features.</p><p role="cell" data-l="Text-to-CAD studio">Not on its public screens.</p></div>
+    </div>
+    <p class="cmp-note rv">Their side is read from the screens and clips on their public site on 28 November 2026. Form Studio’s side is in the <a href="docs/features.html">features</a> and <a href="measure/">how we measure</a>.</p>
+  </div>
+</section>
+
 <section class="get" id="download" aria-labelledby="dl-title">
   <div class="wrap">
     <div class="get-head">
@@ -326,6 +400,11 @@
       <li><a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip" data-os="win"><b>Windows</b><span>x64</span><code>FORM-windows-x64.zip</code><span class="i" aria-hidden="true">&#xe0b2;</span></a></li>
       <li><a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-linux-x64.tar.gz" data-os="linux"><b>Linux</b><span>x64</span><code>FORM-linux-x64.tar.gz</code><span class="i" aria-hidden="true">&#xe0b2;</span></a></li>
     </ul>
+    <ol class="steps3 rv">
+      <li><b>Download</b>The bundle for your system. No account and no sign-up.</li>
+      <li><b>Open it</b>macOS: right-click Form Studio.app › Open. Windows: More info › Run anyway. Linux: run FORM/FORM.</li>
+      <li><b>Set it up for you</b>Pick what you make and your agent. It installs only that, with every command in the log.</li>
+    </ol>
     <div class="alt rv">
       <div><b><svg class="ic" aria-hidden="true"><use href="#ic-term"/></svg>macOS and Linux, from a terminal</b><pre tabindex="0"><code>curl -LsSf https://raw.githubusercontent.com/kaizensx/form-studio/main/install.sh | sh</code></pre></div>
       <div><b><svg class="ic" aria-hidden="true"><use href="#ic-term"/></svg>Any platform, from a terminal</b><pre tabindex="0"><code>uv tool install --python 3.12 "form-studio[all] @ git+https://github.com/kaizensx/form-studio"</code></pre></div>
@@ -339,6 +418,25 @@
     </div>
   </div>
 </section>
+
+<section class="faq" id="faq" aria-labelledby="faq-title">
+  <div class="wrap">
+    <div class="faq-head">
+      <p class="eyebrow rv">Questions</p>
+      <h2 id="faq-title" class="rv">Asked and answered.</h2>
+    </div>
+    <div class="faq-list rv">
+      <details><summary>Is Form Studio free?</summary><div class="a"><p>Yes. It is open source under the MIT licence, with no account and no subscription. If the agent you choose is a paid service, that service bills you; a local model costs nothing.</p></div></details>
+      <details><summary>Is it real CAD, or a mesh?</summary><div class="a"><p>Real CAD: a parametric B-rep solid built feature by feature in a CAD kernel, with parameters you can change. Every revision is checked on the solid, and it goes out as STEP for your CAD program or a CNC shop, as STL, OBJ, GLB or 3MF, and as drawings.</p></div></details>
+      <details><summary>Do I need a 3D printer?</summary><div class="a"><p>No. Printing is optional and off unless you turn it on. When it is on, Form Studio uses the real slicer for your printer and plays every layer back before you print.</p></div></details>
+      <details><summary>Which agents does it work with?</summary><div class="a"><p>Claude Code, Codex, Gemini CLI, Cursor CLI and more, on model APIs or local models. Everything the window does is also an MCP tool and a <code>form</code> command, so any agent that speaks MCP can drive it.</p></div></details>
+      <details><summary>Does it upload my files?</summary><div class="a"><p>No. Form Studio runs on your computer and never uploads your files on its own. With a cloud AI agent, the conversation and the renders you share go to that agent’s provider. Only you approve a release.</p></div></details>
+      <details><summary>Can I edit the design myself?</summary><div class="a"><p>Yes. Change a feature in the tree, use the ribbon’s tools, sketch on a face, or drag a face and the parameter that moves it follows. The agent sees what you changed by hand.</p></div></details>
+      <details><summary>Can I bring an STL or a scan?</summary><div class="a"><p>Yes. Whatever you bring is assessed first: a mechanical part becomes parametric CAD, a smooth sculpt a surface you can edit, a scan a body that exact features are cut into. Repairs are listed, and the result is measured against the mesh it came from.</p></div></details>
+      <details><summary>What does it run on?</summary><div class="a"><p>macOS on Apple Silicon and Intel, Windows 10 and 11, and Linux x64. Or install it from a terminal; see the <a href="docs/app.html#install">install guide</a>.</p></div></details>
+    </div>
+  </div>
+</section>
 </main>
 
 <!--foot-->
@@ -349,7 +447,7 @@
         <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg" alt="Form Studio" width="143" height="22"><img class="lk-l" src="assets/lockup-light.svg" alt="" width="143" height="22"></a>
         <p>Describe anything. The open-source AI CAD studio, MIT licence.</p>
       </div>
-      <nav aria-label="Product"><span class="cap">Product</span><a href="./#make">What it makes</a><a href="./#how">How it works</a><a href="./#agent">Your agent</a><a href="./#download">Download</a></nav>
+      <nav aria-label="Product"><span class="cap">Product</span><a href="./#tour">The app</a><a href="./#make">What it makes</a><a href="./#how">How it works</a><a href="./#agent">Your agent</a><a href="./#compare">Compared</a><a href="./#download">Download</a><a href="./#faq">Questions</a></nav>
       <nav aria-label="Measured"><span class="cap">Measured</span><a href="measure/">How we measure</a><a href="benchmarks.html">Benchmarks</a><a href="bench/">Build timings</a><a href="compat/">Slicer compatibility</a></nav>
       <nav aria-label="Docs"><span class="cap">Docs</span><a href="docs/features.html">Features</a><a href="docs/app.html">The app</a><a href="docs/cli.html">Command line</a><a href="docs/mcp.html">MCP tools</a><a href="docs/changelog.html">Changelog</a></nav>
       <nav aria-label="Community"><span class="cap">Community</span><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="https://github.com/kaizensx/form-studio/discussions">Discussions</a><a href="https://github.com/kaizensx/form-studio/issues/new/choose">Report an issue</a><a href="https://github.com/kaizensx/form-studio/blob/main/CONTRIBUTING.md">Contributing</a></nav>

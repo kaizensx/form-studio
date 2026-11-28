@@ -34,10 +34,18 @@ const P = {
   down: "M6 9l6 6 6-6", grid: "M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16", printer: "M7 8V4h10v4M7 17H4V9h16v8h-3M7 14h10v6H7z",
   fold: "M4.5 5h15v14h-15zM9.5 5v14M15.5 9.5L13 12l2.5 2.5", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5l11 7-11 7z", enter: "M19 5v7a3 3 0 01-3 3H6M10 11l-4 4 4 4", x: "M6 6l12 12M18 6L6 18",
   spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z",
+  extrude: "M12 19V5M5 12l7-7 7 7", cut: "M12 3v12M6 9l6 6 6-6M5 21h14", revolve: "M20 12a8 8 0 11-3-6.2M20 4v4h-4M12 9v6M9 12h6",
+  fillet: "M20 20H10A6 6 0 014 14V4", chamfer: "M4 20V9l5-5h11", hole: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 11a1 1 0 100 2 1 1 0 000-2z",
+  pattern: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", shell: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
+  part: "M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z", text: "M4 7V4h16v3M9 20h6M12 4v16",
+  bench: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2", home: "M4 10l8-6 8 6v10h-5v-6h-6v6H4z", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", panel: "M4 4h16v16H4zM9 4v16",
+  hide: "M3 3l18 18M10.6 6.1A9.9 9.9 0 0112 6c5 0 9 6 9 6a17 17 0 01-2.6 3.3M6.6 6.6C4.3 8.2 3 12 3 12s4 6 9 6a9 9 0 004.4-1.1",
 };
 const I = (n, s = 18, w = 1.6, cls = "") => `<svg class="ic ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const MARK = `<svg class="mark" viewBox="8 8 48 48" aria-hidden="true"><path class="f" d="M26 8H52V20H26Z M12 22H24V28H44V40H24V56H12Z" fill="#d8d3c8"/><path class="o" d="M12 8H24V20H12Z" fill="#3ee6ff"/></svg>`;
-const TOOLS = ["cursor", "sketch", "pin", "scissors", "scan", "boxes", "history", "layers", "camera", "expand", "ruler"];
+// the ribbon of the Design mode (form/app/qml/Form/ToolSet.js): the four common tools, then captioned groups
+const RIBBON = [["Create", [["sketch", "Sketch"], ["extrude", "Extrude"], ["cut", "Cut"], ["revolve", "Revolve"]]],
+  ["Modify", [["fillet", "Fillet"], ["chamfer", "Chamfer"], ["hole", "Hole"], ["pattern", "Pattern"], ["shell", "Shell"]]], ["Insert", [["part", "Part here"], ["text", "Text"]]]];
 const VIEWS = { Iso: [-27, 33], Front: [0, 3], Side: [-90, 3], Top: [0, 89.5], Under: [-27, -55] };
 
 export async function initDesk() {
@@ -48,7 +56,7 @@ export async function initDesk() {
   const rev = `r${nn(d.rev)}`, feats = d.features, run = feats.filter((f) => f.built), of = run.length;
   const warn = d.rollup.WARN || 0, pass = d.rollup.PASS || 0;
   const size = (b) => [b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]].map((v) => v.toFixed(1));
-  const sugg = [`Explain the ${warn} warning${warn === 1 ? "" : "s"} on ${rev}`, `Review ${rev}: design, engineering, print`, "What should I measure before printing?", "Run the program again"];
+  const sugg = [`Explain the ${warn} warning${warn === 1 ? "" : "s"} on ${rev}`, `Review ${rev}: design, engineering, print`, "What should I measure before printing?", "Build it again, feature by feature"];
 
   // ---------- the window ----------
   root.innerHTML = `
@@ -57,17 +65,18 @@ export async function initDesk() {
     <svg class="d-dims" id="d-dims" aria-hidden="true">${[0, 1, 2].map(() => "<line/><circle r='3'/><circle r='3'/>").join("")}</svg>
     ${[0, 1, 2].map((i) => `<span class="d-dim" data-i="${i}" aria-hidden="true"></span>`).join("")}
     <div class="d-cap tl d-glass">${MARK}<b>${esc(d.name)}</b><span class="mono rev">${rev}</span><span class="d-tag">Unreleased</span>${I("down", 14)}</div>
-    <nav class="d-stages d-glass" aria-label="Stages">${["Describe", "Design", "Fit", "Review", "Make"].map((s, i) => `<div class="d-seg ${i === 1 ? "on" : ""}"><b>${s}</b><span id="d-st${i}"></span></div>`).join("")}</nav>
-    <div class="d-cap tr d-glass">${d.slice ? `<span class="printer">${I("printer", 15)}${esc(d.slice.printer)}</span><i></i>` : ""}<span class="d-b">${I("search", 16)}<kbd>⌘K</kbd></span><span class="d-b">${I("gear", 16)}</span></div>
-    <div class="d-dock d-glass" aria-hidden="true">${TOOLS.map((ic, i) => `${i === 7 || i === 9 ? "<hr>" : ""}<span class="${i ? "" : "on"}">${I(ic, 18)}</span>`).join("")}</div>
+    <nav class="d-stages d-glass" aria-label="Modes">${["Design", "Check", "Make", "Document"].map((s, i) => `<div class="d-seg ${i === 0 ? "on" : ""}"><b>${s}</b><span id="d-st${i}"></span></div>`).join("")}</nav>
+    <div class="d-cap tr d-glass">${d.slice ? `<span class="printer">${I("printer", 15)}${esc(d.slice.printer)}</span><i></i>` : ""}<span class="d-b">${I("search", 16)}<kbd>⌘K</kbd></span><span class="d-b">${I("bench", 16)}<kbd>⌘B</kbd></span><span class="d-b">${I("gear", 16)}</span></div>
+    <div class="d-ribbon d-glass" aria-hidden="true">${["cursor", "ruler", "scissors", "pin"].map((ic, i) => `<span class="t io${i ? "" : " on"}">${I(ic, 17)}</span>`).join("")}<i></i>${RIBBON.map(([cap, tools]) => `<span class="cap">${cap}</span>${tools.map(([ic, l]) => `<span class="t">${I(ic, 16)}<em>${l}</em></span>`).join("")}<i></i>`).join("")}<span class="t io">${I("hide", 16)}</span></div>
+    <div class="d-rail d-glass" aria-hidden="true">${["panel", "home", "bench"].map((ic) => `<span>${I(ic, 17)}</span>`).join("")}<span class="me">F</span>${["trash", "gear"].map((ic) => `<span>${I(ic, 17)}</span>`).join("")}</div>
     <aside class="d-program d-glass" id="d-program" aria-label="Program: the features in build order">
-      <header><b>Program</b><span class="mono">${feats.length}</span><em class="rest">build order</em><em class="mono run"><i class="d-live a"></i><span id="d-run"></span></em></header>
+      <header><b>Tree</b><span class="mono">${feats.length}</span><em class="rest"><i class="on">Values</i><i>Source</i></em><em class="mono run"><i class="d-live a"></i><span id="d-run"></span></em></header>
       <i class="d-pc" id="d-pc"></i>
       ${feats.map((f, i) => `<button type="button" class="d-ln ${f.built ? "" : "off"}" data-i="${i}" ${f.built ? "" : "disabled"}><span class="mono no">${nn(i + 1)}</span><span class="gl">${I("check", 13, 2.2, "ck")}${I("play", 10, 2.4, "pl")}</span><b>${esc(f.label)}</b><span class="mono kw">${esc(f.built ? f.role : "off")}</span></button>`).join("")}
       <footer class="d-pipe" id="d-pipe" aria-label="Pipeline">${["Parameters", "Solid", "Exports", "Checks", "Slice", "Release"].filter((n) => n !== "Slice" || d.slice).map((n) => `<i data-n="${n}" title="${n}"></i>`).join("")}<span class="mono" id="d-pipe-t"></span><span class="d-switch" title="Auto"></span></footer>
     </aside>
     <p class="d-readout mono" id="d-readout"></p>
-    <div class="d-views d-glass" role="group" aria-label="View">${I("grid", 15)}${Object.keys(VIEWS).map((v, i) => `<button type="button" data-v="${v}" aria-pressed="${!i}">${v}</button>`).join("")}</div>
+    <div class="d-views" role="group" aria-label="View"><button type="button" class="d-cube d-glass" id="d-cube" aria-label="Turn to the next view: Iso, Front, Side, Top, Under"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="t" d="M20 6l13 7-13 7-13-7z"/><path class="l" d="M7 13l13 7v15L7 28z"/><path class="r" d="M33 13L20 20v15l13-7z"/></svg></button><span class="d-ball d-glass" aria-hidden="true"><i></i></span></div>
     <p class="d-pick" id="d-pick"></p>
     <section class="d-third d-glass" id="d-third" aria-live="polite">
       <p class="over mono"><span class="d-live a"></span>Building<i id="d-of"></i></p>
@@ -267,11 +276,10 @@ export async function initDesk() {
     $("#d-readout").innerHTML = `${dims.join(" × ")} mm${done ? `<i>·</i>${d.volume_cm3} cm³` : ""}<em>${done ? `as printed, ${d.parts.length} parts` : "as modelled so far"}</em>`;
   }
   function values(done) {
-    stage(0, `${d.known.measured}/${d.known.of} measured`);
-    stage(1, done ? `${feats.length} features` : `${st.step} of ${of}`);
-    stage(2, done && d.fit ? `${Math.floor(d.fit.yield * 100)}% modelled` : "—", done ? "pass" : "");
-    stage(3, done ? (warn ? `${warn} to review` : "All pass") : "—", done ? (warn ? "warn" : "pass") : "");
-    stage(4, done ? (d.gate && d.gate.ready ? "Ready" : "Not ready") : "—");
+    stage(0, done ? `${feats.length} features` : `${st.step} of ${of}`);
+    stage(1, done ? (warn ? `${warn} to review` : "All pass") : "—", done ? (warn ? "warn" : "pass") : "");
+    stage(2, done ? (d.gate && d.gate.ready ? "Ready" : "Not ready") : "—");
+    stage(3, "None yet");
     pipe("Parameters"); pipe("Solid", done ? "" : "run");
     for (const n of ["Exports", "Checks", "Slice"]) pipe(n, done ? "" : "idle");
     pipe("Release", "idle");
@@ -352,9 +360,10 @@ export async function initDesk() {
 
   // ---------- turning the part ----------
   const gl = $("#d-gl");
-  const setView = (name) => root.querySelectorAll(".d-views button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === name)));
+  let view = 0;
+  const setView = (name) => { view = Math.max(0, Object.keys(VIEWS).indexOf(name)); };
   const glide = (a1, e1, ms = 520) => { let da = ((a1 - st.az + 540) % 360) - 180; st.tween = RM ? null : { a0: st.az, a1: st.az + da, e0: st.el, e1, t0: performance.now(), ms }; if (RM) { st.az = a1; st.el = e1; } st.need = true; kick(); };
-  root.querySelectorAll(".d-views button").forEach((b) => b.addEventListener("click", () => { setView(b.dataset.v); glide(...VIEWS[b.dataset.v]); }));
+  $("#d-cube").addEventListener("click", () => { const k = Object.keys(VIEWS)[(view + 1) % 5]; setView(k); glide(...VIEWS[k]); });
   gl.addEventListener("pointerdown", (e) => { st.drag = { x: e.clientX, y: e.clientY, az: st.az, el: st.el, moved: false }; st.tween = null; gl.setPointerCapture(e.pointerId); });
   gl.addEventListener("pointermove", (e) => {
     if (!st.drag) return;

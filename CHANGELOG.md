@@ -4,6 +4,18 @@
 
 ### Added
 
+- **A new website home page.** The window at the top is drawn as the app is today: the four modes with their line of
+  state, the ribbon, the project rail, the view cube and the tree, on the sensor case the engine built. Under it, a tour
+  of the app in nine chapters, each the window drawn in the page: the four modes, the ribbon, dragging a face, a result
+  drawn on the part with its legend strip, the analysis maps (draft, curvature and zebra, coloured from the drawn part's
+  own geometry), the shading presets, the Bench, project knowledge and the first run. The window stays pinned while the
+  chapters scroll past; on a phone each chapter has its own window, cropped to what it is about. Also new: a strip of
+  facts, a comparison with a leading text-to-CAD studio that lists only where Form Studio leads, install in three steps
+  and a page of questions. Every earlier address and anchor still works.
+- **The docs pages have a new template.** The menu is in sections (Start, Agents, Engines, Project, Benchmarks) and folds
+  above the page on a phone; On this page follows the reading on wide screens; each heading has a link; code blocks name
+  their language and have a copy button; every page ends with the previous and next page. `site/tools/shots.py` takes
+  pictures of every page at any width, dark and light, for review.
 - **Settings › Modules.** One page for everything optional: each module by name (Mesh-to-CAD, Learned
   reconstruction, Collision, Strength, Robot simulation, Example library, Board, Routing and the Slicing modules), what
   it adds, its size on this computer, and where it stands: Not installed, Installing with a percentage, Ready, or Needs

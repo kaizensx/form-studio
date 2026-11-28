@@ -24,7 +24,7 @@ SITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chrome  # noqa: E402  the shared nav and footer, and what counts as moving media
 BUDGET_FIRST_VIEW = 1_200_000        # bytes, uncompressed: page, CSS, fonts, scripts and the drawn app in the hero
-FIRST_VIEW = ["index.html", "css/site.css", "css/desk.css", "fonts/Geist.woff2", "fonts/GeistMono.woff2", "fonts/lucide-form.woff2",
+FIRST_VIEW = ["index.html", "css/site.css", "css/desk.css", "css/tour.css", "fonts/Geist.woff2", "fonts/GeistMono.woff2", "fonts/lucide-form.woff2",
               "assets/lockup.svg", "js/main.js", "js/nav.js", "js/theme.js", "js/motion.js", "js/data.js", "js/desk.js",
               "vendor/three.module.js", "assets/data/case.json", "assets/data/case.glb"]
 # the drawn app loads when it comes near: three.js and the sensor case, one mesh per feature
@@ -65,6 +65,9 @@ def main() -> int:
     shown = re.search(r'id="why-tools"[^>]*>(\d+)<|data-count="(\d+)" id="why-tools"', (SITE / "index.html").read_text(encoding="utf-8"))
     if m and shown and (shown.group(1) or shown.group(2)) != m.group(1):
         errors.append(f"index.html says {shown.group(1) or shown.group(2)} MCP tools; docs/MCP.md says {m.group(1)}")
+    facts = re.search(r'id="facts-tools">(\d+)<', (SITE / "index.html").read_text(encoding="utf-8"))
+    if m and facts and facts.group(1) != m.group(1):
+        errors.append(f"index.html's facts strip says {facts.group(1)} MCP tools; docs/MCP.md says {m.group(1)}")
     parsed = {}
     for f in pages:
         p = Page()
