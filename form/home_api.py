@@ -32,6 +32,14 @@ def _call(fn, *a, **kw):
 
 def route_get(st, path: str, q: dict):
     from . import bundle, recipe_lib, recipe_share, start, starters, whatsnew
+    if path.startswith(("/api/knowledge/", "/api/search")):   # project knowledge and search everything (form/knowledge.py)
+        from . import knowledge
+        got = knowledge.route(st, "GET", path, q, None)
+        if got is not None:
+            return got
+    if path == "/api/firstrun":                   # the first run after the launcher (form/firstrun.py)
+        from . import firstrun
+        return firstrun.route(st, "GET", path, None)
     if path.startswith(("/api/start", "/api/concepts")):     # how a design starts, concepts (form/start.py)
         got = start.route_get(st, path, q)
         if got is not None:
@@ -82,6 +90,16 @@ def route_get(st, path: str, q: dict):
 def route_post(st, path: str, body, q: dict):
     from . import bundle, recipe_lib, recipe_share, start, starters, whatsnew
     b = body if isinstance(body, dict) else {}
+    if path.startswith("/api/knowledge/"):        # notes, files and documents of a design (form/knowledge.py)
+        from . import knowledge
+        got = knowledge.route(st, "POST", path, q, b)
+        if got is not None:
+            return got
+    if path.startswith("/api/firstrun/"):         # the first run after the launcher (form/firstrun.py)
+        from . import firstrun
+        got = firstrun.route(st, "POST", path, b)
+        if got is not None:
+            return got
     if path.startswith(("/api/start/", "/api/concepts/")) or path.endswith("/purpose"):   # form/start.py
         got = start.route_post(st, path, body)
         if got is not None:

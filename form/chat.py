@@ -183,9 +183,42 @@ def system_prompt(cfg: dict, project: str | None, adapter=None, message: str = "
                 "printing, slicing or filament unless they ask.")
     box = getattr(adapter, "sandbox", "") or SANDBOX
     text = PROMPT.format(project=project or "none (start a new one if asked)", printing=note, sandbox=box)
+    text += knowledge_lines(cfg, project)
     if getattr(adapter, "tool_prefix", ""):
         text += TOOL_NAMES.format(p=adapter.tool_prefix)
     return text + beauty_protocol(message, adapter)
+
+
+def knowledge_lines(cfg: dict, project: str | None) -> str:
+    """The design's knowledge (form/knowledge.py) for the agent's instructions: notes, decisions and open questions
+    the person or an earlier conversation recorded, each with its evidence class. "" when there are none."""
+    if not project or not cfg.get("data", {}).get("dir"):
+        return ""
+    try:
+        from . import knowledge
+        lines = knowledge.for_agent(_KnowStudio(cfg), project)
+    except Exception:                                    # noqa: BLE001 - a missing or unreadable store adds nothing
+        return ""
+    if not lines:
+        return ""
+    return ("\n\nWhat is known about this design (its knowledge, kept across conversations; an assumed note is not a "
+            "fact, and only the person measures):\n" + "\n".join("- " + x for x in lines) + "\n")
+
+
+class _KnowStudio:
+    """Just enough of a Studio for knowledge.read(): the project folder and a load that says whether it exists."""
+    def __init__(self, cfg: dict):
+        self.root = Path(cfg["data"]["dir"])
+
+    def dir(self, pid: str) -> Path:
+        if not re.fullmatch(r"[a-z0-9-]+", pid or ""):
+            raise ValueError("bad id")
+        return self.root / pid
+
+    def load(self, pid: str) -> dict:
+        if not (self.dir(pid) / "project.json").exists():
+            raise ValueError("unknown project")
+        return {"id": pid}
 
 
 def _adapters(cfg: dict) -> dict:

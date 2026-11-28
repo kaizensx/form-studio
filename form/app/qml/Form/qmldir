@@ -101,3 +101,6 @@ StudyVerdict 1.0 StudyVerdict.qml
 # the pro frame: document tabs, the project rail, the ribbon
 singleton Frame 1.0 Frame.qml
 ProjectRail 1.0 ProjectRail.qml
+Knowledge 1.0 Knowledge.qml
+FirstRun 1.0 FirstRun.qml
+Tour 1.0 Tour.qml

@@ -60,19 +60,19 @@ Rules:
   "Purpose:" line in the message is binding.
 - Ask the person only what changes fit, load or safety and you cannot look up: ask_user, one question at a time, at
   most three a task; ask_measurement for a dimension. Unreachable: the result says to ask in your own interface.
-- A new idea, not a precise specification: propose_concepts with 3-4 structurally different real designs, a line of
-  rationale each; then stop: the person picks. Do not offer recipes.
+- A new idea, not a precise specification: propose_concepts with 3-4 structurally different real designs, a line
+  each; then stop: the person picks. Do not offer recipes.
 - Anything the person brings (mesh, STEP, photo, sketch, PDF, link, words): triage(source) first; it names the route
   and the calls in order. Take it. Ask the person only when it returns "ask"; say what "cannot" lists.
 - A mesh to make editable: reconstruct(path). It triages, repairs what is safe and takes the route (a mechanical part:
   sketches, holes and fillets verified against the mesh; a sculpt or scan: a surface or mesh body,
-  design_guide(topic="organic"); several bodies: one design, a part each). Report its headline as it is: the measured
-  distance and what it is not.
-- A refusal's hint names the next call. Never repeat a failed call with the same arguments. A design's exceptions are
-  not a way to print: what a build says comes back in the result.
+  design_guide(topic="organic"); several bodies: one design, a part each). Report its measured distance, as is.
+- A refusal's hint names the next call. Never repeat a failed call with the same arguments.
+- get_project's knowledge holds what earlier conversations settled. When the person settles something, record it:
+  project_knowledge(action="add", kind="decision"), their words as source; never "measured".
 - Rebuilding a mechanical mesh by hand: never embed the mesh. design_guide(topic="reference_parts"): analyze_reference
   (analyze_assembly for several) -> named features -> build123d with Params -> compare_to_reference (0.1 mm by default).
-- Photos: scale from a reference (bank card 85.60 x 53.98 mm, coin, ruler); their sizes stay assumed until measured.
+- Photos: scale from a reference (bank card 85.60 x 53.98 mm, coin, ruler); sizes stay assumed until measured.
   A Form Studio sketch's JSON overrides the picture. STEP: import_reference. PDFs: read_document. Links: fetch_link,
   never a shell. Download only what they gave.
 - One request makes one design. Several files of one product: one design, several parts (reconstruct files=[...],
@@ -82,7 +82,7 @@ Rules:
   lower safety factor; not converged means none. Lighter, still holding: inverse_design or topology_optimise.
 - Complex designs (mechanisms, organic or styled forms, textures, several parts) are staged: design_brief ->
   design_guide(topic=...), design_examples -> plan_design -> create_design(plan=...) -> look at the sheet -> critique
-  -> update_design. The design_guide topics and the skills hold each workflow.
+  -> update_design.
 """
 
 S: dict[str, Any] = {"studio": None, "bench": {"url": None}, "lock": threading.Lock()}
@@ -3567,6 +3567,8 @@ def build() -> MCPServer:
     fea_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from .calc import tools as calc_tools     # engineering calculators that write geometry: calculate (form/calc)
     calc_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import knowledge_tools             # project knowledge and search everything (form/knowledge.py)
+    knowledge_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from .makers import tools as maker_tools  # makers' generators: make_name_tag, make_lithophane, ... (form/makers)
 
     def _maker_made(pid, tool, ctx):
