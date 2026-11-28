@@ -130,7 +130,10 @@ class Designations(unittest.TestCase):
         for f in c.FAMILIES.values():
             src = f.source()
             self.assertTrue(len(src) > 20 and any(w in src for w in ("ISO", "DIN", "THK", "NEMA", "OpenBuilds", "CNC Kitchen",
-                                                                       "Pfeifer", "supermagnete", "Ganter", "igus")), f.id)
+                                                                       "Pfeifer", "supermagnete", "Ganter", "igus", "; read 20",
+                                                                       "attached")), f.id)
+            if not f.sizes():                  # vendor STEP files: one per attached file, none in the tables
+                continue
             for k, v in c.describe({"family": f.id, "size": f.sizes()[0], **({"length": f.lengths({"size": f.sizes()[0]})[0]}
                                                                                if isinstance(f, c._Screw) else {})})["dims"].items():
                 self.assertIn(v["provenance"], ("specified", "computed", "assumed"), (f.id, k))
@@ -221,7 +224,7 @@ class EverySizeIsRealCAD(unittest.TestCase):
             _p, x, y, z = self.size(it)
             self.assertAlmostEqual(x, float(s), delta=0.01)
             self.assertAlmostEqual(z, 250.0, delta=0.01)
-        for s in c.family("nema").sizes():
+        for s in c.NEMA:                     # 17 and 23; the small frames are checked in tests/test_makerparts.py
             it = c.resolve({"family": "nema", "size": s})
             _p, x, y, z = self.size(it)
             self.assertAlmostEqual(x, c.NEMA[s][0], delta=0.01)

@@ -1,0 +1,915 @@
+# Maker hardware for the standard-parts catalogue (form/makerparts.py): every dimension as the maker's drawing or
+# datasheet prints it, with the document, where on it the number is, and the date it was read.
+#
+#   d.<name> = { v = <mm>, at = "where on the document" }                 evidence "specified"
+#   d.<name> = { v = <mm>, assumed = "why, and what it stands in for" }   evidence "assumed" (no document gives it)
+#
+# A value no document read here gives is left out, or entered as assumed with the reason. Nothing is interpolated.
+# Maker part numbers appear only where the document prints them. No prices: none were read.
+
+# ---- sources ------------------------------------------------------------------------------------------------------
+[[source]]
+id = "nanotec-st2018"
+title = "ST2018S0604-A datasheet drawing"
+publisher = "Nanotec Electronic GmbH & Co. KG"
+url = "https://www.nanotec.com/fileadmin/files/Datenblaetter/Schrittmotoren/ST2018/ST2018S0604-A.pdf"
+published = "Rev 06, released 2023-12-11"
+read = "2026-11-28"
+
+[[source]]
+id = "nanotec-st2818"
+title = "ST2818L1404-A datasheet drawing"
+publisher = "Nanotec Electronic GmbH & Co. KG"
+url = "https://www.nanotec.com/fileadmin/files/Datenblaetter/Schrittmotoren/ST2818/L/ST2818L1404-A.pdf"
+published = "Rev 05, released 2023-12-06"
+read = "2026-11-28"
+
+[[source]]
+id = "stepperonline-14hs"
+title = "14HS10-0404S and 14HS14-1254H datasheets"
+publisher = "STEPPERONLINE (OMC Corporation)"
+url = "https://www.omc-stepperonline.com/download/14HS10-0404S.pdf"
+published = "approved 2020-10-30 (14HS10), 2019-10-24 (14HS14)"
+read = "2026-11-28"
+note = "The full drawing could not be fetched (HTTP 403); only the title and a search excerpt were read."
+
+[[source]]
+id = "hiwin-mg"
+title = "Linear guideway MG series, tables 3.79 (blocks) and 3.81 (rails)"
+publisher = "HIWIN GmbH (catalogue extract hosted by lineairegeleiding.nl)"
+url = "https://www.lineairegeleiding.nl/wp-content/uploads/2023/09/Hiwin_MG.pdf"
+published = "undated (file dated 2023-09)"
+read = "2026-11-28"
+
+[[source]]
+id = "misumi-2019-hfs6"
+title = "Aluminum Extrusions (HFS6 Series), catalogue pp. 2722-2723"
+publisher = "MISUMI USA"
+url = "https://us.misumi-ec.com/pdf/fa/2019/2019_US_2722.pdf"
+published = "2019 US catalogue"
+read = "2026-11-28"
+
+[[source]]
+id = "misumi-hfs8-4040"
+title = "40x40 Aluminum Extrusion - 8 Series, Base 40 (HFS8-4040)"
+publisher = "MISUMI USA"
+url = "https://us.misumi-ec.com/vona2/detail/110302689860/"
+published = "undated web page"
+read = "2026-11-28"
+
+[[source]]
+id = "misumi-2019-p2766"
+title = "Aluminum Extrusions (HFS8 Series), catalogue pp. 2766-2767"
+publisher = "MISUMI USA"
+url = "https://us.misumi-ec.com/pdf/fa/2019/2019_US_2766.pdf"
+published = "2019 US catalogue"
+read = "2026-11-28"
+
+[[source]]
+id = "misumi-2019-p2756"
+title = "Pre-Assembly Insertion Nuts for HFS6 Series, catalogue p. 2756"
+publisher = "MISUMI USA"
+url = "https://us.misumi-ec.com/pdf/fa/2019/2019_US_2756.pdf"
+published = "2019 US catalogue"
+read = "2026-11-28"
+
+[[source]]
+id = "misumi-2019-p2796"
+title = "Pre-Assembly Insertion Nuts, Standard, for HFS8 Series, catalogue p. 2796"
+publisher = "MISUMI USA"
+url = "https://us.misumi-ec.com/pdf/fa/2019/2019_US_2796.pdf"
+published = "2019 US catalogue"
+read = "2026-11-28"
+
+[[source]]
+id = "misumi-2019-p2735"
+title = "Tabbed Brackets (HFS6 Series), Reversal Tabbed Brackets, catalogue p. 2735"
+publisher = "MISUMI USA"
+url = "https://us.misumi-ec.com/pdf/fa/2019/2019_US_2734.pdf"
+published = "2019 US catalogue"
+read = "2026-11-28"
+
+[[source]]
+id = "misumi-2019-p2777"
+title = "Tabbed Brackets, HFS8 Series, Reversal Tabbed Brackets, catalogue p. 2777"
+publisher = "MISUMI USA"
+url = "https://us.misumi-ec.com/pdf/fa/2019/2019_US_2776.pdf"
+published = "2019 US catalogue"
+read = "2026-11-28"
+
+[[source]]
+id = "nsk-e126h"
+title = "Miniature Ball Bearings, CAT. No. E126h"
+publisher = "NSK Ltd."
+url = "https://www.nsk.com/content/dam/nsk/common/catalogs/ctrgPdf/bearings/e126h.pdf"
+published = "2011"
+read = "2026-11-28"
+
+[[source]]
+id = "smb-miniature"
+title = "Miniature ball bearings in chrome steel"
+publisher = "SMB Bearings Ltd"
+url = "https://www.smbbearings.com/products/miniature-bearings.html"
+published = "undated web page"
+read = "2026-11-28"
+
+[[source]]
+id = "ntn-2203"
+title = "Miniature and Small Size Ball Bearings (catalogue 2203/E, section b03)"
+publisher = "NTN Corporation"
+url = "https://www.ntnglobal.com/en/products/catalog/pdf/2203E_b03.pdf"
+published = "undated"
+read = "2026-11-28"
+
+[[source]]
+id = "powge-idler"
+title = "POWGE GT2 20T toothed idler pulley with bearing for 6 mm belt, 5 mm bore"
+publisher = "HTA3D (reseller of POWGE)"
+url = "https://www.hta3d.com/en/powge-gt2-20t-toothed-idler-pulley-with-bearing-for-6-mm-belt,-5-mm-bore"
+published = "undated web page"
+read = "2026-11-28"
+
+[[source]]
+id = "zyltech-idler"
+title = "GT2 Ball Bearing Idler (Smooth) 5 mm bore"
+publisher = "ZYLtech Engineering, LLC"
+url = "https://www.zyltech.com/aluminum-2gt-gt2-timing-belt-ball-bearing-idler-smooth/"
+published = "2021-03-25 (page metadata)"
+read = "2026-11-28"
+
+[[source]]
+id = "rpi4-mech"
+title = "Raspberry Pi 4 mechanical drawing"
+publisher = "Raspberry Pi Ltd"
+url = "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.pdf"
+published = "undated"
+read = "2026-11-28"
+
+[[source]]
+id = "rpi5-mech"
+title = "Drawing: Raspberry Pi 5"
+publisher = "Raspberry Pi Ltd"
+url = "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf"
+published = "undated"
+read = "2026-11-28"
+
+[[source]]
+id = "rpizero2w-mech"
+title = "Raspberry Pi Zero 2 W mechanical drawing"
+publisher = "Raspberry Pi Ltd"
+url = "https://datasheets.raspberrypi.com/rpizero2/raspberry-pi-zero-2-w-mechanical-drawing.pdf"
+published = "undated"
+read = "2026-11-28"
+
+[[source]]
+id = "pico-ds"
+title = "Raspberry Pi Pico Datasheet, section 2, Figure 3"
+publisher = "Raspberry Pi Ltd"
+url = "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf"
+published = "build 2026-11-19 (d9d02bdfeecd)"
+read = "2026-11-28"
+
+[[source]]
+id = "uno-r4"
+title = "Arduino UNO R4 Minima product reference manual (ABX00080), section 11 Mounting Holes And Board Outline"
+publisher = "Arduino"
+url = "https://docs.arduino.cc/resources/datasheets/ABX00080-datasheet.pdf"
+published = "modified 2026-11-19"
+read = "2026-11-28"
+note = "Hole positions agree with the UNO R3 (A000066) datasheet for every hole the two share."
+
+[[source]]
+id = "nano-ds"
+title = "Arduino Nano product reference manual (A000005), section 6 Mechanical Information"
+publisher = "Arduino"
+url = "https://docs.arduino.cc/resources/datasheets/A000005-datasheet.pdf"
+published = "modified 2026-11-19 (revision 5); drawing dated 2020-11-19"
+read = "2026-11-28"
+
+[[source]]
+id = "esp32-devkitc"
+title = "ESP32-DevKitC V4 dimensions"
+publisher = "Espressif Systems"
+url = "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_dimensions.pdf"
+published = "undated"
+read = "2026-11-28"
+
+[[source]]
+id = "sg90-rapid"
+title = "Tower Pro SG90 Mini Servo (37-1330), distributor copy of the maker's drawing"
+publisher = "Rapid Electronics"
+url = "https://static.rapidonline.com/pdf/37-1330t.pdf"
+published = "Version 1, October 2013"
+read = "2026-11-28"
+note = "TowerPro's own product page (towerpro.com.tw/product/sg90-7/) gives slightly larger values (22.7 / 12.2 / 32.3 / 17); the drawing's values are used."
+
+[[source]]
+id = "mg996r-copy"
+title = "MG996R High Torque Metal Gear Dual Ball Bearing Servo (distributor-hosted copy)"
+publisher = "Electronicos Caldas (no publisher printed on the sheet)"
+url = "https://www.electronicoscaldas.com/datasheet/MG996R_Tower-Pro.pdf"
+published = "undated"
+read = "2026-11-28"
+note = "TowerPro's product page (towerpro.com.tw/product/mg996r/) gives 40.9 / 54 / 37 / 26.8; the drawing's values are used."
+
+[[source]]
+id = "sunon-mf40100"
+title = "Specification for Approval MF40100V1-1000U-A99 (D04114150G-02)"
+publisher = "Sunonwealth Electric Machine Industry Co. (hosted by Sunon USA)"
+url = "https://www.sunonusa.com/wp-content/uploads/2026/05/MF40100V1-1000U-A99-D04114150G-02-1.pdf"
+published = "issued 2017-07-27, revised 2021-05-07"
+read = "2026-11-28"
+
+[[source]]
+id = "mechatronics-b5015"
+title = "DC Blowers B5015 series"
+publisher = "Mechatronics Inc."
+url = "https://www.mechatronics.com/pdf/B5015.pdf"
+published = "12.11.14 (printed on the sheet)"
+read = "2026-11-28"
+
+[[source]]
+id = "omron-ss"
+title = "SS Subminiature Basic Switch, Cat. No. B032-E1-14"
+publisher = "OMRON Corporation"
+url = "https://omronfs.omron.com/en_US/ecb/products/pdf/en-ss.pdf"
+published = "0716"
+read = "2026-11-28"
+
+[[source]]
+id = "omron-d2f"
+title = "Ultra Subminiature Basic Switch D2F, Cat. No. B036-E1-12"
+publisher = "OMRON Corporation"
+url = "https://omronfs.omron.com/en_US/ecb/products/pdf/en-d2f.pdf"
+published = "0318"
+read = "2026-11-28"
+
+[[source]]
+id = "omron-b3f"
+title = "Tactile Switch B3F, Cat. No. A070-E1-08"
+publisher = "OMRON Corporation"
+url = "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf"
+published = "1014"
+read = "2026-11-28"
+
+[[source]]
+id = "pj-002a"
+title = "PJ-002A DC Power Jack datasheet"
+publisher = "Same Sky (formerly CUI Devices)"
+url = "https://www.cuidevices.com/product/resource/pj-002a.pdf"
+published = "2025-03-11, rev 1.10"
+read = "2026-11-28"
+
+[[source]]
+id = "pj-011b"
+title = "PJ-011B DC Power Jack datasheet"
+publisher = "Same Sky (formerly CUI Devices)"
+url = "https://sameskydevices.com/product/resource/pj-011b.pdf"
+published = "2026-08-10, rev 1.10"
+read = "2026-11-28"
+
+[[source]]
+id = "adafruit-4090"
+title = "Adafruit USB Type C Breakout Board - Downstream Connection, rev B board file and product page 4090"
+publisher = "Adafruit Industries (github.com/adafruit/Adafruit-USB-C-Downstream-Breakout, CC BY-SA)"
+url = "https://github.com/adafruit/Adafruit-USB-C-Downstream-Breakout"
+published = "rev B board file, undated"
+read = "2026-11-28"
+
+# ---- NEMA stepper frames (8, 11, 14; 17 and 23 stay in form/catalog.py) --------------------------------------------
+[[part]]
+family = "nema"
+size = "8"
+model = "Nanotec ST2018S0604-A"
+source = "nanotec-st2018"
+screw = "M2"
+d.body_square = { v = 20, at = "front view, square 20±0.5" }
+d.hole_spacing = { v = 16, at = "front view, square 16±0.2" }
+d.thread_depth = { v = 3, at = "4x M2 depth 3 min." }
+d.pilot_d = { v = 15, at = "side view, Ø15 0/-0.033" }
+d.pilot_h = { v = 1.5, at = "side view, 1.5 (read by position: the PDF text has no leader lines)" }
+d.shaft_d = { v = 4, at = "side view, Ø4" }
+
+[[part]]
+family = "nema"
+size = "11"
+model = "Nanotec ST2818L1404-A"
+source = "nanotec-st2818"
+screw = "M2.5"
+d.body_square = { v = 28, at = "front view, square 28±1" }
+d.hole_spacing = { v = 23, at = "front view, square 23±0.2" }
+d.thread_depth = { v = 3.5, at = "4- M2.5 depth 3.5 min." }
+d.pilot_d = { v = 22, at = "side view, Ø22 0/-0.033" }
+d.pilot_h = { v = 2, at = "side view, 2±0.5" }
+d.shaft_d = { v = 5, at = "side view, Ø5 0/-0.013" }
+
+[[part]]
+family = "nema"
+size = "14"
+model = "STEPPERONLINE 14HS10-0404S"
+source = "stepperonline-14hs"
+screw = "M3"
+d.body_square = { v = 35, at = "datasheet title (35 mm frame)" }
+d.thread_depth = { v = 4.5, assumed = "M3 depth 4.5 from a search excerpt of the datasheet; the drawing was not read" }
+d.pilot_d = { v = 22, assumed = "Ø22 -0.05 from a search excerpt of the datasheet; the drawing was not read" }
+missing = ["hole_spacing", "pilot_h", "shaft_d"]
+
+# ---- T-slot profiles, nuts and brackets ---------------------------------------------------------------------------
+[[part]]
+family = "tslot"
+size = "3030"
+model = "MISUMI HFS6-3030"
+source = "misumi-2019-hfs6"
+d.width = { v = 30, at = "HFS6-3030 section, 30 square" }
+d.slot_opening = { v = 8, at = "HFS6 series slot, 8" }
+d.centre_bore = { v = 6.8, at = "Ø6.8 on the HFS6 drawings of the same page (read on the 1-slot HFSF6/HFSH6 views)" }
+d.kg_per_m = { v = 0.9, at = "HFS6-3030 row, mass kg/m" }
+d.slot_depth = { v = 9, assumed = "slot depth is not dimensioned on the page; modelled 9 mm (envelope only)" }
+
+[[part]]
+family = "tslot"
+size = "4040"
+model = "MISUMI HFS8-4040"
+source = "misumi-hfs8-4040"
+d.width = { v = 40, at = "40 square (part page)" }
+d.slot_opening = { v = 10, at = "HFS8 series slot, 10" }
+d.centre_bore = { v = 10.5, assumed = "Ø10.5 printed on the HFS8 drawings of catalogue p. 2766 (misumi-2019-p2766) beside HFS8-4040; not on the part page" }
+d.kg_per_m = { v = 1.73, at = "mass 1.73 kg/m" }
+d.slot_depth = { v = 12, assumed = "slot depth is not dimensioned on the page; modelled 12 mm (envelope only)" }
+
+[[part]]
+family = "tslot_nut"
+size = "HNTT6"
+model = "MISUMI HNTT6"
+source = "misumi-2019-p2756"
+threads = ["M3", "M4", "M5", "M6"]
+series = "3030"
+d.length = { v = 14, at = "nut drawing, 14" }
+d.width = { v = 15, at = "nut drawing, 15" }
+d.height = { v = 7.8, at = "nut side view, 7.8" }
+d.neck = { v = 5.5, at = "nut side view, 5.5 (top) and 6.3" }
+
+[[part]]
+family = "tslot_nut"
+size = "HNTT8"
+model = "MISUMI HNTT8"
+source = "misumi-2019-p2796"
+threads = ["M4", "M5", "M6", "M8"]
+series = "4040"
+d.length = { v = 17, at = "nut drawing, 17" }
+d.width = { v = 17, at = "nut drawing, 17" }
+d.height = { v = 9.8, at = "nut side view, 9.8" }
+d.neck = { v = 6, at = "nut side view, 6 (top) and 9" }
+
+[[part]]
+family = "corner_bracket"
+size = "HBLFSN6"
+model = "MISUMI HBLFSN6"
+source = "misumi-2019-p2735"
+screw = "M6"
+series = "3030"
+d.leg = { v = 30, at = "Reversal Tabbed Brackets drawing, 30 and 30" }
+d.width = { v = 20, at = "drawing, 20" }
+d.hole_d = { v = 6.3, at = "drawing, 2-Ø6.3" }
+d.hole_a = { v = 18, assumed = "hole centre 18 from the corner on one leg, 15 on the other: read from the drawing's dimension chains (12, 18, 30 and 12, 15, 30); check against the part" }
+d.hole_b = { v = 15, assumed = "see hole_a" }
+d.grams = { v = 15, at = "table, mass 15 g" }
+d.wall = { v = 4, assumed = "wall thickness is not clearly dimensioned (a 4 sits by the base); modelled 4 mm" }
+
+[[part]]
+family = "corner_bracket"
+size = "HBLFSN8"
+model = "MISUMI HBLFSN8"
+source = "misumi-2019-p2777"
+screw = "M8"
+series = "4040"
+d.leg = { v = 43, at = "Reversal Tabbed Brackets drawing, 43 and 43" }
+d.width = { v = 30, at = "drawing, 30" }
+d.hole_d = { v = 8.2, at = "drawing, 2-Ø8.2" }
+d.hole_a = { v = 30, assumed = "hole centre 30 from the corner on one leg, 20 on the other: read from the dimension chains (12, 30, 43 and 12, 20, 43); check against the part" }
+d.hole_b = { v = 20, assumed = "see hole_a" }
+d.grams = { v = 50, at = "table, mass 50 g" }
+d.wall = { v = 6, assumed = "wall thickness is not clearly dimensioned; modelled 6 mm" }
+
+# ---- miniature linear guides (HIWIN MGN) -------------------------------------------------------------------------
+# rail: W_R, H_R, through hole d, counterbore D x h, pitch P, end E, rail screw; block: W, H, H1, L, B, C, screw.
+[[part]]
+family = "mgn_rail"
+size = "MGN7"
+source = "hiwin-mg"
+screw = "M2"
+d.W_R = { v = 7, at = "table 3.81, WR" }
+d.H_R = { v = 4.8, at = "table 3.81, HR" }
+d.d = { v = 2.4, at = "table 3.81, d" }
+d.D = { v = 4.2, at = "table 3.81, D" }
+d.h = { v = 2.3, at = "table 3.81, h" }
+d.P = { v = 15, at = "table 3.81, P" }
+d.E = { v = 5, at = "hiwin.com catalogue, E (standard)" }
+d.kg_per_m = { v = 0.22, at = "table 3.81, weight kg/m" }
+
+[[part]]
+family = "mgn_rail"
+size = "MGN9"
+source = "hiwin-mg"
+screw = "M3"
+d.W_R = { v = 9, at = "table 3.81, WR" }
+d.H_R = { v = 6.5, at = "table 3.81, HR" }
+d.d = { v = 3.5, at = "table 3.81, d" }
+d.D = { v = 6.0, at = "table 3.81, D" }
+d.h = { v = 3.5, at = "table 3.81, h" }
+d.P = { v = 20, at = "table 3.81, P" }
+d.E = { v = 7.5, at = "hiwin.com catalogue, E (standard)" }
+d.kg_per_m = { v = 0.38, at = "table 3.81, weight kg/m" }
+
+[[part]]
+family = "mgn_rail"
+size = "MGN12"
+source = "hiwin-mg"
+screw = "M3"
+d.W_R = { v = 12, at = "table 3.81, WR" }
+d.H_R = { v = 8, at = "table 3.81, HR" }
+d.d = { v = 3.5, at = "table 3.81, d" }
+d.D = { v = 6.0, at = "table 3.81, D" }
+d.h = { v = 4.5, at = "table 3.81, h" }
+d.P = { v = 25, at = "table 3.81, P" }
+d.E = { v = 10, at = "hiwin.com catalogue, E (standard)" }
+d.kg_per_m = { v = 0.65, at = "table 3.81, weight kg/m" }
+
+[[part]]
+family = "mgn_rail"
+size = "MGN15"
+source = "hiwin-mg"
+screw = "M3"
+d.W_R = { v = 15, at = "table 3.81, WR" }
+d.H_R = { v = 10, at = "table 3.81, HR" }
+d.d = { v = 3.5, at = "table 3.81, d" }
+d.D = { v = 6.0, at = "table 3.81, D" }
+d.h = { v = 4.5, at = "table 3.81, h" }
+d.P = { v = 40, at = "table 3.81, P" }
+d.E = { v = 15, at = "hiwin.com catalogue, E (standard)" }
+d.kg_per_m = { v = 1.06, at = "table 3.81, weight kg/m" }
+
+[[part]]
+family = "mgn_block"
+size = "MGN7C"
+source = "hiwin-mg"
+rail = "MGN7"
+screw = "M2"
+d.W = { v = 17, at = "table 3.79, W" }
+d.H = { v = 8, at = "table 3.79, H (assembly height)" }
+d.H1 = { v = 1.5, at = "table 3.79, H1" }
+d.L = { v = 22.5, at = "table 3.79, L" }
+d.L1 = { v = 13.5, at = "table 3.79, L1 (steel body)" }
+d.B = { v = 12, at = "table 3.79, B" }
+d.C = { v = 8, at = "table 3.79, C" }
+d.thread_depth = { v = 2.5, at = "table 3.79, M x l = M2 x 2.5" }
+
+[[part]]
+family = "mgn_block"
+size = "MGN7H"
+source = "hiwin-mg"
+rail = "MGN7"
+screw = "M2"
+d.W = { v = 17, at = "table 3.79, W" }
+d.H = { v = 8, at = "table 3.79, H" }
+d.H1 = { v = 1.5, at = "table 3.79, H1" }
+d.L = { v = 30.8, at = "table 3.79, L" }
+d.L1 = { v = 21.8, at = "table 3.79, L1" }
+d.B = { v = 12, at = "table 3.79, B" }
+d.C = { v = 13, at = "table 3.79, C" }
+d.thread_depth = { v = 2.5, at = "table 3.79, M2 x 2.5" }
+
+[[part]]
+family = "mgn_block"
+size = "MGN9C"
+source = "hiwin-mg"
+rail = "MGN9"
+screw = "M3"
+d.W = { v = 20, at = "table 3.79, W" }
+d.H = { v = 10, at = "table 3.79, H" }
+d.H1 = { v = 2, at = "table 3.79, H1" }
+d.L = { v = 28.9, at = "table 3.79, L" }
+d.L1 = { v = 18.9, at = "table 3.79, L1" }
+d.B = { v = 15, at = "table 3.79, B" }
+d.C = { v = 10, at = "table 3.79, C" }
+d.thread_depth = { v = 3, at = "table 3.79, M3 x 3" }
+
+[[part]]
+family = "mgn_block"
+size = "MGN9H"
+source = "hiwin-mg"
+rail = "MGN9"
+screw = "M3"
+d.W = { v = 20, at = "table 3.79, W" }
+d.H = { v = 10, at = "table 3.79, H" }
+d.H1 = { v = 2, at = "table 3.79, H1" }
+d.L = { v = 39.9, at = "table 3.79, L" }
+d.L1 = { v = 29.9, at = "table 3.79, L1" }
+d.B = { v = 15, at = "table 3.79, B" }
+d.C = { v = 16, at = "table 3.79, C" }
+d.thread_depth = { v = 3, at = "table 3.79, M3 x 3" }
+
+[[part]]
+family = "mgn_block"
+size = "MGN12C"
+source = "hiwin-mg"
+rail = "MGN12"
+screw = "M3"
+d.W = { v = 27, at = "table 3.79, W" }
+d.H = { v = 13, at = "table 3.79, H" }
+d.H1 = { v = 3, at = "table 3.79, H1" }
+d.L = { v = 34.7, at = "table 3.79, L" }
+d.L1 = { v = 21.7, at = "table 3.79, L1" }
+d.B = { v = 20, at = "table 3.79, B" }
+d.C = { v = 15, at = "table 3.79, C" }
+d.thread_depth = { v = 3.5, at = "table 3.79, M3 x 3.5" }
+
+[[part]]
+family = "mgn_block"
+size = "MGN12H"
+source = "hiwin-mg"
+rail = "MGN12"
+screw = "M3"
+d.W = { v = 27, at = "table 3.79, W" }
+d.H = { v = 13, at = "table 3.79, H" }
+d.H1 = { v = 3, at = "table 3.79, H1" }
+d.L = { v = 45.4, at = "table 3.79, L" }
+d.L1 = { v = 32.4, at = "table 3.79, L1" }
+d.B = { v = 20, at = "table 3.79, B" }
+d.C = { v = 20, at = "table 3.79, C" }
+d.thread_depth = { v = 3.5, at = "table 3.79, M3 x 3.5" }
+
+[[part]]
+family = "mgn_block"
+size = "MGN15C"
+source = "hiwin-mg"
+rail = "MGN15"
+screw = "M3"
+d.W = { v = 32, at = "table 3.79, W" }
+d.H = { v = 16, at = "table 3.79, H" }
+d.H1 = { v = 4, at = "table 3.79, H1" }
+d.L = { v = 42.1, at = "table 3.79, L" }
+d.L1 = { v = 26.7, at = "table 3.79, L1" }
+d.B = { v = 25, at = "table 3.79, B" }
+d.C = { v = 20, at = "table 3.79, C" }
+d.thread_depth = { v = 4, at = "table 3.79, M3 x 4" }
+
+[[part]]
+family = "mgn_block"
+size = "MGN15H"
+source = "hiwin-mg"
+rail = "MGN15"
+screw = "M3"
+d.W = { v = 32, at = "table 3.79, W" }
+d.H = { v = 16, at = "table 3.79, H" }
+d.H1 = { v = 4, at = "table 3.79, H1" }
+d.L = { v = 58.8, at = "table 3.79, L" }
+d.L1 = { v = 43.4, at = "table 3.79, L1" }
+d.B = { v = 25, at = "table 3.79, B" }
+d.C = { v = 25, at = "table 3.79, C" }
+d.thread_depth = { v = 4, at = "table 3.79, M3 x 4" }
+
+# ---- miniature deep-groove bearings (68 series): d x D x B open, B shielded ---------------------------------------
+[[part]]
+family = "bearing68"
+size = "683"
+source = "smb-miniature"
+d.d = { v = 3, at = "683 row, d" }
+d.D = { v = 7, at = "683 row, D" }
+d.B_open = { v = 2, at = "683 row, B (open)" }
+d.B_shielded = { v = 3, at = "683ZZ row, B" }
+
+[[part]]
+family = "bearing68"
+size = "684"
+source = "smb-miniature"
+d.d = { v = 4, at = "684 row, d" }
+d.D = { v = 9, at = "684 row, D" }
+d.B_open = { v = 2.5, at = "684 row, B (open)" }
+d.B_shielded = { v = 4, at = "684ZZ row, B" }
+
+[[part]]
+family = "bearing68"
+size = "685"
+source = "ntn-2203"
+d.d = { v = 5, at = "685 row, d (matched to the bearing number by row order)" }
+d.D = { v = 11, at = "685 row, D" }
+d.B_open = { v = 3, at = "685 row, B" }
+d.B_shielded = { v = 5, at = "685ZZ row, B" }
+
+[[part]]
+family = "bearing68"
+size = "686"
+source = "nsk-e126h"
+d.d = { v = 6, at = "686 row, d" }
+d.D = { v = 13, at = "686 row, D" }
+d.B_open = { v = 3.5, at = "686 row, B" }
+d.B_shielded = { v = 5, at = "686ZZ row, B" }
+
+[[part]]
+family = "bearing68"
+size = "687"
+source = "nsk-e126h"
+d.d = { v = 7, at = "687 row, d (also SMB)" }
+d.D = { v = 14, at = "687 row, D" }
+d.B_open = { v = 3.5, at = "687 row, B" }
+d.B_shielded = { v = 5, at = "687ZZ row, B" }
+
+[[part]]
+family = "bearing68"
+size = "688"
+source = "nsk-e126h"
+d.d = { v = 8, at = "688 row, d (also SMB)" }
+d.D = { v = 16, at = "688 row, D" }
+d.B_open = { v = 4, at = "688 row, B" }
+d.B_shielded = { v = 5, at = "688ZZ row, B" }
+
+[[part]]
+family = "bearing68"
+size = "689"
+source = "nsk-e126h"
+d.d = { v = 9, at = "689 row, d" }
+d.D = { v = 17, at = "689 row, D" }
+d.B_open = { v = 4, at = "689 row, B" }
+d.B_shielded = { v = 5, at = "689ZZ row, B" }
+
+# ---- GT2 idlers -------------------------------------------------------------------------------------------------
+[[part]]
+family = "gt2_idler"
+size = "20T-5"
+model = "POWGE GT2 20T toothed idler, 6 mm belt"
+source = "powge-idler"
+kind = "toothed"
+d.bore = { v = 5, at = "bore 5 mm" }
+d.outer_d = { v = 12.15, at = "tooth outer diameter 12.15±0.05" }
+d.flange_d = { v = 18, at = "flange diameter 18" }
+d.belt_w = { v = 7, at = "toothed width 7" }
+d.width = { v = 9, at = "overall width 9" }
+
+[[part]]
+family = "gt2_idler"
+size = "smooth-5"
+model = "ZYLtech HW-BR-Idler-6x5-SMOOTH"
+source = "zyltech-idler"
+kind = "smooth"
+d.bore = { v = 5, at = "bore 5 mm" }
+d.outer_d = { v = 12, at = "running diameter 12" }
+d.flange_d = { v = 18, at = "flange diameter 18" }
+d.width = { v = 8.5, at = "total width 8.5" }
+d.belt_w = { v = 6.5, assumed = "the belt width between the flanges is not given; modelled 6.5 mm" }
+
+# ---- boards (outline, holes from a corner: x along the long edge, y across) ----------------------------------------
+[[part]]
+family = "board"
+size = "rpi4"
+model = "Raspberry Pi 4 Model B"
+source = "rpi4-mech"
+screw = "M2.5"
+holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]
+holes_at = "top view: 3.5 from the edges, 58 × 49 between centres"
+d.length = { v = 85, at = "top view, 85" }
+d.width = { v = 56, at = "top view, 56" }
+d.corner_r = { v = 3, at = "CORNER RADIUS = 3.0mm" }
+d.height = { v = 16, at = "Z=16.0 on the USB-A stacks (the drawing does not say from which face of the PCB)" }
+d.hole_d = { v = 2.7, assumed = "not printed on the Pi 4 drawing; Ø2.7 from the Pi 5 drawing, same 58 × 49 pattern" }
+d.thickness = { v = 1.4, assumed = "PCB thickness not on the drawing; modelled 1.4 mm" }
+
+[[part]]
+family = "board"
+size = "rpi5"
+model = "Raspberry Pi 5"
+source = "rpi5-mech"
+screw = "M2.5"
+holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]
+holes_at = "top view: 3.5 from the left edge, 58 × 49 between centres; the 3.5 from the bottom edge is assumed (the Pi 4 drawing's value; the Pi 5 sheet does not dimension it)"
+d.length = { v = 85, at = "top view, 85" }
+d.width = { v = 56, at = "top view, 56" }
+d.hole_d = { v = 2.7, at = "top view, ø2.7" }
+d.corner_r = { v = 3, assumed = "corners drawn rounded, radius not dimensioned; the Pi 4's 3.0 used" }
+d.height = { v = 16, assumed = "no overall height on the sheet; the Pi 4's 16 used" }
+d.thickness = { v = 1.4, assumed = "PCB thickness not on the drawing; modelled 1.4 mm" }
+
+[[part]]
+family = "board"
+size = "rpizero2w"
+model = "Raspberry Pi Zero 2 W"
+source = "rpizero2w-mech"
+screw = "M2.5"
+holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]]
+holes_at = "top view: 3.5 from every edge, 23 between centres across"
+d.length = { v = 65, at = "top view, 65" }
+d.width = { v = 30, at = "top view, 30" }
+d.hole_d = { v = 2.7, assumed = "not dimensioned on the drawing; Ø2.7 as on the Pi 5 (M2.5 screws)" }
+d.corner_r = { v = 3, assumed = "radius not dimensioned; 3 mm" }
+d.height = { v = 5, assumed = "no heights on the drawing; 5 mm envelope over the parts" }
+d.thickness = { v = 1.4, assumed = "PCB thickness not on the drawing; modelled 1.4 mm" }
+
+[[part]]
+family = "board"
+size = "uno"
+model = "Arduino UNO R4 Minima (holes as UNO R3)"
+source = "uno-r4"
+screw = "M3"
+holes = [[13.97, 2.54], [15.24, 50.8], [66.04, 35.56], [66.04, 7.62]]
+holes_at = "section 11, from the lower-left corner"
+d.length = { v = 68.58, at = "section 11, 68.58" }
+d.width = { v = 53.34, at = "section 11, 53.34" }
+d.thickness = { v = 1, at = "section 11, 1" }
+d.hole_d = { v = 3.2, at = "section 11, R1.6" }
+d.height = { v = 8.5, at = "tallest part 8.5 above the PCB top" }
+d.corner_r = { v = 0, assumed = "two 3.6 × 45° corner chamfers on the drawing are not modelled (square corners)" }
+
+[[part]]
+family = "board"
+size = "nano"
+model = "Arduino Nano (A000005)"
+source = "nano-ds"
+holes = [[1.28, 1.38], [41.92, 1.38], [1.28, 16.62], [41.92, 16.62]]
+holes_at = "40.64 × 15.24 between centres (printed); their distance to the edges is not printed: centred on the board (assumed)"
+d.length = { v = 43.2, at = "section 6, 43.2" }
+d.width = { v = 18, at = "section 6, 18" }
+d.thickness = { v = 1.6, at = "section 6, 1.6" }
+d.hole_d = { v = 1.8, at = "section 6, Ø1.8" }
+d.height = { v = 18.6, at = "overall height 18.6 including the pins" }
+
+[[part]]
+family = "board"
+size = "esp32-devkitc"
+model = "Espressif ESP32-DevKitC V4"
+source = "esp32-devkitc"
+holes = []
+holes_at = "no mounting holes on the board"
+d.length = { v = 48.26, at = "dimensions drawing, 48.26" }
+d.width = { v = 27.94, at = "dimensions drawing, 27.94" }
+d.thickness = { v = 1.6, assumed = "PCB thickness not on the drawing; modelled 1.6 mm" }
+d.height = { v = 3.5, assumed = "module height not on the drawing; 3.5 mm envelope (headers not modelled)" }
+
+[[part]]
+family = "board"
+size = "pico"
+model = "Raspberry Pi Pico (Rev3)"
+source = "pico-ds"
+screw = "M2"
+holes = [[2, 4.8], [2, 16.2], [49, 4.8], [49, 16.2]]
+holes_at = "Figure 3: 4.8 from the side, 11.4 apart, 2 from the USB end; 2 from the far end is assumed (that end's hole offset is not dimensioned)"
+d.length = { v = 51, at = "section 2: 51 × 21 mm" }
+d.width = { v = 21, at = "section 2: 51 × 21 mm" }
+d.thickness = { v = 1, at = "section 2: 1 mm thick PCB" }
+d.hole_d = { v = 2.1, at = "section 2: 4× 2.1 mm (± 0.05 mm) drilled mounting holes" }
+d.height = { v = 3, assumed = "no heights in Figure 3; 3 mm envelope over the parts" }
+
+[[part]]
+family = "board"
+size = "usbc-4090"
+model = "Adafruit USB Type C Breakout Board - Downstream Connection (product 4090), rev B"
+source = "adafruit-4090"
+screw = "M2"
+holes = [[2.54, 11.43], [17.78, 11.43]]
+holes_at = "rev B board file, from the lower-left corner"
+d.length = { v = 20.32, at = "board file outline 20.32" }
+d.width = { v = 13.97, at = "board file outline 13.97" }
+d.corner_r = { v = 2.54, at = "board file, R2.54 corners" }
+d.hole_d = { v = 2.5, at = "board file, drill 2.5" }
+d.height = { v = 5, at = "product page: 20.4 × 14.2 × 5.0 mm" }
+d.thickness = { v = 1.6, assumed = "PCB thickness not given; modelled 1.6 mm" }
+
+# ---- servos -------------------------------------------------------------------------------------------------------
+[[part]]
+family = "servo"
+size = "SG90"
+model = "TowerPro SG90"
+source = "sg90-rapid"
+d.length = { v = 22.2, at = "drawing, body 22.2" }
+d.width = { v = 11.8, at = "drawing, body 11.8" }
+d.tab_span = { v = 32.2, at = "drawing, 32.2 over the tabs" }
+d.tab_z = { v = 16, at = "drawing, 16 from the base to the tabs" }
+d.height = { v = 27, assumed = "the drawing gives 31 including the horn and no case height; TowerPro's product page table gives 27 to the top of the case (another document): used" }
+d.tab_t = { v = 2.5, assumed = "tab thickness is not given by any source read; modelled 2.5 mm" }
+
+[[part]]
+family = "servo"
+size = "MG996R"
+model = "TowerPro MG996R"
+source = "mg996r-copy"
+d.length = { v = 40.3, at = "drawing, body 40.3" }
+d.width = { v = 20, at = "drawing, body 20" }
+d.tab_span = { v = 53.6, at = "drawing, 53.6 over the tabs" }
+d.tab_z = { v = 26.6, at = "drawing, 26.6 from the base to the tabs" }
+d.height = { v = 36.6, at = "drawing, 36.6 to the top of the case" }
+d.tab_t = { v = 2.5, assumed = "tab thickness is not given by any source read; modelled 2.5 mm" }
+
+# ---- fans -------------------------------------------------------------------------------------------------------
+[[part]]
+family = "fan"
+size = "4010"
+model = "Sunon MF40100V1-1000U-A99"
+source = "sunon-mf40100"
+kind = "axial"
+holes = [[-16, -16], [16, -16], [16, 16], [-16, 16]]
+holes_at = "32 mm square between centres"
+d.width = { v = 40, at = "outline 40 × 40" }
+d.thickness = { v = 10, at = "outline, 10" }
+d.hole_d = { v = 4.3, at = "4 × Ø4.3" }
+d.hole_spacing = { v = 32, at = "32 between hole centres" }
+
+[[part]]
+family = "fan"
+size = "5015"
+model = "Mechatronics B5015"
+source = "mechatronics-b5015"
+kind = "blower"
+holes = [[18, 20], [-20, -23]]
+holes_at = "from the impeller centre (printed)"
+d.width = { v = 51, at = "frame 51 × 51 (the sheet's nominal 51 × 51 × 15)" }
+d.thickness = { v = 15.7, at = "side view, 15.7" }
+d.hole_d = { v = 4.5, at = "R2.25 hole callout" }
+d.hub_left = { v = 25.5, at = "impeller centre to the left edge, 25.5" }
+d.hub_top = { v = 23.5, at = "impeller centre to the top edge, 23.5" }
+d.outlet_w = { v = 17.6, at = "outlet opening 17.6" }
+d.outlet_h = { v = 12, at = "outlet opening 12" }
+
+# ---- switches -----------------------------------------------------------------------------------------------------
+[[part]]
+family = "micro_switch"
+size = "SS-5"
+model = "Omron SS-5 (pin plunger)"
+source = "omron-ss"
+holes = [[5.1, 2.9], [14.6, 2.9]]
+holes_at = "first hole 5.1 from the end, 9.5±0.1 apart, 2.9 above the base (read from where the dimension lines sit)"
+d.length = { v = 19.8, at = "p5, 19.8" }
+d.height = { v = 9.5, at = "p5, 9.5" }
+d.width = { v = 6.4, at = "p5, 6.4" }
+d.hole_d = { v = 2.35, at = "p5, Ø2.35 mounting holes" }
+d.panel_hole_d = { v = 2.4, at = "p5, panel mounting holes 2 × Ø2.4 or M2.3, 9.5±0.1 apart" }
+d.plunger_w = { v = 3.2, at = "p5, plunger 3.2" }
+d.op = { v = 8.4, at = "p5, OP 8.4±0.5" }
+
+[[part]]
+family = "micro_switch"
+size = "D2F"
+model = "Omron D2F (pin plunger)"
+source = "omron-d2f"
+holes = [[3.15, 1.6], [9.65, 1.6]]
+holes_at = "first hole 3.15 from the end, 6.5 apart; their height (1.6 above the base) is assumed from the modelled height and the printed 5 to the housing top"
+d.length = { v = 12.8, at = "p3, 12.8±0.15 (12.7 on the p4 plunger drawing)" }
+d.width = { v = 5.8, at = "p3, 5.8" }
+d.hole_d = { v = 2, at = "p3, Ø2 mounting holes" }
+d.height = { v = 6.6, assumed = "body height not dimensioned; modelled 6.6 mm (hole centres 5 below the housing top, printed)" }
+d.plunger_w = { v = 2.2, at = "p3, plunger Ø2.2" }
+d.op = { v = 5.5, at = "p3, OP 5.5±0.3" }
+
+[[part]]
+family = "tact_switch"
+size = "B3F-1000"
+model = "Omron B3F-1000 (6 × 6)"
+source = "omron-b3f"
+pins = [[-3.25, -2.25], [3.25, -2.25], [3.25, 2.25], [-3.25, 2.25]]
+d.length = { v = 6, at = "6 × 6" }
+d.width = { v = 6, at = "6 × 6" }
+d.height = { v = 4.3, at = "height 4.3" }
+d.body_h = { v = 3.4, at = "body 3.4 without the plunger" }
+d.plunger_d = { v = 3.5, at = "plunger Ø3.5" }
+d.pin_hole_d = { v = 1.0, at = "PCB holes Ø1.0, 6.5 × 4.5" }
+
+[[part]]
+family = "tact_switch"
+size = "B3F-4000"
+model = "Omron B3F-4000 (12 × 12)"
+source = "omron-b3f"
+pins = [[-6.25, -2.5], [6.25, -2.5], [6.25, 2.5], [-6.25, 2.5]]
+d.length = { v = 12, at = "12 × 12" }
+d.width = { v = 12, at = "12 × 12" }
+d.height = { v = 4.3, at = "height 4.3" }
+d.body_h = { v = 3.5, at = "body 3.5 without the plunger" }
+d.plunger_d = { v = 7.1, at = "plunger Ø7.1" }
+d.pin_hole_d = { v = 1.2, at = "PCB holes Ø1.2, 12.5 × 5" }
+
+# ---- DC barrel jacks ----------------------------------------------------------------------------------------------
+[[part]]
+family = "barrel_jack"
+size = "PJ-002A"
+model = "Same Sky PJ-002A (5.5 × 2.0, PCB)"
+source = "pj-002a"
+kind = "pcb"
+d.width = { v = 9, at = "body 9.0" }
+d.height = { v = 11, at = "body 11.0" }
+d.length = { v = 14.4, at = "body 14.4" }
+d.bore = { v = 6.5, at = "bore Ø6.5" }
+d.pin_d = { v = 2.0, at = "centre pin Ø2.0" }
+d.axis_z = { v = 6.5, at = "pin axis 6.5 above the PCB" }
+
+[[part]]
+family = "barrel_jack"
+size = "PJ-011B"
+model = "Same Sky PJ-011B (5.5 × 2.5, panel)"
+source = "pj-011b"
+kind = "panel"
+d.thread = { v = 13, at = "thread M13 × P1.0" }
+d.flats = { v = 11.6, at = "11.6 across the flats of the bushing" }
+d.flange_d = { v = 15.8, at = "flange Ø15.8" }
+d.flange_t = { v = 2.0, at = "flange 2.0" }
+d.thread_l = { v = 9, at = "thread length 9.0" }
+d.length = { v = 13, at = "13.0 front to the rear of the body" }
+d.pin_d = { v = 2.5, at = "centre pin Ø2.5" }
+d.nut_af = { v = 14.6, at = "nut 14.6 across flats" }
+d.nut_t = { v = 2.5, at = "nut 2.5" }
