@@ -16,7 +16,7 @@ on:
   pull_request_target:
     types: [opened, closed]
   workflow_run:
-    workflows: [CI, Interface tests, Desktop app, Real slicers, Website]
+    workflows: [CI, Interface tests, Desktop app, Dev builds, Real slicers, Website]   # failures only, in #github
     types: [completed]
   watch:
     types: [started]
@@ -44,7 +44,9 @@ concurrency:
 
 jobs:
   post:
-    if: ${{ vars.DISCORD_GUILD_ID != '' }}
+    # a dev build (vX.Y.Z-dev.N) is never announced: they are published on kaizensx/form-studio-dev, and this guard
+    # holds should one ever reach this repository (tests/test_dev_builds.py)
+    if: ${{ vars.DISCORD_GUILD_ID != '' && !(github.event_name == 'release' && contains(github.event.release.tag_name, '-dev.')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -388,6 +388,12 @@ class BotTest(Base):
         self.assertLessEqual(len(msgs), post.NOTES_MESSAGES + 3)
         self.assertIn("The notes continue on GitHub", "\n".join(m["content"] for m in msgs))
 
+    def test_a_dev_build_is_never_posted(self):
+        dev = {**self.RELEASE, "tag_name": "v1.2.0-dev.57", "name": "Form Studio 1.2.0-dev.57", "prerelease": True}
+        post.release({"action": "published", "release": dev})
+        post.post_release({**dev, "prerelease": False})
+        self.assertEqual(self.everything(), [])
+
     def test_a_release_by_tag_can_be_posted_by_hand(self):
         with mock.patch.object(post, "gh", return_value={**self.RELEASE, "prerelease": True}) as gh, \
                 mock.patch.object(sys, "argv", ["post.py", "release", "v1.1.0-preview.1"]):

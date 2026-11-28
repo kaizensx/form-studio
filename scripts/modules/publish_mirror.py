@@ -3,6 +3,7 @@
     python scripts/modules/publish_mirror.py                    show what would be uploaded (nothing is sent)
     python scripts/modules/publish_mirror.py --yes              upload with `gh release upload`
     python scripts/modules/publish_mirror.py --create --yes     first create the mirror repo (public), then upload
+    python scripts/modules/publish_mirror.py --yes --app '>=1.3.0'   the app versions the new tag serves, for the index
 
 The owner runs this; nothing else does. It refuses to publish unless every asset the lock lists is in the staging
 folder with its pinned size and SHA-256 (build_mirror.py --download all makes that folder). A split file is uploaded
@@ -17,6 +18,10 @@ Studio release ships keeps resolving for as long as people run that release (doc
 
 The mirror is a separate repository (form/modules/mirror.py MIRROR_REPO) so its releases never reach the main repo's
 release list or its release announcements.
+
+After a tag is published, the modules index (index.json on the mirror's `index` branch) gains an entry for it with
+the app versions it serves (--app, else ">=" this checkout's version without -dev) and its lock's SHA-256
+(scripts/modules/publish_index.py); without it no app would take the new tag as a module update.
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from form.modules import lock, mirror  # noqa: E402
 
@@ -47,7 +53,8 @@ here with its size and SHA-256. Form Studio checks both before it uses a file. A
 may be is carried as `.partN` files; Form Studio joins them and checks the whole file as well as each part.
 
 Releases here are never deleted and their files never change, so every Form Studio release keeps finding the files
-its lock names. The `compat` branch holds the compatibility list (`compat.json`) Form Studio and its website read.
+its lock names. The `compat` branch holds the compatibility list (`compat.json`) Form Studio and its website read;
+the `index` branch holds the modules index (`index.json`): which tag serves which Form Studio versions.
 
 The learned-reconstruction weights are licensed CC BY-NC 4.0: non-commercial use only. Their licence and attribution
 are beside them (`LICENCE-CAD-Recode-CC-BY-NC-4.0.txt`, `ATTRIBUTION-CAD-Recode-*.md`).
@@ -106,6 +113,7 @@ def main(argv=None) -> int:
     ap.add_argument("--lock", default=str(lock.LOCK_FILE))
     ap.add_argument("--repo", default=mirror.MIRROR_REPO)
     ap.add_argument("--create", action="store_true", help="create the mirror repo first (gh repo create --public)")
+    ap.add_argument("--app", default="", help="the app versions this tag serves in the modules index, e.g. '>=1.3.0'")
     ap.add_argument("--yes", action="store_true", help="really upload; without it nothing is sent")
     a = ap.parse_args(argv)
     staging = Path(a.staging).expanduser().resolve()
@@ -157,7 +165,13 @@ def main(argv=None) -> int:
         gh("release", "upload", tag, "--repo", a.repo, *todo[i:i + BATCH], capture=False)
         print(f"uploaded {min(i + BATCH, len(todo))} of {len(todo)}")
     print(f"published: {expected}")
-    return 0
+    return update_index(a.repo, tag, a.app)
+
+
+def update_index(repo: str, tag: str, app: str = "") -> int:
+    """Add the tag just published to the modules index (add-only; an entry already there stays as it is)."""
+    import publish_index
+    return publish_index.main(["--repo", repo, "--yes", *(["--app", f"{tag}={app}"] if app else [])])
 
 
 if __name__ == "__main__":

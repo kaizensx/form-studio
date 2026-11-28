@@ -28,7 +28,11 @@
 - **Module updates that never break an older app.** Newer modules are offered only when they are meant for your
   version and the compatibility list says they work with it; a program installs beside the version your app shipped
   with, so an older Form Studio on the same folder keeps its own. Security advisories for the libraries in use are
-  looked up on osv.dev when you ask, with what fixes them.
+  looked up on osv.dev when you ask, with what fixes them. The modules index they come from is published on the
+  mirror (`index.json` on its `index` branch, add-only), so this version now finds that its modules are up to date.
+- **Dev builds for the Dev channel.** Every change on dev that passes CI is built for macOS, Windows and Linux and
+  published with its checksums as `vX.Y.Z-dev.N` on a separate repository, kaizensx/form-studio-dev, which only the
+  Dev channel reads; the newest 10 are kept. They are never announced.
 - **Company networks and offline computers.** Downloads use the system's certificate store (a company CA that IT
   installed is trusted), the system proxy or HTTPS_PROXY and NO_PROXY, or a proxy and a CA file you name. A network
   that replaces HTTPS certificates is named as such, with where to add the CA. `form modules bundle --for plan` writes

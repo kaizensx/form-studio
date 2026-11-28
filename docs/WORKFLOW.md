@@ -140,13 +140,17 @@ never from a package index at install time.
   **`kaizensx/form-studio-modules`** (`form/modules/mirror.py` `MIRROR_REPO`). Without `--yes` it only shows what it
   would send. **Only the owner runs it.** A published file never changes under the same tag; a new version is a new
   tag and a new lock.
+- **The modules index** (`index.json` on the mirror's `index` branch) says which tag serves which app versions;
+  `publish_mirror.py --yes` adds the new tag to it (`--app '>=X.Y.Z'`, else `>=` this checkout's version), through
+  `scripts/modules/publish_index.py` (a dry run unless `--yes`). It is add-only: a published entry never changes.
 - A branch that changes `envs.py` must rebuild the lock in the same branch, and say in its report that the mirror
   needs a publish before release.
 - **The mirror is append-only.** Never delete, replace or edit a release or an asset on it: every tag stays at its
   URLs for as long as anyone may run the Form Studio that ships its lock ([RELEASING.md](RELEASING.md), *Supported
   versions*). `publish_mirror.py` refuses `release delete`, `delete-asset`, `edit`, `--clobber` and `repo delete`;
   `scripts/compat/watch.py mirror-tags` (the watch's daily `mirror` job) fails when any asset of any released lock
-  stops resolving.
+  stops resolving. The only repository that is pruned is `kaizensx/form-studio-dev`, where disposable dev builds
+  keep the newest 10 ([RELEASING.md](RELEASING.md), *Dev builds*).
 
 ## The newest version that passes
 

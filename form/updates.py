@@ -4,9 +4,12 @@ update is form/appupdate.py, and only when the person presses the button.
 The only network request is a GET of public release metadata:
     https://api.github.com/repos/kaizensx/form-studio/releases/latest        (Stable channel)
     https://api.github.com/repos/kaizensx/form-studio/releases?per_page=30   (Preview channel: pre-releases too)
+    https://api.github.com/repos/kaizensx/form-studio-dev/releases?per_page=30  (Dev channel: also the dev builds)
 `main` is stable releases; `dev` is the integration branch whose preview tags are published as pre-releases.
 Choose with `[updates] channel = "stable" | "preview" | "dev"` in studio.toml (Settings › Setup & Updates). Dev also
-offers builds tagged vX.Y.Z-dev.N when the owner publishes them as pre-releases; preview never does.
+offers the dev builds: every push to dev whose CI passed is built for every platform and published as a pre-release
+vX.Y.Z-dev.N on a separate repository (DEV_REPO, .github/workflows/dev-builds.yml), so the main repository's
+release list and its announcements never see them. Stable and preview never read that repository.
 
 Gradual rollout: a release may carry `<!-- form-release: {"rollout": 25} -->` in its notes. A copy then takes it only
 when its bucket (0-99) is below 25. The bucket comes from a random id made once on this computer
@@ -37,6 +40,8 @@ from . import __version__
 REPO = "kaizensx/form-studio"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 LIST_API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
+DEV_REPO = "kaizensx/form-studio-dev"
+DEV_LIST_API = f"https://api.github.com/repos/{DEV_REPO}/releases?per_page=30"
 CHANNELS = ("stable", "preview", "dev")
 RELEASES = f"https://github.com/{REPO}/releases"
 CACHE = ".form-updates.json"
@@ -164,9 +169,29 @@ def _get(url: str):
         return json.loads(r.read().decode("utf-8"))
 
 
+def sources(chan: str = "stable") -> list[str]:
+    """The release lists a channel reads: stable the latest release, preview the main list, dev also the dev builds."""
+    if chan == "dev":
+        return [LIST_API, DEV_LIST_API]
+    return [LIST_API] if chan == "preview" else [API]
+
+
 def _fetch(chan: str = "stable") -> dict | None:
-    data = pick(_get(LIST_API), chan) if chan in ("preview", "dev") else _get(API)
-    return _release(data)
+    if chan == "stable":
+        return _release(_get(API))
+    got, err = [], None
+    for url in sources(chan):
+        try:
+            d = _get(url)
+        except Exception as e:              # one list unreachable: the other still answers; both: the caller's silence
+            err = e
+            continue
+        # the dev builds' repository is trusted for dev builds only: anything else there is never offered
+        got += [r for r in d if isinstance(r, dict) and (url != DEV_LIST_API or is_dev_tag(r.get("tag_name", "")))] \
+            if isinstance(d, list) else []
+    if err is not None and not got:
+        raise err
+    return _release(pick(got, chan))
 
 
 def _release(data) -> dict | None:
