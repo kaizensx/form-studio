@@ -25,7 +25,23 @@ Kinds (pattern values in 0..1, 1 = full amplitude):
   weave      2x2 twill of rounded tows (a carbon-fibre look), triplanar   scale = tow width
   knurl      diamond knurl around `axis`                        scale = pitch
   ribs       ribs along `axis` (rings) or around it (flutes: direction="around")   scale = pitch
-  heightmap  a grayscale image (PNG/JPEG path in `image`), projection planar | cylindrical | spherical
+  heightmap  a grayscale image (PNG/JPEG path in `image`), projection triplanar | planar | cylindrical | spherical
+  wood       growth rings about `axis` bent by noise, with fine fibres along it      scale = ring spacing
+  brick      running-bond bricks (2 x scale long, scale high), mortar grooves, triplanar   scale = course height
+  leather    leather grain: soft cells over two octaves of noise                 scale = grain size
+  voronoi    alias of cells                                                       scale = cell size
+  carbon     alias of weave                                                       scale = tow width
+
+Projection is UV-free. noise, cells, grain, voronoi, leather and wood are solid (3D) patterns, so they have no seam
+anywhere; hex, weave, carbon, brick and a triplanar heightmap blend three planar projections by |n|^4 (Geiss,
+"Generating Complex Procedural Terrains Using the GPU", GPU Gems 3, ch. 1, 2007), so a curved face carries no seam
+either. Knurl and flutes round the number of repeats about the axis to a whole number, so they close.
+
+Masks: `features` (a face pick by the design's features, or by the regions of a bare mesh, form/texturing.py),
+boxes (`region`, `exclude`), and the angle mask: `skip_up_deg` / `skip_down_deg` leave smooth the triangles whose
+normal is within that angle of +`up` / -`up` (a print's top skin and its underside), with the same edge falloff.
+`symmetric=True` displaces by amplitude x (2h - 1): mid-grey stays on the surface, so the volume is about kept.
+Adaptive subdivision: edges are split to `max_edge` (default scale / 4; a heightmap: two texels at its scale).
 """
 from __future__ import annotations
 
@@ -36,7 +52,9 @@ from pathlib import Path
 import numpy as np
 
 LABEL = "mesh texture; STEP carries the smooth body"
-KINDS = ("noise", "cells", "grain", "hex", "weave", "knurl", "ribs", "heightmap")
+KINDS = ("noise", "cells", "grain", "hex", "weave", "knurl", "ribs", "heightmap", "wood", "brick", "leather", "voronoi",
+         "carbon")
+ALIASES = {"voronoi": "cells", "carbon": "weave"}
 EXPORT_BUDGET = 2_400_000          # triangles in an exported textured mesh
 VIEW_BUDGET = 700_000              # triangles in the viewer / renders
 
@@ -65,6 +83,11 @@ class MeshTexture:
                                                  # this box (a grip band on one lofted face, a stripe); fades out at
                                                  # the box's border like at a feature border
     exclude: tuple = ()                          # boxes ((lo, hi), ...) left smooth (a logo field, a seal face)
+    up: tuple = (0.0, 0.0, 1.0)                  # the angle mask's up direction (the print's Z)
+    skip_up_deg: float = 0.0                     # leave smooth triangles facing within this angle of +up (0: off)
+    skip_down_deg: float = 0.0                   # leave smooth triangles facing within this angle of -up (0: off)
+    symmetric: bool = False                      # displace by amplitude x (2h - 1): mid-grey stays on the surface
+    blur_px: float = 0.0                         # heightmap: Gaussian blur of the image before sampling, in pixels
 
     def validate(self) -> "MeshTexture":
         from ._common import need, num
@@ -76,6 +99,9 @@ class MeshTexture:
         if self.kind == "heightmap":
             need(bool(self.image) and Path(self.image).is_file(), f"MeshTexture: heightmap image not found: {self.image!r}",
                  "Give the absolute path of a grayscale PNG or JPEG.", ["image"])
+        num(self.skip_up_deg, "skip_up_deg", lo=0, hi=90)
+        num(self.skip_down_deg, "skip_down_deg", lo=0, hi=90)
+        num(self.blur_px, "blur_px", lo=0, hi=50)
         self.features = tuple(self.features or ())
         boxes = ([self.region] if self.region else []) + list(self.exclude or ())
         for b in boxes:
@@ -271,39 +297,120 @@ def _frame(axis, center):
     return ax, e1, e2, np.asarray(center, float)
 
 
+def _brick_height(u, v, s, groove):
+    """Running bond: bricks 2s long and s high, every other course shifted by s; mortar grooves groove x s wide with
+    a bevel (1 on a brick, 0 in the mortar)."""
+    row = np.floor(v / s)
+    fv = v / s - row
+    fu = (u / (2 * s) + 0.5 * (row % 2)) % 1.0
+    du = np.minimum(fu, 1 - fu) * 2 * s                 # mm to the nearest head joint
+    dv = np.minimum(fv, 1 - fv) * s                     # mm to the nearest bed joint
+    d = np.minimum(du, dv) / (max(groove, 1e-3) * s)
+    return _smooth((d - 0.5) * 2.0)
+
+
+def _triplanar(fn, V, N, *a):
+    """fn(u, v, ...) projected along x, y and z, blended by |n|^4 (Geiss 2007): no seam on a curved face."""
+    w = np.abs(N) ** 4
+    w /= w.sum(1, keepdims=True) + 1e-12
+    return (w[:, 0] * fn(V[:, 1], V[:, 2], *a) + w[:, 1] * fn(V[:, 0], V[:, 2], *a)
+            + w[:, 2] * fn(V[:, 0], V[:, 1], *a))
+
+
+def _whole(period: float, circumference: float) -> float:
+    """The period nearest `period` that fits a whole number of times round `circumference` (a repeat that closes)."""
+    if circumference <= 0 or period <= 0:
+        return period
+    return circumference / max(1, round(circumference / period))
+
+
+_IMAGES: dict = {}
+
+
+def _image(path: str, blur_px: float = 0.0) -> np.ndarray:
+    key = (str(path), float(blur_px))
+    if key not in _IMAGES:
+        from PIL import Image, ImageFilter
+        im = Image.open(path).convert("L")
+        if blur_px > 0:
+            im = im.filter(ImageFilter.GaussianBlur(radius=float(blur_px)))
+        _IMAGES.clear()
+        _IMAGES[key] = np.asarray(im, dtype=np.float64) / 255.0
+    return _IMAGES[key]
+
+
+def _bilinear(img, u, v):
+    H, W = img.shape
+    x, y = (u % 1.0) * (W - 1), (1 - (v % 1.0)) * (H - 1)
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    x1, y1 = np.minimum(x0 + 1, W - 1), np.minimum(y0 + 1, H - 1)
+    fx, fy = x - x0, y - y0
+    return (img[y0, x0] * (1 - fx) * (1 - fy) + img[y0, x1] * fx * (1 - fy) + img[y1, x0] * (1 - fx) * fy
+            + img[y1, x1] * fx * fy)
+
+
+def default_edge(spec: MeshTexture) -> float:
+    """The edge length the mesh is split to before displacing: a quarter of the pattern's period, or for an image
+    two texels at its scale, never under 0.08 mm."""
+    if spec.max_edge:
+        return float(spec.max_edge)
+    if spec.kind == "heightmap" and spec.image and Path(spec.image).is_file():
+        img = _image(spec.image, spec.blur_px)
+        return max(2.0 * float(spec.scale) / max(min(img.shape), 1), 0.08)
+    return max(float(spec.scale) / 4.0, 0.08)
+
+
 def pattern(spec: MeshTexture, V, N):
+    h = _pattern(spec, V, N)
+    return 2.0 * h - 1.0 if spec.symmetric else h
+
+
+def _pattern(spec: MeshTexture, V, N):
     s = float(spec.scale)
-    if spec.kind == "noise":
+    kind = ALIASES.get(spec.kind, spec.kind)
+    if kind == "noise":
         return _smooth((fbm(V / s, spec.octaves, spec.seed) - 0.25) / 0.5)
-    if spec.kind in ("cells", "grain"):
+    if kind == "leather":
+        F1, F2 = worley(V / (s * 0.8), spec.seed)
+        cell = _smooth((F2 - F1) / max(spec.groove * 2.6, 1e-3))
+        return 0.55 * cell + 0.30 * fbm(V / (s * 0.35), 2, spec.seed + 9) + 0.15 * fbm(V / (s * 3.0), 2, spec.seed + 3)
+    if kind in ("cells", "grain"):
         F1, F2 = worley(V / s, spec.seed)
         h = _smooth((F2 - F1) / max(spec.groove * 2, 1e-3))
-        if spec.kind == "grain":
+        if kind == "grain":
             h = 0.65 * h + 0.35 * fbm(V / (s * 0.45), 2, spec.seed + 5)
         return h
+    if kind == "brick":
+        return _triplanar(_brick_height, V, N, s, spec.groove)
     ax, e1, e2, c = _frame(spec.axis, spec.center)
     R = V - c
     z = R @ ax
     rad = np.hypot(R @ e1, R @ e2)
     th = np.arctan2(R @ e2, R @ e1)
-    if spec.kind in ("hex", "weave"):
-        fn2 = _hex_height if spec.kind == "hex" else (lambda a, b, s_, g: _weave_height(a, b, s_))
-        w = np.abs(N) ** 4
-        w /= w.sum(1, keepdims=True) + 1e-12
-        h = (w[:, 0] * fn2(V[:, 1], V[:, 2], s, spec.groove) + w[:, 1] * fn2(V[:, 0], V[:, 2], s, spec.groove)
-             + w[:, 2] * fn2(V[:, 0], V[:, 1], s, spec.groove))
-        return h
+    if kind in ("hex", "weave"):
+        fn2 = _hex_height if kind == "hex" else (lambda a, b, s_, g: _weave_height(a, b, s_))
+        return _triplanar(fn2, V, N, s, spec.groove)
+    if kind == "wood":
+        # growth rings: the distance from the axis bent by low-frequency noise, through an early/late-wood profile
+        # (a slow rise, a sharp fall); fibres: fine noise stretched along the axis
+        warp = fbm(np.stack([R @ e1, R @ e2, z / 6.0], 1) / (s * 2.5), 2, spec.seed) - 0.5
+        ring = (rad / s + 1.2 * warp) % 1.0
+        prof = np.where(ring < 0.8, ring / 0.8, (1 - ring) / 0.2)
+        fib = fbm(np.stack([(R @ e1) / (s * 0.12), (R @ e2) / (s * 0.12), z / (s * 4.0)], 1), 2, spec.seed + 4)
+        return 0.75 * _smooth(prof) + 0.25 * fib
     rref = float(np.median(rad)) if len(rad) else 1.0
     arc = th * rref
     tri = lambda x: 1 - 2 * np.abs(x - np.floor(x) - 0.5)
-    if spec.kind == "knurl":
-        return _smooth(np.minimum(tri((arc + z) / s), tri((arc - z) / s)) * 1.6)
-    if spec.kind == "ribs":
-        x = z / s if spec.direction == "along" else arc / s
+    if kind == "knurl":
+        sa = _whole(s, 2 * math.pi * rref)            # a whole number of diamonds round: no seam at the back
+        return _smooth(np.minimum(tri(arc / sa + z / s), tri(arc / sa - z / s)) * 1.6)
+    if kind == "ribs":
+        x = z / s if spec.direction == "along" else arc / _whole(s, 2 * math.pi * rref)
         return _smooth(1.6 * tri(x) - 0.3)
-    if spec.kind == "heightmap":
-        from PIL import Image
-        img = np.asarray(Image.open(spec.image).convert("L"), dtype=np.float64) / 255.0
+    if kind == "heightmap":
+        img = _image(spec.image, spec.blur_px)
+        if spec.projection == "triplanar":
+            return _triplanar(lambda a, b, s_: _bilinear(img, a / s_, b / s_), V, N, s)
         H, W = img.shape
         if spec.projection == "cylindrical":
             u = (th / (2 * math.pi)) % 1.0
@@ -366,10 +473,19 @@ def apply(P: np.ndarray, T: np.ndarray, tri_feature: list | np.ndarray, specs: l
             for b in s.exclude:
                 lo, hi = np.array(b[0]), np.array(b[1])
                 active &= ~np.all((tc >= lo) & (tc <= hi), axis=1)
+        if (s.skip_up_deg > 0 or s.skip_down_deg > 0) and active.any():
+            up = np.asarray(s.up, float)
+            up = up / (np.linalg.norm(up) or 1.0)
+            fn0 = face_normals(V, F)
+            cz = (fn0 @ up) / np.maximum(np.linalg.norm(fn0, axis=1), 1e-12)
+            if s.skip_up_deg > 0:
+                active &= cz < math.cos(math.radians(s.skip_up_deg))
+            if s.skip_down_deg > 0:
+                active &= cz > -math.cos(math.radians(s.skip_down_deg))
         if not active.any():
             info.setdefault("unused", []).append(s.kind)
             continue
-        me = s.max_edge or max(s.scale / 4.0, 0.08)
+        me = default_edge(s)
         V, F, tag, active, reached = split_long_edges(V, F, tag, active, me, budget)
         if not reached:
             info.setdefault("coarser", []).append(f"{s.kind}: triangle budget {budget} reached before {me:.2f} mm edges")

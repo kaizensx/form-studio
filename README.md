@@ -56,7 +56,7 @@ Parametric B-rep CAD, every requirement proved on the solid, on your computer.</
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/numbers-1-dark.svg">
-    <img src="docs/readme/numbers-1-light.svg" width="414" alt="164 MCP tools for any agent. 18 agent apps, model APIs and local models.">
+    <img src="docs/readme/numbers-1-light.svg" width="414" alt="167 MCP tools for any agent. 18 agent apps, model APIs and local models.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/numbers-2-dark.svg">
@@ -86,7 +86,7 @@ Form Studio sits between your agent and the CAD kernel and keeps the record of w
 ```mermaid
 flowchart LR
   you(["You: words, a photo,<br/>a sketch, a part, a link"]) --> agent["Your agent<br/>app, model API or local model"]
-  agent -- "164 MCP tools · form CLI" --> engine["Form Studio engine<br/>parameters with provenance<br/>revisions · hashed outputs"]
+  agent -- "167 MCP tools · form CLI" --> engine["Form Studio engine<br/>parameters with provenance<br/>revisions · hashed outputs"]
   engine --> kernel["CAD kernel<br/>B-rep solids, feature by feature"]
   kernel --> checks["Checks<br/>solid · mesh · fits · joints"]
   checks --> release{{"You approve<br/>files frozen with SHA-256"}}
@@ -329,7 +329,7 @@ form tool get_project '{"project": "desk-stand"}'                               
 | | |
 |---|---|
 | **Every command** | [docs/CLI.md](docs/CLI.md) |
-| **164 MCP tools** | [docs/MCP.md](docs/MCP.md) |
+| **167 MCP tools** | [docs/MCP.md](docs/MCP.md) |
 | **How the engine is built** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | **Strength studies and their verification** | [docs/STRENGTH.md](docs/STRENGTH.md) |
 | **Engineering calculators and their verification** | [docs/CALCULATORS.md](docs/CALCULATORS.md) |
@@ -339,6 +339,9 @@ form tool get_project '{"project": "desk-stand"}'                               
 | **Cost per process, with sourced rates** | [docs/COST.md](docs/COST.md) |
 | **Tolerance stack-up and its verification** | [docs/TOLERANCES.md](docs/TOLERANCES.md) |
 | **Lattices and TPMS infill, with their verification** | [docs/LATTICES.md](docs/LATTICES.md) |
+| **Displacement textures as a feature** | [docs/TEXTURES.md](docs/TEXTURES.md) |
+| **Process-grade meshes with their quality numbers** | [docs/MESHING.md](docs/MESHING.md) |
+| **Scan check: a scan against the design** | [docs/SCAN_CHECK.md](docs/SCAN_CHECK.md) |
 | **A profile from a photo, and four-bar synthesis** | [docs/PHOTO_AND_LINKAGES.md](docs/PHOTO_AND_LINKAGES.md) |
 
 ## Community

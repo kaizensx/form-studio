@@ -20,7 +20,7 @@ Node {
     readonly property var r: live && Results.onPart ? Results.r : null
     readonly property string kind: r ? r.kind : ""
     // whether the result stands in for the clay part (the part is then not drawn under it)
-    readonly property bool covers: kind === "field" || kind === "dfm" || kind === "cam" || kind === "topology" || kind === "lattice" || (kind === "flat" && foldK < 0.5)
+    readonly property bool covers: kind === "field" || kind === "dfm" || kind === "cam" || kind === "topology" || kind === "lattice" || kind === "scan" || (kind === "flat" && foldK < 0.5)
     readonly property real px: port ? port.dist * 0.00044 : 1        // about one pixel at the part, in millimetres
     property alias fieldGeo: fgeo
     property alias fieldModel: fmodel
@@ -110,6 +110,10 @@ Node {
             for (i = 0; i < 8; i++) for (var bit = 1; bit < 8; bit <<= 1) if (!(i & bit)) { var p = c(i), q = c(i | bit); out.push(p[0], p[1], p[2], q[0], q[1], q[2]) }
             return out }
         color: Theme.alpha(Theme.ink, 0.45) }
+
+    // ── scan check: the scan on the part, coloured by its signed deviation (ScanLayer.qml) ──
+    property alias scanLayer: scanl
+    ScanLayer { id: scanl; host: lay }
 
     // ── tolerance stack-up: the loop through the mates (docs/TOLERANCES.md, `draw`): each link along the gap's
     //    direction, the gap itself lit, a tick on every face of the loop along its normal ──

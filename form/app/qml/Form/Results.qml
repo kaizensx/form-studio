@@ -11,7 +11,7 @@ import QtQuick
 // LegendStrip is its legend under the part, ResultCard its numbers in the opened row, DrawingPane the sheet.
 QtObject {
     id: rs
-    readonly property var apps: ["strength", "dfm", "cam", "sheet", "drawing", "motion", "stack", "topology", "inverse", "printOrient", "lattice"]
+    readonly property var apps: ["strength", "dfm", "cam", "sheet", "drawing", "motion", "stack", "topology", "inverse", "printOrient", "lattice", "scan"]
     // engines that are not on this branch yet: their entries will name these apps (form/resultview.py LATER)
     readonly property var later: []
     function draws(e) { return !!e && apps.indexOf(e.app || "") >= 0 }
@@ -184,6 +184,16 @@ QtObject {
     function latAt(v) {
         v = Math.max(0, Math.min(1, v))
         return v < 0.6 ? _mixLin(latLow, latMid, _smooth(v / 0.6)) : _mixLin(latMid, latHigh, _smooth((v - 0.6) / 0.4))
+    }
+    // A scan's signed deviation (ScanLayer, ScanScale): a diverging scale on the field shader's 0.6 midpoint, missing
+    // material blue, extra material warm, the surface itself the part's clay. Blue against orange stays apart for the
+    // common colour-vision deficiencies.
+    readonly property color devLow: Theme.dark ? "#4f8fe8" : "#2c64b8"
+    readonly property color devMid: Theme.clay
+    readonly property color devHigh: Theme.dark ? "#ff8a4c" : "#c4501b"
+    function devAt(v) {
+        v = Math.max(0, Math.min(1, v))
+        return v < 0.6 ? _mixLin(devLow, devMid, _smooth(v / 0.6)) : _mixLin(devMid, devHigh, _smooth((v - 0.6) / 0.4))
     }
     function fmt(v, unit) {
         if (v === null || v === undefined || isNaN(v)) return ""
