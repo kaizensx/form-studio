@@ -480,6 +480,13 @@ def _store_state(ctx, s: Study, full: bool) -> dict:
 def listing(st, p: dict, group: str | None = None, include_na: bool = True) -> dict:
     ctx = Ctx(st, p)
     rows = [entry(ctx, s) for s in registry() if group in (None, s.group)]
+    from . import benchcards                      # the opened row: works on, you give, you get, needs, an example
+    for r in rows:
+        try:
+            r["card"] = benchcards.card(r)
+            r["start"] = benchcards.starter(r, st.cfg)
+        except Exception:                         # noqa: BLE001 - a card never breaks the list
+            r["card"], r["start"] = None, None
     if not include_na:
         rows = [r for r in rows if r["state"] != "n/a"]
     counts = {k: sum(1 for r in rows if r["state"] == k) for k in STATES}

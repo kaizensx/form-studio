@@ -140,7 +140,31 @@ class Journeys(unittest.TestCase):
     def test_direct_drag(self):             # wave N: drag a face or a handle, a live preview, one revision on release, a refusal snaps back
         self.journey("direct_drag.py", env_extra={"FORM_APPEARANCE": "dark"})
 
-    def test_viewport_stress(self):         # orbit, pan and zoom to extremes with panels toggling: never a black view
+    def test_typed_values(self):            # typing a number while dragging a face: Enter sets exactly it; out of range is refused
+        self.journey("typed_values.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_gizmo(self):                   # the move, rotate and scale gizmo: a part's placement and the body's, written as one revision
+        self.journey("gizmo.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_gizmo_light(self):
+        self.journey("gizmo.py", size="1100x700", env_extra={"FORM_APPEARANCE": "light"})
+
+    def test_dim_on_model(self):            # double-click a dimension on the stage, type the size: its parameter is solved and the part rebuilds
+        self.journey("dim_on_model.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_viewcube_picks(self):          # the view cube's 26 views: faces, edges and corners, the camera gliding there; clarify selection
+        self.journey("viewcube_picks.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_viewcube_picks_light(self):
+        self.journey("viewcube_picks.py", size="1100x700", env_extra={"FORM_APPEARANCE": "light"})
+
+    def test_bench_speed(self):             # the Bench sheet: Enter runs the first fitting match, stars, Start, example pictures and sizes
+        self.journey("bench_speed.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_bench_speed_light(self):
+        self.journey("bench_speed.py", size="1100x700", env_extra={"FORM_APPEARANCE": "light"})
+
+    def test_viewport_stress(self):        # orbit, pan and zoom to extremes with panels toggling: never a black view
         self.journey("viewport_stress.py")
 
     def test_remodel(self):                 # a faceted solid drawn smooth; Rebuild as editable CAD starts the remodel brief

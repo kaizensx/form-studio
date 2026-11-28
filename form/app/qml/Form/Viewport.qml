@@ -48,7 +48,7 @@ Item {
     property string shading: "studio"        // studio | clay | technical | xray | silhouette
     readonly property int shadeN: mapShown || sketching || lite ? 0 : ({ studio: 0, clay: 1, technical: 2, xray: 3, silhouette: 4 })[shading] || 0
     readonly property bool xrayOn: shadeN === 3
-    readonly property color flatColor: shadeN === 2 ? (Theme.dark ? "#262a2f" : "#f7f5f0") : shadeN === 4 ? (Theme.dark ? "#e7e3da" : "#1f2023") : "#000000"
+    readonly property color flatColor: shadeN === 2 ? (Theme.dark ? "#262a2f" : "#f7f5f0") : shadeN === 4 ? (Theme.dark ? "#e4e0d6" : "#2b3038") : "#000000"
     // the edge's width in render pixels, the same at any distance: today's hairline (one render pixel) while the part
     // fills the stage, up to twice that as it gets small on screen (zoomed out), where a hairline drops out
     readonly property real dpr: Screen.devicePixelRatio
@@ -68,10 +68,10 @@ Item {
     readonly property real edgePx: (shadeN === 2 ? 1.25 : 1) * (dpr < 1.5 ? 1 + 0.6 * zoomOutK : 1 + 0.75 * zoomOutK)
     readonly property vector2d renderPx: Qt.vector2d(Math.max(1, width * dpr), Math.max(1, height * dpr))
     function edgeTone(part) {                // the visible edges' colour in this preset
-        return shadeN === 2 ? (Theme.dark ? "#e4e6e8" : "#1b1c1e") : shadeN === 3 ? Theme.alpha(Theme.ink, Theme.dark ? 0.9 : 0.8) : edgeColor(part)
+        return shadeN === 2 ? (Theme.dark ? "#e4e6e8" : "#1b1c1e") : shadeN === 3 ? Theme.alpha(Theme.ink, Theme.dark ? 0.96 : 0.94) : edgeColor(part)
     }
     readonly property color hiddenTone: shadeN === 2 ? (Theme.dark ? Qt.rgba(0.89, 0.9, 0.91, 0.42) : Qt.rgba(0.11, 0.11, 0.12, 0.38))
-                                                     : Theme.alpha(Theme.ink, Theme.dark ? 0.34 : 0.3)
+                                                     : Theme.alpha(Theme.ink, Theme.dark ? 0.44 : 0.42)
     readonly property bool edgesShown: shadeN !== 4
     readonly property bool hiddenShown: shadeN === 2 || shadeN === 3
     Behavior on ghostParts { NumberAnimation { duration: Theme.reduced ? 0 : 140 } }
@@ -122,6 +122,14 @@ Item {
     property string sectionAxis: ""
     property real sectionT: 0.5
     signal picked(string feature)
+    signal pickedHit(var hit)                // the same click, with the part and the point under it (the gizmo picks a part)
+    // the gizmo (Gizmo.qml): on while its tool is; gizmoPv is where the part would go during a drag, drawn here until
+    // the engine has written the placement into the design and the rebuilt part has landed. { ids (parts) | body,
+    // about, move, axis, deg, scale }, all in design millimetres and degrees.
+    property bool gizmoOn: false
+    property var gizmoPv: null
+    function _gizmoRot() { return gizmoPv && gizmoPv.deg ? Quaternion.fromAxisAndAngle(gizmoPv.axis, gizmoPv.deg) : Qt.quaternion(1, 0, 0, 0) }
+    readonly property bool _gizBody: !!gizmoPv && !!gizmoPv.body
     property var hiddenFeatures: []          // feature ids not drawn (their edges stay, so the part still reads)
     // a game asset's LOD instead of the design (GameSheet): { positions, indices, uvs } from form/game/app.py lod()
     property var game: null
@@ -256,6 +264,10 @@ Item {
             return { pos: Qt.vector3d(at.m[0][3] + plateOffset(at.n), at.m[1][3], at.m[2][3]), rot: _quat(at.m) }
         }
         var pl = x.placement, t = Qt.vector3d(pl.t[0], pl.t[1], pl.t[2]), q = Qt.quaternion(pl.q[0], pl.q[1], pl.q[2], pl.q[3])
+        if (gizmoPv && gizmoPv.ids && gizmoPv.ids.indexOf(x.id) >= 0) {        // a gizmo drag: where it would go (at rest)
+            var gr = _gizmoRot()
+            t = gr.times(t.minus(gizmoPv.about)).plus(gizmoPv.about).plus(gizmoPv.move); q = gr.times(q)
+        }
         var ch = chainOf(x)
         for (var i = ch.length - 1; i >= 0; i--) {
             var j = jointById(ch[i]), v = j ? ((at || pose)[j.id] || 0) : 0
@@ -295,6 +307,11 @@ Item {
     // ── points on parts, from the print frame (where the engine computes) to where the part is drawn now ──
     // Measurements and selections keep their points on the part as printed, with the part's id, so they ride along
     // when the view changes between print layout, assembled and exploded, or a joint moves.
+    function partOfFeature(f) {               // the assembly part whose meshes carry feature f ("" when none)
+        var m = _meshByPart || ({})
+        for (var k in m) { var ms = m[k] || []; for (var i = 0; i < ms.length; i++) if (ms[i].feature === f) return k }
+        return ""
+    }
     function partById(id) {
         var ps = asm ? asm.parts : []
         for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i]
@@ -538,6 +555,15 @@ Item {
         var d = box ? frame(b, Math.min(1.25, slack)) : homeDist(a, v[1])
         az = a; el = v[1]; target = center(b); dist = d
         _moved = !!box; if (!box) _homeDist = d
+    }
+    // the view cube's 26 (ViewCube.qml): look from azimuth a, elevation e at the whole part, gliding there
+    function setAzEl(a, e, animate) {
+        stopCoast(); tween = animate !== false
+        while (a - az > 180) a -= 360
+        while (a - az < -180) a += 360
+        var d = homeDist(a, e)
+        az = a; el = Math.max(-89, Math.min(89, e)); target = center(bounds); dist = d
+        _moved = false; _homeDist = d
     }
     // ── the whole part, inside the free area ──
     // The framing above is by the bounding sphere: right for most parts, but a tall one (a vase, a hook, a box with its
@@ -1096,9 +1122,11 @@ Item {
                 id: design
                 objectName: "designNode"
                 // turned only while a print orientation is previewed (vp.orientK); otherwise the identity, about the middle
-                pivot: vp._orientMid
-                position: vp.shift.plus(vp._orientMid).plus(Qt.vector3d(0, 0, vp._orientLift))
-                rotation: vp.orientQ
+                // or, during a gizmo drag on a one-body design, moved, turned and scaled about the body's middle
+                pivot: vp._gizBody ? vp.gizmoPv.about : vp._orientMid
+                position: vp._gizBody ? vp.shift.plus(vp.gizmoPv.about).plus(vp.gizmoPv.move) : vp.shift.plus(vp._orientMid).plus(Qt.vector3d(0, 0, vp._orientLift))
+                rotation: vp._gizBody ? vp._gizmoRot() : vp.orientQ
+                scale: vp._gizBody ? Qt.vector3d(vp.gizmoPv.scale, vp.gizmoPv.scale, vp.gizmoPv.scale) : Qt.vector3d(1, 1, 1)
                 InkLine { points: vp.inkLines; color: Theme.datum; weight: 2; port: vp; visible: vp.sketching }
                 InkLine { points: vp.inkLit; color: Theme.datumHi; weight: 3; port: vp; visible: vp.sketching; bias: 2 }
                 Repeater3D {
@@ -1636,6 +1664,36 @@ Item {
             Rectangle { x: parent.width * dline.k - 2.5; y: -2.5; width: 5; height: 5; radius: 2.5; color: Theme.datum; antialiasing: true; opacity: Math.min(1, dline.k * 6) }
         }
     }
+    // ── a dimension edited on the model: double-click a number, type the size, Enter. The engine traces the size to
+    // the parameter that drives it and solves the value that gives it (form/stagetools.py dim_edit: a rebuild per
+    // candidate, then secant steps, each a rebuild); the value is set and saved as one revision, which rebuilds the
+    // part. With a draft open it joins the draft instead. What happened is said under the number. ──
+    property int dimEditing: -1
+    property int dimBusy: -1
+    property string dimSaid: ""
+    property bool dimBad: false
+    readonly property var dimNames: ["width", "depth", "height"]
+    function editDim(i, text, shown) {
+        var t = Number(String(text).replace(",", "."))
+        dimEditing = -1
+        if (!isFinite(t) || t <= 0) { dimSaid = "A size is a length above zero, in millimetres."; dimBad = true; dimSay.restart(); return }
+        if (Math.abs(t - shown) < 0.005) return
+        dimBusy = i; dimSaid = "Finding what sets the " + dimNames[i] + "…"; dimBad = false
+        var own = !Store.hasDraft
+        Store.ppost("/dim_edit", { axis: i, target: t, mm: shown, values: Store.draftValues || ({}) }).then(function (r) {
+            vp.dimBusy = -1
+            if (!r.best || r.value === undefined) { vp.dimSaid = r.text || "No parameter sets this size."; vp.dimBad = true; dimSay.restart(); return }
+            vp.dimSaid = r.text; vp.dimBad = !r.exact
+            Store.setParam(r.best.key, r.value, true)
+            if (own) {
+                Store.draftNote = "Set the overall " + vp.dimNames[i] + " to " + F.fmt(r.size_mm, 2) + " mm on the model (" + r.best.label + " " + F.fmt(r.best.value, 2) + " → " + F.fmt(r.value, 3) + ")"
+                Store.draftOrigin = "user"
+                Store.commit()
+            }
+            dimSay.restart()
+        }, function (e) { vp.dimBusy = -1; vp.dimSaid = e && e.message ? e.message : "It could not be set."; vp.dimBad = true; dimSay.restart() })
+    }
+    Timer { id: dimSay; interval: 6000; onTriggered: vp.dimSaid = "" }
     // dimension numbers, on the 3D dimension lines: small capsules, the number in mono
     Repeater {
         id: dimLabels
@@ -1648,12 +1706,42 @@ Item {
             property int cand: -1
             // what is drawn so far while a build-up runs (it counts up to each new value), else the whole part
             readonly property real mm: index === 0 ? vp.dimHi.x - vp.dimLo.x : index === 1 ? vp.dimHi.y - vp.dimLo.y : vp.dimHi.z - vp.dimLo.z
-            width: Math.ceil(t.implicitWidth) + 14; height: 21; radius: height / 2
-            color: Theme.dark ? Qt.rgba(0.055, 0.059, 0.078, 0.82) : Qt.rgba(1, 1, 1, 0.9); border.width: 1; border.color: Theme.alpha(Theme.datum, Theme.dark ? 0.35 : 0.3)
+            height: 21; radius: height / 2
+            color: Theme.dark ? Qt.rgba(0.055, 0.059, 0.078, 0.82) : Qt.rgba(1, 1, 1, 0.9); border.width: 1
             opacity: shown ? 1 : 0; visible: opacity > 0.01                // a label that loses its seat fades, never blinks
             Behavior on opacity { NumberAnimation { duration: shown ? 220 : 120 } }
-            Text { id: t; anchors.centerIn: parent; text: F.fmt(dl.mm, 1); color: Theme.dark ? "#d9f9ff" : Theme.datumHi; font.family: Theme.mono; font.pixelSize: Theme.tFine; font.weight: 500; renderType: Theme.textRender }
+            readonly property bool editing: vp.dimEditing === index
+            z: 3                                       // above the orbit area: a double click edits it
+            width: Math.ceil(editing ? Math.max(48, ed.contentWidth + 6) : t.implicitWidth) + 14
+            border.color: editing || vp.dimBusy === index ? Theme.datum : Theme.alpha(Theme.datum, Theme.dark ? 0.35 : 0.3)
+            Text { id: t; anchors.centerIn: parent; visible: !dl.editing; text: vp.dimBusy === dl.index ? "…" : F.fmt(dl.mm, 1); color: Theme.dark ? "#d9f9ff" : Theme.datumHi; font.family: Theme.mono; font.pixelSize: Theme.tFine; font.weight: 500; renderType: Theme.textRender }
+            TextInput {
+                id: ed
+                objectName: "dimInput"
+                anchors.centerIn: parent; visible: dl.editing; enabled: dl.editing
+                color: Theme.dark ? "#d9f9ff" : Theme.datumHi; font.family: Theme.mono; font.pixelSize: Theme.tFine; font.weight: 500
+                selectionColor: Theme.alpha(Theme.datum, 0.35); selectByMouse: true
+                validator: RegularExpressionValidator { regularExpression: /[0-9]*[.,]?[0-9]*/ }
+                onVisibleChanged: if (visible) { text = F.fmt(dl.mm, 1); selectAll(); forceActiveFocus() }
+                Keys.onReturnPressed: vp.editDim(dl.index, text, dl.mm)
+                Keys.onEnterPressed: vp.editDim(dl.index, text, dl.mm)
+                Keys.onEscapePressed: vp.dimEditing = -1
+                onActiveFocusChanged: if (!activeFocus && dl.editing) vp.dimEditing = -1
+            }
+            MouseArea { id: dimMa; anchors.fill: parent; enabled: !dl.editing && vp.interactive && !vp.lite && !!Store.pid; hoverEnabled: true
+                cursorShape: Qt.IBeamCursor
+                onDoubleClicked: vp.dimEditing = dl.index }
+            Tip { show: !dl.editing && dimMa.containsMouse; text: "Double-click to type the " + vp.dimNames[dl.index] + ": the parameter that sets it is found and solved, and the part rebuilds." }
         }
+    }
+    // what a typed dimension did, under the stage's dimension numbers
+    Rectangle {
+        objectName: "dimSaid"
+        visible: vp.dimSaid !== "" && vp.interactive
+        x: Math.round((vp.width - width) / 2); y: Math.round(vp.height - vp.shownBottom - height - 14)
+        width: Math.min(vp.width - 40, dsT.implicitWidth + 20); height: dsT.implicitHeight + 10; radius: Theme.rXs
+        color: Theme.alpha(Theme.plate2, 0.96); border.color: Theme.alpha(vp.dimBad ? Theme.amber : Theme.datum, 0.55)
+        Txt { id: dsT; x: 10; y: 5; width: Math.min(vp.width - 60, implicitWidth); kind: "fine"; tone: 1; wrapMode: Text.WordWrap; text: vp.dimSaid }
     }
 
     // labels of map markers and measurements, beside their 3D points
@@ -1829,7 +1917,12 @@ Item {
             if (e.button !== Qt.LeftButton) return
             if (vp.measuring) probe(e.x, e.y)
             else if (vp.selecting) pick(e.x, e.y, !!(e.modifiers & Qt.ShiftModifier))
-            else if (!vp.mapShown) vp.picked(hit(e.x, e.y))
+            else if (!vp.mapShown) {
+                var hh = vp.hitAt(e.x, e.y)
+                var many = vp.gizmoOn ? [] : vp.overlapsAt(e.x, e.y, !!(e.modifiers & Qt.AltModifier))
+                if (many.length > 1) { pickList.show(vp.clarifyRows(many), e.x, e.y); return }
+                vp.picked(hit(e.x, e.y)); vp.pickedHit(hh)
+            }
         }
         property bool held: false
         property real _t: 0                              // the last orbit move, and the hand's speed then (degrees a second)
@@ -1846,6 +1939,93 @@ Item {
     }
     // Cmd-drag (Ctrl-drag) on a face changes the parameter that drives it (FaceDrag.qml, form/dragface.py)
     FaceDrag { id: faceDrag; vp: vp; anchors.fill: parent; enabled: vp.interactive && !vp.lite }
+    // the move, rotate and scale gizmo (Gizmo.qml, form/stagetools.py): presses on its handles only
+    Gizmo { id: gizmo; vp: vp; anchors.fill: parent; on: vp.gizmoOn && vp.interactive && !vp.lite }
+    readonly property alias gizmo: gizmo
+
+    // ── clarify selection: picks that overlap under the pointer ──
+    // The list follows the pick model (a click takes the body or part, Tab goes on to its face, edge or feature): for
+    // the nearest surface it offers the body (or part), the face, the edge nearest the point (the engine finds it, as
+    // Annotate's edge pick does) and the feature; then the features of the other surfaces it overlaps.
+    // Every surface the ray meets (Qt Quick 3D pickAll), nearest first, one row per feature (and part). A click lists
+    // them when the next one is within a hair of the first: faces that lie on each other (a part seated on or in
+    // another, two features that share a surface): within 2 screen pixels' worth of depth, at least 0.25 mm. Alt-click lists
+    // everything under the pointer. A plain click elsewhere picks the nearest, as it always did.
+    function overlapsAt(x, y, all) {
+        var rs = view.pickAll(x, y), out = [], seen = {}, d0 = -1
+        var near = Math.max(0.25, 2 * mmPerPx)
+        for (var i = 0; i < rs.length; i++) {
+            var o = rs[i].objectHit
+            if (!o || o.feature === undefined || !o.feature) continue
+            var key = (o.part || "") + "|" + o.feature
+            if (seen[key]) continue
+            if (d0 < 0) d0 = rs[i].distance
+            if (!all && rs[i].distance - d0 > near) break
+            seen[key] = true
+            var l = rs[i].position
+            out.push({ feature: o.feature, part: o.part || "", depth: rs[i].distance - d0, at: [l.x, l.y, l.z] })
+        }
+        return out
+    }
+    // the rows the list shows for what overlapsAt found: body, face, edge and feature of the nearest, then the others
+    function clarifyRows(hits) {
+        if (!hits.length) return []
+        var h = hits[0], rows = [
+            { kind: "body", part: h.part, feature: h.feature, at: h.at, depth: 0, text: h.part ? _partLabel(h.part) : "The body" },
+            { kind: "face", part: h.part, feature: h.feature, at: h.at, depth: 0, text: "Face of " + _featLabel(h.feature) },
+            { kind: "edge", part: h.part, feature: h.feature, at: h.at, depth: 0, text: "Edge nearest the point" },
+            { kind: "feature", part: h.part, feature: h.feature, at: h.at, depth: 0, text: _featLabel(h.feature) }]
+        for (var i = 1; i < hits.length; i++)
+            rows.push({ kind: "feature", part: hits[i].part, feature: hits[i].feature, at: hits[i].at, depth: hits[i].depth,
+                        text: (hits[i].part ? _partLabel(hits[i].part) + " · " : "") + _featLabel(hits[i].feature) })
+        return rows
+    }
+    function _featLabel(id) { var f = Store.featureById ? Store.featureById(id) : null; return f && f.label ? f.label : id }
+    function _partLabel(id) { var p = partById(id); return p && p.label ? p.label : id }
+    Rectangle {
+        id: pickList
+        objectName: "pickList"
+        visible: false
+        property var rows: []
+        property real ax: 0
+        property real ay: 0
+        function show(rows, x, y) { pickList.rows = rows; ax = x; ay = y; visible = true; forceActiveFocus(); vp.hoveredFeature("", 0, 0) }
+        // a row: the body or part, a face or an edge (as Annotate picks them: the engine analyses the point), or a feature
+        function choose(r) {
+            visible = false
+            if (r.kind === "face" || r.kind === "edge") { vp.selPicked([{ kind: r.kind, at: r.at, part: r.part }], false); return }
+            vp.picked(r.kind === "body" ? "" : r.feature)
+            vp.pickedHit({ part: r.part, feature: r.kind === "body" ? "" : r.feature, kind: r.kind })
+        }
+        x: Math.max(6, Math.min(vp.width - width - 6, ax - 14)); y: Math.min(vp.height - height - 6, ay + 14)
+        width: Math.max(200, plCol.implicitWidth + 12); height: plCol.implicitHeight + 10; radius: Theme.rXs
+        color: Theme.alpha(Theme.plate2, 0.97); border.color: Theme.rule
+        z: 20
+        Keys.onEscapePressed: visible = false
+        onActiveFocusChanged: if (!activeFocus) visible = false
+        Column {
+            id: plCol
+            x: 6; y: 5; spacing: 1
+            Txt { kind: "fine"; tone: 3; text: "Under the pointer"; leftPadding: 6; bottomPadding: 2 }
+            Repeater {
+                model: pickList.rows
+                Rectangle {
+                    objectName: "pickRow"
+                    required property var modelData
+                    required property int index
+                    width: Math.max(188, plRow.implicitWidth + 16); height: 24; radius: 6
+                    color: plMa.containsMouse ? Theme.washHover : "transparent"
+                    Row { id: plRow; x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                        Txt { kind: "fine"; tone: 3; mono: true; width: 52; text: ({ body: modelData.part ? "part" : "body", face: "face", edge: "edge", feature: "feature" })[modelData.kind]; wrapMode: Text.NoWrap }
+                        Txt { kind: "fine"; tone: 1; text: modelData.text; wrapMode: Text.NoWrap }
+                        Txt { kind: "fine"; tone: 3; mono: true; visible: modelData.depth > 0; text: "+" + F.fmt(modelData.depth, 1) + " mm"; wrapMode: Text.NoWrap } }
+                    MouseArea { id: plMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onEntered: vp.hovered = modelData.kind === "body" ? "" : modelData.feature
+                        onClicked: pickList.choose(modelData) }
+                }
+            }
+        }
+    }
     readonly property bool dragging: faceDrag.active || faceDrag.busy      // a face or handle drag (wave N): the hover chip steps aside
     PinchHandler {
         id: pinch

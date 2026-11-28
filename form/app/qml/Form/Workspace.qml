@@ -176,6 +176,8 @@ Item {
                                                     hint: Store.hasDraft ? "Commit or discard the draft first." : undefined }
         if (_annotateKinds.indexOf(id) >= 0) return { active: ws.tool === "annotate" && Ws.want === id, enabled: !sim }
         if (id === "pattern") return { active: Ws.want === "pattern", enabled: !sim }
+        if (id === "transform") return { active: ws.tool === "transform" && !sim, enabled: !sim && !Store.hasDraft,
+                                         hint: Store.hasDraft ? "Commit or discard the draft first." : undefined }
         if (id === "analyze") return { active: ws.tool === "analyze" && !sim, marked: !!Store.analysisMap }
         if (id === "mass") return { active: Store.massOn, toggle: true, enabled: !sim, label: Store.massOn ? "Hide mass" : "Mass" }
         if (id === "section") return { active: ws.tool === "section" && !sim, marked: !!Store.sectionNow() }
@@ -204,7 +206,7 @@ Item {
         if (_sketchKinds.indexOf(id) >= 0) { ws.setTool("sketch", id); return }
         if (_annotateKinds.indexOf(id) >= 0) { ws.setTool("annotate", id); return }
         if (id === "pattern") { ws.setTool("select", "pattern"); return }
-        if (id === "select" || id === "measure" || id === "annotate" || id === "analyze" || id === "section" || id === "assembly" || id === "history" || id === "views") { ws.setTool(id); return }
+        if (id === "select" || id === "measure" || id === "annotate" || id === "analyze" || id === "section" || id === "assembly" || id === "history" || id === "views" || id === "transform") { ws.setTool(id); return }
         if (id === "mass") { Store.massOn = !Store.massOn; return }
         if (id === "holds") { Store.toggleCompanions(); return }
         if (id === "plates") { if (ws.tool !== "assembly") ws.setTool("assembly"); Store.setAsmMode("print"); return }
@@ -318,6 +320,7 @@ Item {
     Shortcut { sequence: "A"; enabled: ws.keys; onActivated: ws.checkTool("analyze") }
     Shortcut { sequence: "E"; enabled: ws.keys && !!Store.assembly; onActivated: ws.checkTool("assembly") }
     Shortcut { sequence: "T"; enabled: ws.keys; onActivated: ws.checkTool("history") }
+    Shortcut { sequence: "Q"; enabled: ws.keys && !ws.sim; onActivated: ws.toolRun("transform") }
 
     // ── the build-up: a new build from the agent (or a pick, or a measurement) grows in feature by feature, in build
     //    order, each one named as it arrives, so you watch the part being made. It is the real geometry of this
@@ -437,6 +440,7 @@ Item {
             Component.onDestruction: if (Store.viewer === vp) Store.viewer = null
             Timer { id: glide; interval: 400; onTriggered: vp.insetGlide = true }
             onPicked: function (f) { Store.pick(f) }
+            gizmoOn: ws.tool === "transform" && !ws.sim
             onHoveredFeature: function (f, x, y) { chip.feat = Store.featureById(f); chip.x = Math.min(x + 14, centre.width - chip.width - 8); chip.y = y + 14 }
             // analysis maps and measuring (maps describe the committed revision, so a draft hides them)
             analysis: Store.hasDraft || Store.compare ? null : Store.analysisShown
@@ -695,7 +699,7 @@ Item {
             y: Theme.paneTop
             bandL: Theme.edge + ws.shift + (ws.railOnStage ? 44 + Theme.gap : 0)
             bandR: (cube.visible ? cube.x : ws.paneX) - Theme.gap
-            groups: ws.ribbonGroups; peers: ws.ribbonPeers; host: ws; modeKey: Store.mode
+            groups: ws.ribbonGroups; peers: ws.ribbonPeers; host: ws; modeKey: Store.mode; pinned: Store.benchStarredEntries
             onHideAsked: ws.setRibbon(false)
             // under a window sheet the ribbon steps back: its lit tool would show at the sheet's round corner
             opacity: Store.sheet ? 0 : ws.cueOn ? 0.45 : 1; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
@@ -837,7 +841,7 @@ Item {
             visible: !ws.sim && !!Store.view && lay.freeR - lay.freeL > 300
             x: Math.round(ws.paneX - Theme.gap - width); y: Theme.paneTop
             opacity: ws.cueOn ? 0.45 : 1; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
-            onPicked: function (name) { Store.setView(name) } }
+            onPicked: function (name, a, e) { if (["iso", "front", "side", "top", "under"].indexOf(name) >= 0) Store.setView(name); else Store.setViewAt(name, a, e) } }
         ShadeChip { id: shade; source: studio; arrive: 4; z: 5; visible: cube.visible
             x: Math.round(cube.x + (cube.width - width) / 2); y: cube.y + cube.height + 8 }
 

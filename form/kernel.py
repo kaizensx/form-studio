@@ -1375,6 +1375,8 @@ OPS.update(_ANALYSIS_OPS)
 # selections and annotations (form/selection.py)
 from .selection import KERNEL_OPS as _SELECTION_OPS  # noqa: E402
 OPS.update(_SELECTION_OPS)
+from .stagetools import KERNEL_OPS as _STAGE_OPS  # noqa: E402  (a dimension typed on the model)
+OPS.update(_STAGE_OPS)
 from .materials import KERNEL_OPS as _MATERIAL_OPS  # noqa: E402  (3MF with colours)
 OPS.update(_MATERIAL_OPS)
 from .geomdiff import KERNEL_OPS as _DIFF_OPS  # noqa: E402  (what changed between revisions)

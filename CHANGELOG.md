@@ -4,6 +4,41 @@
 
 ### Added
 
+- **Move, rotate and scale on the stage, written into the design.** Move (Q) puts a gizmo on the part: arrows move
+  along X, Y and Z, rings turn about them through the part's middle, and on the body of a one-body design a square
+  scales it about its middle. On a part of an assembly the new placement is written into that part's declaration
+  (its `move=` and `rotate=`), and the parts fixed to it move with it; on a body it is a Placement feature with the
+  numbers in it. Each placement is one revision built from the source. Parts are placed at rest, assembled. A
+  building block with no source, or a placement the code computes, says why and nothing is saved.
+- **Type the value while you drag.** Dragging a face, a handle or the gizmo, type a number: it shows beside the
+  pointer, and Enter sets exactly that value (not rounded to a step). Outside the parameter's range it is refused with
+  the range.
+- **Edit a dimension on the model.** Double-click an overall dimension's number on the stage and type the size: Form
+  Studio finds the parameter that sets it (a rebuild per candidate), solves the value that gives the size (each step a
+  rebuild), says which parameter and the size it measured, and saves it as one revision. Past the parameter's range it
+  goes as far as the range allows and says so.
+- **The view cube has all 26 views.** The cube is drawn from where the camera stands and turns with it: a face's middle,
+  an edge's band or a corner looks from there, and the camera glides. The region under the pointer is lit, and so is
+  the view you are looking from.
+- **Clarify selection.** Faces that lie on each other under the pointer, or any Alt-click, list what is there, nearest
+  first, with the depth of each; a row picks it.
+- **The Bench sheet is faster to use.** Enter in its find field runs the first match that fits the design in front
+  (one that does not fit is opened instead). A star pins a row: starred rows lead their chapter, are remembered on
+  this computer, and are listed in the ribbon's More. A row the design has nothing for has Start instead of Run, which
+  opens a new design with a starter written in. The opened row shows an example picture, rendered by Form Studio from a
+  bundled sample when the app is built (a map's picture is the map computed on the sample), and says what it works
+  on, what you give, what you get and what it needs, with sizes.
+
+### Changed
+
+- **Silhouette and X-ray read better on paper.** Silhouette is a soft ink on the paper rather than a black block: flat,
+  lifting a breath on faces that look up and giving way to the paper at grazing angles. X-ray is a cool tinted glass,
+  nearly clear where it faces you and firm at its outline, with the edges through it drawn crisper.
+- **Calmer curvature and draft maps.** Curvature has a neutral band near zero, a tint up to the 95th percentile and
+  full colour only past twice that, so a part of plain cylinders no longer reads as all amber. Draft colours only the
+  failing area in full; a passing face carries a faint tint of its side that fades within 12° of the threshold. Each
+  legend states the thresholds.
+
 - **Settings › Modules.** One page for everything optional: each module by name (Mesh-to-CAD, Learned
   reconstruction, Collision, Strength, Robot simulation, Example library, Board, Routing and the Slicing modules), what
   it adds, its size on this computer, and where it stands: Not installed, Installing with a percentage, Ready, or Needs
