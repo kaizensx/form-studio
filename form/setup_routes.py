@@ -79,11 +79,11 @@ def start(sa) -> None:
     def later():
         time.sleep(float(os.environ.get("FORM_DOCTOR_DELAY_S", "180")))
         try:
-            from . import installer
             from .modules import doctor
             if doctor.due(sa.cfg) and not any(j.state == "running" for j in sa.installer.jobs.values()):
                 t = tasks(sa)["doctor"]
-                t.start(lambda: doctor.run(sa.cfg, own_programs=doctor.own_programs(installer.survey(sa.cfg))))
+                # the daily check starts only Form Studio's own copies; your own programs are started on Check now
+                t.start(lambda: doctor.run(sa.cfg))
         except Exception:                                # noqa: BLE001
             pass
     threading.Thread(target=later, daemon=True, name="form-doctor-daily").start()

@@ -50,7 +50,7 @@ The first run (the launcher's last step) installs from the same plan.
 - **files**: every installed module folder against the SHA-256 of each file, written when it was installed
   (`form-manifest.json`); a data module against the lock's hashes in its own marker. A module installed before
   manifests existed gets one on its first check, and that check says it is a baseline.
-- **programs**: each program Form Studio installed, and your own copies it uses, started once with `--version` or
+- **programs**: each program Form Studio installed (and, on Check now or `form doctor`, your own copies it uses), started once with `--version` or
   `--help`, five seconds at most. No answer in time is a warning; an error is a break.
 - **module Pythons**: each runs its own import check.
 - **the data folder**: it can be written to, and has 2 GB free.

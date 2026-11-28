@@ -126,6 +126,6 @@ def run(ui):
     ui.scroll_to(hb)
     ui.click(hb)
     ui.wait_until(lambda: (ui.api("/setup/doctor").get("last") or {}).get("ts"), 60, "the health check")
-    ui.wait_until(lambda: any("Checked" in s for s in ui.texts(ui.item("setupHealth"))), 20, "the result on the page")
+    ui.wait_until(lambda: any("checked in" in s for s in ui.texts(ui.item("setupHealth"))), 20, "the result on the page")
     ui.settle(300)
     crop(ui, ui.item("setupHealth"), f"health-{t}")

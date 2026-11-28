@@ -204,7 +204,7 @@ Column {
                     text: sp.health && sp.health.running ? "Checking…" : !sp.last ? "Not checked yet"
                         : sp.last.ok ? "Everything checks out" : F.plural(sp.last.broken.length, "module") + " need" + (sp.last.broken.length === 1 ? "s" : "") + " repair" }
                 Txt { width: parent.width; kind: "fine"; tone: 3; elide: Text.ElideRight; wrapMode: Text.NoWrap
-                    text: !sp.last ? "" : "Checked " + F.ago(sp.last.ts) + "  ·  " + F.plural(sp.last.checks.length, "module") + " in " + sp.last.seconds + " s"
+                    text: !sp.last ? "" : F.ago(sp.last.ts)[0].toUpperCase() + F.ago(sp.last.ts).slice(1) + "  ·  " + F.plural(sp.last.checks.length, "item") + " checked in " + sp.last.seconds + " s"
                           + (sp.last.warnings.length ? "  ·  " + sp.last.warnings[0] : "") } }
             Row { id: hb; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                 Btn { objectName: "setupCheckNow"; small: true; kind: "quiet"; icon: "refresh_cw"; text: "Check now"; busy: !!sp.health && sp.health.running
