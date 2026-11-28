@@ -5,7 +5,7 @@
   not list is not shown, and appears when it is listed. Keys are in the tooltips. Nothing wraps: in a narrow window
   groups lose their labels, then the captions go, then tools move into More. The options capsule of a tool stands at
   the ribbon's right end when the line has room, else under its left end. Hide folds it into the dock (remembered: a
-  design opened again still has it hidden); the stage gives up the ribbon's 44 px and no more.
+  design opened again still has it hidden); the stage gives up the ribbon's 40 px line and its 8 px gap, no more.
 - The tabs: the model is always there; a result opened anywhere is a tab; tabs switch with ⌘1..9 (Alt elsewhere),
   close and reorder, and come back when the design is opened again.
 - The rail: Home, the Bench, recent designs with their conversation counts, Trash and Settings. Folded it is 44 px
@@ -99,7 +99,7 @@ def journey_ribbon(ui):
     ui.settle(400)
     ui.check(ui.exists("toolRibbon") and ui._shown(ui.item("toolRibbon")), "the ribbon is at the head of the stage")
     r = rect(ui, "toolRibbon")
-    ui.eq(r[3], 38.0, "one slim band")
+    ui.eq(r[3], 40.0, "one slim band")
     ui.check(r[0] + r[2] <= rect(ui, "viewCube")[0] - 4, f"clear of the view cube: {r}")
     # the four universal tools are the ribbon's first group, icons only; no dock on the stage
     ui.check(not ui.exists("toolDock"), "no dock while the ribbon shows")
@@ -137,7 +137,7 @@ def journey_ribbon(ui):
             ui.check(t not in listed(ui), f"{mode}: {t} is not shown: it does not apply to this design")
         ui.eq([rect(ui, "ribbon-" + n) for n in ("select", "measure", "section", "annotate")], four, f"{mode}: the four have not moved")
         ui.eq(listed(ui).count("section"), 1, f"{mode}: Section once, in the first group")
-        ui.eq(rect(ui, "toolRibbon")[3], 38.0, f"{mode}: one line, nothing wraps")
+        ui.eq(rect(ui, "toolRibbon")[3], 40.0, f"{mode}: one line, nothing wraps")
         crop(ui, ["toolRibbon"], "ribbon-" + mode)
     ui.click("stage-shape")
     ui.settle(300)
@@ -210,7 +210,7 @@ def journey_ribbon(ui):
     ui.wait_until(lambda: not ui.exists("toolRibbon") or not ui._shown(ui.item("toolRibbon")), 3, "the ribbon to fold away")
     ui.settle(900)
     off = free(ui)
-    ui.eq(on[2] - off[2], 44, "the stage gains back exactly the ribbon's 44 px")
+    ui.eq(on[2] - off[2], 48, "the stage gains back exactly the ribbon's line and gap, 48 px")
     ui.check(ui._shown(ui.item("railSelect")), "the dock is back, with the four")
     ui.check(ui._shown(ui.item("railSketch")) and ui._shown(ui.item("railRibbon")), "the dock has the mode's tools again, and a way back")
     crop(ui, ["toolDock"], "dock-hidden")
@@ -233,7 +233,7 @@ def journey_fits(ui):
                 ui.click("stage-" + mode)
                 ui.settle(450)
                 r = rect(ui, "toolRibbon")
-                ui.eq(r[3], 38.0, f"{w} {mode}: one line")
+                ui.eq(r[3], 40.0, f"{w} {mode}: one line")
                 lim = rect(ui, "viewCube")[0] if ui._shown(ui.item("viewCube")) else w
                 ui.check(r[0] + r[2] <= lim - 4, f"{w} {mode}: clear of the cube ({r}, {lim})")
                 more = ui.exists("ribbonMore") and ui._shown(ui.item("ribbonMore"))

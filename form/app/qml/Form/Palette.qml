@@ -304,7 +304,7 @@ Item {
     Glass {
         id: box
         source: Store.backdrop; radius: Theme.rPane
-        width: Math.min(640, parent.width - 80); anchors.horizontalCenter: parent.horizontalCenter; y: Math.max(64, Math.round(parent.height * 0.14))
+        width: Math.min(640, parent.width - 80); anchors.horizontalCenter: parent.horizontalCenter; y: Math.max(Theme.paneTop, Math.round(parent.height * 0.14))
         height: 58 + Math.min(list.contentHeight, Math.min(pal.everywhere ? 600 : 460, parent.height - y - 120)) + 12 + 36
         onHeightChanged: place()
         Rectangle { anchors.fill: parent; radius: box.radius; color: Theme.alpha(Theme.plate1, box.blurred ? 0.66 : 0.9) }

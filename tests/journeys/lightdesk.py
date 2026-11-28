@@ -116,7 +116,7 @@ def run(ui):
     # begin right of it. A window under 1200 px has room for the column or the panes: the panes fold to one button.
     t = _rect(ui, "talk")
     pc = rects["programPane"]; gut = ui.win.width() - (pc[0] + pc[2])          # the gutter the pane on the right keeps
-    rail = 44 + 8 if ui.exists("projectRail") and ui._shown(ui.item("projectRail")) else 0     # the folded project rail stands at the edge
+    rail = 44 + 12 if ui.exists("projectRail") and ui._shown(ui.item("projectRail")) else 0     # the folded project rail stands at the edge
     ui.check(abs(t[0] - gut - rail) <= 1 and abs(t[1] - pc[1]) <= 1 and abs(t[1] + t[3] - (ui.win.height() - gut)) <= 1,
              f"the conversation is a column on the left, with the gutters of the panes on the right ({gut}): {t}")
     lead = "toolDock" if ui.exists("toolDock") else "toolRibbon"

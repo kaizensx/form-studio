@@ -13,17 +13,22 @@ Glass {
     objectName: "toolRibbon"
     property var groups: []
     property Item host: null
-    property real maxWidth: 800
+    // the band it stands in: from the conversation's column (or the folded rail) to the view cube. It is centred in
+    // it, and when the band has room to spare its groups stand further apart (up to 16 px more at each rule).
+    property real bandL: 0
+    property real bandR: 800
+    readonly property real maxWidth: Math.max(200, bandR - bandL)
     property string modeKey: ""                // the mode: the tools cross-fade when it changes
     signal hideAsked()
-    height: 38; radius: 19
+    height: 40; radius: 20
 
     // ── how much fits: labels, then captions, then More ──
     FontMetrics { id: fmLabel; font.family: Theme.sans; font.pixelSize: 12; font.weight: Theme.wMedium }
     FontMetrics { id: fmCap; font.family: Theme.mono; font.pixelSize: Theme.tCap; font.weight: Theme.wMedium; font.letterSpacing: 1.1; font.capitalization: Font.AllUppercase }
     readonly property int pad: 4
     readonly property int sp: 2               // between tools
-    readonly property int sepW: 17            // a group's rule and the room either side of it
+    readonly property int sepBase: 17         // a group's rule and the room either side of it, at its narrowest
+    readonly property int sepW: sepBase + spread
     readonly property int tail: 32 + 4        // Hide
     function _full(t) { return Math.ceil(fmLabel.advanceWidth(t.label)) + 44 }
     function _capW(g) { if (!g.caption) return 0; return Math.ceil(fmCap.advanceWidth(g.caption.toUpperCase()) + 1.1 * g.caption.length) + 10 }
@@ -32,20 +37,21 @@ Glass {
         for (var i = 0; i < gs.length; i++) {
             var k = shown[i]
             if (!k.length) continue
-            if (n) w += sepW
+            if (n) w += sepBase
             n++
             if (caps) w += _capW(gs[i])
             for (var j = 0; j < k.length; j++) w += (compact[i] ? 32 : _full(k[j])) + (j ? sp : 0)
         }
-        if (more) w += (n ? sepW : 0) + 32
+        if (more) w += (n ? sepBase : 0) + 32
         return w
     }
     // In this order, until it fits: the groups after the first give up their labels, from the right; the tools used
     // least (`extra` in ToolSet.js: sweep, loft, rib, mirror, draft, split, move face, the planes) go into More, from
     // the end; the captions go; the first group gives up its labels; then the last tools go into More. A `fixed` group (the four tools of every
     // mode, first) is icons only from the start and never gives a tool to More.
-    readonly property var plan: {
-        var gs = groups || [], room = maxWidth, n = gs.length
+    readonly property var plan: planFor(groups)
+    function planFor(list) {
+        var gs = list || [], room = maxWidth, n = gs.length
         var compact = gs.map(function (g) { return !!g.fixed }), shown = gs.map(function (g) { return g.tools.slice() })
         var f0 = n && gs[0].fixed ? 1 : 0
         var caps = true, more = []
@@ -59,9 +65,27 @@ Glass {
         for (var q = n - 1; q >= f0 && !fits(); q--)
             while (shown[q].length && !fits()) out(q, shown[q].length - 1)
         more.sort(function (x, y) { return x.gi - y.gi || x.ti - y.ti })
-        return { compact: compact, caps: caps, shown: shown, more: more }
+        var r = 0
+        for (var k = 0; k < shown.length; k++) if (shown[k].length) r++
+        r = Math.max(0, r - 1) + (more.length ? 1 : 0)
+        var nat = Math.min(room, rb._width(gs, compact, caps, shown, more.length > 0))
+        return { compact: compact, caps: caps, shown: shown, more: more, rules: r, natural: nat }
     }
-    width: Math.round(Math.min(maxWidth, _width(groups || [], plan.compact, plan.caps, plan.shown, plan.more.length > 0)))
+    // half the room to spare goes to the rules between the groups (and before More), up to 16 px more each, in even px
+    function spreadFor(p, w) { return p.rules ? Math.max(0, Math.min(16, Math.floor((w - p.natural) * 0.5 / p.rules / 2) * 2)) : 0 }
+    // the ribbon is one width in every mode (the widest mode's, spread), so it stands in one place and the four tools
+    // of every mode never move when the mode changes; a mode with fewer tools keeps the room before Hide
+    property var peers: []                    // every mode's groups (Workspace.ribbonPeers); [] = this mode alone
+    readonly property real slot: {
+        var ps = peers && peers.length ? peers : [groups], s = 0
+        for (var i = 0; i < ps.length; i++) { var p = i === 0 && !(peers && peers.length) ? plan : planFor(ps[i]); s = Math.max(s, p.natural + p.rules * spreadFor(p, maxWidth)) }
+        return Math.min(maxWidth, Math.max(s, plan.natural))
+    }
+    readonly property real natural: plan.natural
+    readonly property int rules: plan.rules
+    readonly property int spread: rules ? Math.max(0, Math.min(16, Math.floor((slot - natural) / rules / 2) * 2)) : 0
+    width: Math.round(slot)
+    x: Math.round(bandL + (maxWidth - width) / 2)
     Behavior on width { enabled: rb.settled; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     property bool settled: false
     Component.onCompleted: Qt.callLater(function () { rb.settled = true })
@@ -86,7 +110,7 @@ Glass {
                     visible: tools.length > 0
                     height: parent.height; spacing: 0
                     Item { visible: !grp.first; width: rb.sepW; height: parent.height
-                        Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 1; height: 18; color: Theme.rule } }
+                        Rectangle { x: Math.floor(rb.sepW / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
                     Item { visible: rb.plan.caps && !!grp.modelData.caption; width: rb._capW(grp.modelData); height: parent.height
                         Txt { objectName: "ribbonCaption-" + grp.modelData.id; kind: "cap"; text: grp.modelData.caption; x: 6
                             anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap } }
@@ -110,7 +134,7 @@ Glass {
             }
             // More: the tools that did not fit, by group
             Item { visible: rb.plan.more.length > 0; width: rb.sepW; height: parent.height
-                Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 1; height: 18; color: Theme.rule } }
+                Rectangle { x: Math.floor(rb.sepW / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
             RibbonBtn {
                 id: moreBtn; objectName: "ribbonMore"; tipTo: rb; visible: rb.plan.more.length > 0; anchors.verticalCenter: parent.verticalCenter
                 icon: "ellipsis"; label: "More"; compact: true; hint: rb.plan.more.map(function (m) { return m.tool.label }).join(", ")

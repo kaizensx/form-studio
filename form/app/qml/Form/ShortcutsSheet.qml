@@ -63,8 +63,9 @@ Column {
                         Txt { kind: "cap"; text: g.modelData.title; height: 24 }
                         Repeater { model: g.modelData.rows
                             Item { id: r; required property var modelData; required property int index
-                                width: g.width; height: 32
-                                Txt { text: r.modelData[1]; tone: 2; anchors.verticalCenter: parent.verticalCenter; width: parent.width - kr.width - 16; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                                // a long line wraps to a second line rather than losing its end (frame-fit)
+                                width: g.width; height: Math.max(32, lt.implicitHeight + 12)
+                                Txt { id: lt; text: r.modelData[1]; tone: 2; anchors.verticalCenter: parent.verticalCenter; width: parent.width - kr.width - 16; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                                 Kbd { id: kr; keys: r.modelData[0]; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter } } } } } } } }
 
     Txt { kind: "fine"; width: parent.width

@@ -106,8 +106,8 @@ Item {
     Settings { id: wsMem; category: "workspace"; property bool ribbon: true }
     readonly property bool ribbonOn: wsMem.ribbon && !!Store.view
     function setRibbon(on) { wsMem.ribbon = on }
-    // where the stage's head begins: under the ribbon when it shows (38 + 6: the stage gives up 44 px, no more)
-    readonly property real headY: Theme.paneTop + (ribbonOn ? 44 : 0)
+    // where the stage's head begins: under the ribbon when it shows (40 + 8, the frame grid's line and gap)
+    readonly property real headY: Theme.paneTop + (ribbonOn ? Theme.lineH + Theme.gridGap : 0)
     // the folded project rail stands on the stage's left edge (the conversation folded, the rail not opened; Main.qml)
     readonly property bool railOnStage: !col && !Frame.railOpen && !Store.focusView
     // where a sheet over the stage (the Overview, the Bench) begins: right of the conversation's column or the opened
@@ -158,6 +158,11 @@ Item {
         })).filter(function (g) { return g.tools.length > 0 }))
     }
     readonly property var ribbonGroups: JSON.parse(_groupsSig)
+    // every mode's groups, cut the same way: the ribbon takes the widest one's width in every mode (frame-fit)
+    readonly property var ribbonPeers: { var s = _groupsSig; return Object.keys(ToolSet.MODES).map(function (m) {
+        return [ToolSet.COMMON].concat(ToolSet.MODES[m].map(function (g) {
+            return { id: g.id, caption: g.caption, tools: g.tools.filter(function (t) { return ToolSet.UNIVERSAL.indexOf(t.id) < 0 && ws.toolAvail(t) }) }
+        })).filter(function (g) { return g.tools.length > 0 }) }) }
     property bool _mapTool: false            // Analyze was taken up by a map switched on, not by its button
     readonly property var _sketchKinds: ["sketch", "extrude", "cut", "revolve"]
     readonly property var _annotateKinds: ["fillet", "chamfer", "hole", "shell", "part", "text"]
@@ -472,7 +477,7 @@ Item {
 
         // a sketch drawn on the part: the profile on its plane, its tools in the capsule, what to make of it at the foot
         SketchOnPart { id: sketch; anchors.fill: parent; z: 4; vp: vp; source: studio
-            capX: Theme.edge + ws.shift + (ws.ribbonOn ? (ws.railOnStage ? 52 : 0) : 60); capY: ws.headY + 2
+            capX: Theme.edge + ws.shift + (ws.ribbonOn ? (ws.railOnStage ? 52 : 0) : 60); capY: ws.headY
             capMax: Math.max(240, ws.paneX - capX - Theme.gap - (cube.visible ? cube.width + Theme.gap : 0))
             midX: ws.col ? (lay.freeL + lay.freeR) / 2 : lay.mid
             footL: rail.visible && rail.y + rail.height + 8 > footY - 44 ? capX : Theme.edge + ws.shift; footR: ws.paneX - Theme.gap
@@ -683,15 +688,17 @@ Item {
         }
 
         // ── the ribbon: the mode's tools with their labels, in groups, at the head of the stage ──
-        // From the dock's left edge to the view cube; nothing on the stage is laid out under it but the head.
+        // Centred in its band: from the conversation's column (or the folded rail) to the view cube (frame-fit).
         ToolRibbon {
             id: ribbon; source: studio; arrive: 3; z: 6
             visible: ws.ribbonOn
-            x: Theme.edge + ws.shift; y: Theme.paneTop
-            maxWidth: Math.max(200, (cube.visible ? cube.x : ws.paneX) - Theme.gap - x)
-            groups: ws.ribbonGroups; host: ws; modeKey: Store.mode
+            y: Theme.paneTop
+            bandL: Theme.edge + ws.shift + (ws.railOnStage ? 44 + Theme.gap : 0)
+            bandR: (cube.visible ? cube.x : ws.paneX) - Theme.gap
+            groups: ws.ribbonGroups; peers: ws.ribbonPeers; host: ws; modeKey: Store.mode
             onHideAsked: ws.setRibbon(false)
-            opacity: ws.cueOn ? 0.45 : 1; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
+            // under a window sheet the ribbon steps back: its lit tool would show at the sheet's round corner
+            opacity: Store.sheet ? 0 : ws.cueOn ? 0.45 : 1; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
         }
 
         // ── options of the active tool: one compact capsule, sized to what it says, shown only while it says something ──
@@ -702,7 +709,7 @@ Item {
             readonly property real x0: Theme.edge + ws.shift + (ws.ribbonOn ? (ws.railOnStage ? 52 : 0) : 60)
             readonly property real rowEnd: (cube.visible ? cube.x : ws.paneX) - Theme.gap
             readonly property bool inRow: ws.ribbonOn && ribbon.x + ribbon.width + Theme.gap + capsule.width <= rowEnd
-            x: inRow ? Math.round(ribbon.x + ribbon.width + Theme.gap) : x0; y: inRow ? Theme.paneTop - 1 : ws.headY + 2
+            x: inRow ? Math.round(ribbon.x + ribbon.width + Theme.gap) : ws.ribbonOn ? ribbon.x : x0; y: inRow ? Theme.paneTop : ws.headY
             z: 5; visible: !ws.sim && !!Store.view && !sketch.busyHere
             readonly property real room: Math.max(160, capsule.maxWidth - capsule.lead - 6)
             readonly property bool any: ws.tool === "annotate" || ws.tool === "measure" || ws.tool === "section" || ws.tool === "analyze" || ws.tool === "views"
@@ -993,7 +1000,7 @@ Item {
             source: studio; z: 7
             visible: Store.timelineOpen && !!Store.project && !ws.sim
             width: Math.max(320, Math.min(760, ws.paneX - Theme.edge - 60 - ws.shift - 24)); height: 48; radius: 24
-            x: Math.round(Math.max(Theme.edge + 60 + ws.shift, Math.min(lay.mid - width / 2, ws.paneX - 12 - width))); y: ws.headY + 2 + (opts.height > 0 ? opts.height + 8 : 0)
+            x: Math.round(Math.max(Theme.edge + 60 + ws.shift, Math.min(lay.mid - width / 2, ws.paneX - 12 - width))); y: ws.headY + (opts.height > 0 ? opts.height + Theme.gridGap : 0)
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function (w) { w.accepted = true } }
             Tools.Timeline { id: tline; x: 8; width: parent.width - 16; height: 40; anchors.verticalCenter: parent.verticalCenter }
         }

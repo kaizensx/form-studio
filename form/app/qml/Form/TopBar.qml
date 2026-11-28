@@ -15,8 +15,8 @@ Item {
     id: bar
     objectName: "topBar"
     property real inset: 0                    // room for the macOS window buttons
-    readonly property int capY: 16            // where the capsules sit, and how tall they are
-    readonly property int capH: 44
+    readonly property int capY: Theme.capY    // where the capsules sit, and how tall they are (the frame grid)
+    readonly property int capH: Theme.capH
     // macOS: where the close button starts. The three buttons (54 px) stand on the capsules' centre line, 24 px in
     // from the side, and the title capsule begins 14 px after them: one row, evenly spaced.
     readonly property int buttonsX: 24
@@ -60,8 +60,8 @@ Item {
                 Logo { id: mark; anchors.verticalCenter: parent.verticalCenter; x: parent.width - width - 8; size: 18; word: !bar.work; opacity: bar.logoHeld ? 0 : 1 }
                 MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.home() }
                 Tip { show: hm.containsMouse && bar.work; below: true; text: "Back to all designs"; keys: "Ctrl+[" } }
-            Txt { id: pname; visible: bar.work && !!Store.project; text: Store.project ? Store.project.name : ""; font.weight: Theme.wSemi; font.pixelSize: 14; font.letterSpacing: -0.15
-                anchors.verticalCenter: parent.verticalCenter
+            Txt { id: pname; objectName: "designName"; visible: bar.work && !!Store.project; text: Store.project ? Store.project.name : ""; font.weight: Theme.wSemi; font.pixelSize: 14; font.letterSpacing: -0.15
+                anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase
                 width: Math.min(implicitWidth, Math.max(90, (bar.width - stages.natural) / 2 - left.x - (stateTag.visible ? 210 : 104) - (partial.visible ? 60 : 0))); elide: Text.ElideRight; wrapMode: Text.NoWrap
                 HoverHandler { id: ph }
                 MouseArea { objectName: "designCapsule"; anchors.fill: parent; anchors.margins: -7; cursorShape: Qt.PointingHandCursor; onClicked: Store.toggleOverview() }
@@ -70,7 +70,7 @@ Item {
             // the revision. A commit lands here: the number takes the pass colour for a moment and comes to rest,
             // so saving a revision is seen where the revision is named.
             Txt { id: revTxt; objectName: "topRevision"; visible: bar.work && !!Store.project; mono: true; font.pixelSize: 12; text: Store.project ? F.pad(Store.project.head) : ""
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase
                 property real lit: 0
                 property string forPid: ""
                 property int was: 0
@@ -130,7 +130,7 @@ Item {
     DocTabStrip {
         id: docTabs
         source: Store.backdrop; arrive: 0
-        x: left.x + left.width + 8; y: bar.capY
+        x: left.x + left.width + Theme.capGap; y: bar.capY
         readonly property real spare: right.x - 24 - x - stages.natural
         room: bar.work && !!Store.data ? Math.max(0, spare >= 140 ? spare : right.x - 24 - x - 330) : 0
         visible: bar.work && !!Store.data && on && room >= 120
@@ -142,13 +142,12 @@ Item {
         id: stages
         source: Store.backdrop; arrive: 1
         visible: bar.work && !!Store.data
-        y: bar.capY - 4
-        // on the window's centre line whenever its words fit there between the two capsules; only when they do not
-        // does it take all the room between them, off the centre
-        readonly property real onLine: 2 * Math.min(bar.width / 2 - (bar.leftEnd + 12), right.x - 12 - bar.width / 2)
-        readonly property bool centred: onLine >= natural
-        room: centred ? onLine : Math.max(330, right.x - bar.leftEnd - 24)
-        x: Math.round(centred ? (bar.width - width) / 2 : Math.max(bar.leftEnd + 12, Math.min((bar.width - width) / 2, right.x - 12 - width)))
+        y: bar.capY
+        // in the middle of the room between the capsule (or tabs) on its left and the tools capsule on its right, so
+        // the gap is the same on both sides; at least 12 px each side, and it shrinks only when its words do not fit
+        readonly property real span: right.x - bar.leftEnd
+        room: Math.max(330, span - 24)
+        x: Math.round(bar.leftEnd + (span - width) / 2)
         Behavior on x { enabled: stages.visible && Store.screen === "work"; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
 
@@ -186,7 +185,8 @@ Item {
                 Rectangle { anchors.fill: parent; radius: 16; color: sm.pressed ? Theme.washPress : sm.containsMouse ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
                 Row { id: srow; anchors.centerIn: parent; spacing: 8
                     Icon { name: "search"; size: 16; color: sm.containsMouse ? Theme.ink : Theme.ink2; anchors.verticalCenter: parent.verticalCenter }
-                    Txt { mono: true; font.pixelSize: 11; font.weight: Theme.wMedium; tone: 3; text: Theme.keyText("Ctrl+K"); anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap } }
+                    Txt { objectName: "searchKey"; mono: true; font.pixelSize: 11; font.weight: Theme.wMedium; tone: 3; text: Theme.keyText("Ctrl+K"); wrapMode: Text.NoWrap
+                        anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase } }
                 MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.paletteOpen = true }
                 Tip { show: sm.containsMouse; below: true; text: "Search and commands"; keys: "Ctrl+K" } }
             // the Bench, open: every study, route and document on one sheet
@@ -194,7 +194,8 @@ Item {
                 Rectangle { anchors.fill: parent; radius: 16; color: bbm.pressed ? Theme.washPress : bbm.containsMouse || Store.benchOpen ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
                 Row { id: brow; anchors.centerIn: parent; spacing: 8
                     Icon { name: "list_checks"; size: 16; color: bbm.containsMouse || Store.benchOpen ? Theme.ink : Theme.ink2; anchors.verticalCenter: parent.verticalCenter }
-                    Txt { mono: true; font.pixelSize: 11; font.weight: Theme.wMedium; tone: 3; text: Theme.keyText("Ctrl+B"); anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap } }
+                    Txt { mono: true; font.pixelSize: 11; font.weight: Theme.wMedium; tone: 3; text: Theme.keyText("Ctrl+B"); wrapMode: Text.NoWrap
+                        anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase } }
                 MouseArea { id: bbm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.toggleBench() }
                 Tip { show: bbm.containsMouse; below: true; text: Store.benchOpen ? "Close the Bench" : "The Bench: every study, route and document"; keys: "Ctrl+B" } }
             Item { width: 34; height: 32; anchors.verticalCenter: parent.verticalCenter

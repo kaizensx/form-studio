@@ -50,9 +50,10 @@ Item {
         readonly property int footH: foot.visible ? 60 : 0
         readonly property real bodyH: host.sheet ? (host.sheet.sheetHeight ? host.sheet.sheetHeight : host.sheet.implicitHeight) : 160
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(40, Math.round((parent.height - height) / 2 - parent.height * 0.02))
+        // the frame grid: a sheet starts on the panes' line, under the top row (never across its capsules), and ends an edge above the foot
+        y: Math.max(Theme.paneTop, Math.round((parent.height - height) / 2 - parent.height * 0.02))
         width: Math.min(parent.width - (host.bare && parent.width >= 1200 ? 240 : 64), host.sheet && host.sheet.sheetWidth ? host.sheet.sheetWidth : Theme.sheetM)
-        height: Math.min(parent.height - (host.bare ? 104 : 88), headH + tabsH + bodyH + pad + (foot.visible || host.bare ? 0 : 4) + footH)
+        height: Math.min(parent.height - Theme.paneTop - Theme.edge, headH + tabsH + bodyH + pad + (foot.visible || host.bare ? 0 : 4) + footH)
         opacity: host.open ? 1 : 0
         scale: host.open ? 1 : Theme.from(0.98)
         transform: Translate { y: host.open ? 0 : Theme.shift(12)

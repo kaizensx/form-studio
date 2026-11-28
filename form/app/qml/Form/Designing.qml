@@ -234,7 +234,7 @@ Item {
 
     // Model it by hand: the first profile is drawn here, on a plane of the empty floor (SketchOnPart.qml)
     SketchOnPart { id: dsketch; anchors.fill: parent; z: 4; vp: dvp; source: studio
-        capX: Math.round(dz.stageL); capY: Theme.paneTop + 2; capMax: Math.max(240, dz.stageR - dz.stageL)
+        capX: Math.round(dz.stageL); capY: Theme.paneTop; capMax: Math.max(240, dz.stageR - dz.stageL)
         midX: dz.midX; footY: Math.min(dz.height - Theme.edge, Store.barY - Theme.gap)
         Component.onCompleted: Store.sketchHost = dsketch
         Component.onDestruction: if (Store.sketchHost === dsketch) Store.sketchHost = null }

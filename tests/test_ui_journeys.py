@@ -269,6 +269,12 @@ class Journeys(unittest.TestCase):
     def test_stage_space_light(self):
         self.journey("stage_space.py", size="1280x800", env_extra={"FORM_APPEARANCE": "light"})
 
+    def test_frame_fit(self):               # the frame grid: the top row one height, baseline and gap; the ribbon centred; every screen at 1440, 1280, 1100
+        self.journey("frame_fit.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_frame_fit_light(self):
+        self.journey("frame_fit.py", env_extra={"FORM_APPEARANCE": "light"})
+
     def test_bracket_by_hand(self):       # Wave B acceptance: the bracket from Start blank, sketched on the part (L profile, a pocket on a face), timed (< 120 s)
         self.journey("bracket_by_hand.py", env_extra={"FORM_APPEARANCE": "dark"})
 

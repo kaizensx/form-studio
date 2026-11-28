@@ -48,7 +48,15 @@ QtObject {
     readonly property var room: dark ? ["#0a0a0b", "#131314", "#1b1b1c", "#0d0d0e"] : ["#e6e3de", "#efede9", "#f6f5f2", "#e4e1dc"]
     readonly property color vignette: dark ? Qt.rgba(0, 0, 0, 0.78) : Qt.rgba(0.47, 0.41, 0.35, 0.16)
     readonly property int edge: 20          // panes sit this far from the window's edge (direction I: edge 20, gap 12)
-    readonly property int paneTop: 76       // where the side panes begin, under the top row (capsules 16..60, modes 12..64)
+    readonly property int paneTop: 72       // where the side panes begin, under the top row (capsules 16..60), one gap below it
+    // ── the frame grid (docs/design/directions/i/IA.md, "The frame grid") ──
+    // spacing is in 4 px steps; every capsule of the top row is capH tall on one centre line, its words on one baseline
+    readonly property int capY: 16          // the top row's capsules: where they start
+    readonly property int capH: 44          // and how tall they are (radius capH / 2); the modes too
+    readonly property int capBase: 5        // a top-row word's baseline, this far below the capsule's centre line
+    readonly property int capGap: 8         // between the design capsule and its tabs
+    readonly property int lineH: 40         // a line of glass on the stage: the ribbon, the options capsule
+    readonly property int gridGap: 8        // between a line of glass and what stands under it
     readonly property int paneW: 332        // the right pane: the Bench, docked
     readonly property int rPane: 22         // panes; capsules are fully round
     // ink

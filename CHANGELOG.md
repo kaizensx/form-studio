@@ -263,6 +263,18 @@
 
 ### Changed
 
+- **The top row is one height.** The design capsule, its tabs, the modes and the tools capsule are all 44 px tall,
+  fully round, on one centre line, and their words stand on one baseline. The modes are one line: each mode's word,
+  with a small dot when its state is worth a glance (all pass, to review, failed, a draft, released); the line that
+  was under it is in its tooltip. The modes stand in the middle of the room between their neighbours, with the same
+  gap on both sides.
+- **The tool ribbon is centred** between the conversation's column (or the folded rail) and the view cube, and spaces
+  its groups further apart when it has the room; in a narrow stage it folds as before. It is 40 px tall, the height
+  of the options capsule beside it.
+- **Sheets start under the top row.** Compare, Settings, the shortcuts, About and the palette start on the panes'
+  line and no longer cross the top row's capsules; the first run's veil covers the top row whole; engine work named
+  while a sheet is open stands on the top row instead of over the sheet's title. The frame grid (one spacing scale,
+  one radius scale, one capsule height) is written down in `docs/design/directions/i/IA.md`.
 - Result labels on the part (manufacturability findings, CNC marks, loads, the loop's lengths) are seated clear of
   every marker, ring and lock and of each other (`Labels.js` gains a `keep` kind); the CNC leftover label is no
   longer drawn over by its marker.

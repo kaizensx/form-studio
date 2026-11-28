@@ -40,20 +40,24 @@ Item {
     property real slotW: 0
     property real dropX: -1                  // when it drops under the bar: its centre (-1: the bar's right end)
     readonly property bool inBar: slotW >= 240
+    // a sheet, the Bench, the Overview or the palette covers what is under the bar: the card stands on the top row's
+    // centre line instead (over the dimmed capsules), never over the sheet's own title
+    readonly property bool covered: !!Store.sheet || Store.paletteOpen || Store.benchOpen || Store.overview
+    readonly property bool onRow: inBar || covered
     Glass {
         id: card
         objectName: "activityCard"
         // a capsule: thin and unblurred inside the top bar's own glass, a pane of its own when it drops under the bar
-        source: Store.backdrop; flat: ab.inBar; shadow: false
+        source: Store.backdrop; flat: ab.inBar && !ab.covered; shadow: false
         readonly property real want: row.implicitWidth + 28
-        readonly property real room: ab.inBar ? ab.slotW : 460
+        readonly property real room: ab.inBar && !ab.covered ? ab.slotW : 460
         width: Math.min(want, room); height: 28; radius: 14
-        x: ab.inBar ? Math.round(Math.max(ab.slotX, Math.min(ab.slotX + ab.slotW - width, (ab.width - width) / 2))) : ab.dropX >= 0 ? Math.round(ab.dropX - width / 2) : ab.width - width - 14
-        y: (ab.inBar ? Math.round((ab.barH - height) / 2) : ab.barH + 8) + (ab.named ? 0 : Theme.shift(-3))
+        x: ab.covered ? Math.round((ab.width - width) / 2) : ab.inBar ? Math.round(Math.max(ab.slotX, Math.min(ab.slotX + ab.slotW - width, (ab.width - width) / 2))) : ab.dropX >= 0 ? Math.round(ab.dropX - width / 2) : ab.width - width - 14
+        y: (ab.onRow ? Math.round((ab.barH - height) / 2) : ab.barH + 8) + (ab.named ? 0 : Theme.shift(-3))
         opacity: ab.named ? 1 : 0; visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: ab.named ? Theme.base : Theme.slow } }
         Behavior on y { Glide { duration: Theme.base } }
-        Shadow { visible: !ab.inBar; radius: 14; spread: 14; drop: 6 }
+        Shadow { visible: !ab.inBar || ab.covered; radius: 14; spread: 14; drop: 6 }
         Row { id: row; x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 7
             Item { width: 13; height: 13; anchors.verticalCenter: parent.verticalCenter
                 Spinner { anchors.fill: parent; size: 13; visible: ab.lead && !ab.lead.done }
