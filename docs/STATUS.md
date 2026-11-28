@@ -126,5 +126,5 @@ Base `origin/dev` at `f77840d0` (2026-11-28). 2 merged, 0 superseded, 1 to read 
 | `ci-assets` | separate | `9fad3a6e` 2026-11-28 `Benchmark suites for 919b2af561` | its own history (328 commits, no common ancestor with the base): not meant to merge |
 | `dev` | merged | `f77840d0` 2026-11-28 `STATUS: index-devbuilds is merged` | merged into dev at `f77840d0` on 2026-11-28 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `release-system` | ahead | `12fe315d` 2026-11-28 `A release system: a nightly run on three systems, a release gate, S...` | **1 commits not in the base (1 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/app.yml`, `.github/workflows/benchmarks.yml`, `.github/workflows/ci.yml`, `.github/workflows/dev-builds.yml`, `.github/workflows/discord.yml` and 35 more; 66 of 2720 added lines stand in the base** |
+| `release-system` | ahead | `85202706` 2026-11-28 `Status: release-system in the ledger` | **2 commits not in the base (2 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/app.yml`, `.github/workflows/benchmarks.yml`, `.github/workflows/ci.yml`, `.github/workflows/dev-builds.yml`, `.github/workflows/discord.yml` and 36 more; 66 of 2724 added lines stand in the base** |
 <!-- branches:end -->
