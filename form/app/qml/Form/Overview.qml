@@ -15,9 +15,8 @@ Glass {
     readonly property bool wide: width >= 760
     // Brief: what Describe was (Brief.qml). Knowledge: notes, decisions, questions, files and documents (Knowledge.qml)
     property string page: Store.overviewPage || "brief"
-    // the closed project rail (Main.qml: 44 px at the window's left edge) stands over the sheet's left side: the
-    // words start clear of it
-    readonly property real lx: Store.screen === "work" && !Store.focusView && !Frame.railOpen ? Math.max(28, Theme.edge + 2 + 44 + 18 - ov.x) : 28
+    // the words' left margin (the sheet itself starts right of the folded project rail: Workspace.sheetL)
+    readonly property real lx: 28
     radius: Theme.rPane
     opacity: on ? 1 : 0; visible: opacity > 0.01
     Behavior on opacity { NumberAnimation { duration: ov.on ? Theme.base : Theme.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeMode } }

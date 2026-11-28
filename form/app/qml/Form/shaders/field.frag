@@ -51,8 +51,12 @@ void MAIN()
     vec3 ambient = BASE_COLOR.rgb * (0.06 + 0.34 * down * down);
     EMISSIVE_COLOR = ambient + c * heat * heat * uGlow * k + uMid.rgb * rim * 0.55 * uMix;
     if (!gl_FrontFacing) {
+        // the section's cap: what the cut opens is solid material, drawn flat in the datum's green with a drafting
+        // hatch at 45 degrees (9 render pixels apart, about 2 wide, their edges smoothed), as a drawing hatches a cut
         BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
-        EMISSIVE_COLOR = vec3(0.36, 0.56, 0.49);
+        float hd = fract((FRAGCOORD.x - FRAGCOORD.y) / 9.0);
+        float hl = 1.0 - smoothstep(0.06, 0.16, min(hd, 1.0 - hd));
+        EMISSIVE_COLOR = vec3(0.36, 0.56, 0.49) * (1.0 - 0.38 * hl);
         ROUGHNESS = 1.0;
     }
 }

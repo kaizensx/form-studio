@@ -112,7 +112,7 @@ Glass {
                 onGChanged: requestPaint(); onWidthChanged: requestPaint(); Component.onCompleted: requestPaint()
                 Connections { target: Theme; function onDarkChanged() { lbar.requestPaint() } }
                 onPaint: { var c = getContext("2d"), gr = c.createLinearGradient(0, 0, width, 0); c.reset()
-                    for (var i = 0; i <= 16; i++) gr.addColorStop(i / 16, Results.rampAt(i / 16))
+                    for (var i = 0; i <= 16; i++) gr.addColorStop(i / 16, Results.latAt(i / 16))
                     c.fillStyle = gr; c.globalAlpha = g ? 1 : 0.35; c.beginPath(); c.roundedRect(0, 0, width, height, 4, 4); c.fill()
                     if (!g) { c.globalAlpha = 1; c.fillStyle = Theme.ink; c.fillRect(Math.round(width / 2) - 1, -3, 2, height + 6) } } }
             Txt { visible: parent.graded; y: 14; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.NoWrap; text: Results.fmt(parent.rg[0], "") + "  ·  graded by " + (ls.d ? ls.d.grading : "") }

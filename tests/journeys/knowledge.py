@@ -23,6 +23,19 @@ def run(ui):
     ui.wait_until(lambda: ui.sees("Sensor box", ui.item("knowledgeDescription")), 10, "the description")
     ui.check(ui.sees("a 3D model", ui.item("knowledgeDescription")), "the description says what it is for")
     ui.settle(500)
+    # the folded project rail never stands over the sheet (Workspace.sheetL), with the conversation folded or open
+    from PySide6.QtCore import QPointF
+    for calm in ("true", "false"):
+        ui.run_js("Store.talkCalm = %s" % calm)
+        ui.settle(500)
+        rail, ov = ui.find(name="projectRail"), ui.item("overview")
+        if rail is not None and rail.isVisible():
+            r = rail.mapToItem(ui.win.contentItem(), QPointF(rail.width(), 0)).x()
+            o = ov.mapToItem(ui.win.contentItem(), QPointF(0, 0)).x()
+            print(f"RAIL overview at {o:.0f}, rail ends at {r:.0f}, talkCalm {calm}", flush=True)
+            ui.check(o >= r + 8, f"the Overview starts right of the project rail ({o:.0f} against the rail's {r:.0f}), talkCalm {calm}")
+    ui.run_js("Store.talkCalm = true")
+    ui.settle(300)
     ui.shot("knowledge-empty")
 
     # a decision with where it came from

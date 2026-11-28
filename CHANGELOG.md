@@ -4,6 +4,17 @@
 
 ### Added
 
+- **A narrower conversation column you can size.** In a design the column is 320 px from the window's edge (it was
+  340), so the stage starts 20 px further left; drag its edge to make it anything from 280 to 520 px (double-click
+  puts it back). The width is remembered with the window, and the part is framed again in what is left as you drag.
+  The conversation's drawer on Home keeps its own width.
+- **The stack-up's gap is seen through the assembly.** While a tolerance stack-up is drawn the parts are a veil with
+  firm outlines (X-ray) and the loop's lit faces are drawn through them, so the gap's two faces inside the assembly
+  show where they are.
+- **A section cap with a hatch.** Where the section plane cuts the part, the cut is drawn flat in the datum's green
+  with a 45° drafting hatch, on the part and on results drawn on it.
+- **The view coasts.** An orbit let go while the hand still moves carries on for a moment and settles (a 90 ms
+  decay, 22° at most), then stops drawing; a press stops it at once, and Reduce Motion turns it off.
 - **What is known about a design, kept with it.** The Overview has a Knowledge page: what the design is, then notes,
   decisions and open questions, each with its evidence. A note is specified when it names a source someone can check,
   otherwise assumed; measured only when you measured it and say with what, and the agent can never write it. Decisions
@@ -240,6 +251,15 @@
 
 ### Fixed
 
+- **The folded project rail stood over the Overview and the Bench sheet.** Both now start right of it, so their words
+  keep the sheet's own margin.
+- **A front's hover label sat on its line.** The name of the point under the pointer now takes the nearest place
+  that crosses neither the front's line nor a point, inside the chart, on a plate of its own.
+- **A light-theme lattice faded into the paper.** Its density ramp on paper runs slate to deep ink (every stop at
+  least 3.7:1 against the light stage); graphite keeps the one-hue ramp. The strip's ramp is the one the lattice is
+  drawn in, also when the many-colour scale is chosen for other results.
+- **The Bench card's request wrapped anywhere** (`id="sta / ck"`): it breaks at spaces and punctuation. **A Bench
+  row's number showed as "n…"**: a number of up to 28 characters is shown whole and the row's name elides instead.
 - **The print orientation front showed no points.** The window read the stored search, which holds every candidate
   but not the ranked front; it now ranks the cached search as the Bench entry does.
 - **Topology optimisation and inverse design could not be drawn.** They are Design entries and Results followed only

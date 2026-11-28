@@ -39,7 +39,10 @@ Item {
     // aside of it, as a perspective view draws it. The part is a ghost (clay.frag uGhost), and the profile's lines
     // are 3D lines in the part's own depth: what stands in front of them hides them.
     property bool sketching: false
-    property real ghostParts: sketching ? 1 : 0
+    // X-ray while a tolerance stack-up is drawn: the gap's two faces sit inside the assembly, so the parts are the same
+    // veil (their outlines firm) and the loop's faces are drawn through them, in front of the part's depth
+    readonly property bool xray: rlayer.kind === "stack"
+    property real ghostParts: sketching || xray ? 1 : 0
     Behavior on ghostParts { NumberAnimation { duration: Theme.reduced ? 0 : 140 } }
     property var inkLines: []                // the profile: xyz pairs, design frame
     property var inkLit: []                  // its selected entities
@@ -497,7 +500,7 @@ Item {
     function frame(b, slack) { return radius(b) / Math.sin(13 * Math.PI / 180) * slack }
     function setView(name, animate, box) {
         var v = views[name] || views.iso, b = box || bounds
-        tween = animate !== false
+        stopCoast(); tween = animate !== false
         // take the short way round
         var a = v[0]; while (a - az > 180) a -= 360; while (a - az < -180) a += 360
         // (the distance is kept in a local: with the glide on, dist still reads the old value right after it is set)
@@ -570,6 +573,7 @@ Item {
     property real _homeDist: 0               // the distance of the last framing of the whole part (it may be pulled back to fit)
     signal touched()                         // a press on the view (before it turns into an orbit, a pick or a pan)
     function recentre() {
+        stopCoast()
         _moved = false
         var d = homeDist()
         tween = true; target = center(bounds); dist = d; _homeDist = d
@@ -881,6 +885,24 @@ Item {
     property real _spinV: spin && !Theme.reduced ? 7 : 0          // degrees per second
     Behavior on _spinV { NumberAnimation { duration: 700; easing.type: Easing.InOutSine } }
     FrameAnimation { running: vp._spinV > 0.02 && vp.visible; onTriggered: { vp.tween = false; vp.az += frameTime * vp._spinV } }
+    // An orbit let go while the hand still moves coasts on and settles: the turn's speed over the last moves
+    // (degrees per second, smoothed, at most 240) decays with a 90 ms time constant, so it travels on about 0.09 s at
+    // the speed it had (22 degrees at most) and stops below 4 degrees a second; then nothing is drawn again. A press
+    // stops it at once; Reduce Motion has none.
+    property real coastAz: 0
+    property real coastEl: 0
+    readonly property bool coasting: _coast.running
+    function stopCoast() { _coast.stop(); coastAz = 0; coastEl = 0 }
+    FrameAnimation {
+        id: _coast
+        onTriggered: {
+            var dt = Math.min(0.05, frameTime), k = Math.exp(-dt / 0.09)
+            vp.az -= vp.coastAz * dt
+            vp.el = Math.max(-89, Math.min(89, vp.el + vp.coastEl * dt))
+            vp.coastAz *= k; vp.coastEl *= k
+            if (Math.hypot(vp.coastAz, vp.coastEl) < 4) vp.stopCoast()
+        }
+    }
 
     View3D {
         id: view
@@ -1680,6 +1702,7 @@ Item {
         // a press on the part takes the keyboard from whatever text box had it, so V, M, F and the rest work again
         onPressed: function (e) {
             vp.forceActiveFocus(); vp.touched(); last = Qt.point(e.x, e.y); down = last; moved = false; vp.tween = false
+            vp.stopCoast(); _t = Date.now(); _vx = 0; _vy = 0
             if (vp.selecting && (vp.selectMode === "brush" || vp.selectMode === "lasso") && e.button === Qt.LeftButton && !(e.modifiers & Qt.AltModifier)) {
                 painting = true; _paint = []; vp.stroke = [Qt.point(e.x, e.y)]
                 if (vp.selectMode === "brush") sampleBrush(e.x, e.y)
@@ -1709,6 +1732,9 @@ Item {
             last = Qt.point(e.x, e.y)
             if ((e.buttons & Qt.LeftButton) && !(e.modifiers & Qt.ShiftModifier)) {
                 vp.az -= dx * 0.4; vp.el = Math.max(-89, Math.min(89, vp.el + dy * 0.4))
+                // the hand's speed, smoothed over the last moves (for the coast when it lets go)
+                var now = Date.now(), dt = Math.max(1, now - _t) / 1000
+                _vx = _vx * 0.5 + dx * 0.4 / dt * 0.5; _vy = _vy * 0.5 + dy * 0.4 / dt * 0.5; _t = now
             } else {
                 var k = vp.mmPerPx                           // along the camera's own right and up: the part follows the pointer
                 vp.target = vp.clampTarget(vp.target.minus(cam.rightP.times(dx * k)).plus(cam.upP.times(dy * k)))
@@ -1731,6 +1757,11 @@ Item {
                 return
             }
             if (held) { held = false; return }
+            // let go while still turning (a move in the last 60 ms): the view coasts and settles
+            if (moved && (e.button === Qt.LeftButton) && !(e.modifiers & Qt.ShiftModifier) && !Theme.reduced && vp.interactive
+                    && Date.now() - _t < 60 && Math.hypot(_vx, _vy) > 30) {
+                vp.coastAz = Math.max(-240, Math.min(240, _vx)); vp.coastEl = Math.max(-240, Math.min(240, _vy)); _coast.start()
+            }
             if (moved) return
             if (e.button === Qt.RightButton) { vp.contextRequested(hit(e.x, e.y), e.x, e.y); return }
             if (e.button !== Qt.LeftButton) return
@@ -1739,6 +1770,9 @@ Item {
             else if (!vp.mapShown) vp.picked(hit(e.x, e.y))
         }
         property bool held: false
+        property real _t: 0                              // the last orbit move, and the hand's speed then (degrees a second)
+        property real _vx: 0
+        property real _vy: 0
         onPressAndHold: function (e) { if (!moved && !painting && e.button === Qt.LeftButton && !vp.measuring && !vp.selecting) { held = true; vp.contextRequested(hit(e.x, e.y), e.x, e.y) } }
         onExited: { if (vp.results) Results.hoverValue = NaN; if (vp.hovered) vp.hovered = ""; vp.hoveredFeature("", 0, 0); valueAt.stop(); vp.hoveredValue(0, 0, 0, false) }
         onWheel: function (w) {

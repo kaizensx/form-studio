@@ -96,7 +96,7 @@ Node {
             vertexShader: "shaders/field.vert"; fragmentShader: "shaders/field.frag"
             property real uDeform: 0; property real uScale: 0; property real uDevelop: 1; property real uMix: 1
             property real uGlow: Theme.dark ? 0.85 : 0.0
-            property color uLow: Results.rampLow; property color uMid: Results.rampMid; property color uHigh: Results.rampHigh
+            property color uLow: Results.latLow; property color uMid: Results.latMid; property color uHigh: Results.latHigh
             property real uDither: lay.port ? lay.port.ditherK : 1; property real uFilmic: Theme.dark ? 1 : 0
             property vector3d uClipN: lay.port ? lay.port.clipN : Qt.vector3d(0, 1, 0)
             property real uClipD: lay.port ? lay.port.clipD : 0
@@ -132,10 +132,14 @@ Node {
         Model { id: sf; required property var modelData; objectName: "stackFace"; pickable: false; castsShadows: false; receivesShadows: false
             readonly property bool gap: modelData.role === "gap_a" || modelData.role === "gap_b"
             geometry: MeshGeometry { positions: modelData.mesh.positions; indices: modelData.mesh.indices }
-            materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/companion.frag"; vertexShader: "shaders/line.vert"
-                cullMode: Material.NoCulling; depthDrawMode: Material.NeverDepthDraw
+            // (overlay.vert: in front of the part's depth, behind the loop's lines; meanwhile the parts are a veil,
+            // Viewport.xray, so a face inside the assembly is seen where it is. The gap's faces write that depth, so
+            // the veil of a part drawn after them does not wash them out; the chain's do not, or two of them would fight)
+            materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/companion.frag"; vertexShader: "shaders/overlay.vert"
+                cullMode: Material.NoCulling; depthDrawMode: sf.gap ? Material.AlwaysDepthDraw : Material.NeverDepthDraw
                 sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha
-                property color uColor: sf.gap ? (Theme.dark ? Qt.rgba(0.243, 0.902, 1, 0.46) : Theme.alpha(Theme.datum, 0.42)) : Theme.alpha(Theme.amber, Theme.dark ? 0.3 : 0.26)
+                property vector3d uOff: Qt.vector3d(0, 0, sf.gap ? 0.28 : 0.3)          // the gap in front of the chain
+                property color uColor: sf.gap ? (Theme.dark ? Qt.rgba(0.243, 0.902, 1, 0.46) : Theme.alpha(Theme.datum, 0.6)) : Theme.alpha(Theme.amber, Theme.dark ? 0.3 : 0.26)
                 property real uFade0: 1e9; property real uFade1: 2e9 } } }
     OverLine { objectName: "stackFaces"; visible: lay.isStack; port: lay.port; depth: 0.1; weight: 2
         points: { var out = [], fs = lay.isStack ? (lay.r.draw.faces || []) : [], L = Math.max(4, 14 * lay.px)

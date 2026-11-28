@@ -175,6 +175,16 @@ QtObject {
         }
         return v < 0.6 ? _mixLin(rampLow, rampMid, _smooth(v / 0.6)) : _mixLin(rampMid, rampHigh, _smooth((v - 0.6) / 0.4))
     }
+    // The lattice is drawn alone, against the stage: on paper the one-hue ramp's ends (clay, white) vanish into it, so
+    // its light ramp runs slate to deep ink, denser darker, every stop at least 3.7:1 against the light room
+    // (#5f7491 3.7 to 4.4, #06708d 4.4 to 5.2, #0e3550 10 to 11.7 on #e6e3de to #f6f5f2). Graphite keeps the one-hue ramp.
+    readonly property color latLow: Theme.dark ? rampLow : "#5f7491"
+    readonly property color latMid: Theme.dark ? rampMid : "#06708d"
+    readonly property color latHigh: Theme.dark ? rampHigh : "#0e3550"
+    function latAt(v) {
+        v = Math.max(0, Math.min(1, v))
+        return v < 0.6 ? _mixLin(latLow, latMid, _smooth(v / 0.6)) : _mixLin(latMid, latHigh, _smooth((v - 0.6) / 0.4))
+    }
     function fmt(v, unit) {
         if (v === null || v === undefined || isNaN(v)) return ""
         var a = Math.abs(v), d = a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3
