@@ -4,6 +4,24 @@
 
 ### Added
 
+- **One click, one part.** A click on the stage selects the part under the pointer, that solid only, and lights it
+  alone; clicking it again goes down to the feature that made the face there, then the face, then the edge (Tab does
+  the same); Shift adds parts. The tree has a Parts row (Bodies for a design in one solid) with a row per solid: hide
+  it on the stage, see its colour, and open its card with its volume, its size, the features that made it, the
+  features that moved it, and its own colour and material. Parts named in the code keep their names and their ids
+  when a later feature moves them.
+- **A feature row lights only what that feature made.** A feature that only moves parts, such as a print layout,
+  lights nothing and draws the parts it moved as outlines; the parts keep the faces of the features that made them,
+  whether the layout slides them or turns them a quarter.
+- **One feature per operation.** Preflight warns when a feature's label joins several operations ("Lid and pins")
+  or when one method makes parts that share no geometry, and the edit op `split` turns such a feature into one per
+  operation, accepted only when the design builds the same solid (volume, face count and box, computed). The design
+  guide and the agent instructions teach it, and the screw-post enclosure example is written that way.
+- **Every number in a feature is a parameter.** Sizes, offsets, angles, counts and radii an agent writes in a
+  feature become parameters when the design is created or updated, named after the feature, the call and the
+  argument, and the solid stays the same. The edit op `unlift` puts them back as written. A code feature's card has
+  a section for each operation in it (a solid, a boolean, a fillet, a chamfer, a pattern, a move) with its numbers as
+  values that preview live; anything left as written says why on the card.
 - **Settings › Modules.** One page for everything optional: each module by name (Mesh-to-CAD, Learned
   reconstruction, Collision, Strength, Robot simulation, Example library, Board, Routing and the Slicing modules), what
   it adds, its size on this computer, and where it stands: Not installed, Installing with a percentage, Ready, or Needs

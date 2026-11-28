@@ -351,7 +351,8 @@ class Design(FeatureDesign):
         self.assertNotIn("head", r)
         q = self.st.load(p["id"])
         self.assertEqual(q["head"], seen["head"])
-        self.assertEqual(self.st.source_text(q), edited)
+        from form import lift
+        self.assertEqual(self.st.source_text(q), lift.auto(edited)[0])      # as saved: its numbers lifted, nothing else
         self.assertNotIn("refine", self.st.rev(q))
 
 

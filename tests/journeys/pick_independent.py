@@ -76,6 +76,10 @@ def crop(ui, item, name, pad=8):
         x, y, w, h = item
     else:
         it = ui.item(item) if isinstance(item, str) else item
+        if item != "viewport":
+            ui.scroll_to(it, 0.0)
+            ui.settle(250)
+            img = ui.win.grabWindow()
         p = it.mapToScene(QPointF(0, 0))
         x, y, w, h = p.x() - pad, p.y() - pad, it.width() + 2 * pad, it.height() + 2 * pad
     r = QRect(int(x * dpr), int(y * dpr), int(w * dpr), int(h * dpr))

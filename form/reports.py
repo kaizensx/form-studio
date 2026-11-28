@@ -431,6 +431,10 @@ def critical_params(recipe, rev) -> list:
         if sp.unit not in ("mm", "deg", "°"):
             continue
         src = (rev["provenance"].get(sp.key) or {}).get("source", "assumed")
+        # a number lifted from the code (form/lift.py) is editable, not declared critical: only when someone says so
+        lifted = str(getattr(sp, "doc", "") or "").startswith("Lifted from the code:") and src not in ("measured", "specified")
+        if lifted:
+            continue
         if sp.group in ("brief", "interface") or roles.get(sp.feature) == "interface" or src in ("measured", "specified"):
             out.append(sp)
     return out

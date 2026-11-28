@@ -117,6 +117,10 @@ def _slug(s: str) -> str:
 
 def _walk(fn, fid: str, sites: list, skipped: list) -> None:
     """Every number in fn that shapes geometry (sites) and every one left as it is with the reason (skipped)."""
+    if fid.startswith("refine_") or _role(fn) == "refine":
+        skipped.append({"feature": fid, "line": fn.lineno, "literal": "", "why": "a refinement: its sizes are its own "
+                        "(refine_design shows and undoes it)"})
+        return
     if _by_hand(fn):
         skipped.append({"feature": fid, "line": fn.lineno, "literal": "", "why": "made by hand in Form Studio: its "
                         "sizes are parameters already, and the rest is the picked geometry it finds again"})
@@ -148,6 +152,9 @@ def _why_not(n, val, parents, fn) -> str:
     p = parents.get(n)
     if val == 0:
         return "0: no offset or size to change"
+    call = _call_of(n, parents, fn)
+    if call is not None and _name(call.func) not in LIFTABLE:
+        return f"an argument of {_name(call.func) or 'a call'}(), read as written (a fit, a standard, a helper)"
     chain = []
     x = n
     while x is not None and x is not fn:
@@ -185,8 +192,39 @@ def _why_not(n, val, parents, fn) -> str:
     return ""
 
 
+LIFTABLE = set(ARGS) | {"safe_fillet", "safe_chamfer", "variable_fillet", "draft", "thicken", "mirror", "Locations",
+                        "HexLocations", "Polyline", "Spline", "Line", "make_face", "Plane", "RegularPolygon",
+                        "Trapezoid", "SlotArc", "Triangle", "Polygon", "shell", "finish_cut", "safe_cut",
+                        "safe_union", "safe_loft", "moved", "translate", "rotate", "scale", "located"}
+
+
+def _call_of(n, parents, fn):
+    """The innermost call a literal is an argument of (through arithmetic, tuples and lists), or None."""
+    x = n
+    while x is not None and x is not fn:
+        up = parents.get(x)
+        if isinstance(up, ast.keyword):
+            up2 = parents.get(up)
+            return up2 if isinstance(up2, ast.Call) else None
+        if isinstance(up, ast.Call):
+            return up if x is not up.func else None
+        if not isinstance(up, (ast.BinOp, ast.UnaryOp, ast.Tuple, ast.List)):
+            return None
+        x = up
+    return None
+
+
 HAND = ("handfeat", "handsketch", "handmore")
 RUNTIME = {"os", "sys", "time", "signal", "random", "threading", "subprocess", "json", "re", "logging"}
+
+
+def _role(fn) -> str:
+    for d in fn.decorator_list:
+        if isinstance(d, ast.Call) and _name(d.func) == "feature":
+            for k in d.keywords:
+                if k.arg == "role" and isinstance(k.value, ast.Constant):
+                    return str(k.value.value)
+    return ""
 
 
 def _by_hand(fn) -> bool:

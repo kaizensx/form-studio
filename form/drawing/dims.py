@@ -144,6 +144,11 @@ def bind(params: list, values: dict, cands: list, perturbed: dict | None = None)
                                  and h[0]["kind"] == "linear" and not h[0]["features"], rank.get(h[0]["kind"], 3),
                                  len(h[0]["features"]) != 1))
         c, f = hits[0]
+        if c["id"] in taken:                          # its only sizes carry another parameter's dimension already
+            owner = next((r["param"] for r in rows if r.get("candidate") == c["id"]), "")
+            row.update(status="dimensioned by another", why=f"its size is the one {owner} is dimensioned on")
+            rows.append(row)
+            continue
         taken.add(c["id"])
         row.update(status="proved" if proof else "matched", candidate=c["id"], kind=c["kind"], factor=f,
                    measured=c["value"], alternatives=len(hits) - 1)
