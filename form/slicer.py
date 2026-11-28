@@ -69,7 +69,7 @@ def resolve(cfg: dict) -> dict:
     off = kind in SLICERS and not used(kind, cfg)
     try:
         out = ({"available": False, "off": True, "presets": {}, "app": "",
-                "reason": f"{label(kind)} is switched off in Settings › Engines & software (“Use in Form Studio”)."}
+                "reason": f"{label(kind)} is switched off in Settings › Modules (“Use in Form Studio”)."}
                if off else adapter(kind).resolve(cfg))
     except SlicerBlocked as e:
         out = {"available": False, "reason": str(e), "presets": {}, "app": ""}
@@ -84,7 +84,7 @@ def resolve(cfg: dict) -> dict:
         idle = [label(k) for k in AUTO_ORDER if not used(k, cfg) and _installed(k, cfg)]
         others = ", ".join(label(k) for k in AUTO_ORDER if k != "bambu")
         out["reason"] = (f"{' and '.join(idle)} {'is' if len(idle) == 1 else 'are'} installed but switched off in "
-                         "Settings › Engines & software (“Use in Form Studio”). Turn one on to slice."
+                         "Settings › Modules (“Use in Form Studio”). Turn one on to slice."
                          if idle else f"{label('bambu')} was not found at {out.get('app') or 'its usual place'}, and neither was {others}. "
                          "Install one of them, or set [slicer].kind and its app in studio.toml.")
     return out
@@ -171,7 +171,7 @@ def detect_all(cfg: dict) -> list[dict]:
             app = a.find_app(cfg)
             r = a.resolve(cfg) if used(kind, cfg) else {
                 "available": False, "presets": {}, "app": app or "",
-                "reason": f"{a.LABEL} is switched off in Settings › Engines & software (“Use in Form Studio”)."}
+                "reason": f"{a.LABEL} is switched off in Settings › Modules (“Use in Form Studio”)."}
         except Exception as e:                             # report, never hide
             app, r = None, {"available": False, "reason": f"Could not check {a.LABEL}: {e}", "presets": {}}
         entry = {

@@ -5,7 +5,7 @@ Form Studio is open source under the MIT licence: the app, the engine, the docs 
 ## Ways to contribute
 
 - **Measured results.** Printer, nozzle, filament, slicer preset and the measured numbers, in an issue or in #show-and-tell. Attach a `.formstudio` file (renamed to `.zip`).
-- **Slicer and printer support.** `form/adapters/`. `form/adapters/__init__.py` defines the adapter interface. OrcaSlicer forks that kept its command line need only an entry in `form/adapters/orca_forks.py`.
+- **Slicer and printer support.** `form/adapters/`. `form/adapters/__init__.py` defines the adapter interface. Forks of the slicer for most printers that kept its command line need only an entry in `form/adapters/orca_forks.py`.
 - **Agent and provider support.** `form/agents/`. `form/agents/base.py` defines the agent interface; model APIs are entries in `form/agents/providers.py`.
 - **The desktop app.** `form/app/qml/`, written in Qt Quick. Read `form/app/qml/CONTRIBUTING-UI.md` first.
 - **Docs and the website.** `docs/` and `site/`.
@@ -45,7 +45,7 @@ python site/build.py                         # the website's docs pages, from do
 
 ## Engineering principles
 
-- **One geometry authority.** Everything derives from the design's build123d code. Outputs are never edited by hand.
+- **One geometry authority.** Everything derives from the design's code. Outputs are never edited by hand.
 - **Staleness is derived.** An artifact is current when a file exists under the hash of its inputs. If an input matters, it belongs in the key.
 - **Evidence classes are not interchangeable.** A rule of thumb is `heuristic`. A formula with assumptions is `model` and states them. A slicer result is `simulated`. Only a measured print is `physical`.
 - **Headless parity.** Every capability in the app is also a `form` command and an MCP tool.

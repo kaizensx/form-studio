@@ -132,7 +132,7 @@ def journey_settings_saves_to_the_file(ui):
     ui.wait_until(lambda: tomllib.loads(cfg.read_text(encoding="utf-8"))[sec][key] == row["value"], 10, "the setting to be restored by Enter")
     ui.check(any(p.name.startswith(cfg.name) and p != cfg for p in cfg.parent.iterdir()), "a backup was made next to studio.toml")
     # the other pages render
-    for tab in ("Printing", "Agents & models", "Other apps", "Advanced", "Engines & software"):
+    for tab in ("Printing", "Agents & models", "Other apps", "Advanced", "Modules"):
         ui.click_text(tab, within=card)
         ui.settle(300)
     ui.shot("sheet-settings-software")
@@ -342,11 +342,13 @@ def journey_about(ui):
     palette(ui, "about form", "About Form Studio")
     open_sheet_wait(ui, "about")
     card = ui.item("sheetCard")
-    read = ui.find_all(text="Read", within=card)
-    ui.check(read, "the licences can be read")
+    # the licences are under Settings › About › Licences; About leads there
+    ui.click(ui.item("aboutLicences", within=card))
+    ui.wait_until(lambda: ui.find(name="licencesView") is not None, 10, "Settings › About › Licences")
+    read = ui.wait_until(lambda: ui.find_all(name="licenceRead"), 10, "the licences can be read")
     ui.click(read[0])
     ui.settle(300)
-    ui.expect("Hide", within=card)
+    ui.expect("Hide", within=ui.item("sheetCard"))
     close_sheet_esc(ui)
 
 
@@ -603,6 +605,17 @@ def journey_every_listed_shortcut(ui):
         wait_job(ui, pid)
         ui.idle(300)
 
+    def do_space():
+        # held over a draft it shows the committed state (tests/journeys/shading.py holds it over one); with no
+        # draft open, a press and release changes nothing: no revision, no draft, no before / after left on
+        click_stage(ui)
+        ui.check(not ui.js("!!Store.preview"), "no draft is open")
+        h = head(ui)
+        ui.key("Space")
+        ui.idle(300)
+        ui.eq(head(ui), h, "Space with no draft makes no revision")
+        ui.check(not ui.js("!!Store.preview") and not ui.js("!!Store.compare"), "and leaves no draft or comparison on")
+
     def do_question():
         ui.key("?")
         open_sheet_wait(ui, "shortcuts")
@@ -700,7 +713,7 @@ def journey_every_listed_shortcut(ui):
         mode_key(1): lambda: (stage(mode_key(2), "prove"), stage(mode_key(1), "shape")), mode_key(2): lambda: stage(mode_key(2), "prove"), mode_key(3): lambda: stage(mode_key(3), "release"),
         mode_key(4): lambda: (stage(mode_key(4), "document"), stage(mode_key(1), "shape")), "Ctrl+I": do_overview,
         TAB_KEY + "+1": lambda: (ui.key(TAB_KEY + "+1"), ui.wait_until(lambda: ui.js("Frame.active") == "design", 3, "the model tab")),
-        "Ctrl+Return": do_commit, "?": do_question,
+        "Ctrl+Return": do_commit, "?": do_question, "Space": do_space,
     }
     missing = [k for k in listed if k not in checks]
     ui.check(not missing, f"the Shortcuts sheet lists keys this journey does not press: {missing}")

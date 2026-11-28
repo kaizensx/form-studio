@@ -557,8 +557,8 @@ def validate(urdf_path: Path, mjcf_path: Path, cfg=None) -> dict:
     st = structural(urdf_path, mjcf_path)
     for k in ("urdf", "mjcf"):
         if k not in got:
-            got[k] = {**st[k], "note": ("No URDF parser here (yourdfpy or urdfpy)" if k == "urdf" else "MuJoCo is not installed")
-                      + ": validated structurally only. Settings › Engines & software › MuJoCo adds both."}
+            got[k] = {**st[k], "note": ("No robot file reader here" if k == "urdf" else "No physics engine here")
+                      + ": validated structurally only. Settings › Modules › Robot simulation module adds both."}
         else:
             got[k]["structural"] = st[k]
     return got

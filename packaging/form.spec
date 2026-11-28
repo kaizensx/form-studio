@@ -39,7 +39,9 @@ datas += [(str(ROOT / "form" / "dfm" / "rules"), "form/dfm/rules"),
           # the cost models' sourced rates (form/costing)
           (str(ROOT / "form" / "costing" / "rates.toml"), "form/costing"),
           # the API names the design preflight checks against (form/preflight.py; scripts/gen_preflight_api.py)
-          (str(ROOT / "form" / "preflight_api.json"), "form")]
+          (str(ROOT / "form" / "preflight_api.json"), "form"),
+          # the module lock: every file a module install may use, with its size and SHA-256 (form/modules/lock.py)
+          (str(ROOT / "form" / "modules" / "lock.json"), "form/modules")]
 binaries, hidden = [], []
 for pkg in ("OCP", "build123d", "ocp_gordon", "ocpsvg", "lib3mf", "mcp", "pypdfium2", "pypdfium2_raw",
             "bd_warehouse", "bd_materials", "py_gearworks", "manifold3d"):   # parts libraries, materials, mesh booleans

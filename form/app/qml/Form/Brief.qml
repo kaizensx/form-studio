@@ -178,7 +178,7 @@ Column {
         Txt { kind: "fine"; width: parent.width; visible: !!root.sl.available
             text: !root.sl.available ? "" : root.pr && root.pr.source !== "slicer"
                 ? "Presets from " + (root.sl.label || "the slicer") + " " + (root.sl.version || "") + ", chosen as " + (root.pr.source === "project" ? "this design's printer" : "the default printer") + " in Form Studio. Bed " + root.pr.env.envelope.map(function (x) { return F.fmt(x, 0) }).join(" × ") + " mm. The slice goes stale when they change."
-                : "Read from " + (root.sl.label || "Bambu Studio") + " " + root.sl.version + " (" + root.sl.source.machine + "). Choose another printer below, or change the selection there; the slice goes stale when it changes." }
+                : "Read from the slicing module " + root.sl.version + " (" + root.sl.source.machine + "). Choose another printer below, or change the selection there; the slice goes stale when it changes." }
         Note { visible: !root.sl.available; kind: Store.prints ? "amber" : "plain"; title: Store.prints ? "No slicer" : "No printer"
             text: Store.prints ? (root.sl.reason || "") + " Checks use the bed size in Settings › Printing until one is set up."
                 : "3D printing is off, so this design is checked against the bed size in Settings and not sliced. To make it a 3D model instead, choose “Just a 3D model” above." }

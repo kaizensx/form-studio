@@ -1,6 +1,6 @@
 # Getting started
 
-Form Studio is an open-source desktop app for macOS, Windows and Linux. You describe what you want, the agent of your choice writes it as a parametric design in build123d, and the OpenCascade kernel builds it as a real solid you can edit, check and export. This guide takes you from the download to your first released design.
+Form Studio is an open-source desktop app for macOS, Windows and Linux. You describe what you want, the agent of your choice writes it as a parametric design, and the CAD kernel builds it as a real solid you can edit, check and export. This guide takes you from the download to your first released design.
 
 ## What you need
 
@@ -21,7 +21,7 @@ curl -LsSf https://raw.githubusercontent.com/kaizensx/form-studio/main/install.s
 form app
 ```
 
-The script installs uv if it is missing (after asking), then Form Studio with its own Python 3.12, then runs `form setup`.
+The script installs its package installer if it is missing (after asking), then Form Studio with its own Python 3.12, then runs `form setup`.
 
 ## Install on Windows
 
@@ -29,7 +29,7 @@ The script installs uv if it is missing (after asking), then Form Studio with it
 2. Unzip it and run `FORM.exe`.
 3. In SmartScreen choose **More info**, then **Run anyway**.
 
-Or with [uv](https://docs.astral.sh/uv/):
+Or from a terminal:
 
 ```powershell
 uv tool install --python 3.12 "form-studio[all] @ git+https://github.com/kaizensx/form-studio"

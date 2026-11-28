@@ -6,8 +6,8 @@ Game assets are **Beta** and new in version 1.1 (in the Preview channel first). 
 
 ## What you need
 
-- **Blender.** The Game asset sheet builds the asset in Blender, run in the background by Form Studio. Install it from Settings › Engines & software, or let Form Studio find the one you have.
-- **Optional: CoACD** for tighter collision than one convex hull per part. See the guide **Optional engines**.
+- **Blender.** The Game asset sheet builds the asset in Blender, run in the background by Form Studio. Install it from Settings › Modules, or let Form Studio find the one you have.
+- **Optional: the Collision module** for tighter collision than one convex hull per part. See the guide **Optional modules**.
 
 ## Start a game asset
 
@@ -22,7 +22,7 @@ The sheet builds everything a game engine needs from the design:
 - **LOD0 to LOD3** at triangle budgets. Subdivision cage levels come first. Decimated LODs are automatic retopology, and the sheet says so.
 - **UVs.**
 - **Baked maps:** base colour, normal, ORM and AO, at 1k, 2k or 4k.
-- **Collision:** convex hulls, one per part. With CoACD installed, a game asset can ask for `collision="coacd"` to split concave parts into several convex pieces.
+- **Collision:** convex hulls, one per part. With the Collision module installed, a game asset can ask for `collision="coacd"` to split concave parts into several convex pieces.
 
 The viewport switches between LODs and shows each one's triangle count against its budget. It can show the asset shaded with its maps, as a UV checker, one map as it is stored, or as a wireframe.
 
@@ -61,5 +61,5 @@ Agents use two tools: `model_mesh` (a cage modelled in Blender by declarative op
 
 - Say the style and the budget in the request: "low-poly, under 5,000 triangles at LOD0".
 - Say which engine it is for, so the preset, the units and the up axis are right from the start.
-- For props with hollows, arches or handles, install CoACD: one convex hull per part would close the openings.
+- For props with hollows, arches or handles, install the Collision module: one convex hull per part would close the openings.
 - Show what you made in #show-and-tell and talk pipelines, engines and budgets in #game-assets. For a problem, post in #help with the tag **Game assets**, your Blender version and the engine preset.

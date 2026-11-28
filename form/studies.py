@@ -217,11 +217,11 @@ def _need_slicer(ctx):
 def _need_blender(ctx):
     from . import photo
     b = photo.blender(ctx.st.cfg)
-    return None if b.get("available") else "Blender is not installed (Settings, Engines & software)."
+    return None if b.get("available") else "Blender is not installed (Settings, Modules)."
 
 
 def _need_freecad(ctx):
-    return None if ctx.st._freecad() else "FreeCAD is not installed (Settings, Engines & software)."
+    return None if ctx.st._freecad() else "FreeCAD is not installed (Settings, Modules)."
 
 
 def _need_review(ctx):

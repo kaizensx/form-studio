@@ -53,7 +53,7 @@ async function main() {
     tile(sec(A("warm_s")(last)), "s", "app start (interface and CAD kernel ready)", delta(hist, A("warm_s"))),
     tile(sec(T("pipeline_s")(last)), "s", `every sample design through the pipeline`, delta(hist, T("pipeline_s"))),
     tile(sec(T("geometry_s")(last)), "s", "building the solids", delta(hist, T("geometry_s"))),
-    tile(sec(T("slice_s")(last)), "s", `slicing${last.slicer && last.slicer.name ? " with " + last.slicer.name : ""}`, delta(hist, T("slice_s"))),
+    tile(sec(T("slice_s")(last)), "s", "slicing", delta(hist, T("slice_s"))),
   ].join("");
   $("#charts").innerHTML = [
     card("App start, warm", hist, A("warm_s")),

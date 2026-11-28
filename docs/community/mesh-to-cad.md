@@ -48,20 +48,20 @@ For a part that should read like it was designed from scratch (named features, p
 
 1. **Read the mesh.** `analyze_reference` cuts sections in the three principal planes and returns them as pictures with dimensions and as vector outlines. It lists holes and bosses, pockets and slots, plates, walls and ribs, steps, ramps, draft, fillets, chamfers, symmetry and wall thicknesses, each with its sizes.
 2. **Understand how parts move.** For several meshes, `analyze_assembly` reports mating surfaces, the smallest clearance per pair, how far each part can slide or turn against the fixed one, and names the joints. Parts are rigid; springs and gravity are not simulated.
-3. **Build it** as build123d code with parameters.
+3. **Build it** as parametric CAD code with parameters.
 4. **Check the rebuild.** `compare_to_reference` measures the design against the mesh: two-sided Hausdorff, mean and 99th percentile, a picture coloured by deviation, the worst regions in words and coordinates, and per feature the design's own diameter or radius next to the mesh's. The default limit for a remodel is 0.1 mm.
 5. **Refine** until it is within the limit.
 
 The staged workflow for agents is `design_guide(topic="reference_parts")`.
 
-## Optional engines
+## Optional modules
 
-Two optional engines add one more candidate each. Mesh to CAD works fully without them, and every proposal is snapped to the mesh and kept only when it verifies.
+Two optional modules add one more candidate each. Mesh to CAD works fully without them, and every proposal is snapped to the mesh and kept only when it verifies.
 
-- **CAD-Recode:** a learned model that reads a mesh as a point cloud and writes a sketch-and-extrude program. Worth it for simple, boxy parts. Non-commercial use only.
-- **CADFit:** a search that tries extrusions and revolves against the mesh. Slower than the built-in route; worth it when a part made of extruded and turned shapes does not come out right. Non-commercial use only.
+- **Learned reconstruction module:** a learned model that reads a mesh as a point cloud and writes a sketch-and-extrude program. Worth it for simple, boxy parts. Non-commercial use only.
+- **Mesh-to-CAD module:** a search that tries extrusions and revolves against the mesh. Slower than the built-in route; worth it when a part made of extruded and turned shapes does not come out right. Non-commercial use only.
 
-Sizes, licences and how to install them are in the guide **Optional engines**.
+Sizes, licences and how to install them are in the guide **Optional modules**.
 
 ## What it does not do yet
 

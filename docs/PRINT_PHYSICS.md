@@ -124,7 +124,7 @@ on at the same critical angle, and reports the model's error per candidate in ti
 slicer's support, interface and transition extrusion, read from its G-code). The slice the model was calibrated on
 is marked; its time error is zero by construction and is not counted.
 
-Measured on 2026-11-28 with Bambu Studio 02.09.01.70, preset "0.16mm High Quality @BBL A1M", Bambu PLA Basic, on two
+Measured on 2026-11-28 with the slicer for Bambu printers (02.09.01.70), preset "0.16mm High Quality @BBL A1M", Bambu PLA Basic, on two
 test parts:
 
 | Part | Calibration (time, mass) | Time error on the other orientations | Support filament, standing |

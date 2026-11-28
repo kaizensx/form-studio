@@ -719,7 +719,7 @@ def run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelled
         if out is None:
             tail = (_read_text(work / "stderr.txt") or "")[-800:]
             raise _err("The solver stopped without a result." + (f" Its last words: {tail}" if tail else ""),
-                       "Check the engine in Settings, Engines & software.", status=500, kind="engine")
+                       "Check the engine in Settings, Modules.", status=500, kind="engine")
         if out.get("error"):
             e = out["error"]
             if e.get("kind") == "cancelled":

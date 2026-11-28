@@ -3,7 +3,7 @@ drill files, pick-and-place, BOM and the board STEP.
 
 Form Studio never ships KiCad and never claims its results: each result is KiCad's report file, kept as it came, and
 read into rows that say "KiCad DRC" or "KiCad ERC". When kicad-cli is not installed the result says so and names the
-install route (Settings > Engines & software, `form install kicad`), which the person starts.
+install route (Settings > Modules, `form install kicad`), which the person starts.
 
     find(cfg)                      the kicad-cli path, or None ([cad].kicad_cli, $FORM_KICAD_CLI, PATH, the usual places)
     drc(exe, pcb, out_dir)         KiCad's DRC as JSON: violations, unconnected items, schematic parity
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 TIMEOUT_S = 600
-INSTALL = {"id": "kicad", "how": "Settings > Engines & software > KiCad, or `form install kicad` (Homebrew cask, winget, "
+INSTALL = {"id": "kicad", "how": "Settings > Modules > Board module, or `form install kicad` (Homebrew cask, winget, "
                                  "Flathub, or the official download page)", "page": "https://www.kicad.org/download/"}
 
 
@@ -57,7 +57,7 @@ def version(exe: str) -> str:
 def status(cfg: dict | None = None) -> dict:
     from .. import use
     if find(cfg) and not use.on("kicad", cfg):
-        return {"available": False, "reason": "KiCad is installed but switched off (Settings > Engines & software, "
+        return {"available": False, "reason": "The Board module is installed but switched off (Settings > Modules, "
                                               "Use in Form Studio).", "install": INSTALL}
     exe = find(cfg)
     if not exe:

@@ -21,7 +21,7 @@ reach its tolerance reads `simulated (FEA, linear static, not converged)`, says 
 - [Tools and commands](#tools-and-commands)
 - [Stored results and staleness](#stored-results-and-staleness)
 - [Field data](#field-data)
-- [The engine and its licences](#the-engine-and-its-licences)
+- [The Strength module](#the-strength-module)
 - [The Bench entry](#the-bench-entry)
 
 ## What a study is
@@ -34,7 +34,7 @@ reach its tolerance reads `simulated (FEA, linear static, not converged)`, says 
 | `thermal` | How hot it gets and how much heat it carries | Temperature range and the heat through the part |
 | `thermal_stress` | The stress a temperature field causes, with any loads | As `static`, with the temperature range |
 
-The solid is the design's B-rep. Netgen meshes it into tetrahedra, with more elements on fillets and around holes.
+The solid is the design's B-rep. The Strength module meshes it into tetrahedra, with more elements on fillets and around holes.
 The elements are quadratic (10-node) and isoparametric: the mid-side node of every edge lies on the geometry, so a
 fillet or a bore is a curved surface in the model, not a row of flat facets. A design that declares an assembly is solved assembled, with its parts
 bonded where they touch and a material for each part.
@@ -201,8 +201,8 @@ lower infill or fewer walls: the study is of a solid part.
 
 ## Verification
 
-The solver is checked against cases with a known answer, through the same code path a design's study takes: Netgen
-meshing, faces found from picked points, supports, loads, refinement and the stated error. Each quantity has the
+The solver is checked against cases with a known answer, through the same code path a design's study takes: the Strength
+module's meshing, faces found from picked points, supports, loads, refinement and the stated error. Each quantity has the
 tolerance it must meet. `tests/test_fea_verification.py` runs the suite; this table is written from a run by
 `scripts/gen_strength_docs.py`.
 
@@ -271,7 +271,7 @@ tolerance it must meet. `tests/test_fea_verification.py` runs the suite; this ta
 | Layered material pulled at 30 degrees to its build direction | static | 3 | 38,457 | 0.1 % | yes | 2.01 s |
 | Cantilever of a layered material, three build directions | static | 3 | 4,563 | 0.6 % | yes | 0.3 s |
 
-40 quantities in 18 cases, all within tolerance; 26.98 s in total. Run on 2026-11-28 with Netgen 6.2.2608, scikit-fem 12.0.2, SciPy 1.18.1, PyAMG 5.4.1 and NumPy 2.5.5.
+40 quantities in 18 cases, all within tolerance; 26.98 s in total. Run on 2026-11-28 with the Strength module's pinned libraries.
 <!-- verification:end -->
 
 The cases:
@@ -383,10 +383,10 @@ A study's definition is kept in the project file. Its result is stored beside th
 - the geometry key of the revision (the design's code, the kernel and the parameter values),
 - the definition (kind, supports, loads, mesh options),
 - the numbers of every material used,
-- the engine and the versions of its libraries.
+- the Strength module and the versions of its libraries.
 
 A result is current only when it exists under the key of the head revision. After a change to the geometry, the
-loads, a material's sourced value or the engine, the stored result is stale: it is still shown, marked with the
+loads, a material's sourced value or the Strength module, the stored result is stale: it is still shown, marked with the
 revision it describes, and its field is no longer drawn. Nothing marks a result current by hand.
 
 ## Field data
@@ -427,24 +427,14 @@ For the viewport: the outside surface of the finest mesh with per-vertex results
 
 About 120 bytes per vertex; a bracket's field is 0.3 to 0.7 MB.
 
-## The engine and its licences
+## The Strength module
 
-The solver libraries are an optional engine with a Python of its own, installed from Settings, Engines & software
-with one click (about 190 MB, measured on macOS arm64). Form Studio itself stays importable and MIT without them; the solver runs out of
-process.
+The solver is an optional module in its own pinned environment, installed from Settings, Modules
+with one click (about 190 MB, measured on macOS arm64). Form Studio itself stays importable and MIT without it; the solver runs out of
+process. The module meshes the B-rep into tetrahedra, gives the shape functions of the quadratic tetrahedron, and
+solves with sparse matrices, a direct factorisation, Lanczos eigenvalues and an algebraic multigrid preconditioner.
 
-| Library | Version | Role | Licence |
-|---|---|---|---|
-| Netgen (`netgen-mesher`) | 6.2.2608 | Tetrahedral mesh from the B-rep | LGPL-2.1 |
-| `netgen-occt` | 7.8.1 | The Open CASCADE build Netgen reads STEP with | LGPL-2.1 with the Open CASCADE exception |
-| scikit-fem | 12.0.2 | Shape functions of the quadratic tetrahedron | BSD-3-Clause |
-| SciPy | 1.18.1 | Sparse matrices, SuperLU, ARPACK | BSD-3-Clause |
-| PyAMG | 5.4.1 | Algebraic multigrid preconditioner | MIT |
-| NumPy | 2.5.5 | Arrays | BSD-3-Clause |
-
-The LGPL libraries are used as unmodified wheels in a separate environment. Gmsh and CalculiX (both GPL) are not used.
-
-How it solves: the elements are isoparametric (scikit-fem's quadratic tetrahedron on a quadratic mesh), integrated
+How it solves: the elements are isoparametric (a quadratic tetrahedron on a quadratic mesh), integrated
 with a 14-point rule; element matrices are assembled from the shape-function gradients; one load case is solved by conjugate
 gradients preconditioned with smoothed-aggregation multigrid, using the six rigid-body modes as its near-null space
 (a sparse direct factorisation below 15,000 unknowns); frequencies and buckling factors come from shift-invert
@@ -457,3 +447,5 @@ revision, stale when any is, with the lowest safety factor as its headline and a
 that is not current. `form study list <project>` and `list_studies` show it with every other study, route and
 document; `form study run <project> strength` solves what is stale. It is registered by `form/fea/bench.py` through
 the Bench's hook for later waves (`studies.PROVIDERS`).
+
+[Open-source licences](../THIRD_PARTY_NOTICES.md)

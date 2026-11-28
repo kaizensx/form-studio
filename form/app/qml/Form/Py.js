@@ -1,7 +1,7 @@
 .pragma library
 
 // One line of Python, coloured for Qt's StyledText: keywords, strings, numbers, comments, decorators and the names a
-// design calls (build123d and form). A plain tokenizer, not a parser: a string that spans lines is coloured on its
+// design calls (the CAD API and form). A plain tokenizer, not a parser: a string that spans lines is coloured on its
 // first line only. The colours are the app's own (the accent, amber, the pass green, the muted ink), one set per light.
 
 var KW = ["False", "None", "True", "and", "as", "assert", "break", "class", "continue", "def", "del", "elif", "else",

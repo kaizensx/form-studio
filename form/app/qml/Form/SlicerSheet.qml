@@ -102,7 +102,7 @@ Column {
         Rectangle { width: parent.width; height: 52; radius: 14; color: Theme.glass
             Column { x: 16; width: parent.width - 32 - 46; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                 Txt { text: "Automatic"; font.weight: Theme.wMedium }
-                Txt { kind: "fine"; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: "Uses the first installed of Bambu Studio, OrcaSlicer, PrusaSlicer." } }
+                Txt { kind: "fine"; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: "Uses the first slicing module installed." } }
             Toggle { checked: ss.isAuto; enabled: ss.busy === "" && (!ss.isAuto || !!ss.active)
                 anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
                 onToggled: function (c) { if (c) ss.choose("auto"); else if (ss.active) ss.choose(ss.active.kind) } } }

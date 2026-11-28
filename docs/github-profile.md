@@ -9,7 +9,7 @@ automatically.
 At most 350 characters; GitHub shows the first line in search results and link previews.
 
 ```text
-The open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real, editable CAD in build123d on OpenCascade. Parametric, checked on the solid, released with hashes. STEP for CAD and CNC, meshes for renders, your slicer if you print. Desktop app and MCP server for macOS, Windows and Linux.
+The open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real, editable B-rep CAD. Parametric, checked on the solid, released with hashes. STEP for CAD and CNC, meshes for renders, your slicer if you print. Desktop app and MCP server for macOS, Windows and Linux.
 ```
 
 ## Website
@@ -25,12 +25,10 @@ In this order (GitHub keeps the order you enter them in; at most 20, lowercase, 
 ```text
 ai-cad
 text-to-cad
-build123d
 parametric
 cad
 mcp
 mcp-server
-opencascade
 b-rep
 step
 generative-design
@@ -55,11 +53,11 @@ With the GitHub CLI, from a checkout, by a maintainer:
 
 ```bash
 gh repo edit kaizensx/form-studio \
-  --description "The open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real, editable CAD in build123d on OpenCascade. Parametric, checked on the solid, released with hashes. STEP for CAD and CNC, meshes for renders, your slicer if you print. Desktop app and MCP server for macOS, Windows and Linux." \
+  --description "The open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real, editable B-rep CAD. Parametric, checked on the solid, released with hashes. STEP for CAD and CNC, meshes for renders, your slicer if you print. Desktop app and MCP server for macOS, Windows and Linux." \
   --homepage https://kaizensx.github.io/form-studio/
 gh api -X PUT repos/kaizensx/form-studio/topics \
-  -f "names[]=ai-cad" -f "names[]=text-to-cad" -f "names[]=build123d" -f "names[]=parametric" -f "names[]=cad" \
-  -f "names[]=mcp" -f "names[]=mcp-server" -f "names[]=opencascade" -f "names[]=b-rep" -f "names[]=step" \
+  -f "names[]=ai-cad" -f "names[]=text-to-cad" -f "names[]=parametric" -f "names[]=cad" \
+  -f "names[]=mcp" -f "names[]=mcp-server" -f "names[]=b-rep" -f "names[]=step" \
   -f "names[]=generative-design" -f "names[]=mechanical-engineering" -f "names[]=ai-agents" -f "names[]=claude-code" \
   -f "names[]=desktop-app" -f "names[]=open-source" -f "names[]=3d-printing"
 ```
