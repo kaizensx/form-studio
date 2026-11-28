@@ -38,9 +38,13 @@ Column {
         property bool chevron: false
         property bool open: false
         property bool dim: false
+        property bool lit: false                 // a body selected on the stage
+        property string eyeId: ""               // a Bodies row: its eye hides the body on the stage only
+        property color swatch: "transparent"
         signal clicked()
         width: tx.width; height: 30
-        Rectangle { anchors.fill: parent; radius: 10; color: rm.pressed ? Theme.washPress : rm.containsMouse ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
+        Rectangle { anchors.fill: parent; radius: 10; color: rm.pressed ? Theme.washPress : rw.lit ? Theme.alpha(Theme.datum, Theme.dark ? 0.16 : 0.12) : rm.containsMouse ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
+        Rectangle { visible: rw.swatch.a > 0; x: 26 + rw.indent; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: rw.swatch; border.color: Theme.rule }
         Icon { visible: rw.chevron; x: 10; anchors.verticalCenter: parent.verticalCenter; name: rw.open ? "chevron_down" : "chevron_right"; size: 12; color: Theme.ink3 }
         Icon { x: 41 + rw.indent; anchors.verticalCenter: parent.verticalCenter; name: rw.icon; size: 13; color: rw.dim ? Theme.ink3 : Theme.ink2 }
         Txt { id: rn; x: 64 + rw.indent; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - rv.width - 22; elide: Text.ElideRight; wrapMode: Text.NoWrap
@@ -48,6 +52,12 @@ Column {
         Txt { id: rv; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.NoWrap
             width: Math.min(implicitWidth, parent.width * 0.48); elide: Text.ElideRight; text: rw.value }
         MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rw.clicked() }
+        Item { id: reye; visible: rw.eyeId !== "" && (rm.containsMouse || em2.containsMouse || off || rw.lit); objectName: "bodyEye-" + rw.eyeId
+            readonly property bool off: Store.hiddenParts.indexOf(rw.eyeId) >= 0
+            anchors.right: rv.left; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 24; height: 24
+            Rectangle { anchors.fill: parent; radius: 7; color: em2.containsMouse ? Theme.plate4 : "transparent" }
+            Icon { anchors.centerIn: parent; name: reye.off ? "eye_off" : "eye"; size: 13; color: reye.off ? Theme.amber : Theme.ink2 }
+            MouseArea { id: em2; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Store.togglePart(rw.eyeId) } }
         Tip { show: rm.containsMouse && rw.tip !== ""; text: rw.tip }
     }
 
@@ -64,6 +74,21 @@ Column {
         dim: n === 0; value: tx.bom ? (n ? F.plural(n, "part") : "none") : ""
         tip: "Screws, inserts, bearings and other bought parts placed on the design, from the parts list. Opens the parts list in the Bench."
         onClicked: { Store.benchOpen = true; Store.benchSheetSel = "doc.bom" } }
+    // every separate solid its own row (pick-edit): a click selects that body alone, as a click on the stage does
+    readonly property bool bodiesOpen: Ws.isOpen("tree.bodies", true)
+    readonly property bool several: Store.bodies.length > 1
+    Row_ { visible: tx.part === "head" && Store.bodies.length > 0; objectName: "treeBodies"; icon: "boxes"; name: tx.several ? "Parts" : "Bodies"
+        chevron: true; open: tx.bodiesOpen; value: F.plural(Store.bodies.length, tx.several ? "part" : "body")
+        tip: "Each separate solid of the design: select one to see what made it, hide it, or give it its own colour and material"
+        onClicked: Ws.setOpen("tree.bodies", !tx.bodiesOpen) }
+    Repeater { model: tx.part === "head" && tx.bodiesOpen ? Store.bodies : []
+        Row_ { required property var modelData; objectName: "treeBody-" + modelData.id; indent: 14; icon: "box"; name: modelData.label
+            eyeId: modelData.id; lit: Store.parts.indexOf(modelData.id) >= 0
+            swatch: { var a = Store.appearance, l = Store.look(modelData.id === "body" ? "" : modelData.id); return l && l.color ? l.color : "transparent" }
+            dim: Store.hiddenParts.indexOf(modelData.id) >= 0
+            value: modelData.volume_mm3 !== null ? F.fmt(modelData.volume_mm3 / 1000, 2) + " cm³" : ""
+            tip: "Made by " + modelData.features.map(function (f) { var x = Store.featureById(f); return x ? x.label : f }).join(", ") + (modelData.moved_by.length ? "; moved by " + modelData.moved_by.join(", ") : "")
+            onClicked: Store.pickParts(Store.parts.length === 1 && Store.parts[0] === modelData.id ? [] : [modelData.id]) } }
     Row_ { visible: tx.part === "head"; objectName: "treeOrigin"; icon: "crosshair"; name: "Origin"; chevron: true; open: tx.originOpen; value: "XY · XZ · YZ"
         tip: "The three planes through the origin: open to sketch on one"
         onClicked: Ws.setOpen("tree.origin", !tx.originOpen) }

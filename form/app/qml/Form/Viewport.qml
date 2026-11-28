@@ -123,6 +123,44 @@ Item {
     property real sectionT: 0.5
     signal picked(string feature)
     property var hiddenFeatures: []          // feature ids not drawn (their edges stay, so the part still reads)
+    // ── picking one solid (pick-edit): a click selects the body or part under the pointer, that solid only; a
+    // second click on it (or Tab) goes down to the feature that made the face there, then the face, then the edge,
+    // then back to the part. Shift adds parts. A design in one solid is the body "body"; parts are the assembly's ids.
+    signal partsPicked(var ids)
+    property var selParts: []                // body / part ids selected on the stage or in the tree's Bodies rows
+    property var hiddenParts: []             // body / part ids not drawn (the tree's eye on a Bodies row)
+    property var _cyc: null                  // the last click: { part, raw, feature, at, level }
+    // a feature that only moved parts (a layout) owns no faces (form/moves.py): its parts are drawn as outlines
+    readonly property var outlineParts: {
+        var m = model, f = selected
+        if (!m || !m.moved || !f || !m.moved[f]) return []
+        var ms = m.mesh || []
+        for (var i = 0; i < ms.length; i++) if (ms[i].feature === f) return []
+        return m.moved[f]
+    }
+    function litBy(f, p) {                   // is this mesh (feature f on part p) selected?
+        if (selected !== "") return f === selected
+        return selParts.length > 0 && selParts.indexOf(p || "body") >= 0
+    }
+    function ghostOf(p) { return outlineParts.indexOf(p || "body") >= 0 ? 1 : 0 }
+    function shownPart(p) { return hiddenParts.indexOf(p || "body") < 0 }
+    function clickPick(x, y, add) {
+        var h = hitAt(x, y)
+        if (!h) { _cyc = null; partsPicked([]); picked(""); return }
+        var bid = h.part || "body", again = !!_cyc && _cyc.part === bid && !add
+        _cyc = { part: bid, raw: h.part, feature: h.feature, at: h.at, level: again ? (_cyc.level + 1) % 4 : 0 }
+        _applyCyc(add)
+    }
+    function cyclePick() { if (!_cyc) return false; _cyc = Object.assign({}, _cyc, { level: (_cyc.level + 1) % 4 }); _applyCyc(false); return true }
+    function _applyCyc(add) {
+        var c = _cyc
+        if (c.level === 0) {
+            var ids = !add ? [c.part] : selParts.indexOf(c.part) >= 0 ? selParts.filter(function (x) { return x !== c.part }) : selParts.concat([c.part])
+            partsPicked(ids)
+        } else if (c.level === 1) { partsPicked([]); picked(c.feature) }
+        else selPicked([{ kind: c.level === 2 ? "face" : "edge", at: c.at, part: c.raw }], false)
+    }
+    Keys.onTabPressed: function (e) { e.accepted = vp.cyclePick() }
     // a game asset's LOD instead of the design (GameSheet): { positions, indices, uvs } from form/game/app.py lod()
     property var game: null
     property string gameMode: "shaded"       // shaded | checker | channel
@@ -1122,13 +1160,13 @@ Item {
                         pivot: under ? mid : Qt.vector3d(0, 0, 0)
                         scale: under ? Qt.vector3d(0.994, 0.994, 0.994) : Qt.vector3d(1, 1, 1)
                         opacity: k; position: under ? mid : Qt.vector3d(0, 0, -(1 - k) * vp.riseMm)
-                        pickable: !vp.mapShown && k > 0.5; visible: !vp.mapShown && vp.hiddenFeatures.indexOf(feature) < 0 && k > 0.001 && vp._altMix < 0.999
+                        pickable: !vp.mapShown && k > 0.5; visible: !vp.mapShown && vp.hiddenFeatures.indexOf(feature) < 0 && vp.shownPart(part) && k > 0.001 && vp._altMix < 0.999
                         geometry: MeshGeometry { positions: modelData.positions; indices: modelData.indices }
                         materials: CustomMaterial {
                             shadingMode: CustomMaterial.Shaded; cullMode: pmod.k < 1 ? Material.BackFaceCulling : Material.NoCulling; fragmentShader: "shaders/clay.frag"
                             // a sketch is open (vp.sketching): the part is a ghost, drawn after its own depth pass, so only its
                             // nearest surface is blended and nothing inside it shows; the feature being previewed stays solid
-                            property real uGhost: Math.max(vp.ghostParts, vp.xrayOn && feature !== vp.selected ? 1 : 0) * (vp.flagged.indexOf(feature) >= 0 ? 0 : 1)
+                            property real uGhost: Math.max(vp.ghostParts, vp.xrayOn && feature !== vp.selected ? 1 : 0, vp.ghostOf(part)) * (vp.flagged.indexOf(feature) >= 0 ? 0 : 1)
                             property real uShade: vp.shadeN; property color uFlat: vp.flatColor; property real uZebra: 0
                             sourceBlend: uGhost > 0 ? CustomMaterial.SrcAlpha : CustomMaterial.NoBlend
                             destinationBlend: uGhost > 0 ? CustomMaterial.OneMinusSrcAlpha : CustomMaterial.NoBlend
@@ -1137,7 +1175,7 @@ Item {
                             property real uWipe: vp._wipePx; property real uWipeSide: 1
                             property real uMap: 0
                             property color uColor: vp.partColor(feature, "")
-                            property color uGlow: feature === vp.selected ? "#0a2019" : "#000000"
+                            property color uGlow: vp.litBy(feature, part) ? "#0a2019" : "#000000"
                             property color uRim: vp.rimColor(feature)
                             property vector3d uClipN: vp.clipN
                             property real uClipD: vp.clipD
@@ -1180,13 +1218,13 @@ Item {
                                 Behavior on k { SequentialAnimation { PauseAnimation { duration: vp._trace ? vp.edgeMs : 0 }       // its edges first
                             NumberAnimation { duration: vp.revealMs; easing.type: Easing.OutCubic } } }
                                 opacity: k; z: -(1 - k) * vp.riseMm
-                                pickable: !vp.mapShown && k > 0.5; visible: !vp.mapShown && vp.hiddenFeatures.indexOf(feature) < 0 && k > 0.001 && vp._altMix < 0.999
+                                pickable: !vp.mapShown && k > 0.5; visible: !vp.mapShown && vp.hiddenFeatures.indexOf(feature) < 0 && vp.shownPart(part) && k > 0.001 && vp._altMix < 0.999
                                 geometry: MeshGeometry { positions: modelData.positions; indices: modelData.indices }
                                 materials: CustomMaterial {
                                     shadingMode: CustomMaterial.Shaded; cullMode: amod.k < 1 ? Material.BackFaceCulling : Material.NoCulling; fragmentShader: "shaders/clay.frag"
                                     // a sketch is open (vp.sketching): the part is a ghost, drawn after its own depth pass, so only its
                                     // nearest surface is blended and nothing inside it shows; the feature being previewed stays solid
-                                    property real uGhost: Math.max(vp.ghostParts, vp.xrayOn && feature !== vp.selected ? 1 : 0) * (vp.flagged.indexOf(feature) >= 0 ? 0 : 1)
+                                    property real uGhost: Math.max(vp.ghostParts, vp.xrayOn && feature !== vp.selected ? 1 : 0, vp.ghostOf(part)) * (vp.flagged.indexOf(feature) >= 0 ? 0 : 1)
                                     property real uShade: vp.shadeN; property color uFlat: vp.flatColor; property real uZebra: 0
                                     sourceBlend: uGhost > 0 ? CustomMaterial.SrcAlpha : CustomMaterial.NoBlend
                                     destinationBlend: uGhost > 0 ? CustomMaterial.OneMinusSrcAlpha : CustomMaterial.NoBlend
@@ -1195,7 +1233,7 @@ Item {
                                     property real uWipe: vp._wipePx; property real uWipeSide: 1
                                     property real uMap: 0
                                     property color uColor: vp.partColor(feature, pn.pid)
-                                    property color uGlow: feature === vp.selected ? "#0a2019" : "#000000"
+                                    property color uGlow: vp.litBy(feature, part) ? "#0a2019" : "#000000"
                                     property color uRim: vp.rimColor(feature)
                                     property vector3d uClipN: vp.clipN
                                     property real uClipD: vp.clipD
@@ -1829,7 +1867,7 @@ Item {
             if (e.button !== Qt.LeftButton) return
             if (vp.measuring) probe(e.x, e.y)
             else if (vp.selecting) pick(e.x, e.y, !!(e.modifiers & Qt.ShiftModifier))
-            else if (!vp.mapShown) vp.picked(hit(e.x, e.y))
+            else if (!vp.mapShown) vp.clickPick(e.x, e.y, !!(e.modifiers & Qt.ShiftModifier))   // one solid, then down (pick-edit)
         }
         property bool held: false
         property real _t: 0                              // the last orbit move, and the hand's speed then (degrees a second)

@@ -412,6 +412,8 @@ Item {
             stageMode: Store.stageMode                                            // the studio floor; the build plate only where the printer matters
             plateSize: ws.d && ws.d.printer ? Math.max(60, Math.max(ws.d.printer.env.envelope[0], ws.d.printer.env.envelope[1])) : 180
             hiddenFeatures: Store.hidden                                           // design tools: quick actions
+            hiddenParts: Store.hiddenParts; selParts: Store.parts                 // one solid at a time (pick-edit)
+            onPartsPicked: function (ids) { Store.pickParts(ids) }
             order: ws.d && ws.d.recipe && ws.d.recipe.features ? ws.d.recipe.features.map(function (f) { return f.id }) : []
             onRevealStep: function (ids, at, count) { build.step(ids, at, count) }
             onRevealDone: { build.done(); Store.reconSettle() }

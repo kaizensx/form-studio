@@ -13,8 +13,10 @@ Sec {
     note: Store.assembly ? F.plural(Store.assembly.parts.length, "part") : ""
     property string open: "-"                 // the row being edited: "" is the design, else a part id; "-" none
     readonly property var parts: Store.assembly ? Store.assembly.parts : []
-    readonly property var rows: [{ id: "", label: parts.length ? "Whole design" : "Design", volume: Store.shown ? Store.shown.volume_mm3 : 0 }]
+    property var only: null                   // a body's card (BodyCard.qml): just these ids ("" the design)
+    readonly property var all: [{ id: "", label: parts.length ? "Whole design" : "Design", volume: Store.shown ? Store.shown.volume_mm3 : 0 }]
         .concat(parts.map(function (x) { return { id: x.id, label: x.label, volume: x.volume_mm3 } }))
+    readonly property var rows: only ? all.filter(function (r) { return only.indexOf(r.id) >= 0 }) : all
     readonly property var matModel: [{ value: "", text: "Not chosen" }].concat((Store.materialCat ? Store.materialCat.materials : [])
         .filter(function (m) { return Store.modelDesign ? true : m.kind !== "engineering" })
         .map(function (m) { return { value: m.id, text: m.label + (m.kind === "engineering" ? " · " + F.fmt(m.density_g_cm3, 2) + " g/cm³" : "") } }))

@@ -17,6 +17,15 @@ SKELETON FIRST, ONE VALIDATED FEATURE AT A TIME (do this for every design that i
      the checkpoint of the features before it and are built in parallel; the best is kept.
   6. design_brief gives the route (prismatic, revolve, skin+features, mechanism) and plan_design returns these
      steps in order with their risk and fallback; plan helpers must exist (unknown names are refused).
+  7. ONE FEATURE PER INDEPENDENT OPERATION. A feature is what the person clicks, changes, suppresses or deletes:
+     one part (or one pattern of copies of it), one cut, one fillet set, one layout. Never "Lid and pins", "Thumb
+     scoop and lanyard slot", "Three plates and pins": write "Lid", "Pins", "Thumb scoop", "Lanyard slot", each
+     its own method, with parts=N on the ones that add parts. A feature that only moves parts (a print layout)
+     is its own last feature: it lights nothing on the stage and its parts keep the faces of the features that
+     made them. Preflight warns ("lump") on a label that joins operations and on a method whose new parts share
+     no geometry; edit_design(ops=[{"op": "split", "feature": ...}]) splits one, checked to build the same solid.
+     Every number you write in a feature becomes a parameter on its own (create and update lift it, named after
+     the feature, the call and the argument): write plain numbers, do not invent parameters for every one.
 
   from build123d import Box, Cylinder, Pos
   from form.featureprog import FeatureDesign, feature
