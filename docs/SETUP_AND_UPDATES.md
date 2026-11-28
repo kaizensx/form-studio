@@ -82,7 +82,14 @@ says why it was broken. Your own copies are never touched.
 ## Updates
 
 - **Channels**: Stable, Preview, Dev (Settings, applied at once). The check reads public release information from
-  GitHub at most once a day and says nothing when it is offline.
+  GitHub at most once a day and says nothing when it is offline. Stable and Preview read the releases of
+  `kaizensx/form-studio`. Dev also reads **dev builds** from `kaizensx/form-studio-dev`: every push to `dev` whose CI
+  passed is built for macOS (Apple Silicon and Intel), Windows and Linux by the same jobs as a release
+  (`.github/workflows/dev-builds.yml`, which calls `app-build.yml`) and published there as the pre-release
+  `vX.Y.Z-dev.N` with `SHA256SUMS`; the build says `X.Y.Z-dev.N` in About, so it is offered only newer ones. Only
+  `-dev.N` tags from that repository are ever offered. Keeping them in their own repository keeps the main release
+  list clean, and nothing that announces releases sees them (the Discord bot and its workflow also skip any `-dev.`
+  tag). Only the newest 10 dev builds are kept (`scripts/ci/devbuild.py prune`, which refuses any other repository).
 - **The app and its modules update separately.**
 - **The app** (packaged copies): Download fetches the release asset for this computer in the background, resumable,
   and keeps it only when its SHA-256 matches the release's `SHA256SUMS` (a release without one is refused). It is
@@ -93,12 +100,25 @@ says why it was broken. Your own copies are never touched.
   an install runs; a small helper waits for the app to close, keeps the running copy as the previous version, puts the
   new one in its place and starts it. **Roll back** does the same the other way. A source checkout or a pip/uv
   install keeps its upgrade command.
-- **Modules**: a newer modules tag is taken only when the mirror's index (`modules-index/index.json`) names it for your
-  app version (`"app": ">=1.1.0,<1.3.0"`), so an older app keeps being served its own lock, and only for programs the
+- **Modules**: a newer modules tag is taken only when the mirror's index names it for your app version
+  (`"app": ">=1.2.0"`), so an older app keeps being served its own lock, and only for programs the
   compatibility list says work with your version. The lock then in use is the shipped lock with just those programs
   replaced, accepted for exactly this app version (an app update goes back to the new app's own lock). A program
   installs beside the version your app shipped with, which is never deleted. Module Pythons and data modules change
-  only with an app update.
+  only with an app update. `form modules updates --check` says `"state": "up to date"` when the index's newest tag
+  for this version is the lock it ships, `"newer"` with the changes when there is one, and `"unknown"` without the
+  index (offline).
+- **The modules index** is `index.json` on the `index` branch of `kaizensx/form-studio-modules`
+  (`https://raw.githubusercontent.com/kaizensx/form-studio-modules/index/index.json`), beside `compat.json` on
+  `compat`: one commit per change, so the URL never changes and every earlier index stays in the history. For each
+  modules tag it gives the app versions it serves (`app`), the SHA-256 and size of that tag's `lock.json` and its
+  date. It is add-only: `schema` stays 1, a published entry keeps its tag, range and SHA-256, and new tags and new
+  fields are only added (readers ignore fields they do not know; `tests/lockindex_v1_reader.py` is the first reader,
+  frozen, and reads every index the tests build). A range is never empty, because the first reader takes an empty
+  range as every version; a tag that serves no version says `"<0"`. Today: `modules-1.1.0` serves `>=1.2.0` (the lock
+  1.2.0 ships); `modules-1.0.0` serves none, since 1.0.0 and 1.1.0 ship no module lock and it was the lock of 1.2.0
+  development builds only, before any could read an index. `scripts/modules/publish_index.py` builds it (a dry run
+  unless `--yes`), and `publish_mirror.py --yes [--app '>=X.Y.Z']` runs it after each new tag.
 - **What's new** shows the CHANGELOG section of the version that runs; the update notice shows the release's notes.
 - **Security advisories**: for the libraries of the module Pythons installed here, looked up on osv.dev only when you
   ask (package names and versions are sent, nothing about the computer), with what fixes each one.
@@ -113,7 +133,6 @@ says why it was broken. Your own copies are never touched.
 - **Signing**: a Developer ID certificate and notarization for macOS (the release workflow signs ad hoc today) and an
   Authenticode certificate for Windows. The update verifier already accepts signed artifacts and refuses a signature
   that does not verify.
-- **The modules index**: publish `index.json` as the release `modules-index` on the mirror repository, with each
-  modules tag, the app versions it is for and the SHA-256 of its `lock.json` (published as an asset of that tag).
-  Until then module updates find nothing and nothing changes.
-- **A Dev channel** sees only what is published as a `-dev.N` pre-release; no workflow publishes those yet.
+- **Dev builds need a token that can write to `kaizensx/form-studio-dev`.** The workflow publishes with the secret
+  `FORM_OPS_TOKEN`; add `kaizensx/form-studio-dev` to that fine-grained token's repositories with **Contents: Read and
+  write**. Until then the publish step fails with a message saying so, and nothing is published.

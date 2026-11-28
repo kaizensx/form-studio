@@ -154,8 +154,17 @@ def release_text(r: dict) -> str:
     return "\n".join(lines)
 
 
+# A dev build (v1.2.0-dev.57) is never posted: dev builds live on kaizensx/form-studio-dev for the Dev update channel
+# (.github/workflows/dev-builds.yml) and are not releases anyone is told about, wherever the event comes from.
+DEV_BUILD = re.compile(r"-dev\.\d+$")
+
+
+def is_dev_build(tag: str) -> bool:
+    return bool(DEV_BUILD.search(str(tag or "")))
+
+
 def post_release(r: dict):
-    if r.get("draft"):
+    if r.get("draft") or is_dev_build(r.get("tag_name", "")):
         return
     pre = bool(r.get("prerelease"))
     # docs/RELEASING.md: every build goes to #releases; only a stable release (or a patch) is also announced, with
@@ -298,7 +307,8 @@ def digest():
     issues = gh(f"/search/issues?q=repo:{REPO}+is:issue+created:>={since.date()}")["total_count"]
     closed = gh(f"/search/issues?q=repo:{REPO}+is:issue+closed:>={since.date()}")["total_count"]
     prs = gh(f"/search/issues?q=repo:{REPO}+is:pr+is:merged+merged:>={since.date()}")["total_count"]
-    rels = [r for r in gh(f"/repos/{REPO}/releases?per_page=10") if r.get("published_at", "") >= iso and not r["draft"]]
+    rels = [r for r in gh(f"/repos/{REPO}/releases?per_page=10") if r.get("published_at", "") >= iso and not r["draft"]
+            and not is_dev_build(r.get("tag_name", ""))]
     if not merged and not rels and not prs:
         print("a quiet week: no digest")                           # nothing happened, so nothing is posted
         return

@@ -119,12 +119,12 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `919b2af5` (2026-11-28). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
+Base `origin/dev` at `27061a62` (2026-11-28). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `04e90374` 2026-11-28 `Interface baselines from dev 7cee98a0a5` | its own history (322 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `919b2af5` 2026-11-28 `STATUS: smart-setup is merged` | merged into dev at `919b2af5` on 2026-11-28 |
-| `green-suite` | conflicts | `e5b11937` 2026-11-28 `Status: green-suite in the ledger` | **3 commits not in the base (3 without a patch twin); would conflict in `docs/STATUS.md`; 3 of 146 added lines stand in the base** |
+| `ci-assets` | separate | `2e428d18` 2026-11-28 `Interface baselines from dev 919b2af561` | its own history (324 commits, no common ancestor with the base): not meant to merge |
+| `dev` | merged | `27061a62` 2026-11-28 `Merge green-suite: the whole unit suite passes (2,818 tests), a ker...` | merged into dev at `27061a62` on 2026-11-28 |
+| `index-devbuilds` | ahead | `8ce10927` 2026-11-28 `Modules index on the mirror's index branch, and dev builds for the ...` | **1 commits not in the base (1 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/app.yml`, `.github/workflows/dev-builds.yml`, `.github/workflows/discord.yml`, `CHANGELOG.md`, `docs/RELEASING.md` and 13 more; 10 of 989 added lines stand in the base** |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
 <!-- branches:end -->

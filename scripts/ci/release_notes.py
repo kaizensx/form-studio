@@ -123,7 +123,10 @@ def draft_body(prs: list[dict], since: str | None) -> str:
 def cmd_draft(a) -> int:
     gh = GitHub(dry_run=a.dry_run)
     releases = gh.paginate(gh.r("/releases"), 200)
-    published = [r for r in releases if not r.get("draft") and r.get("published_at")]
+    # a dev build (vX.Y.Z-dev.N) is never "the latest release": those live on kaizensx/form-studio-dev, and one that
+    # reached this repository by mistake must not move the draft's starting point
+    published = [r for r in releases if not r.get("draft") and r.get("published_at")
+                 and not re.search(r"-dev\.\d+$", r.get("tag_name") or "")]
     since_tag = published[0]["tag_name"] if published else None
     since_date = published[0]["published_at"] if published else "1970-01-01T00:00:00Z"
     q = f"repo:{gh.repo} is:pr is:merged base:{a.base} merged:>{since_date}"

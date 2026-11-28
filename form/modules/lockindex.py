@@ -1,11 +1,16 @@
 """Module updates between app updates: a newer lock, taken only when it is meant for this app version and the compat
 record says the new versions work with it.
 
-The mirror carries an index (INDEX_URL: the release "modules-index" of the mirror repository, file index.json) that
-the owner publishes next to each new modules tag:
+The mirror carries an index (index_url(): index.json on the `index` branch of the mirror repository, as compat.json
+is on `compat`, so its URL never changes and every earlier index stays in the branch's history) that
+scripts/modules/publish_index.py publishes after each new modules tag:
 
-    {"schema": 1, "locks": [{"tag": "modules-1.1.0", "app": ">=1.1.0,<1.3.0", "sha256": "…", "size": 123,
-                             "url": "…/modules-1.1.0/lock.json" (optional)}]}
+    {"schema": 1, "updated": "…", "locks": [{"tag": "modules-1.1.0", "app": ">=1.2.0", "sha256": "…", "size": 123,
+                                             "date": "…", "url": "…/modules-1.1.0/lock.json" (optional)}]}
+
+The index is add-only: a published entry keeps its tag, range and SHA-256; new tags and new fields are added beside
+them, and readers ignore fields they do not know, so an older app reads a newer index. `"app"` is never empty (an
+empty range holds every version); a tag that serves no app version says "<0".
 
     check(cfg)     reads the index (at most once a day, cached; offline: nothing changes) and says what a newer lock
                    would change for this app version: each program's version from → to, with its compat verdict
@@ -36,14 +41,16 @@ from pathlib import Path
 from . import lock as _lock
 from . import mirror as _mirror
 
-INDEX_TAG = "modules-index"
+INDEX_BRANCH = "index"
+INDEX_FILE = "index.json"
+SCHEMA = 1
 DAY = 24 * 3600
 TIMEOUT = 8
 
 
 def index_url() -> str:
     return os.environ.get("FORM_MODULES_INDEX", "").strip() or \
-        "https://github.com/" + _mirror.MIRROR_REPO + f"/releases/download/{INDEX_TAG}/index.json"
+        f"https://raw.githubusercontent.com/{_mirror.MIRROR_REPO}/{INDEX_BRANCH}/{INDEX_FILE}"
 
 
 def _dir(cfg: dict | None) -> Path:
@@ -167,10 +174,15 @@ def check(cfg: dict | None, force: bool = False, app_version: str | None = None)
     app_version = app_version or __version__
     base = _lock.read_bundled()
     out = {"app_version": app_version, "shipped": base.get("tag", ""), "using": _lock.load().get("tag", ""),
-           "accepted": accepted(cfg), "offered": None, "changes": [], "allowed": []}
+           "accepted": accepted(cfg), "offered": None, "changes": [], "allowed": [],
+           "index": False, "serves": None, "state": "unknown"}
     idx = read_index(cfg, force)
+    out["index"] = isinstance(idx, dict) and isinstance(idx.get("locks"), list)
     e = choose(idx or {}, app_version)
+    out["serves"] = e["tag"] if e else None
     if e is None or e["tag"] == base.get("tag"):
+        # "unknown" without an index (offline, not published yet); else the shipped lock is the newest for this version
+        out["state"] = "up to date" if out["index"] else "unknown"
         return out
     try:
         new = _fetch_lock(cfg, e)
@@ -178,7 +190,7 @@ def check(cfg: dict | None, force: bool = False, app_version: str | None = None)
         out["error"] = str(err)
         return out
     ch = changes(base, new, app_version)
-    out.update(offered=e["tag"], changes=ch, allowed=[c["id"] for c in ch if c["allowed"]])
+    out.update(offered=e["tag"], changes=ch, allowed=[c["id"] for c in ch if c["allowed"]], state="newer")
     return out
 
 
@@ -256,3 +268,69 @@ def revert(cfg: dict | None) -> dict:
     (_dir(cfg) / "accepted.json").unlink(missing_ok=True)
     _lock.ACCEPTED = None
     return {"using": _lock.load().get("tag", "")}
+
+
+# ---- writing the index (scripts/modules/publish_index.py) --------------------------------------------------------
+
+# The fields every reader since the first one relies on; a published entry never loses or changes them.
+FIXED = ("tag", "app", "sha256")
+_OPS = (">=", "<=", "==", ">", "<")
+
+
+def entry(tag: str, app: str, raw_lock: bytes, date: str, url: str = "", **extra) -> dict:
+    """One index entry for a modules tag, from the exact bytes of its published lock.json."""
+    e = {"tag": tag, "app": app, "sha256": hashlib.sha256(raw_lock).hexdigest(), "size": len(raw_lock), "date": date,
+         "url": url or (_mirror.MIRROR_BASE.format(tag=tag) + "lock.json")}
+    e.update({k: v for k, v in extra.items() if v not in (None, "")})
+    return e
+
+
+def problems(index: dict) -> list[str]:
+    """What would make an index unsafe for any reader, old or new."""
+    if not isinstance(index, dict) or not isinstance(index.get("locks"), list):
+        return ["no list of locks"]
+    out = []
+    if index.get("schema") != SCHEMA:
+        out.append(f"schema is {index.get('schema')!r}, not {SCHEMA} (a change that is not additive is a new file)")
+    seen: set = set()
+    for e in index["locks"]:
+        e = e if isinstance(e, dict) else {}
+        t = str(e.get("tag", ""))
+        if not t.startswith("modules-"):
+            out.append(f"{t!r}: not a modules tag")
+        if t in seen:
+            out.append(f"{t}: listed twice")
+        seen.add(t)
+        spec = str(e.get("app") or "").strip()
+        if not spec:
+            out.append(f"{t}: no app range (an empty range would hold every app version)")
+        elif not all(p.strip().startswith(_OPS) for p in spec.split(",")):
+            out.append(f"{t}: app range {spec!r} is not a list of comparisons")
+        if len(str(e.get("sha256", ""))) != 64:
+            out.append(f"{t}: no SHA-256 of its lock")
+    return out
+
+
+def add_only(old: dict | None, new: dict) -> list[str]:
+    """An index only grows: every published entry stays, with its tag, range and SHA-256 unchanged."""
+    if not old:
+        return []
+    now = {e.get("tag"): e for e in new.get("locks", [])}
+    out = []
+    for e in old.get("locks", []):
+        n = now.get(e.get("tag"))
+        if n is None:
+            out.append(f"{e.get('tag')}: would be removed")
+            continue
+        out += [f"{e['tag']}: {k} would change from {e.get(k)!r} to {n.get(k)!r}" for k in FIXED if e.get(k) != n.get(k)]
+    return out
+
+
+def merge(old: dict | None, add: list[dict], updated: str) -> dict:
+    """The old index with the new entries appended; an entry already there stays as it was published."""
+    locks = [dict(e) for e in (old or {}).get("locks", [])]
+    have = {e.get("tag") for e in locks}
+    locks += [e for e in add if e["tag"] not in have]
+    locks.sort(key=lambda e: _tag_key(e["tag"]))
+    rest = {k: v for k, v in (old or {}).items() if k not in ("schema", "updated", "repo", "locks")}
+    return {"schema": SCHEMA, "updated": updated, "repo": _mirror.MIRROR_REPO, **rest, "locks": locks}

@@ -1,0 +1,127 @@
+name: Dev builds
+
+# Every push to dev whose CI passes becomes a dev build for the Dev update channel: the desktop app for macOS (Apple
+# Silicon and Intel), Windows and Linux, built by the same jobs as a release (app-build.yml), stamped X.Y.Z-dev.N
+# (N: this workflow's run number) and published with SHA256SUMS as the pre-release vX.Y.Z-dev.N on
+# kaizensx/form-studio-dev. That separate repository keeps the main repository's release list clean, and nothing that
+# announces releases (Discord, the release draft) listens to it. Dev builds are disposable: only the newest 10 are
+# kept there (scripts/ci/devbuild.py prune; the one exception to the append-only rule, and only for that repository).
+#
+# A push trigger, not workflow_run: workflow_run, schedule and workflow_dispatch run the workflow file from main,
+# while a push to dev runs dev's own copy, so this file works from dev. The gate job waits for CI on the same commit;
+# when CI fails, nothing is built or published (the run ends with the build skipped, not failed).
+#
+# Publishing needs the secret FORM_OPS_TOKEN with Contents read and write on kaizensx/form-studio-dev.
+on:
+  push:
+    branches: [dev]
+
+permissions: {}
+
+concurrency:
+  group: dev-builds
+  cancel-in-progress: true        # a newer push to dev replaces an older build still waiting or running
+
+jobs:
+  gate:
+    name: Wait for CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    permissions:
+      actions: read               # the CI runs of this commit
+      contents: read
+    outputs:
+      ok: ${{ steps.ci.outputs.ok }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/ci
+            form/__init__.py
+      - name: The dev build's tag
+        id: tag
+        env:
+          RUN: ${{ github.run_number }}
+        run: echo "tag=$(python3 scripts/ci/devbuild.py version --run "$RUN")" >> "$GITHUB_OUTPUT"
+      - name: CI on this commit
+        id: ci
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set +e
+          python3 scripts/ci/devbuild.py wait-ci --sha "$SHA"
+          rc=$?
+          set -e
+          if [ "$rc" = 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" = 3 ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; echo "CI did not pass on $SHA: no dev build."
+          else exit "$rc"; fi
+
+  build:
+    name: Build
+    needs: gate
+    if: needs.gate.outputs.ok == 'true'
+    uses: ./.github/workflows/app-build.yml
+    permissions:
+      contents: read
+    with:
+      version: ${{ needs.gate.outputs.tag }}
+
+  publish:
+    name: Publish the dev build
+    needs: [gate, build]
+    if: needs.gate.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: FORM-*
+          merge-multiple: true
+          path: dist
+      - name: Checksums
+        working-directory: dist
+        run: |
+          ls -la
+          test "$(find . -maxdepth 1 -name 'FORM-*' | wc -l)" -eq 4
+          sha256sum FORM-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish on kaizensx/form-studio-dev
+        env:
+          GH_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          TAG: ${{ needs.gate.outputs.tag }}
+          SHA: ${{ github.sha }}
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]] || { echo "not a dev build tag: $TAG"; exit 1; }
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::FORM_OPS_TOKEN is not set; it needs Contents read and write on kaizensx/form-studio-dev"
+            exit 1
+          fi
+          {
+            echo "A dev build of Form Studio ${TAG#v}, from [\`${SHA:0:7}\`]($SERVER/$REPO/commit/$SHA) on dev, after CI passed."
+            echo
+            echo "For the Dev update channel. Dev builds are disposable: only the newest 10 are kept. Check a download"
+            echo "against SHA256SUMS. What is on dev: $SERVER/$REPO/blob/dev/CHANGELOG.md (Unreleased)."
+            echo
+            echo "Built by $SERVER/$REPO/actions/runs/$RUN_ID"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" dist/* --repo kaizensx/form-studio-dev --prerelease \
+            --title "Form Studio ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Keep the newest 10
+        env:
+          GITHUB_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+        run: python3 scripts/ci/devbuild.py prune --repo kaizensx/form-studio-dev --keep 10

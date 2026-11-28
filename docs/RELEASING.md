@@ -1,8 +1,8 @@
 # Releasing Form Studio
 
 Form Studio ships on three update channels, chosen in Settings › Setup & Updates (`[updates] channel` in
-`studio.toml`): **Stable** sees stable releases only, **Preview** also sees pre-releases, **Dev** also sees builds tagged
-`vX.Y.Z-dev.N` when such a pre-release is published (none is published automatically). How the app takes an update,
+`studio.toml`): **Stable** sees stable releases only, **Preview** also sees pre-releases, **Dev** also sees the dev
+builds `vX.Y.Z-dev.N` on `kaizensx/form-studio-dev` (below). How the app takes an update,
 the gradual rollout field and what signing still needs are in [SETUP_AND_UPDATES.md](SETUP_AND_UPDATES.md). Releases are few and deliberate, so people
 who watch the repository or the Discord server are told about something worth their time.
 
@@ -24,6 +24,23 @@ who watch the repository or the Discord server are told about something worth th
 | **Patch** | `v1.1.1` | Only for a bug in a stable release that hurts people (a crash, lost or damaged data, a wrong slice or check) | Everyone, like a stable release |
 
 A patch carries fixes only, never features. The fix lands on `main` and is merged back into `dev` the same day.
+
+## Dev builds
+
+Not a release, and nobody is told about them. Every push to `dev` whose CI passed is built for all four platforms by
+`.github/workflows/dev-builds.yml` (the same jobs as a release, `app-build.yml`), stamped `X.Y.Z-dev.N` (N: that
+workflow's run number) and published with `SHA256SUMS` as the pre-release `vX.Y.Z-dev.N` on the separate public
+repository **`kaizensx/form-studio-dev`**, which only the Dev channel reads. The main repository's release list, the
+release draft and the Discord bot never see them; the bot, its workflow and the draft also skip any `-dev.` tag.
+
+**The one exception to append-only.** Dev builds are disposable: `kaizensx/form-studio-dev` keeps only the newest 10
+(`scripts/ci/devbuild.py prune`, run after each publish). This applies to that repository alone: the prune refuses
+every other repository, and the modules mirror and the main repository's releases are never pruned.
+
+The workflow uses a push trigger, because `workflow_run`, `schedule` and `workflow_dispatch` run the workflow file
+from `main`, while a push to `dev` runs `dev`'s own copy. It waits for CI on the same commit; when CI does not pass,
+nothing is built. It publishes with `FORM_OPS_TOKEN`, which needs Contents read and write on
+`kaizensx/form-studio-dev`.
 
 ## Supported versions
 
@@ -49,7 +66,8 @@ and are unaffected by the list.
 `dev` always carries the number of the release it is building towards, with `-dev`: after 1.0.0 it says `1.1.0-dev`
 (`form/__init__.py`; `1.1.0.dev0` in `pyproject.toml`). A copy built from `dev` shows that number in About and in
 What's New (which then shows the `## Unreleased` notes), so it is always clear which version is being worked on. It
-is never offered as an update to anyone: `1.1.0-dev` sorts before `1.1.0-preview.1` and `1.1.0`.
+is never offered as an update to anyone: `1.1.0-dev` sorts before `1.1.0-preview.1` and `1.1.0`. A dev build
+carries `1.1.0-dev.N`, which sorts after `1.1.0-dev` and before the preview.
 
 ## Version numbers
 
