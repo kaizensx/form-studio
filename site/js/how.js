@@ -15,12 +15,15 @@ export async function initHow() {
   const scenes = [...document.querySelectorAll("#how-win .scene")];
   const prog = [...document.querySelectorAll("#how-win .win-prog i")];
   const rev = `r${String(d.head).padStart(2, "0")}`;
+  const warns = d.checks.filter((c) => c.status !== "PASS").length;
+  // the top row as the app draws it today: the design's capsule, and the four modes with the one in front lit
   const bar = [
-    { name: "New design", rev: "", tag: ["Home", "t-ink"] },
-    { name: d.name, rev: "r01", tag: ["Building", "t-datum"] },
-    { name: d.name, rev, tag: ["Review", "t-datum"] },
-    { name: d.name, rev, tag: ["Simulated", "t-amber"] },
+    { name: "New design", rev: "", tag: ["Home", "t-ink"], mode: -1 },
+    { name: d.name, rev: "r01", tag: ["Building", "t-datum"], mode: 0 },
+    { name: d.name, rev, tag: warns ? [`${warns} to review`, "t-amber"] : ["All pass", "t-pass"], mode: 1 },
+    { name: d.name, rev, tag: ["Simulated", "t-amber"], mode: 2 },
   ];
+  const modes = [...document.querySelectorAll("#hw-modes i")];
   const draw = [home(d), cad(d), checks(d), print(d)];
   let beat = -1;
 
@@ -33,6 +36,7 @@ export async function initHow() {
       steps.forEach((s, i) => s.classList.toggle("on", i === b));
       $("#hw-name").textContent = bar[b].name; $("#hw-rev").textContent = bar[b].rev;
       const t = $("#hw-stage"); t.textContent = bar[b].tag[0]; t.className = `tag ${bar[b].tag[1]}`;
+      modes.forEach((m, i) => m.classList.toggle("on", i === bar[b].mode));
       if (b > 0) draw[b - 1](1);                         // the screen leaving shows its finished state
       if (b < 3) draw[b + 1](0);                         // and the next one is ready from its start
     }
@@ -113,8 +117,8 @@ function cad(d) {
 // ---------- 3. Checks: the ones the engine ran on the head revision, ticking in ----------
 function checks(d) {
   const list = $("#hw-checks"), cs = d.checks;
-  const ev = { computed: "t-datum", heuristic: "t-ink", model: "t-amber", modelled: "t-amber" };
-  list.innerHTML = cs.map((c) => `<li><span class="tag ${c.status === "PASS" ? "t-pass" : "t-amber"}">${c.status === "PASS" ? "Pass" : "Warn"}</span><span class="nm">${esc(c.label)}</span><span class="val">${esc(c.value)}</span><span class="tag ${ev[c.evidence] || "t-ink"}">${esc(c.evidence)}</span></li>`).join("");
+  // one row grammar, as the Bench draws it: a state mark, the name, the number, the word that says how it is known
+  list.innerHTML = cs.map((c) => `<li><i class="dot ${c.status === "PASS" ? "pass" : "warn"}" aria-hidden="true"></i><span class="nm">${esc(c.label)}</span><span class="val">${esc(c.value)}</span><span class="evw">${esc(String(c.evidence).toUpperCase())}</span></li>`).join("");
   const lis = [...list.children], pass = $("#hw-pass"), warn = $("#hw-warn");
   let shown = -1;
   return (g) => {

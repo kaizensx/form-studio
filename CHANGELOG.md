@@ -7,9 +7,13 @@
 - **A new website home page.** The window at the top is drawn as the app is today: the four modes with their line of
   state, the ribbon, the project rail, the view cube and the tree, on the sensor case the engine built. Under it, a tour
   of the app in nine chapters, each the window drawn in the page: the four modes, the ribbon, dragging a face, a result
-  drawn on the part with its legend strip, the analysis maps (draft, curvature and zebra, coloured from the drawn part's
-  own geometry), the shading presets, the Bench, project knowledge and the first run. The window stays pinned while the
-  chapters scroll past; on a phone each chapter has its own window, cropped to what it is about. Also new: a strip of
+  drawn on the part with its legend strip, the analysis maps (draft, curvature and zebra), the shading presets, the
+  Bench, project knowledge and the first run. The part is a motor mount built and studied by the engine
+  (`site/tools/export_mount.py`): its tree, checks, mass, the strength study (field, safety factor, stated error and
+  singular zones), the maps, a drag preview, the Bench rows and the Knowledge page are what that run returned, and the
+  stress field is drawn smoothly from the study's own surface mesh. The window stays pinned while the chapters scroll
+  past; on a phone each chapter has its own window, cropped to what it is about. How it works draws today's top row,
+  Home's Make it for line and the Bench's row grammar. Also new: a strip of
   facts, a comparison with a leading text-to-CAD studio that lists only where Form Studio leads, install in three steps
   and a page of questions. Every earlier address and anchor still works.
 - **The docs pages have a new template.** The menu is in sections (Start, Agents, Engines, Project, Benchmarks) and folds

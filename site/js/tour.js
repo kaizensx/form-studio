@@ -1,8 +1,9 @@
 // The tour: Form Studio's window drawn in code, one chapter per thing it does. The layout follows the app as it is
 // built today (direction I: four modes, the ribbon, the Bench as the pane, results drawn on the part, the legend strip
-// under it). The part is a motor mount drawn from its own geometry in this file: every face is projected from 3D, and
-// each map colours the faces from that geometry (draft from the normals, curvature from the radii). The study numbers
-// are an illustration of the layout; the hero above the tour is a real engine run.
+// under it). The part is the motor mount of site/tools/mount_design.py, and every number, row, result and map in the
+// window is what Form Studio's engine returned for it (site/tools/export_mount.py writes mount.json and
+// mount-field.bin). The plain looks (studio, clay, technical, X-ray, silhouette) are drawn as SVG from the same
+// dimensions; the strength field and the analysis maps are drawn from the engine's own meshes.
 //
 // Desktop: one window, pinned, with a layer per chapter (site/css/tour.css). Narrow screens and reduced motion: each
 // chapter has its own window, cropped to the part of the window it is about.
@@ -56,11 +57,6 @@ const CAM = norm([-0.62, -1, 0.74]), RIGHT = norm(cross([0, 0, 1], CAM)), UP = c
 const KEY = norm([-0.55, -0.45, 1.1]);
 const proj = (p) => [dot(p, RIGHT), -dot(p, UP), dot(p, CAM)];
 
-const FEATS = [
-  ["Base plate", "56 × 52 × 6", "spark"], ["Upright", "62 tall", "spark"], ["Gussets", "5.0", "spark"], ["Pilot bore", "Ø22.0", "spark"],
-  ["Motor screws", "Ø3.4", "spark"], ["Base slots", "5.5 × 16", "person"], ["Root fillet", "r 4.0", "spark"],
-];
-
 // faces: { pts, n, f: feature index, kind }, holes cut into a face: { near, far } outlines
 function part(h = 62) {
   const F = [];
@@ -89,7 +85,7 @@ function part(h = 62) {
   const base = box(0, 56, 0, 52, 0, 6, 0);
   base["+z"].holes = [14, 42].map((x) => ({ near: slot([x, 24, 6], [0, 1, 0], [1, 0, 0], 16, 5.5), far: slot([x, 24, 0], [0, 1, 0], [1, 0, 0], 16, 5.5), f: 5 }));
   const up = box(0, 56, 46, 52, 6, h, 1, ["-z"]);
-  const zc = 36 + (h - 62) * 0.5;
+  const zc = 6 + (h - 6) * 30 / 56;                // as mount_design.py places the bore
   up["-y"].holes = [{ near: circle([28, 46, zc], [1, 0, 0], [0, 0, 1], 11), far: circle([28, 52, zc], [1, 0, 0], [0, 0, 1], 11), f: 3, bore: true },
     ...[[-15.5, -15.5], [15.5, -15.5], [15.5, 15.5], [-15.5, 15.5]].map(([dx, dz]) => ({ near: circle([28 + dx, 46, zc + dz], [1, 0, 0], [0, 0, 1], 1.7, 16), far: circle([28 + dx, 52, zc + dz], [1, 0, 0], [0, 0, 1], 1.7, 16), f: 4 }))];
   // the root fillet, r 4, between the gussets: concave strips from the base's top to the upright's face
@@ -101,34 +97,11 @@ function part(h = 62) {
   }
   // gussets: triangular prisms 5 mm thick, from the base's top to the upright
   for (const x0 of [0, 51]) {
-    const x1 = x0 + 5, tri = (x) => [[x, 6, 6], [x, 46, 6], [x, 46, 56]];
+    const x1 = x0 + 5, g = h - 6, tri = (x) => [[x, 6, 6], [x, 46, 6], [x, 46, g]];
     quad(tri(x0), [-1, 0, 0], 2); quad(tri(x1), [1, 0, 0], 2);
-    quad([[x0, 6, 6], [x1, 6, 6], [x1, 46, 56], [x0, 46, 56]], norm([0, -50, 40]), 2);
+    quad([[x0, 6, 6], [x1, 6, 6], [x1, 46, g], [x0, 46, g]], norm([0, -(g - 6), 40]), 2);
   }
   return F;
-}
-
-// colour ramps for the maps
-const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const ramp = (stops) => (t) => { t = Math.min(1, Math.max(0, t)); const k = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(k)); const c = mix(hex(stops[i]), hex(stops[i + 1]), k - i); return `rgb(${c})`; };
-const STRESS = ramp(["#2b3f8f", "#2f7fd6", "#3ee6ff", "#7bd88f", "#f2c36b", "#ff6f51"]);
-const CURV = ramp(["#3b6fe0", "#7fb4ff", "#9b9890", "#ffb37a", "#ff6f51"]);
-const stress = (p) => {
-  const d = Math.hypot(p[1] - 44, p[2] - 8);                    // from the root of the upright
-  const along = 1 - Math.abs(p[0] - 28) / 34;
-  return Math.min(1, Math.exp(-d / 10) * (0.62 + 0.38 * along) + (p[0] < 5 || p[0] > 51 ? 0.05 : 0));
-};
-
-// subdivide a 3- or 4-cornered face into cells, for a map that varies across it
-function cells(pts, n) {
-  const q = pts.length === 3 ? [pts[0], pts[1], pts[2], pts[2]] : pts, out = [];
-  const at = (u, v) => add(add(mul(q[0], (1 - u) * (1 - v)), mul(q[1], u * (1 - v))), add(mul(q[2], u * v), mul(q[3], (1 - u) * v)));
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const u0 = i / n, u1 = (i + 1) / n, v0 = j / n, v1 = (j + 1) / n;
-    out.push({ pts: [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], c: at((u0 + u1) / 2, (v0 + v1) / 2) });
-  }
-  return out;
 }
 
 const sorted = (F) => {
@@ -137,7 +110,7 @@ const sorted = (F) => {
   return F.map((f) => ({ f, l: layer(f), d: depth(f) })).sort((a, b) => a.l - b.l || a.d - b.d).map((o) => o.f);
 };
 
-// the part as SVG. look: studio | clay | technical | xray | silhouette | strength | zebra | curvature | draft
+// the part as SVG. look: studio | clay | technical | xray | silhouette
 // opts.sel: a feature index lit as selected; opts.box: fixed bounds so variants line up
 function drawPart(look, opts = {}) {
   const F = part(opts.h || 62), S = opts.scale || 7.2;
@@ -148,22 +121,9 @@ function drawPart(look, opts = {}) {
   const lit = (n) => 0.22 + 0.78 * Math.max(0, dot(n, KEY)) + 0.08 * Math.max(0, dot(n, CAM));
   for (const f of sorted(front)) {
     const sel = opts.top ? f.f === opts.sel && f.n[2] > 0.9 : opts.sel === f.f, edge = f.kind === "fillet" ? "" : " e";
-    let fill = "", body = "";
-    if (look === "strength") {
-      for (const c of cells(f.pts, f.kind === "fillet" ? 3 : 15)) body += `<polygon points="${pt(c.pts)}" style="fill:${STRESS(stress(c.c))};stroke:${STRESS(stress(c.c))}" class="cell"/>`;
-      svg += `<g class="pf${edge}">${body}<polygon class="ol" points="${pt(f.pts)}"/></g>`;
-    } else {
-      if (look === "draft") {
-        const a = Math.asin(Math.max(-1, Math.min(1, f.n[2]))) * 180 / Math.PI;   // draft angle from the pull, +Z
-        fill = a > 1 ? "var(--tw-ok)" : a < -1 ? "var(--tw-bad)" : "var(--tw-warn)";
-        fill = `style="--m:${fill};--b:${Math.min(1, lit(f.n)).toFixed(3)}" class="mapf"`;
-      } else if (look === "curvature") {
-        const k = f.kind === "fillet" ? -0.125 : 0;                                // mean curvature, 1/mm: concave fillet r 4
-        fill = `style="--m:${CURV(0.5 + k * 4)};--b:${Math.min(1, lit(f.n)).toFixed(3)}" class="mapf"`;
-      } else if (look === "zebra") {
-        const ang = Math.round((Math.atan2(f.n[1] + f.n[0] * 0.6, f.n[2] + 0.2) * 180) / Math.PI / 15) * 15;
-        fill = `style="--b:${lit(f.n).toFixed(3)}" class="zf" data-a="${ang}" fill="url(#zb${(ang + 360) % 180})"`;
-      } else if (look === "clay") {
+    let fill = "";
+    {
+      if (look === "clay") {
         fill = `style="--b:${Math.min(1, 0.3 + 0.75 * Math.pow(Math.max(0, dot(f.n, CAM)), 0.7)).toFixed(3)}" class="lf"`;
       } else {
         fill = `style="--b:${Math.min(1, lit(f.n)).toFixed(3)}" class="lf${sel ? " sel" : ""}${look === "xray" && opts.keep !== f.f ? " xr" : ""}"`;
@@ -181,7 +141,6 @@ function drawPart(look, opts = {}) {
   const sb = opts.box || bounds(F, S);
   const [x0, y0, w, h] = sb;
   return { svg: `<svg class="tw-part look-${look}" viewBox="${x0} ${y0} ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
-    <defs>${[0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map((a) => `<pattern id="zb${a}" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(${a})"><rect width="14" height="14" class="zb0"/><rect width="7" height="14" class="zb1"/></pattern>`).join("")}</defs>
     <g class="faces">${svg}</g>${hidden ? `<g class="hid">${hidden}</g>` : ""}</svg>`, box: sb, P2 };
 }
 const bounds = (F, S) => {
@@ -191,8 +150,45 @@ const bounds = (F, S) => {
   return [a - m, b - m - 60, c - a + 2 * m, d - b + 2 * m + 60];
 };
 
+// ---------------------------------------------------------------- the engine's data ----------
+// site/assets/data/mount.json and mount-field.bin, written by site/tools/export_mount.py from a real run: the design,
+// its checks, mass, the strength study and its field, the analysis maps, the drag preview, the Bench and Knowledge.
+let D = null, FIELD = null;
+async function load() {
+  const [j, b] = await Promise.all([fetch("assets/data/mount.json").then((r) => r.json()), fetch("assets/data/mount-field.bin").then((r) => r.arrayBuffer())]);
+  D = j;
+  const V = j.field.vertices, T = j.field.triangles;
+  let o = 0;
+  const take = (Type, n) => { const a = new Type(b, o, n); o += n * Type.BYTES_PER_ELEMENT; return a; };
+  const pos = take(Int16Array, V * 3), tri = take(Uint16Array, T * 3), face = take(Uint16Array, T), vm = take(Uint16Array, V);
+  const sing = take(Uint8Array, V), draft = take(Uint8Array, T * 9), curv = take(Uint8Array, T * 9);
+  FIELD = { V, T, pos: Float32Array.from(pos, (v) => v / 100), tri, face, vm, sing, draft, curv, vmMax: j.field.vm_max_MPa };
+}
+const R = () => D.strength.result;
+const entry = (id) => D.bench.find((e) => e.id === id);
+const word = (ev) => String(ev || "").split(/[ ,(]/)[0].toUpperCase();
+const rev = () => `r${String(D.design.rev).padStart(2, "0")}`;
+const f2 = (v, k = 2) => Number(v).toFixed(k);
+const BAD = /fail|not proven|review/i;
+// one row of the Bench, as the engine listed it: state mark, name, its row (or "not run"), the evidence word
+const brow = (id, cls = "") => {
+  const e = entry(id);
+  if (!e) return "";
+  const run = e.state === "current" || e.state === "stale";
+  const dot = !run ? "" : BAD.test(e.row || "") ? "warn" : "pass";
+  return row(dot, esc(e.label), esc(run ? e.row || e.state : e.row || "not run"), run ? word(e.evidence) : "", cls);
+};
+const chapterCount = (ch) => D.bench.filter((e) => e.chapter === ch).length;
+const current = (ch) => D.bench.filter((e) => e.chapter === ch && e.state === "current").length;
+
 // ---------------------------------------------------------------- the window's parts ----------
-const MODES = [["Design", "7 features"], ["Check", "1 to review"], ["Make", "2 routes ready"], ["Document", "1 sheet"]];
+const MODES = ["Design", "Check", "Make", "Document"];
+const modeLine = (m) => {
+  if (m === "Design") return [`${D.design.features.length} features`, ""];
+  if (m === "Check") { const w = D.design.rollup.WARN || 0, f = D.design.rollup.FAIL || 0; return [f ? `${f} failed` : w ? `${w} to review` : "All pass", f || w ? "warn" : ""]; }
+  if (m === "Make") { const r = entry("release"); return [r && r.row ? r.row[0].toUpperCase() + r.row.slice(1) : "Not ready", ""]; }
+  return [`${current("document")} ready`, ""];
+};
 const RIBBON = {
   Design: [["Create", [["sketch", "Sketch"], ["extrude", "Extrude"], ["cut", "Cut"], ["revolve", "Revolve"], ["loft", "Loft"]]],
     ["Modify", [["fillet", "Fillet"], ["chamfer", "Chamfer"], ["hole", "Hole"], ["pattern", "Pattern"], ["shell", "Shell"]]],
@@ -201,50 +197,161 @@ const RIBBON = {
   Make: [["Print", [["revolve", "Print orient"], ["plates", "Plates"], ["slice", "Slice"]]], ["Machine", [["cam", "CAM"], ["flat", "Flat pattern"]]], ["Output", [["game", "Game asset"], ["render", "Photo render"]]]],
   Document: [["Sheets", [["drawing", "Drawing"], ["views", "Views"], ["dims", "Dimensions"], ["pmi", "PMI"]]], ["Lists", [["bom", "BOM"], ["report", "Report"]]], ["Picture", [["frame", "Frame"], ["render", "Photo render"]]]],
 };
-const top = (mode, opts = {}) => `
-  <div class="d-cap tl d-glass tw-cap">${MARK}<b>Motor mount</b><span class="mono rev">r${opts.rev || "07"}</span><span class="d-tag">Unreleased</span>${I("down", 14)}</div>
-  <nav class="d-stages d-glass tw-modes" data-m="${MODES.findIndex((m) => m[0] === mode)}">${MODES.map(([m, s], i) => `<button type="button" class="d-seg${m === mode ? " on" : ""}" data-mode="${m}" tabindex="-1"><b>${m}</b><span class="${i === 1 ? "warn" : ""}">${s}</span></button>`).join("")}<i class="glide"></i></nav>
+const top = (mode) => `
+  <div class="d-cap tl d-glass tw-cap">${MARK}<b>${esc(D.design.name)}</b><span class="mono rev">${rev()}</span><span class="d-tag">Unreleased</span>${I("down", 14)}</div>
+  <nav class="d-stages d-glass tw-modes">${MODES.map((m) => { const [s, c] = modeLine(m); return `<button type="button" class="d-seg${m === mode ? " on" : ""}" data-mode="${m}" tabindex="-1"><b>${m}</b><span class="${c}">${esc(s)}</span></button>`; }).join("")}</nav>
   <div class="d-cap tr d-glass tw-app"><span class="d-b">${I("search", 16)}<kbd>⌘K</kbd></span><span class="d-b">${I("bench", 16)}<kbd>⌘B</kbd></span><span class="d-b">${I("gear", 16)}</span></div>`;
 const ribbon = (mode, opts = {}) => `<div class="tw-ribbon d-glass${opts.col ? " col" : ""}">${["select", "measure", "section", "annotate"].map((t, i) => `<span class="tw-tool ic-only${i === 0 && !opts.tool ? " on" : ""}">${I(t, 17)}</span>`).join("")}<i class="rule"></i>${RIBBON[mode].map(([cap, tools]) => `<span class="tw-cap-t">${cap}</span>${tools.map(([ic, l]) => `<span class="tw-tool${opts.tool === l ? " on" : ""}${opts.hint === l ? " hint" : ""}">${I(ic, 16)}<em>${l}</em></span>`).join("")}<i class="rule"></i>`).join("")}<span class="tw-tool ic-only end">${I("hide", 16)}</span></div>`;
 const rail = () => `<div class="tw-rail d-glass">${["panel", "home", "bench"].map((i) => `<span>${I(i, 17)}</span>`).join("")}<span class="me">F</span>${["trash", "gear"].map((i) => `<span>${I(i, 17)}</span>`).join("")}</div>`;
-const cube = (shade = "Studio", open = false, on = 0) => `<div class="tw-cube d-glass"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="t" d="M20 6l13 7-13 7-13-7z"/><path class="l" d="M7 13l13 7v15L7 28z"/><path class="r" d="M33 13L20 20v15l13-7z"/></svg></div>
+const cube = (open = false, on = 0) => `<div class="tw-cube d-glass"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="t" d="M20 6l13 7-13 7-13-7z"/><path class="l" d="M7 13l13 7v15L7 28z"/><path class="r" d="M33 13L20 20v15l13-7z"/></svg></div>
   <div class="tw-ball d-glass${open ? " open" : ""}"><i></i>${open ? `<ul>${["Studio", "Clay", "Technical", "X-ray", "Silhouette"].map((s, i) => `<li class="${i === on ? "on" : ""}" data-i="${i}"><b class="sw sw${i}"></b>${s}${i === on ? I("check", 14, 2) : ""}</li>`).join("")}</ul>` : ""}</div>`;
-const bar = (ph = "Ask about Motor mount, or describe a change…", col = false) => `<div class="tw-bar d-glass${col ? " col" : ""}"><span class="gt mono">›</span><i class="caret"></i><span class="ph">${esc(ph)}</span>${I("history", 17)}${I("clip", 17)}<span class="send">${I("enter", 17, 2)}</span></div>`;
-const sizeLine = (h = 62) => `<p class="tw-size mono">56.0 × 52.0 × ${h.toFixed(1)} mm<i>·</i>${(42.97 + (h - 62) * 0.336).toFixed(2)} cm³<i>·</i>${(116.0 + (h - 62) * 0.907).toFixed(1)} g<em>6061-T6 at 2.70 g/cm³ <b>COMPUTED</b></em></p>`;
-const ev = (w) => `<span class="ev">${w}</span>`;
-const row = (dot, name, num, word, cls = "") => `<li class="br ${cls}"><i class="dot ${dot}"></i><b>${name}</b><span class="num mono">${num}</span>${word ? ev(word) : ""}</li>`;
+const bar = (ph, col = false) => `<div class="tw-bar d-glass${col ? " col" : ""}"><span class="gt mono">›</span><i class="caret"></i><span class="ph">${esc(ph || `Ask about ${D.design.name}, or describe a change…`)}</span>${I("history", 17)}${I("clip", 17)}<span class="send">${I("enter", 17, 2)}</span></div>`;
+const dims = (bb) => [0, 1, 2].map((i) => f2(bb[1][i] - bb[0][i], 1)).join(" × ");
+const sizeLine = () => {
+  const m = D.mass, how = (m.headline || "").split(" · ").slice(1).join(" · ");
+  return `<p class="tw-size mono">${dims(D.design.bbox)} mm<i>·</i>${f2(D.design.volume_cm3)} cm³<i>·</i>${Math.round(m.mass_g)} g<em>${esc(how)}</em></p>`;
+};
+const ev = (w) => (w ? `<span class="ev">${w}</span>` : "");
+const row = (dot, name, num, w, cls = "") => `<li class="br ${cls}"><i class="dot ${dot}"></i><b>${name}</b><span class="num mono">${num}</span>${ev(w)}</li>`;
 
 const PANES = {
-  Design: (up = "62 tall") => `<header><b>Tree</b><span class="n">${FEATS.length}</span><span class="seg"><i class="on">Values</i><i>Source</i></span></header>
-    <ol class="tw-tree">${FEATS.map(([n, v, a], i) => `<li data-f="${i}"${i === 1 && up !== "62 tall" ? ' class="sel"' : ""}><span class="mono no">0${i + 1}</span><b>${n}</b>${I(a, 13)}<span class="mono v">${i === 1 ? up : v}</span></li>`).join("")}</ol>
+  Design: (up) => `<header><b>Tree</b><span class="n">${D.design.features.length}</span><span class="seg"><i class="on">Values</i><i>Source</i></span></header>
+    <ol class="tw-tree">${D.design.features.map((f, i) => `<li data-f="${i}"${up && f.id === "upright" ? ' class="sel"' : ""}><span class="mono no">0${i + 1}</span><b>${esc(f.label)}</b><i></i><span class="mono v">${esc(up && f.id === "upright" ? up : f.value)}</span></li>`).join("")}</ol>
     <p class="tw-rb"><i></i></p>`,
-  Check: () => `<header><b>Check</b><span class="n">12</span><span class="meta">r07 · 3 current</span></header>
-    <ul class="tw-rows">${row("pass", "Checks", "14 pass", "COMPUTED")}${row("pass", "Mass", "116.0 g", "COMPUTED")}${row("pass", "Strength", "SF 19.4", "SIMULATED")}${row("pass", "Wall thickness", "6.0 mm", "COMPUTED")}${row("warn", "CNC machining check", "1 to review", "HEURISTIC")}${row("", "Tolerance stack-up", "not run", "")}${row("", "Fit", "not run", "")}${row("", "Motion", "does not apply", "", "na")}</ul>
-    <div class="tw-sum"><div class="p"><b>14</b><span>Pass</span></div><div class="w"><b>1</b><span>To review</span></div><div><b>0</b><span>Failed</span></div></div>`,
-  Make: () => `<header><b>Make</b><span class="n">6</span><span class="meta">2 routes ready</span></header>
-    <ul class="tw-rows">${row("pass", "Release gate", "ready", "")}${row("pass", "CAM, 3-axis", "18 min", "SIMULATED")}${row("pass", "Print orient", "3 on the front", "COMPUTED")}${row("", "Slice", "not run", "")}${row("", "Photo render", "not run", "")}${row("", "Flat pattern", "does not apply", "", "na")}</ul>`,
-  Document: () => `<header><b>Document</b><span class="n">5</span><span class="meta">1 sheet</span></header>
-    <ul class="tw-rows">${row("pass", "Drawing", "A3 · 1 sheet", "COMPUTED")}${row("pass", "PMI", "18 dimensions", "COMPUTED")}${row("pass", "BOM", "3 lines", "SPECIFIED")}${row("", "Report", "not run", "")}${row("", "Assembly instructions", "does not apply", "", "na")}</ul>`,
+  Check: () => `<header><b>Check</b><span class="n">${chapterCount("check")}</span><span class="meta">${rev()} · ${current("check")} current</span></header>
+    <ul class="tw-rows">${["checks", "mass", "strength", "map.thickness", "dfm_cnc", "stack", "critique"].map((id) => brow(id)).join("")}</ul>
+    <div class="tw-sum"><div class="p"><b>${D.design.rollup.PASS || 0}</b><span>Pass</span></div><div class="${D.design.rollup.WARN ? "w" : ""}"><b>${D.design.rollup.WARN || 0}</b><span>To review</span></div><div><b>${D.design.rollup.FAIL || 0}</b><span>Failed</span></div></div>`,
+  Make: () => `<header><b>Make</b><span class="n">${chapterCount("make")}</span><span class="meta">${rev()} · ${current("make")} current</span></header>
+    <ul class="tw-rows">${["release", "exports", "drawing.pmi", "threemf", "freecad", "sheet_flat"].map((id) => brow(id)).join("")}</ul>`,
+  Document: () => `<header><b>Document</b><span class="n">${chapterCount("document")}</span><span class="meta">${rev()} · ${current("document")} current</span></header>
+    <ul class="tw-rows">${["drawing", "views", "doc.bom", "doc.measurement_plan", "testplan", "report"].map((id) => brow(id)).join("")}</ul>`,
 };
-const pipe = () => `<footer class="tw-pipe"><i></i><i></i><i></i><i></i><i class="off"></i><span class="mono">r07 · 14 pass · 1 review</span><span class="sw"></span></footer>`;
-const pane = (mode, extra = "", arg) => `<aside class="tw-pane d-glass">${PANES[mode](arg)}${extra}${pipe()}</aside>`;
+const pipe = () => `<footer class="tw-pipe"><i></i><i></i><i></i><i></i><i class="off"></i><span class="mono">${rev()} · ${D.design.rollup.PASS} pass</span><span class="sw"></span></footer>`;
+const pane = (mode, extra = "", arg, cls = "") => `<aside class="tw-pane d-glass ${cls}">${PANES[mode](arg)}${extra}${pipe()}</aside>`;
 
 // where the part stands: the stage between the column, the pane and the ribbon
 const STAGE = { x: 20, y: 122, w: 1056, h: 760 };
-function stagePart(look, opts = {}) {
-  const r = drawPart(look, opts), [, , w, h] = r.box;
-  const s = Math.min((STAGE.w - 140 - (opts.col ? 340 : 0)) / w, 640 / h);
-  const cx = STAGE.x + (opts.col ? 340 : 0) + (STAGE.w - (opts.col ? 340 : 0)) / 2, cy = 470;
-  const left = cx - (w * s) / 2, topY = cy - (h * s) / 2;
-  const at = (p) => { const [x, y] = r.P2(p); return [left + (x - r.box[0]) * s, topY + (y - r.box[1]) * s]; };
-  return { html: `<div class="tw-stagepart" style="left:${left.toFixed(1)}px;top:${topY.toFixed(1)}px;width:${(w * s).toFixed(1)}px;height:${(h * s).toFixed(1)}px">${r.svg}</div>`, at, box: r.box };
+function place(box, col) {
+  const [, , w, h] = box;
+  const s = Math.min((STAGE.w - 140 - (col ? 340 : 0)) / w, 640 / h);
+  const cx = STAGE.x + (col ? 340 : 0) + (STAGE.w - (col ? 340 : 0)) / 2, cy = 470;
+  return { s, left: cx - (w * s) / 2, top: cy - (h * s) / 2, w: w * s, h: h * s };
 }
-const BOX = (() => { const r = drawPart("studio", { h: 68 }); return r.box; })();   // one frame for every look, room for the taller upright
+const SCALE = 7.2;
+function stagePart(look, opts = {}) {
+  const r = drawPart(look, { ...opts, scale: SCALE }), g = place(r.box, opts.col);
+  const at = (p) => { const [x, y] = r.P2(p); return [g.left + (x - r.box[0]) * g.s, g.top + (y - r.box[1]) * g.s]; };
+  return { html: `<div class="tw-stagepart" style="left:${g.left.toFixed(1)}px;top:${g.top.toFixed(1)}px;width:${g.w.toFixed(1)}px;height:${g.h.toFixed(1)}px">${r.svg}</div>`, at, box: r.box };
+}
+// a canvas in the same frame, painted later from the engine's mesh (paintAll)
+const meshLayer = (look, col = false) => { const g = place(BOX, col); return `<canvas class="tw-mesh" data-look="${look}" data-col="${col ? 1 : 0}" style="left:${g.left.toFixed(1)}px;top:${g.top.toFixed(1)}px;width:${g.w.toFixed(1)}px;height:${g.h.toFixed(1)}px"></canvas>`; };
+let BOX = null;
 
-const dimLines = (at, h = 62) => {
-  const seg = (a, b, txt, cls = "") => { const [x1, y1] = at(a), [x2, y2] = at(b); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><circle cx="${x1}" cy="${y1}" r="3"/><circle cx="${x2}" cy="${y2}" r="3"/><foreignObject x="${(x1 + x2) / 2 - 40}" y="${(y1 + y2) / 2 - 12}" width="80" height="24"><span class="tw-dim ${cls}">${txt}</span></foreignObject>`; };
-  return `<svg class="tw-dims" viewBox="0 0 ${W} ${H}" aria-hidden="true">${seg([-9, 52, 0], [-9, 52, h], h.toFixed(1))}${seg([-9, 52, 0], [-9, 0, 0], "52.0")}${seg([0, -9, 0], [56, -9, 0], "56.0")}</svg>`;
+const dimLines = (at, bb) => {
+  const [x0, y0, z0] = bb[0], [x1, y1, z1] = bb[1];
+  const seg = (a, b, txt) => { const [ax, ay] = at(a), [bx, by] = at(b); return `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><circle cx="${ax}" cy="${ay}" r="3"/><circle cx="${bx}" cy="${by}" r="3"/><foreignObject x="${(ax + bx) / 2 - 40}" y="${(ay + by) / 2 - 12}" width="80" height="24"><span class="tw-dim">${txt}</span></foreignObject>`; };
+  return `<svg class="tw-dims" viewBox="0 0 ${W} ${H}" aria-hidden="true">${seg([x0 - 9, y1, z0], [x0 - 9, y1, z1], f2(z1 - z0, 1))}${seg([x0 - 9, y1, z0], [x0 - 9, y0, z0], f2(y1 - y0, 1))}${seg([x0, y0 - 9, z0], [x1, y0 - 9, z0], f2(x1 - x0, 1))}</svg>`;
 };
+
+// ---------------------------------------------------------------- the engine's mesh, drawn ----------
+// A small z-buffered rasteriser: the strength study's surface mesh with the field interpolated across each triangle
+// (no bands), and the draft and curvature maps' own colours at each corner, interpolated the same way. Zebra stripes
+// are the engine's formula (form/analysis.py zebra_field) for this view, on the mesh's normals. Face edges are drawn
+// where two B-rep faces meet, hidden where the part is in front of them.
+const STRESS = [[43, 63, 143], [47, 127, 214], [62, 230, 255], [123, 216, 143], [242, 195, 107], [255, 111, 81]];
+const rampC = (stops, t) => { t = Math.min(1, Math.max(0, t)); const k = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(k)), f = k - i; return [0, 1, 2].map((c) => stops[i][c] + (stops[i + 1][c] - stops[i][c]) * f); };
+const CACHE = {};
+function render(look, w, h) {
+  const key = `${look}:${w}x${h}`;
+  if (CACHE[key]) return CACHE[key];
+  const F = FIELD, K = w / (BOX[2]);
+  const sx = new Float32Array(F.V), sy = new Float32Array(F.V), sz = new Float32Array(F.V);
+  for (let v = 0; v < F.V; v++) {
+    const p = [F.pos[v * 3], F.pos[v * 3 + 1], F.pos[v * 3 + 2]], q = proj(p);
+    sx[v] = (q[0] * SCALE - BOX[0]) * K; sy[v] = (q[1] * SCALE - BOX[1]) * K; sz[v] = q[2];
+  }
+  // a normal per corner, smooth within one B-rep face
+  const acc = new Map(), tn = new Float32Array(F.T * 3);
+  for (let t = 0; t < F.T; t++) {
+    const a = F.tri[t * 3], b = F.tri[t * 3 + 1], c = F.tri[t * 3 + 2];
+    const u = [F.pos[b * 3] - F.pos[a * 3], F.pos[b * 3 + 1] - F.pos[a * 3 + 1], F.pos[b * 3 + 2] - F.pos[a * 3 + 2]];
+    const v = [F.pos[c * 3] - F.pos[a * 3], F.pos[c * 3 + 1] - F.pos[a * 3 + 1], F.pos[c * 3 + 2] - F.pos[a * 3 + 2]];
+    const n = cross(u, v);
+    tn.set(n, t * 3);
+    for (const x of [a, b, c]) { const k = x * 65536 + F.face[t]; const s = acc.get(k) || [0, 0, 0]; s[0] += n[0]; s[1] += n[1]; s[2] += n[2]; acc.set(k, s); }
+  }
+  const cn = (x, t) => { const s = acc.get(x * 65536 + F.face[t]); const l = Math.hypot(...s) || 1; return [s[0] / l, s[1] / l, s[2] / l]; };
+  const img = new ImageData(w, h), px = img.data, zb = new Float32Array(w * h).fill(-1e9);
+  const peak = R().peak_von_mises_MPa / F.vmMax, fwd = mul(CAM, -1);
+  const shade = (n) => 0.6 + 0.4 * Math.max(0, dot(n, KEY));
+  for (let t = 0; t < F.T; t++) {
+    const id = [F.tri[t * 3], F.tri[t * 3 + 1], F.tri[t * 3 + 2]];
+    const [a, b, c] = id;
+    const area = (sx[b] - sx[a]) * (sy[c] - sy[a]) - (sx[c] - sx[a]) * (sy[b] - sy[a]);
+    if (Math.abs(area) < 1e-9) continue;
+    const ns = id.map((x) => cn(x, t));
+    const col = id.map((x, k) => {
+      if (look === "strength") return rampC(STRESS, F.vm[x] / 65535 / peak);
+      if (look === "draft") return [F.draft[t * 9 + k * 3], F.draft[t * 9 + k * 3 + 1], F.draft[t * 9 + k * 3 + 2]];
+      if (look === "curvature") return [F.curv[t * 9 + k * 3], F.curv[t * 9 + k * 3 + 1], F.curv[t * 9 + k * 3 + 2]];
+      return null;
+    });
+    const x0 = Math.max(0, Math.floor(Math.min(sx[a], sx[b], sx[c]))), x1 = Math.min(w - 1, Math.ceil(Math.max(sx[a], sx[b], sx[c])));
+    const y0 = Math.max(0, Math.floor(Math.min(sy[a], sy[b], sy[c]))), y1 = Math.min(h - 1, Math.ceil(Math.max(sy[a], sy[b], sy[c])));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const X = x + 0.5, Y = y + 0.5;
+      const w0 = ((sx[b] - X) * (sy[c] - Y) - (sx[c] - X) * (sy[b] - Y)) / area;
+      const w1 = ((sx[c] - X) * (sy[a] - Y) - (sx[a] - X) * (sy[c] - Y)) / area;
+      const w2 = 1 - w0 - w1;
+      if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+      const z = w0 * sz[a] + w1 * sz[b] + w2 * sz[c], i = y * w + x;
+      if (z <= zb[i]) continue;
+      zb[i] = z;
+      const n = norm([w0 * ns[0][0] + w1 * ns[1][0] + w2 * ns[2][0], w0 * ns[0][1] + w1 * ns[1][1] + w2 * ns[2][1], w0 * ns[0][2] + w1 * ns[1][2] + w2 * ns[2][2]]);
+      let rgb;
+      if (look === "zebra") {
+        const vv = mul(fwd, -1), d2 = 2 * dot(n, vv), r = [d2 * n[0] - vv[0], d2 * n[1] - vv[1], d2 * n[2] - vv[2]];
+        const ph = ((Math.acos(Math.max(-1, Math.min(1, dot(r, UP)))) * 180 / Math.PI) / 180 * D.maps.zebra.zebra.stripes) % 1;
+        rgb = ph < 0.5 ? [238, 236, 230] : [28, 28, 30];
+      } else {
+        const s = shade(n);
+        rgb = [0, 1, 2].map((k) => (w0 * col[0][k] + w1 * col[1][k] + w2 * col[2][k]) * s);
+      }
+      px[i * 4] = rgb[0]; px[i * 4 + 1] = rgb[1]; px[i * 4 + 2] = rgb[2]; px[i * 4 + 3] = 255;
+    }
+  }
+  // edges between B-rep faces, depth-tested against the surface
+  const edges = new Map();
+  for (let t = 0; t < F.T; t++) for (let k = 0; k < 3; k++) {
+    const a = F.tri[t * 3 + k], b = F.tri[t * 3 + (k + 1) % 3], key = a < b ? a * 65536 + b : b * 65536 + a;
+    const e = edges.get(key);
+    if (e === undefined) edges.set(key, F.face[t]); else if (e !== F.face[t] && e >= 0) edges.set(key, -1 - e);
+  }
+  const ink = look === "zebra" ? [62, 230, 255] : [16, 15, 14];
+  for (const [key, e] of edges) {
+    if (e >= 0) continue;
+    const a = Math.floor(key / 65536), b = key % 65536;
+    const n = Math.ceil(Math.hypot(sx[b] - sx[a], sy[b] - sy[a]) * 1.5) + 1;
+    for (let s = 0; s <= n; s++) {
+      const f = s / n, x = Math.round(sx[a] + (sx[b] - sx[a]) * f - 0.5), y = Math.round(sy[a] + (sy[b] - sy[a]) * f - 0.5);
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const i = y * w + x, z = sz[a] + (sz[b] - sz[a]) * f;
+      if (z < zb[i] - 0.25) continue;
+      const al = 0.55;
+      for (let c = 0; c < 3; c++) px[i * 4 + c] = px[i * 4 + c] * (1 - al) + ink[c] * al;
+      px[i * 4 + 3] = Math.max(px[i * 4 + 3], 200);
+    }
+  }
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").putImageData(img, 0, 0);
+  return (CACHE[key] = cv);
+}
+function paintAll(root) {
+  root.querySelectorAll("canvas.tw-mesh").forEach((c) => {
+    const lw = parseFloat(c.style.width), lh = parseFloat(c.style.height), k = 1.5;
+    const src = render(c.dataset.look, Math.round(lw * k), Math.round(lh * k));
+    c.width = src.width; c.height = src.height; c.getContext("2d").drawImage(src, 0, 0);
+  });
+}
 
 // ---------------------------------------------------------------- the chapters ----------
 const SCENES = [];
@@ -253,71 +360,72 @@ const scene = (id, focus, fn) => SCENES.push({ id, focus, fn });
 // 1. four modes: the capsule cycles, and the ribbon and the pane follow it
 scene("modes", [330, 4, 780, 540], () => {
   const sp = stagePart("studio", { box: BOX });
-  return `${MODES.map(([m], i) => `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${top(m)}${ribbon(m)}${pane(m)}</div>`).join("")}
-    ${rail()}${cube()}${sp.html}${dimLines(sp.at)}${sizeLine()}${bar()}`;
+  return `${MODES.map((m, i) => `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${top(m)}${ribbon(m)}${pane(m)}</div>`).join("")}
+    ${rail()}${cube()}${sp.html}${dimLines(sp.at, D.design.bbox)}${sizeLine()}${bar()}`;
 });
 
-// 2. the ribbon: captioned groups, a tool's hint
+// 2. the ribbon: captioned groups, a tool's hint, the tool's options for the root fillet
 scene("ribbon", [14, 60, 700, 420], () => {
-  const sp = stagePart("studio", { box: BOX, sel: 6 });
+  const sp = stagePart("studio", { box: BOX, sel: 6 }), fl = D.design.features.find((f) => f.id === "fillet");
   return `${top("Design")}${ribbon("Design", { tool: "Fillet", hint: "Fillet" })}${pane("Design")}${rail()}${cube()}${sp.html}${sizeLine()}${bar()}
     <div class="tw-tip d-glass" data-at="Fillet" style="top:124px"><b>Fillet <kbd>Shift F</kbd></b><span>Pick the edges to round.</span></div>
-    <div class="tw-optcap d-glass" data-at="Fillet" style="top:186px"><b>Fillet</b><span>2 edges</span><span class="fld mono">4.0<em>mm</em></span><span class="btn">OK</span></div>`;
+    <div class="tw-optcap d-glass" data-at="Fillet" style="top:186px"><b>${esc(fl.label)}</b><span>1 edge</span><span class="fld mono">${esc(fl.value.replace("r ", ""))}<em>mm</em></span><span class="btn">OK</span></div>`;
 });
-function ribbonX(mode, label) {                    // the x of a ribbon tool, as the CSS lays it out (approximate)
-  let x = 20 + 8 + 4 * 34 + 14;
-  for (const [cap, tools] of RIBBON[mode]) {
-    x += cap.length * 7.4 + 18;
-    for (const [, l] of tools) { if (l === label) return x; x += 34 + l.length * 7.3; }
-    x += 14;
-  }
-  return x;
-}
 
-// 3. direct manipulation: the upright's top face dragged up, the readout beside the pointer
+// 3. direct manipulation: the upright's top face dragged up; the readout is the engine's preview of that value
 scene("direct", [300, 100, 700, 700], () => {
-  const layers = [62, 68].map((h, i) => {
+  const g = D.drag;
+  const layers = [[g.from, null], [g.to, g]].map(([h, pv], i) => {
     const sp = stagePart("studio", { box: BOX, h, sel: 1, top: true });
     const [hx, hy] = sp.at([28, 49, h]), [gx, gy] = sp.at([28, 49, h + 18]);
-    return `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${pane("Design", "", `${h} tall`)}${sp.html}
+    const size = pv ? `<p class="tw-size mono">${dims(pv.bbox)} mm<i>·</i>${f2(pv.volume_cm3)} cm³<em>a preview built in the kernel <b>COMPUTED</b></em></p>` : sizeLine();
+    return `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${pane("Design", "", pv ? `${g.to} tall` : null)}${sp.html}
       <svg class="tw-handle" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="${hx}" y1="${hy}" x2="${gx}" y2="${gy}"/><path d="M${gx - 7} ${gy + 10}L${gx} ${gy - 2}L${gx + 7} ${gy + 10}z"/><circle cx="${hx}" cy="${hy}" r="6"/></svg>
-      <div class="tw-read d-glass" style="left:${gx + 26}px;top:${gy - 22}px"><b>Upright · height</b><span class="mono">62.0 → <em>${h.toFixed(1)}</em> mm</span><span class="mono dim">1.00 mm per mm · ${h > 62 ? "+2.02" : "+0.00"} cm³</span></div>
-      ${sizeLine(h)}</div>`;
+      <div class="tw-read d-glass" style="left:${gx + 26}px;top:${gy - 22}px"><b>Upright · ${esc(g.label)}</b><span class="mono">${f2(g.from, 1)} → <em>${f2(h, 1)}</em> mm</span>${pv ? `<span class="mono dim">${pv.dvol_cm3 >= 0 ? "+" : ""}${f2(pv.dvol_cm3)} cm³</span>` : ""}</div>
+      ${size}</div>`;
   }).join("");
   return `${top("Design")}${ribbon("Design")}${rail()}${cube()}${layers}
-    <div class="tw-hint"><kbd>⇧</kbd> snaps to whole steps <i>·</i> release keeps one revision, r08</div>`;
+    <div class="tw-hint"><kbd>⇧</kbd> snaps to whole steps <i>·</i> release keeps one revision</div>`;
 });
 
-// 4. a result drawn on the part: a strength study, its legend strip and its card
+// 4. a result drawn on the part: the strength study the engine ran, its field, legend strip and card
 scene("results", [370, 96, 700, 790], () => {
-  const sp = stagePart("strength", { box: BOX, col: true });
-  const arrows = [[28 - 11, 46, 36], [28 - 11, 46, 30], [28 - 11, 46, 42]].map((p) => { const [x, y] = sp.at(p); return `<line x1="${x - 64}" y1="${y + 8}" x2="${x - 8}" y2="${y}"/><path d="M${x - 8} ${y}l-11 -5 3 9z"/>`; }).join("");
-  const locks = [[14, 24, 6], [42, 24, 6]].map((p) => { const [x, y] = sp.at(p); return `<span class="tw-lock" style="left:${x}px;top:${y + 26}px">${I("lock", 12, 2)}Fixed</span>`; }).join("");
-  const [px, py] = sp.at([28, 44, 8]);
-  const card = `<div class="tw-card"><header><span class="mono no">03</span><b>Strength</b>${ev("SIMULATED")}</header>
-    <p class="verdict">Holds the 250 N belt pull with a safety factor of <b class="mono">19.4</b>, at least <b class="mono">18.8</b> with the stated error.</p>
-    <dl><div><dt>Peak stress</dt><dd class="mono">14.2 MPa</dd></div><div><dt>Yield, 6061-T6</dt><dd class="mono">276 MPa</dd></div><div><dt>Max displacement</dt><dd class="mono">0.011 mm</dd></div><div><dt>Discretisation error</dt><dd class="mono">≤ 2.8 %</dd></div></dl>
-    <div class="scale"><span>Load</span><i><b style="left:40%"></b></i><span class="mono">1 ×</span></div><p class="fine">Linear static: exact for this model.</p></div>`;
-  return `${top("Check")}${ribbon("Check", { tool: "Strength", col: true })}${pane("Check", card).replace('class="tw-pane d-glass"', 'class="tw-pane d-glass card"')}${cube()}
-    <section class="tw-col d-glass"><header><i class="dot pass"></i><b>NEMA 17 mount for a 2020 rail</b></header>
-      <p class="you">Will it hold a 250 N belt pull?</p><p class="tool">${I("strength", 14)}Ran the strength study on r07<span class="mono">41 s</span></p>
-      <p class="say">Yes. Peak stress is <b class="mono">14.2 MPa</b><sup>1</sup> at the root fillet, against a yield of <b class="mono">276 MPa</b><sup>2</sup>: a safety factor of <b class="mono">19.4</b>. Simulated, linear static; discretisation error ≤ 2.8 %.</p>
-      <div class="src"><b>Sources</b><span class="mono">2 · from the tool log</span><ol><li><span>Strength study on r07</span>${ev("SIMULATED")}</li><li><span>6061-T6 yield, material library</span>${ev("SPECIFIED")}</li></ol></div>
+  const r = R(), sf = r.safety_factor, src = sf.strength_source.design, def = D.strength.definition;
+  const sp = stagePart("studio", { box: BOX, col: true });
+  const lp = def.loads[0].faces[0];
+  const arrows = [-6, 0, 6].map((dz) => { const [x, y] = sp.at([lp[0], lp[1], lp[2] + dz]); return `<line x1="${x + 8}" y1="${y}" x2="${x + 64}" y2="${y - 8}"/><path d="M${x + 8} ${y}l11 -5 -3 9z"/>`; }).join("");
+  const fx = def.fixtures[0].faces[0], [lx, ly] = sp.at(fx);
+  const [px, py] = sp.at(r.peak_at);
+  const err = r.discretisation_error.stress * 100;
+  const card = `<div class="tw-card"><header><span class="mono no">${esc(def.name)}</span>${ev(word(r.evidence))}</header>
+    <p class="verdict">Safety factor <b class="mono">${f2(sf.value)}</b>, at least <b class="mono">${f2(sf.low)}</b> under the stated error, against the yield strength.</p>
+    <dl><div><dt>Peak von Mises</dt><dd class="mono">${f2(r.peak_von_mises_MPa)} MPa</dd></div><div><dt>Yield, ${esc(src.condition.split(",")[0])}</dt><dd class="mono">${src.value} ${src.unit}</dd></div>
+      <div><dt>Max displacement</dt><dd class="mono">${f2(r.max_displacement_mm, 5)} mm</dd></div><div><dt>Discretisation error</dt><dd class="mono">${f2(err, 1)} %</dd></div>
+      <div><dt>Elements</dt><dd class="mono">${Number(r.elements).toLocaleString("en")}</dd></div></dl>
+    <p class="fine">${esc(r.evidence)}. Singular zones left out: ${r.singularities.length}.</p></div>`;
+  return `${top("Check")}${ribbon("Check", { tool: "Strength", col: true })}${pane("Check", card, null, "card")}${cube()}
+    <section class="tw-col d-glass"><header><i class="dot pass"></i><b>${esc(D.design.name)}</b></header>
+      <p class="you">Will it hold a ${Math.abs(def.loads[0].vector[0])} N belt pull?</p><p class="tool">${I("strength", 14)}Ran the strength study on ${rev()}<span class="mono">${Math.round(r.seconds)} s</span></p>
+      <p class="say">Yes. The peak von Mises stress is <b class="mono">${f2(r.peak_von_mises_MPa)} MPa</b><sup>1</sup> by the pilot bore, against a yield of <b class="mono">${src.value} MPa</b><sup>2</sup>: a safety factor of <b class="mono">${f2(sf.value)}</b>, at least ${f2(sf.low)}. Simulated, linear static, converged to ${f2(err, 1)} %.</p>
+      <div class="src"><b>Sources</b><span class="mono">2 · from the tool log</span><ol><li><span>Strength study on ${rev()}</span>${ev("SIMULATED")}</li><li><span>6061-T6 yield, ${esc(src.source.split(",")[0])}</span>${ev(word(src.evidence))}</li></ol></div>
       ${bar("Take mass out, keep the factor above 4", true).replace("tw-bar", "tw-bar in")}</section>
-    ${stagePart("studio", { box: BOX, col: true }).html}<div class="tw-develop" style="--px:${px}px;--py:${py}px">${sp.html}</div>
-    <svg class="tw-loads" viewBox="0 0 ${W} ${H}" aria-hidden="true">${arrows}</svg>${locks}
-    <span class="tw-peak" style="left:${px}px;top:${py}px"><i></i>Peak 14.2 MPa</span>
-    <div class="tw-legend d-glass col"><span class="mono">0</span><i class="grad stress"></i><span class="mono">14.2 MPa</span><span class="sep"></span><span>Error ≤ 2.8 %</span>${ev("SIMULATED")}<span class="sep"></span><span class="not">Not told here: fatigue, the screws</span></div>`;
+    ${sp.html}<div class="tw-develop" style="--px:${px}px;--py:${py}px">${meshLayer("strength", true)}</div>
+    <svg class="tw-loads" viewBox="0 0 ${W} ${H}" aria-hidden="true">${arrows}</svg>
+    <span class="tw-lock" style="left:${lx}px;top:${ly + 18}px">${I("lock", 12, 2)}Underside fixed</span>
+    <span class="tw-peak" style="left:${px}px;top:${py}px"><i></i>Peak ${f2(r.peak_von_mises_MPa)} MPa</span>
+    <div class="tw-legend d-glass col"><span class="mono">0</span><i class="grad stress"></i><span class="mono">${f2(r.peak_von_mises_MPa)} MPa</span><span class="sep"></span><span>Error ${f2(err, 1)} %</span>${ev("SIMULATED")}<span class="sep"></span><span class="not">Not told here: yielding, creep or fatigue</span></div>`;
 });
 
-// 5. analysis maps: zebra, curvature, draft, from the faces' own geometry
+// 5. analysis maps: draft, curvature and zebra, from the engine's maps of this revision
 scene("maps", [330, 96, 760, 790], () => {
-  const looks = [["draft", "Draft", `<span>Pull +Z · 1.0°</span><span class="key"><i style="background:var(--tw-ok)"></i>Drafted</span><span class="key"><i style="background:var(--tw-warn)"></i>Under 1°</span><span class="key"><i style="background:var(--tw-bad)"></i>Undercut</span>`],
-    ["curvature", "Curvature", `<span class="mono">−0.125</span><i class="grad curv"></i><span class="mono">+0.125 /mm</span><span class="sep"></span><span>Mean</span>`],
-    ["zebra", "Zebra", `<span>Stripes kink where faces meet without tangency</span>`]];
+  const M = D.maps, st = (m) => M[m].legend.stops;
+  const key = (s) => `<span class="key"><i style="background:${s.color}"></i>${esc(s.label)}</span>`;
+  const looks = [["draft", "Draft", `<span>Pull ${esc(M.draft.draft.pull)} · ${f2(M.draft.draft.min_deg, 1)}°</span>${st("draft").map(key).join("")}`],
+    ["curvature", "Curvature", `<span>${esc(M.curvature.legend.title)}</span>${st("curvature").map(key).join("")}`],
+    ["zebra", "Zebra", `<span>${esc(st("zebra")[0].label)}</span>`]];
   return `${top("Check")}${ribbon("Check", { tool: "Analyze" })}${pane("Check")}${rail()}${cube()}
     <div class="tw-optcap d-glass tw-maptabs" data-at="Analyze" style="top:124px"><b>Analyze</b>${looks.map(([, l], i) => `<button type="button" tabindex="-1" class="${i ? "" : "on"}" data-go="${i}">${l}</button>`).join("")}</div>
-    ${looks.map(([look, , leg], i) => { const sp = stagePart(look, { box: BOX }); return `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${sp.html}<div class="tw-legend d-glass">${leg}${ev("COMPUTED")}</div></div>`; }).join("")}
+    ${looks.map(([look, , leg], i) => `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${meshLayer(look)}<div class="tw-legend d-glass">${leg}${ev(word(M[look].evidence))}</div></div>`).join("")}
     ${bar()}`;
 });
 
@@ -325,53 +433,54 @@ scene("maps", [330, 96, 760, 790], () => {
 scene("shading", [370, 64, 720, 760], () => {
   const looks = ["studio", "clay", "technical", "xray", "silhouette"];
   return `${top("Design")}${ribbon("Design")}${pane("Design")}${rail()}
-    ${looks.map((l, i) => `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${stagePart(l, { box: BOX, keep: 3 }).html}${cube(["Studio", "Clay", "Technical", "X-ray", "Silhouette"][i], true, i)}</div>`).join("")}
+    ${looks.map((l, i) => `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${stagePart(l, { box: BOX, keep: 3 }).html}${cube(true, i)}</div>`).join("")}
     ${sizeLine()}${bar()}<div class="tw-hint">Hold <kbd>X</kbd> for X-ray while it is down</div>`;
 });
 
-// 7. the Bench: every study, route and document in four chapters, one row grammar
+// 7. the Bench: the engine's own listing of this design's studies, routes and documents
 scene("bench", [150, 80, 760, 700], () => {
-  const col = (name, n, rows) => `<section><header><b>${name}</b><span class="n">${n}</span></header><ul class="tw-rows">${rows.join("")}</ul></section>`;
+  const col = (name, ch, ids) => `<section><header><b>${name}</b><span class="n">${chapterCount(ch)}</span></header><ul class="tw-rows">${ids.map((id) => brow(id, id === "strength" ? "on" : "")).join("")}</ul></section>`;
+  const r = R(), def = D.strength.definition;
   return `${top("Check")}${ribbon("Check")}${rail()}${cube()}${stagePart("studio", { box: BOX }).html}
-    <div class="tw-sheet d-glass bench"><header><b>The Bench</b><span class="seg"><i class="on">List</i><i>Tiles</i></span><span class="chips"><i class="on">All</i><i>Run</i><i>Not run</i><i>Does not apply</i></span><span class="find">${I("search", 14)}Find</span><kbd>⌘B</kbd></header>
+    <div class="tw-sheet d-glass bench"><header><b>The Bench</b><span class="seg"><i class="on">List</i><i>Tiles</i></span><span class="chips"><i class="on">All</i><i>Current</i><i>Not run</i></span><span class="find">${I("search", 14)}Find</span><kbd>⌘B</kbd></header>
       <div class="cols">
-        ${col("Design", 4, [row("pass", "Tree", "7 features", ""), row("", "Inverse design", "not run", ""), row("", "Topology", "not run", ""), row("", "Lattice infill", "not run", "")])}
-        ${col("Check", 9, [row("pass", "Checks", "14 pass", "COMPUTED"), row("pass", "Strength", "SF 19.4", "SIMULATED", "on"), row("pass", "Mass", "116.0 g", "COMPUTED"), row("pass", "Wall thickness", "6.0 mm", "COMPUTED"), row("warn", "CNC machining", "1 to review", "HEURISTIC"), row("", "Stack-up", "not run", ""), row("", "Fit", "not run", ""), row("", "Print strength", "not run", ""), row("", "Motion", "does not apply", "", "na")])}
-        ${col("Make", 6, [row("pass", "Release gate", "ready", ""), row("pass", "CAM, 3-axis", "18 min", "SIMULATED"), row("pass", "Print orient", "3 on the front", "COMPUTED"), row("", "Slice", "not run", ""), row("", "Cost", "not run", ""), row("", "Flat pattern", "does not apply", "", "na")])}
-        ${col("Document", 5, [row("pass", "Drawing", "A3 · 1 sheet", "COMPUTED"), row("pass", "PMI", "18 dimensions", "COMPUTED"), row("pass", "BOM", "3 lines", "SPECIFIED"), row("", "Report", "not run", ""), row("", "Test plan", "not run", "")])}
+        ${col("Design", "design", ["features", "materials", "inverse", "topology"])}
+        ${col("Check", "check", ["checks", "strength", "mass", "map.thickness", "dfm_cnc", "stack", "critique", "lattice", "dfm_fdm"])}
+        ${col("Make", "make", ["release", "exports", "drawing.pmi", "threemf", "freecad", "project_file", "sheet_flat"])}
+        ${col("Document", "document", ["drawing", "views", "doc.bom", "doc.measurement_plan", "testplan", "report"])}
       </div>
-      <footer><i class="dot pass"></i><b>Strength</b><span class="mono">SF 19.4</span>${ev("SIMULATED")}<span class="req">Linear static · 250 N on the bore along −X · fixed at the base slots · 6061-T6</span><span class="btn">Run again</span><span class="btn on">Show on the part</span></footer></div>`;
+      <footer><i class="dot pass"></i><b>Strength</b><span class="mono">SF ${f2(r.safety_factor.value)}</span>${ev("SIMULATED")}<span class="req">Linear static · ${Math.abs(def.loads[0].vector[0])} N along −X on the pilot bore · the underside fixed · 6061-T6</span><span class="btn">Run again</span><span class="btn on">Show on the part</span></footer></div>`;
 });
 
-// 8. project knowledge: what the design is, decisions with their evidence, open questions
-scene("knowledge", [150, 80, 760, 720], () => `${top("Design")}${ribbon("Design")}${pane("Design")}${rail()}${stagePart("studio", { box: BOX }).html}
-  <div class="tw-sheet d-glass know"><header><b>Motor mount</b><span class="seg"><i>Brief</i><i class="on">Knowledge</i></span><span class="meta">r07 · 3 conversations</span></header>
+// 8. project knowledge: the Overview's Knowledge page as the engine reads it back
+scene("knowledge", [150, 80, 760, 720], () => {
+  const k = D.knowledge, EVW = (e) => e.toUpperCase();
+  const docs = k.docs.map((d) => `<li>${I("report", 15)}${esc(d.title)}${d.coverage ? `<span class="mono">${d.coverage.rows} rows · ${d.coverage.covered} covered by a passing check</span>` : ""}</li>`).join("");
+  return `${top("Design")}${ribbon("Design")}${pane("Design")}${rail()}${stagePart("studio", { box: BOX }).html}
+  <div class="tw-sheet d-glass know"><header><b>${esc(D.design.name)}</b><span class="seg"><i>Brief</i><i class="on">Knowledge</i></span><span class="meta">${rev()}</span></header>
     <div class="kn">
-      <section class="what"><h4>What it is</h4><p>A NEMA 17 motor mount for a 2020 rail, machined from 6061-T6. The belt pulls along the rail.</p></section>
-      <section><h4>Decisions <span class="n">4</span></h4><ul class="tw-rows">
-        <li class="br"><i class="dot pass"></i><b>Bore Ø22 for the motor's pilot</b><span class="num">NEMA ICS 16</span>${ev("SPECIFIED")}</li>
-        <li class="br"><i class="dot pass"></i><b>Rail slot spacing 20 mm</b><span class="num">calipers</span>${ev("MEASURED")}</li>
-        <li class="br"><i class="dot"></i><b>Walls 6 mm</b><span class="num">agent</span>${ev("ASSUMED")}</li>
-        <li class="br"><i class="dot pass"></i><b>Machined, not printed</b><span class="num">you, in chat</span>${ev("SPECIFIED")}</li></ul></section>
-      <section><h4>Open questions <span class="n">1</span></h4><div class="q"><b>Which side does the belt leave from?</b><span class="ans">Answer…</span></div><h4 class="sub">Notes <span class="n">2</span></h4><ul class="tw-rows"><li class="br"><i class="dot pass"></i><b>The rail is 2020 V-slot; M5 T-nuts</b><span class="num">you</span>${ev("SPECIFIED")}</li><li class="br"><i class="dot"></i><b>Belt tension about 250 N</b><span class="num">agent</span>${ev("ASSUMED")}</li></ul></section>
-      <section class="d"><h4>Documents <span class="n">4</span></h4><ul class="docs"><li>${I("report", 15)}Requirements</li><li>${I("report", 15)}PRD</li><li>${I("report", 15)}FMEA<span class="mono">6 rows · 4 covered by a passing check</span></li><li>${I("report", 15)}Design review</li></ul></section>
+      <section class="what"><h4>What it is</h4><p>${esc(k.description)}</p></section>
+      <section><h4>Decisions <span class="n">${k.decisions.length}</span></h4><ul class="tw-rows">${k.decisions.map((n) => `<li class="br"><i class="dot pass"></i><b>${esc(n.text)}</b><span class="num">${esc(n.source)}</span>${ev(EVW(n.evidence))}</li>`).join("")}</ul>
+        <h4 class="sub">Notes <span class="n">${k.notes.length}</span></h4><ul class="tw-rows">${k.notes.map((n) => `<li class="br"><i class="dot"></i><b>${esc(n.text)}</b><span class="num">agent</span>${ev(EVW(n.evidence))}</li>`).join("")}</ul></section>
+      <section><h4>Open questions <span class="n">${k.open.length}</span></h4>${k.open.map((q) => `<div class="q"><b>${esc(q.text)}</b><span class="ans">Answer…</span></div>`).join("")}</section>
+      <section class="d"><h4>Documents <span class="n">${k.docs.length}</span></h4><ul class="docs">${docs}</ul></section>
     </div>
-    <footer><span>The agent reads this page before it answers.</span><span class="btn">Add a note</span></footer></div>`);
+    <footer><span>The agent reads this page before it answers.</span><span class="btn">Add a note</span></footer></div>`;
+});
 
-// 9. first run: four steps on a pane of glass over Home
+// 9. first run: four steps on a pane of glass over Home (form/firstrun.py)
 scene("firstrun", [330, 130, 780, 640], () => {
   const steps = [
     ["Welcome", `${MARK}<h4>Describe anything.</h4><p>Form Studio builds it as real, editable CAD, checks every revision on the solid, and keeps the record on your computer.</p>`],
-    ["Your agent", `<h4>Agents on this computer</h4><ul class="tw-rows">${row("pass", "Claude Code", "found", "")}${row("pass", "Codex", "found", "")}${row("", "Gemini CLI", "not found", "")}${row("", "A local model", "set up later", "")}</ul>`],
+    ["Your agent", `<h4>Who designs with you</h4><ul class="tw-rows">${["Claude Code", "Codex", "Gemini CLI", "A model API key", "A local model"].map((a) => row("", a, "", "")).join("")}</ul><p class="fine">The agents found on this computer are listed first.</p>`],
     ["What you make", `<h4>3D models or 3D printing?</h4><div class="tiles"><span class="on"><b>3D models</b><em>STEP, meshes, renders, drawings</em></span><span><b>3D printing</b><em>The same, and a printer and its slicer</em></span></div>`],
-    ["Try a part", `<h4>Three parts to try</h4><div class="tiles three"><span><b>Cable clip</b><em>for a 6 mm cable</em></span><span class="on"><b>Phone stand</b><em>for a 75.6 mm phone</em></span><span><b>Hinged box</b><em>two parts, one joint</em></span></div><p class="fine">Each a real brief, built in the kernel.</p>`],
+    ["Try a part", `<h4>Three parts to try</h4><div class="tiles three"><span><b>A shelf bracket</b><em>Holds an 18 mm shelf to a wall, two screws</em></span><span class="on"><b>An enclosure</b><em>A two-part case for a small circuit board</em></span><span><b>A hinged case</b><em>Prints in one piece, hinge and latch included</em></span></div><p class="fine">Each a real brief, built in the kernel.</p>`],
   ];
   return `<div class="tw-home"><p class="greet">Good afternoon</p><h3>What do you want to make?</h3><div class="comp"></div></div>
     <div class="tw-first d-glass"><ol class="steps">${steps.map(([s], i) => `<li class="${i ? "" : "on"}" data-go="${i}"><span class="mono">${i + 1}</span>${s}</li>`).join("")}</ol>
       ${steps.map(([, b], i) => `<div class="tw-cv body${i ? "" : " on"}" data-cv="${i}">${b}</div>`).join("")}
       <footer><span>Skip</span><span class="btn on">Next</span></footer></div>`;
 });
-
 // ---------------------------------------------------------------- mount ----------
 function windowHTML(s) { return `<div class="d-room"></div><div class="d-pool"></div>${s.fn()}`; }
 
@@ -413,7 +522,7 @@ function cycler(desk, ms) {
     if (!t) return;
     held = true; clearInterval(timer);
     if (t.dataset.go) show(+t.dataset.go);
-    else if (t.dataset.mode) show(MODES.findIndex((m) => m[0] === t.dataset.mode));
+    else if (t.dataset.mode) show(MODES.indexOf(t.dataset.mode));
     else show(+t.dataset.i);
   });
   return {
@@ -423,9 +532,11 @@ function cycler(desk, ms) {
 }
 const CYCLE = { modes: 2600, maps: 2800, shading: 2200, firstrun: 2600, direct: 1700 };
 
-export function initTour() {
+export async function initTour() {
   const sec = document.getElementById("tour");
   if (!sec) return;
+  await load();
+  BOX = drawPart("studio", { h: 68, scale: SCALE }).box;     // one frame for every look, room for the taller upright
   const big = document.getElementById("tw-frame");
   const items = [...sec.querySelectorAll(".tour-copy > li")];
   const desks = SCENES.map((s) => mount(big, s, false));
@@ -439,6 +550,8 @@ export function initTour() {
     return mount(f, SCENES[i], true);
   });
   const mcyc = minis.map((d, i) => cycler(d, CYCLE[SCENES[i].id] || 3000));
+  // the engine's meshes are drawn once, after the windows are up, then copied into every canvas that shows them
+  setTimeout(() => { paintAll(big); minis.forEach(paintAll); }, 60);
   const tabs = [...sec.querySelectorAll(".tour-tabs button")];
 
   let cur = -1;
