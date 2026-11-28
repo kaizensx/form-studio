@@ -63,10 +63,10 @@ ACCEPTED: Path | None = None
 
 
 def path() -> Path:
+    if ACCEPTED is not None and ACCEPTED.is_file():     # set only for exactly this app version (lockindex.activate)
+        return ACCEPTED
     if os.environ.get("FORM_MODULES_LOCK"):
         return Path(os.environ["FORM_MODULES_LOCK"]).expanduser()
-    if ACCEPTED is not None and ACCEPTED.is_file():
-        return ACCEPTED
     return LOCK_FILE
 
 
