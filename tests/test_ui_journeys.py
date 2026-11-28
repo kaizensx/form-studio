@@ -125,6 +125,21 @@ class Journeys(unittest.TestCase):
     def test_viewport_tools(self):
         self.journey("tools.py")
 
+    def test_shading(self):                 # wave M: the five presets, X held for X-ray, Space over a draft, before / after, edge width; frame times
+        self.journey("shading.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_shading_light(self):           # the same on paper in the smallest window
+        self.journey("shading.py", size="1100x700", env_extra={"FORM_APPEARANCE": "light"})
+
+    def test_analysis_maps(self):           # wave M: zebra, curvature (three kinds) and draft with its pull and threshold, with their legends
+        self.journey("analysis_maps.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_analysis_maps_light(self):
+        self.journey("analysis_maps.py", size="1100x700", env_extra={"FORM_APPEARANCE": "light"})
+
+    def test_direct_drag(self):             # wave N: drag a face or a handle, a live preview, one revision on release, a refusal snaps back
+        self.journey("direct_drag.py", env_extra={"FORM_APPEARANCE": "dark"})
+
     def test_viewport_stress(self):         # orbit, pan and zoom to extremes with panels toggling: never a black view
         self.journey("viewport_stress.py")
 

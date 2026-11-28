@@ -465,7 +465,12 @@ def _drag_face(*a, **k):
     return op_drag_face(*a, **k)
 
 
-KERNEL_OPS = {"select": op_select, "drag_face": _drag_face}
+def _drag_handles(*a, **k):
+    from .dragface import op_drag_handles       # where the window draws a drag handle on a feature
+    return op_drag_handles(*a, **k)
+
+
+KERNEL_OPS = {"select": op_select, "drag_face": _drag_face, "drag_handles": _drag_handles}
 
 
 # ── engine side: analyse, describe, keep ────────────────────────────────────

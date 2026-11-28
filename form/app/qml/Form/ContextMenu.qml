@@ -1,4 +1,5 @@
 import QtQuick
+import FormNative
 import QtQuick.Window
 import "F.js" as F
 
@@ -74,7 +75,24 @@ Item {
         else if (Store.hidden.length) Store.showAll()
         else Store.toast("Select a feature to hide", "Click it on the model, then press H. Hiding is visual only.") } }
     Shortcut { sequence: "Alt+H"; enabled: cm.keys; onActivated: Store.showAll() }       // (Shift+H is Hole, in Design)
-    Shortcut { sequence: "X"; enabled: cm.keys; onActivated: Store.toggleSection() }
+    // X: a tap cuts a section (or removes it), as before; held past 250 ms it is X-ray while it stays down: the parts a
+    // veil, their hidden edges drawn, the selected feature solid. Space held over a draft shows the committed state.
+    property double _xAt: 0
+    property bool _xOn: false
+    Timer { id: xHold; interval: 250; onTriggered: { cm._xOn = true; Store.xrayHeld = true } }
+    Connections { target: Bridge
+        function onKeyHeld(key, down) {
+            if (key === "x") {
+                if (down) { if (!cm.keys) return; cm._xAt = Date.now(); cm._xOn = false; xHold.restart() }
+                else if (xHold.running || cm._xOn) {
+                    xHold.stop()
+                    if (cm._xOn) { cm._xOn = false; Store.xrayHeld = false } else if (cm.keys) Store.toggleSection()
+                }
+            } else if (key === "space") {
+                if (down && cm.keys && Store.hasDraft) Store.peekHead(true)
+                else if (!down) Store.peekHead(false)
+            }
+        } }
     Shortcut { sequence: "."; enabled: cm.keys; onActivated: Store.resetView() }
     Shortcut { sequences: ["?", "Shift+/"]; enabled: Store.screen === "work" && !Store.paletteOpen && !(cm.focusItem && cm.focusItem.cursorPosition !== undefined)
         onActivated: Store.openSheet(Store.sheet && Store.sheet.kind === "shortcuts" ? null : "shortcuts") }

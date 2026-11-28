@@ -43,6 +43,37 @@ Item {
     // veil (their outlines firm) and the loop's faces are drawn through them, in front of the part's depth
     readonly property bool xray: rlayer.kind === "stack"
     property real ghostParts: sketching || xray ? 1 : 0
+    // wave M's shading presets (Store.shading; clay.frag uShade). A map or a result stands in for the clay parts and is
+    // drawn as computed, so the preset steps aside under it; a sketch keeps its ghost.
+    property string shading: "studio"        // studio | clay | technical | xray | silhouette
+    readonly property int shadeN: mapShown || sketching || lite ? 0 : ({ studio: 0, clay: 1, technical: 2, xray: 3, silhouette: 4 })[shading] || 0
+    readonly property bool xrayOn: shadeN === 3
+    readonly property color flatColor: shadeN === 2 ? (Theme.dark ? "#262a2f" : "#f7f5f0") : shadeN === 4 ? (Theme.dark ? "#e7e3da" : "#1f2023") : "#000000"
+    // the edge's width in render pixels, the same at any distance: today's hairline (one render pixel) while the part
+    // fills the stage, up to twice that as it gets small on screen (zoomed out), where a hairline drops out
+    readonly property real dpr: Screen.devicePixelRatio
+    // the part's size on screen: half the longest diagonal of its box as projected (view pixels); the camera's
+    // values are read so it follows every orbit, zoom and pan
+    readonly property real partPx: {
+        var _d = [dist, az, el, fitK, target, shift, width, height, cam.position, cam.rotation], b = bounds, best = 0, pts = []
+        if (lite || !view.camera || width < 2 || height < 2) return 400
+        for (var i = 0; i < 8; i++) {
+            var q = _px(Qt.vector3d(i & 1 ? b.hi.x : b.lo.x, i & 2 ? b.hi.y : b.lo.y, i & 4 ? b.hi.z : b.lo.z))
+            if (q) pts.push(q)
+        }
+        for (var j = 0; j < pts.length; j++) for (var k = j + 1; k < pts.length; k++) best = Math.max(best, Math.hypot(pts[j].x - pts[k].x, pts[j].y - pts[k].y))
+        return pts.length ? best / 2 : 400
+    }
+    readonly property real zoomOutK: Math.max(0, Math.min(1, (240 - partPx) / 170))
+    readonly property real edgePx: (shadeN === 2 ? 1.25 : 1) * (dpr < 1.5 ? 1 + 0.6 * zoomOutK : 1 + 0.75 * zoomOutK)
+    readonly property vector2d renderPx: Qt.vector2d(Math.max(1, width * dpr), Math.max(1, height * dpr))
+    function edgeTone(part) {                // the visible edges' colour in this preset
+        return shadeN === 2 ? (Theme.dark ? "#e4e6e8" : "#1b1c1e") : shadeN === 3 ? Theme.alpha(Theme.ink, Theme.dark ? 0.9 : 0.8) : edgeColor(part)
+    }
+    readonly property color hiddenTone: shadeN === 2 ? (Theme.dark ? Qt.rgba(0.89, 0.9, 0.91, 0.42) : Qt.rgba(0.11, 0.11, 0.12, 0.38))
+                                                     : Theme.alpha(Theme.ink, Theme.dark ? 0.34 : 0.3)
+    readonly property bool edgesShown: shadeN !== 4
+    readonly property bool hiddenShown: shadeN === 2 || shadeN === 3
     Behavior on ghostParts { NumberAnimation { duration: Theme.reduced ? 0 : 140 } }
     property var inkLines: []                // the profile: xyz pairs, design frame
     property var inkLit: []                  // its selected entities
@@ -904,6 +935,7 @@ Item {
         }
     }
 
+    readonly property var renderStats: view.renderStats       // the journeys read the render thread's frame time (shading.py)
     View3D {
         id: view
         anchors.fill: parent
@@ -1096,7 +1128,8 @@ Item {
                             shadingMode: CustomMaterial.Shaded; cullMode: pmod.k < 1 ? Material.BackFaceCulling : Material.NoCulling; fragmentShader: "shaders/clay.frag"
                             // a sketch is open (vp.sketching): the part is a ghost, drawn after its own depth pass, so only its
                             // nearest surface is blended and nothing inside it shows; the feature being previewed stays solid
-                            property real uGhost: vp.ghostParts * (vp.flagged.indexOf(feature) >= 0 ? 0 : 1)
+                            property real uGhost: Math.max(vp.ghostParts, vp.xrayOn && feature !== vp.selected ? 1 : 0) * (vp.flagged.indexOf(feature) >= 0 ? 0 : 1)
+                            property real uShade: vp.shadeN; property color uFlat: vp.flatColor; property real uZebra: 0
                             sourceBlend: uGhost > 0 ? CustomMaterial.SrcAlpha : CustomMaterial.NoBlend
                             destinationBlend: uGhost > 0 ? CustomMaterial.OneMinusSrcAlpha : CustomMaterial.NoBlend
                             depthDrawMode: uGhost > 0 ? Material.OpaquePrePassDepthDraw : Material.OpaqueOnlyDepthDraw
@@ -1153,7 +1186,8 @@ Item {
                                     shadingMode: CustomMaterial.Shaded; cullMode: amod.k < 1 ? Material.BackFaceCulling : Material.NoCulling; fragmentShader: "shaders/clay.frag"
                                     // a sketch is open (vp.sketching): the part is a ghost, drawn after its own depth pass, so only its
                                     // nearest surface is blended and nothing inside it shows; the feature being previewed stays solid
-                                    property real uGhost: vp.ghostParts * (vp.flagged.indexOf(feature) >= 0 ? 0 : 1)
+                                    property real uGhost: Math.max(vp.ghostParts, vp.xrayOn && feature !== vp.selected ? 1 : 0) * (vp.flagged.indexOf(feature) >= 0 ? 0 : 1)
+                                    property real uShade: vp.shadeN; property color uFlat: vp.flatColor; property real uZebra: 0
                                     sourceBlend: uGhost > 0 ? CustomMaterial.SrcAlpha : CustomMaterial.NoBlend
                                     destinationBlend: uGhost > 0 ? CustomMaterial.OneMinusSrcAlpha : CustomMaterial.NoBlend
                                     depthDrawMode: uGhost > 0 ? Material.OpaquePrePassDepthDraw : Material.OpaqueOnlyDepthDraw
@@ -1175,11 +1209,20 @@ Item {
                             model: vp._trace && vp.model ? (vp._meshByPart[pn.pid] || []) : []
                             FeatureEdges { required property var modelData; host: vp; mesh: modelData; partId: pn.pid }
                         }
-                        Model { pickable: false; castsShadows: false; depthBias: -2; visible: !vp._trace && vp._altMix < 0.5
-                            geometry: LineGeometry { segments: pn.part.edges || "" }
-                            materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/wipeline.frag"; vertexShader: "shaders/line.vert"
-                                property real uWipe: vp._wipePx; property real uWipeSide: 1
-                                property color uColor: vp.edgeColor(pn.pid); property vector3d uClipN: vp.clipN; property real uClipD: vp.clipD; property real uClip: vp.clipOn ? 1 : 0 } }
+                        Model { pickable: false; castsShadows: false; depthBias: -2; visible: !vp._trace && vp._altMix < 0.5 && vp.edgesShown
+                            geometry: WideLineGeometry { id: pnEdges; segments: pn.part.edges || "" }
+                            materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/wideline.frag"; vertexShader: "shaders/wideline.vert"; cullMode: Material.NoCulling
+                                sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha
+                                property real uWipe: vp._wipePx; property real uWipeSide: 1; property real uWidth: vp.edgePx; property vector2d uViewport: vp.renderPx
+                                property real uNear: 0; property real uDash: 0
+                                property color uColor: vp.edgeTone(pn.pid); property vector3d uClipN: vp.clipN; property real uClipD: vp.clipD; property real uClip: vp.clipOn ? 1 : 0 } }
+                        Model { pickable: false; castsShadows: false; visible: !vp._trace && vp._altMix < 0.5 && vp.hiddenShown
+                            geometry: WideLineGeometry { segments: vp.hiddenShown ? (pn.part.edges || "") : "" }
+                            materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/wideline.frag"; vertexShader: "shaders/wideline.vert"; cullMode: Material.NoCulling
+                                sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha; depthDrawMode: Material.NeverDepthDraw
+                                property real uWipe: vp._wipePx; property real uWipeSide: 1; property real uWidth: vp.edgePx; property vector2d uViewport: vp.renderPx
+                                property real uNear: 1; property real uDash: vp.shadeN === 2 ? 5 * vp.dpr : 0
+                                property color uColor: vp.hiddenTone; property vector3d uClipN: vp.clipN; property real uClipD: vp.clipD; property real uClip: vp.clipOn ? 1 : 0 } }
                     }
                 }
                 Repeater3D {
@@ -1188,11 +1231,24 @@ Item {
                     FeatureEdges { required property var modelData; required property int index
                         host: vp; mesh: modelData; last: !(vp.model && vp.model.stage) || index >= partEdges.count - 1 }
                 }
-                Model { visible: !!(vp.model && vp.model.edges) && !vp.asm && !vp._trace && vp._altMix < 0.5 && rlayer.kind !== "lattice"; pickable: false; castsShadows: false; depthBias: -2
-                    geometry: LineGeometry { segments: vp.model && vp.model.edges ? vp.model.edges : "" }
-                    materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/wipeline.frag"; vertexShader: "shaders/line.vert"
-                        property real uWipe: vp._wipePx; property real uWipeSide: 1
-                        property color uColor: vp.edgeColor(""); property vector3d uClipN: vp.clipN; property real uClipD: vp.clipD; property real uClip: vp.clipOn ? 1 : 0 } }
+                // the kernel's edges as quads vp.edgePx render pixels wide (WideLineGeometry: Metal draws a line one pixel
+                // wide only); Technical and X-ray draw them once more through the part (uNear), faint, dashed in Technical
+                Model { objectName: "modelEdges"; visible: !!(vp.model && vp.model.edges) && !vp.asm && !vp._trace && vp._altMix < 0.5 && rlayer.kind !== "lattice" && vp.edgesShown
+                    pickable: false; castsShadows: false; depthBias: -2
+                    geometry: WideLineGeometry { segments: vp.model && vp.model.edges ? vp.model.edges : "" }
+                    materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/wideline.frag"; vertexShader: "shaders/wideline.vert"; cullMode: Material.NoCulling
+                        sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha
+                        property real uWipe: vp._wipePx; property real uWipeSide: 1; property real uWidth: vp.edgePx; property vector2d uViewport: vp.renderPx
+                        property real uNear: 0; property real uDash: 0
+                        property color uColor: vp.edgeTone(""); property vector3d uClipN: vp.clipN; property real uClipD: vp.clipD; property real uClip: vp.clipOn ? 1 : 0 } }
+                Model { objectName: "hiddenEdges"; visible: !!(vp.model && vp.model.edges) && !vp.asm && !vp._trace && vp._altMix < 0.5 && vp.hiddenShown
+                    pickable: false; castsShadows: false
+                    geometry: WideLineGeometry { segments: vp.hiddenShown && vp.model && vp.model.edges ? vp.model.edges : "" }
+                    materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/wideline.frag"; vertexShader: "shaders/wideline.vert"; cullMode: Material.NoCulling
+                        sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha; depthDrawMode: Material.NeverDepthDraw
+                        property real uWipe: vp._wipePx; property real uWipeSide: 1; property real uWidth: vp.edgePx; property vector2d uViewport: vp.renderPx
+                        property real uNear: 1; property real uDash: vp.shadeN === 2 ? 5 * vp.dpr : 0
+                        property color uColor: vp.hiddenTone; property vector3d uClipN: vp.clipN; property real uClipD: vp.clipD; property real uClip: vp.clipOn ? 1 : 0 } }
                 // the other revision as a solid (alt): right of Compare's wipe line, or cross-faded over the model (a peek)
                 Repeater3D {
                     model: vp.altOk && (vp.wipeOn || vp.altK > 0.001) ? vp.alt.mesh : []
@@ -1211,6 +1267,7 @@ Item {
                         materials: CustomMaterial {
                             shadingMode: CustomMaterial.Shaded; cullMode: vp.wipeOn || vp._altMix >= 1 ? Material.NoCulling : Material.BackFaceCulling; fragmentShader: "shaders/clay.frag"
                             property real uGhost: 0
+                            property real uShade: vp.shadeN === 3 ? 0 : vp.shadeN; property color uFlat: vp.flatColor; property real uZebra: 0
                             property real uDither: vp.ditherK; property real uFilmic: Theme.dark ? 1 : 0
                             property real uWipe: vp._wipePx; property real uWipeSide: -1
                             property real uMap: 0
@@ -1223,11 +1280,13 @@ Item {
                         }
                     }
                 }
-                Model { visible: vp.altOk && !!vp.alt.edges && (vp.wipeOn || vp._altMix >= 0.5); pickable: false; castsShadows: false; depthBias: -2
-                    geometry: LineGeometry { segments: vp.altOk && vp.alt.edges ? vp.alt.edges : "" }
-                    materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/wipeline.frag"; vertexShader: "shaders/line.vert"
-                        property real uWipe: vp._wipePx; property real uWipeSide: -1
-                        property color uColor: vp.edgeColor(""); property vector3d uClipN: vp.clipN; property real uClipD: vp.clipD; property real uClip: vp.clipOn ? 1 : 0 } }
+                Model { visible: vp.altOk && !!vp.alt.edges && (vp.wipeOn || vp._altMix >= 0.5) && vp.edgesShown; pickable: false; castsShadows: false; depthBias: -2
+                    geometry: WideLineGeometry { segments: vp.altOk && vp.alt.edges ? vp.alt.edges : "" }
+                    materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/wideline.frag"; vertexShader: "shaders/wideline.vert"; cullMode: Material.NoCulling
+                        sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha
+                        property real uWipe: vp._wipePx; property real uWipeSide: -1; property real uWidth: vp.edgePx; property vector2d uViewport: vp.renderPx
+                        property real uNear: 0; property real uDash: 0
+                        property color uColor: vp.shadeN === 3 ? vp.edgeColor("") : vp.edgeTone(""); property vector3d uClipN: vp.clipN; property real uClipD: vp.clipD; property real uClip: vp.clipOn ? 1 : 0 } }
                 // a game asset's LOD (form/game/app.py lod()), drawn by shaders/game.frag: shaded with its baked base
                 // colour, ORM, tangent-space normal map (gameNormalMap) and emissive map, a UV checker, or one baked
                 // map as it is stored. Its wireframe is the model's edges.
@@ -1316,6 +1375,9 @@ Item {
                     materials: CustomMaterial {
                         shadingMode: CustomMaterial.Shaded; cullMode: Material.NoCulling; fragmentShader: "shaders/clay.frag"
                         property real uGhost: 0
+                        property real uShade: 0; property color uFlat: "#000000"
+                        // zebra: the stripes are drawn live from the map's normals (the B-rep's), not its colours
+                        property real uZebra: vp._map && vp._map.map === "zebra" ? (vp._map.zebra ? vp._map.zebra.stripes : 14) : 0
                         property real uDither: vp.ditherK; property real uFilmic: Theme.dark ? 1 : 0
                         property real uWipe: -1; property real uWipeSide: 1
                         property real uMap: vp.mapMix
@@ -1784,6 +1846,7 @@ Item {
     }
     // Cmd-drag (Ctrl-drag) on a face changes the parameter that drives it (FaceDrag.qml, form/dragface.py)
     FaceDrag { id: faceDrag; vp: vp; anchors.fill: parent; enabled: vp.interactive && !vp.lite }
+    readonly property bool dragging: faceDrag.active || faceDrag.busy      // a face or handle drag (wave N): the hover chip steps aside
     PinchHandler {
         id: pinch
         enabled: vp.interactive; target: null

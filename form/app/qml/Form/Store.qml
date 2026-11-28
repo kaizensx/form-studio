@@ -40,6 +40,18 @@ QtObject {
     property var viewer: null          // the Viewport item; set by it
     property var backdrop: null        // the room behind the panes of the screen in front (what Glass blurs): the 3D view, or the window's Room
     property bool floorGrid: false     // the 10 mm grid on the studio floor (the grid button beside the views)
+    // wave M: how the part is shaded (the ball under the view cube). studio: lit clay, the default | clay: a matte
+    // matcap, no shadow, for reading form | technical: flat paper with crisp edges and the hidden ones dashed |
+    // xray: the parts a veil with their hidden edges, the selected feature solid | silhouette: the outline as one ink.
+    // Held X is X-ray for as long as it is down (ContextMenu.qml). Analysis maps and results draw over any of them.
+    property string shading: "studio"
+    property bool xrayHeld: false
+    readonly property string shadingShown: xrayHeld ? "xray" : shading
+    readonly property var shadings: [{ value: "studio", text: "Studio", note: "Lit clay with its shadow: the default" },
+                                     { value: "clay", text: "Clay", note: "Matte, lit from the eye: the form alone" },
+                                     { value: "technical", text: "Technical", note: "Flat with crisp edges, the hidden ones dashed" },
+                                     { value: "xray", text: "X-ray", note: "A veil with every edge; the selected feature solid. Hold X" },
+                                     { value: "silhouette", text: "Silhouette", note: "The outline as one ink: proportions" }]
     property real barY: 100000         // the conversation bar in the window (Main.qml): its top edge, left edge and width
     property real barRestY: 100000     // its top edge once no build plays (during one the bar is one line)
     property real barX: 0
@@ -1030,6 +1042,21 @@ QtObject {
         if (peek && peek.rev === n) { peek = Object.assign({}, peek, { on: true }); return }
         loadRev(n).then(function (v) { if (s.pid === at && !s.compare && !s.scrub) s.peek = { rev: n, view: v, on: s._peekWant } }, function () {})
     }
+    // Before / after a draft: Space held shows the committed head where the draft is, cross-faded; let go and the
+    // draft is back. Looking changes nothing.
+    function peekHead(on) {
+        _peekWant = !!on
+        if (!on) { if (peek && peek.on) peek = Object.assign({}, peek, { on: false }); return }
+        if (!hasDraft || scrub || compare || !project) return
+        var n = project.head, at = pid
+        if (peek && peek.rev === n && peek.head) { peek = Object.assign({}, peek, { on: true }); return }
+        loadRev(n).then(function (v) { if (s.pid === at && !s.compare && !s.scrub) s.peek = { rev: n, view: v, on: s._peekWant, head: true } }, function () {})
+    }
+    // Before / after a revision: the head split against the one before it, with the wipe line to drag (Compare)
+    function beforeAfter() {
+        if (!project || project.head < 2) { toast("Nothing before this revision", "Before and after needs a revision to compare with."); return }
+        compareWith(project.head - 1)
+    }
     function refineAgain() { return _refinePost({ action: "rerun" }, "Starting refinement") }
     function resetRefineLedger() {
         return act("Resetting what refinement learned", post("/refine/ledger/reset", {})).then(function (r) {
@@ -1805,7 +1832,7 @@ QtObject {
             checkSoftware(); checkSetup()
             var c = r.capabilities.filter(function (x) { return x.id === id })[0]
             if (on && c && c.install.length) runSetup(c.install)
-            else toast((c ? c.title : id) + (on ? " is on" : " is off"), on ? (c && c.manual.length ? "Some of it is downloaded from its own page: Settings › Engines & software." : "Nothing to download.") : "Hidden in Form Studio. Nothing was uninstalled.")
+            else toast((c ? c.title : id) + (on ? " is on" : " is off"), on ? (c && c.manual.length ? "Some of it is downloaded from its own page: Settings › Modules." : "Nothing to download.") : "Hidden in Form Studio. Nothing was uninstalled.")
             return r }, function (e) { fail(e); return null })
     }
     // a setup run of exactly these registry ids, with every command in the log (form/installer.py AutoJob)
@@ -1949,7 +1976,7 @@ QtObject {
     function openSettings(tab) {
         var t = tab === "agents" ? "chat" : tab
         if (t === "engines") t = "software"
-        if (["general", "printer", "chat", "costs", "apps", "appearance", "backups", "updates", "advanced", "software"].indexOf(t) < 0 || (t === "printer" && !printOn)) t = "general"
+        if (["general", "printer", "chat", "costs", "apps", "appearance", "backups", "updates", "advanced", "software", "about"].indexOf(t) < 0 || (t === "printer" && !printOn)) t = "general"
         openSheet("settings", { tab: t }); loadConfig(); checkSoftware(); loadCaps()
     }
     // "Update now" (pip / uv / source installs): the upgrade command runs as an install job with a streamed log.
@@ -2004,13 +2031,29 @@ QtObject {
 
     // ── analysis on the model: maps, measuring, print orientation (form/analysis.py) ──
     // Maps describe the committed head revision; the Workspace hides them while a draft is open.
-    property string analysisMap: ""            // "" | thickness | overhang | section | features
+    // wave M: zebra (continuity), curvature (mean, Gaussian, largest) and draft against a pull direction join the
+    // print maps. The print maps (overhang, section, small features) are listed only for a design made for printing.
+    property string analysisMap: ""            // "" | thickness | overhang | section | features | zebra | curvature | draft
     property var analysis: null                // the engine's map: mesh, per-vertex values and colours, legend, stats, markers
     property bool analysisBusy: false
     property int _aseq: 0
-    readonly property var analysisMaps: [{ value: "", text: "None" }, { value: "thickness", text: "Thickness" }, { value: "overhang", text: "Overhang" },
-                                         { value: "section", text: "Section" }, { value: "features", text: "Features" }]
-    function analysisLabel(m) { for (var i = 0; i < analysisMaps.length; i++) if (analysisMaps[i].value === m) return analysisMaps[i].text; return "" }
+    readonly property var analysisMapsAll: [{ value: "", text: "None" }, { value: "thickness", text: "Thickness" }, { value: "overhang", text: "Overhang", print: true },
+                                            { value: "section", text: "Section", print: true }, { value: "features", text: "Features", print: true },
+                                            { value: "zebra", text: "Zebra" }, { value: "curvature", text: "Curvature" }, { value: "draft", text: "Draft" }]
+    readonly property var analysisMaps: analysisMapsAll.filter(function (m) { return !m.print || s.printUi })
+    function analysisLabel(m) { for (var i = 0; i < analysisMapsAll.length; i++) if (analysisMapsAll[i].value === m) return analysisMapsAll[i].text; return "" }
+    // the draft map's pull direction and pass/fail threshold, and which curvature is drawn (computed together)
+    property string draftPull: "+z"
+    property real draftMin: 1
+    property string curvKind: "mean"
+    // what the stage draws: the map, with the chosen curvature's colours, values, legend and numbers swapped in
+    readonly property var analysisShown: {
+        var a = analysis
+        if (!a || a.map !== "curvature" || !a.variants || !a.variant_arrays || !a.variants[curvKind]) return a
+        var v = a.variants[curvKind], arr = a.variant_arrays[curvKind]
+        return Object.assign({}, a, { variant: curvKind, colors: arr.colors, values: arr.values, legend: v.legend, stats: v.stats })
+    }
+    function setDraft(pull, min) { draftPull = pull || draftPull; draftMin = min || draftMin; if (analysisMap === "draft") setAnalysis("draft") }
     function setAnalysis(map) {
         analysisMap = map || ""
         var seq = ++_aseq
@@ -2018,7 +2061,8 @@ QtObject {
         if (assembly && asmMode !== "print") setAsmMode("print")          // maps are computed on the parts as printed
         if (viewer) viewer.setMarker(null)
         analysisBusy = true
-        pget("/analysis?map=" + analysisMap).then(function (r) { if (seq !== s._aseq) return; s.analysis = r; s.analysisBusy = false },
+        var q = analysisMap === "draft" ? "&pull=" + encodeURIComponent(draftPull) + "&min_draft=" + draftMin : ""
+        pget("/analysis?map=" + analysisMap + q).then(function (r) { if (seq !== s._aseq) return; s.analysis = r; s.analysisBusy = false },
             function (e) { if (seq !== s._aseq) return; s.analysisBusy = false; s.analysisMap = ""; s.analysis = null; s.fail(e) })
     }
     function analysisCheck() {                 // the pipeline check that the shown map belongs to, if it is current

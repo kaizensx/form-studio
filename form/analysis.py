@@ -8,6 +8,10 @@ Maps (per-vertex scalar fields on a refined copy of the kernel tessellation, so 
   overhang   angle past vertical in the chosen print orientation; plate contact and bridged ceilings are distinct classes
   section    area of the horizontal slice at each height (a chart), with the weakest neck marked on the model
   features   things smaller than the nozzle can print: small holes, narrow gaps, walls under one nozzle width
+  zebra      reflection stripes for continuity (G0/G1/G2) from the B-rep's own normal at every vertex; the window draws
+             them live for its camera, the payload's colours are the stripes for the iso view
+  curvature  mean, Gaussian and largest principal curvature from the B-rep surface at every vertex (GeomLProp)
+  draft      draft angle of every face against a pull direction, with a pass/fail threshold (moulding and casting)
 
 Measure: distances between points, what is under a point (face type, area, tilt to the bed, exact hole diameter from
 the B-rep), and a circle fitted to mesh edges where there is no B-rep.
@@ -26,9 +30,12 @@ import math
 import numpy as np
 from . import fsutil
 
-ANALYSIS_VERSION = 6
-MAPS = ("thickness", "overhang", "section", "features")
-MAP_LABEL = {"thickness": "Wall thickness", "overhang": "Overhangs", "section": "Layer cross-section", "features": "Small features"}
+ANALYSIS_VERSION = 7
+MAPS = ("thickness", "overhang", "section", "features", "zebra", "curvature", "draft")
+MAP_LABEL = {"thickness": "Wall thickness", "overhang": "Overhangs", "section": "Layer cross-section", "features": "Small features",
+             "zebra": "Zebra stripes", "curvature": "Curvature", "draft": "Draft angle"}
+PULLS = {"+z": (0, 0, 1), "-z": (0, 0, -1), "+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0)}
+ZEBRA_STRIPES = 14               # stripes across the half sphere of reflected directions (shaders/clay.frag uses the same)
 TOL = 0.05                       # tessellation tolerance (mm) every map and mesh measurement is computed on
 
 # colours (sRGB). The same values as the app's Theme: clay = fine, amber = review, signal = fail, datum = settled.
@@ -429,6 +436,115 @@ def overhang_colours(angle, cls) -> np.ndarray:
     return _rgba(rgb)
 
 
+# ── continuity, curvature and draft (plain numpy; the curvature itself is asked of the B-rep in the worker) ────
+
+def zebra_field(normals, fwd, up, stripes: int = ZEBRA_STRIPES) -> np.ndarray:
+    """Stripe phase in [0, 1) per normal: light bars hung across the view, seen in the surface as a mirror.
+
+    The eye looks along `fwd`; the view direction reflected about the normal is R. The phase is the angle of R above
+    the view's horizon (acos of its `up` component) over 180°, times the number of stripes: a stripe is a band of
+    reflected directions, so the pattern follows the surface's normal and nothing else. Across an edge where the
+    normal jumps (G0 only) the stripes break; where the normal is continuous but the curvature is not (G1) they kink;
+    G2 and up they run on smoothly. shaders/clay.frag computes the same phase for the window's camera."""
+    n = np.asarray(normals, dtype=np.float64)
+    v = -np.asarray(fwd, dtype=np.float64)                    # from the surface towards the eye
+    r = 2 * (n @ v)[:, None] * n - v
+    ry = np.clip(r @ np.asarray(up, dtype=np.float64), -1, 1)
+    return np.mod(np.degrees(np.arccos(ry)) / 180.0 * stripes, 1.0)
+
+
+def zebra_colours(phase) -> np.ndarray:
+    dark, light = np.asarray((28, 28, 30), dtype=np.float64), np.asarray((238, 236, 230), dtype=np.float64)
+    on = (np.asarray(phase) < 0.5)[:, None]
+    return _rgba(np.where(on, light, dark))
+
+
+def curvature_scale(values, area_w, floor: float = 1e-6) -> float:
+    """The colour scale's end: the 95th percentile of |curvature| over the curved surface (area-weighted), so one
+    tight fillet does not wash out every other face. Flat faces are left out; nothing curved gives the floor."""
+    v = np.abs(np.asarray(values, dtype=np.float64))
+    w = np.asarray(area_w, dtype=np.float64)
+    ok = np.isfinite(v) & (v > floor)
+    if not ok.any():
+        return floor
+    v, w = v[ok], w[ok]
+    o = np.argsort(v)
+    c = np.cumsum(w[o])
+    return float(v[o][min(len(v) - 1, int(np.searchsorted(c, 0.95 * c[-1])))])
+
+
+def curvature_colours(values, scale: float) -> np.ndarray:
+    """Signed curvature on a diverging ramp: concave (saddle for Gaussian) blueprint, flat clay, convex amber."""
+    k = np.nan_to_num(np.asarray(values, dtype=np.float64)) / max(scale, 1e-12)
+    rgb = np.where((k >= 0)[:, None], _lerp(CLAY, AMBER, np.sqrt(np.clip(k, 0, 1))), _lerp(CLAY, BLUEPRINT, np.sqrt(np.clip(-k, 0, 1))))
+    return _rgba(rgb)
+
+
+def pull_dir(pull) -> np.ndarray:
+    if isinstance(pull, str):
+        if pull.lower() not in PULLS:
+            raise ValueError(f"Unknown pull direction “{pull}”. Choose one of: {', '.join(PULLS)}.")
+        return np.asarray(PULLS[pull.lower()], dtype=np.float64)
+    d = np.asarray(pull, dtype=np.float64).reshape(3)
+    ln = float(np.linalg.norm(d))
+    if not ln:
+        raise ValueError("A pull direction is a vector that is not zero.")
+    return d / ln
+
+
+# draft classes, per vertex
+DR_PLUS, DR_MINUS, DR_FAIL = 0, 1, 2
+
+
+def draft_field(normals, pull, min_draft: float = 1.0):
+    """(draft angle in degrees, class) of each normal against the pull direction.
+
+    Draft is the angle between the surface and the pull: asin(n · d). +90° is a face looking along the pull (it leaves
+    the mould half that moves), 0° a wall parallel to it (it drags), −90° a face looking back (the other half). A face
+    whose |draft| is under min_draft fails: it scrapes along the mould as the part comes out."""
+    d = pull_dir(pull)
+    a = np.degrees(np.arcsin(np.clip(np.asarray(normals, dtype=np.float64) @ d, -1, 1)))
+    cls = np.where(a >= min_draft, DR_PLUS, np.where(a <= -min_draft, DR_MINUS, DR_FAIL))
+    return a, cls
+
+
+def draft_colours(angle, cls) -> np.ndarray:
+    rgb = np.tile(np.asarray(CLAY, dtype=np.float64), (len(angle), 1))
+    rgb[cls == DR_PLUS] = _lerp(DATUM, CLAY, (np.asarray(angle)[cls == DR_PLUS] - 3) / 60)
+    rgb[cls == DR_MINUS] = _lerp(BLUEPRINT, CLAY, (-np.asarray(angle)[cls == DR_MINUS] - 3) / 60)
+    rgb[cls == DR_FAIL] = SIGNAL
+    return _rgba(rgb)
+
+
+def surface_curvature(face, points, normals):
+    """(k1, k2) principal curvatures at each point of one B-rep face, signed so a convex surface (the outside of a
+    ball) is positive against the outward normals given. A plane is (0, 0) without asking. Worker only (OCCT)."""
+    k1 = np.zeros(len(points))
+    k2 = np.zeros(len(points))
+    if face.geom_type.name == "PLANE":
+        return k1, k2
+    from OCP.BRep import BRep_Tool
+    from OCP.GeomLProp import GeomLProp_SLProps
+    from OCP.ShapeAnalysis import ShapeAnalysis_Surface
+    from OCP.gp import gp_Pnt
+    surf = BRep_Tool.Surface_s(face.wrapped)
+    sas = ShapeAnalysis_Surface(surf)
+    props = GeomLProp_SLProps(surf, 2, 1e-7)
+    for i, (p, n) in enumerate(zip(points, normals)):
+        uv = sas.ValueOfUV(gp_Pnt(float(p[0]), float(p[1]), float(p[2])), 1e-4)
+        props.SetParameters(uv.X(), uv.Y())
+        if not props.IsCurvatureDefined():
+            k1[i] = k2[i] = np.nan
+            continue
+        a, b = props.MaxCurvature(), props.MinCurvature()
+        sn = props.Normal() if props.IsNormalDefined() else None
+        # OCCT's curvature is positive where the surface bends towards its own normal: towards the outward normal is
+        # concave, so the sign flips when the surface's normal is the outward one
+        s = -1.0 if sn is None or (sn.X() * n[0] + sn.Y() * n[1] + sn.Z() * n[2]) >= 0 else 1.0
+        k1[i], k2[i] = s * a, s * b
+    return k1, k2
+
+
 # ── kernel side: rays on the B-rep ────────────────────────────────────────────
 
 WALL_PARALLEL = 0.866        # cos 30°: a wall's two faces are close to parallel; anything wider is a wedge at an edge
@@ -670,7 +786,8 @@ def _share(area, mask) -> float:
     return round(100 * float(area[mask].sum()) / tot, 2)
 
 
-def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation="as_modelled", layer=0.2, tol=TOL):
+def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation="as_modelled", layer=0.2, tol=TOL, pull="+z",
+                min_draft=1.0):
     """One analysis map of a design. Positions are in the design frame, like the view."""
     from . import kernel
     if map not in MAPS:
@@ -768,7 +885,7 @@ def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation
             "Computed geometry, not a strength analysis. A small section across the layers is where a print is easiest to "
             "snap, but how strong it is depends on material, infill and the load, none of which are in this number.",
             hover="{v} mm² slice at this height", none="")
-    else:                                                  # features
+    elif map == "features":
         t, to = _rays(f, model)
         g, gto = _rays(f, model, outward=True)
         rgb = np.tile(np.asarray(CLAY, dtype=np.float64), (len(P), 1))
@@ -803,7 +920,103 @@ def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation
             "Not a print result. Whether a small feature survives depends on the slicer and the printer; check the slice. "
             "Sharp edges always taper to nothing and are flagged where they do.",
             hover="{v} mm", none="")
+    elif map == "zebra":
+        from .render import _camera_ae, VIEWS
+        _right, up, fwd = _camera_ae(*VIEWS["iso"])
+        ph = zebra_field(f["N"], fwd, up)
+        vals = ph
+        col = zebra_colours(ph)
+        out["zebra"] = {"stripes": ZEBRA_STRIPES}
+        out["stats"] = {"faces": len(model["faces"]), "vertices": int(len(P))}
+        out["legend"] = _legend(
+            "Zebra stripes", "continuity",
+            [{"color": "#eeece6", "to": "#1c1c1e", "label": "stripes run on across an edge", "note": "tangent and curvature continuous (G2)"},
+             {"color": _hex(AMBER), "label": "stripes kink at an edge", "note": "tangent continuous, curvature jumps (G1): a plain fillet"},
+             {"color": _hex(SIGNAL), "label": "stripes break at an edge", "note": "the surfaces meet at an angle (G0)"}],
+            ("Light bars reflected in the surface, from " + ("the tessellation's normals (a mesh design has no B-rep)" if mesh_design
+             else "the B-rep's own normal at every vertex") + f", {len(P):,} vertices on the {tol:g} mm tessellation. "
+             "The stripes follow the camera as you orbit."),
+            "Between vertices the normal is interpolated across each triangle, so a kink smaller than a triangle can hide. "
+            "Read the stripes at the edges; the colours here only name what to look for.", hover="", none="")
+    elif map == "curvature":
+        if mesh_design:
+            raise ValueError("Curvature is read from the B-rep's surfaces, and a mesh design has none. Rebuild it as CAD first "
+                             "(reconstruct), or use the zebra stripes, which work on its normals.")
+        k1, k2 = np.zeros(len(P)), np.zeros(len(P))
+        for i, x in enumerate(model["faces"]):
+            idx = np.flatnonzero(f["face_of"] == i)
+            if len(idx):
+                try:
+                    a, b = surface_curvature(x["face"], f["S"][idx], f["N"][idx])
+                    k1[idx], k2[idx] = a, b
+                except Exception:
+                    k1[idx] = k2[idx] = np.nan
+        vw = np.zeros(len(P))                              # vertex area: a third of each triangle it is a corner of
+        for k in range(3):
+            np.add.at(vw, T[:, k], tri_a / 3)
+        kinds = {"mean": (k1 + k2) / 2, "gaussian": k1 * k2, "max": np.where(np.abs(k1) >= np.abs(k2), k1, k2)}
+        names = {"mean": "Mean curvature", "gaussian": "Gaussian curvature", "max": "Largest principal curvature"}
+        units = {"mean": "1/mm", "gaussian": "1/mm²", "max": "1/mm"}
+        variants = {}
+        for kind, v in kinds.items():
+            sc = curvature_scale(v, vw, 1e-6 if kind != "gaussian" else 1e-9)
+            radius = f" · r {1 / sc:.3g} mm" if kind != "gaussian" and sc > 1e-6 else ""
+            neg = "saddle: bends both ways" if kind == "gaussian" else "concave: hollow, like the inside of a fillet"
+            pos = "domed: curved the same way both ways" if kind == "gaussian" else "convex: like the outside of a ball"
+            flat = "flat, or curved one way only (a cylinder)" if kind == "gaussian" else "flat"
+            fin = np.isfinite(v)
+            variants[kind] = {
+                "values": _b64(np.asarray(v, dtype=np.float32)), "colors": _b64(curvature_colours(v, sc)), "scale": sc,
+                "stats": {"scale_p95": float(f"{sc:.4g}"),
+                          "max_abs": float(f"{float(np.abs(v[fin]).max()) if fin.any() else 0.0:.4g}"),
+                          "curved_pct": _share(tri_a, np.any(np.abs(np.nan_to_num(v))[T] > 1e-6, axis=1))},
+                "legend": _legend(
+                    names[kind], units[kind],
+                    ([{"color": _hex(CLAY), "label": "0 everywhere", "note": "no face of this design curves this way (a faceted "
+                       "or prismatic part is all planes)" if kind != "gaussian" else "no face curves both ways (planes, cylinders, cones)"}]
+                     if sc <= (1e-9 if kind == "gaussian" else 1e-6) else
+                     [{"color": _hex(BLUEPRINT), "label": f"≤ −{sc:.2g}{radius}", "note": neg + f" ({units[kind]})"},
+                      {"color": _hex(CLAY), "label": "0", "note": flat},
+                      {"color": _hex(AMBER), "label": f"≥ +{sc:.2g}{radius}", "note": pos + f" ({units[kind]})"}]),
+                    f"Computed from the B-rep surface at each of {len(P):,} vertices (OCCT GeomLProp, second derivatives), not "
+                    "from the triangles. The ramp ends at the 95th percentile of the curved surface, so one tight fillet does "
+                    "not wash out the rest. A colour jump across an edge is a curvature jump (G1, not G2).",
+                    "Per face: it does not see a crease where two faces meet (the zebra stripes show that), and it is the shape "
+                    "of the surface, not its strength or how it moulds or prints.",
+                    hover="{v} " + units[kind], none="")}
+        out["variants"] = {k: {kk: vv for kk, vv in x.items() if kk not in ("values", "colors")} for k, x in variants.items()}
+        out["variant_arrays"] = {k: {"values": x["values"], "colors": x["colors"]} for k, x in variants.items()}
+        out["variant"] = "mean"
+        out["stats"] = variants["mean"]["stats"]
+        out["legend"] = variants["mean"]["legend"]
+        vals = kinds["mean"]
+        col = curvature_colours(vals, variants["mean"]["scale"])
+    else:                                                  # draft
+        d = pull_dir(pull)
+        a, cls = draft_field(f["N"], d, float(min_draft))
+        vals = a
+        col = draft_colours(a, cls)
+        ta = np.degrees(np.arcsin(np.clip(tri_n @ d, -1, 1)))
+        fail = np.abs(ta) < float(min_draft)
+        pid = pull if isinstance(pull, str) else ",".join(f"{x:g}" for x in d)
+        out["draft"] = {"pull": pid, "pull_vec": [float(x) for x in d], "min_deg": float(min_draft)}
+        out["classes"] = _b64(cls.astype(np.uint8))
+        out["stats"] = {"fail_pct": _share(tri_a, fail), "fail_mm2": round(float(tri_a[fail].sum()), 1),
+                        "plus_pct": _share(tri_a, ta >= min_draft), "minus_pct": _share(tri_a, ta <= -min_draft),
+                        "min_abs_deg": round(float(np.abs(ta).min()), 3) if len(ta) else None}
+        out["verdict"] = "pass" if not fail.any() else "fail"
+        out["legend"] = _legend(
+            "Draft angle", "°",
+            [{"color": _hex(DATUM), "to": _hex(CLAY), "label": f"+{min_draft:g}° and more", "note": f"releases along the pull ({pid})"},
+             {"color": _hex(SIGNAL), "label": f"under {min_draft:g}° either way", "note": f"fails: drags on the mould · {out['stats']['fail_mm2']:g} mm²"},
+             {"color": _hex(BLUEPRINT), "to": _hex(CLAY), "label": f"−{min_draft:g}° and less", "note": "releases the other way (the other half)"}],
+            f"Angle between each surface and the pull direction {pid}, from the B-rep's normal at {len(P):,} vertices; "
+            f"the areas are the triangles' ({tol:g} mm tessellation). Threshold {min_draft:g}°.",
+            "Normals only: it does not find undercuts hidden behind other material, a parting line or side actions, and the "
+            "draft a process needs depends on the material, the texture and the depth.",
+            hover="{v}° draft", none="")
     out["positions"], out["indices"] = _b64(P.astype(np.float32)), _b64(T.astype(np.uint32))
+    out["normals"] = _b64(np.asarray(f["N"], dtype=np.float32))      # the B-rep's own: the window draws zebra from them
     out["values"], out["colors"] = _b64(np.asarray(vals, dtype=np.float32)), _b64(col)
     return out
 
@@ -1137,11 +1350,26 @@ def _cached(st, p, name: str, key: str, make):
     return out
 
 
-def map_key(st, p: dict, map: str, rev: int | None = None) -> str:
+def draft_opts(pull="+z", min_draft=1.0) -> tuple:
+    """A draft map's pull direction and threshold, checked: ("+z", 1.0). Other maps ignore them."""
+    pull = (pull or "+z").strip().lower()
+    pull_dir(pull)
+    try:
+        md = float(min_draft if min_draft not in (None, "") else 1.0)
+    except (TypeError, ValueError):
+        raise ValueError("The draft threshold is a number of degrees.")
+    if not 0 < md <= 45:
+        raise ValueError("The draft threshold is between 0 and 45 degrees.")
+    return pull, md
+
+
+def map_key(st, p: dict, map: str, rev: int | None = None, pull="+z", min_draft=1.0) -> str:
     """The key a map of revision rev is cached under (the Bench reads it without computing: form/studies.py)."""
     from .studio import H
     gk = st.keys(p, rev)["geometry"]
-    return H("analysis", ANALYSIS_VERSION, gk, map, _nozzle(st, p)[0], p["orientation"] if map in ("overhang", "section") else None)
+    extra = draft_opts(pull, min_draft) if map == "draft" else None
+    return H("analysis", ANALYSIS_VERSION, gk, map, _nozzle(st, p)[0], p["orientation"] if map in ("overhang", "section") else None,
+             *([extra] if extra else []))
 
 
 def cached_map(st, p: dict, map: str) -> dict | None:
@@ -1154,18 +1382,24 @@ def cached_map(st, p: dict, map: str) -> dict | None:
         return None
 
 
-def run_map(st, p: dict, map: str = "thickness", rev: int | None = None) -> dict:
-    """One analysis map of a revision (head by default), cached by geometry like every other artifact."""
-    from .studio import H, StudioError
+def run_map(st, p: dict, map: str = "thickness", rev: int | None = None, pull="+z", min_draft=1.0) -> dict:
+    """One analysis map of a revision (head by default), cached by geometry like every other artifact.
+    A draft map also takes its pull direction (+z, -z, +x, -x, +y, -y) and its threshold in degrees."""
+    from .studio import StudioError
     if map not in MAPS:
         raise StudioError(f"Unknown map “{map}”.", "Maps: " + ", ".join(MAPS) + ".")
+    try:
+        pull, min_draft = draft_opts(pull, min_draft)
+    except ValueError as e:
+        raise StudioError(str(e), "Pull: " + ", ".join(PULLS) + "; threshold: 0 to 45 degrees.")
     r = st.rev(p, rev)
     gk = st.keys(p, r["n"])["geometry"]
     nozzle, assumed = _nozzle(st, p)
     orientation = p["orientation"]
-    key = map_key(st, p, map, r["n"])
+    key = map_key(st, p, map, r["n"], pull, min_draft)
+    extra = {"pull": pull, "min_draft": min_draft} if map == "draft" else {}
     out = _cached(st, p, map, key, lambda: st._k("analysis", timeout=300, key=gk, recipe_id=st.rid(p, r["n"]), values=r["values"],
-                                                  map=map, nozzle=nozzle, orientation=orientation, p=p))
+                                                  map=map, nozzle=nozzle, orientation=orientation, p=p, **extra))
     out.update({"rev": r["n"], "project": p["id"], "nozzle_assumed": assumed})
     if assumed:
         out["legend"] = {**out["legend"], "what": out["legend"]["what"] + " No slicer is connected, so the nozzle size is assumed."}
@@ -1379,7 +1613,7 @@ def render_map_png(result: dict, title: str = "", view: str = "iso", size=(1100,
 
 def digest(result: dict) -> dict:
     """A map without its arrays: what the CLI prints and MCP returns next to the picture."""
-    drop = ("positions", "indices", "values", "colors", "classes")
+    drop = ("positions", "indices", "values", "colors", "classes", "normals", "variant_arrays")
     out = {k: v for k, v in result.items() if k not in drop}
     if out.get("chart"):
         ch = out["chart"]

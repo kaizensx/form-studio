@@ -18,7 +18,26 @@
 - **Settings › About › Licences.** The licences of everything Form Studio ships or installs, in full, in one place,
   with the licence files and copyleft sources the module mirror keeps next to its files. The README, the docs and the
   site end with one link to the same notices.
-
+- **Five ways to shade the part.** The ball under the view cube now chooses the shading: Studio (lit clay, as
+  before), Clay (matte, lit from the eye, for reading the form), Technical (flat with crisp edges and the hidden
+  edges dashed), X-ray (a veil with every edge drawn, the selected feature solid) and Silhouette (the outline in one
+  ink). Hold X for X-ray while the key is down; a tap still cuts a section.
+- **Zebra, curvature and draft maps.** Analyze has three more maps, computed by the engine from the B-rep: zebra
+  stripes drawn live from the B-rep's own normals (they break at a crease and kink at a curvature jump), curvature
+  (mean, Gaussian or the largest principal curvature, from the surface's second derivatives, with its scale and radius)
+  and draft against a pull direction (±X, ±Y, ±Z) with a pass/fail threshold (0.5° to 5°) and the failing area. Each
+  legend says how it is computed and what it does not tell (zebra: interpolated between vertices; curvature: per face,
+  no creases; draft: normals only, no hidden undercuts). Also `form analyze --map zebra|curvature|draft` and the MCP
+  `analyze` tool (`pull`, `min_draft`). The print maps are listed only for a design made for printing.
+- **Before and after.** Hold Space over a draft to see the committed state in its place; Before / after in the ball's
+  menu splits the stage against the revision before the head, with the wipe line to drag.
+- **Edges that stay readable when the part is small.** The kernel's edges are drawn as quads a set number of render
+  pixels wide (one pixel framed, up to about twice that as the part gets small on screen), the same at any distance.
+- **Drag the part to change it, saved as one revision.** Cmd-drag (Ctrl-drag) a face, or drag the handle a selected
+  round feature shows (a fillet, a hole's wall, a boss): the part rebuilds in the kernel as it moves, Shift snaps the
+  value to whole steps and the face level with another flat face, and letting go saves the value as one revision. A
+  value the design refuses is not saved: the readout says why and the part snaps back. A drag over an open draft adds to
+  that draft instead. A sketch's dimension can be dragged sideways to change it (Shift for whole millimetres).
 - **A narrower conversation column you can size.** In a design the column is 320 px from the window's edge (it was
   340), so the stage starts 20 px further left; drag its edge to make it anything from 280 to 520 px (double-click
   puts it back). The width is remembered with the window, and the part is framed again in what is left as you drag.

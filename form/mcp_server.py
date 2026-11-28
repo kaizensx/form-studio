@@ -2716,20 +2716,26 @@ def build() -> MCPServer:
 
     # ---- analysis on the model (form/analysis.py): maps, measuring, print orientation -------------
     @mcp.tool(annotations=RO, structured_output=False)
-    async def analyze(project: str, map: str = "thickness", view: str = "iso", rev: int | None = None, ctx: Context = None) -> list:
+    async def analyze(project: str, map: str = "thickness", view: str = "iso", rev: int | None = None, pull: str = "+z",
+                      min_draft: float = 1.0, ctx: Context = None) -> list:
         """Analyze the part as a map. An analysis map of the part, computed from the real geometry: a picture with its legend, and the statistics.
         map: thickness (opposing-wall distance by ray, the same ray as the Thinnest-wall check; colours follow the nozzle),
         overhang (angle past vertical in the print orientation; plate contact and bridged ceilings are separate classes),
         section (area of each layer's slice by height, with the weakest neck: computed geometry, NOT a strength analysis),
-        features (walls and gaps under one nozzle width, holes too small to print true).
+        features (walls and gaps under one nozzle width, holes too small to print true),
+        zebra (reflection stripes from the B-rep's normals for G0/G1/G2 continuity; the picture is the iso view),
+        curvature (mean, Gaussian and largest principal curvature from the B-rep surface, GeomLProp; not for a mesh design),
+        draft (draft angle against the pull direction `pull` (+z, -z, +x, -x, +y, -y) with the pass/fail threshold
+        `min_draft` in degrees; normals only, so it does not find hidden undercuts).
         Every result is `computed` on the stated tessellation and says what it does not tell you; repeat that caveat."""
         st = studio()
         from . import analysis
         def go():
             p = st.load(project)
-            r = analysis.run_map(st, p, map, rev)
+            r = analysis.run_map(st, p, map, rev, pull=pull, min_draft=min_draft)
             cache = st.dir(p["id"]) / "artifacts" / "analysis"
-            f = cache / f"{map}-{st.keys(p, r['rev'])['geometry']}-{p['orientation'].replace(':', '_').replace(',', '_')}-{view}-v{analysis.ANALYSIS_VERSION}.png"
+            dk = f"-{r['draft']['pull']}-{r['draft']['min_deg']:g}" if map == "draft" else ""
+            f = cache / f"{map}{dk}-{st.keys(p, r['rev'])['geometry']}-{p['orientation'].replace(':', '_').replace(',', '_')}-{view}-v{analysis.ANALYSIS_VERSION}.png"
             if not f.exists():
                 try:
                     f.write_bytes(analysis.render_map_png(r, f"{p['name']} - r{r['rev']:02d}", view, edges=st.view(p, r["rev"]).get("edges")))

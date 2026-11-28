@@ -1995,7 +1995,11 @@ Analyze the part as a map. An analysis map of the part, computed from the real g
 map: thickness (opposing-wall distance by ray, the same ray as the Thinnest-wall check; colours follow the nozzle),
 overhang (angle past vertical in the print orientation; plate contact and bridged ceilings are separate classes),
 section (area of each layer's slice by height, with the weakest neck: computed geometry, NOT a strength analysis),
-features (walls and gaps under one nozzle width, holes too small to print true).
+features (walls and gaps under one nozzle width, holes too small to print true),
+zebra (reflection stripes from the B-rep's normals for G0/G1/G2 continuity; the picture is the iso view),
+curvature (mean, Gaussian and largest principal curvature from the B-rep surface, GeomLProp; not for a mesh design),
+draft (draft angle against the pull direction `pull` (+z, -z, +x, -x, +y, -y) with the pass/fail threshold
+`min_draft` in degrees; normals only, so it does not find hidden undercuts).
 Every result is `computed` on the stated tessellation and says what it does not tell you; repeat that caveat.
 
 | Argument | Type | Required |
@@ -2004,6 +2008,8 @@ Every result is `computed` on the stated tessellation and says what it does not 
 | `map` | string |  |
 | `view` | string |  |
 | `rev` | integer \| null |  |
+| `pull` | string |  |
+| `min_draft` | number |  |
 
 ### `measure`
 

@@ -71,7 +71,7 @@
   form cost rates [--shop S] [--rate ID=VALUE] [--currency EUR] [--fx USD=1.1] [--part-price D=X] [--use]
                                      the sourced rates table and your shops' own rates
   form pack <project> --copies N [--spacing mm]   do N copies fit on one plate?
-  form analyze <project> --map thickness|overhang|section|features [--json | --png out.png]
+  form analyze <project> --map thickness|overhang|section|features|zebra|curvature|draft [--pull +z --min-draft 1] [--json | --png out.png]
   form measure <project> --from x,y,z --to x,y,z   distance and its components; or --at x,y,z: what is at a point
   form mass <project> [--part P] [--pose JSON] [--material M] [--frame as_built|assembled] [--library]
                                      mass, centre of mass, inertia and principal axes from the B-rep, per part and assembled
@@ -577,7 +577,9 @@ def main(argv=None):
     # -- analysis on the model (form/analysis.py) --
     az = sub.add_parser("analyze", help="an analysis map: wall thickness, overhangs, layer cross-section, small features")
     az.add_argument("project")
-    az.add_argument("--map", default="thickness", choices=["thickness", "overhang", "section", "features"])
+    az.add_argument("--map", default="thickness", choices=["thickness", "overhang", "section", "features", "zebra", "curvature", "draft"])
+    az.add_argument("--pull", default="+z", help="draft map: the pull direction, +z -z +x -x +y -y")
+    az.add_argument("--min-draft", type=float, default=1.0, help="draft map: the pass/fail threshold in degrees")
     az.add_argument("--json", action="store_true", help="print the statistics (the default)")
     az.add_argument("--png", metavar="FILE", help="also draw the map, with its legend, to this file")
     az.add_argument("--view", default="iso")
@@ -1179,7 +1181,7 @@ def main(argv=None):
         elif a.cmd == "analyze":
             from . import analysis
             p = st.load(a.project)
-            r = analysis.run_map(st, p, a.map)
+            r = analysis.run_map(st, p, a.map, pull=a.pull, min_draft=a.min_draft)
             out = analysis.digest(r)
             if a.png:
                 with open(a.png, "wb") as f:
