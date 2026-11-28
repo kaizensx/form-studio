@@ -216,6 +216,19 @@ def seed(st, fea=None) -> dict:
     return ids
 
 
+def limits(ui) -> str:
+    """The legend strip's fold (the stated error, what it does not tell), unfolded by its chevron as a person does
+    when it is folded (the strip is one line by default), and folded again after, as it was."""
+    if ui.exists("legendLimits"):
+        return str(ui.item("legendLimits").property("text"))
+    ui.click("legendMore")
+    ui.wait_until(lambda: ui.exists("legendLimits"), 3, "the strip unfolded")
+    t = str(ui.item("legendLimits").property("text"))
+    ui.click("legendMore")
+    ui.wait_until(lambda: not ui.exists("legendLimits"), 3, "the strip folded again")
+    return t
+
+
 def stage_crops(ui, name, items=("viewport", "legendStrip", "benchCard")):
     """200 % crops of the stage (the free area between the panes, round the part) and of named items, saved under
     $FORM_RESULT_CROPS as <name>-<item>-<theme>-<width>-<folded|col>.png. With FORM_CROP_COLUMN=1 the same crops are

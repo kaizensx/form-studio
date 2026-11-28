@@ -84,7 +84,7 @@ Glass {
             Txt { id: ttl; objectName: "legendTitle"; font.weight: Theme.wSemi; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap; text: ls.title }
             Txt { objectName: "legendSub"; anchors.left: ttl.right; anchors.leftMargin: 10; anchors.baseline: ttl.baseline; font.pixelSize: 12; tone: 2; wrapMode: Text.NoWrap; elide: Text.ElideRight
                 width: Math.max(0, how.x - x - 10); text: ls.sub }
-            Ev { id: how; objectName: "legendEvidence"; anchors.right: more.left; anchors.rightMargin: 8; width: Math.max(0, Math.min(implicitWidth, more.x - 8 - ttl.width - 16)); elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; anchors.baseline: ttl.baseline; color: Theme.ink2; text: ls.how }
+            Ev { id: how; objectName: "legendEvidence"; anchors.right: more.left; anchors.rightMargin: 8; width: Math.max(0, Math.min(implicitWidth, (more.x - 8 - ttl.width - 16) * (ls.sub !== "" ? 0.55 : 1))); elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; anchors.baseline: ttl.baseline; color: Theme.ink2; text: ls.how }
             Item { id: more; objectName: "legendMore"; anchors.right: parent.right; anchors.rightMargin: -6; width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
                 Rectangle { anchors.fill: parent; radius: 12; color: lmm.containsMouse ? Theme.washHover : "transparent" }
                 Icon { anchors.centerIn: parent; name: "chevron_down"; size: 12; color: Theme.ink3; rotation: ls.full ? 180 : 0 }

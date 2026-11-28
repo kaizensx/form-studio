@@ -44,6 +44,7 @@ def show(ui, pid):
         open_project(ui, pid)
     ui.key(mode_key(2))
     ui.wait_until(lambda: ui.find(name="bench-lattice"), 15, "the lattice row")
+    ui.settle(500)                     # the opened card's reveal scroll first (Workspace), then the row
     ui.scroll_to(ui.item("bench-lattice"), 0.4)
     ui.click("bench-lattice", 0.3, 0.5)
     ui.wait_until(lambda: res(ui, "Results.id") == "lattice" and res(ui, "!!Results.r && !Results.busy"), 120, "the lattice's view")
@@ -68,9 +69,9 @@ def one(ui, name, **spec):
     dn = d["density"]
     ui.check(dn["measured"] is not None and abs(dn["drawn"] - dn["measured"]) < 0.08, f"the drawn lattice is as dense as the built one ({dn['drawn']:.3f} against {dn['measured']:.3f})")
     # the strip is one line by default (pro frame): the title shows, the densities are in its fold (legendLimits)
-    strip = " ".join(ui.texts(ui.item("legendStrip"))) + " " + str(ui.item("legendLimits").property("text"))
+    strip = " ".join(ui.texts(ui.item("legendStrip"))) + " " + R.limits(ui)
     ui.check("Relative density" in strip and "built " in strip and " measured" in strip, "the strip names the density and how it is known")
-    ui.check("Not told here" in str(ui.item("legendLimits").property("text")), "and what it does not tell")
+    ui.check("Not told here" in R.limits(ui), "and what it does not tell")
     ui.check(ui.sees("The built solid", within=ui.item("benchCard")), "the card has the three densities")
     return pid, d
 
@@ -78,7 +79,7 @@ def one(ui, name, **spec):
 def run(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
     _pid, d = one(ui, "Octet block", kind="octet", cell=8, strut_d=1.2, skin=1.5)
-    lim = str(ui.item("legendLimits").property("text"))
+    lim = R.limits(ui)
     ui.check(("Mesh body" if d["output"] == "mesh" else "B-rep") in lim, f"the strip says what was built ({d['output']}): {lim[:80]}")
     ui.check(ui.find(name="latticeValue") is not None and ui.item("latticeValue").isVisible(), "a uniform lattice is one value on the scale")
     crop(ui, "lattice-octet")

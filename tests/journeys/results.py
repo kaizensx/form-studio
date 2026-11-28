@@ -53,6 +53,9 @@ def show(ui, pid, mode_key, row, kind):
         open_project(ui, pid)
     ui.key(mode_key)
     ui.wait_until(lambda: ui.find(name="bench-" + row), 15, f"the row {row}")
+    # the chapter's opened card scrolls into view once it has its height (Workspace's reveal): let it, then go
+    # to the row, as a person does once the pane is still
+    ui.settle(500)
     ui.scroll_to(ui.item("bench-" + row), 0.4)
     ui.click("bench-" + row, 0.3, 0.5)
     ui.wait_until(lambda: res(ui, "Results.id") == row and res(ui, "!!Results.r && !Results.busy"), 20, f"the result of {row}")

@@ -61,8 +61,8 @@ def journey_stack(ui):
     gl = ui.find(name="stackGapLabel")
     ui.check(gl is not None and gl.isVisible() and "3.00 mm" in " ".join(ui.texts(gl)), "the gap's length stands at its middle")
     # the strip is one line by default (pro frame): the spread is in its fold (legendLimits), and the card says it too
-    ui.check("RSS" in " ".join(ui.texts(ui.item("legendStrip"))) + str(ui.item("legendLimits").property("text")), "the strip says RSS")
-    ui.check("Not told here" in str(ui.item("legendLimits").property("text")), "the strip says what the loop does not tell")
+    ui.check("RSS" in " ".join(ui.texts(ui.item("legendStrip"))) + R.limits(ui), "the strip says RSS")
+    ui.check("Not told here" in R.limits(ui), "the strip says what the loop does not tell")
     ui.check(ui.sees("Worst case", within=ui.item("benchCard")), "the card has the numbers")
     crop(ui, "stack")
     # labels never sit on one another
@@ -110,7 +110,7 @@ def journey_topology(ui):
     ui.eq(res(ui, "Results.iteration"), res(ui, "Results.duration"), "it rests on the last iteration")
     ui.check(ui.find(name="benchCard") is not None and ui.item("benchCard").isVisible() and ui.item("benchCard").height() > 40, "its card shows in the pane")
     ui.check("compliance" in " ".join(ui.texts(ui.item("legendStrip"))), "the timeline plots the compliance of every iteration")
-    ui.check("Not told here" in str(ui.item("legendLimits").property("text")), "the strip says what the layout does not tell")
+    ui.check("Not told here" in R.limits(ui), "the strip says what the layout does not tell")
     ui.settle(300)
     crop(ui, "topology-end")
     ui.click("scrubArea", 0.0, 0.5)
