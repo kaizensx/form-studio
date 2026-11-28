@@ -269,6 +269,12 @@ class Journeys(unittest.TestCase):
     def test_lattice(self):                 # a lattice drawn inside its region, with its relative density in the strip
         self.journey("lattice.py", timeout=1200)
 
+    def test_texture(self):                 # a knurl as a feature: one revision, the textured stage, the audit in the Bench
+        self.journey("texture.py", timeout=1200)
+
+    def test_scan_check(self):              # a scan on the part coloured by its deviation, the scale, the card with the bump
+        self.journey("scan_check.py", timeout=1200)
+
     def test_stage_idle(self):              # a still workspace draws nothing, active or not, in every mode; the caret alone blinks
         self.journey("stage_idle.py")
 

@@ -16,6 +16,9 @@ manufacturability overlay of 660,000 vertices never passes through QML as text. 
         one iteration of a topology run: UV0.x = the material taken away at the surface.
     {"file", "kind": "lattice", "lo", "hi"}
         the lattice alone, clipped to its region (form-lattice-view/1): UV0.x = relative density on lo..hi.
+    {"file", "kind": "scan", "lo", "hi"}
+        a scan aligned onto the design (form-scan-view/1): UV0.x = its signed deviation, diverging about the field
+        shader's 0.6 midpoint (lo..0 below it, 0..hi above).
 
 PathGeometry draws a setup's toolpaths as lines: colour per operation, UV0 = (seconds at the segment's end, 1 for a
 rapid), so the scrubber moves a uniform and never the buffer.
@@ -207,6 +210,26 @@ class ResultGeometry(QQuick3DGeometry):
                 uv0[:, 0] = np.clip((rho - lo) / (hi - lo), 0.0, 1.0)
             else:
                 uv0[:, 0] = 0.5
+        elif kind == "scan":
+            # a scan aligned onto the design (form/scan, form-scan-view/1): UV0.x = the signed deviation on the
+            # legend's -span..+span (0.5 = on the surface); with "field": "thickness", the wall thickness on lo..hi
+            pos = _b64(f.get("positions"), "<f4").reshape(-1, 3)
+            tri = _b64(f.get("indices"), "<u4").reshape(-1, 3)
+            which = "thickness" if s.get("field") == "thickness" else "deviation"
+            val = _b64(f.get(which), "<f4")
+            n = len(pos)
+            lo, hi = float(s.get("lo") or 0.0), float(s.get("hi") or 0.0)
+            uv0 = np.zeros((n, 2), np.float32)
+            uv1 = np.zeros((n, 2), np.float32)
+            if len(val) == n and hi - lo > 1e-12 and which == "thickness":
+                uv0[:, 0] = np.clip((val - lo) / (hi - lo), 0.0, 1.0)
+                uv1[:, 0] = (val < 0).astype(np.float32)           # no answer there: hatched as a singular zone
+            elif len(val) == n and hi > 0 > lo:
+                # diverging about 0 on the field shader's own midpoint (0.6, shaders/field.frag): missing material
+                # runs to the low end, extra material to the high end, the surface itself is the middle colour
+                uv0[:, 0] = np.where(val >= 0, 0.6 + 0.4 * np.clip(val / hi, 0, 1), 0.6 * (1 - np.clip(val / lo, 0, 1)))
+            else:
+                uv0[:, 0] = 0.6
         else:
             return self._empty()
         if not len(pos) or not len(tri) or int(tri.max()) >= len(pos):

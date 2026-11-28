@@ -3597,6 +3597,8 @@ def build() -> MCPServer:
     linkage_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import phototrace                  # a photo with a reference to a dimensioned profile: photo_profile
     phototrace.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .scan import tools as scan_tools     # texture, mesh_quality, scan_check (form/texturing, form/procmesh, form/scan)
+    scan_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import backup, reports
     reports.register_mcp(mcp, studio, _run)
     backup.register_mcp(mcp, studio, _run)
