@@ -258,6 +258,12 @@ def main(argv=None):
     if argv[:1] == ["update"]:                    # checks only; never installs
         from .updates import main as update_main
         return update_main(argv[1:])
+    if argv[:1] == ["doctor"] and len(argv) > 1:  # the health check's own flags (form/modules/doctor.py)
+        from .modules.doctor import main as doctor_main
+        return doctor_main(argv[1:])
+    if argv[:1] == ["modules"]:                   # inventory, plan, offline bundles (form/modules/cli.py)
+        from .modules.cli import main as modules_main
+        return modules_main(argv[1:])
     if argv[:1] == ["setup"]:                     # its own flags; keep argparse out of the way
         from .setup import main as setup_main
         return setup_main(argv[1:])
@@ -970,6 +976,12 @@ def main(argv=None):
         if a.cmd == "doctor":
             env = st.environment()
             env["assistant"] = advisor.cli_status(st.cfg)
+            try:                                      # the health check (form/modules/doctor.py; --repair fixes)
+                from . import installer
+                from .modules import doctor
+                env["health"] = doctor.run(st.cfg, own_programs=doctor.own_programs(installer.survey(st.cfg)))
+            except Exception as e:                    # noqa: BLE001 (the older output must still print)
+                env["health"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
             _print(env)
         elif a.cmd == "list":
             _print(st.list())

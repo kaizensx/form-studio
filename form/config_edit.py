@@ -76,8 +76,23 @@ SCHEMA: dict[str, dict] = {
                                  "help": "The provider id (form/bom.py PROVIDERS). Empty: none."},
     "updates.check": {"type": "bool", "tab": "updates", "label": "Check for a newer Form Studio once a day",
                       "help": "Reads public release information from GitHub. Nothing is downloaded or installed."},
-    "updates.channel": {"type": "choice", "tab": "updates", "label": "Update channel", "choices": ["stable", "preview"],
-                        "help": "Stable: releases only. Preview: also pre-releases from the dev branch, where new features are tested first."},
+    "updates.channel": {"type": "choice", "tab": "updates", "label": "Update channel", "choices": ["stable", "preview", "dev"],
+                        "help": "Stable: releases only. Preview: also pre-releases from the dev branch, where new features are tested first. "
+                                "Dev: also the builds of the dev branch itself, when they are published; the least tested."},
+    # the printer brand the setup plan picks a slicing module for (form/modules/plan.py), when no printer says it
+    "setup.printer_brand": {"type": "choice", "tab": "updates", "hidden": True, "label": "Printer brand",
+                            "choices": ["", "bambu", "prusa", "qidi", "elegoo", "snapmaker", "orca"],
+                            "help": "Empty: from the printers set up in your slicers and your designs."},
+    # company networks (form/net.py): a proxy and a CA certificate, when the system's own settings are not enough
+    "network.proxy": {"type": "str", "tab": "updates", "label": "Proxy",
+                      "help": "Empty: the system's proxy settings, or HTTPS_PROXY. Otherwise an address such as "
+                              "http://proxy.example.com:8080 (a user name may go before an @; the password is never shown)."},
+    "network.no_proxy": {"type": "str", "tab": "updates", "label": "Go direct to",
+                         "help": "Hosts that skip the proxy, separated by commas (.example.com covers its subdomains). "
+                                 "Used with the proxy above."},
+    "network.ca_file": {"type": "path", "tab": "updates", "label": "Company CA certificate",
+                        "help": "A .pem or .crt file with your company's root certificate, for networks that replace "
+                                "HTTPS certificates. Trusted in addition to the system's certificates."},
     "bench.auto_open": {"type": "bool", "tab": "chat", "label": "Open Form Studio's page when an outside agent starts working",
                         "help": "For agents that use Form Studio over MCP from their own window or a terminal."},
     # what a new design is for when nobody says (form/purpose.py default): a 3D model unless this is "print"

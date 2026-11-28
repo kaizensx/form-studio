@@ -19,6 +19,7 @@ Column {
         { id: "modules", title: "Modules", sub: "Each adds one thing to Form Studio. Every file is pinned and checked before it is used; nothing is installed until you choose Install." },
         { id: "slicing", title: "Slicing", sub: Store.printOn ? "Only for 3D printing. One slicing module is enough: pick the one for your printer." : "Only for 3D printing, which is off. Turn it on under General." }]
     function stateText(r, step) {
+        if (step && step.state === "downloading") return "Downloading " + Math.max(0, step.progress) + "%"
         if (step && step.state === "running") return "Installing" + (step.progress >= 0 ? " " + step.progress + "%" : "…")
         if (step && step.state === "waiting") return "Waiting"
         if (step && step.state === "failed") return "Did not install"

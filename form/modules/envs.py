@@ -251,7 +251,7 @@ def _download(url: str, dest: Path, io) -> str:
     part = dest.with_name(dest.name + ".part")
     h = hashlib.sha256()
     try:
-        stream, _total = _mirror._open(url)
+        stream, _total, _resumed = _mirror._open(url)
         with stream as r, open(part, "wb") as f:
             for b in iter(lambda: r.read(1 << 20), b""):
                 if io.cancelled():
@@ -417,6 +417,11 @@ def build(eid: str, cfg: dict | None, io, extra=None) -> str:
             raise
         if old is not None:
             shutil.rmtree(old, ignore_errors=True)
+        try:
+            from . import doctor
+            doctor.write_manifest(final)                # what the health check verifies later
+        except Exception:                               # noqa: BLE001
+            pass
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         _drop(cache)

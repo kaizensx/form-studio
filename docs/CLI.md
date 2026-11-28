@@ -35,7 +35,13 @@ form chat "Make the base 92 mm deep" --project desk-stand --agent codex
 | Command | Does |
 |---|---|
 | `form setup` | Find what is missing and fix what you choose. `--check` prints the findings as JSON, `--yes` accepts every fix, `--dry-run` shows the commands only, `--auto` installs everything needed hands-free and waits where you must act (`--no-wait` skips those steps) |
-| `form doctor` | The kernel, slicer, printer, purpose and agents Form Studio found |
+| `form doctor` | The kernel, slicer, printer, purpose and agents Form Studio found, and the health check: each installed module against the SHA-256 of its files, each program started once (5 s), the data folder. `--quick` skips the program starts, `--repair` reinstalls what is broken (Form Studio's own copies only) and checks again |
+| `form modules inventory` | This computer, every program, agent and module Form Studio can use, and the printers (JSON; `--refresh` measures again) |
+| `form modules plan` | You have / You need / Optional with sizes, times and why, and the disk check (JSON) |
+| `form modules setup` | Install what the plan needs, several downloads at once (`--yes` without asking) |
+| `form modules bundle --for plan\|all\|<platform> --out FILE.zip` | An offline bundle of the mirror files those modules need (`--ids a,b` for a list) |
+| `form modules import FILE.zip\|FOLDER` | Import a bundle; every file must match this version's lock, or nothing is kept |
+| `form modules updates [--check]` | Newer modules this version may take, and whether the compatibility list says they work |
 | `form install --list` | Everything Form Studio can install: parts libraries, slicers, agents, OpenSCAD, Blender, FreeCAD |
 | `form install <id>` | Install one item, after showing its commands (`--yes`, `--dry-run`) |
 | `form config get [key]` / `form config set <key> <value>` | Read or change `studio.toml` |

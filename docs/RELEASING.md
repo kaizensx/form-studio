@@ -1,7 +1,9 @@
 # Releasing Form Studio
 
-Form Studio ships on two update channels, chosen in Settings › General (`[updates] channel` in `studio.toml`):
-**Stable** sees stable releases only, **Preview** also sees pre-releases. Releases are few and deliberate, so people
+Form Studio ships on three update channels, chosen in Settings › Setup & Updates (`[updates] channel` in
+`studio.toml`): **Stable** sees stable releases only, **Preview** also sees pre-releases, **Dev** also sees builds tagged
+`vX.Y.Z-dev.N` when such a pre-release is published (none is published automatically). How the app takes an update,
+the gradual rollout field and what signing still needs are in [SETUP_AND_UPDATES.md](SETUP_AND_UPDATES.md). Releases are few and deliberate, so people
 who watch the repository or the Discord server are told about something worth their time.
 
 ## Branches

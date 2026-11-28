@@ -535,6 +535,26 @@ class Journeys(unittest.TestCase):
     def test_settings_tour_light(self):     # the same in the light appearance
         self.journey("settings_tour.py", env_extra={"FORM_APPEARANCE": "light"})
 
+    SETUP_ENV = {"FORM_INSTALL_FAKE": "8", "FORM_INSTALL_FAKE_PROGRESS": "1", "FORM_NO_DOCTOR": "1", "FORM_NO_COMPAT_CHECK": "1",
+                 "FORM_SETUP_PRETEND_MISSING": "slicer.bambu,slicer.orca,slicer.prusa,slicer.superslicer,slicer.qidi,"
+                                               "slicer.elegoo,slicer.snapmaker"}
+
+    def test_setup_plan(self):              # Setup & Updates: the machine, the plan with sizes and times, one run, Health
+        self.journey("setup_plan.py", env_extra={**self.SETUP_ENV, "FORM_APPEARANCE": "dark"})
+
+    def test_setup_plan_light(self):        # the same on paper in a 1100 px window
+        self.journey("setup_plan.py", size="1100x820", env_extra={**self.SETUP_ENV, "FORM_APPEARANCE": "light"})
+
+    def test_updates(self):                 # the channel at once, a newer version, module updates, offline, network
+        self.journey("updates.py", env_extra={"FORM_FAKE_LATEST": "1.9.0", "FORM_NO_DOCTOR": "1", "FORM_NO_COMPAT_CHECK": "1",
+                                              "FORM_MODULES_INDEX": "file:///nonexistent/form-index.json",
+                                              "FORM_APPEARANCE": "dark"})
+
+    def test_updates_light(self):           # the same on paper in a 1100 px window
+        self.journey("updates.py", size="1100x820",
+                     env_extra={"FORM_FAKE_LATEST": "1.9.0", "FORM_NO_DOCTOR": "1", "FORM_NO_COMPAT_CHECK": "1",
+                                "FORM_MODULES_INDEX": "file:///nonexistent/form-index.json", "FORM_APPEARANCE": "light"})
+
     def test_backups(self):                 # Settings › Backups: back up now, listed and verified, Recently deleted, put back
         self.journey("backups.py", env_extra={"FORM_APPEARANCE": "light"})
 

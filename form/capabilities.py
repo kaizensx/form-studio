@@ -217,4 +217,12 @@ def install_ids(cfg: dict, rows: list[dict]) -> list[str]:
     for c in plan(rows, of(cfg))["capabilities"]:
         if c["on"]:
             want.update(c["install"])
+    try:                                      # the needs-based plan (form/modules/plan.py): the slicing module for the
+        from .modules import plan as needs    # printer's brand, and what the designs already use
+        p = needs.compute(cfg, rows)
+        if any(i.startswith("slicer.") for i in p["run"]):
+            want = {i for i in want if not i.startswith("slicer.")}
+        want.update(p["run"])
+    except Exception:                         # noqa: BLE001 (the first run must never fail on the plan)
+        pass
     return [r["id"] for r in rows if r["id"] in want]

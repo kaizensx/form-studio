@@ -57,8 +57,27 @@ def platform_key(os_name: str | None = None, machine: str | None = None) -> str:
     return f"{o}-{m}"
 
 
+# A newer lock this copy of Form Studio accepted for its own version (form/modules/lockindex.py sets it at start when
+# <modules>/locks/accepted.json names one for exactly this app version). None: the lock shipped with the app.
+ACCEPTED: Path | None = None
+
+
 def path() -> Path:
-    return Path(os.environ["FORM_MODULES_LOCK"]).expanduser() if os.environ.get("FORM_MODULES_LOCK") else LOCK_FILE
+    if ACCEPTED is not None and ACCEPTED.is_file():     # set only for exactly this app version (lockindex.activate)
+        return ACCEPTED
+    if os.environ.get("FORM_MODULES_LOCK"):
+        return Path(os.environ["FORM_MODULES_LOCK"]).expanduser()
+    return LOCK_FILE
+
+
+def read_bundled() -> dict:
+    """The lock that shipped with this copy of Form Studio (or FORM_MODULES_LOCK), never an accepted newer one: what
+    this version was tested with."""
+    p = Path(os.environ["FORM_MODULES_LOCK"]).expanduser() if os.environ.get("FORM_MODULES_LOCK") else LOCK_FILE
+    try:
+        return _read(str(p), p.stat().st_mtime)
+    except OSError:
+        raise LockError(f"The module lock is missing ({p}).") from None
 
 
 @lru_cache(maxsize=4)

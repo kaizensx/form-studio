@@ -18,7 +18,9 @@ import "F.js" as F
 //   Other apps           where Blender, OpenSCAD and FreeCAD are, and what "Open in…" hands files to
 //   Appearance           dark, light or the system's; Reduce motion
 //   Backups              the schedule and destinations, the last backup, verify and restore, Recently deleted
-//   Updates              update checks and the channel, the version you run
+//   Setup & Updates      what this computer has and what you need (one "Set up everything I need"), the health
+//                        check and Repair, the channel, app and module updates, rollback, advisories, offline
+//                        bundles, the proxy and a company CA (SetupPage.qml)
 //   Advanced             limits and fallbacks, with the key each one has in studio.toml
 //   About                the version, and Licences: the one place the app names what it is built on (LicencesView)
 //
@@ -53,10 +55,10 @@ Item {
         { value: "apps", text: "Other apps", icon: "layout_grid", group: "Making" },
         { value: "appearance", text: "Appearance", icon: "palette", group: "System" },
         { value: "backups", text: "Backups", icon: "archive", group: "System" },
-        { value: "updates", text: "Updates", icon: "refresh_cw", group: "System" },
+        { value: "updates", text: "Setup & Updates", icon: "refresh_cw", group: "System" },
         { value: "advanced", text: "Advanced", icon: "wrench", group: "System" },
         { value: "about", text: "About", icon: "info", group: "System" }])
-    readonly property var tabNames: ({ general: "General", printer: "Printing", chat: "Agents & models", apps: "Other apps", costs: "Costs", appearance: "Appearance", backups: "Backups", updates: "Updates", advanced: "Advanced", software: "Modules", about: "About" })
+    readonly property var tabNames: ({ general: "General", printer: "Printing", chat: "Agents & models", apps: "Other apps", costs: "Costs", appearance: "Appearance", backups: "Backups", updates: "Setup & Updates", advanced: "Advanced", software: "Modules", about: "About" })
     readonly property var section: { for (var i = 0; i < sections.length; i++) if (sections[i].value === tab) return sections[i]; return sections[0] }
     readonly property string pageTitle: searching ? "Search" : section.text        // the page in front, by name
     function accept() { if (dirty > 0) save() }
@@ -172,7 +174,7 @@ Item {
     property var pathRow: null
     function choosePath(r) { st.pathRow = r; if (r.key === "data.dir" || r.key === "backup.folder") Store.ask(folderDlg); else Store.ask(fileDlg) }
     FolderDialog { id: folderDlg; title: st.pathRow && st.pathRow.key === "backup.folder" ? "Choose the backup folder" : "Choose the project folder"; onAccepted: if (st.pathRow) st.setEdit(st.pathRow, st.localPath(selectedFolder)) }
-    FileDialog { id: fileDlg; title: "Choose the program"; onAccepted: if (st.pathRow) st.setEdit(st.pathRow, st.localPath(selectedFile)) }
+    FileDialog { id: fileDlg; title: st.pathRow && st.pathRow.key === "network.ca_file" ? "Choose your company's CA certificate" : "Choose the program"; onAccepted: if (st.pathRow) st.setEdit(st.pathRow, st.localPath(selectedFile)) }
 
     // ── the nav: the word, the search, then the pages. Nothing is boxed: the one plate is the page you are on ────
     Item { id: rail; x: 17; width: st.railW; height: parent.height
@@ -711,30 +713,7 @@ Item {
 
     // ── Updates ──────────────────────────────────────────────────────────────────────────────────────────────────
     Component { id: updatesPage
-        Column { spacing: 26
-            Group { title: "This version"
-                Rectangle { objectName: "settingsVersion"; width: parent.width; height: 72; radius: 16; color: Theme.glass
-                    Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: Theme.rMd; color: Theme.glass2
-                        Logo { word: false; size: 17; anchors.centerIn: parent; anchors.horizontalCenterOffset: 1 } }
-                    Column { x: 70; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                        Row { spacing: 8
-                            Txt { text: "Form Studio"; font.weight: Theme.wSemi }
-                            Txt { mono: true; tone: 2; text: Bridge.version; anchors.verticalCenter: parent.verticalCenter } }
-                        Txt { kind: "fine"
-                            text: Store.update && Store.update.available ? "Form Studio " + Store.update.latest + " is out."
-                                : Store.update && Store.update.enabled === false ? "Update checks are off." : "Looked for once a day, from public release information on GitHub." } }
-                    Row { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        Btn { small: true; kind: "quiet"; icon: "sparkle"; text: "What’s new"; onClicked: Store.showWhatsNew() }
-                        Btn { small: true; kind: "quiet"; icon: "info"; text: "About"; onClicked: Store.openSheet("about") }
-                        Btn { small: true; icon: "refresh_cw"; text: "Check now"
-                            onClicked: run(function () { return Store.checkUpdates(true).then(function (u) {
-                                if (u && u.available) { Store.updateHidden = false; Store.openSheet("update") }
-                                else if (u && !u.enabled) Store.toast("Update checks are off", "[updates] check = false or FORM_NO_UPDATE_CHECK=1")
-                                else if (u && u.latest) Store.toast("Form Studio " + u.current + " is up to date")
-                                else Store.toast("Could not reach GitHub", "Nothing changed. Try again later.") }) }) } } } }
-            Group { title: "Update checks"
-                SettingsRows { sheet: st; rows: st.rowsOf("updates") } }
-        } }
+        SetupPage { sheet: st } }
 
     // ── Advanced ─────────────────────────────────────────────────────────────────────────────────────────────────
     Component { id: advancedPage

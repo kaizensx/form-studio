@@ -90,6 +90,7 @@ FEA_ONLY = ("form.fea.core", "form.fea.mesh", "form.fea.solve", "form.fea.verify
             # the optimiser's side of form/topo (SciPy, Netgen); the app keeps study, tools, emit and cad
             "form.topo.simp", "form.topo.mesh3d", "form.topo.recon", "form.topo.run", "form.topo.verify")
 hidden += [m for m in collect_submodules("form") if not m.startswith(CADFIT_ONLY + FEA_ONLY)]
+hidden += ["truststore"]          # form/net.py imports it inside a function: the system certificate store (MIT)
 datas += collect_data_files("form", include_py_files=False)
 # exemplar designs are read as source text by design_examples, so they ship as files too
 datas += [(str(p), "form/exemplars") for p in (ROOT / "form" / "exemplars").glob("*.py") if not p.name.startswith("_")]

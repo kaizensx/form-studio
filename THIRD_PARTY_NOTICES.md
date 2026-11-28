@@ -102,6 +102,9 @@ Used as libraries, installed from PyPI and bundled unmodified in the packaged ap
 - **NumPy** (BSD-3-Clause), **Pillow** (MIT-CMU), **pypdfium2** (Apache License 2.0 or BSD-3-Clause; PDFium is
   BSD-3-Clause and Apache License 2.0) and the **MCP Python SDK** (MIT): numerics, images, PDF pages and the agent
   protocol. The full list of the app's dependencies is in `pyproject.toml` and `requirements.lock`.
+- **truststore** 0.10 (https://github.com/sethmlarson/truststore). Licence: MIT. Lets downloads trust the operating
+  system's own certificate store (the macOS keychain, the Windows certificate store), so a company CA that IT
+  installed is trusted (`form/net.py`).
 - **three.js** (https://threejs.org). Licence: MIT. Draws the website (`site/vendor/`).
 
 ## Fonts that ship with the app

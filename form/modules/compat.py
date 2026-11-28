@@ -207,14 +207,17 @@ def _get(u: str, optional: bool = False) -> bytes | None:
     if p.scheme != "https":
         raise CompatError(f"The compatibility list must come over https:// or file://, not {u}.")
     req = urllib.request.Request(u, headers={"User-Agent": "form-studio"})
+    from .. import net                                  # the system's certificates, a company CA, the proxy
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:      # noqa: S310 (https, checked below)
+        with net.urlopen(req, timeout=TIMEOUT_S) as r:                  # https, checked below
             return r.read(8 << 20)
     except urllib.error.HTTPError as e:
         if optional and e.code == 404:
             return None
         raise CompatError(f"The compatibility list answered {e.code}.") from None
     except (urllib.error.URLError, OSError) as e:
+        if net.is_tls_failure(e):
+            raise CompatError(net.tls_message(p.netloc)) from None
         raise CompatError(f"The compatibility list could not be reached ({getattr(e, 'reason', e)}).") from None
 
 
