@@ -173,11 +173,9 @@ def journey_ribbon(ui):
     ui.wait_until(lambda: ui.js("Ws.tool") == "annotate" and ui.js("Ws.want") == "fillet", 3, "Fillet from the ribbon picks edges")
     ui.check(ui.item("ribbon-fillet").property("active") is True, "the ribbon lights Fillet")
     c, r = rect(ui, "toolCapsule"), rect(ui, "toolRibbon")
-    # one compact line sized to what it says: at the ribbon's right end on its line, or under its left end
+    # one line under the ribbon, on its left edge and as wide as it (owner-fix-1)
     ui.check(c[3] <= 40.5, f"the capsule is one line: {c}")
-    row = abs(c[1] + c[3] / 2 - (r[1] + r[3] / 2)) < 2 and c[0] >= r[0] + r[2]
-    under = c[1] >= r[1] + r[3] and c[0] <= r[0] + 60
-    ui.check(row or under, f"the capsule at the ribbon's end or under it: {c} / {r}")
+    ui.check(c[1] >= r[1] + r[3] and abs(c[0] - r[0]) <= 1 and abs(c[2] - r[2]) <= 1, f"the capsule under the ribbon, its edge and width: {c} / {r}")
     ui.check(c[0] + c[2] <= rect(ui, "viewCube")[0] - 4, f"the capsule clear of the view cube: {c}")
     crop(ui, ["toolRibbon", "toolCapsule"], "ribbon-fillet")
     ui.key("Escape")
@@ -320,8 +318,11 @@ def journey_rail(ui):
                 ui.eq(ui.js("Store.talkCol"), ui.js("Theme.edge") + max(280, min(520, w - 700, 320)), f"{w}: the conversation gives the rail its room; the stage starts where it did")
                 ui.check(rect(ui, "talk")[0] >= rr[0] + rr[2] + 4, f"{w}: the conversation stands right of the rail")
             else:
-                # no dock with the ribbon: the rail stands under the ribbon at the stage's edge, and the stage starts right of it
+                # no dock with the ribbon: the rail stands at the stage's edge, centred between the top row and the foot
+                # (owner-fix-1), clear of the ribbon, and the stage starts right of it
                 rb = rect(ui, "toolRibbon")
+                mid = (ui.js("Theme.paneTop") + ui.win.height() - ui.js("Theme.edge")) / 2
+                ui.check(abs(rr[1] + rr[3] / 2 - mid) <= 2, f"{w}: the rail is centred vertically: {rr}, middle {mid}")
                 ui.check(rr[1] >= rb[1] + rb[3], f"{w}: under the ribbon, at the stage's edge: {rr} / {rb}")
                 ui.check(ui.js("Store.viewer.insetLeft") >= rr[0] + rr[2] + 8, f"{w}: the stage starts right of the rail")
             print(f"STAGE {w} col={col}: free {free(ui)}", flush=True)

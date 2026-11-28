@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 
+import _layout
 from _lib import make, toasts_gone, wait_job
 
 DATA = "fresh"
@@ -121,6 +122,43 @@ def ribbon(ui, what):
         ui.check(left >= -0.5 and right >= -0.5, f"{what}: the ribbon stays inside its band")
 
 
+def steady(ui):
+    """Until the ribbon stops moving (a column that folds glides the band for a moment)."""
+    last = [None]
+
+    def same():
+        b = box(ui, "toolRibbon")
+        now = (round(b["x"]), round(b["w"])) if b else None
+        ok = now == last[0]
+        last[0] = now
+        ui._pump(120)
+        return ok
+    ui.wait_until(same, 5, "the ribbon to stand still")
+
+
+# the capsules that open under the ribbon, each from its tool (Workspace.toolRun)
+UNDER_TOOLS = ("measure", "section", "analyze", "assembly", "history", "transform")
+WS = ("(function(){var w=null;(function f(x){if(w||!x)return;if(x.objectName==='workspace'){w=x;return}"
+      "var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);return w})()")
+
+
+def under_ribbon(ui, what, col):
+    """Each capsule under the ribbon: the ribbon's left edge and width, one line high; a 200 % crop of each."""
+    for t in UNDER_TOOLS:
+        if t == "assembly" and not ui.js("!!Store.assembly"):
+            continue
+        if t == "transform":
+            ui.run_js("Store.setStage('shape')")
+            ui.settle(400)
+        ui.js(WS + ".toolRun(%r) || 1" % t)
+        ui.settle(700)
+        _layout.under(ui, f"{what} {t}", report=REPORT)
+        picture(ui, f"under-{t}-{'col' if col else 'folded'}", (0, 60, ui.win.width(), 220))
+        ui.js(WS + ".setTool('select') || 1")
+        ui.run_js("Store.timelineOpen = false; Store.setStage('prove')")
+        ui.settle(300)
+
+
 def run(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
     for w, h in ((1440, 900), (1280, 800), (1100, 700)):
@@ -153,7 +191,13 @@ def run(ui):
                 top_row(ui, what)
                 baselines(ui, what)
                 ribbon(ui, what)
+                steady(ui)
+                _layout.rail(ui, what, report=REPORT)
+                _layout.ribbon(ui, what, report=REPORT)
                 screen(ui, f"work-{mode}-{'col' if col else 'folded'}")
+                if mode == "prove":
+                    under_ribbon(ui, what, col)
+            picture(ui, f"rail-{'col' if col else 'folded'}", (0, 60, 140, ui.win.height() - 60))
             ui.run_js("Store.setStage('shape')")
         # the sheets
         for name, code in (("bench-list", "Store.benchOpen = true"),

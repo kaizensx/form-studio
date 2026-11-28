@@ -522,6 +522,10 @@ Item {
     property real insetBottom: 0
     property bool insetGlide: false          // off until the first frame, so the view does not slide in on load
     property real shownLeft: insetLeft
+    // the line under the ribbon (Workspace lineX, lineW, lineY): the gizmo's capsule stands on it; lineW 0 = no ribbon
+    property real lineX: 0
+    property real lineW: 0
+    property real lineY: 0
     property real shownRight: insetRight
     property real shownTop: insetTop
     property real shownBottom: insetBottom

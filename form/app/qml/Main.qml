@@ -78,9 +78,11 @@ Window {
     ProjectRail {
         id: rail; z: 6; source: Store.backdrop
         col: talk.col
-        visible: win.railOn && Store.screen === "work" && (tall || avail >= 12 + 4 * rowH)
+        visible: win.railOn && Store.screen === "work"
         fullH: win.height - Theme.paneTop - Theme.edge
-        x: Theme.edge + (tall ? 0 : 2); y: tall ? Theme.paneTop : Frame.dockFoot + 12
+        // folded it is a floating capsule centred on the panes' middle line (between the top row's foot and the
+        // window's foot), at every size; opened it is a pane from paneTop to the foot, as the panes on the right
+        x: Theme.edge; y: tall ? Theme.paneTop : Math.round(Theme.paneTop + (fullH - height) / 2)
     }
 
     TopBar { id: top;width: parent.width; inset: win.mac && !win.full ? top.buttonsX + 54 + 8 : 0; z: 10; logoHeld: splash.visible && splash.carrying }

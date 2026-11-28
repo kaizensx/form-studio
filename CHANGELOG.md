@@ -4,6 +4,29 @@
 
 ### Fixed
 
+- **Every button does something.** A Bench row that cannot run yet no longer shows a Run that does nothing: its
+  button says the step it needs and takes it. Strength and Strength as printed with no study defined open a strength
+  setup on the part (pick the held faces and the loaded faces, set the force and its direction, the material, and
+  for a printed part the print orientation); a missing module offers "Install the Strength module · about 190 MB";
+  a missing slice or export offers that step; a row that cannot be helped from here says why in place. A Run the
+  engine refuses says why under the row as well as in a toast, and a study that is already current says so. A ribbon
+  tool that cannot work now, or a greyed context-menu item, says why when it is clicked. The engine refuses to run a
+  strength entry with nothing defined instead of recording an empty result.
+- **The project rail is centred.** Folded, it is a floating capsule centred vertically between the top row and the
+  window's foot at every size, beside the conversation's column or on the stage's left edge, where the ribbon, the
+  dock, the size line and the sheets start right of it.
+- **The ribbon's groups are spread evenly.** The ribbon is one width in every mode, centred in its band, and each
+  mode's groups share the room it leaves between all the rules, the one before Hide included, so there is no empty
+  stretch before Hide; the four universal tools still never move. Captions, icons and labels stand on one centre
+  line (the middle of a word's capitals), and a tool's width is measured with the label it shows now ("Hide
+  dimensions"), so a long label no longer pushes the last tools under Hide.
+- **What opens under the ribbon lines up with it.** The tool options (Measure, Section, Analyze, Assembly with its
+  sliders, Annotate), the sketch's capsule, the history and the gizmo's modes stand on the ribbon's left edge, as
+  wide as the ribbon, one line high (40 px, radius 20).
+- **Home is calm.** The composer is the one focal point under a smaller title; one quiet line holds Start blank,
+  Replace a broken part and Continue; Make it for, the agent and model, and the makers are behind More ways to start
+  (which names a choice that is not the default); the designs follow closer.
+
 - The headless interface runner now fails when a journey fails; before, the log's pipe hid the journeys' exit code.
 - On Windows the app no longer stops at start with "'NoneType' object has no attribute 'isatty'". A windowed build has no console, so its output streams are missing; the app now gives each one the null device, and the setup checks no longer read a stream that is not there.
 

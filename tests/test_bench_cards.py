@@ -4,10 +4,14 @@ design has nothing for has a starter unless the reason is a setting; every pictu
 Studio from a bundled sample and is current for the samples' sources and the renderer's version."""
 import importlib.util
 import json
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-from form import benchcards, studies
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from form import benchcards, studies  # noqa: E402
+from test_studio import make_studio  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,6 +50,58 @@ class Cards(unittest.TestCase):
         self.assertIsNone(benchcards.starter(fake("game", "never")))
         # print studies with printing turned off: the way in is a setting, not a starter
         self.assertIsNone(benchcards.starter(fake("map.overhang", "n/a"), {"general": {"capabilities": []}}))
+
+
+class NextStep(unittest.TestCase):
+    """What a row's button does now (owner-fix-1): never a Run that does nothing."""
+
+    def test_strength_with_nothing_defined_opens_its_setup(self):
+        for sid in ("strength", "print.strength"):
+            n = benchcards.next_step({**fake(sid), "studies": []})
+            self.assertEqual(n["kind"], "setup", sid)
+            self.assertEqual(n["layers"], sid == "print.strength")
+            self.assertIn("held", n["why"])
+        # defined, and the module is not here: install it, named with its size
+        n = benchcards.next_step({**fake("strength", "unavailable"), "studies": [{"id": "s1"}], "why": "install it"})
+        self.assertEqual(n["kind"], "install")
+        self.assertTrue(n["label"].startswith("Install the Strength module") and "MB" in n["label"], n)
+        # nothing defined and no module: the setup first, the install next
+        n = benchcards.next_step({**fake("print.strength", "unavailable"), "studies": []})
+        self.assertEqual((n["kind"], n["then"]["kind"]), ("setup", "install"))
+        # defined and the module here: a plain run
+        self.assertEqual(benchcards.next_step({**fake("strength"), "studies": [{"id": "s1"}]})["kind"], "run")
+
+    def test_a_missing_step_is_offered(self):
+        n = benchcards.next_step({**fake("simulation", "unavailable"), "why": "Needs a current slice (run the Slice entry first)."})
+        self.assertEqual((n["kind"], n.get("id")), ("run", "slice"))
+        n = benchcards.next_step({**fake("photo", "unavailable"), "why": "Blender is not installed (Settings, Modules)."})
+        self.assertEqual((n["kind"], n["page"]), ("settings", "software"))
+
+    def test_nothing_to_do_says_why(self):
+        n = benchcards.next_step({**fake("game", "n/a"), "why": "Only for a game asset design.", "start": {"text": "x"}})
+        self.assertEqual(n["kind"], "start")
+        n = benchcards.next_step({**fake("map.overhang", "n/a"), "why": "Only for a design made for 3D printing (3D printing is off, or this is a 3D model)."})
+        self.assertEqual(n["kind"], "settings")
+        n = benchcards.next_step({**fake("checks", "unavailable"), "why": "Something odd."})
+        self.assertEqual(n, {"kind": "none", "why": "Something odd."})
+
+    def test_every_entry_has_a_step(self):
+        for s in studies.registry():
+            for state in ("never", "current", "stale", "unavailable", "n/a", "failed", "running"):
+                n = benchcards.next_step({**fake(s.id, state), "why": "x"})
+                self.assertIn(n["kind"], ("run", "setup", "install", "settings", "start", "agent", "release", "running", "none"), (s.id, state))
+                if n["kind"] == "none":
+                    self.assertTrue(n["why"], (s.id, state))
+
+
+class RunRefusesEmpty(unittest.TestCase):
+    def test_a_strength_entry_with_nothing_defined_is_refused_with_a_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            st = make_studio(Path(tmp))
+            p = st.create("Bracket", "shelf_bracket", purpose="model")
+            with self.assertRaises(Exception) as cm:
+                studies.start(st, p["id"], "strength")
+            self.assertIn("nothing to run yet", str(getattr(cm.exception, "public", lambda: cm.exception)()))
 
 
 class Pictures(unittest.TestCase):

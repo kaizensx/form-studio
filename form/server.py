@@ -929,6 +929,15 @@ def make_handler(st: Studio):
                 if out.get("job") and isinstance(out["job"], str):
                     st.activity(pid, "study", f"Bench: {studies.get(body['id']).label}.", by="you")
                 return self._json(out)
+            if action in ("strength_define", "strength_remove"):   # the strength setup in the window (StrengthSetup.qml)
+                from .fea import study as fea_study
+                if action == "strength_remove":
+                    out = fea_study.remove(st, p, str(body.get("id") or ""))
+                    st.activity(pid, "study", "Strength study removed.", by="you")
+                    return self._json(out)
+                d = fea_study.define(st, p, body.get("definition") or {}, by="you", sid=body.get("id") or None)
+                st.activity(pid, "study", f"Strength study defined: {d['name']}.", by="you")
+                return self._json({"study": d})
             if action == "slicecompare":
                 from . import slicecompare
                 return self._json(slicecompare.compare(st, p, limit=int(body.get("limit") or slicecompare.LIMIT),

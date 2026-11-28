@@ -320,6 +320,9 @@ class Journeys(unittest.TestCase):
     def test_frame_fit_light(self):
         self.journey("frame_fit.py", env_extra={"FORM_APPEARANCE": "light"})
 
+    def test_every_action(self):            # every ribbon tool, Bench row, setup, palette command and context item does something visible, on three designs
+        self.journey("every_action.py", env_extra={"FORM_APPEARANCE": "dark"}, timeout=3600)
+
     def test_bracket_by_hand(self):       # Wave B acceptance: the bracket from Start blank, sketched on the part (L profile, a pocket on a face), timed (< 120 s)
         self.journey("bracket_by_hand.py", env_extra={"FORM_APPEARANCE": "dark"})
 

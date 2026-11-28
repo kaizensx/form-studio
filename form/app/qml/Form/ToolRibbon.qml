@@ -6,6 +6,13 @@ import QtQuick
 // labels one by one from the right (icons only, the label in the tooltip), the tools used least move into More, the
 // captions go, and only then does the first group lose its labels (see `plan`). The band ends with Hide, which folds it back into the icon dock (remembered).
 //
+// Its width (owner-fix-1): one width in every mode, the widest mode's natural width with up to `spreadMax` more at each
+// rule, never wider than its band, and centred in the band. Inside it every mode's groups are distributed evenly: the
+// room the mode does not use is shared by all the rules, the one before Hide included, so the gaps between the groups
+// and before Hide are equal (within a pixel) and there is never an empty stretch before Hide. The first group (the
+// four universal tools) starts at the left end in every mode, so it never moves when the mode changes.
+// Captions, icons and labels stand on one centre line: an icon's middle, and the middle of a word's capital letters.
+//
 //   groups  [{ id, caption, tools: [{ id, icon, label, keys, hint }] }], already cut to what this design can use
 //   host    toolState(id) -> { active, marked, enabled, toggle, label, hint }; toolRun(id)
 Glass {
@@ -29,9 +36,14 @@ Glass {
     readonly property int pad: 4
     readonly property int sp: 2               // between tools
     readonly property int sepBase: 17         // a group's rule and the room either side of it, at its narrowest
-    readonly property int sepW: sepBase + spread
-    readonly property int tail: 32 + 4        // Hide
-    function _full(t) { return Math.ceil(fmLabel.advanceWidth(t.label)) + 44 }
+    readonly property int tail: 32 + sepBase  // Hide and the rule before it
+    readonly property int spreadMax: 24       // the most each rule may grow when the band has room to spare
+    // the middle of a capital letter above the baseline, for the captions' and the labels' fonts: a word stands with
+    // that middle on the band's centre line, as the icons do
+    readonly property real capMidCap: -fmCap.tightBoundingRect("H").y - fmCap.tightBoundingRect("H").height / 2
+    readonly property real capMidLabel: -fmLabel.tightBoundingRect("H").y - fmLabel.tightBoundingRect("H").height / 2
+    // a tool's width with its label: the label it shows now (a switch says "Hide dimensions"), as RibbonBtn draws it
+    function _full(t) { var s = rb.host ? rb.host.toolState(t.id) : null; return Math.ceil(fmLabel.advanceWidth((s && s.label) || t.label)) + 44 }
     function _capW(g) { if (!g.caption) return 0; return Math.ceil(fmCap.advanceWidth(g.caption.toUpperCase()) + 1.1 * g.caption.length) + 10 }
     function _width(gs, compact, caps, shown, more) {
         var w = 2 * pad + tail, n = 0
@@ -68,23 +80,24 @@ Glass {
         more.sort(function (x, y) { return x.gi - y.gi || x.ti - y.ti })
         var r = 0
         for (var k = 0; k < shown.length; k++) if (shown[k].length) r++
-        r = Math.max(0, r - 1) + (more.length || rb.pinned.length ? 1 : 0)
+        r = Math.max(0, r - 1) + (more.length || rb.pinned.length ? 1 : 0) + 1      // the rules: between groups, before More, before Hide
         var nat = Math.min(room, rb._width(gs, compact, caps, shown, more.length > 0 || rb.pinned.length > 0))
         return { compact: compact, caps: caps, shown: shown, more: more, rules: r, natural: nat }
     }
-    // half the room to spare goes to the rules between the groups (and before More), up to 16 px more each, in even px
-    function spreadFor(p, w) { return p.rules ? Math.max(0, Math.min(16, Math.floor((w - p.natural) * 0.5 / p.rules / 2) * 2)) : 0 }
-    // the ribbon is one width in every mode (the widest mode's, spread), so it stands in one place and the four tools
-    // of every mode never move when the mode changes; a mode with fewer tools keeps the room before Hide
+    // the ribbon is one width in every mode (the widest mode's, each rule grown by up to spreadMax), so it stands in one
+    // place and the four tools of every mode never move when the mode changes
     property var peers: []                    // every mode's groups (Workspace.ribbonPeers); [] = this mode alone
     readonly property real slot: {
         var ps = peers && peers.length ? peers : [groups], s = 0
-        for (var i = 0; i < ps.length; i++) { var p = i === 0 && !(peers && peers.length) ? plan : planFor(ps[i]); s = Math.max(s, p.natural + p.rules * spreadFor(p, maxWidth)) }
+        for (var i = 0; i < ps.length; i++) { var p = i === 0 && !(peers && peers.length) ? plan : planFor(ps[i]); s = Math.max(s, p.natural + p.rules * spreadMax) }
         return Math.min(maxWidth, Math.max(s, plan.natural))
     }
     readonly property real natural: plan.natural
     readonly property int rules: plan.rules
-    readonly property int spread: rules ? Math.max(0, Math.min(16, Math.floor((slot - natural) / rules / 2) * 2)) : 0
+    // the room this mode leaves, shared evenly by its rules (the first rules take the odd pixels)
+    readonly property int extra: Math.max(0, Math.round(width) - Math.round(natural))
+    function sepAt(k) { return rules > 0 ? sepBase + Math.floor(extra / rules) + (k < extra % rules ? 1 : 0) : sepBase }
+    readonly property int spread: rules ? Math.floor(extra / rules) : 0
     width: Math.round(slot)
     x: Math.round(bandL + (maxWidth - width) / 2)
     Behavior on width { enabled: rb.settled; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -106,15 +119,19 @@ Glass {
                     required property var modelData
                     required property int index
                     readonly property var tools: rb.plan.shown[index] || []
-                    readonly property bool first: { for (var i = 0; i < index; i++) if ((rb.plan.shown[i] || []).length) return false; return true }
+                    // how many shown groups stand before this one: its rule is that one (the first has none)
+                    readonly property int before: { var n = 0; for (var i = 0; i < index; i++) if ((rb.plan.shown[i] || []).length) n++; return n }
+                    readonly property bool first: before === 0
                     objectName: "ribbonGroup-" + modelData.id
                     visible: tools.length > 0
                     height: parent.height; spacing: 0
-                    Item { visible: !grp.first; width: rb.sepW; height: parent.height
-                        Rectangle { x: Math.floor(rb.sepW / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
+                    Item { objectName: "ribbonRule-" + grp.modelData.id; visible: !grp.first; width: rb.sepAt(grp.before - 1); height: parent.height
+                        Rectangle { x: Math.floor(parent.width / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
                     Item { visible: rb.plan.caps && !!grp.modelData.caption; width: rb._capW(grp.modelData); height: parent.height
                         Txt { objectName: "ribbonCaption-" + grp.modelData.id; kind: "cap"; text: grp.modelData.caption; x: 6
-                            anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap } }
+                            // the middle of its capitals on the band's centre line, where the icons' middles are
+                            readonly property real capMid: baselineOffset - rb.capMidCap
+                            y: Math.round(parent.height / 2 - capMid); wrapMode: Text.NoWrap } }
                     Row {
                         spacing: rb.sp; anchors.verticalCenter: parent.verticalCenter
                         Repeater {
@@ -126,7 +143,8 @@ Glass {
                                 icon: modelData.icon; label: st.label || modelData.label; keys: modelData.keys || ""
                                 hint: st.hint !== undefined ? st.hint : (modelData.hint || "")
                                 compact: !!rb.plan.compact[grp.index]
-                                active: !!st.active; marked: !!st.marked; toggle: !!st.toggle; enabled: st.enabled !== false
+                                active: !!st.active; marked: !!st.marked; toggle: !!st.toggle; can: st.enabled !== false
+                                onRefused: Store.toast(label + " is not available now", hint || "")
                                 onClicked: if (rb.host) rb.host.toolRun(modelData.id)
                             }
                         }
@@ -134,8 +152,8 @@ Glass {
                 }
             }
             // More: the tools that did not fit, by group
-            Item { visible: rb.plan.more.length > 0 || rb.pinned.length > 0; width: rb.sepW; height: parent.height
-                Rectangle { x: Math.floor(rb.sepW / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
+            Item { objectName: "ribbonRule-more"; visible: rb.plan.more.length > 0 || rb.pinned.length > 0; width: rb.sepAt(rb.rules - 2); height: parent.height
+                Rectangle { x: Math.floor(parent.width / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
             RibbonBtn {
                 id: moreBtn; objectName: "ribbonMore"; tipTo: rb; visible: rb.plan.more.length > 0 || rb.pinned.length > 0; anchors.verticalCenter: parent.verticalCenter
                 icon: "ellipsis"; label: "More"; compact: true; hint: rb.plan.more.map(function (m) { return m.tool.label }).concat(rb.pinned.map(function (e) { return e.label })).join(", ")
@@ -165,9 +183,13 @@ Glass {
                     } }
             }
         }
+        // the rule before Hide, in the middle of the room between the last tool and Hide (the same room as every
+        // other rule, give or take a pixel of the labels' rounding)
+        Item { objectName: "ribbonRule-hide"; x: row.x + row.width; width: Math.max(0, hideBtn.x - x); height: parent.height
+            Rectangle { x: Math.floor(parent.width / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
         // Hide: the band folds back into the icon dock
         RibbonBtn {
-            objectName: "ribbonHide"; tipTo: rb; anchors.right: parent.right; anchors.rightMargin: rb.pad; anchors.verticalCenter: parent.verticalCenter
+            id: hideBtn; objectName: "ribbonHide"; tipTo: rb; anchors.right: parent.right; anchors.rightMargin: rb.pad; anchors.verticalCenter: parent.verticalCenter
             icon: "eye_off"; label: "Hide tools"; compact: true
             hint: "Fold the tools into the dock at the stage’s edge. The stage gains the band’s height."
             onClicked: rb.hideAsked()

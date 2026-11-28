@@ -17,7 +17,7 @@ import "." as Tools      // Timeline and ContextMenu are also Qt type names; qua
 // Legends and measurements dock left of the Program and fold to their header. The camera is told how much of the view
 // these cover and keeps the part in the rest; it eases when that changes (the transcript opening, a build starting).
 Item {
-    id: ws
+    id: ws; objectName: "workspace"
     readonly property var d: Store.data
     function noteColor(c) { return c === "ok" ? Theme.pass : c === "warn" ? Theme.amber : c === "fail" ? Theme.signal : c === "draft" ? Theme.datum : Theme.ink3 }
     // the stage's status, as one sentence under the tabs
@@ -110,9 +110,18 @@ Item {
     readonly property real headY: Theme.paneTop + (ribbonOn ? Theme.lineH + Theme.gridGap : 0)
     // the folded project rail stands on the stage's left edge (the conversation folded, the rail not opened; Main.qml)
     readonly property bool railOnStage: !col && !Frame.railOpen && !Store.focusView
+    // the folded rail's column on the stage's left edge (it stands centred vertically there, Main.qml): the ribbon,
+    // the dock, the size line and every sheet start right of it, so nothing on the stage meets it
+    readonly property real railCol: railOnStage ? 44 + Theme.gap : 0
+    // ── the line under the ribbon (owner-fix-1): every capsule that opens under the ribbon (the tool options, the
+    // assembly, the sketch, the history, the gizmo's modes, a note about the agent) shares the ribbon's left edge and
+    // its width, one height (lineH) and one radius (lineH / 2). Without the ribbon they stand right of the dock and
+    // are sized to what they show.
+    readonly property real lineX: ribbonOn ? ribbon.x : Theme.edge + shift + railCol + 60
+    readonly property real lineW: ribbonOn ? ribbon.width : Math.max(200, (cube.visible ? cube.x : paneX) - Theme.gap - lineX)
     // where a sheet over the stage (the Overview, the Bench) begins: right of the conversation's column or the opened
     // rail, and right of the folded rail too, so the rail never stands over a sheet
-    readonly property real sheetL: Theme.edge + shift + (railOnStage ? 44 + Theme.gap : 0)
+    readonly property real sheetL: Theme.edge + shift + railCol
     // the feature kinds the engine builds (GET /studio, form/modelling.py KINDS): a tool waiting for one appears
     // when it is listed (sweep, loft, rib, mirror, draft, split, move face, planes)
     readonly property var kinds: Store.studio && Store.studio.feature_kinds ? Store.studio.feature_kinds
@@ -221,6 +230,9 @@ Item {
             var ch = Store.benchChapter(e), m = Store.benchModeOf(ch)
             if (Store.mode !== m) Store.setStage(m)
             Store.benchPick(ch, e)
+            // nothing defined yet (a strength study's supports and loads): the setup opens in its row at once
+            var n = Store.benchStep(e)
+            if (n && n.kind === "setup") Store.strengthSetup = { entry: e.id }
             return
         }
         // a feature kind the engine builds that has no panel in the window yet: the request, written in the conversation
@@ -376,7 +388,7 @@ Item {
             // own box, and must stay clear of the dock.
             // With the ribbon showing there is no dock: the stage starts 16 px in, or right of the folded project rail
             // where it stands on the stage's edge (the conversation folded to the bar).
-            readonly property real freeL: Theme.edge + ws.shift + (!ws.ribbonOn ? 76 : ws.railOnStage ? 44 + 16 : 16)
+            readonly property real freeL: Theme.edge + ws.shift + (!ws.ribbonOn ? ws.railCol + 76 : ws.railOnStage ? 44 + 16 : 16)
             readonly property real freeR: ws.paneX - 12
             // The part stands on the bar's centre line (the window's) whenever the free stage has room on both sides
             // of it: at least 60 % of its width. Otherwise, a legend open or a narrow window, it stands in the middle
@@ -406,6 +418,8 @@ Item {
             objectName: "viewport"
             labelRight: ws.paneX
             slack: 0.98
+            // the line under the ribbon: the gizmo's modes stand on it, as every capsule under the ribbon does
+            lineX: ws.lineX; lineW: ws.ribbonOn ? ws.lineW : 0; lineY: ws.headY
             // the part's box takes about three quarters of the free stage's binding side (0.86 with its dimension lines and
             // their numbers: the box alone is measured at 75-78 %, stage_space), a little above its middle
             fill: 0.86; lift: Math.round(0.03 * (lay.bottom - lay.top))
@@ -483,8 +497,8 @@ Item {
 
         // a sketch drawn on the part: the profile on its plane, its tools in the capsule, what to make of it at the foot
         SketchOnPart { id: sketch; anchors.fill: parent; z: 4; vp: vp; source: studio
-            capX: Theme.edge + ws.shift + (ws.ribbonOn ? (ws.railOnStage ? 52 : 0) : 60); capY: ws.headY
-            capMax: Math.max(240, ws.paneX - capX - Theme.gap - (cube.visible ? cube.width + Theme.gap : 0))
+            capX: ws.lineX; capY: ws.headY
+            capMax: ws.lineW; capFill: ws.ribbonOn
             midX: ws.col ? (lay.freeL + lay.freeR) / 2 : lay.mid
             footL: rail.visible && rail.y + rail.height + 8 > footY - 44 ? capX : Theme.edge + ws.shift; footR: ws.paneX - Theme.gap
             footY: Math.min(centre.height - Theme.edge, status.y - 36, ws.col ? 1e9 : Store.barY - Theme.gap)      // above the scale cue, the size line and the bar
@@ -597,7 +611,7 @@ Item {
         Glass {
             id: rail; objectName: "toolDock"
             source: studio; arrive: 3
-            x: Theme.edge + ws.shift; y: ws.headY; z: 6; width: 48; height: railCol.height + 12; radius: 24
+            x: Theme.edge + ws.shift + ws.railCol; y: ws.headY; z: 6; width: 48; height: railCol.height + 12; radius: 24
             // with the ribbon showing, its first group holds the four: no dock, and the stage keeps its column
             visible: !!Store.view && !ws.ribbonOn
             readonly property string mode: Store.mode
@@ -708,14 +722,14 @@ Item {
         }
 
         // ── options of the active tool: one compact capsule, sized to what it says, shown only while it says something ──
-        // With the ribbon it stands at the ribbon's right end, on the same line, when that line has room for it; else
-        // under the ribbon's left end. Without the ribbon, right of the dock as before.
+        // With the ribbon it stands under it, on its left edge and as wide as it (the line under the ribbon, lineX and
+        // lineW). Without the ribbon, right of the dock, sized to what it shows.
         Item {
             id: opts
-            readonly property real x0: Theme.edge + ws.shift + (ws.ribbonOn ? (ws.railOnStage ? 52 : 0) : 60)
-            readonly property real rowEnd: (cube.visible ? cube.x : ws.paneX) - Theme.gap
-            readonly property bool inRow: ws.ribbonOn && ribbon.x + ribbon.width + Theme.gap + capsule.width <= rowEnd
-            x: inRow ? Math.round(ribbon.x + ribbon.width + Theme.gap) : ws.ribbonOn ? ribbon.x : x0; y: inRow ? Theme.paneTop : ws.headY
+            readonly property real x0: ws.lineX
+            readonly property real rowEnd: ws.lineX + ws.lineW
+            readonly property bool inRow: false
+            x: ws.lineX; y: ws.headY
             z: 5; visible: !ws.sim && !!Store.view && !sketch.busyHere
             readonly property real room: Math.max(160, capsule.maxWidth - capsule.lead - 6)
             readonly property bool any: ws.tool === "annotate" || ws.tool === "measure" || ws.tool === "section" || ws.tool === "analyze" || ws.tool === "views"
@@ -723,7 +737,7 @@ Item {
             height: any && !capsule.empty ? capsule.height : 0
             ToolCapsule {
                 id: capsule; objectName: "toolCapsule"; source: studio; visible: opts.any
-                maxWidth: Math.max(200, opts.rowEnd - opts.x0)
+                maxWidth: ws.lineW; minWidth: ws.ribbonOn ? ws.lineW : 0
                 title: Ws.want === "pattern" ? "Pattern" : ws.tool === "annotate" ? ({ fillet: "Fillet", chamfer: "Chamfer", hole: "Hole", shell: "Shell", part: "Part here", text: "Text" }[Ws.want] || "Annotate")
                      : ws.tool === "measure" ? "Measure" : ws.tool === "section" ? "Section" : ws.tool === "analyze" ? "Analyze" : ws.tool === "assembly" ? "Assembly" : ws.tool === "views" ? "Views" : ""
             HudBar { id: viewsBar; objectName: "viewsBar"; shown: ws.tool === "views"; maxWidth: opts.room; cut: true
@@ -869,7 +883,7 @@ Item {
         // an agent is working on another design than this one: named, never jumped to once you are working here
         Rectangle {
             id: elsewhere; objectName: "agentElsewhere"; z: 6
-            x: Math.round(lay.mid - width / 2); y: ws.headY + 4
+            x: Math.round(ws.lineX + (ws.lineW - width) / 2); y: ws.headY + 4
             visible: !!Store.agentElsewhere && !ws.sim
             width: er.implicitWidth + 24; height: 34; radius: 17; color: Theme.glassSolid; border.color: Theme.rule2
             Row { id: er; x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 8
@@ -921,11 +935,11 @@ Item {
 
         // ── bottom left: what you are looking at ─────────────
         Column {
-            id: status
+            id: status; objectName: "stageStatus"
             // above the view buttons; in a narrow window the bar reaches over here, so it stands above the bar instead
             // (there it starts right of the tool dock, which reaches down that far, not under it)
             readonly property bool overBar: !ws.col && ws.compact && width + Theme.edge + 14 + 8 > Store.barX
-            x: overBar && Store.barY - 10 - height < rail.y + rail.height + 8 ? lay.freeL + 4 : Theme.edge + 14 + ws.shift
+            x: overBar && Store.barY - 10 - height < rail.y + rail.height + 8 ? lay.freeL + 4 : Theme.edge + 14 + ws.shift + ws.railCol
             y: Math.round(Math.min(status.foot, overBar ? Store.barY - 10 : centre.height) - height); z: 4;
             readonly property real foot: centre.height - Theme.edge - 6      // the foot of the stage: the size line stands on it
             // where it stands once no build plays (the bar is then taller): the camera frames a build over this
@@ -1005,10 +1019,11 @@ Item {
             id: history; objectName: "historyCapsule"
             source: studio; z: 7
             visible: Store.timelineOpen && !!Store.project && !ws.sim
-            width: Math.max(320, Math.min(760, ws.paneX - Theme.edge - 60 - ws.shift - 24)); height: 48; radius: 24
-            x: Math.round(Math.max(Theme.edge + 60 + ws.shift, Math.min(lay.mid - width / 2, ws.paneX - 12 - width))); y: ws.headY + (opts.height > 0 ? opts.height + Theme.gridGap : 0)
+            // on the line under the ribbon: its left edge, its width, one line's height
+            width: ws.ribbonOn ? ws.lineW : Math.max(320, Math.min(760, ws.lineW)); height: Theme.lineH; radius: Theme.lineH / 2
+            x: ws.lineX; y: ws.headY + (opts.height > 0 ? opts.height + Theme.gridGap : 0)
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function (w) { w.accepted = true } }
-            Tools.Timeline { id: tline; x: 8; width: parent.width - 16; height: 40; anchors.verticalCenter: parent.verticalCenter }
+            Tools.Timeline { id: tline; x: 8; width: parent.width - 16; height: 36; anchors.verticalCenter: parent.verticalCenter }
         }
         Tools.ContextMenu { anchors.fill: parent; z: 8 }
     }

@@ -296,12 +296,22 @@ Rules:
 2. **Equal gaps.** The tabs stand `capGap` from the design capsule; the modes stand in the middle of the room between
    the tabs (or the design capsule) and the tools capsule, so their gap is the same on both sides (at least 12 px).
 3. **The ribbon is centred in its band**, from the conversation's column (or the folded rail, `gap` right of it) to
-   `gap` left of the view cube, within 2 px. When the band has room to spare, half of it goes to the rules between
-   the groups (up to 16 px more at each, in even pixels); when it is narrow the collapse order is unchanged (labels
-   from the right, then More, then the captions). It is one width in every mode, the widest mode's, so it stands in
-   one place and the four tools never move when the mode changes; a mode with fewer tools keeps the room before Hide. The options capsule stands at the ribbon's right end when the line
-   has room, else under the ribbon's left end.
-4. **Sheets start on the panes' line** (`paneTop`) and end `edge` above the window's foot; a veil (the first run's
+   `gap` left of the view cube, within 2 px. It is one width in every mode: the widest mode's natural width with up
+   to 24 px more at each rule, never wider than the band, so it stands in one place and the four tools never move
+   when the mode changes. Inside it **every mode's groups are distributed evenly** (owner-fix-1): the room a mode
+   does not use is shared by all its rules, the one before Hide included, so the gaps between groups and before Hide
+   are equal within a pixel and there is no empty stretch before Hide. The room before the first tool and after Hide
+   is the same (4 px). Captions, icons and labels stand on one centre line: an icon's middle and the middle of a
+   word's capitals, within 1 px. When the band is narrow the collapse order is unchanged (labels from the right, then
+   More, then the captions); a tool is measured with the label it shows now.
+4. **Under the ribbon, one line** (owner-fix-1). Every capsule that opens under the ribbon (the tool options with the
+   assembly's sliders, the sketch, the history, the gizmo's modes) stands on the ribbon's left edge, as wide as the
+   ribbon, `lineH` high (taller only when it wraps) with the radius `lineH / 2`, `gridGap` under it. Without the
+   ribbon they stand right of the dock, sized to what they show.
+5. **The folded rail is a capsule centred vertically** between `paneTop` and `edge` above the window's foot, within
+   2 px, at every size (owner-fix-1): beside the conversation's column, or on the stage's left edge, where the
+   ribbon, the dock, the size line and every sheet start right of it. Opened it is a pane from `paneTop` to the foot.
+6. **Sheets start on the panes' line** (`paneTop`) and end `edge` above the window's foot; a veil (the first run's
    too) covers the top row whole, never half a capsule. Engine work named while a sheet, the Bench, the Overview or the
    palette is open stands on the top row's centre line, not over the sheet's title.
 
