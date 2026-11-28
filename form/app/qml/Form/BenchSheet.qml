@@ -60,10 +60,44 @@ Glass {
         contentHeight: (bs.look === "tiles" ? tiles.implicitHeight : grid.implicitHeight) + 8; clip: true; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { width: 6 }
         BenchTiles { id: tiles; visible: bs.look === "tiles"; x: 8; width: parent.width - 24; find: Store.benchFind; only: bs.only }
-        Grid { id: grid; visible: bs.look === "list"; columns: bs.cols; columnSpacing: 14; rowSpacing: 10; width: parent.width - 8
-            readonly property real cw: Math.floor((width - (bs.cols - 1) * columnSpacing) / bs.cols)
-            Repeater { model: ["design", "check", "make", "document"]
+        // The chapters flow into columns (frame-fit). Four columns side by side when they are of a size; when one
+        // chapter is less than half the longest (Design with three rows beside Check with thirteen), it stands under
+        // the chapter that leaves the columns most even, and the sheet has three columns, none of them mostly empty.
+        // In two columns each chapter goes under the shorter column. Chapters keep their order down each column.
+        Item { id: grid; visible: bs.look === "list"; width: parent.width - 8
+            readonly property int gapX: 14
+            readonly property int gapY: 18
+            readonly property var hs: { var o = []; for (var i = 0; i < rep.count; i++) { var it = rep.itemAt(i); o.push(it ? it.height : 0) } return o }
+            // the columns, each a list of chapter indexes
+            readonly property var layout: {
+                var h = hs, n = h.length
+                if (n < 4) return [[0], [1], [2], [3]].slice(0, Math.max(1, n))
+                if (bs.cols < 2) return [[0, 1, 2, 3]]
+                if (bs.cols < 4) {                    // two columns: each chapter under the shorter one
+                    var cs = [[], []], t = [0, 0]
+                    for (var i = 0; i < n; i++) { var k = t[0] <= t[1] ? 0 : 1; cs[k].push(i); t[k] += h[i] + gapY }
+                    return cs
+                }
+                var hi = Math.max.apply(null, h), lo = Math.min.apply(null, h), s = h.indexOf(lo)
+                if (lo * 2 >= hi) return [[0], [1], [2], [3]]
+                var best = -1, bestMax = 1e9
+                for (var j = 0; j < n; j++) { if (j === s) continue; var m = Math.max(h[j] + gapY + lo, Math.max.apply(null, h.filter(function (x, q) { return q !== j && q !== s })))
+                    if (m < bestMax) { bestMax = m; best = j } }
+                var out = []
+                for (var c = 0; c < n; c++) { if (c === s) continue; out.push(c === best ? [Math.min(c, s), Math.max(c, s)] : [c]) }
+                return out
+            }
+            readonly property int ncol: layout.length
+            readonly property real cw: Math.floor((width - (ncol - 1) * gapX) / ncol)
+            readonly property var pos: { var p = [], tall = 0
+                for (var c = 0; c < layout.length; c++) { var y = 0
+                    for (var r = 0; r < layout[c].length; r++) { var i = layout[c][r]; p[i] = { x: c * (cw + gapX), y: y }; y += (hs[i] || 0) + gapY }
+                    tall = Math.max(tall, y - gapY) }
+                return { at: p, tall: tall } }
+            implicitHeight: pos.tall; height: implicitHeight
+            Repeater { id: rep; model: ["design", "check", "make", "document"]
                 Bench { required property string modelData; required property int index
+                    x: grid.pos.at[index] ? grid.pos.at[index].x : 0; y: grid.pos.at[index] ? grid.pos.at[index].y : 0
                     objectName: "benchCol-" + modelData; chapter: modelData; sheet: true; width: grid.cw; find: Store.benchFind; only: bs.only
                     opacity: bs.on ? 1 : 0
                     Behavior on opacity { SequentialAnimation { PauseAnimation { duration: Theme.move(100 + index * 20) } NumberAnimation { duration: Theme.move(120) } } } } } } }

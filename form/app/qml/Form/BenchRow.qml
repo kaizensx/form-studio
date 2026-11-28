@@ -51,10 +51,14 @@ Item {
         Txt { visible: br.sub !== ""; width: parent.width; text: br.sub; kind: "fine"; tone: 3; elide: Text.ElideRight; wrapMode: Text.NoWrap } }
     // the tail: the number and how it is known, or the state in words. In the sheet's two-line rows they stack.
     Grid { id: tail; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-        columns: br.sub !== "" ? 1 : 3; columnSpacing: 9; rowSpacing: 2; horizontalItemAlignment: Grid.AlignRight; verticalItemAlignment: Grid.AlignVCenter
+        // on one line the name would be cut (Mass & inertia beside "no material chosen" and COMPUTED in the docked
+        // pane): the number and its evidence word stack, right-aligned, and the name keeps its words (frame-fit)
+        readonly property bool crowded: br.sub === "" && br.word === "" && ev.text !== ""
+            && br.gutter + 30 + Math.ceil(nm.implicitWidth) + 8 + Math.ceil(val.implicitWidth) + 9 + Math.ceil(ev.implicitWidth) + 10 + (star.visible ? star.width + 4 : 0) > br.width
+        columns: br.sub !== "" || crowded ? 1 : 3; columnSpacing: 9; rowSpacing: 2; horizontalItemAlignment: Grid.AlignRight; verticalItemAlignment: Grid.AlignVCenter
         opacity: go.visible ? 0 : 1
         readonly property real room: Math.max(60, br.width - br.gutter - 30 - Math.min(Math.ceil(nm.implicitWidth) + 2, br.width * 0.5) - 30)      // the name first: the number takes what is left
-        Txt { objectName: "benchValue"; visible: text !== ""; mono: true; font.pixelSize: br.sub !== "" ? 12 : 11; font.weight: Theme.wMedium; tone: br.sub !== "" ? 1 : 2
+        Txt { id: val; objectName: "benchValue"; visible: text !== ""; mono: true; font.pixelSize: br.sub !== "" ? 12 : 11; font.weight: Theme.wMedium; tone: br.sub !== "" ? 1 : 2
             text: br.word !== "" ? "" : br.value; opacity: br.dim ? 0.5 : 1; wrapMode: Text.NoWrap; elide: Text.ElideRight
             // a short number (the engine's `row`, at most 28 characters: SF 2.41, gap 3.000 mm, no editable
             // features; form/studies.py row()) is always whole and the name gives way to it; only a longer sentence
