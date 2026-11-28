@@ -1,6 +1,7 @@
 """Hands-free setup (form/installer.py AutoJob): installs what is needed without questions, pauses only where the
 person must act, notices when that is done and continues; Skip and Cancel. Nothing is installed: the commands are
 Python one-liners and "detection" is a marker file."""
+import sys
 import os
 import tempfile
 import threading
@@ -11,7 +12,8 @@ from unittest import mock
 
 from form import installer, setup_app
 from form.installer import Found, Method
-from test_installer import PY, cfg_for, fake
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_installer import PY, cfg_for, fake  # noqa: E402
 
 
 def wait(pred, secs=10):

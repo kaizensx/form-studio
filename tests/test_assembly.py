@@ -3,6 +3,8 @@
 Real kernel (build123d) and a temp data folder. The direct tests build tiny solids in this process; the studio tests
 run the worker and the pipeline end to end.
 """
+import sys
+from pathlib import Path
 import csv
 import io
 import math
@@ -20,6 +22,7 @@ from form import assembly as asm, config  # noqa: E402
 from form.design_guide import EXAMPLE  # noqa: E402
 from form.recipes.base import Access, Assembly, Feature, Hardware, Param, Part, Recipe, hinge, slide  # noqa: E402
 from form.studio import Studio  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from printing_cfg import with_printing  # noqa: E402
 
 A = (Align.CENTER, Align.CENTER, Align.MIN)

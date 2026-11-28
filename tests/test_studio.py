@@ -1,4 +1,5 @@
 """Behavioural tests against the real kernel (and the real slicer when installed)."""
+import sys
 import io
 import json
 import os
@@ -11,8 +12,9 @@ from pathlib import Path
 from form import advisor, config, fit as fit_mod, slicer
 from form.recipes import RecipeError, registry
 from form.studio import NODES, Studio, StudioError
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from printing_cfg import with_printing  # noqa: E402
-from form.worker import KernelFailure
+from form.worker import KernelFailure  # noqa: E402
 
 
 def make_studio(tmp, **over):

@@ -1,9 +1,12 @@
 """Library recipes: phone and tablet stand, box with lid, shelf bracket. Real kernel, built in this process."""
+import sys
+from pathlib import Path
 import unittest
 
-from recipe_harness import check, library_contract
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recipe_harness import check, library_contract  # noqa: E402
 
-from form.recipes import RecipeError, registry
+from form.recipes import RecipeError, registry  # noqa: E402
 
 
 class DeviceStand(unittest.TestCase):

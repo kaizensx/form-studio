@@ -6,6 +6,7 @@ every part of a Bambu file landed untransformed at the origin, flattened into on
 Fixtures: tests/fixtures/3mf/*.3mf were written by Bambu Studio 2.9 and Orca Slicer from two boxes (a 20 mm cube and a
 40 x 8 x 6 mm bar, arranged by the slicer); threemf_fixtures.bambu_style builds a three-object file with a modifier
 volume, two plates and two filament colours."""
+import sys
 import os
 import re
 import shutil
@@ -21,6 +22,7 @@ os.environ.setdefault("FORM_SKIP_UI", "1")
 
 from form.recon import mesh  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from threemf_fixtures import bambu_style, expected  # noqa: E402
 
 FIX = Path(__file__).parent / "fixtures" / "3mf"

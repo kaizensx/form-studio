@@ -14,7 +14,8 @@ from pathlib import Path
 
 from form import printers, slicer
 from form.adapters import condition
-from test_slicers import FIX, NOWHERE, base_cfg
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_slicers import FIX, NOWHERE, base_cfg  # noqa: E402
 
 
 def write(path: Path, data) -> None:

@@ -25,6 +25,7 @@ from build123d import Align, Box, Cylinder, Face, Pos, Solid, Vector, Wire  # no
 from form import analysis as an, config, kernel  # noqa: E402
 from form.recipes.base import Feature, Recipe  # noqa: E402
 from form.studio import Studio, StudioError  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from printing_cfg import with_printing  # noqa: E402
 
 A = (Align.CENTER, Align.CENTER, Align.MIN)

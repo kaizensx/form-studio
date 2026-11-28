@@ -23,6 +23,7 @@ from form import conversations, meshprep  # noqa: E402
 from form.conversations import Conversations, ConversationError  # noqa: E402
 from form.recon import mesh  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from big_mesh import sphere, write_sphere_stl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -2,6 +2,7 @@
 
 Real kernel (build123d) and a temp data folder. Nothing here uses a slicer: the share card must say "not sliced".
 """
+import sys
 import json
 import math
 import os
@@ -18,6 +19,7 @@ from form import config, marks, patterns, share, variants  # noqa: E402
 from form.recipes import registry  # noqa: E402
 from form.recipes.base import RecipeError  # noqa: E402
 from form.studio import Studio, StudioError  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from printing_cfg import with_printing  # noqa: E402
 
 A = (Align.CENTER, Align.CENTER, Align.MIN)

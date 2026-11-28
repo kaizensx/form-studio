@@ -2,6 +2,8 @@
 
 Rules first (no kernel), then the real kernel on a temp data folder: the hinged box (two parts, a hinge) and a
 design with two bodies and no assembly declaration."""
+import sys
+from pathlib import Path
 import asyncio
 import io
 import json
@@ -15,6 +17,7 @@ TMP = tempfile.mkdtemp(prefix="form-inspect-")
 from form import config, kernel, materials, selection  # noqa: E402
 from form.design_guide import EXAMPLE  # noqa: E402
 from form.studio import Studio, StudioError  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from printing_cfg import with_printing  # noqa: E402
 
 NO_ASSEMBLY = EXAMPLE.split("    def assembly(self, v):")[0]          # the example box, two bodies, nothing declared

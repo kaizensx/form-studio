@@ -2,6 +2,8 @@
 together; a design that builds several bodies and declares nothing gets a view-only assembly from its solids.
 
 Real kernel, temp data folder (the enclosure and gear pair need the [parts] extra)."""
+import sys
+from pathlib import Path
 import importlib.util
 import os
 import tempfile
@@ -13,6 +15,7 @@ from form import assembly as asm, config  # noqa: E402
 from form.design_guide import EXAMPLE  # noqa: E402
 from form.recipes.assembly import from_solids  # noqa: E402
 from form.studio import Studio  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from printing_cfg import with_printing  # noqa: E402
 from test_assembly import model  # noqa: E402
 

@@ -3,12 +3,15 @@
 Real kernel, built in this process (tests/recipe_harness.py): defaults, every option and the extremes build valid
 solids, interfaces read back off the solid as intended, and the constraints refuse what would not print.
 """
+import sys
+from pathlib import Path
 import math
 import unittest
 
-from recipe_harness import BED, build, check, library_contract
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recipe_harness import BED, build, check, library_contract  # noqa: E402
 
-from form.recipes import RecipeError, registry
+from form.recipes import RecipeError, registry  # noqa: E402
 
 
 class HoseAdapter(unittest.TestCase):

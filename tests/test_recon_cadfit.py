@@ -261,7 +261,10 @@ class Deadline(unittest.TestCase):
 
     def test_without_its_code_it_says_what_it_needs(self):
         from form.recon import cadfit
-        with mock.patch.object(cadfit, "_bundled", return_value=False):
+        # neither the code here nor CADFit's own environment: a machine that installed the module from Settings has
+        # <data>/.engines/recon.cadfit, and status() then answers from it, so that is patched away too
+        with mock.patch.object(cadfit, "_bundled", return_value=False), \
+                mock.patch.object(cadfit, "engine_python", return_value=None):
             st = cadfit.status()
             self.assertFalse(st["installed"])
             self.assertEqual(st["needs"], "form-studio[cadfit]")

@@ -238,19 +238,29 @@ class Installer(unittest.TestCase):
         from form import config, installer
         sw = installer.get("recon.learned")
         self.assertEqual(sw.level, "optional")
-        self.assertIn("3.09 GB", sw.size)
+        self.assertEqual(sw.size, "about 4 GB")                          # the module table: weights and libraries
         self.assertIn("non-commercial", sw.licence)
         cfg = config.load()
         cfg["data"]["dir"] = str(TMP / "data")
         row = installer.survey(cfg, only=["recon.learned"])[0]
         self.assertEqual(row["status"], "missing")
         self.assertFalse(row["default"])                                  # never pre-ticked, never installed by itself
-        self.assertIn("3.09 GB", row["size"])
+        self.assertEqual(row["size"], "about 4 GB")
+        # the row's number is the pinned lock's: this platform's libraries plus the weights, from the module mirror
+        from form.modules import lock, status
+        from form.recon import learned
+        n = lock.size("recon.learned")
+        if n:
+            self.assertEqual(row["module"]["size"], status.size_text(n + learned.WEIGHTS_BYTES))
         self.assertIn("non-commercial", row["licence"])
+        self.assertIn("CC BY-NC 4.0", row["licence"])
         for m in row["methods"]:
             if m["kind"] == "command":
                 self.assertIn("3.09 GB", m["note"])
-                self.assertIn("CC BY-NC 4.0", m["note"])
+                # the note says what the licence means and where it is; the row carries its name (above)
+                self.assertIn("Non-commercial use only", m["note"])
+                self.assertIn("Settings › About › Licences", m["note"])
+                self.assertIn("module mirror", m["note"])
                 self.assertIn("--accept-licence cc-by-nc-4.0", m["commands"][-1])
         self.assertNotIn("recon.learned", installer.auto_ids(installer.survey(cfg)))
 

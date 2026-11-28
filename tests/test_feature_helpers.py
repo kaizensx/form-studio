@@ -1,5 +1,7 @@
 """Standard features at a picked face (form/feature_helpers.py): screw bosses and snap-fit hooks written into the design's
 source, built in the kernel, with their volumes compared with an independent build123d computation."""
+import sys
+from pathlib import Path
 import math
 import os
 import tempfile
@@ -12,6 +14,7 @@ from build123d import Align, Box, Cylinder, Pos  # noqa: E402
 from form import config, engrave, feature_helpers as fh  # noqa: E402
 from form.studio import Studio, StudioError  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_maker_tools import BLOCK  # noqa: E402
 
 C = (Align.CENTER, Align.CENTER, Align.MIN)
