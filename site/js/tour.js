@@ -180,6 +180,13 @@ const brow = (id, cls = "") => {
 };
 const chapterCount = (ch) => D.bench.filter((e) => e.chapter === ch).length;
 const current = (ch) => D.bench.filter((e) => e.chapter === ch && e.state === "current").length;
+const ofChapter = (ch) => D.bench.filter((e) => e.chapter === ch).map((e) => e.id);
+// a docked pane: its rows, the count of them in the header and how many of them are current
+const ROWS = { Check: ["checks", "mass", "strength", "map.thickness", "dfm_cnc", "stack", "critique"],
+               Make: ["release", "exports", "drawing.pmi", "threemf", "freecad", "sheet_flat"],
+               Document: ["drawing", "views", "doc.bom", "doc.measurement_plan", "testplan", "report"] };
+const head = (m) => { const ids = ROWS[m].filter(entry); return `<header><b>${m}</b><span class="n">${ids.length}</span><span class="meta">${rev()} · ${ids.filter((id) => entry(id).state === "current").length} current</span></header>
+    <ul class="tw-rows">${ids.map((id) => brow(id)).join("")}</ul>`; };
 
 // ---------------------------------------------------------------- the window's parts ----------
 const MODES = ["Design", "Check", "Make", "Document"];
@@ -187,7 +194,7 @@ const modeLine = (m) => {
   if (m === "Design") return [`${D.design.features.length} features`, ""];
   if (m === "Check") { const w = D.design.rollup.WARN || 0, f = D.design.rollup.FAIL || 0; return [f ? `${f} failed` : w ? `${w} to review` : "All pass", f || w ? "warn" : ""]; }
   if (m === "Make") { const r = entry("release"); return [r && r.row ? r.row[0].toUpperCase() + r.row.slice(1) : "Not ready", ""]; }
-  return [`${current("document")} ready`, ""];
+  return [`${current("document")} current`, ""];
 };
 const RIBBON = {
   Design: [["Create", [["sketch", "Sketch"], ["extrude", "Extrude"], ["cut", "Cut"], ["revolve", "Revolve"], ["loft", "Loft"]]],
@@ -218,13 +225,10 @@ const PANES = {
   Design: (up) => `<header><b>Tree</b><span class="n">${D.design.features.length}</span><span class="seg"><i class="on">Values</i><i>Source</i></span></header>
     <ol class="tw-tree">${D.design.features.map((f, i) => `<li data-f="${i}"${up && f.id === "upright" ? ' class="sel"' : ""}><span class="mono no">0${i + 1}</span><b>${esc(f.label)}</b><i></i><span class="mono v">${esc(up && f.id === "upright" ? up : f.value)}</span></li>`).join("")}</ol>
     <p class="tw-rb"><i></i></p>`,
-  Check: () => `<header><b>Check</b><span class="n">${chapterCount("check")}</span><span class="meta">${rev()} · ${current("check")} current</span></header>
-    <ul class="tw-rows">${["checks", "mass", "strength", "map.thickness", "dfm_cnc", "stack", "critique"].map((id) => brow(id)).join("")}</ul>
+  Check: () => `${head("Check")}
     <div class="tw-sum"><div class="p"><b>${D.design.rollup.PASS || 0}</b><span>Pass</span></div><div class="${D.design.rollup.WARN ? "w" : ""}"><b>${D.design.rollup.WARN || 0}</b><span>To review</span></div><div><b>${D.design.rollup.FAIL || 0}</b><span>Failed</span></div></div>`,
-  Make: () => `<header><b>Make</b><span class="n">${chapterCount("make")}</span><span class="meta">${rev()} · ${current("make")} current</span></header>
-    <ul class="tw-rows">${["release", "exports", "drawing.pmi", "threemf", "freecad", "sheet_flat"].map((id) => brow(id)).join("")}</ul>`,
-  Document: () => `<header><b>Document</b><span class="n">${chapterCount("document")}</span><span class="meta">${rev()} · ${current("document")} current</span></header>
-    <ul class="tw-rows">${["drawing", "views", "doc.bom", "doc.measurement_plan", "testplan", "report"].map((id) => brow(id)).join("")}</ul>`,
+  Make: () => head("Make"),
+  Document: () => head("Document"),
 };
 const pipe = () => `<footer class="tw-pipe"><i></i><i></i><i></i><i></i><i class="off"></i><span class="mono">${rev()} · ${D.design.rollup.PASS} pass</span><span class="sw"></span></footer>`;
 const pane = (mode, extra = "", arg, cls = "") => `<aside class="tw-pane d-glass ${cls}">${PANES[mode](arg)}${extra}${pipe()}</aside>`;
@@ -439,15 +443,13 @@ scene("shading", [370, 64, 720, 760], () => {
 
 // 7. the Bench: the engine's own listing of this design's studies, routes and documents
 scene("bench", [150, 80, 760, 700], () => {
-  const col = (name, ch, ids) => `<section><header><b>${name}</b><span class="n">${chapterCount(ch)}</span></header><ul class="tw-rows">${ids.map((id) => brow(id, id === "strength" ? "on" : "")).join("")}</ul></section>`;
+  // the sheet lists every entry of each chapter that applies to this design, so a chapter's count is its rows
+  const col = (name, ch) => `<section><header><b>${name}</b><span class="n">${chapterCount(ch)}</span></header><ul class="tw-rows">${ofChapter(ch).map((id) => brow(id, id === "strength" ? "on" : "")).join("")}</ul></section>`;
   const r = R(), def = D.strength.definition;
   return `${top("Check")}${ribbon("Check")}${rail()}${cube()}${stagePart("studio", { box: BOX }).html}
     <div class="tw-sheet d-glass bench"><header><b>The Bench</b><span class="seg"><i class="on">List</i><i>Tiles</i></span><span class="chips"><i class="on">All</i><i>Current</i><i>Not run</i></span><span class="find">${I("search", 14)}Find</span><kbd>⌘B</kbd></header>
       <div class="cols">
-        ${col("Design", "design", ["features", "materials", "inverse", "topology"])}
-        ${col("Check", "check", ["checks", "strength", "mass", "map.thickness", "dfm_cnc", "stack", "critique", "lattice", "dfm_fdm"])}
-        ${col("Make", "make", ["release", "exports", "drawing.pmi", "threemf", "freecad", "project_file", "sheet_flat"])}
-        ${col("Document", "document", ["drawing", "views", "doc.bom", "doc.measurement_plan", "testplan", "report"])}
+        ${col("Design", "design")}${col("Check", "check")}${col("Make", "make")}${col("Document", "document")}
       </div>
       <footer><i class="dot pass"></i><b>Strength</b><span class="mono">SF ${f2(r.safety_factor.value)}</span>${ev("SIMULATED")}<span class="req">Linear static · ${Math.abs(def.loads[0].vector[0])} N along −X on the pilot bore · the underside fixed · 6061-T6</span><span class="btn">Run again</span><span class="btn on">Show on the part</span></footer></div>`;
 });

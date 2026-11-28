@@ -15,12 +15,11 @@ export async function initHow() {
   const scenes = [...document.querySelectorAll("#how-win .scene")];
   const prog = [...document.querySelectorAll("#how-win .win-prog i")];
   const rev = `r${String(d.head).padStart(2, "0")}`;
-  const warns = d.checks.filter((c) => c.status !== "PASS").length;
   // the top row as the app draws it today: the design's capsule, and the four modes with the one in front lit
   const bar = [
     { name: "New design", rev: "", tag: ["Home", "t-ink"], mode: -1 },
     { name: d.name, rev: "r01", tag: ["Building", "t-datum"], mode: 0 },
-    { name: d.name, rev, tag: warns ? [`${warns} to review`, "t-amber"] : ["All pass", "t-pass"], mode: 1 },
+    { name: d.name, rev, tag: ["Checking", "t-datum"], mode: 1 },              // checks() keeps it with the rows shown
     { name: d.name, rev, tag: ["Simulated", "t-amber"], mode: 2 },
   ];
   const modes = [...document.querySelectorAll("#hw-modes i")];
@@ -119,15 +118,21 @@ function checks(d) {
   const list = $("#hw-checks"), cs = d.checks;
   // one row grammar, as the Bench draws it: a state mark, the name, the number, the word that says how it is known
   list.innerHTML = cs.map((c) => `<li><i class="dot ${c.status === "PASS" ? "pass" : "warn"}" aria-hidden="true"></i><span class="nm">${esc(c.label)}</span><span class="val">${esc(c.value)}</span><span class="evw">${esc(String(c.evidence).toUpperCase())}</span></li>`).join("");
-  const lis = [...list.children], pass = $("#hw-pass"), warn = $("#hw-warn");
+  const lis = [...list.children], pass = $("#hw-pass"), warn = $("#hw-warn"), fail = $("#hw-fail"), tag = $("#hw-stage");
+  const scene = $("#how-win .scene.s-checks");
   let shown = -1;
+  // the tiles and the badge count the same rows: the ones shown so far, from site.json's checks
   return (g) => {
     const n = Math.round(span(g, 0, 0.9) * cs.length);
+    const seen = cs.slice(0, n), p = seen.filter((c) => c.status === "PASS").length, f = seen.filter((c) => c.status === "FAIL").length, w = n - p - f;
+    if (scene.classList.contains("on")) {                 // the badge is this screen's only while it is in front
+      const [t, c] = n < cs.length ? [`Checking · ${n} of ${cs.length}`, "t-datum"] : f ? [`${f} failed`, "t-signal"] : w ? [`${w} to review`, "t-amber"] : ["All pass", "t-pass"];
+      if (tag.textContent !== t) { tag.textContent = t; tag.className = `tag ${c}`; }
+    }
     if (n === shown) return;
     shown = n;
     lis.forEach((li, i) => { li.classList.toggle("on", i < n); li.classList.toggle("now", i === n - 1 && n < cs.length); });
-    pass.textContent = cs.slice(0, n).filter((c) => c.status === "PASS").length;
-    warn.textContent = cs.slice(0, n).filter((c) => c.status !== "PASS").length;
+    pass.textContent = p; warn.textContent = w; fail.textContent = f;
   };
 }
 

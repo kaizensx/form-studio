@@ -327,3 +327,4 @@ html:not(.js) .tour-copy { display: grid; gap: 40px; margin-top: 40px; }
 @media (prefers-reduced-motion: reduce) { .js .tour-copy > li { transform: none !important; transition: opacity 200ms linear; } .tw-cv, #tw-frame .desk { transition-duration: 160ms !important; } }
 @media (max-width: 1240px) { .tour-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .tour-tabs::-webkit-scrollbar { display: none; } .tour-tabs button { padding: 0 10px; font-size: 13px; flex: none; } }
 .tw-mesh { position: absolute; image-rendering: auto; }
+.tw-sheet.bench .br { height: 34px; } .tw-sheet .cols section { overflow: hidden; }
