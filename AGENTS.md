@@ -149,3 +149,5 @@ Commands:
 ```
 
 Branches: `main` holds releases; `dev` is where work lands first. Open pull requests against `dev`.
+How a branch gets from a worktree to `dev` (naming, required tests, `scripts/premerge.sh`, crops, conflicts, handing
+off) is `docs/WORKFLOW.md`; every wave and branch with its state is `docs/STATUS.md` (`scripts/status.py`).
