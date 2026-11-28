@@ -38,7 +38,8 @@ import textwrap
 
 from . import canon, featureprog
 
-OPS = ("replace", "insert", "delete", "set_param", "suppress", "restore", "move", "rename")
+OPS = ("replace", "insert", "delete", "set_param", "suppress", "restore", "move", "rename", "split", "lift", "unlift")
+VERIFIED_OPS = ("split", "lift", "unlift")   # accepted only when the design builds the same solid (computed)
 PARAM_FIELDS = ("key", "label", "default", "min", "max", "step", "unit", "group", "feature", "doc", "provenance")
 VERIFY_VERSION = 1
 
@@ -359,6 +360,22 @@ def _apply_one(source: str, op: dict, values: dict) -> str:
         raise _Bad(f"unknown op “{kind}”", "Ops: " + ", ".join(OPS) + ".")
     if kind == "set_param":
         return _set_param(source, op, values)
+    if kind == "split":
+        from . import lumps
+        if not featureprog.is_feature_design(source):
+            raise _Bad("split works on a design written as features")
+        try:
+            return lumps.split(source, str(op.get("feature") or ""))[0]
+        except lumps.Refused as e:
+            raise _Bad(f"split: {e}", e.hint)
+    if kind in ("lift", "unlift"):
+        from . import lift as lift_mod
+        try:
+            if kind == "lift":
+                return lift_mod.lift(source, feature=op.get("feature") or None)["source"]
+            return lift_mod.unlift(source, keys=op.get("params") or None)
+        except lift_mod.Refused as e:
+            raise _Bad(f"{kind}: {e}", e.hint)
     if kind in ("suppress", "restore", "move", "rename"):
         from . import modelling
         if not featureprog.is_feature_design(source):
@@ -528,6 +545,27 @@ def canonical(st, p: dict, verify: bool = True) -> dict:
     return out
 
 
+def same_solid(st, p: dict, source: str, values: dict) -> dict:
+    """{"same", "why", "checks": {volume, faces, bbox}}: does `source` build the head's solid? Built once (form/
+    studio.py _load_design and a summary), compared by volume, face count and bounding box: computed."""
+    from .studio import BUILD_TIMEOUT, H, StudioError
+    base = st.head_summary(p)
+    try:
+        rid = st._load_design(source, "python")
+        s = st._k("summary", key="sv-" + H(rid, values), recipe_id=rid, values=values, tol=0.1, p=p,
+                  timeout=BUILD_TIMEOUT)
+    except StudioError as e:
+        return {"same": False, "why": f"it does not build ({str(e)[:200]})", "checks": {}}
+    checks = _same(base, s)
+    if s.get("skipped"):
+        return {"same": False, "why": "a feature of it was skipped: " + "; ".join(
+            x.get("message", "")[:120] for x in s["skipped"]), "checks": checks}
+    bad = [k for k, ok in checks.items() if not ok]
+    why = ", ".join(bad) + " differ" if bad else ""
+    return {"same": not bad, "why": why, "checks": checks,
+            "volume_mm3": [base["volume_mm3"], s["volume_mm3"]], "faces": [base["faces"], s["faces"]]}
+
+
 # ---- one edit: one build, one revision ---------------------------------------------------------------------------
 
 def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "", origin: str = "agent",
@@ -562,6 +600,12 @@ def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "",
             raise StudioError(pf.message(errs), "Nothing was built. Fix every one in the same edit and send it "
                               "again; preflight=\"warn\" builds anyway.", status=422, kind="preflight",
                               findings=findings)
+    if info["source_changed"] and any(isinstance(o, dict) and o.get("op") in VERIFIED_OPS for o in ops):
+        out_same = same_solid(st, p, new, {**st.rev(p)["values"], **info["values"]})
+        if not out_same["same"]:
+            raise StudioError("The edit does not keep the solid: " + out_same["why"] + ". Nothing was saved.",
+                              "Split or lift by hand (insert and replace ops), or keep the feature as it is.",
+                              status=422, kind="not_same", measured=out_same)
     if not info["source_changed"]:
         if not info["values"]:
             raise StudioError("The ops change nothing.", "Check the op list.")

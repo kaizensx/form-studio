@@ -400,7 +400,17 @@ def _static(source: str, out: list):
     _check_selectors(tree, out)
     _check_finish_order(cls, out)
     _check_parts(cls, out)
+    _check_lumps(source, out)
     return tree
+
+
+def _check_lumps(source: str, out: list) -> None:
+    """One feature per independent operation (form/lumps.py): a label that joins operations, or a method whose new
+    parts share no geometry. A warning: the design builds; the person cannot select or change one of them alone."""
+    from . import lumps
+    for f in lumps.findings(source):
+        out.append(_finding("lump", "warn", f["message"], f["hint"], f["line"], feature=f["feature"],
+                            **({"groups": f["groups"]} if f.get("groups") else {})))
 
 
 # ---- pass 2: the dry run -------------------------------------------------------------------------------------------

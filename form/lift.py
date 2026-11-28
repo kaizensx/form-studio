@@ -1,0 +1,447 @@
+"""Every number that shapes geometry becomes a parameter: literals in feature code lifted into Params.
+
+An agent writes `fillet(a.edges(), 2)` or `Box(v["w"] + 6, 20, 2)`; the 2, the 6 and the 20 shape the part but
+are not parameters, so nothing on the card, the Values view or a drag could change them. lift() rewrites each such
+literal in a feature method (and setup()) as a read of a new parameter whose default is the literal, so the design
+builds the same solid with the same values, and every size, offset, angle, count and radius is a value the person can
+change. Names come from where the literal stands: the feature, the call and the argument (frames_fillet_radius,
+lid_box_height, pins_range_count), made unique.
+
+A lifted parameter's doc starts with MARK and keeps the literal as it was written, so unlift() puts the code back
+exactly as it was (the edit op "unlift"), and lifting again never lifts twice: a literal a later edit writes in a
+feature again takes the same parameter, with the new number as its value (lift() returns it in "values", so the
+literal the agent wrote wins over the value the head carried).
+
+Not lifted, and why (said on the feature's card, form/codeops.py): 0 (no offset), indices and keys (x[0],
+v["w"]), the halving and doubling of a value (/ 2, * 2, ** 2), numbers in a test (if, while, comparisons),
+defaults of v.get, tolerances and budgets (tol=, budget=), strings (text is edited in place, not as a number), and
+numbers outside feature methods (module-level helpers have no values to read).
+"""
+from __future__ import annotations
+
+import ast
+import os
+import re
+
+from . import featureprog
+
+MARK = "Lifted from the code:"
+SKIP_KW = {"tol", "tolerance", "budget", "seed", "quality", "max_solids", "min_solids", "clearance_tol", "mode",
+           "align", "kind", "keep", "rotation_kind", "taper_tol"}
+ARGS = {
+    "Box": ["length", "width", "height"], "Cylinder": ["radius", "height", "arc_size"], "Sphere": ["radius"],
+    "Cone": ["bottom_radius", "top_radius", "height"], "Torus": ["major_radius", "minor_radius"],
+    "Wedge": ["xsize", "ysize", "zsize", "xmin", "zmin", "xmax", "zmax"],
+    "Pos": ["x", "y", "z"], "Location": ["position", "rotation"], "Rot": ["x_angle", "y_angle", "z_angle"],
+    "fillet": ["edges", "radius"], "chamfer": ["edges", "length", "length2"], "offset": ["objects", "amount"],
+    "extrude": ["to_extrude", "amount"], "revolve": ["profiles", "axis", "revolution_arc"],
+    "Circle": ["radius"], "Rectangle": ["width", "height"], "RectangleRounded": ["width", "height", "radius"],
+    "RegularPolygon": ["radius", "side_count"], "Ellipse": ["x_radius", "y_radius"], "Text": ["txt", "font_size"],
+    "SlotOverall": ["width", "height"], "SlotCenterToCenter": ["center_separation", "height"],
+    "GridLocations": ["x_spacing", "y_spacing", "x_count", "y_count"],
+    "PolarLocations": ["radius", "count", "start_angle", "angular_range"], "range": ["count"],
+    "Vector": ["x", "y", "z"], "shell": ["objects", "thickness"], "split": ["objects", "bisect_by"],
+    "CounterBoreHole": ["radius", "counter_bore_radius", "counter_bore_depth", "depth"],
+    "CounterSinkHole": ["radius", "counter_sink_radius", "depth", "counter_sink_angle"],
+    "Hole": ["radius", "depth"], "loft": ["sections"], "sweep": ["sections", "path"],
+}
+ANGLE = re.compile(r"angle|arc|deg|twist|rotation|tilt|lean|draft")
+COUNT = re.compile(r"count|^n$|_n$|number|side_count|teeth|copies")
+SIZE = re.compile(r"radius|length|width|height|thick|size|depth|amount|diam|^d$|spacing|pitch|separation")
+
+
+class Refused(Exception):
+    def __init__(self, msg: str, hint: str = ""):
+        super().__init__(msg)
+        self.hint = hint
+
+
+OPT_OUT = "lift_literals = False"
+
+
+def enabled(source: str = "") -> bool:
+    """Lifting runs on create and update unless FORM_LIFT=0, or the design opts out with `lift_literals = False`
+    in its class (unlift of every parameter writes it, so the literals stay as they were put back)."""
+    if os.environ.get("FORM_LIFT", "1") in ("0", "off", "no"):
+        return False
+    return not re.search(r"^\s+" + re.escape(OPT_OUT) + r"\s*(#.*)?$", source or "", re.M)
+
+
+def auto(source: str) -> tuple[str, dict, list]:
+    """(source, values, new keys) for create_design and update_design: the source lifted when it is a FeatureDesign
+    that has not opted out; the source unchanged, never an error, otherwise (a source the lift cannot read is the
+    build's to report)."""
+    if not enabled(source) or not featureprog.is_feature_design(source):
+        return source, {}, []
+    try:
+        r = lift(source)
+    except Exception:                                    # noqa: BLE001 - lifting is a help, never a refusal
+        return source, {}, []
+    return r["source"], r["values"], r["params"]
+
+
+def _name(f) -> str:
+    return f.id if isinstance(f, ast.Name) else (f.attr if isinstance(f, ast.Attribute) else "")
+
+
+def _num(n):
+    """The number a literal node stands for (a Constant or a negated one), or None."""
+    if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+        return n.value
+    if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)) and isinstance(n.operand, ast.Constant) \
+            and isinstance(n.operand.value, (int, float)) and not isinstance(n.operand.value, bool):
+        return -n.operand.value if isinstance(n.op, ast.USub) else n.operand.value
+    return None
+
+
+class _Site:
+    __slots__ = ("node", "value", "key", "label", "unit", "lo", "hi", "step", "is_int", "text", "fid", "why")
+
+    def __init__(self, node, value, fid):
+        self.node, self.value, self.fid = node, value, fid
+        self.key = self.label = self.unit = self.text = self.why = ""
+        self.lo = self.hi = self.step = 0.0
+        self.is_int = isinstance(value, int)
+
+
+def _slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")
+
+
+def _walk(fn, fid: str, sites: list, skipped: list) -> None:
+    """Every number in fn that shapes geometry (sites) and every one left as it is with the reason (skipped)."""
+    parents = {}
+    for n in ast.walk(fn):
+        for c in ast.iter_child_nodes(n):
+            parents[c] = n
+    seen = set()
+    for n in ast.walk(fn):
+        if id(n) in seen:
+            continue
+        val = _num(n)
+        if val is None:
+            continue
+        if isinstance(n, ast.Constant) and isinstance(parents.get(n), ast.UnaryOp) and _num(parents[n]) is not None:
+            continue                                  # its sign is part of the literal: the UnaryOp is the site
+        seen.add(id(n))
+        why = _why_not(n, val, parents, fn)
+        if why:
+            skipped.append({"feature": fid, "line": n.lineno, "literal": ast.unparse(n), "why": why})
+            continue
+        s = _Site(n, val, fid)
+        _name_site(s, parents)
+        sites.append(s)
+
+
+def _why_not(n, val, parents, fn) -> str:
+    p = parents.get(n)
+    if val == 0:
+        return "0: no offset or size to change"
+    chain = []
+    x = n
+    while x is not None and x is not fn:
+        chain.append(x)
+        x = parents.get(x)
+    for c, up in zip(chain, chain[1:] + [None]):
+        if isinstance(up, ast.Subscript) and c is up.slice:
+            return "an index or key"
+        if isinstance(up, (ast.Compare, ast.If, ast.While, ast.IfExp, ast.Assert)) and c is not getattr(up, "body", None) \
+                and (isinstance(up, ast.Compare) or c is getattr(up, "test", None)):
+            return "part of a test, not a size"
+        if isinstance(up, ast.keyword) and up.arg in SKIP_KW:
+            return f"{up.arg}=: a tolerance or setting, not a size"
+        if isinstance(up, ast.Call) and _name(up.func) == "get" and c in up.args[1:]:
+            return "the default of v.get"
+        if isinstance(up, ast.Call) and _name(up.func) in ("feature", "Param", "Feature"):
+            return "a declaration, not geometry"
+        if isinstance(up, (ast.Lambda,)) and False:
+            pass
+    if isinstance(p, ast.BinOp) and p.right is n:
+        if isinstance(p.op, ast.Pow):
+            return "an exponent"
+        if isinstance(p.op, (ast.Div, ast.FloorDiv, ast.Mod)) and val in (2, 2.0):
+            return "halving a value"
+        if isinstance(p.op, ast.Mult) and val in (2, 2.0, 0.5, -1):
+            return "doubling, halving or flipping a value"
+    if isinstance(p, ast.BinOp) and p.left is n and isinstance(p.op, ast.Mult) and val in (2, 2.0, 0.5, -1):
+        return "doubling, halving or flipping a value"
+    if isinstance(p, ast.Call) and _name(p.func) in ("Axis", "Plane", "Align") or \
+            (isinstance(p, (ast.Tuple, ast.List)) and isinstance(parents.get(p), ast.Call)
+             and _name(parents[p].func) in ("Axis", "Plane", "Vector") and val in (1, -1)):
+        return "a direction, not a size"
+    return ""
+
+
+def _name_site(s: _Site, parents) -> None:
+    n = s.node
+    ctx, arg, extra = "", "", False
+    x = n
+    while x is not None:
+        up = parents.get(x)
+        if up is None:
+            break
+        if isinstance(up, ast.keyword):
+            arg = up.arg or ""
+            call = parents.get(up)
+            ctx = _name(call.func) if isinstance(call, ast.Call) else ""
+            break
+        if isinstance(up, ast.Call) and x is not up.func:
+            ctx = _name(up.func)
+            if x in up.args:
+                names = ARGS.get(ctx, [])
+                i = up.args.index(x)
+                arg = names[i] if i < len(names) else f"arg{i + 1}"
+            break
+        if isinstance(up, (ast.BinOp, ast.UnaryOp)):
+            extra = True
+        if isinstance(up, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+            t = up.targets[0] if isinstance(up, ast.Assign) else up.target
+            arg = t.id if isinstance(t, ast.Name) else ""
+            break
+        if isinstance(up, ast.Return):
+            break
+        x = up
+    words = [w for w in (_slug(ctx), _slug(arg)) if w]
+    tail = "_".join(words) or "value"
+    if extra:
+        tail += "_offset"
+    s.key = f"{s.fid}_{tail}"[:44]
+    nice = " ".join(w.replace("_", " ") for w in words) or "value"
+    s.label = (s.fid.replace("_", " ").capitalize() + ": " + nice + (" offset" if extra else ""))[:60]
+    v = float(s.value)
+    w = (arg or ctx).lower()
+    if ANGLE.search(w) or ctx == "Rot":
+        s.unit, s.lo, s.hi, s.step = "deg", min(-360.0, v), max(360.0, v), 1.0
+    elif s.is_int and (COUNT.search(w) or ctx in ("range", "GridLocations", "PolarLocations")):
+        s.unit, s.lo, s.hi, s.step = "", float(max(1, min(int(v), 1))), float(max(int(v) * 3, int(v) + 6)), 1.0
+    elif v > 0 and SIZE.search(w) and not extra:
+        s.unit, s.lo, s.hi, s.step = "mm", _r(v * 0.1), _r(max(v * 5, v + 10)), _step(v)
+    else:
+        span = max(abs(v) * 2, 20.0)
+        s.unit, s.lo, s.hi, s.step = "mm", _r(v - span), _r(v + span), _step(v)
+    s.is_int = s.is_int and s.unit == ""            # a count stays whole; 3 in Box(..., 3) is 3 mm and may be 2.5
+    if s.label.endswith("count") is False and s.unit == "" and ctx == "range":
+        s.label = s.fid.replace("_", " ").capitalize() + ": count"
+
+
+def _r(x: float) -> float:
+    return float(f"{x:.4g}")
+
+
+def _step(v: float) -> float:
+    a = abs(v)
+    return 0.01 if a < 1 else 0.1 if a < 50 else 1.0
+
+
+def _offsets(source: str) -> list:
+    out, n = [0], 0
+    for ln in source.encode("utf-8").splitlines(keepends=True):
+        n += len(ln)
+        out.append(n)
+    return out
+
+
+def _lifted(tree) -> dict:
+    """{key: {"feature", "text", "call"}} of the parameters an earlier lift made (their doc holds MARK)."""
+    out = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and _name(n.func) == "Param" and n.args and isinstance(n.args[0], ast.Constant):
+            doc = None
+            if len(n.args) >= 10 and isinstance(n.args[9], ast.Constant):
+                doc = n.args[9].value
+            for k in n.keywords:
+                if k.arg == "doc" and isinstance(k.value, ast.Constant):
+                    doc = k.value.value
+            if isinstance(doc, str) and doc.startswith(MARK):
+                m = re.match(re.escape(MARK) + r" (\S+) wrote (.+)$", doc)
+                out[n.args[0].value] = {"feature": m.group(1) if m else "", "text": m.group(2) if m else "",
+                                        "call": n}
+    return out
+
+
+def _declared_keys(tree) -> set:
+    return {n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and _name(n.func) == "Param"
+            and n.args and isinstance(n.args[0], ast.Constant)}
+
+
+def _targets(tree, feature: str | None):
+    cls = featureprog._feature_class(tree)
+    if cls is None:
+        return None, []
+    fns = []
+    for n in cls.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and (featureprog._is_feature(n) or n.name == "setup"):
+            if feature and n.name != feature:
+                continue
+            args = [a.arg for a in n.args.args]
+            if len(args) >= 2 and args[1] == "v":
+                fns.append(n)
+    return cls, fns
+
+
+def plan(source: str, feature: str | None = None) -> dict:
+    """What lift would do, without doing it: {"sites": [...], "skipped": [...]}."""
+    tree = ast.parse(featureprog.strip_partial(source))
+    cls, fns = _targets(tree, feature)
+    sites: list = []
+    skipped: list = []
+    for fn in fns:
+        _walk(fn, fn.name, sites, skipped)
+    return {"sites": [{"feature": s.fid, "line": s.node.lineno, "literal": ast.unparse(s.node), "key": s.key,
+                       "label": s.label, "unit": s.unit} for s in sites], "skipped": skipped}
+
+
+def lift(source: str, feature: str | None = None) -> dict:
+    """{"source", "params": [new keys], "values": {key: literal} (keys re-used with a new number), "skipped"}.
+    The same source when nothing is to lift. Raises Refused for a source that is not a FeatureDesign or has no
+    literal params list."""
+    from . import edits
+    source = featureprog.strip_partial(source)
+    tree = ast.parse(source)
+    cls, fns = _targets(tree, feature)
+    if cls is None:
+        raise Refused("only a design written as features is lifted", "get_design_source shows its canonical form.")
+    lst, _calls = edits._param_calls(tree)
+    if lst is None:
+        raise Refused("the design has no literal params = [...] list to add parameters to",
+                      "Declare params = [Param(...), ...] in the class.")
+    sites: list = []
+    skipped: list = []
+    for fn in fns:
+        _walk(fn, fn.name, sites, skipped)
+    if not sites:
+        return {"source": source, "params": [], "values": {}, "skipped": skipped}
+    old = _lifted(tree)
+    taken = _declared_keys(tree)
+    by_feat_key: dict = {}
+    for k, info in old.items():
+        by_feat_key.setdefault(k, info)
+    used_now: set = set()
+    new_params, values = [], {}
+    for s in sites:
+        base = s.key
+        k = base
+        i = 2
+        # a parameter this lift made before, for the same place, is used again (its number may have changed)
+        while k in used_now or (k in taken and k not in old) or (k in old and old[k]["feature"] != s.fid):
+            k = f"{base}_{i}"
+            i += 1
+        if k != base:
+            s.label = f"{s.label} {i - 1}"[:60]
+        s.key = k
+        used_now.add(k)
+        s.text = ast.unparse(s.node)
+        if k in old:
+            values[k] = float(s.value)
+        else:
+            new_params.append(s)
+    # the code: each literal becomes a read of its parameter (whole numbers stay whole: int(v[...]))
+    off = _offsets(source)
+    raw = source.encode("utf-8")
+    edits_at = []
+    for s in sites:
+        a = off[s.node.lineno - 1] + s.node.col_offset
+        b = off[s.node.end_lineno - 1] + s.node.end_col_offset
+        read = f'v["{s.key}"]'
+        edits_at.append((a, b, (f"int({read})" if s.is_int else read).encode("utf-8")))
+    for a, b, t in sorted(edits_at, reverse=True):
+        raw = raw[:a] + t + raw[b:]
+    out = raw.decode("utf-8")
+    for s in new_params:
+        hi = max(s.hi, float(s.value))
+        lo = min(s.lo, float(s.value))
+        spec = {"key": s.key, "label": s.label, "default": s.value, "min": lo, "max": hi, "step": s.step,
+                "unit": s.unit, "group": "form", "feature": s.fid if s.fid != "setup" else "",
+                "doc": f"{MARK} {s.fid} wrote {s.text}"}
+        out = edits._insert_param(out, spec)
+    ast.parse(out)
+    return {"source": out, "params": [s.key for s in new_params], "values": values, "skipped": skipped}
+
+
+def unlift(source: str, keys: list | None = None) -> str:
+    """The source with lifted parameters (all, or `keys`) put back as the literals they were: each read becomes the
+    parameter's default as a literal (as written, when the default is still the number lifted), and the Param goes."""
+    from . import edits
+    source = featureprog.strip_partial(source)
+    tree = ast.parse(source)
+    old = _lifted(tree)
+    want = [k for k in (keys or list(old)) if k in old]
+    if keys and len(want) != len(keys):
+        bad = [k for k in keys if k not in old]
+        raise Refused("not lifted parameters: " + ", ".join(bad), "unlift takes keys of parameters lift made.")
+    if not want:
+        return source
+    lits = {}
+    for k in want:
+        call = old[k]["call"]
+        d = call.args[2] if len(call.args) > 2 else None
+        try:
+            dv = ast.literal_eval(d) if d is not None else None
+        except ValueError:
+            dv = None
+        text = old[k]["text"]
+        try:
+            same = text and float(ast.literal_eval(text)) == float(dv)
+        except (ValueError, TypeError, SyntaxError):
+            same = False
+        lits[k] = text if same else (repr(dv) if dv is not None else text)
+    off = _offsets(source)
+    raw = source.encode("utf-8")
+    spans = []
+    for n in ast.walk(tree):
+        node, key = None, None
+        if isinstance(n, ast.Call) and _name(n.func) == "int" and len(n.args) == 1 and _vread(n.args[0]) in lits:
+            node, key = n, _vread(n.args[0])
+        elif _vread(n) in lits:
+            node, key = n, _vread(n)
+        if node is None:
+            continue
+        a = off[node.lineno - 1] + node.col_offset
+        b = off[node.end_lineno - 1] + node.end_col_offset
+        spans.append((a, b, lits[key]))
+    spans.sort()
+    clean, last = [], -1
+    for a, b, t in spans:                            # int(v["k"]) and the v["k"] inside it: the outer one only
+        if a < last:
+            continue
+        clean.append((a, b, t))
+        last = b
+    for a, b, t in reversed(clean):
+        raw = raw[:a] + t.encode("utf-8") + raw[b:]
+    out = raw.decode("utf-8")
+    for k in want:
+        out = edits._delete_param(out, k)
+    if keys is None or set(want) == set(old):        # everything put back: keep it so (no lift on the next update)
+        out = _opt_out(out)
+    return out
+
+
+def _opt_out(source: str) -> str:
+    if not enabled(source):
+        return source
+    tree = ast.parse(source)
+    cls = featureprog._feature_class(tree)
+    first = cls.body[0]
+    if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and len(cls.body) > 1:
+        first = cls.body[1]
+    lines = source.splitlines()
+    ln = lines[first.lineno - 1]
+    ind = ln[:len(ln) - len(ln.lstrip())]
+    return "\n".join(lines[:first.lineno - 1] + [ind + OPT_OUT] + lines[first.lineno - 1:]) + "\n"
+
+
+def opt_in(source: str) -> str:
+    """The source without the opt-out line (lift runs again on the next update)."""
+    return re.sub(r"^\s+" + re.escape(OPT_OUT) + r"\s*(#.*)?\n", "", source, flags=re.M)
+
+
+def _vread(n):
+    if isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "v" \
+            and isinstance(n.slice, ast.Constant) and isinstance(n.slice.value, str):
+        return n.slice.value
+    return None
+
+
+def _tidy_params(source: str) -> str:
+    """Deleting the last parameters of a multi-line list leaves a line of spaces before `]`: take it out."""
+    return re.sub(r",?\n[ \t]+\]", lambda m: "]" if m.group(0).strip(", \n\t") == "]" else m.group(0), source)

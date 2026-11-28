@@ -729,7 +729,11 @@ class Studio:
         """
         if language == "python":
             from . import featureprog
+            from . import lift as lift_mod
             source = featureprog.strip_partial(source)
+            source, lifted, _keys = lift_mod.auto(source)      # every number in the features becomes a parameter
+            if lifted:
+                values = {**lifted, **(values or {})}
         rid = self._load_design(source, language)
         refs = {}
         for r in references or []:
@@ -988,7 +992,11 @@ class Studio:
             language = "openscad" if self.rid(p).startswith(SCAD_PREFIX) else "python"
         if language == "python":
             from . import featureprog
+            from . import lift as lift_mod
             source = featureprog.strip_partial(source)
+            source, lifted, _keys = lift_mod.auto(source)      # a literal written again wins over the carried value
+            if lifted:
+                values = {**lifted, **(values or {})}
         rid = self._load_design(source, language)
         new = self.recipes[rid]
         # The build runs outside the project lock (it can take minutes), so a rename or a note is never held up by
