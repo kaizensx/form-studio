@@ -60,7 +60,8 @@ def journey_stack(ui):
     ui.check(not any("mesh" in f for f in stack_tools.lean(r)["draw"]["faces"]), "an agent reads the loop without the triangles")
     gl = ui.find(name="stackGapLabel")
     ui.check(gl is not None and gl.isVisible() and "3.00 mm" in " ".join(ui.texts(gl)), "the gap's length stands at its middle")
-    ui.check("RSS" in " ".join(ui.texts(ui.item("legendStrip"))), "the strip says RSS")
+    # the strip is one line by default (pro frame): the spread is in its fold (legendLimits), and the card says it too
+    ui.check("RSS" in " ".join(ui.texts(ui.item("legendStrip"))) + str(ui.item("legendLimits").property("text")), "the strip says RSS")
     ui.check("Not told here" in str(ui.item("legendLimits").property("text")), "the strip says what the loop does not tell")
     ui.check(ui.sees("Worst case", within=ui.item("benchCard")), "the card has the numbers")
     crop(ui, "stack")

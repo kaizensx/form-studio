@@ -67,7 +67,8 @@ def one(ui, name, **spec):
     ui.check(all(h - l > 1 for l, h in zip(lo, hi)), "inside its region")
     dn = d["density"]
     ui.check(dn["measured"] is not None and abs(dn["drawn"] - dn["measured"]) < 0.08, f"the drawn lattice is as dense as the built one ({dn['drawn']:.3f} against {dn['measured']:.3f})")
-    strip = " ".join(ui.texts(ui.item("legendStrip")))
+    # the strip is one line by default (pro frame): the title shows, the densities are in its fold (legendLimits)
+    strip = " ".join(ui.texts(ui.item("legendStrip"))) + " " + str(ui.item("legendLimits").property("text"))
     ui.check("Relative density" in strip and "built " in strip and " measured" in strip, "the strip names the density and how it is known")
     ui.check("Not told here" in str(ui.item("legendLimits").property("text")), "and what it does not tell")
     ui.check(ui.sees("The built solid", within=ui.item("benchCard")), "the card has the three densities")
