@@ -611,6 +611,8 @@ QtObject {
         applyStageView()
     }
     function setView(name) { viewName = name; if (viewer) viewer.setView(name, true) }
+    property var viewCube: null              // the view cube (ViewCube.qml), for the palette and the journeys
+    function setViewAt(name, a, e) { viewName = name; if (viewer) viewer.setAzEl(a, e, true) }     // the view cube's edges and corners
     function setSection(axis, t) { section = { axis: axis || "", t: t === undefined ? 0.5 : t }; applyStageView() }
     function toggleCompanions() { companions = !companions; applyStageView() }
     function toggleDims() { dims = !dims; applyStageView() }

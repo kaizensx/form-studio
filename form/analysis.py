@@ -30,7 +30,7 @@ import math
 import numpy as np
 from . import fsutil
 
-ANALYSIS_VERSION = 7
+ANALYSIS_VERSION = 8
 MAPS = ("thickness", "overhang", "section", "features", "zebra", "curvature", "draft")
 MAP_LABEL = {"thickness": "Wall thickness", "overhang": "Overhangs", "section": "Layer cross-section", "features": "Small features",
              "zebra": "Zebra stripes", "curvature": "Curvature", "draft": "Draft angle"}
@@ -473,11 +473,42 @@ def curvature_scale(values, area_w, floor: float = 1e-6) -> float:
     return float(v[o][min(len(v) - 1, int(np.searchsorted(c, 0.95 * c[-1])))])
 
 
+# the calm diverging ramp for curvature and draft: a neutral band, a muted tint, and the full hue only past the end
+CURV_FLAT = 0.12                 # |k| under this share of the scale is drawn as clay (a neutral band near zero)
+CURV_TINT = 0.34                 # at the scale (the 95th percentile) the colour is this far from clay to its hue
+CURV_FULL = 2.0                  # the full hue from this many times the scale: only the tightest curves
+DRAFT_TINT = 0.22                # a passing face: this far from clay to its side's hue, at the threshold
+DRAFT_FAIL = (236, 98, 74)       # the fail colour on a map: the signal hue, a shade deeper so a wall that fails reads
+                                 # firm, not neon, under the stage's light
+DRAFT_FADE = 12.0                # ... fading to clay over this many degrees past it
+
+
+def _ease(t):
+    return t * t * (3 - 2 * t)
+
+
+def curvature_ramp(k) -> np.ndarray:
+    """How far from clay (0) to the hue (1) at k = |curvature| / scale: 0 inside the neutral band, CURV_TINT at the
+    scale, 1 at CURV_FULL times it. Eased inside each span, so no contour shows where none is."""
+    k = np.abs(np.nan_to_num(np.asarray(k, dtype=np.float64)))
+    a = np.clip((k - CURV_FLAT) / (1 - CURV_FLAT), 0, 1)
+    b = np.clip((k - 1) / (CURV_FULL - 1), 0, 1)
+    return np.where(k <= 1, CURV_TINT * _ease(a), CURV_TINT + (1 - CURV_TINT) * _ease(b))
+
+
 def curvature_colours(values, scale: float) -> np.ndarray:
-    """Signed curvature on a diverging ramp: concave (saddle for Gaussian) blueprint, flat clay, convex amber."""
+    """Signed curvature on a calm diverging ramp: concave (saddle for Gaussian) blueprint, flat clay, convex amber.
+    Near zero is one neutral band; up to the scale (the 95th percentile) the hue is a tint; it saturates only past it,
+    where a curve is tighter than nearly all of the part's."""
     k = np.nan_to_num(np.asarray(values, dtype=np.float64)) / max(scale, 1e-12)
-    rgb = np.where((k >= 0)[:, None], _lerp(CLAY, AMBER, np.sqrt(np.clip(k, 0, 1))), _lerp(CLAY, BLUEPRINT, np.sqrt(np.clip(-k, 0, 1))))
+    t = curvature_ramp(k)
+    rgb = np.where((k >= 0)[:, None], _lerp(CLAY, AMBER, t), _lerp(CLAY, BLUEPRINT, t))
     return _rgba(rgb)
+
+
+def ramp_stop(t: float, hue) -> str:
+    """The colour t of the way from clay to `hue`, as the legend names it."""
+    return _hex(np.rint(_lerp(CLAY, hue, np.asarray([t]))[0]))
 
 
 def pull_dir(pull) -> np.ndarray:
@@ -508,11 +539,15 @@ def draft_field(normals, pull, min_draft: float = 1.0):
     return a, cls
 
 
-def draft_colours(angle, cls) -> np.ndarray:
-    rgb = np.tile(np.asarray(CLAY, dtype=np.float64), (len(angle), 1))
-    rgb[cls == DR_PLUS] = _lerp(DATUM, CLAY, (np.asarray(angle)[cls == DR_PLUS] - 3) / 60)
-    rgb[cls == DR_MINUS] = _lerp(BLUEPRINT, CLAY, (-np.asarray(angle)[cls == DR_MINUS] - 3) / 60)
-    rgb[cls == DR_FAIL] = SIGNAL
+def draft_colours(angle, cls, min_draft: float = 1.0) -> np.ndarray:
+    """Only the failing area is saturated (signal). A passing face is clay with a faint tint of its side (datum along
+    the pull, blueprint the other way), firmest at the threshold and gone DRAFT_FADE degrees past it."""
+    a = np.abs(np.asarray(angle, dtype=np.float64))
+    t = DRAFT_TINT * (1 - np.clip((a - float(min_draft)) / DRAFT_FADE, 0, 1))
+    rgb = np.tile(np.asarray(CLAY, dtype=np.float64), (len(a), 1))
+    rgb[cls == DR_PLUS] = _lerp(CLAY, DATUM, t[cls == DR_PLUS])
+    rgb[cls == DR_MINUS] = _lerp(CLAY, BLUEPRINT, t[cls == DR_MINUS])
+    rgb[cls == DR_FAIL] = DRAFT_FAIL
     return _rgba(rgb)
 
 
@@ -975,12 +1010,17 @@ def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation
                     ([{"color": _hex(CLAY), "label": "0 everywhere", "note": "no face of this design curves this way (a faceted "
                        "or prismatic part is all planes)" if kind != "gaussian" else "no face curves both ways (planes, cylinders, cones)"}]
                      if sc <= (1e-9 if kind == "gaussian" else 1e-6) else
-                     [{"color": _hex(BLUEPRINT), "label": f"≤ −{sc:.2g}{radius}", "note": neg + f" ({units[kind]})"},
-                      {"color": _hex(CLAY), "label": "0", "note": flat},
-                      {"color": _hex(AMBER), "label": f"≥ +{sc:.2g}{radius}", "note": pos + f" ({units[kind]})"}]),
+                     [{"color": _hex(BLUEPRINT), "to": ramp_stop(CURV_TINT, BLUEPRINT),
+                       "label": f"≤ −{sc:.2g}{radius}", "note": neg + f" ({units[kind]}); a tint up to here, full colour "
+                       f"only past {CURV_FULL:g}× (the 95th percentile is the scale)"},
+                      {"color": _hex(CLAY), "label": f"|k| < {CURV_FLAT * sc:.2g}", "note": flat + ": a neutral band"},
+                      {"color": ramp_stop(CURV_TINT, AMBER), "to": _hex(AMBER),
+                       "label": f"≥ +{sc:.2g}{radius}", "note": pos + f" ({units[kind]}); full colour "
+                       f"only past ±{CURV_FULL * sc:.2g}"}]),
                     f"Computed from the B-rep surface at each of {len(P):,} vertices (OCCT GeomLProp, second derivatives), not "
-                    "from the triangles. The ramp ends at the 95th percentile of the curved surface, so one tight fillet does "
-                    "not wash out the rest. A colour jump across an edge is a curvature jump (G1, not G2).",
+                    "from the triangles. Near zero is one neutral band; up to the 95th percentile of the curved surface the "
+                    f"colour is a tint, full only past {CURV_FULL:g} times that, so one tight fillet does not wash out the rest. "
+                    "A colour jump across an edge is a curvature jump (G1, not G2).",
                     "Per face: it does not see a crease where two faces meet (the zebra stripes show that), and it is the shape "
                     "of the surface, not its strength or how it moulds or prints.",
                     hover="{v} " + units[kind], none="")}
@@ -995,7 +1035,7 @@ def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation
         d = pull_dir(pull)
         a, cls = draft_field(f["N"], d, float(min_draft))
         vals = a
-        col = draft_colours(a, cls)
+        col = draft_colours(a, cls, float(min_draft))
         ta = np.degrees(np.arcsin(np.clip(tri_n @ d, -1, 1)))
         fail = np.abs(ta) < float(min_draft)
         pid = pull if isinstance(pull, str) else ",".join(f"{x:g}" for x in d)
@@ -1007,9 +1047,11 @@ def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation
         out["verdict"] = "pass" if not fail.any() else "fail"
         out["legend"] = _legend(
             "Draft angle", "°",
-            [{"color": _hex(DATUM), "to": _hex(CLAY), "label": f"+{min_draft:g}° and more", "note": f"releases along the pull ({pid})"},
-             {"color": _hex(SIGNAL), "label": f"under {min_draft:g}° either way", "note": f"fails: drags on the mould · {out['stats']['fail_mm2']:g} mm²"},
-             {"color": _hex(BLUEPRINT), "to": _hex(CLAY), "label": f"−{min_draft:g}° and less", "note": "releases the other way (the other half)"}],
+            [{"color": ramp_stop(DRAFT_TINT, DATUM), "to": _hex(CLAY), "label": f"+{min_draft:g}° and more",
+              "note": f"passes: releases along the pull ({pid}); the tint is gone by +{min_draft + DRAFT_FADE:g}°"},
+             {"color": _hex(DRAFT_FAIL), "label": f"under {min_draft:g}° either way", "note": f"fails: drags on the mould · {out['stats']['fail_mm2']:g} mm²"},
+             {"color": ramp_stop(DRAFT_TINT, BLUEPRINT), "to": _hex(CLAY), "label": f"−{min_draft:g}° and less",
+              "note": "passes: releases the other way (the other half)"}],
             f"Angle between each surface and the pull direction {pid}, from the B-rep's normal at {len(P):,} vertices; "
             f"the areas are the triangles' ({tol:g} mm tessellation). Threshold {min_draft:g}°.",
             "Normals only: it does not find undercuts hidden behind other material, a parting line or side actions, and the "

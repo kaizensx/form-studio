@@ -41,7 +41,15 @@ void MAIN()
         BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
         SPECULAR_AMOUNT = 0.0;
     } else if (uShade > 3.5) {
-        EMISSIVE_COLOR = uFlat.rgb + uGlow.rgb;
+        // silhouette: one ink laid on the paper, not a black block. It is flat (the outline is the point), lifts a
+        // breath on faces that look up, as ink thins where the brush leaves the page, and gives way to the paper only
+        // at grazing angles, so the outline of a curved part is soft. The mix is in linear light, where a few per cent
+        // of paper is already a visible lift: the shares are small on purpose. Paper: the stage's (light or slate).
+        vec3 vn = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+        vec3 paper = uFilmic > 0.5 ? vec3(0.018, 0.020, 0.024) : vec3(0.80, 0.78, 0.74);
+        float lift = 0.006 * clamp(n.y, 0.0, 1.0);
+        float soft = 0.6 * pow(1.0 - clamp(abs(vn.z), 0.0, 1.0), 5.0);
+        EMISSIVE_COLOR = mix(uFlat.rgb, paper, clamp(lift + soft, 0.0, 1.0)) + uGlow.rgb;
         BASE_COLOR = vec4(0.0, 0.0, 0.0, 1.0);
         SPECULAR_AMOUNT = 0.0;
     }
@@ -66,7 +74,15 @@ void MAIN()
     // (a veil has no inside: its back faces would draw the section's cap through it)
     if (uGhost > 0.5 && !gl_FrontFacing)
         discard;
-    if (uGhost > 0.0) {
+    if (uGhost > 0.0 && uShade > 2.5 && uShade < 3.5) {
+        // X-ray: a cool tinted glass, not washed-out clay. On paper it is a slate veil (it darkens the page), in the
+        // dark room a pale one; nearly clear where it faces the eye and firm where it turns away, so the form reads
+        // from its own outline and the edges drawn through it stay crisp over a quiet field
+        vec3 tint = uFilmic > 0.5 ? vec3(0.42, 0.50, 0.58) : vec3(0.10, 0.14, 0.19);
+        EMISSIVE_COLOR = tint + uGlow.rgb;
+        BASE_COLOR = vec4(0.0, 0.0, 0.0, mix(1.0, 0.07 + 0.5 * pow(edge, 1.8), uGhost));
+        SPECULAR_AMOUNT = 0.0;
+    } else if (uGhost > 0.0) {
         BASE_COLOR.a = mix(1.0, 0.2 + 0.4 * pow(edge, 1.6), uGhost);
         EMISSIVE_COLOR *= mix(1.0, 0.5, uGhost);
     }

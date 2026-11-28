@@ -9,6 +9,8 @@ import "F.js" as F
 // On release the value is committed as one revision. A value the design refuses (a constraint, a failed build) is
 // not saved: the readout says why and the part snaps back. A drag over a draft that was already open adds to that
 // draft instead (its other changes are not committed for you).
+// Typed values: while the drag is under way, typing a number shows it beside the pointer, and Enter sets exactly that
+// value (not rounded to a step; outside the parameter's range it is refused with the range) and ends the drag there.
 // Every other press passes through to the viewport underneath (orbit, pick, measure, annotate).
 Item {
     id: fd
@@ -30,6 +32,29 @@ Item {
     property string phase: ""
     property string said: ""                 // the outcome in words (the refusal's reason)
     readonly property var best: info && info.best ? info.best : null
+    property real _typedWait: NaN            // a number typed and entered before the engine said which parameter
+    property bool _typedDone: false          // ended by Enter: the mouse's release that follows changes nothing
+    TypeIn { id: typeIn
+        onEntered: function (v) { if (!fd.best) { fd._typedWait = v; return } fd.typed(v) }
+        onCancelled: if (fd.active) { fd.active = false; typeIn.stop(); if (fd.best && !isNaN(fd.value)) { fd.value = fd.from; Store.setParam(fd.best.key, fd.from, true) } fd.finish() } }
+    readonly property alias typedText: typeIn.text
+    // Enter on a typed number: exactly that value, or the range it must be in
+    function typed(v) {
+        var b = best
+        typeIn.stop()
+        if (v < b.min - 1e-9 || v > b.max + 1e-9) {
+            active = false; _typedDone = true
+            if (!isNaN(value) && value !== from) Store.setParam(b.key, from, true)
+            value = v; phase = "refused"
+            said = b.label + " is between " + F.fmt(b.min, 2) + " and " + F.fmt(b.max, 2) + (b.unit ? " " + b.unit : "") + ": " + F.fmt(v, 2) + " is not kept."
+            hide.interval = 6000; hide.restart()
+            return
+        }
+        value = v
+        Store.setParam(b.key, v)
+        active = false; _typedDone = true
+        finish()
+    }
 
     function valueFor(mm) {                  // dragface.value_for: travel → value, on its step, in its range
         var b = best
@@ -52,6 +77,7 @@ Item {
     function begin(h, x, y) {
         down = Qt.point(x, y); at = down
         travel = 0; info = null; value = NaN; from = NaN; active = true; asking = true; snapped = ""; phase = ""; said = ""
+        _typedWait = NaN; _typedDone = false; typeIn.start()
         hide.stop(); settle.stop()
         ownDraft = !Store.hasDraft
         // which way the face's normal points on screen, in pixels per millimetre
@@ -66,11 +92,13 @@ Item {
             fd.asking = false
             fd.info = r
             if (r.best) { fd.from = r.best.value; fd.apply() }
+            if (r.best && !isNaN(fd._typedWait)) { var tv = fd._typedWait; fd._typedWait = NaN; fd.typed(tv); return }
             if (!fd.active) fd.finish()
         }, function (err) { fd.asking = false; fd.info = { text: err && err.message ? err.message : "This face could not be traced to a parameter." } })
     }
     function move(x, y, mods) {
         at = Qt.point(x, y)
+        if (typeIn.typing) return                // a typed number holds the value; the pointer only carries the readout
         shift = !!(mods & Qt.ShiftModifier)
         var d = dir, mx = x - down.x, my = y - down.y
         var t = (mx * d.x + my * d.y) / (d.x * d.x + d.y * d.y)
@@ -149,10 +177,16 @@ Item {
             fd.begin(h, e.x, e.y)
         }
         onPositionChanged: function (e) { if (fd.active) fd.move(e.x, e.y, e.modifiers) }
-        onReleased: { fd.active = false; fd.finish() }
-        onCanceled: { fd.active = false; fd.finish() }
+        onReleased: fd.release()
+        onCanceled: fd.release()
     }
     readonly property bool busy: phase === "building" || phase === "saving"
+    // the mouse let go: a number being typed keeps the drag open until Enter (or Esc); else the value is kept
+    function release() {
+        if (_typedDone) { _typedDone = false; return }
+        if (typeIn.typing && active) return
+        active = false; typeIn.stop(); finish()
+    }
 
     // ── handles: a round feature that is selected (a fillet, a hole's wall, a boss) shows where to drag it ──
     property var handles: []
@@ -208,8 +242,8 @@ Item {
             MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.SizeAllCursor; preventStealing: true
                 onPressed: function (e) { var p = mapToItem(fd, e.x, e.y); fd.begin(hd.h, p.x, p.y) }
                 onPositionChanged: function (e) { if (fd.active) { var p = mapToItem(fd, e.x, e.y); fd.move(p.x, p.y, e.modifiers) } }
-                onReleased: { fd.active = false; fd.finish() }
-                onCanceled: { fd.active = false; fd.finish() } }
+                onReleased: fd.release()
+                onCanceled: fd.release() }
             Tip { show: hm.containsMouse && !hm.pressed; text: "Drag to change it. Shift snaps to whole steps and to other faces. Released, it is saved as one revision." }
         }
     }
@@ -228,7 +262,8 @@ Item {
             Txt {
                 objectName: "faceDragLabel"
                 kind: "fine"; tone: 1; mono: !!fd.best; wrapMode: Text.NoWrap; color: fd.phase === "refused" ? Theme.signal : Theme.datum
-                text: fd.asking ? "Finding what drives this face…"
+                text: fd.asking ? "Finding what drives this face…" + (fd.typedText ? "  " + fd.typedText + " ⏎" : "")
+                    : fd.best && fd.typedText && fd.active ? fd.best.label + "  " + F.fmt(fd.from, 2) + " → " + fd.typedText + " " + (fd.best.unit || "") + "   Enter sets it"
                     : fd.best ? fd.best.label + "  " + F.fmt(fd.from, 2) + " → " + F.fmt(isNaN(fd.value) ? fd.from : fd.value, 2) + " " + (fd.best.unit || "")
                     : fd.info && fd.info.text ? fd.info.text : ""
             }
@@ -236,7 +271,7 @@ Item {
                 kind: "fine"; tone: 3; wrapMode: Text.NoWrap
                 visible: !!fd.best && fd.phase === ""
                 text: fd.best ? (fd.snapped ? "Shift: " + fd.snapped : (fd.info.feature_label || "") + " · " + F.fmt(Math.abs(fd.best.rate), 2) + " mm per " + (fd.best.unit || "unit"))
-                                + (fd.impact() ? " · " + fd.impact() : "") : ""
+                                + (fd.impact() ? " · " + fd.impact() : "") + (fd.active && !fd.typedText ? " · type a number for an exact value" : "") : ""
             }
             Txt {
                 objectName: "faceDragOutcome"
