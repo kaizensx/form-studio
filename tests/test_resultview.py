@@ -89,6 +89,7 @@ class Describe(unittest.TestCase):
         self.assertEqual(row("gap 3.000 mm; worst case 2.550 to 3.450, RSS 2.7 to 3.2; Cpk 1.20"), "gap 3.000 mm")
         self.assertEqual(row("6 pockets, 38 % lighter, 21.3 g, safety factor 2.10 (at least 1.90)"), "38 % lighter")
         self.assertEqual(row("Injection moulding: review (2 fail, 1 warn)"), "review")
+        self.assertEqual(row("no editable features (no pocket was found); mesh body offered at 55 % of the volume"), "mesh 55 %")
         self.assertLessEqual(len(row("a very long headline with no number in it at all, and more words after")), 28)
 
     def test_3_a_manufacturability_check_is_the_engines_own(self):
@@ -173,6 +174,25 @@ class Geometry(unittest.TestCase):
             self.assertEqual((pg.segments, pg.duration), (2, 3.0))
             at = pg.at(2.0)
             self.assertEqual((round(at.x(), 5), round(at.y(), 5)), (10.0, 5.0))
+
+
+class Small(unittest.TestCase):
+    def test_an_engine_clause_ends_as_a_sentence(self):
+        self.assertEqual(resultview._sentence("members thinner than 5 mm are not resolved"), "members thinner than 5 mm are not resolved.")
+        self.assertEqual(resultview._sentence("Done."), "Done.")
+        self.assertEqual(resultview._sentence(""), "")
+
+    def test_an_agent_reads_the_loop_without_its_triangles(self):
+        from form.stack import tools
+        out = {"gap": {"nominal": 3}, "draw": {"faces": [{"part": "lid", "model_face": 4, "mesh": {"positions": "AAAA"}}], "segments": []}}
+        lean = tools.lean(out)
+        self.assertNotIn("mesh", lean["draw"]["faces"][0])
+        self.assertIn("mesh", out["draw"]["faces"][0], "the stored result keeps them")
+        self.assertEqual(tools.lean({"stacks": []}), {"stacks": []})
+
+    def test_every_result_says_what_it_does_not_tell_under_one_key(self):
+        src = Path(resultview.__file__).read_text(encoding="utf-8")
+        self.assertNotIn('"not_told"', src, "the strip reads `not`")
 
 
 if __name__ == "__main__":

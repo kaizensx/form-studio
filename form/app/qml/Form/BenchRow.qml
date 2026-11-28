@@ -53,7 +53,10 @@ Item {
         readonly property real room: Math.max(60, br.width - br.gutter - 30 - Math.min(Math.ceil(nm.implicitWidth) + 2, br.width * 0.5) - 30)      // the name first: the number takes what is left
         Txt { objectName: "benchValue"; visible: text !== ""; mono: true; font.pixelSize: br.sub !== "" ? 12 : 11; font.weight: Theme.wMedium; tone: br.sub !== "" ? 1 : 2
             text: br.word !== "" ? "" : br.value; opacity: br.dim ? 0.5 : 1; wrapMode: Text.NoWrap; elide: Text.ElideRight
-            width: Math.min(implicitWidth, tail.room - (br.sub !== "" ? 0 : ev.implicitWidth + 9)) }
+            // a short number (the engine's `row`, at most 28 characters: SF 2.41, gap 3.000 mm, no editable
+            // features; form/studies.py row()) is always whole and the name gives way to it; only a longer sentence
+            // standing in for one (an entry with no `row`) is cut to the room
+            width: br.value.length <= 28 ? implicitWidth : Math.min(implicitWidth, tail.room - (br.sub !== "" ? 0 : ev.implicitWidth + 9)) }
         Ev { id: ev; visible: text !== ""; text: br.word !== "" ? "" : br.evidence; lit: br.selected }
         Txt { objectName: "benchState"; visible: text !== ""; font.pixelSize: 11; color: br.wordColor; opacity: br.dim ? 0.75 : 1
             text: br.word; wrapMode: Text.NoWrap; elide: Text.ElideRight; width: Math.min(implicitWidth, tail.room) } }

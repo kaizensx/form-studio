@@ -398,6 +398,7 @@ _ROWS = (
     (r"clearance (-?\d[\d.]* ?mm)", "gap {}"),
     (r"^(\d+ of \d+) annotations", "{} read back"),
     (r"^(low|moderate|high|very high)\b", "{}"),
+    (r"(?s)^no editable features\b.*mesh body offered at (\d+ %)", "mesh {}"),     # topology: the layout as a mesh body
 )
 
 

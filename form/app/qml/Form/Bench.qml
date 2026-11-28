@@ -52,7 +52,7 @@ Column {
             runIcon: off || e.state === "running" ? "" : e.by === "agent" ? "sparkles" : e.by === "person" ? "arrow_right" : e.state === "current" ? "rotate_ccw" : "play"
             runTip: e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release" : e.state === "current" ? "Run again" : "Run"
             tip: off && !root.sheet ? (e.why || "") : ""
-            onClicked: { if (root.sheet) Store.benchSheetSel = e.id; else Store.benchPick(root.chapter, e) }
+            onClicked: { if (root.sheet) Store.benchSheetSel = e.id; else Store.benchPick(root.chapter, e, true) }
             onRun: Store.runStudy(e.id, e.state === "current")
         }
     }

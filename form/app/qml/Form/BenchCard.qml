@@ -13,8 +13,8 @@ Rectangle {
     readonly property bool off: !!e && (e.state === "unavailable" || e.state === "n/a")
     readonly property bool has: !!e && (e.state === "current" || e.state === "stale") && !!e.headline
     // the headline's first number stands large; the words around it say what it is
-    readonly property var cut: { var m = has ? /^(.*?)(\d[\d.,]*(?:\s?(?:of|×|h|\/)\s?\d[\d.,]*)*)(.*)$/.exec(e.headline) : null
-        return rcard.lead ? rcard.lead : m ? [m[2], (m[1] + " " + m[3]).replace(/\s+/g, " ").replace(/^[\s·]+|[\s·]+$/g, "")] : ["", has ? e.headline : ""] }
+    readonly property var cut: { var m = has && e ? /^(.*?)(\d[\d.,]*(?:\s?(?:of|×|h|\/)\s?\d[\d.,]*)*)(.*)$/.exec(e.headline) : null
+        return rcard.lead ? rcard.lead : m ? [m[2], (m[1] + " " + m[3]).replace(/\s+/g, " ").replace(/^[\s·]+|[\s·]+$/g, "")] : ["", has && e ? e.headline : ""] }
     readonly property string action: !e || off || e.state === "running" ? "" : e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release"
         : e.state === "current" ? (opens && !drawn ? openWord : "Run again") : e.state === "stale" ? "Run for " + Store.revWord(e.head) : "Run"
     // what a current entry opens in the window (Store.openStudy); any other with a file shows the file
@@ -61,8 +61,12 @@ Rectangle {
                 Txt { kind: "fine"; tone: 3; text: modelData[0]; width: 58; wrapMode: Text.NoWrap }
                 Txt { id: dv; x: 62; width: parent.width - 62; kind: "fine"; tone: 2; text: modelData[1] } } }
         Rectangle { visible: rq.text !== ""; width: parent.width; height: rq.implicitHeight + 14; radius: 8; color: Theme.glassWell
-            Txt { id: rq; objectName: "cardRequest"; x: 9; y: 7; width: parent.width - 18; mono: true; font.pixelSize: 11; tone: 2; wrapMode: Text.WrapAnywhere
-                text: card.e && !card.off ? Store.benchRequest(card.e) : "" } }
+            // the request breaks where code reads on: at a space or a hyphen, or after an opening bracket, a comma or
+            // an "=" (a zero-width break is offered there), never inside a name; only a name wider than the whole
+            // line is cut where it must be. `request` is the text as Run sends it.
+            Txt { id: rq; objectName: "cardRequest"; x: 9; y: 7; width: parent.width - 18; mono: true; font.pixelSize: 11; tone: 2; wrapMode: Text.Wrap
+                readonly property string request: card.e && !card.off ? Store.benchRequest(card.e) : ""
+                text: request.replace(/([(=,])/g, "$1\u200b") } }
         Row { id: acts; spacing: 8; visible: card.action !== "" || (!!card.e && card.e.state === "running")
             Btn { objectName: "cardRun"; small: true; kind: "primary"; visible: card.action !== ""; text: card.action
                 icon: card.e && card.e.by === "agent" ? "sparkles" : ""; onClicked: card.act() }

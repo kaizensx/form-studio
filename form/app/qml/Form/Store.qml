@@ -2666,8 +2666,12 @@ QtObject {
         return "run_study(project=\"" + (pid || "") + "\", id=\"" + e.id + "\")" + (e.tool ? "\n" + e.tool + "(project=\"" + (pid || "") + "\")  for more options" : "")
     }
     // a row was clicked: it is the chapter's selected row. A current map also goes onto the part; Fit opens its study.
-    function benchPick(ch, e) {
-        var m = Object.assign({}, benchSel); m[ch] = e.id; benchSel = m
+    // `again` is a click on the row in the pane (Bench.qml); a document tab or the sheet's Open in Design opens it
+    function benchPick(ch, e, again) {
+        var m = Object.assign({}, benchSel)
+        // Design's own list is the tree: a Design entry opened from the sheet closes when its row is clicked again
+        if (again && ch === "design" && m.design === e.id) { delete m.design; benchSel = m; return }
+        m[ch] = e.id; benchSel = m
         var a = e.app || ""
         if (a.indexOf("map.") === 0 && e.state === "current") { openStudy(e); return }
         if (analysisMap && a.indexOf("map.") !== 0) setAnalysis("")
