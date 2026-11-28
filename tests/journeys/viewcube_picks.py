@@ -104,12 +104,15 @@ def journey_clarify_selection(ui):
     ui.click("viewport", spot[0] / vp.width(), spot[1] / vp.height(), mods="alt")
     ui.wait_until(lambda: ui.exists("pickList"), 3, "Alt-click lists what is under the pointer")
     rows = ui.find_all("pickRow")
-    ui.check(len(rows) >= 2, f"the rows: {len(rows)}")
-    ui.check(ui.sees("nearest", within=ui.item("pickList")), "the first is marked nearest")
+    ui.check(len(rows) >= 5, f"the rows: {len(rows)}")
+    t = " ".join(ui.texts(within=ui.item("pickList")))
+    ui.check("body" in t or "part" in t, f"the pick under the pointer as its body or part: {t}")
+    for w in ("face", "edge", "feature"):
+        ui.check(w in t, f"the pick under the pointer as {w}: {t}")
     ui.settle(200)
     ui.shot("picklist")
     want = json.loads(ui.js("JSON.stringify(Store.viewer.overlapsAt(%f, %f, true))" % spot))[1]["feature"]
-    ui.click(rows[1])
+    ui.click(rows[4])                                  # the first row after the nearest's four: the next surface's feature
     ui.wait_until(lambda: ui.store.get("feature") == want, 3, f"the second row picks {want}")
     ui.check(not ui.exists("pickList"), "the list closes")
     ui.no_warnings()

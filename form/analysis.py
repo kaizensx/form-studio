@@ -30,7 +30,7 @@ import math
 import numpy as np
 from . import fsutil
 
-ANALYSIS_VERSION = 8
+ANALYSIS_VERSION = 9
 MAPS = ("thickness", "overhang", "section", "features", "zebra", "curvature", "draft")
 MAP_LABEL = {"thickness": "Wall thickness", "overhang": "Overhangs", "section": "Layer cross-section", "features": "Small features",
              "zebra": "Zebra stripes", "curvature": "Curvature", "draft": "Draft angle"}
@@ -475,7 +475,7 @@ def curvature_scale(values, area_w, floor: float = 1e-6) -> float:
 
 # the calm diverging ramp for curvature and draft: a neutral band, a muted tint, and the full hue only past the end
 CURV_FLAT = 0.12                 # |k| under this share of the scale is drawn as clay (a neutral band near zero)
-CURV_TINT = 0.34                 # at the scale (the 95th percentile) the colour is this far from clay to its hue
+CURV_TINT = 0.2                  # at the scale (the 95th percentile) the colour is this far from clay to its hue
 CURV_FULL = 2.0                  # the full hue from this many times the scale: only the tightest curves
 DRAFT_TINT = 0.22                # a passing face: this far from clay to its side's hue, at the threshold
 DRAFT_FAIL = (236, 98, 74)       # the fail colour on a map: the signal hue, a shade deeper so a wall that fails reads

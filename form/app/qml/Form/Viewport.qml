@@ -1920,7 +1920,7 @@ Item {
             else if (!vp.mapShown) {
                 var hh = vp.hitAt(e.x, e.y)
                 var many = vp.gizmoOn ? [] : vp.overlapsAt(e.x, e.y, !!(e.modifiers & Qt.AltModifier))
-                if (many.length > 1) { pickList.show(many, e.x, e.y); return }
+                if (many.length > 1) { pickList.show(vp.clarifyRows(many), e.x, e.y); return }
                 vp.picked(hit(e.x, e.y)); vp.pickedHit(hh)
             }
         }
@@ -1944,6 +1944,9 @@ Item {
     readonly property alias gizmo: gizmo
 
     // ── clarify selection: picks that overlap under the pointer ──
+    // The list follows the pick model (a click takes the body or part, Tab goes on to its face, edge or feature): for
+    // the nearest surface it offers the body (or part), the face, the edge nearest the point (the engine finds it, as
+    // Annotate's edge pick does) and the feature; then the features of the other surfaces it overlaps.
     // Every surface the ray meets (Qt Quick 3D pickAll), nearest first, one row per feature (and part). A click lists
     // them when the next one is within a hair of the first: faces that lie on each other (a part seated on or in
     // another, two features that share a surface): within 2 screen pixels' worth of depth, at least 0.25 mm. Alt-click lists
@@ -1959,9 +1962,23 @@ Item {
             if (d0 < 0) d0 = rs[i].distance
             if (!all && rs[i].distance - d0 > near) break
             seen[key] = true
-            out.push({ feature: o.feature, part: o.part || "", depth: rs[i].distance - d0 })
+            var l = rs[i].position
+            out.push({ feature: o.feature, part: o.part || "", depth: rs[i].distance - d0, at: [l.x, l.y, l.z] })
         }
         return out
+    }
+    // the rows the list shows for what overlapsAt found: body, face, edge and feature of the nearest, then the others
+    function clarifyRows(hits) {
+        if (!hits.length) return []
+        var h = hits[0], rows = [
+            { kind: "body", part: h.part, feature: h.feature, at: h.at, depth: 0, text: h.part ? _partLabel(h.part) : "The body" },
+            { kind: "face", part: h.part, feature: h.feature, at: h.at, depth: 0, text: "Face of " + _featLabel(h.feature) },
+            { kind: "edge", part: h.part, feature: h.feature, at: h.at, depth: 0, text: "Edge nearest the point" },
+            { kind: "feature", part: h.part, feature: h.feature, at: h.at, depth: 0, text: _featLabel(h.feature) }]
+        for (var i = 1; i < hits.length; i++)
+            rows.push({ kind: "feature", part: hits[i].part, feature: hits[i].feature, at: hits[i].at, depth: hits[i].depth,
+                        text: (hits[i].part ? _partLabel(hits[i].part) + " · " : "") + _featLabel(hits[i].feature) })
+        return rows
     }
     function _featLabel(id) { var f = Store.featureById ? Store.featureById(id) : null; return f && f.label ? f.label : id }
     function _partLabel(id) { var p = partById(id); return p && p.label ? p.label : id }
@@ -1973,10 +1990,12 @@ Item {
         property real ax: 0
         property real ay: 0
         function show(rows, x, y) { pickList.rows = rows; ax = x; ay = y; visible = true; forceActiveFocus(); vp.hoveredFeature("", 0, 0) }
+        // a row: the body or part, a face or an edge (as Annotate picks them: the engine analyses the point), or a feature
         function choose(r) {
             visible = false
-            vp.picked(r.feature)
-            vp.pickedHit({ part: r.part, feature: r.feature })
+            if (r.kind === "face" || r.kind === "edge") { vp.selPicked([{ kind: r.kind, at: r.at, part: r.part }], false); return }
+            vp.picked(r.kind === "body" ? "" : r.feature)
+            vp.pickedHit({ part: r.part, feature: r.kind === "body" ? "" : r.feature, kind: r.kind })
         }
         x: Math.max(6, Math.min(vp.width - width - 6, ax - 14)); y: Math.min(vp.height - height - 6, ay + 14)
         width: Math.max(200, plCol.implicitWidth + 12); height: plCol.implicitHeight + 10; radius: Theme.rXs
@@ -1997,10 +2016,11 @@ Item {
                     width: Math.max(188, plRow.implicitWidth + 16); height: 24; radius: 6
                     color: plMa.containsMouse ? Theme.washHover : "transparent"
                     Row { id: plRow; x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        Txt { kind: "fine"; tone: 1; text: (modelData.part ? vp._partLabel(modelData.part) + " · " : "") + vp._featLabel(modelData.feature); wrapMode: Text.NoWrap }
-                        Txt { kind: "fine"; tone: 3; mono: true; text: index === 0 ? "nearest" : "+" + F.fmt(modelData.depth, 1) + " mm"; wrapMode: Text.NoWrap } }
+                        Txt { kind: "fine"; tone: 3; mono: true; width: 52; text: ({ body: modelData.part ? "part" : "body", face: "face", edge: "edge", feature: "feature" })[modelData.kind]; wrapMode: Text.NoWrap }
+                        Txt { kind: "fine"; tone: 1; text: modelData.text; wrapMode: Text.NoWrap }
+                        Txt { kind: "fine"; tone: 3; mono: true; visible: modelData.depth > 0; text: "+" + F.fmt(modelData.depth, 1) + " mm"; wrapMode: Text.NoWrap } }
                     MouseArea { id: plMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onEntered: vp.hovered = modelData.feature
+                        onEntered: vp.hovered = modelData.kind === "body" ? "" : modelData.feature
                         onClicked: pickList.choose(modelData) }
                 }
             }

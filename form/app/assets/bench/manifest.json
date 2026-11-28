@@ -104,7 +104,7 @@
    "caption": "The small-features map, computed on a sample plate with a 1 mm pin and a 1.2 mm hole",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "map-features.png",
-   "key": "7118ce427bdf5bc2",
+   "key": "7e435c4bbd2dab60",
    "result": true,
    "sample": "thin",
    "what": "map:features"
@@ -113,7 +113,7 @@
    "caption": "The overhang map, computed on the sample hose adapter",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "map-overhang.png",
-   "key": "3be0e7cbe65f715f",
+   "key": "82b0699919581ad8",
    "result": true,
    "sample": "hose_adapter",
    "what": "map:overhang"
@@ -122,7 +122,7 @@
    "caption": "The layer cross-section map, computed on the sample storage box",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "map-section.png",
-   "key": "77b1984c0d9a283f",
+   "key": "97c3779e1f01dda4",
    "result": true,
    "sample": "storage_box",
    "what": "map:section"
@@ -131,7 +131,7 @@
    "caption": "The wall-thickness map, computed on a sample plate with a 1 mm rib and a 0.6 mm fin",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "map-thickness.png",
-   "key": "349a3474d3fa274c",
+   "key": "805f41cda54a3602",
    "result": true,
    "sample": "thin",
    "what": "map:thickness"

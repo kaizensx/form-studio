@@ -101,12 +101,11 @@ Glass {
             Column { objectName: "benchFacts"; visible: !!foot.card; spacing: 3; width: parent.width
                 Repeater { model: foot.card ? [["Works on", foot.card.works_on], ["You give", foot.card.you_give], ["You get", foot.card.you_get],
                                                 ["Needs", foot.card.needs.map(function (n) { return n.label + (n.size ? " (" + n.size + ")" : "") }).join(" · ")]] : []
-                    Txt { required property var modelData; required property int index
+                    Row { required property var modelData; required property int index
                         objectName: "benchFact" + index
-                        width: fc.width
-                        kind: "fine"; tone: 1; wrapMode: Text.WordWrap
-                        text: "<span style='color:" + Theme.ink3 + "'>" + modelData[0] + "</span>&nbsp;&nbsp;" + modelData[1]
-                        textFormat: Text.StyledText } } }
+                        spacing: 10
+                        Txt { width: 64; kind: "fine"; tone: 3; text: modelData[0]; wrapMode: Text.NoWrap }
+                        Txt { width: fc.width - 74; kind: "fine"; color: Theme.ink; wrapMode: Text.WordWrap; text: modelData[1] } } } }
             Txt { objectName: "benchFootRequest"; visible: text !== ""; width: parent.width; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.WrapAnywhere
                 text: bs.sel && !foot.off ? Store.benchRequest(bs.sel).split("\n")[0] : "" } }
         Row { id: fb; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
