@@ -62,7 +62,8 @@ class WorkspaceUi(unittest.TestCase):
         vp = read("Viewport.qml")
         self.assertIn('import "Labels.js" as Labels', vp)
         self.assertEqual(vp.count("Labels.place("), 1)
-        self.assertEqual(vp.count("FrameAnimation {"), 2, "the turntable and one label pass; no label projects itself")
+        self.assertEqual(vp.count("FrameAnimation {"), 3, "the turntable, the orbit coast and one label pass; no label projects itself")
+        self.assertIn("id: _coast", vp)
 
     def test_replies_are_drawn_by_the_markdown_converter(self):
         talk, md = read("Talk.qml"), read("Md.qml")
