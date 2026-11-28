@@ -139,7 +139,9 @@ class DesignGuideIsTheSkillText(unittest.TestCase):
                                else json.loads(res.content[0].text))
                         self.assertEqual(out["guide"], guidance.read(skill, rel), t)
                         self.assertEqual(out["skill"], f"skill://{skill}/SKILL.md")
-                    self.assertEqual(len((await c.list_tools()).tools), 167)
+                    # a client sees every tool the server registers (the count is derived, never written here)
+                    self.assertEqual({t.name for t in (await c.list_tools()).tools},
+                                     {t.name for t in await m.list_tools()})
             finally:
                 if old is None:
                     os.environ.pop("FORM_DATA", None)

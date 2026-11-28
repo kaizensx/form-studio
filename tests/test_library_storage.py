@@ -3,11 +3,14 @@
 Each builds at its defaults and at the ends of its main ranges with the real kernel, and its interface dimensions
 (magnet pockets, sockets, battery pockets) read back off the solid as intended. See tests/recipe_harness.py.
 """
+import sys
+from pathlib import Path
 import unittest
 
-from recipe_harness import build, check, library_contract
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recipe_harness import build, check, library_contract  # noqa: E402
 
-from form.recipes import RecipeError, registry
+from form.recipes import RecipeError, registry  # noqa: E402
 
 
 class GridfinityBin(unittest.TestCase):

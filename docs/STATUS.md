@@ -104,11 +104,9 @@ where it is written; the source is the record, this list is the index.
   the rest is the earlier wording of Settings and the palette; its worktree also holds three uncommitted files, all
   in `dev`), `di-polish-stage` (by `di-polish-stage-2`), `integrate-aeaf` (its change is in `dev`).
   `backup/dev-before-reword` (local) has the same tree as `dev`'s `62858a8d`.
-- **Test modules relying on discovery for sibling imports** (no `sys.path` insert of their folder): `test_3mf`,
-  `test_analysis`, `test_assembly`, `test_assembly_views`, `test_auto_setup`, `test_cad_bridges`,
-  `test_design_tools`, `test_feature_helpers`, `test_inspect`, `test_library_desk`, `test_library_home`,
-  `test_library_storage`, `test_library_wall`, `test_meshprep`, `test_printers`, `test_studio`. They pass under
-  `discover -s tests` and from `tests/`; alone from the root they fail. Fix one at a time.
+- **A temporary FORM_DATA hides tests that read this machine's own modules.** `test_recon_cadfit` failed only
+  where the Mesh-to-CAD module's environment was installed in the data folder (fixed on `green-suite`); run the suite once
+  without a temporary FORM_DATA before a release.
 - **Tests in a worktree with the main checkout's venv test the main checkout's code** unless the worktree is first
   on `PYTHONPATH` (that venv has Form Studio installed from the main checkout). `test_brepstore`'s two subprocess
   tests fail that way. `premerge.sh` sets it; a run by hand must too.

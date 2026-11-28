@@ -96,4 +96,4 @@ One slicer is enough, and none is needed unless you print. Form Studio reads the
 - **The CAD kernel** (about 250 MB): the geometry engine every design is built with. Required.
 - **Standard parts module** (about 5 MB): real screws, threads, bearings and gears at their catalogue sizes. Recommended.
 
-[Open-source licences](../../THIRD_PARTY_NOTICES.md)
+[Open-source licences](https://github.com/kaizensx/form-studio/blob/main/THIRD_PARTY_NOTICES.md)

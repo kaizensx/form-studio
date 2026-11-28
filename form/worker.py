@@ -108,6 +108,28 @@ def _mark_hang(running: dict | None, info: dict) -> None:
         pass
 
 
+def _close_at_exit(pool) -> None:
+    """Shut the pool down when the interpreter exits, before multiprocessing's own exit handler runs. A job thread
+    (a daemon) that is still building at exit would otherwise start a new worker after multiprocessing had ended the
+    others; Python then waits at exit for its resource tracker, which waits for that worker, which waits for its
+    parent: the process never ends (a test module hung that way about one run in six, the rest of its run done).
+    Registered after multiprocessing.util is imported, so it runs first (atexit is last in, first out); a weak
+    reference, so a pool that is gone is not kept alive for it."""
+    import atexit
+    import multiprocessing.util  # noqa: F401  (registers multiprocessing's exit handler before this one)
+    import weakref
+    ref = weakref.ref(pool)
+
+    def close():
+        p = ref()
+        if p is not None:
+            try:
+                p.shutdown()
+            except Exception:                           # noqa: BLE001  exit goes on whatever a worker does
+                pass
+    atexit.register(close)
+
+
 class Kernel:
     def __init__(self):
         self._ctx = mp.get_context("spawn")
@@ -332,6 +354,7 @@ class KernelPool:
         self._busy: set[int] = set()
         self._keys: list[list[str]] = []
         self._closed = False
+        _close_at_exit(self)
 
     @property
     def restarts(self) -> int:
