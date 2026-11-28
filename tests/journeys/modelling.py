@@ -195,7 +195,9 @@ def journey_rename_and_depends(ui):
     after(ui, h0, "the rename saved")
     ui.eq(feats(ui)[1][1], "Mount holes", "the new label is the feature's label in the code")
     menu(ui, "holes", "What it depends on")
-    ui.wait_until(lambda: "Reads hole_d = 5, w = 60." in (ui.item("featureDepends").property("text") or ""), 10,
+    # the numbers written in it are parameters too (form/lift.py): it reads them as well as hole_d and w
+    ui.wait_until(lambda: all(x in (ui.item("featureDepends").property("text") or "") for x in ("hole_d = 5", "w = 60",
+                                                                                                  "holes_cylinder_height = 20")), 10,
                   "what Holes reads, from its code")
     ui.settle(300)
     crop(ui, "programPane", "program-depends")
