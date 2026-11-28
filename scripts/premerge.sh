@@ -118,7 +118,7 @@ step "unit-test smoke set"
 for J in "$@"; do
   J=${J#test_}
   step "journey $J"
-  FORM_UI_TESTS=1 "$PY" -m unittest -q "tests.test_ui_journeys.Journeys.test_$J" || fail "journey $J"
+  FORM_UI_TESTS=1 FORM_WINDOW_GHOST=1 "$PY" -m unittest -q "tests.test_ui_journeys.Journeys.test_$J" || fail "journey $J"
 done
 
 step "passed: $REF may be pushed with HEAD $(git rev-parse --short HEAD)"
