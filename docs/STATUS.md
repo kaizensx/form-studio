@@ -119,7 +119,7 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `a5491779` (2026-11-28). 47 merged, 2 superseded, 1 to read by hand, 1 with a separate history.
+Base `origin/dev` at `a5491779` (2026-11-28). 47 merged, 2 superseded, 2 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
@@ -174,4 +174,5 @@ Base `origin/dev` at `a5491779` (2026-11-28). 47 merged, 2 superseded, 1 to read
 | `wave-z-stackup` | merged | `80ef6a83` 2026-11-28 `Tolerance stack-up from the assembly: the loop found through the ma...` | merged into dev at `1d8a21e4` on 2026-11-28 |
 | `waves-m-n` | merged | `96e77d5f` 2026-11-28 `The stage shades five ways, draws zebra, curvature and draft, and t...` | merged into dev at `a1e56e18` on 2026-11-28 |
 | `waves-p-t` | merged | `770c55a4` 2026-11-28 `Waves P and T: project knowledge and a first run that builds a part` | merged into dev at `fa32331b` on 2026-11-28 |
+| `workflow` | ahead | `3bc15fc3` 2026-11-28 `A workflow that loses nothing: the guide, the ledger of every branc...` | **1 commits not in the base (1 without a patch twin); would change `AGENTS.md`, `docs/STATUS.md`, `docs/WORKFLOW.md`, `scripts/premerge.sh`, `scripts/status.py`, `tests/test_status.py`; 0 of 617 added lines stand in the base** |
 <!-- branches:end -->
