@@ -119,12 +119,12 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `c8f0f0d8` (2026-11-28). 53 merged, 2 superseded, 4 to read by hand, 1 with a separate history.
+Base `origin/dev` at `eeb5e67f` (2026-11-28). 54 merged, 2 superseded, 3 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `803e2e7d` 2026-11-28 `Interface baselines from dev adfe3b18ac` | its own history (306 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `c8f0f0d8` 2026-11-28 `STATUS: frame-fit is merged` | merged into dev at `c8f0f0d8` on 2026-11-28 |
+| `ci-assets` | separate | `ddeeb44c` 2026-11-28 `Benchmark suites for adfe3b18ac` | its own history (310 commits, no common ancestor with the base): not meant to merge |
+| `dev` | merged | `eeb5e67f` 2026-11-28 `Merge pick-edit: one click picks one part, a feature row lights onl...` | merged into dev at `eeb5e67f` on 2026-11-28 |
 | `di-dock-sketch` | merged | `5b8c6c59` 2026-11-28 `The dock follows the mode; a sketch is drawn on the part` | merged into dev at `ce05f7e1` on 2026-11-28 |
 | `di-home-settings` | conflicts | `9d00f9d7` 2026-11-28 `WIP: Home, Settings and Palette in progress` | **1 commits not in the base (1 without a patch twin); would conflict in `form/app/qml/Form/CapCards.qml`, `form/app/qml/Form/GenerateSheet.qml`, `form/app/qml/Form/Palette.qml`, `form/app/qml/Form/SettingsSheet.qml`, `form/app/qml/Form/SheetHost.qml`, `form/app/qml/Form/Store.qml` and 2 more; 488 of 555 added lines stand in the base** |
 | `di-home-settings-2` | merged | `dc162605` 2026-11-28 `Changelog and direction I's table: Home, Settings and the palette a...` | merged into dev at `2017d07c` on 2026-11-28 |
@@ -150,7 +150,7 @@ Base `origin/dev` at `c8f0f0d8` (2026-11-28). 53 merged, 2 superseded, 4 to read
 | `native-partdesign` | merged | `b5ad4f4f` 2026-11-28 `Merge remote-tracking branch 'origin/integrate-2' into native-partd...` | merged into dev at `1d8a21e4` on 2026-11-28 |
 | `parts-services` | merged | `3d99b1d4` 2026-11-28 `Catalogue parts from dated datasheets, and a service preflight with...` | merged into dev at `115a4743` on 2026-11-28 |
 | `parts-services-2` | merged | `07cd9a8d` 2026-11-28 `Merge origin/dev (scan-texture) into parts-services-2: 169 MCP tools` | merged into dev at `115a4743` on 2026-11-28 |
-| `pick-edit` | conflicts | `9055e4c7` 2026-11-28 `The modelling journey reads the lifted numbers among what Holes dep...` | **6 commits not in the base (6 without a patch twin); would conflict in `docs/STATUS.md`, `docs/design/directions/i/IA.md`; 55 of 2116 added lines stand in the base** |
+| `pick-edit` | merged | `9055e4c7` 2026-11-28 `The modelling journey reads the lifted numbers among what Holes dep...` | merged into dev at `eeb5e67f` on 2026-11-28 |
 | `pro-frame` | merged | `917bcc72` 2026-11-28 `More room for the part: the legend folds to one line, the bar is on...` | merged into dev at `8f424d4b` on 2026-11-28 |
 | `pro-surfaces` | merged | `b0aa56a4` 2026-11-28 `Pro surfaces: craft pass at 1440, 1280 and 1100 in both lights (scr...` | merged into dev at `cab15b23` on 2026-11-28 |
 | `pro-surfaces-2` | merged | `3ac5c2fb` 2026-11-28 `Merge remote-tracking branch 'origin/dev' into pro-surfaces-2` | merged into dev at `cab15b23` on 2026-11-28 |
