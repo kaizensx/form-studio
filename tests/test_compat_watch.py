@@ -358,6 +358,12 @@ class Upstream(Offline):
         item = radar.scan_program(upstream.program("slicer.orca"), doc)
         self.assertEqual(item["newer"][0], "2.5.3")
         self.assertTrue(item["watch"]["works"])
+        self.assertEqual(item["recommendation"], "wait")                  # one platform of four so far
+        self.assertIn("1 of 4 platforms", item["why"])
+        for plat in ("macos-x86_64", "windows-x86_64", "linux-x86_64"):
+            doc["entries"].append({"program": "slicer.orca", "version": "2.5.3", "platform": plat, "app": "dev",
+                                   "verdict": "works", "date": doc["generated"]})
+        item = radar.scan_program(upstream.program("slicer.orca"), doc)
         self.assertEqual(item["recommendation"], "update now")
         self.assertIn("## Compatibility watch", radar.report(item))
 

@@ -124,7 +124,7 @@ Base `origin/dev` at `ba540c8a` (2026-11-28). 2 merged, 0 superseded, 1 to read 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
 | `ci-assets` | separate | `a82f8194` 2026-11-28 `Interface baselines from dev 119b036d15` | its own history (318 commits, no common ancestor with the base): not meant to merge |
-| `compat-watch` | ahead | `798be310` 2026-11-28 `Compatibility watch: every module checked against upstream, for eac...` | **1 commits not in the base (1 without a patch twin); would change `.github/workflows/compat-watch.yml`, `.github/workflows/pages.yml`, `.github/workflows/upstream-radar.yml`, `AGENTS.md`, `CHANGELOG.md`, `docs/RELEASING.md` and 30 more; 21 of 4236 added lines stand in the base** |
+| `compat-watch` | ahead | `cec5c01c` 2026-11-28 `Status: compat-watch` | **2 commits not in the base (2 without a patch twin); would change `.github/workflows/compat-watch.yml`, `.github/workflows/pages.yml`, `.github/workflows/upstream-radar.yml`, `AGENTS.md`, `CHANGELOG.md`, `docs/RELEASING.md` and 31 more; 21 of 4240 added lines stand in the base** |
 | `dev` | merged | `ba540c8a` 2026-11-28 `Workflow: delete a branch on GitHub once it is merged; superseded b...` | merged into dev at `ba540c8a` on 2026-11-28 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
 <!-- branches:end -->

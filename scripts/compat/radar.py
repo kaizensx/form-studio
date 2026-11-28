@@ -87,8 +87,13 @@ def recommend(item: dict) -> tuple[str, str]:
                               + (f"; fixed in {min(fixed, key=upstream.vtuple)}" if fixed else ""))
     if watch.get("not_working"):
         return "wait", "the compatibility watch found it not working: " + "; ".join(watch["not_working"][:3])
-    if item["kind"] == "program" and watch.get("works") and not watch.get("untested"):
-        return "update now", "the compatibility watch passed it on every platform it ran"
+    if item["kind"] == "program" and watch.get("works"):
+        need = set(item.get("platforms") or [])
+        have = set(watch.get("works_dev") or [])
+        if need and need <= have:
+            return "update now", "the compatibility watch passed it with dev on every platform the lock pins"
+        return "wait", (f"the compatibility watch passed it with dev on {len(have & need)} of {len(need)} platforms "
+                        "so far" + (f" ({', '.join(sorted(have & need))})" if have & need else ""))
     if item.get("breaking"):
         return "wait", "its notes mention breaking changes; test before moving"
     if item["kind"] == "program":
@@ -98,10 +103,12 @@ def recommend(item: dict) -> tuple[str, str]:
 
 
 def _watch_of(doc: dict | None, aid: str, version: str) -> dict:
-    out = {"works": [], "not_working": [], "untested": []}
+    out = {"works": [], "not_working": [], "untested": [], "works_dev": []}
     for e in (doc or {}).get("entries", []):
         if e.get("program") == aid and upstream.vtuple(e.get("version", "")) == upstream.vtuple(version):
-            key = e.get("verdict") if e.get("verdict") in out else "untested"
+            key = e.get("verdict") if e.get("verdict") in ("works", "not_working") else "untested"
+            if key == "works" and e.get("app") == "dev":
+                out["works_dev"].append(e.get("platform"))
             s = f"{e.get('platform')} with Form Studio {e.get('app')}"
             out[key].append(s + (f" ({e.get('step')}: {e.get('message')})"[:200] if key == "not_working" else ""))
     return out
@@ -136,6 +143,7 @@ def scan_library(name: str, pin: dict, limit: int = 3) -> dict:
 
 def scan_program(p: dict, doc: dict | None, limit: int = 2) -> dict:
     item = {"kind": "program", "id": p["id"], "name": p["name"], "pinned": p["version"], "newer": [], "notes": {},
+            "platforms": sorted(upstream.platforms(p)),
             "breaking": [], "security": [], "advisories_current": [], "watch": {}}
     try:
         cands = upstream.candidates(p, limit)
@@ -214,9 +222,11 @@ def _report(item: dict) -> str:
     if item["kind"] == "program":
         w = item.get("watch") or {}
         out += ["", "## Compatibility watch", ""]
-        if not any(w.values()):
+        if not any(w.get(k) for k in ("works", "not_working", "untested")):
             out.append("- not run yet for this version")
         for k, label in (("works", "works"), ("not_working", "not working"), ("untested", "not tested")):
+            if k == "untested" and not w.get(k):
+                continue
             out += [f"- {label}: {x}" for x in w.get(k, [])]
     if item.get("error"):
         out += ["", f"Upstream could not be read: {item['error']}"]
