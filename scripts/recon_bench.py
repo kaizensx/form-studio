@@ -255,7 +255,7 @@ def _gate_cell(a):
 
 def write(path: Path, rows: list, status: dict, label: str = "", before: dict | None = None):
     L = ["# Mesh to editable CAD: benchmark", "",
-         "Written by `scripts/recon_bench.py` from real runs of `form/recon` on synthetic build123d parts "
+         "Written by `scripts/recon_bench.py` from real runs of `form/recon` on synthetic CAD parts "
          "(`tests/recon_fixtures.py`, exported as STL). Two numbers, never merged:", "",
          "- **B-rep**: share of the result's surface that is real CAD faces (analytic, B-spline, or made by a feature) "
          "rather than a facet copy of the mesh, counted only when the result is within the tolerance.",
