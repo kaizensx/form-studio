@@ -117,12 +117,12 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `7cee98a0` (2026-11-28). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
+Base `origin/dev` at `919b2af5` (2026-11-28). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `7ad396f9` 2026-11-28 `Benchmarks for 7cee98a0a5` | its own history (320 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `7cee98a0` 2026-11-28 `STATUS: compat-watch is merged` | merged into dev at `7cee98a0` on 2026-11-28 |
+| `ci-assets` | separate | `04e90374` 2026-11-28 `Interface baselines from dev 7cee98a0a5` | its own history (322 commits, no common ancestor with the base): not meant to merge |
+| `dev` | merged | `919b2af5` 2026-11-28 `STATUS: smart-setup is merged` | merged into dev at `919b2af5` on 2026-11-28 |
+| `green-suite` | conflicts | `227b752b` 2026-11-28 `Status: the ledger after the merged branches were deleted` | **2 commits not in the base (2 without a patch twin); would conflict in `docs/STATUS.md`; 5 of 145 added lines stand in the base** |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `smart-setup` | ahead | `d254c0a2` 2026-11-28 `WIP: smart setup backend (inventory, plan, parallel resumable downl...` | **1 commits not in the base (1 without a patch twin); would change `form/__main__.py`, `form/appupdate.py`, `form/config.py`, `form/config_edit.py`, `form/installer.py`, `form/modules/apps.py` and 14 more; 66 of 2360 added lines stand in the base** |
 <!-- branches:end -->
