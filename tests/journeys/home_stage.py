@@ -54,11 +54,16 @@ def run(ui):
     pane = ui.item("homeHistoryPane")
     hist = ui.item("homeHistory")
     ui.check(comp.mapToItem(None, 0, 0).x() > hist.mapToItem(None, 0, 0).x() + hist.width(), "nothing under the opened history")
-    at =hist.mapToItem(None, 0, 0)
-    edge, col_top = ui.js("Theme.edge"), ui.js("Theme.paneTop")
+    # one column of glass from the top row's margin (where the right capsule starts) to the foot, the logo at its head
+    at = hist.mapToItem(None, 0, 0)
+    edge, cap_y = ui.js("Theme.edge"), ui.js("Theme.capY")
     win_h = home.mapToItem(None, 0, home.height()).y()
-    ui.check(abs(at.x() - edge) < 1 and abs(at.y() - col_top) < 1 and abs(at.y() + hist.height() - (win_h - edge)) < 1,
-             f"the history stands in the workspace column's frame: {at.x()}, {at.y()}, {hist.height()}")
+    right = ui.item("toolsCapsule").mapToItem(None, 0, 0)
+    ui.check(abs(at.x() - edge) < 1 and abs(at.y() - cap_y) < 1 and abs(at.y() - right.y()) < 1 and abs(at.y() + hist.height() - (win_h - edge)) < 1,
+             f"the history stands in one column from the top row's margin to the foot: {at.x()}, {at.y()}, {hist.height()}")
+    ui.check(ui._shown(ui.item("historyLogo")) and not any(ui._shown(c) for c in ui.find_all(name="titleCapsule")),"the logo heads the column; no capsule of its own")
+    # folded on a Mac the rail starts one row lower, clear of the window buttons
+    fold_top = ui.js("Theme.paneTop") if (ui.item("topBar").property("inset") or 0) > 0 else cap_y
     notice = ui.item("homeNotice", timeout=10)
     ui.check(ui.sees(TALKS[-1], notice), "the conversation changed last is offered above the question")
     peds = ui.wait_until(lambda: ui.find_all(name="homePedestal") or None, 15, "the pedestals")
@@ -97,7 +102,7 @@ def run(ui):
     ui.check(ui.exists("homeHistoryRail") and not ui.exists("homeHistoryPane"), "folded: the rail alone")
     ui.settle(700)
     ui.check(abs(centre_x(ui, comp) - win_cx) < 2, "folded: the question has not moved, still on the window's centre")
-    ui.check(abs(hist.mapToItem(None, 0, 0).y() - col_top) < 1 and abs(hist.width() - 44) < 1,
+    ui.check(abs(hist.mapToItem(None, 0, 0).y() - fold_top) < 1 and abs(hist.width() - 44) < 1,
              "folded: the rail stands where the workspace's rail does, as wide")
     ui.settle(1500)
     ui.shot("home-stage-folded")

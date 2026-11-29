@@ -20,7 +20,9 @@ import "F.js" as F
 Item {
     id: home
     objectName: "homeView"
-    clip: true
+    // (the history's column reaches up into the top row, so Home does not clip while it is shown; the first day's
+    // bench, which scrolls under the top row, only shows without it)
+    clip: !historyShown
     property string filter: "all"             // all | released | open
     // Home is one centred screen (owner, Home Y): the conversation's question and composer in the middle, what you were
     // talking about just above it, and your designs in a row under it, in the workspace's own room. "All N designs" opens the shelf:
@@ -624,10 +626,18 @@ Item {
     }
 
     // ── the conversation history, at the left ──
-    // the workspace's column frame (its x, width, glass and foot). Home has no ribbon, so it starts where a workspace's
-    // first row under the top bar does (Theme.paneTop, one gap under the capsules, in the window): no empty band above it
-    HomeHistory { id: history; backdrop: Store.backdrop; visible: home.historyShown; z: 4; x: Theme.edge; y: Theme.paneTop - home.winTop
-        openW: 44 + Theme.gap + home.colW - 52; fullH: home.height + home.winTop - Theme.paneTop - Theme.edge }
+    // the workspace's column frame (its x, width, glass and foot), carrying the logo at its head: one column of glass
+    // from the top row's margin (Theme.capY, where the right capsule starts) to an edge above the window's foot. On a
+    // Mac with its window buttons at the top left the folded rail (44 px, narrower than the buttons) starts one row
+    // lower (Theme.paneTop), so the buttons never stand on it; opened, the buttons stand in its head, left of the logo.
+    readonly property real historyTop: !Store.homeHistory && btnInset > 0 ? Theme.paneTop : Theme.capY
+    property real btnInset: 0                  // the window buttons' room at the top left (Main: the top bar's inset)
+    HomeHistory { id: history; backdrop: Store.backdrop; visible: home.historyShown; z: 4; x: Theme.edge; y: home.historyTop - home.winTop
+        btnInset: home.btnInset
+        openW: 44 + Theme.gap + home.colW - 52; fullH: home.height + home.winTop - home.historyTop - Theme.edge }
+    Binding { target: Frame; property: "columnLogo"; value: history.logoItem; when: home.historyShown; restoreMode: Binding.RestoreNone }
+    Binding { target: Frame; property: "columnLogo"; value: null; when: !home.historyShown; restoreMode: Binding.RestoreNone }
+    Component.onDestruction: Frame.columnLogo = null
 
     // ── drop anything, anywhere on Home: photos, parts, drawings; a dropped link is a link ──
     DropArea {

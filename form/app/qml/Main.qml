@@ -94,6 +94,7 @@ Window {
     }
 
     TopBar { id: top;width: parent.width; inset: win.mac && !win.full ? top.buttonsX + 54 + 8 : 0; z: 10; logoHeld: splash.visible && splash.carrying }
+    Binding { target: Frame; property: "logoHeld"; value: splash.visible && splash.carrying }
 
     // The conversation. In a workspace: one bar under the part, clear of the view buttons on its left and the panes on
     // its right; it opens upward into the transcript sheet with a spring and folds back while a build plays. On Home:
@@ -235,7 +236,8 @@ Window {
             NumberAnimation { id: arriveScale; target: arrive.target; property: "scale"; to: 1; duration: Theme.move(Theme.screen); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Loader { id: homeLd; anchors.fill: parent; active: Store.screen === "home"; sourceComponent: Home {}
             // where Home starts in the window, and the workspace column's width: its history stands in that frame
-            onLoaded: { item.winTop = Qt.binding(function () { return stage.y }); item.colW = Qt.binding(function () { return win.homeColW }); stage.enter(item) } }
+            onLoaded: { item.winTop = Qt.binding(function () { return stage.y }); item.colW = Qt.binding(function () { return win.homeColW })
+                item.btnInset = Qt.binding(function () { return top.inset }); stage.enter(item) } }
         Loader { anchors.fill: parent; active: Store.screen === "work"; onLoaded: stage.enter(item); sourceComponent: Workspace {} }
         Loader { anchors.fill: parent
             active: Store.screen === "designing"; onLoaded: stage.enter(item); sourceComponent: Designing {} }

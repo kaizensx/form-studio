@@ -3,9 +3,10 @@ import QtQuick.Controls
 import FormNative
 import "F.js" as F
 
-// Home's conversation history, at the left: the workspace's conversation column, in its frame (Home.qml places it on
-// Theme.paneTop, one gap under the top bar, an edge from the window's side and foot) and its glass, with the same rail at its left (32 px buttons
-// 34 apart, a hairline between the rail and the column). Folded (Store.homeHistory, remembered) only the rail stays:
+// Home's conversation history, at the left: the workspace's conversation column (its x, width, glass and foot) with
+// the logo at its head, one column from the top row's margin to the foot (Home.qml places it), and the workspace's
+// rail at its left (32 px buttons 34 apart, a hairline between the rail and the column). Folded (Store.homeHistory,
+// remembered) only the rail stays, the mark at its head:
 // open, a new conversation, the latest conversations as discs, and Trash and Settings. Opened the glass widens to
 // the column's width over Theme.base with the app's easing, and the conversations fade in beside the rail: search,
 // then every conversation by when it last changed (Today, This week, Earlier), each with the part it made.
@@ -19,6 +20,10 @@ Item {
     property real w: open ? openW : 44
     Behavior on w { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     width: w; height: fullH
+    Behavior on y { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    property real btnInset: 0                  // the window buttons' room at the top left, in the window (a Mac's)
+    readonly property real headH: Theme.capH + 4      // the column's head: the logo on the top row's centre line
+    readonly property Item logoItem: lockup   // where the opening screen's lockup lands (Frame.columnLogo)
     property string query: ""
     // one row per conversation thread (its newest branch), with something said in it
     readonly property var threads: {
@@ -47,7 +52,13 @@ Item {
     // ── the column's glass: the rail always, the conversations beside it while opened ──
     Glass {
         id: frame; source: hh.backdrop; width: hh.w; height: hh.fullH; radius: Theme.rPane
-        Column { id: rcol; objectName: "homeHistoryRail"; x: 6; y: 5; spacing: 2
+        // the head: the logo, on the top row's centre line (the column starts on the row's margin, Theme.capY). Folded
+        // the mark alone, opened the lockup; on a Mac the window buttons stand left of it, where they always do.
+        Item { id: cell; objectName: "historyHead"; width: frame.width; height: hh.headH; clip: true
+            Logo { id: lockup; objectName: "historyLogo"; size: 18; word: hh.open; opacity: Frame.logoHeld ? 0 : 1
+                x: hh.open ? Math.max(14, hh.btnInset - 6) : Math.round((44 - width) / 2); y: Math.round((Theme.capH - height) / 2) }
+            Rectangle { x: 10; width: parent.width - 20; y: parent.height - 1; height: 1; color: Theme.rule } }
+        Column { id: rcol; objectName: "homeHistoryRail"; x: 6; y: hh.headH + 5; spacing: 2
             RailBtn { objectName: hh.open ? "historyRailFold" : "historyUnfold"; icon: hh.open ? "panel_left_close" : "panel_left_open"
                 tip: hh.open ? "Fold the history to the rail" : "Open the conversation history"; onClicked: Store.homeHistory = !hh.open }
             RailBtn { icon: "message_square_plus"; tip: "A new conversation"; keys: "Ctrl+Shift+O"; onClicked: hh.newConv() }
@@ -62,9 +73,9 @@ Item {
             RailBtn { icon: "trash_2"; tip: "Recently deleted designs you can put back"; onClicked: Store.openSettings("backups") }
             RailBtn { icon: "sliders_horizontal"; tip: "Settings"; keys: "Ctrl+,"; onClicked: Store.openSettings("general") } }
         // the hairline between the rail and the column, as in a workspace
-        Rectangle { x: 49; y: 10; width: 1; height: parent.height - 20; color: Theme.rule; opacity: pane.opacity; visible: opacity > 0.01 }
+        Rectangle { x: 49; y: hh.headH + 10; width: 1; height: parent.height - hh.headH - 20; color: Theme.rule; opacity: pane.opacity; visible: opacity > 0.01 }
     Item {
-        id: pane; objectName: "homeHistoryPane"; x: 56; width: hh.openW - 56; height: hh.fullH; clip: true
+        id: pane; objectName: "homeHistoryPane"; x: 56; y: hh.headH; width: hh.openW - 56; height: hh.fullH - hh.headH; clip: true
         opacity: hh.open ? 1 : 0; visible: opacity > 0.01
         Behavior on opacity { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Item { id: head; x: 4; y: 8; width: parent.width - 12; height: 32
