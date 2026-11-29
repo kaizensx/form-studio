@@ -44,6 +44,7 @@ Column {
             Store.toast("Released " + r.release, over.length ? "Released with " + over.length + " failed check" + (over.length > 1 ? "s" : "") + ", recorded in its report."
                                                               : "Files copied with a hash manifest.")
             Store.refresh()
+            Store.sponsorMoment()                    // a release recorded: a moment of value
         }, function (e) { approving = false; Store.fail(e) })
     }
     function verify(r) {

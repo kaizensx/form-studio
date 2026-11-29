@@ -558,6 +558,9 @@ Item {
                     KV { first: true; k: "Version"; value: Bridge.version }
                     KV { k: "Interface"; value: "Qt " + Bridge.qtVersion + " · Python " + Bridge.pythonVersion }
                     KV { k: "Projects folder"; value: Bridge.dataDirShort } } }
+            Group { title: "Sponsor"; objectName: "settingsSponsor"; sub: "Form Studio is free and open source. If it helps you, you can sponsor its work."
+                Btn { objectName: "settingsSponsorBtn"; kind: "quiet"; icon: "heart"; text: "Sponsor on GitHub"; x: -13
+                    tip: "Opens github.com/sponsors/kaizensx in your browser"; onClicked: Store.sponsorOpen() } }
             Group { title: "Licences"; objectName: "settingsLicences"
                 LicencesView { width: parent.width } }
         } }

@@ -2792,6 +2792,27 @@ QtObject {
     // ── Bench speed: stars, Enter in the find field, Start ──
     // A star pins a row: starred rows lead their chapter and are listed in the ribbon's More, on every design (the
     // stars are remembered on this computer, by entry id).
+    // ── Sponsoring Form Studio (GitHub Sponsors) ──
+    // A quiet entry that is always there (About, Settings › About) and, at most, one gentle note after a real moment of
+    // value: the third file the person saved out of Form Studio or release they recorded (SponsorNote.qml). "Not now"
+    // waits 30 days and the next such moment after that; "Don't remind me again" and "Sponsor" end it for good. The
+    // link opens in the system browser; nothing is counted or sent anywhere, it is remembered on this computer only.
+    readonly property string sponsorUrl: "https://github.com/sponsors/kaizensx"
+    property var _sponsorMem: Settings { category: "sponsor"; property int moments: 0; property bool never: false; property real snoozedUntil: 0 }
+    property bool sponsorNote: false
+    property var _sponsorSaved: Connections { target: Bridge; function onFileSaved(p) { s.sponsorMoment() } }
+    readonly property int sponsorAfter: 3
+    function sponsorMoment() {
+        _sponsorMem.moments = _sponsorMem.moments + 1
+        if (!sponsorNote && !_sponsorMem.never && _sponsorMem.moments >= sponsorAfter && Date.now() >= _sponsorMem.snoozedUntil) sponsorNote = true
+    }
+    function sponsorOpen() { Bridge.openLink(sponsorUrl) }
+    function sponsorAnswer(how) {                    // "sponsor" | "later" | "never"
+        sponsorNote = false
+        if (how === "sponsor") { _sponsorMem.never = true; sponsorOpen() }
+        else if (how === "never") _sponsorMem.never = true
+        else _sponsorMem.snoozedUntil = Date.now() + 30 * 86400000
+    }
     property var _benchMem: Settings { category: "bench"; property string stars: "[]" }
     readonly property var benchStars: { try { var a = JSON.parse(_benchMem.stars); return Array.isArray(a) ? a : [] } catch (e) { return [] } }
     function benchStarred(id) { return benchStars.indexOf(id) >= 0 }

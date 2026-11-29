@@ -22,7 +22,13 @@ Item {
     width: w; height: fullH
     Behavior on y { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     property real btnInset: 0                  // the window buttons' room at the top left, in the window (a Mac's)
-    readonly property real headH: Theme.capH + 4      // the column's head: the logo on the top row's centre line
+    // the column's head is its title bar: as tall as the top row's capsules and on their centre line, so the window
+    // buttons (centred on that line, Main.centerButtons) have even room above and below them
+    readonly property real headH: Theme.capH
+    readonly property real inset: 16          // what stands in the head starts this far in from the glass's edge
+    readonly property real buttonsW: 54       // AppKit's three window buttons: 14 px each, 20 px apart
+    // opened on a Mac with its buttons: the buttons, a gap as wide as the inset, then the lockup
+    readonly property real lockupX: btnInset > 0 ? inset + buttonsW + inset : pane.x + 4
     readonly property Item logoItem: lockup   // where the opening screen's lockup lands (Frame.columnLogo)
     property string query: ""
     // one row per conversation thread (its newest branch), with something said in it
@@ -52,13 +58,12 @@ Item {
     // ── the column's glass: the rail always, the conversations beside it while opened ──
     Glass {
         id: frame; source: hh.backdrop; width: hh.w; height: hh.fullH; radius: Theme.rPane
-        // the head: the logo, on the top row's centre line (the column starts on the row's margin, Theme.capY). Folded
-        // the mark alone, opened the lockup; on a Mac the window buttons stand left of it, where they always do.
+        // the head: the logo on the top row's centre line (the column starts on the row's margin, Theme.capY). Folded
+        // the mark alone; opened the lockup, on the column's text line, or on a Mac after the window buttons that stand
+        // in the head (Home.qml moves them there: Frame.buttonsLeft)
         Item { id: cell; objectName: "historyHead"; width: frame.width; height: hh.headH; clip: true
             Logo { id: lockup; objectName: "historyLogo"; size: hh.open ? 24 : 18; word: hh.open; opacity: Frame.logoHeld ? 0 : 1
-                // opened: on the column's text line (the conversations' left edge), or 12 px after a Mac's window buttons
-                // when they reach further
-                x: hh.open ? Math.max(pane.x + 4, hh.btnInset - 16) : Math.round((44 - width) / 2); y: Math.round((Theme.capH - height) / 2) }
+                x: hh.open ? hh.lockupX : Math.round((44 - width) / 2); y: Math.round((Theme.capH - height) / 2) }
             Rectangle { x: 10; width: parent.width - 20; y: parent.height - 1; height: 1; color: Theme.rule } }
         Column { id: rcol; objectName: "homeHistoryRail"; x: 6; y: hh.headH + 5; spacing: 2
             RailBtn { objectName: hh.open ? "historyRailFold" : "historyUnfold"; icon: hh.open ? "panel_left_close" : "panel_left_open"

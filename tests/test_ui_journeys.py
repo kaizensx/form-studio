@@ -130,6 +130,15 @@ class Journeys(unittest.TestCase):
     def test_home_stage(self):              # Home: centred stage, pedestals with arrows, history opened and folded, the shelf
         self.journey("home_stage.py", size="1600x1000")
 
+    def test_home_stage_windows(self):      # Home as drawn on Windows: the system's own frame, nothing for window buttons in the top row
+        self.journey("home_stage.py", size="1600x1000", env_extra={"FORM_UITEST_PLATFORM": "win32"})
+
+    def test_home_stage_linux(self):        # the same on Linux
+        self.journey("home_stage.py", size="1600x1000", env_extra={"FORM_UITEST_PLATFORM": "linux"})
+
+    def test_sponsor(self):                 # the Sponsor entries in About and Settings, and the one gentle note after the third export
+        self.journey("sponsor.py", size="1600x1000")
+
     def test_home_stage_narrow(self):       # the same in a 1280 x 800 window: centred on the window, narrower beside the history
         self.journey("home_stage.py", size="1280x800")
 
