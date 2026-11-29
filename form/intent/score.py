@@ -202,7 +202,9 @@ def section_props(shape, z: float | None = None) -> dict:
     bb = shape.bounding_box()
     z = (bb.min.Z + bb.max.Z) / 2 if z is None else z
     below = shape.split(Plane.XY.offset(z), keep=Keep.BOTTOM)
-    parts = below if isinstance(below, (list, tuple)) else [below]
+    parts = [b for b in (below if isinstance(below, (list, tuple)) else [below]) if b is not None]
+    if not parts:                                      # the split kept nothing (OCCT returns None, not an empty list)
+        return {"z_mm": round(z, 3), "error": "the split at this height kept no solid", "evidence": "not computed"}
     faces = [f for b in parts for f in b.faces() if abs(f.center().Z - z) < 1e-4 and abs(f.normal_at().Z) > 0.999]
     if not faces:
         return {"z_mm": round(z, 3), "area_mm2": 0.0, "evidence": "computed"}

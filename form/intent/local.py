@@ -46,7 +46,10 @@ def build(source: str, values: dict | None = None, metrics: bool = False, sectio
             out["metrics"] = critique.op_critique_metrics(key, key, vals, tol)
         if section:
             from .score import section_props
-            out["section"] = section_props(model["shape"])
+            try:
+                out["section"] = section_props(model["shape"])
+            except Exception as e:                     # a section that cannot be cut is not a failed build
+                out["section"] = {"error": f"{type(e).__name__}: {e}"[:200], "evidence": "not computed"}
     except Exception as e:
         import traceback
         out = {"ok": False, "error": f"{type(e).__name__}: {e}"[:400], "skipped": [], "values": vals, "stage": "build",
