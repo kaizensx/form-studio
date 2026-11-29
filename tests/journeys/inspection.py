@@ -79,10 +79,10 @@ def diameter(ui):
     """Click around until a hole or round boss answers with a diameter."""
     ui.click_text("Diameter", within=ui.item("measureBar"))
     ui.settle(900)
-    hs = hits(ui, 22)
+    hs = hits(ui, 30)                                 # (the part framed with more air: a finer grid finds its round faces)
     n0 = len(ui.store.get("measures"))
     for part, pts in sorted(hs.items(), key=lambda kv: -len(kv[1])):
-        for pt in pts[::3]:
+        for pt in pts[::2]:
             ui.click("viewport", *pt)
             ui.wait_until(lambda: ui.store.get("measureBusy") == 0, 30, "the engine")
             ms = ui.store.get("measures")

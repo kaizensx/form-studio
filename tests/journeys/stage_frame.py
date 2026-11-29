@@ -95,9 +95,12 @@ def run(ui):
     mid = ui.js("Store.viewer.dist")
     ui.settle(1400)
     d1 = _inside(ui, "the vase once the suggestions are in")["dist"]
-    # (1 %: under the ribbon a low window frames the vase by its width as much as by its height, so the bar moves it less)
-    ui.check(d1 > d0 * 1.01, "the camera pulled back for the taller bar (%.0f, %.0f)" % (d0, d1))
-    if not ui.js("Theme.reduced"):
+    # framed for the free area as it now is (Viewport.homeDist), never closer than before: where the vase's height
+    # binds, that is a pull-back; where its width binds (a low window, the part framed with more air) the taller bar
+    # leaves it where it was, and _inside above has found it clear of the bar
+    home = ui.js("Store.viewer.homeDist()")
+    ui.check(abs(d1 - home) < 0.01 * home and d1 >= d0 * 0.999, "the camera frames the vase for the taller bar (%.0f, %.0f, home %.0f)" % (d0, d1, home))
+    if d1 > d0 * 1.01 and not ui.js("Theme.reduced"):
         ui.check(d0 * 0.999 < mid < d1 * 1.001, "it glides there (%.0f half way between %.0f and %.0f)" % (mid, d0, d1))
     # and back, and again: the same two framings, no creep
     _bar(ui, False)

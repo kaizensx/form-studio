@@ -53,7 +53,8 @@ def run(ui):
     for stage in ("brief", "fit", "prove", "release", "document", "shape"):
         goto(ui, stage)
         ui.settle(450)
-        no_overlaps(ui, "pipeline", f"the pipeline strip on {stage}")
+        if stage != "brief":                           # (the Overview covers the pane and its pipeline)
+            no_overlaps(ui, "pipeline", f"the pipeline strip on {stage}")
         no_overlaps(ui, "stageTabs", f"the stage tabs on {stage}")
         ui.shot(f"size-{tag}-{stage}")
     # tools still reachable

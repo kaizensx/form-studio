@@ -223,6 +223,9 @@ def _reveal(ui, start, what):
             ui.wait_until(lambda: ui.js("!!Store.viewer.model && Store.viewer.model.pid === Store.pid") is True, 30,
                           "the opened design on the plate " + what)
         ui.wait_until(lambda: any(x["x"] and x["x"][1] for x in sm.samples), 30, "the build-up to start " + what)
+        # the viewer's own plan, in its order (Viewport._planReveal): a first step can be in place before the first
+        # frame is sampled where frames are slow; only such a head of the plan is taken from it below
+        plan = ui.js("[].concat.apply([], Store.viewer._steps)") or []
         n = ui.js("Store.viewer._steps.length")
         if n >= 3:                        # a picture halfway: some features in place, one arriving, the rest still to come
             ui.wait_until(lambda: ui.js("Store.viewer._stepAt") >= n // 2, 10, "the build-up to be halfway " + what)
@@ -236,6 +239,10 @@ def _reveal(ui, start, what):
         if prev is not None:
             gone += [f for f in prev if f not in h and f not in gone]
         prev = h
+    seen = {f for x in sm.samples if x["x"] for f in x["x"][0]}
+    head = [f for f in plan if f not in seen]
+    if head and plan[:len(head)] == head:
+        gone = head + gone
     first = next(i for i, x in enumerate(sm.samples) if x["x"] and x["x"][1])
     clay = [x["clay"] for x in sm.samples[first:]]
     peak = 0
