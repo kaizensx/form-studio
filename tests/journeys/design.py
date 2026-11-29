@@ -35,6 +35,12 @@ def run(ui):
 
     # ── select a feature by clicking the model ──
     ui.eq(ui.store.get("feature"), "")
+    # the case has two parts: one click picks the part under the pointer, the next the feature that made the face
+    # there (tests/journeys/pick_independent.py)
+    ui.click("viewport", 0.5, 0.5)
+    ui.wait_until(lambda: ui.js("Store.parts.length") == 1, 5, "the part under the pointer picked by the first click")
+    ui.eq(ui.js("Store.feature"), "", "no feature is selected by the first click")
+    ui.settle(450)                         # apart from the first, so the two are not a double-click
     ui.click("viewport", 0.5, 0.5)
     got = ui.wait_until(lambda: ui.store.get("feature"), 5, "a feature to be selected by clicking the model")
     ui.check(got in [f["id"] for f in ui.js("Store.recipe.features")], f"{got} is a feature of the recipe")

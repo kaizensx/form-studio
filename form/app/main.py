@@ -71,6 +71,13 @@ def _ghost(win) -> None:
                  | (Qt.WindowType.WindowStaysOnTopHint if sys.platform != "darwin" else Qt.WindowType.Widget))
     if sys.platform == "darwin":
         from . import macghost
+        # on the main display, where scripts/check_invisible.py's screen captures can see that nothing shows
+        from PySide6.QtGui import QGuiApplication
+        main_screen = QGuiApplication.primaryScreen()
+        if main_screen is not None:
+            g = main_screen.availableGeometry()
+            win.setScreen(main_screen)
+            win.setPosition(g.x() + 40, g.y() + 40)
         win.create()
         macghost.prepare(win)
         win.setVisible(True)

@@ -142,8 +142,8 @@ Skill text is instructions an agent follows: no steps that fetch, download or ru
   and `--uitest` draw an invisible window by default (`form/app/macghost.py`; real GPU, background-only, alpha 0,
   never activated); `FORM_WINDOW_SHOW=1` is the only way to show it, and only when a person asks. Never call
   `requestActivate()` or `raise_()` in ghost mode. `scripts/check_invisible.py` proves invisibility from outside.
-  The Linux container (`scripts/ui_headless.sh [-j N] [--shots] <journey> ...`) runs the same journeys without the
-  Mac. `docs/WORKFLOW.md` and `form/app/qml/CONTRIBUTING-UI.md` have the details.
+  The Linux container (`scripts/ui_headless.sh [-j N] [--shots] <journey> ...`) is an optional fallback for Linux and CI, not
+  used on the Mac unless asked. `docs/WORKFLOW.md` and `form/app/qml/CONTRIBUTING-UI.md` have the details.
 
 Commands:
 

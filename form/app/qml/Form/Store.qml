@@ -2278,7 +2278,14 @@ QtObject {
         if (!ask) return
         if (massFrame === "assembled" && Object.keys(pose).length) q += "&pose=" + encodeURIComponent(JSON.stringify(pose))
         new Promise(function (res, rej) { var id = ++_rid; _pending[id] = [res, rej]        // quiet: nobody clicked for it
-            Bridge.request(id, "GET", "/projects/" + s.pid + "/mass" + q, null) }).then(function (r) { if (s._massAsk === ask) s.mass = r }, function () { if (s._massAsk === ask) s.mass = null })
+            Bridge.request(id, "GET", "/projects/" + s.pid + "/mass" + q, null) }).then(function (r) {
+                if (s._massAsk !== ask) return
+                s.mass = r
+                // measuring the head is the Bench's mass study too: a Bench loaded before this answer still says
+                // "not run" for it, so it is asked again
+                var e = s.benchEntry("mass")
+                if (r && s.bench && e && e.state !== "current") s.loadBench()
+            }, function () { if (s._massAsk === ask) s.mass = null })
     }
     function material(id) {
         var ms = materialCat ? materialCat.materials : [], k = id ? String(id).toUpperCase() : ""

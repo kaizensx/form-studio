@@ -25,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".dev" / "invisible"
+EVERY = float(os.environ.get("INVISIBLE_CAPTURE_EVERY", "4"))      # seconds between screen captures during a run
 
 
 def venv_python() -> str:
@@ -138,7 +139,7 @@ def run(name: str) -> dict:
             ra = AppKit.NSRunningApplication.runningApplicationWithProcessIdentifier_(p)
             if ra is not None:
                 policies[p] = int(ra.activationPolicy())
-        if now - last_cap > 4 and boxes:
+        if now - last_cap > EVERY and boxes:
             k += 1
             during = capture(out / f"screen-during-{k}.png")
             diffs.append(region_diff(before, during, boxes[-1], scale))
@@ -154,6 +155,8 @@ def run(name: str) -> dict:
     grab_diff = grab_vs_before(grab, before, box, scale) if (grab and box) else None
     # each capture during the run against the app's own picture: a window that showed would come close to it
     during_vs_grab = [grab_vs_before(grab, c, box, scale) for c in sorted(out.glob("screen-during-*.png"))] if (grab and box) else []
+    for c in sorted(out.glob("screen-during-*.png"), key=lambda f: int(f.stem.rsplit("-", 1)[1]))[2:]:
+        c.unlink()                                   # the first two are kept for looking at; the numbers stay
     policy_names = {0: "regular", 1: "accessory", 2: "prohibited"}
     r = {"journey": short, "rc": rc, "seconds": round(wall, 1), "samples": samples,
          "front_before": str(front0.localizedName()) if front0 else None, "fronts_seen": fronts,
@@ -175,11 +178,16 @@ def main(argv=None) -> int:
     if sys.platform != "darwin":
         print("check_invisible: macOS only")
         return 2
+    if names == ["all"]:                              # every journey, by name (scripts/ci/ui_shards.py)
+        sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+        import ui_shards
+        names = ui_shards.names()
     OUT.mkdir(parents=True, exist_ok=True)
-    rep = [run(n) for n in names]
-    (OUT / "report.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
-    for r in rep:
-        print(json.dumps(r))
+    rep = []
+    for n in names:
+        rep.append(run(n))
+        (OUT / "report.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        print(json.dumps({k: v for k, v in rep[-1].items() if k not in ("screen_diff_in_window_region", "screen_during_vs_app_grab")}), flush=True)
     return 0 if all(r["pass"] for r in rep) else 1
 
 

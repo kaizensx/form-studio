@@ -73,7 +73,7 @@ list, screen captures); run it after touching `macghost.py`, `_ghost` in `form/a
 `form/app/uitest.py`. `FORM_WINDOW_SHOW=1` is the only way to see the window, for a person who asks for it. On
 Windows the app refuses these modes unless `FORM_UI_HOST=1` (CI runners). The Linux container
 (`scripts/ui_headless.sh [-j N] [--shots] <journey> ...`, screenshots in `.dev/ui-headless/shots/<test>/`) runs the
-same journeys with Mesa's software OpenGL, for CI-like runs and where the Mac is busy. Details:
+same journeys with Mesa's software OpenGL: an optional fallback for Linux and CI, not used on the Mac unless asked. Details:
 `form/app/qml/CONTRIBUTING-UI.md`.
 
 `test_status` fails when a remote branch is missing from STATUS.md: run `python scripts/status.py` (after `git
