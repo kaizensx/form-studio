@@ -57,10 +57,10 @@ Item {
             // the edge: a glow of cyan, blurred, with a faint brighter core inside it
             layer.enabled: true
             layer.effect: MultiEffect { blurEnabled: true; blur: 0.7; blurMax: 24 }
-            ShapePath { fillColor: "transparent"; strokeWidth: 7; strokeColor: Theme.alpha(Theme.datum, Theme.dark ? 0.32 : 0.24); capStyle: ShapePath.RoundCap
+            ShapePath { fillColor: "transparent"; strokeWidth: 7; strokeColor: Theme.alpha(Theme.datum, Theme.dark ? 0.16 : 0.12); capStyle: ShapePath.RoundCap
                 startX: floor.cx - ps.rx; startY: floor.cy
                 PathArc { x: floor.cx + ps.rx; y: floor.cy; radiusX: ps.rx; radiusY: ps.ry } }
-            ShapePath { fillColor: "transparent"; strokeWidth: 2; strokeColor: Theme.alpha(Theme.datumHi, Theme.dark ? 0.7 : 0.5); capStyle: ShapePath.RoundCap
+            ShapePath { fillColor: "transparent"; strokeWidth: 1.5; strokeColor: Theme.alpha(Theme.datumHi, Theme.dark ? 0.34 : 0.26); capStyle: ShapePath.RoundCap
                 startX: floor.cx - ps.rx; startY: floor.cy
                 PathArc { x: floor.cx + ps.rx; y: floor.cy; radiusX: ps.rx; radiusY: ps.ry } }
         }

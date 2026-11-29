@@ -32,6 +32,9 @@ Item {
     readonly property bool historyShown: !chatting && !split && width >= 900
     readonly property real leftRoom: historyShown ? (Store.homeHistory ? Theme.edge + 300 + 28 : Theme.edge + 44 + 24) : (width < 1000 ? 24 : 48)
     readonly property real topPad: 72          // under the top row (logo, search)
+    // the open room right of the history: what Home centres in (owner: opening the history moves everything to the middle of what is left)
+    readonly property real freeL: historyShown ? leftRoom : 0
+    readonly property real freeCx: freeL + (width - freeL) / 2
     property string order: "recent"           // recent | name
     property string renaming: ""
     property string renameDraft: ""      // what has been typed so far: kept here so a list refresh that rebuilds the card does not wipe it
@@ -68,7 +71,7 @@ Item {
     // one card per conversation thread (its newest branch): a fork is not a second conversation
     readonly property var talks: { var seen = {}; return Store.convs.filter(function (c) {
         var t = c.thread || c.id; if (c.messages <= 0 || seen[t]) return false; seen[t] = true; return true }).slice(0, home.width > 1500 ? 4 : 3) }
-    readonly property real cw: Math.max(320, Math.min(width - 2 * leftRoom, stage ? 1080 : 1200))          // content width: centred on the window, clear of the history
+    readonly property real cw: Math.max(320, Math.min(historyShown ? width - leftRoom - 40 : width - 2 * leftRoom, stage ? 1080 : 1200))          // content width: centred on the window, clear of the history
     readonly property real heroH: hero.height
     property bool showAll: false              // the shelf shows every row (off: the first row, and "All N designs")
     // "More ways to start" under the composer is open (the purpose, the agent and model, the makers' generators).
@@ -250,7 +253,7 @@ Item {
                 GradientStop { position: 0.55; color: Qt.rgba(0.004, 0.02, 0.032, 0.5) }
                 GradientStop { position: 1; color: Qt.rgba(0.0, 0.012, 0.02, 0.75) } } }
         // two blooms of coloured light far behind everything: cyan low on the horizon, indigo high on the left
-        Bloom { cx: air.width * 0.5; cy: air.height * 0.86; r: Math.max(air.width * 0.55, 600); tint: Theme.datum; k: 0.075 }
+        Bloom { cx: home.freeCx; cy: air.height * 0.86; r: Math.max(air.width * 0.55, 600); tint: Theme.datum; k: 0.075 }
         Bloom { cx: air.width * 0.22; cy: air.height * 0.3; r: Math.max(air.width * 0.42, 460); tint: "#3b4bff"; k: 0.05 }
         Bloom { cx: air.width * 0.86; cy: air.height * 0.3; r: Math.max(air.width * 0.3, 360); tint: "#1fa3c9"; k: 0.035 } }
     component Bloom: Shape {
@@ -275,7 +278,8 @@ Item {
         anchors.fill: parent; contentHeight: col.implicitHeight + 72; clip: true; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { width: 6 }
         Column {
-            id: col; x: Math.max(home.leftRoom, Math.round((parent.width - width) / 2)); width: home.cw; spacing: 0
+            id: col; x: Math.max(home.leftRoom, Math.round(home.freeCx - width / 2)); width: home.cw; spacing: 0
+            Behavior on x { enabled: home.entered; NumberAnimation { duration: Theme.move(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0, 1, 1, 1] } }
             Item { visible: home.shelf; width: 1; height: home.topPad }
 
             // ════ the question and the bar ════
@@ -433,7 +437,7 @@ Item {
                     id: peds; visible: home.stage && !home.chatting && home.families.length > 0
                     width: Math.min(parent.width, 1080); x: Math.round((parent.width - width) / 2)
                     y: heroCol.y + heroCol.height + 22
-                    stageW: home.width; stageX: col.x + x; stageLeft: home.historyShown ? home.leftRoom - 12 : 0
+                    stageW: home.width; stageX: col.x + x; stageLeft: 0
                     host: home; families: home.families; total: home.everything.length
                     opacity: 0; transform: Translate { id: pedLift }
                     Arrive { item: peds; lift: pedLift; beat: 3 }
