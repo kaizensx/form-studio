@@ -209,6 +209,8 @@ def do_strength_setup(ui, name, pid):
         ui.settle(300)
         ui.run_js("Store.benchPick(Store.benchChapter(Store.benchEntry(%r)), Store.benchEntry(%r))" % (eid, eid))
         ui.wait_until(lambda: ui.exists("cardRun"), 8, "the row's card")
+        ui.scroll_to(ui.item("cardRun"), 0.5)          # a long list keeps the opened card below the fold: it is scrolled to, as a hand does
+        ui.settle(300)
         ch = press(ui, f"{name} · card", e["label"] + " · " + ui.item("cardRun").property("text"), lambda: ui.click("cardRun"))
         if not ch or not ui.exists("strengthSetup"):
             FAIL.append(f"{name}: the strength setup did not open for {eid}")
