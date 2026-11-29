@@ -671,6 +671,7 @@ Item {
     property bool _moved: false
     property real _homeDist: 0               // the distance of the last framing of the whole part (it may be pulled back to fit)
     signal touched()                         // a press on the view (before it turns into an orbit, a pick or a pan)
+    signal stageClicked(bool onPart)         // a plain click (no drag, no measuring or selecting): on the part, or the empty stage
     function recentre() {
         stopCoast()
         _moved = false
@@ -1964,6 +1965,7 @@ Item {
             else if (vp.selecting) pick(e.x, e.y, !!(e.modifiers & Qt.ShiftModifier))
             else if (!vp.mapShown) {
                 var hh = vp.hitAt(e.x, e.y)
+                vp.stageClicked(!!hh)
                 var many = vp.gizmoOn ? [] : vp.overlapsAt(e.x, e.y, !!(e.modifiers & Qt.AltModifier))
                 if (many.length > 1) { pickList.show(vp.clarifyRows(many), e.x, e.y); return }
                 vp.clickPick(e.x, e.y, !!(e.modifiers & Qt.ShiftModifier)); vp.pickedHit(hh)   // one solid, then down (pick-edit)
