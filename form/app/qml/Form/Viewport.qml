@@ -1082,7 +1082,8 @@ Item {
             castsShadow: !vp.lite; shadowFactor: 92; shadowMapQuality: Light.ShadowMapQualityVeryHigh; softShadowQuality: Light.PCF32; pcfFactor: 7; shadowMapFar: cam.shadowFar; csmNumSplits: 1
             lockShadowmapTexels: true }       // the shadow map's texels stay put while the camera moves: no shimmering edges
         DirectionalLight { eulerRotation: Qt.vector3d(-16, 112, 0); brightness: 0.62 * vp.lightK; color: "#ffeedd" }
-        DirectionalLight { eulerRotation: Qt.vector3d(-24, 164, 0); brightness: 0.9 * vp.lightK; color: "#c4dcff" }
+        // the back light; on Home's stage (cutout) it is the stage's cyan rim from behind
+        DirectionalLight { eulerRotation: Qt.vector3d(vp.cutout ? -8 : -24, 164, 0); brightness: (vp.cutout ? 2.2 : 0.9) * vp.lightK; color: vp.cutout ? Theme.datum : "#c4dcff" }
         DirectionalLight { eulerRotation: Qt.vector3d(-90, 0, 0); brightness: 0.22 * vp.lightK }
         // (four is Qt Quick 3D's limit for directional lights. The bounce from the bench that lights faces looking
         // down is an ambient term in shaders/clay.frag.)

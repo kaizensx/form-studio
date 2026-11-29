@@ -102,6 +102,7 @@ Item {
         var t = Store.studio.recipe_titles
         return t && t[id] ? t[id] : id
     }
+    function nameOf(pid) { for (var i = 0; i < everything.length; i++) if (everything[i].id === pid) return everything[i].name; return "" }
     function greeting() {
         var h = new Date().getHours()
         return h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
@@ -240,6 +241,13 @@ Item {
             NumberAnimation { target: arr.lift; property: "y"; from: Theme.shift(Theme.rise); to: 0; duration: Theme.move(Theme.slow + 80); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
 
+    // the stage's air: a cool wash over the room, deepest at the floor, so Home reads as the app's own blue-black studio
+    Rectangle { anchors.fill: parent; visible: home.stage && Theme.dark
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(0.01, 0.035, 0.05, 0.35) }
+            GradientStop { position: 0.6; color: Qt.rgba(0.0, 0.05, 0.07, 0.45) }
+            GradientStop { position: 1; color: Qt.rgba(0.0, 0.03, 0.045, 0.6) } } }
+
     Flickable {
         id: flick
         anchors.fill: parent; contentHeight: col.implicitHeight + 72; clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -253,8 +261,8 @@ Item {
                 id: hero; width: parent.width
                 visible: !home.shelf
                 // the stage: one centred stack, the notice above, the question, the composer and its line, the pedestals
-                readonly property real slotH: notice.shown ? notice.height + 18 : 0
-                readonly property real pedsH: peds.visible ? 34 + peds.implicitHeight : 0
+                readonly property real slotH: 0
+                readonly property real pedsH: peds.visible ? 22 + peds.implicitHeight : 0
                 readonly property real stackH: slotH + heroCol.height + pedsH
                 readonly property real stackTop: Math.max(home.topPad, Math.round((home.height - stackH) * 0.5))
                 height: home.shelf ? 0 : home.fresh ? home.height : Math.max(home.height, stackTop + stackH + 24)
@@ -289,6 +297,7 @@ Item {
                                 : Store.printOn && Store.newPurposeEffective === "print" ? "Describe it. Form Studio engineers it: real, editable CAD, checked and sliced for your printer. Drop a photo, a part or a sketch too."
                                                              : "Describe it. Form Studio engineers it: real, editable CAD you can check, render and export. Drop a photo, a part or a sketch too." }
                         Item { width: 1; height: home.fresh ? 24 : 26 }
+                        Item { width: 1; height: notice.shown ? notice.height + 14 : 0 }
                     }
                     Row { objectName: "homeChatting"; visible: home.chatting; spacing: 8; anchors.horizontalCenter: parent.horizontalCenter
                         Btn { objectName: "homeNewDesign"; kind: "primary"; icon: "plus"; text: "New design"; keys: "Ctrl+N"; onClicked: Store.startNew() }
@@ -369,24 +378,23 @@ Item {
                     readonly property string pid: made.length ? made[made.length - 1].project : ""
                     readonly property bool shown: home.stage && !home.chatting && (concepts || !!talk)
                     visible: shown
-                    width: Math.min(heroCol.width, 640); height: 58; x: Math.round((parent.width - width) / 2); y: hero.stackTop
+                    width: heroCol.width; height: 64; x: heroCol.x; y: heroCol.y + title.height + 26
                     opacity: 0; transform: Translate { id: noticeLift }
                     Arrive { item: notice; lift: noticeLift; beat: 0 }
-                    Glass { anchors.fill: parent; radius: 29; flat: true }
-                    Rectangle { anchors.fill: parent; radius: 29; color: ntm.pressed ? Theme.washPress : ntm.containsMouse ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
-                    Rectangle { id: nth; x: 11; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: 18; color: Theme.plate; border.color: Theme.rule2; clip: true
+                    Glass { anchors.fill: parent; radius: Theme.rPane; flat: true }
+                    Rectangle { anchors.fill: parent; radius: Theme.rPane; color: ntm.pressed ? Theme.washPress : ntm.containsMouse ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
+                    Rectangle { id: nth; x: 12; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42; radius: 21; color: Theme.plate; border.color: Theme.rule2; clip: true
                         MiniView { anchors.fill: parent; anchors.margins: 1; visible: !notice.concepts && notice.pid !== ""; projectId: notice.concepts ? "" : notice.pid }
                         Icon { anchors.centerIn: parent; visible: notice.concepts || notice.pid === ""; name: notice.concepts ? "sparkles" : "message_square"; size: 15; color: notice.concepts ? Theme.datum : Theme.ink3 } }
                     Column { x: nth.x + nth.width + 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - ntGo.width - 26; spacing: 3
-                        Txt { width: parent.width; kind: "cap"; tone: 3; font.letterSpacing: 0.8; wrapMode: Text.NoWrap; elide: Text.ElideRight
-                            color: notice.concepts ? Theme.datum : Theme.ink3
-                            text: notice.concepts ? F.plural(Store.concepts[0].members.length, "concept").toUpperCase() + " · WAITING FOR YOUR PICK"
-                                                  : "CONTINUE · " + (notice.talk ? F.ago(notice.talk.updated).toUpperCase() : "") }
-                        Txt { width: parent.width; font.weight: Theme.wMedium; wrapMode: Text.NoWrap; elide: Text.ElideRight
-                            text: notice.concepts ? Store.concepts[0].name : notice.talk ? notice.talk.title : "" } }
+                        Txt { width: parent.width; font.weight: Theme.wMedium; wrapMode: Text.NoWrap; elide: Text.ElideRight; textFormat: Text.StyledText
+                            text: notice.concepts ? "<font color='" + Theme.datum + "'>" + F.plural(Store.concepts[0].members.length, "concept") + "</font> · " + Store.concepts[0].name
+                                                  : "<font color='" + Theme.ink2 + "'>Continue</font> · " + (notice.pid ? home.nameOf(notice.pid) : "your last conversation") }
+                        Txt { width: parent.width; kind: "fine"; tone: 2; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            text: notice.concepts ? "Waiting for your pick" : notice.talk ? notice.talk.title + " · " + F.ago(notice.talk.updated) : "" } }
                     Row { id: ntGo; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 4
-                        Txt { text: notice.concepts ? "Pick" : "Resume"; tone: 2; font.weight: Theme.wMedium; anchors.verticalCenter: parent.verticalCenter }
-                        Icon { name: "chevron_right"; size: 14; color: Theme.ink3; anchors.verticalCenter: parent.verticalCenter } }
+                        Txt { text: notice.concepts ? "Pick" : "Resume"; color: Theme.datum; font.weight: Theme.wMedium; anchors.verticalCenter: parent.verticalCenter }
+                        Icon { name: "chevron_right"; size: 14; color: Theme.datum; anchors.verticalCenter: parent.verticalCenter } }
                     MouseArea { id: ntm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { if (notice.concepts) Store.openSheet("concepts", { group: Store.concepts[0].id }); else if (notice.talk) { Store.talkOpen = true; Store.openConv(notice.talk.id) } } }
                 }
@@ -394,7 +402,8 @@ Item {
                 HomePedestals {
                     id: peds; visible: home.stage && !home.chatting && home.families.length > 0
                     width: Math.min(parent.width, 1080); x: Math.round((parent.width - width) / 2)
-                    y: heroCol.y + heroCol.height + 34
+                    y: heroCol.y + heroCol.height + 22
+                    stageW: home.width; stageX: col.x + x; stageLeft: home.historyShown ? home.leftRoom - 12 : 0
                     host: home; families: home.families; total: home.everything.length
                     opacity: 0; transform: Translate { id: pedLift }
                     Arrive { item: peds; lift: pedLift; beat: 3 }
