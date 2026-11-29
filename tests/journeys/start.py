@@ -63,14 +63,22 @@ def journey_blank(ui):
     ui.check(ui.sees("Anything", "startPurpose") and ui.sees("Game asset", "startPurpose"), "Make it for: Anything / Game asset")
     ui.check(not ui.sees("My printer", "startPurpose"), "no print choice while printing is off")
     ui.check(not ui.sees("not for printing", "topBar") and ui.find(name="printerChip") is None, "no printer talk in the top bar")
-    # the agent and model are chosen under the composer, at the right end of the "Make it for" line
-    ui.check(ui.find(name="startModel", within=ui.item("startOptions")) is not None and ui.find(name="startModel", within=ui.item("startComposer")) is None,
-             "the agent and model chip is under the composer, not in it")
-    opts, chip = ui.item("startOptions"), ui.item("startModel")
-    ui.check(abs((chip.x() + chip.width()) - (opts.width() - 4)) < 1.5, "it ends at the bar's right edge")
+    # the agent and model are chosen in the composer, next to Design it, with the conversation's own chip (ModelChip)
+    ui.check(ui.find(name="startModel", within=ui.item("startComposer")) is not None and ui.find(name="startModel", within=ui.item("startOptions")) is None,
+             "the agent and model chip is in the composer, not under it")
     from PySide6.QtCore import QPointF
-    seg = ui.item("startPurpose")
-    ui.check(seg.mapToScene(QPointF(seg.width(), 0)).x() < chip.mapToScene(QPointF(0, 0)).x(), "and stands clear of Make it for")
+    chip, send_btn = ui.item("startModel"), ui.item("startSend")
+    ui.check(chip.mapToScene(QPointF(chip.width(), 0)).x() <= send_btn.mapToScene(QPointF(0, 0)).x(), "it stands left of Design it")
+    label = ui.js("Store.chatAgentLabel")
+    ui.check(ui.sees(label, "startModel"), f"it names the agent the app reports: {label}")
+    ui.click("startModel")
+    # the menu lists the agents the app reports (TalkModelPicker), the chosen one among them
+    agent = ui.js("Store.chatAgent")
+    ui.item("pickAgent_" + agent, timeout=5)
+    ui.settle(300)
+    ui.shot("start-model-menu")
+    ui.key("Escape")
+    ui.settle(300)
     ui.check(not ui.exists("startPrinter"), "no printer chip for a 3D model")
     n_before = len(ui.api("/studio")["projects"])
     ui.click("startBlank")

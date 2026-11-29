@@ -97,7 +97,7 @@ Item {
     Timer { interval: 40 + 9 * Theme.stagger + Theme.slow; running: true; onTriggered: home.entered = true }
     Connections { target: Store; function onStudioChanged() { home.loadPhotos() }
         function onSheetChanged() { if (!Store.sheet) Store.loadStart() }                 // a printer chosen in its sheet shows here
-        function onModelPickWanted() { if (Store.screen === "home" && !Store.talkOpen) { home.moreStarts = true; Qt.callLater(function () { startModel.pick() }) } } }
+        function onModelPickWanted() { if (Store.screen === "home" && !Store.talkOpen) Qt.callLater(function () { composer.pickModel() }) } }
     function recipeTitle(id) {
         if (!Store.studio) return ""
         if (String(id).indexOf("src:") === 0 || String(id).indexOf("scad:") === 0) return "Designed as code"
@@ -350,7 +350,7 @@ Item {
                                 // a choice away from the default stays said on the line, so a hidden setting never surprises
                                 text: "More ways to start" + (Store.newPurpose === "game" ? " · Game asset" : Store.printOn && Store.newPurposeEffective === "print" ? " · My printer" : !Store.chatReady && Store.studio ? " · No agent" : "")
                                 chevron: true; lit: home.moreStarts
-                                tip: "What it is made for, the agent and model that design it, and one-click makers: a name tag, a lithophane, a Gridfinity bin and more"
+                                tip: "What it is made for, and one-click makers: a name tag, a lithophane, a Gridfinity bin and more"
                                 onClicked: home.moreStarts = !home.moreStarts } }
                         // ── More ways to start, opened: the options that were always on screen before ──
                         Item { id: moreBox; objectName: "startMore"; visible: !home.chatting && height > 0.5; width: parent.width; clip: true
@@ -359,8 +359,8 @@ Item {
                             Behavior on height { enabled: home.entered; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                             Behavior on opacity { enabled: home.entered; NumberAnimation { duration: Theme.base } }
                             Column { id: moreCol; y: 6; width: parent.width; spacing: 6
-                                // what it is for and which printer at the left, the agent and model that design it at the right
-                                // (StartModel.qml). Every item is one height on one centre line.
+                                // what it is for and which printer (the agent and model are in the composer itself:
+                                // ModelChip.qml). Every item is one height on one centre line.
                                 Item { id: opts; objectName: "startOptions"; width: parent.width
                                     readonly property int h: 34
                                     readonly property int inset: 20         // the composer's inner edge
@@ -378,8 +378,7 @@ Item {
                                             visible: Store.printOn && Store.newPurposeEffective === "print"
                                             text: Store.printerName ? Store.printerName : "Choose a printer"
                                             tip: "The printer the next design is checked and sliced for. Click to change it."
-                                            onClicked: Store.openSheet("printer") } }
-                                    StartModel { id: startModel; x: opts.width - width - 4; room: opts.width - 4 - opts.inset - forRow.width - 14 } }
+                                            onClicked: Store.openSheet("printer") } } }
                                 // the makers' generators: a name tag, a lithophane, a jar ... made in one click, still editable
                                 MakersRow { id: makers; x: opts.inset; width: parent.width - opts.inset - 4 } } }
                         Note { visible: !!Store.fatal; width: parent.width; kind: "red"; title: Store.fatal ? Store.fatal.message : ""; text: Store.fatal ? (Store.fatal.hint || "") : "" }

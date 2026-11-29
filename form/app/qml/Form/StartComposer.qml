@@ -235,7 +235,12 @@ Item {
                             onClicked: { sc.linking = !sc.linking; if (sc.linking) lf.input.forceActiveFocus(); else ta.forceActiveFocus() } }
                         Btn { kind: "quiet"; icon: "mic"; tip: Theme.mac ? "Speak instead of typing: press Fn twice (macOS dictation), then talk" : "Speak instead of typing: Windows+H starts dictation in this field"
                             onClicked: { ta.forceActiveFocus(); Store.toast("Dictation", Theme.mac ? "Press Fn twice and speak; the words go into the field." : "Press Windows+H and speak; the words go into the field.") } } }
-                    // (the agent and model that design it are chosen under the bar: StartModel.qml, in Home's options line)
+                    // the agent and model that design it: the conversation's own chip and menu (ModelChip.qml), next
+                    // to Design it, so what answers is chosen where the request is written
+                    ModelChip { id: startModel; objectName: "startModel"; visible: !!Store.studio && room >= 48
+                        anchors.right: go.left; anchors.rightMargin: 6; anchors.verticalCenter: go.verticalCenter
+                        room: go.x - 6 - (tools.x + tools.width) - 10
+                        tipText: "The agent and model that design it. Click to change them." }
                     // the one filled button. It is lit whenever an agent can take the request; with nothing written
                     // yet a click puts the cursor in the field.
                     Rectangle { id: go; objectName: "startSend"
@@ -275,6 +280,7 @@ Item {
         }
     }
     function pickFiles() { Store.ask(pick) }
+    function pickModel() { startModel.pick() }               // Store.modelPickWanted on Home
     function openLink() { linking = true; lf.input.forceActiveFocus() }
     function addLink(t) {
         t = String(t || "").trim(); if (!t) return

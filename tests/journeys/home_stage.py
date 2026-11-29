@@ -59,8 +59,20 @@ def run(ui):
     ui.check(3 <= per < len(DESIGNS), f"one page of pedestals, not every design: {per}")
     ui.check(ui.exists("homePedNext") and ui.exists("homePedPrev"), "arrows when there are more designs than fit")
     ui.check(ui.exists("homeHistoryPane") and ui.sees(TALKS[0], ui.item("homeHistoryPane")), "the history lists the conversations")
+    # the agent and model are picked in the composer, with the conversation's own chip and menu (ModelChip)
+    chip = ui.item("startModel", within=ui.item("startComposer"))
+    ui.check(ui.sees(ui.js("Store.chatAgentLabel"), chip), "the composer names the agent that designs it")
+    # each part carries the workspace's tag and its size line
+    ui.check(len(ui.find_all(name="homePedestalTag")) == per, "every part has its name tag")
+    ui.wait_until(lambda: all("mm" in (s.property("text") or "") for s in ui.find_all(name="homePedestalSize")), 30, "each part's size")
     ui.settle(2500)
     ui.shot("home-stage")
+    ui.click(chip)
+    ui.item("pickAgent_" + ui.js("Store.chatAgent"), timeout=5)
+    ui.settle(500)
+    ui.shot("home-stage-model")
+    ui.key("Escape")
+    ui.settle(400)
     # the next page, and back
     first = [p.property("title") for p in ui.find_all(name="homePedestal")]
     ui.click(ui.item("homePedNext"))

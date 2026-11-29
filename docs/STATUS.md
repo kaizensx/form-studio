@@ -119,14 +119,17 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `ff68b20d` (2026-11-29). 2 merged, 0 superseded, 3 to read by hand, 1 with a separate history.
+Base `origin/dev` at `83b850b7` (2026-11-29). 2 merged, 0 superseded, 6 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `2527f099` 2026-11-29 `Interface baselines from dev ff68b20db1` | its own history (352 commits, no common ancestor with the base): not meant to merge |
-| `ci-green` | conflicts | `c039ca27` 2026-11-29 `Windows file locks, a quadratic face attribution, and journeys that...` | **7 commits not in the base (7 without a patch twin); would conflict in `tests/journeys/stage_space.py`; 139 of 1559 added lines stand in the base** |
-| `dev` | merged | `ff68b20d` 2026-11-29 `Status: pane-collapse merged` | merged into dev at `ff68b20d` on 2026-11-29 |
-| `home-variants` | ahead | `d63cfe99` 2026-11-29 `Home: concepts waiting for a pick stay offered above the question w...` | **12 commits not in the base (12 without a patch twin); would change `docs/STATUS.md`, `form/app/qml/Form/Glass.qml`, `form/app/qml/Form/Home.qml`, `form/app/qml/Form/HomeHistory.qml`, `form/app/qml/Form/HomePedestals.qml`, `form/app/qml/Form/MiniView.qml` and 14 more; 291 of 867 added lines stand in the base** |
+| `ci-assets` | separate | `8b7b225a` 2026-11-29 `Interface baselines from dev 83b850b717` | its own history (355 commits, no common ancestor with the base): not meant to merge |
+| `ci-green` | conflicts | `4e5b567f` 2026-11-29 `Journeys: the pointer off the part, waits for what comes a moment l...` | **14 commits not in the base (14 without a patch twin); would conflict in `form/app/qml/Form/Workspace.qml`, `tests/journeys/dock_modes.py`; 156 of 1723 added lines stand in the base** |
+| `dev` | merged | `83b850b7` 2026-11-29 `Merge ribbon-fold: the eye folds the ribbon into a capsule at its o...` | merged into dev at `83b850b7` on 2026-11-29 |
+| `drawing-to-3d` | ahead | `ffdaa90b` 2026-11-29 `Drawing to CAD: a dimensioned multi-view drawing becomes an editabl...` | **1 commits not in the base (1 without a patch twin); would change `AGENTS.md`, `CHANGELOG.md`, `docs/FEATURES.md`, `docs/MCP.md`, `form/drawing/sheetread.py`, `form/drawing/tocad.py` and 3 more; 11 of 2114 added lines stand in the base** |
+| `library-retrieval` | ahead | `dc05384d` 2026-11-29 `Study library: switch off by env or [exemplars] library = "off", no...` | **2 commits not in the base (2 without a patch twin); would change `docs/MCP.md`, `form/exemplars/__init__.py`, `form/exemplars/library.py`, `form/mcp_server.py`, `scripts/gen_mcp_docs.py`, `tests/test_exemplar_library.py`; 2 of 627 added lines stand in the base** |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `ribbon-fold` | ahead | `afd8751e` 2026-11-29 `Status: ribbon-fold pushed` | **2 commits not in the base (2 without a patch twin); would change `CHANGELOG.md`, `docs/STATUS.md`, `docs/design/directions/i/IA.md`, `form/app/qml/Form/ToolRibbon.qml`, `form/app/qml/Form/Tour.qml`, `form/app/qml/Form/Workspace.qml` and 5 more; 7 of 319 added lines stand in the base** |
+| `readme-120` | ahead | `fd301af5` 2026-11-29 `README: what is new in 1.2, drawn from real runs` | **1 commits not in the base (1 without a patch twin); would change `README.md`, `docs/readme/building-dark.svg`, `docs/readme/building-light.svg`, `docs/readme/download-linux-x64.svg`, `docs/readme/download-macos-arm64.svg`, `docs/readme/download-macos-x64.svg` and 36 more; 40 of 280 added lines stand in the base** |
+| `showcase` | ahead | `5903dd2b` 2026-11-29 `Showcase: three engineered assemblies built and checked by the engine` | **1 commits not in the base (1 without a patch twin); would change `scripts/media/showcase/engineered.py`, `showcase/README.md`, `showcase/pan-tilt-head/assembled.png`, `showcase/pan-tilt-head/brief.json`, `showcase/pan-tilt-head/checks.json`, `showcase/pan-tilt-head/design.py` and 126 more; 0 of 420426 added lines stand in the base** |
+| `site-120` | ahead | `43795d31` 2026-11-29 `Site: no colour blooms behind the hero; the plain room gradient` | **8 commits not in the base (8 without a patch twin); would change `site/404.html`, `site/assets/data/session-flange.glb`, `site/assets/data/session-flange.json`, `site/assets/data/session.json`, `site/assets/showcase/README.md`, `site/assets/showcase/index.json` and 35 more; 33 of 11462 added lines stand in the base** |
 <!-- branches:end -->
