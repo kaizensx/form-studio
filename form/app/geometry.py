@@ -369,14 +369,22 @@ class ToolpathGeometry(QQuick3DGeometry):
                         msg = json.loads(e.read().decode("utf-8")).get("error", {}).get("message") or str(e)
                     except ValueError:
                         msg = str(e)
-                    self._built.emit((gen, None, None, None, msg))
+                    self._say((gen, None, None, None, msg))
                     return
                 tp = toolpath.from_public(d)
                 summary = {k: v for k, v in d.items() if k not in ("seg", "seg_type", "start")}
             buf = toolpath.ribbon_buffers(tp, colors, first, None if last < 0 else last)
-            self._built.emit((gen, tp, summary, buf, ""))
+            self._say((gen, tp, summary, buf, ""))
         except Exception as e:                                # shown in the view, never swallowed
-            self._built.emit((gen, None, None, None, f"The toolpaths could not be prepared: {e}"))
+            self._say((gen, None, None, None, f"The toolpaths could not be prepared: {e}"))
+
+    def _say(self, result):
+        """Hand a result to the view. The view may be gone by then (its window closed while this thread worked):
+        there is nobody to tell, and PySide raises "Signal source has been deleted"."""
+        try:
+            self._built.emit(result)
+        except RuntimeError:
+            pass
 
     def _start(self, refetch: bool):
         if not self._url:
