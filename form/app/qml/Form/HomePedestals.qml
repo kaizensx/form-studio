@@ -43,14 +43,13 @@ Item {
         readonly property real cy: ps.baseY + ps.ry
         Shape {
             anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
-            // the edge: a soft halo and a fine bright line
-            ShapePath { fillColor: "transparent"; strokeWidth: 16; strokeColor: Theme.alpha(Theme.datum, Theme.dark ? 0.045 : 0.035); capStyle: ShapePath.RoundCap
+            // the edge: a glow of cyan, blurred, with a faint brighter core inside it
+            layer.enabled: true
+            layer.effect: MultiEffect { blurEnabled: true; blur: 0.7; blurMax: 24 }
+            ShapePath { fillColor: "transparent"; strokeWidth: 7; strokeColor: Theme.alpha(Theme.datum, Theme.dark ? 0.32 : 0.24); capStyle: ShapePath.RoundCap
                 startX: floor.cx - ps.rx; startY: floor.cy
                 PathArc { x: floor.cx + ps.rx; y: floor.cy; radiusX: ps.rx; radiusY: ps.ry } }
-            ShapePath { fillColor: "transparent"; strokeWidth: 5; strokeColor: Theme.alpha(Theme.datum, Theme.dark ? 0.12 : 0.1); capStyle: ShapePath.RoundCap
-                startX: floor.cx - ps.rx; startY: floor.cy
-                PathArc { x: floor.cx + ps.rx; y: floor.cy; radiusX: ps.rx; radiusY: ps.ry } }
-            ShapePath { fillColor: "transparent"; strokeWidth: 1.4; strokeColor: Theme.alpha(Theme.datum, Theme.dark ? 0.75 : 0.6); capStyle: ShapePath.RoundCap
+            ShapePath { fillColor: "transparent"; strokeWidth: 2; strokeColor: Theme.alpha(Theme.datumHi, Theme.dark ? 0.7 : 0.5); capStyle: ShapePath.RoundCap
                 startX: floor.cx - ps.rx; startY: floor.cy
                 PathArc { x: floor.cx + ps.rx; y: floor.cy; radiusX: ps.rx; radiusY: ps.ry } }
         }
@@ -81,7 +80,7 @@ Item {
                     y: ps.partH * 0.8 - height / 2
                     opacity: pd.hot ? 1 : 0.85; Behavior on opacity { NumberAnimation { duration: Theme.base } }
                     layer.enabled: true
-                    layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 36 }
+                    layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64; blurMultiplier: 0.6 }
                     Ellipse { anchors.centerIn: parent; width: ps.slot * 0.58; height: 30; fill: Theme.alpha(Theme.datum, Theme.dark ? 0.7 : 0.45) }
                     Ellipse { anchors.centerIn: parent; width: ps.slot * 0.3; height: 12; fill: Theme.alpha(Theme.datumHi, Theme.dark ? 0.95 : 0.6) } }
                 MiniView {
