@@ -194,7 +194,10 @@ class AgentReads(Base):
 
     def test_mcp_tools(self):
         from form import mcp_server
-        mcp_server.S["studio"] = self.st
+        # the server's Studio is this test's for the calls below, then the one before it again (the module is shared
+        # by every test in the process: a missing key fails the next test that calls a tool)
+        saved = {k: mcp_server.S.get(k) for k in ("studio", "where")}
+        mcp_server.S["studio"], mcp_server.S["where"] = self.st, mcp_server._where()
         try:
             m = mcp_server.build()
             names = {t.name for t in asyncio.run(m.list_tools())}
@@ -217,7 +220,7 @@ class AgentReads(Base):
             found = call("search_projects", {"query": "screws"})
             self.assertTrue(any(x["group"] == "Knowledge" for x in found["results"]))
         finally:
-            mcp_server.S.pop("studio", None)
+            mcp_server.S.update(saved)
 
 
 class FirstRun(Base):

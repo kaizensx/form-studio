@@ -82,7 +82,8 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
                    FORM_NO_AUTO_SETUP="1",                                 # first start never installs for real in a test
                    FORM_PROVIDERS_OFFLINE="1",                             # a test key is never sent to a real model provider
                    FORM_UITEST_OUT=os.environ.get("FORM_UI_SHOTS") or str(Path(tmp) / "shots"), FORM_REDUCED_MOTION="0",
-                   FORM_REFINE="off")          # design refinement only in the journeys about it (env_extra FORM_REFINE="on")
+                   FORM_REFINE="off",          # design refinement only in the journeys about it (env_extra FORM_REFINE="on")
+                   PYTHONIOENCODING="utf-8")   # a journey prints → and °: on Windows a pipe is cp1252 otherwise
         if os.environ.get("FORM_UI_STUDIO_TOML"):      # CI: a studio.toml that pins a slicer and presets for every journey
             (Path(tmp) / "studio.toml").write_text(Path(os.environ["FORM_UI_STUDIO_TOML"]).read_text(encoding="utf-8"), encoding="utf-8")
         env.update(env_extra or {})
@@ -94,7 +95,8 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
         from form import fsutil
         try:
             r = subprocess.run([sys.executable, "-m", "form.app", "--uitest", str(JOURNEYS / script), "--size", size],
-                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
+                               cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=timeout)
             rc, out = r.returncode, r.stdout + r.stderr
         except subprocess.TimeoutExpired as e:
 

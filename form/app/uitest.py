@@ -769,14 +769,18 @@ class UI:
             sig.disconnect(took)
         return seen
 
+    FRAMES_SEEN = 6           # a transition drawn in this many steps or more is judged as on a machine with a GPU
+
     def faded(self, values, lo: float = 0.0, hi: float = 1.0) -> bool:
         """Did a change between lo and hi fade (not cut)? A cut writes the two ends only; a fade passes between them.
-        On a machine as fast as the one the journeys were written on, one value well inside (2 % to 98 % of the way);
-        where frames come slowly (self.slow over 1.5: software rendering on a CI runner) a 200 ms fade may draw one
-        frame or two between its ends, so any value strictly between them."""
+        Drawn in FRAMES_SEEN steps or more (a 180 ms fade at 60 frames a second is 11), one value well inside, 2 % to
+        98 % of the way. Drawn in fewer, because each frame took long (software rendering on a CI runner, where one
+        frame can outlast the whole fade), any value strictly between the ends."""
         span = hi - lo
-        a, b = (0.02, 0.98) if self.slow <= 1.5 else (1e-6, 1 - 1e-6)
-        return any(lo + a * span < float(v) < lo + b * span for v in values)
+        inside = [float(v) for v in values if lo < float(v) < hi]
+        if len(inside) >= self.FRAMES_SEEN:
+            return any(lo + 0.02 * span < v < lo + 0.98 * span for v in inside)
+        return bool(inside)
 
     # -- assertions ----------------------------------------------------------
     def check(self, ok, msg: str = ""):
