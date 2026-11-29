@@ -38,6 +38,17 @@ def bracket():
     return b
 
 
+BUSH = {"flange_d": 40.0, "body_d": 24.0, "length": 30.0, "flange_t": 6.0, "bore_d": 12.0}
+
+
+def bushing():
+    """A flanged bushing along Z: flange Ø40 x 6, body Ø24 to 30 long, bore Ø12 through."""
+    from build123d import Align, Cylinder, Pos
+    A = (Align.CENTER, Align.CENTER, Align.MIN)
+    b = Cylinder(20, 6, align=A) + Cylinder(12, 30, align=A)
+    return b - Pos(0, 0, -1) * Cylinder(6, 32, align=A)
+
+
 def tris(shape) -> np.ndarray:
     v, t = shape.tessellate(0.01, 0.2)
     P = np.array([(p.X, p.Y, p.Z) for p in v])
@@ -91,6 +102,9 @@ def setUpModule():
     PHOTOS["top"] = photo(T, "top", str(TMP / "top.png"), seed=3)
     PHOTOS["right_nocard"] = photo(T, "right", str(TMP / "right_nocard.png"), card=False, seed=4)
     PHOTOS["front_nocard"] = photo(T, "front", str(TMP / "front_nocard.png"), card=False, seed=5)
+    B = tris(bushing())
+    PHOTOS["bush_top"] = photo(B, "top", str(TMP / "bush_top.png"), seed=6)
+    PHOTOS["bush_front"] = photo(B, "front", str(TMP / "bush_front.png"), angle=2.0, seed=7)
 
 
 def _row(conv, rid):
@@ -177,6 +191,72 @@ class Recovery(unittest.TestCase):
                   f"p95 {r['contour_distance']['p95_mm']:.3f} max {r['contour_distance']['max_mm']:.3f} mm")
             self.assertGreater(r["iou"], 0.97, r)
             self.assertLess(r["contour_distance"]["mean_mm"], 0.3, r)
+
+
+class NotApplied(unittest.TestCase):
+    def test_a_fillet_with_no_edge_is_reported_not_skipped(self):
+        conv = MP.read([PHOTOS["front"], PHOTOS["right"], PHOTOS["top"]], ["front", "side", "top"])
+        # a rounded corner in the middle of the front face: after the intersection there is no edge there
+        conv["model"]["corners"].append({"view": "front", "axes": ("x", "z"), "normal": "y", "kind": "fillet",
+                                         "r": 3.0, "at": (40.0, 5.0)})
+        conv["_sig"]["fillet"].append(0.2)
+        src, values, params, shape, missed = MP.prepare(conv, "Bracket", "front.png, right.png, top.png")
+        self.assertEqual(len(missed), 1, missed)
+        na = missed[0]
+        self.assertEqual(na["feature"], "round_1")
+        self.assertIn("fillet r=3.00", na["what"])
+        self.assertEqual(na["reason"], "edge missing after intersection")
+        p = next(p for p in params if p["key"] == "r1")
+        self.assertEqual(p["provenance"], "assumed")
+        self.assertIn("NOT APPLIED", p["doc"])
+        self.assertIn("NOT APPLIED", src)
+        self.assertIn("# Not applied on the built solid", src)
+        self.assertGreater(shape.volume, 0)
+
+    def test_the_bracket_has_nothing_unapplied(self):
+        conv = MP.read([PHOTOS["front"], PHOTOS["right"], PHOTOS["top"]], ["front", "side", "top"])
+        *_rest, missed = MP.prepare(conv, "Bracket", "x")
+        self.assertEqual(missed, [])
+
+
+class Revolve(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.conv = MP.read([PHOTOS["bush_top"], PHOTOS["bush_front"]], ["top", "front"])
+
+    def test_turned_route_and_dimensions_within_sigma(self):
+        c = self.conv
+        self.assertEqual(c["route"], "revolve")
+        self.assertEqual(c["model"]["axis"], "z")
+        diams = sorted((r for r in c["dimensions"] if r["id"].startswith("diameter_")), key=lambda r: r["value_mm"])
+        self.assertEqual(len(diams), 2, diams)
+        steps = [r for r in c["dimensions"] if r["id"].startswith("step_")]
+        bore = [r for r in c["dimensions"] if r["id"].startswith("bore_")]
+        checks = [(diams[0], BUSH["body_d"]), (diams[1], BUSH["flange_d"]), (bore[0], BUSH["bore_d"]),
+                  (_row(c, "size_z"), BUSH["length"])]
+        by_len = sorted(steps, key=lambda r: r["value_mm"])
+        checks += [(by_len[0], BUSH["flange_t"]), (by_len[1], BUSH["length"] - BUSH["flange_t"])]
+        for r, true in checks:
+            print(f"  bushing {r['id']}: true {true:.2f} recovered {r['value_mm']:.3f} sigma {r['sigma_mm']:.3f}")
+            self.assertEqual(r["how_known"], "assumed")
+            self.assertLessEqual(abs(r["value_mm"] - true), r["sigma_mm"], r)
+
+    def test_builds_a_revolve_and_matches_the_photos(self):
+        src, values, params, shape, missed = MP.prepare(self.conv, "Bushing", "bush_top.png, bush_front.png")
+        self.assertIn("revolve(", src)
+        self.assertEqual(missed, [])
+        self.assertTrue(all(p["provenance"] == "assumed" for p in params))
+        true_vol = math.pi / 4 * (40 ** 2 * 6 + 24 ** 2 * 24 - 12 ** 2 * 30)
+        self.assertLess(abs(shape.volume / true_vol - 1), 0.02)
+        for r in MP.residual(tris(shape), self.conv["_vs"]):
+            print(f"  bushing residual {r['view']}: IoU {r['iou']:.4f} contour mean {r['contour_distance']['mean_mm']:.3f} "
+                  f"p95 {r['contour_distance']['p95_mm']:.3f} max {r['contour_distance']['max_mm']:.3f} mm")
+            self.assertGreater(r["iou"], 0.97, r)
+
+    def test_a_round_outline_without_a_profile_view_says_box(self):
+        conv = MP.read([PHOTOS["bush_top"]], ["top"], dimension={"axis": "z", "mm": 30.0})
+        self.assertEqual(conv["route"], "prismatic")
+        self.assertTrue(any("round outline approximated as box" in n["reason"] for n in conv["not_applied"]), conv)
 
 
 class EndToEnd(unittest.TestCase):

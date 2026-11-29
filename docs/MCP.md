@@ -3765,7 +3765,11 @@ from a view that has one, over the size both show. dimension: a length the perso
 without a reference, or gives a size no photo shows. Each photo is traced (photo_profile's silhouette,
 holes, lines and arcs), the views are combined (sizes seen twice: weighted mean, conflicts reported) and
 written as the drawing-to-CAD FeatureDesign: outlines extruded and intersected, quarter-round corners as
-fillets, round openings as through holes. Then design_brief (every dimension "assumed") and create_design
+fillets, round openings as through holes; when one view is a circle and another shows the profile along
+its axis, a turned part (steps revolved, bores on the axis). A round outline with no profile view is
+approximated as a box and says so. not_applied lists every feature that is not on the built solid
+(a fillet whose edge is missing after the intersection, an off-axis or cross hole on a turned part) with
+the reason; the same words are in those parameters' notes. Then design_brief (every dimension "assumed") and create_design
 (purpose "model"). Returns dimensions (value, sigma at k = 1 and U95, the views it came from; every one
 assumed, never measured), the parameters with their sigma, unusable photos and why, and residual: per
 photo the built design's silhouette against the photo's (IoU, mean / p95 / max contour distance in mm,

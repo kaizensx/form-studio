@@ -152,7 +152,7 @@ def _features(v: dict) -> dict:
     W, H = v["size"]
     poly, fillets = None, []
     if outer[0]["k"] == "circle":
-        notes.append("the outline is a circle: taken as its bounding square here (a revolve from photos is not built)")
+        notes.append("the outline is a circle: turned (a revolve) when another view shows the profile, else approximated as a box")
     else:
         n = len(outer)
         lines = [i for i, q in enumerate(outer) if q["k"] == "line"]
@@ -340,7 +340,19 @@ def read(photos: list, views: list | None = None, reference=None, dimension: dic
                              "why": "A size no view shows would be a guess."} for a in missing]
         return out
     out["status"] = "ready"
-    out["model"], out["_sig"] = _model(vs, sizes)
+    out["not_applied"] = []
+    rv = _revolve_model(vs, sizes, out["not_applied"])
+    if rv:
+        out["model"], out["_sig"] = rv
+        out["route"] = "revolve"
+    else:
+        out["model"], out["_sig"] = _model(vs, sizes)
+        out["route"] = "prismatic"
+        for v in vs:
+            if v["loops"][0][0]["k"] == "circle":
+                out["not_applied"].append({"feature": "outline", "view": v["view"], "what": "round outline",
+                                           "reason": "round outline approximated as box: no other view shows a profile "
+                                                     "along this circle's axis, so no revolve could be built"})
     out["_vs"] = vs
     out["dimensions"] = _dimension_table(out, vs, sizes)
     return out
@@ -418,6 +430,101 @@ def _model(vs: list, sizes: dict):
     return model, sig
 
 
+def _cuts(poly, axis_i: int, at: float) -> list:
+    """Where the line (coordinate axis_i = at) crosses the polygon's edges: the other coordinate, sorted."""
+    out = []
+    for p, q in zip(poly, poly[1:] + poly[:1]):
+        a, b = p[axis_i], q[axis_i]
+        if (a - at) * (b - at) < 0:
+            t = (at - a) / (b - a)
+            out.append(p[1 - axis_i] + t * (q[1 - axis_i] - p[1 - axis_i]))
+    return sorted(out)
+
+
+def _revolve_model(vs: list, sizes: dict, not_applied: list):
+    """A solid of revolution: one view's outline is a circle and another view looks across that circle's axis.
+    Returns (tocad revolve model, sigma) or None when the views do not say so."""
+    ends = [v for v in vs if v["loops"][0][0]["k"] == "circle"]
+    if not ends:
+        return None
+    e = ends[0]
+    (ea, _s1), (eb, _s2) = e["axes"]
+    N = next(a for a in "xyz" if a not in (ea, eb))
+    profs = [v for v in vs if v is not e and N in (v["axes"][0][0], v["axes"][1][0]) and v["loops"][0][0]["k"] != "circle"]
+    if not profs:
+        return None
+    pv = profs[0]
+    S = {a: sizes[a]["value_mm"] for a in "xyz"}
+    (ua, us), (va, vsn) = pv["axes"]
+    Wu, Wv = pv["size"]
+    ia = 0 if ua == N else 1
+    b = va if ia == 0 else ua
+    poly = []
+    for p in pv["feat"]["poly"]:
+        u = (p[0] if us > 0 else Wu - p[0]) * S[ua] / Wu
+        w = (p[1] if vsn > 0 else Wv - p[1]) * S[va] / Wv
+        poly.append((u, w))
+    u_edge = math.sqrt(2) * PT.U_EDGE_PX * pv["px_mm"]
+    tol = max(3 * u_edge, 0.05)
+    lv = _cluster([min(max(p[ia], 0.0), S[N]) for p in poly] + [0.0, S[N]], tol)
+    lv[0], lv[-1] = 0.0, S[N]
+    lv = [lv[0]] + [x for x in lv[1:-1] if tol < x < S[N] - tol] + [lv[-1]]
+    steps = []
+    for lo, hi in zip(lv, lv[1:]):
+        c = _cuts(poly, ia, (lo + hi) / 2)
+        if len(c) < 2:
+            continue
+        R = (c[-1] - c[0]) / 2
+        off = (c[-1] + c[0]) / 2 - S[b] / 2
+        if abs(off) > 3 * u_edge + 0.05:
+            not_applied.append({"feature": "profile", "view": pv["view"], "what": f"step {lo:.2f} to {hi:.2f} mm",
+                                "reason": f"not centred on the axis ({off:+.2f} mm): taken as centred"})
+        if steps and abs(steps[-1][2] - R) <= tol / 2:
+            steps[-1][1] = hi
+        else:
+            steps.append([lo, hi, R])
+    if not steps:
+        return None
+    # diameters seen more than once are one parameter; the largest is the overall size the end view also shows
+    Rs = _cluster([s[2] for s in steps], tol / 2)
+    big = max(Rs)
+    Dbig = (S[ea] + S[eb]) / 2
+    for s_ in steps:
+        r0 = min(Rs, key=lambda r: abs(r - s_[2]))
+        s_[2] = Dbig / 2 if r0 == big else r0
+    sig = {"level": {}, "hole": [], "fillet": [], "diam": {}, "bore": []}
+    for x in lv:
+        sig["level"][("a", round(x, 4))] = math.hypot(sizes[N]["sigma_mm"] * x / max(S[N], 1e-9), u_edge)
+    s_big = 1.0 / math.sqrt(1 / sizes[ea]["sigma_mm"] ** 2 + 1 / sizes[eb]["sigma_mm"] ** 2)
+    for s_ in steps:
+        d = round(2 * s_[2], 4)
+        sig["diam"][d] = s_big if abs(s_[2] - Dbig / 2) < 1e-9 else _sigma(pv, d)
+    bores = []
+    ce = np.array(e["loops"][0][0]["c"])
+    fe = Dbig / max(e["size"])
+    for h in e["feat"]["holes"]:
+        if np.linalg.norm(np.array(h["c"]) - ce) <= 3 * PT.U_EDGE_PX * e["px_mm"] + 0.1:
+            bores.append({"r": h["d"] / 2 * fe, "lo": 0.0, "hi": S[N]})
+            sig["bore"].append(_sigma(e, h["d"]))
+        else:
+            not_applied.append({"feature": "hole", "view": e["view"], "what": f"hole Ø{h['d'] * fe:.2f} off the axis",
+                                "reason": "the revolve route builds bores on the axis only: not cut"})
+    for v in vs:
+        if v is e:
+            continue
+        for h in v["feat"]["holes"]:
+            not_applied.append({"feature": "hole", "view": v["view"], "what": f"cross hole Ø{h['d']:.2f}",
+                                "reason": "a hole across the axis is not built on the revolve route: not cut"})
+        for c in v["feat"]["fillets"]:
+            not_applied.append({"feature": "fillet", "view": v["view"], "what": f"fillet r={c['r']:.2f}",
+                                "reason": "rounded corners of a turned profile are not built on the revolve route"})
+    model = {"route": "revolve", "axis": N, "size": S, "steps": steps, "corners": [], "bores": bores, "holes": [],
+             "inferred": [f"turned about {N.upper()}: the {e['view']} view is a circle, the {pv['view']} view is the profile"]
+             + [f"bore Ø{2 * b_['r']:.2f}: seen through on the {e['view']} view, so through (assumed)" for b_ in bores],
+             "end_view": e["view"], "profile_view": pv["view"]}
+    return model, sig
+
+
 def _area(L) -> float:
     return 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(L, L[1:] + L[:1]))
 
@@ -429,6 +536,23 @@ def _dimension_table(out: dict, vs: list, sizes: dict) -> list:
         rows.append({"id": f"size_{a}", "what": f"overall {name}", "value_mm": round(s["value_mm"], 3),
                      "sigma_mm": round(s["sigma_mm"], 3), "u95_mm": round(2 * s["sigma_mm"], 3), "from": s["from"],
                      "how_known": "assumed", "evidence": EVIDENCE, **({"conflict": s["conflict"]} if "conflict" in s else {})})
+    if out["model"]["route"] == "revolve":
+        m, sg = out["model"], out["_sig"]
+        for k, d in enumerate(sorted(sg["diam"]), 1):
+            rows.append({"id": f"diameter_{k}", "what": f"turned diameter {k}", "value_mm": round(d, 3),
+                         "sigma_mm": round(sg["diam"][d], 3), "u95_mm": round(2 * sg["diam"][d], 3),
+                         "how_known": "assumed", "evidence": EVIDENCE})
+        for k, st_ in enumerate(m["steps"], 1):
+            L = st_[1] - st_[0]
+            s_ = math.hypot(sg["level"][("a", round(st_[0], 4))], sg["level"][("a", round(st_[1], 4))])
+            rows.append({"id": f"step_{k}_length", "what": f"step {k} length along {m['axis'].upper()} (Ø{2 * st_[2]:.2f})",
+                         "value_mm": round(L, 3), "sigma_mm": round(s_, 3), "u95_mm": round(2 * s_, 3),
+                         "how_known": "assumed", "evidence": EVIDENCE})
+        for k, (b_, s_) in enumerate(zip(m["bores"], sg["bore"]), 1):
+            rows.append({"id": f"bore_{k}_d", "what": f"bore {k} diameter", "value_mm": round(2 * b_["r"], 3),
+                         "sigma_mm": round(s_, 3), "u95_mm": round(2 * s_, 3), "how_known": "assumed",
+                         "evidence": EVIDENCE, "depth": "through (seen through in the photo; assumed)"})
+        return rows
     for k, (h, sg) in enumerate(zip(out["model"]["holes"], out["_sig"]["hole"]), 1):
         d = 2 * h["segs"][0]["r"]
         rows.append({"id": f"hole_{k}_d", "what": f"hole {k} diameter, along {h['axis'].upper()} ({h['view']} view)",
@@ -448,6 +572,8 @@ def _plain(x):
 # ── 5. the design source (tocad's writer, every parameter assumed with its sigma) ────────────────────────────────
 
 def source(conv: dict, title: str, names: str):
+    import re
+
     from .drawing import tocad
 
     sig = conv["_sig"]
@@ -457,7 +583,6 @@ def source(conv: dict, title: str, names: str):
                 why_assumed=""):
             s = None
             m = None
-            import re
             if (m := re.fullmatch(r"([xyz])(\d+)", key)):
                 ax = m.group(1)
                 near = [(abs(x - value) if a == ax else 1e9, v) for (a, x), v in sig["level"].items()]
@@ -468,6 +593,13 @@ def source(conv: dict, title: str, names: str):
                 s = sig["hole"][int(m.group(1)) - 1]["pos"]
             elif (m := re.fullmatch(r"r(\d+)", key)):
                 s = sig["fillet"][int(m.group(1)) - 1]
+            elif (m := re.fullmatch(r"a(\d+)", key)):
+                near = [(abs(x - value) if a == "a" else 1e9, v) for (a, x), v in sig["level"].items()]
+                s = min(near)[1] if near else None
+            elif (m := re.fullmatch(r"d(\d+)", key)):
+                s = min(sig["diam"].items(), key=lambda kv: abs(kv[0] - value))[1] if sig.get("diam") else None
+            elif (m := re.fullmatch(r"bore(\d+)_d", key)):
+                s = sig["bore"][int(m.group(1)) - 1]
             v = round(float(value), 2)
             doc = (f"estimated from the photos {names}: sigma {s:.2f} mm (k = 1), U95 {2 * s:.2f} mm; measure it before "
                    "a fit depends on it" if s is not None else f"estimated from the photos {names}")
@@ -483,7 +615,110 @@ def source(conv: dict, title: str, names: str):
     end = src.index('"""', 3) + 3
     src = head + src[end:]
     src = src.replace(repr("Rebuilt from the drawing " + names), repr("Rebuilt from the photos " + names))
+    # a rounding the kernel cannot make leaves the body as it was; prepare() finds every such feature on the built
+    # solid and names it in the result and in its parameters' notes, so nothing is skipped without a word
+    src = re.sub(r"        return (fillet|chamfer)\((.*)\) if edges else body\n",
+                 lambda m: ("        if not edges:\n            return body\n        try:\n"
+                            f"            return {m.group(1)}({m.group(2)})\n"
+                            "        except Exception:      # noqa: BLE001 - reported by photos_to_cad as not applied\n"
+                            "            return body\n"), src)
     return src, values, book.params
+
+
+def _cylinders(shape) -> list:
+    """(radius, axis direction, a point on the axis) of every cylindrical face."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder
+    out = []
+    for f in shape.faces():
+        ad = BRepAdaptor_Surface(f.wrapped)
+        if ad.GetType() == GeomAbs_Cylinder:
+            c = ad.Cylinder()
+            d, p = c.Axis().Direction(), c.Axis().Location()
+            out.append((c.Radius(), np.array([d.X(), d.Y(), d.Z()]), np.array([p.X(), p.Y(), p.Z()])))
+    return out
+
+
+def check_features(conv: dict, shape) -> list:
+    """Every rounding and cut of the model looked for on the built solid: the ones not there, with the reason."""
+    m = conv["model"]
+    cyl = _cylinders(shape)
+    lo = np.array([shape.bounding_box().min.X, shape.bounding_box().min.Y, shape.bounding_box().min.Z])
+    out = []
+
+    def has(r, axis, near=None, dist=None, tol_r=0.02):
+        ax = np.eye(3)["xyz".index(axis)]
+        for R, d, p in cyl:
+            if abs(R - r) > max(tol_r, 1e-3 * r) or abs(abs(d @ ax) - 1) > 1e-4:
+                continue
+            if near is None:
+                return True
+            q = (p - lo) - ((p - lo) @ ax) * ax
+            if abs(np.linalg.norm(q - near) - (dist or 0.0)) <= max(0.5 * (dist or 0.0), 0.05):
+                return True
+        return False
+    if m["route"] == "prismatic":
+        for k, c in enumerate(m["corners"], 1):
+            a, b = c["axes"]
+            pt = np.zeros(3)
+            pt["xyz".index(a)], pt["xyz".index(b)] = c["at"]
+            if has(c["r"], c["normal"], pt, c["r"] * math.sqrt(2)):
+                continue
+            ax = "xyz".index(c["normal"])
+            edge = False
+            for e in shape.edges():
+                t = e.tangent_at(0.5)
+                if abs(abs((t.X, t.Y, t.Z)[ax]) - 1) > 1e-6:
+                    continue
+                q = np.array([e.center().X, e.center().Y, e.center().Z]) - lo
+                if all(abs(q[i] - pt[i]) < 1e-3 for i in range(3) if i != ax):
+                    edge = True
+                    break
+            out.append({"feature": f"round_{k}", "view": c["view"],
+                        "what": f"fillet r={c['r']:.2f} on the {c['normal'].upper()} edge at "
+                                f"{a}={c['at'][0]:.2f}, {b}={c['at'][1]:.2f}",
+                        "reason": "fillet failed in the kernel: the edge is there but could not be rounded" if edge
+                                  else "edge missing after intersection"})
+        for k, h in enumerate(m["holes"], 1):
+            pt = np.zeros(3)
+            for a_, x in h["at"].items():
+                pt["xyz".index(a_)] = x
+            if not has(h["segs"][0]["r"], h["axis"], pt, 0.0):
+                out.append({"feature": f"hole_{k}", "view": h["view"], "what": f"hole Ø{2 * h['segs'][0]['r']:.2f}",
+                            "reason": "no cylinder of that diameter on the built solid: the hole misses the material"})
+    else:
+        for k, b_ in enumerate(m["bores"], 1):
+            if not has(b_["r"], m["axis"]):
+                out.append({"feature": f"bore_{k}", "view": m["end_view"], "what": f"bore Ø{2 * b_['r']:.2f}",
+                            "reason": "no cylinder of that diameter on the built solid"})
+    return out
+
+
+def _mark(src: str, params: list, missed: list) -> str:
+    """Name each feature not applied in its parameters' notes and at the top of the source."""
+    for na in missed:
+        for p in params:
+            if p["feature"] != na["feature"]:
+                continue
+            new = p["doc"] + f"; NOT APPLIED: {na['what']}: {na['reason']}"
+            src = src.replace(repr(p["doc"]), repr(new), 1)
+            p["doc"] = new
+            p["not_applied"] = na["reason"]
+    if missed:
+        lines = "\n".join(f"#   {na['feature']}: {na['what']}: {na['reason']}" for na in missed)
+        cut = src.index('"""', 3) + 3
+        src = src[:cut] + "\n# Not applied on the built solid (photos_to_cad):\n" + lines + src[cut:]
+    return src
+
+
+def prepare(conv: dict, title: str, names: str):
+    """Source, values and parameters, built here once to find every feature that is not on the solid."""
+    from .drawing import tocad
+    src, values, params = source(conv, title, names)
+    shape = tocad.build_in_process(src, values)
+    missed = check_features(conv, shape)
+    src = _mark(src, params, missed)
+    return src, values, params, shape, list(conv.get("not_applied", [])) + missed
 
 
 # ── 6. residual: the built design drawn in each photo's view, against the photo's silhouette ─────────────────────
@@ -586,8 +821,12 @@ def tris_of(view_data: dict) -> np.ndarray:
 
 def _public(conv: dict) -> dict:
     return {k: v for k, v in conv.items() if not k.startswith("_") and k != "model"} | (
-        {"model": {"profiles": [{"view": p["view"], "corners": len(p["poly"])} for p in conv["model"]["profiles"]],
-                   "holes": len(conv["model"]["holes"]), "rounded_corners": len(conv["model"]["corners"])}}
+        {"model": ({"route": "prismatic",
+                    "profiles": [{"view": p["view"], "corners": len(p["poly"])} for p in conv["model"]["profiles"]],
+                    "holes": len(conv["model"]["holes"]), "rounded_corners": len(conv["model"]["corners"])}
+                   if conv["model"]["route"] == "prismatic" else
+                   {"route": "revolve", "axis": conv["model"]["axis"], "steps": len(conv["model"]["steps"]),
+                    "bores": len(conv["model"]["bores"])})}
         if "model" in conv else {})
 
 
@@ -604,10 +843,12 @@ def run(st, photos: list, views: list | None = None, reference=None, dimension: 
         return _public(conv)
     names = ", ".join(v["file"] for v in conv["_vs"])
     title = name or "Part from photos"
-    src, values, params = source(conv, title, names)
+    src, values, params, _shape, missed = prepare(conv, title, names)
     out = _public(conv)
+    out["not_applied"] = missed
     out["parameters"] = [{"key": p["key"], "label": p["label"], "value": p["value"], "provenance": p["provenance"],
-                          "sigma_mm": p["sigma_mm"]} for p in params]
+                          "sigma_mm": p["sigma_mm"], **({"not_applied": p["not_applied"]} if "not_applied" in p else {})}
+                         for p in params]
     out["caveats"] = ["Every size is estimated from the photos (assumed, never measured): measure what a fit depends on "
                       "(ask_measurement).",
                       "Not in the sigma: parallax (a deep object is not in the reference's plane), lens distortion, a camera "
@@ -621,7 +862,9 @@ def run(st, photos: list, views: list | None = None, reference=None, dimension: 
             {"value": r["value_mm"], "unit": "mm", "source": "assumed",
              "note": f"estimated from photos, sigma {r['sigma_mm']} mm"} for r in conv["dimensions"]}
     b = staged.save_brief(st, title, f"Rebuild {title.lower()} from {len(conv['_vs'])} photo(s) ({names}) as an editable "
-                          "prismatic part: the views' outlines extruded and intersected, round through holes cut.",
+                          + ("turned part: the profile view's steps revolved about the end view's axis, bores cut."
+                             if conv["route"] == "revolve" else
+                             "prismatic part: the views' outlines extruded and intersected, round through holes cut."),
                           requirements=[f"overall size {S['x']:.2f} x {S['y']:.2f} x {S['z']:.2f} mm (estimated from photos)"],
                           dimensions=dims, constraints=["every size assumed: estimated from photos"],
                           unknowns=[u["photo"] + ": " + u["reason"] for u in conv["unusable"]]
@@ -655,7 +898,11 @@ def register_tools(mcp, studio, run_async, RO, RW, origin) -> None:
         without a reference, or gives a size no photo shows. Each photo is traced (photo_profile's silhouette,
         holes, lines and arcs), the views are combined (sizes seen twice: weighted mean, conflicts reported) and
         written as the drawing-to-CAD FeatureDesign: outlines extruded and intersected, quarter-round corners as
-        fillets, round openings as through holes. Then design_brief (every dimension "assumed") and create_design
+        fillets, round openings as through holes; when one view is a circle and another shows the profile along
+        its axis, a turned part (steps revolved, bores on the axis). A round outline with no profile view is
+        approximated as a box and says so. not_applied lists every feature that is not on the built solid
+        (a fillet whose edge is missing after the intersection, an off-axis or cross hole on a turned part) with
+        the reason; the same words are in those parameters' notes. Then design_brief (every dimension "assumed") and create_design
         (purpose "model"). Returns dimensions (value, sigma at k = 1 and U95, the views it came from; every one
         assumed, never measured), the parameters with their sigma, unusable photos and why, and residual: per
         photo the built design's silhouette against the photo's (IoU, mean / p95 / max contour distance in mm,
