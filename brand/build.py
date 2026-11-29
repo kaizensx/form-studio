@@ -193,53 +193,170 @@ def wordmark_svg(c: dict, wm) -> str:
                f'<path fill="{c["ink"]}" d="{form_d}"/><path fill="{c["ink2"]}" d="{studio_d}"/>')
 
 
-# ── the app icon: the near-black squircle on the macOS grid (824 body in 1024), the plate lifted by a soft shadow ──
-MARK_IN_ICON = 0.58      # the plate's share of the 824 body at 64 px and up
-MARK_IN_SMALL = 0.70     # and below 64 px, where the pocket would otherwise close up
+# ── app icons, one per system ─────────────────────────────────────────────────────────────────────────────────
+# macOS: Apple's app-icon template. A 1024 canvas, the body 824 x 824 centred (100 px of transparent margin), a
+# continuous-corner rounded rectangle with a 185.4 px corner (22.5 % of the body), and a soft drop shadow that stays
+# inside the margin. Windows: a subtly rounded square (no squircle), small sizes snapped by hand. Linux (freedesktop
+# hicolor): the mark's own silhouette, no tile.
+MAC_BODY, MAC_RADIUS = 824, 185.4
+MAC_SHADOW = (0, 10, 10, 0.30)          # y offset, blur, opacity of the drop shadow at 1024
+MARK_IN_ICON = 0.60                     # the plate's share of the macOS body at 64 px and up, like first-party glyphs
+MARK_IN_SMALL = 0.70                    # and below 64 px, where the pocket would otherwise close up
+_K = (1.52866483, 1.08849323, 0.86840689, 0.63149399, 0.07491100, 0.37282392, 0.16906001)
 
 
-def icon_svg() -> str:
-    C, half = 512, 412
-    body = O.squircle(C, C, half)
-    s = 824 * MARK_IN_ICON / SIDE
-    fx = fy = C - SIDE / 2 * s
+def continuous_rect(x, y, w, h, r, fmt=lambda v: f"{v:.2f}") -> str:
+    """A rounded rectangle with continuous (curvature-matched) corners, the shape of macOS and iOS app icons: each
+    corner is three cubic segments that ease from the straight edge into the arc (the widely used reconstruction of
+    UIKit's continuous corner curve). r is the nominal corner radius."""
+    a, b, c, d, e, f, g = (k * r for k in _K)
+    X, Y = x + w, y + h
+    P = lambda px, py: f"{fmt(px)} {fmt(py)}"  # noqa: E731
+    return ("M" + P(x + a, y) + "L" + P(X - a, y)
+            + "C" + P(X - b, y) + " " + P(X - c, y) + " " + P(X - d, y + e)
+            + "C" + P(X - f, y + g) + " " + P(X - g, y + f) + " " + P(X - e, y + d)
+            + "C" + P(X, y + c) + " " + P(X, y + b) + " " + P(X, y + a)
+            + "L" + P(X, Y - a)
+            + "C" + P(X, Y - b) + " " + P(X, Y - c) + " " + P(X - e, Y - d)
+            + "C" + P(X - g, Y - f) + " " + P(X - f, Y - g) + " " + P(X - d, Y - e)
+            + "C" + P(X - c, Y) + " " + P(X - b, Y) + " " + P(X - a, Y)
+            + "L" + P(x + a, Y)
+            + "C" + P(x + b, Y) + " " + P(x + c, Y) + " " + P(x + d, Y - e)
+            + "C" + P(x + f, Y - g) + " " + P(x + g, Y - f) + " " + P(x + e, Y - d)
+            + "C" + P(x, Y - c) + " " + P(x, Y - b) + " " + P(x, Y - a)
+            + "L" + P(x, y + a)
+            + "C" + P(x, y + b) + " " + P(x, y + c) + " " + P(x + e, y + d)
+            + "C" + P(x + g, y + f) + " " + P(x + f, y + g) + " " + P(x + d, y + e)
+            + "C" + P(x + c, y) + " " + P(x + b, y) + " " + P(x + a, y) + "Z")
+
+
+def _area_centroid(pts):
+    A = cx = cy = 0.0
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+        k = x0 * y1 - x1 * y0
+        A += k
+        cx += (x0 + x1) * k
+        cy += (y0 + y1) * k
+    A /= 2
+    return abs(A), cx / (6 * A), cy / (6 * A)
+
+
+def optical_centre():
+    """Where the mark's weight sits: the area centroid of plate minus pocket plus datum, halfway towards the middle of
+    its square (a full shift to the centroid over-corrects: the eye reads the square's edges too)."""
+    parts = [(_area_centroid(OUTER), 1), (_area_centroid(POCKET), -1),
+             (_area_centroid([(0, 0), (18, 0), (18, 18), (0, 18)]), 1)]
+    A = sum(s * a for (a, _, _), s in parts)
+    cx = sum(s * a * x for (a, x, _), s in parts) / A
+    cy = sum(s * a * y for (a, _, y), s in parts) / A
+    return (cx + SIDE / 2) / 2, (cy + SIDE / 2) / 2
+
+
+def mac_icon_svg() -> str:
+    """macOS, 64 px and up: the template's body in the dark of the room, lit from above, the plate lifted a little."""
+    m = (1024 - MAC_BODY) / 2
+    body = continuous_rect(m, m, MAC_BODY, MAC_BODY, MAC_RADIUS)
+    s = MAC_BODY * MARK_IN_ICON / SIDE
+    ox, oy = optical_centre()
+    fx, fy = 512 - ox * s, 512 - oy * s
     face = mark_body(DARK, "url(#clay)", "url(#datum)")
     shadow = mark_body(DARK, "#000", "#000")
+    _, dy, blur, op = MAC_SHADOW
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><title>Form Studio</title>
 <defs>
-  <filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
-  <filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="{9 / s:.3f}"/></filter>
-  <linearGradient id="body" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#2b2b2e"/><stop offset="0.5" stop-color="#171718"/><stop offset="1" stop-color="#0b0b0c"/></linearGradient>
-  <radialGradient id="lamp" cx="380" cy="260" r="620" gradientUnits="userSpaceOnUse">
+  <filter id="drop" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="{blur / 2:g}"/></filter>
+  <filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="{8 / s:.3f}"/></filter>
+  <linearGradient id="body" x1="0" y1="{m}" x2="0" y2="{1024 - m}" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#2c2c2f"/><stop offset="0.5" stop-color="#18181a"/><stop offset="1" stop-color="#0c0c0d"/></linearGradient>
+  <radialGradient id="lamp" cx="380" cy="250" r="640" gradientUnits="userSpaceOnUse">
     <stop offset="0" stop-color="#fff" stop-opacity="0.06"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-  <linearGradient id="rim" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.07"/>
+  <linearGradient id="rim" x1="0" y1="{m}" x2="0" y2="{1024 - m}" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.26"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.06"/>
     <stop offset="1" stop-color="#fff" stop-opacity="0.04"/></linearGradient>
   <linearGradient id="clay" x1="0" y1="0" x2="0" y2="98" gradientUnits="userSpaceOnUse">
     <stop offset="0" stop-color="{CLAY_TOP}"/><stop offset="1" stop-color="{CLAY_FOOT}"/></linearGradient>
   <linearGradient id="datum" x1="0" y1="0" x2="0" y2="18" gradientUnits="userSpaceOnUse">
     <stop offset="0" stop-color="{DATUM_TOP}"/><stop offset="1" stop-color="{DATUM_FOOT}"/></linearGradient>
-</defs><path d="{O.squircle(C, C + 12, half)}" fill="#000" fill-opacity="0.38" filter="url(#drop)"/>
+</defs><path d="{continuous_rect(m, m + dy, MAC_BODY, MAC_BODY, MAC_RADIUS)}" fill="#000" fill-opacity="{op}" filter="url(#drop)"/>
 <path d="{body}" fill="url(#body)"/><path d="{body}" fill="url(#lamp)"/>
-<g transform="translate({fx:.2f} {fy:.2f}) scale({s:.4f})"><g transform="translate(0 {10 / s:.3f})" filter="url(#lift)" opacity="0.55">{shadow}</g>{face}</g>
-<path d="{O.squircle(C, C, half - 1.5)}" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<g transform="translate({fx:.2f} {fy:.2f}) scale({s:.4f})"><g transform="translate(0 {8 / s:.3f})" filter="url(#lift)" opacity="0.5">{shadow}</g>{face}</g>
+<path d="{continuous_rect(m + 1.5, m + 1.5, MAC_BODY - 3, MAC_BODY - 3, MAC_RADIUS - 1.5)}" fill="none" stroke="url(#rim)" stroke-width="3"/>
 </svg>
 """
 
 
-def icon_small_svg(px: int) -> str:
-    """Below 64 px: flat, no shadows, the plate larger and snapped to the icon's own pixels."""
-    k = px / 1024
-    body = O.squircle(512 * k, 512 * k, 412 * k, steps=180)
-    m = 824 * k * MARK_IN_SMALL / SIDE
-    o = 512 * k - SIDE / 2 * m
+def mac_icon_small_svg(px: int) -> str:
+    """macOS below 64 px (16, 32 and their @2x 32): the body snapped to whole pixels (an even size, centred), flat,
+    a one-pixel shadow line under it, and the plate larger and snapped."""
+    b = max(2, round(MAC_BODY / 1024 * px / 2) * 2)
+    o = (px - b) / 2
+    body = continuous_rect(o, o, b, b, MAC_RADIUS / MAC_BODY * b)
+    k = b * MARK_IN_SMALL / SIDE
+    ox, oy = optical_centre()
+    mx, my = px / 2 - ox * k, px / 2 - oy * k
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {px} {px}" width="{px}" height="{px}"><title>Form Studio</title>'
-            f'<path d="{body}" fill="#141415"/>{snapped_body(DARK, m, o, o)}</svg>\n')
+            f'<path d="{continuous_rect(o, o + 1, b, b, MAC_RADIUS / MAC_BODY * b)}" fill="#000" fill-opacity="0.22"/>'
+            f'<path d="{body}" fill="#18181a"/>{snapped_body(DARK, k, mx, my)}</svg>\n')
 
 
 def icon_at(px: int) -> QImage:
-    return render(icon_svg(), px) if px >= 64 else render(icon_small_svg(px), px)
+    """The macOS icon at px (the app's own PNGs, the .icns)."""
+    return render(mac_icon_svg(), px) if px >= 64 else render(mac_icon_small_svg(px), px)
+
+
+icon_svg = mac_icon_svg                 # brand/icon.svg, form/app/assets/icon.svg
+
+
+WIN_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
+
+
+def win_icon_svg(px: int) -> str:
+    """Windows: a subtly rounded square (corner 1/8 of the side, as Fluent's app tiles) in the room's dark, a pixel of
+    air on every side at the small sizes; the plate on it, snapped to the icon's pixels up to 64 px."""
+    pad = 1 if px <= 32 else round(px / 32)
+    side = px - 2 * pad
+    r = max(1.5, side / 8)
+    k = side * (0.72 if px <= 32 else 0.64) / SIDE
+    ox, oy = optical_centre()
+    mx, my = px / 2 - ox * k, px / 2 - oy * k
+    plate = snapped_body(DARK, k, mx, my) if px <= 64 else \
+        f'<g transform="translate({mx:.3f} {my:.3f}) scale({k:.5f})">{mark_body(DARK)}</g>'
+    grad = ("" if px <= 32 else
+            f'<defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="{px}" gradientUnits="userSpaceOnUse">'
+            '<stop offset="0" stop-color="#2a2a2d"/><stop offset="1" stop-color="#111112"/></linearGradient></defs>')
+    fill = "#1b1b1d" if px <= 32 else "url(#t)"
+    edge = ("" if px <= 32 else
+            f'<rect x="{pad + .5}" y="{pad + .5}" width="{side - 1}" height="{side - 1}" rx="{r - .5:g}" fill="none" '
+            f'stroke="#fff" stroke-opacity="0.12" stroke-width="1"/>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {px} {px}" width="{px}" height="{px}"><title>Form Studio</title>'
+            f'{grad}<rect x="{pad}" y="{pad}" width="{side}" height="{side}" rx="{r:g}" fill="{fill}"/>{edge}{plate}</svg>\n')
+
+
+LINUX_SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
+
+
+def linux_icon_svg(px: int | None = None) -> str:
+    """Linux (freedesktop hicolor): the mark's own silhouette, no tile: the clay plate and the cyan datum, with a soft
+    shadow under it so it reads on light and dark panels. px=None is the scalable SVG; small sizes are snapped."""
+    if px is None or px > 48:
+        n = px or 256
+        k = n * 0.86 / SIDE
+        ox, oy = optical_centre()
+        mx, my = n / 2 - ox * k, n / 2 - oy * k
+        sh = mark_body(DARK, "#000", "#000")
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" width="{n}" height="{n}"><title>Form Studio</title>'
+                f'<defs><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter>'
+                f'<linearGradient id="c" x1="0" y1="0" x2="0" y2="98" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="{CLAY_TOP}"/>'
+                f'<stop offset="1" stop-color="{CLAY_FOOT}"/></linearGradient></defs>'
+                f'<g transform="translate({mx:.3f} {my:.3f}) scale({k:.5f})">'
+                f'<g transform="translate(0 2)" filter="url(#s)" opacity="0.45">{sh}</g>'
+                f'<path d="{PLATE_D}" fill="none" stroke="#000" stroke-opacity="0.28" stroke-width="2.2" stroke-linejoin="round"/>'
+                f'{mark_body(DARK, "url(#c)")}</g></svg>\n')
+    k = px * 0.90 / SIDE
+    o = (px - SIDE * k) / 2
+    d, _ = snapped(k, o, o + 1)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {px} {px}" width="{px}" height="{px}"><title>Form Studio</title>'
+            f'<path d="{d}" fill="#000" fill-opacity="0.35" fill-rule="evenodd"/>{snapped_body(DARK, k, o, o)}</svg>\n')
 
 
 def tile_svg(px: int, share: float, radius: float = 0, bg: str = ROOM) -> str:
@@ -383,17 +500,25 @@ def build_app_icon():
         with tempfile.TemporaryDirectory() as tmp:
             iset = Path(tmp) / "icon.iconset"
             iset.mkdir()
-            for base in (16, 32, 128, 256, 512):
+            for base in (16, 32, 128, 256, 512):          # 16 to 1024 px: every slot of an iconset, @1x and @2x
                 icon_at(base).save(str(iset / f"icon_{base}x{base}.png"))
                 icon_at(base * 2).save(str(iset / f"icon_{base}x{base}@2x.png"))
             subprocess.run(["iconutil", "-c", "icns", str(iset), "-o", str(ASSETS / "icon.icns")], check=True)
-        print("   form/app/assets/icon.icns (iconutil, 16 to 1024)")
+        print("   form/app/assets/icon.icns (iconutil: 16, 32, 128, 256, 512 at @1x and @2x)")
     else:
         print("   icon.icns not rebuilt: iconutil is macOS only")
-    sizes = [16, 24, 32, 48, 64, 128, 256]
-    imgs = {px: to_pil(icon_at(px)) for px in sizes}
-    imgs[256].save(ASSETS / "icon.ico", sizes=[(s, s) for s in sizes], append_images=[imgs[s] for s in sizes[:-1]])
-    print("   form/app/assets/icon.ico", sizes)
+    print("form/app/assets/windows/, icon.ico")
+    imgs = {px: render(win_icon_svg(px), px) for px in WIN_SIZES}
+    for px, im in imgs.items():
+        save(im, ASSETS / "windows" / f"icon-{px}.png")
+    pil = {px: to_pil(im) for px, im in imgs.items()}
+    pil[256].save(ASSETS / "icon.ico", sizes=[(s, s) for s in WIN_SIZES], append_images=[pil[s] for s in WIN_SIZES[:-1]])
+    print("   form/app/assets/icon.ico", list(WIN_SIZES))
+    print("form/app/assets/linux/hicolor/")
+    hic = ASSETS / "linux" / "hicolor"
+    write(hic / "scalable" / "apps" / "form-studio.svg", linux_icon_svg())
+    for px in LINUX_SIZES:
+        save(render(linux_icon_svg(px), px), hic / f"{px}x{px}" / "apps" / "form-studio.png")
 
 
 FAVICON_SVG = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{MARK_VB}" width="32" height="32"><title>Form Studio</title>
@@ -645,7 +770,35 @@ def build_previews(wm):
         p.drawImage(j * lw, cell * 2, reveal_frame(t, DARK, lw, wm=wm))
     p.end()
     save(im, PREVIEWS / "reveal-frames.png")
+    build_os_previews()
     del QFont
+
+
+def build_os_previews():
+    """brand/previews/os-icons.png: each system's icon at its common sizes, 1:1, on a light and a dark desktop."""
+    rows = [("macOS", [16, 32, 64, 128, 256], icon_at, ("#e8e6e3", "#1e1e20")),
+            ("Windows", list(WIN_SIZES), lambda px: render(win_icon_svg(px), px), ("#f3f3f3", "#202020")),
+            ("Linux", [16, 22, 24, 32, 48, 64, 128, 256], lambda px: render(linux_icon_svg(px), px), ("#fafafa", "#242424"))]
+    lab = _geist(500, 13, mono=True)
+    W, rh = 1400, 300
+    im = QImage(W, rh * 6, QImage.Format.Format_ARGB32_Premultiplied)
+    p = _painter(im)
+    p.setFont(lab)
+    y = 0
+    for name, sizes, draw, grounds in rows:
+        for g, ground in enumerate(grounds):
+            p.fillRect(QRectF(0, y, W, rh), QColor(ground))
+            ink = QColor("#5d5c59" if g == 0 else "#a9a8a5")
+            p.setPen(ink)
+            p.drawText(24, y + 28, f"{name} · {'light' if g == 0 else 'dark'}")
+            x = 24
+            for px in sizes:
+                p.drawImage(x, y + 270 - px, draw(px))
+                p.drawText(x, y + rh - 10, f"{px}")
+                x += max(px, 34) + 22
+            y += rh
+    p.end()
+    save(im, PREVIEWS / "os-icons.png")
 
 
 def build_qml(wm):
