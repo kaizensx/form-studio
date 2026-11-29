@@ -1408,6 +1408,10 @@ QtObject {
         if (want) {
             convNoDesign = false
             if (want === pid && screen === "work") return
+            // a design the shelf already lists opens at once (the shelf is brought up to date behind it); only one it
+            // does not know yet waits for the shelf
+            if (studio && studio.projects && studio.projects.some(function (p) { return p.id === want && !p.error })) {
+                var opened = open(want, "conv"); reloadStudio(); return opened }
             return reloadStudio().then(function () { return open(want, "conv") })
         }
         // nothing to show: the conversation's own "no design yet" state, never the Home question
