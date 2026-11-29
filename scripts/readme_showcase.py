@@ -47,17 +47,25 @@ README = ROOT / "README.md"
 START, END = "<!-- showcase:start (scripts/readme_showcase.py writes this section) -->", "<!-- showcase:end -->"
 
 # order on the page, and the view each one is drawn from (orbit azimuth and elevation, as in the viewport)
-DESIGNS = [("planetary-gearbox", -24.0, 20.0), ("pan-tilt-head", -36.0, 16.0), ("precision-vise", -32.0, 24.0),
-           ("headphones", -30.0, 18.0), ("keyboard-65", -20.0, 34.0), ("desk-lamp", -34.0, 16.0)]
+DESIGNS = [("planetary-gearbox", -24.0, 20.0), ("headphones", -30.0, 18.0), ("keyboard-65", -20.0, 34.0),
+           ("desk-lamp", -34.0, 16.0), ("pan-tilt-head", -36.0, 16.0), ("precision-vise", -32.0, 24.0)]
 NEEDS = ("features.glb", "explode.json", "features.json", "proof.json", "checks.json", "brief.json", "design.py")
 W, HMIN, HMAX = 828, 400, 680
 TOP, FOOT = 64, 58
 FRAMES = 6
 ROOM_DARK = ("#22282f", "#17181a")        # the workspace's room as the app draws it in the dark (top, foot)
 CLAY_EDGE = "#2b2925"                     # Viewport.qml edgeColor() on a part with no colour of its own
-# coarser than the feature cards: 0.5 px coordinates, outlines within 0.35 px, wider tone bands, no edge runs under
-# 2.5 px (gear teeth seen edge-on); keeps an assembly of 100k triangles near half a megabyte per file
-DRAW = {"grid": 2, "simplify": 0.5, "band": 0.05, "min_edge": 2.5, "min_fill": 2.0}
+# How coarsely a drawing is written, coarser than the feature cards: 0.5 px coordinates, outlines simplified within
+# `simplify` px, tone bands `band` apart, no edge runs under `min_edge` px (gear teeth seen edge-on), no filled shape
+# under `min_fill` px (each fill is stroked `fill_w` wide in its own colour, which closes the gap a dropped one
+# leaves), edge polylines simplified within `join` px, and how many frames the explode has. A design
+# starts at the level its triangle count suggests and steps to the next while a file is over LIMIT.
+LEVELS = [{"frames": 6, "grid": 2, "simplify": 0.5, "band": 0.05, "min_edge": 2.5, "min_fill": 1.4, "fill_w": 1.4, "join": 0.8},
+          {"frames": 5, "grid": 2, "simplify": 0.6, "band": 0.07, "min_edge": 3.5, "min_fill": 1.4, "fill_w": 1.4, "join": 1.0},
+          {"frames": 4, "grid": 2, "simplify": 0.7, "band": 0.09, "min_edge": 5.0, "min_fill": 1.4, "fill_w": 1.4, "join": 1.2},
+          {"frames": 4, "grid": 1, "simplify": 0.8, "band": 0.12, "min_edge": 7.0, "min_fill": 1.4, "fill_w": 1.4, "join": 1.6},
+          {"frames": 4, "grid": 1, "simplify": 0.9, "band": 0.12, "min_edge": 10.0, "min_fill": 1.4, "fill_w": 1.4, "join": 2.2}]
+LIMIT = 690 * 1024                        # bytes per file
 LOOP = 10.0
 OPEN0, OPEN1, CLOSE0, CLOSE1 = 1.4, 3.4, 7.4, 9.0      # seconds: pull apart, hold, put back together
 
@@ -241,7 +249,7 @@ def drawing(name: str, D: dict, E: dict, az: float, el: float) -> dict:
                 ink = edge_colour(D["part_colour"][p]) if light else CLAY_EDGE
                 groups.setdefault(ink, []).append(segs)
             eg = [(np.concatenate(v), ink) for ink, v in groups.items()]
-            fills, ed = ra.draw_solid(cam, t, W, H, colors=shaded, edge_groups=eg, edge_w=.7, edge_join=.8)
+            fills, ed = ra.draw_solid(cam, t, W, H, colors=shaded, edge_groups=eg, edge_w=.7, edge_join=ra.DRAW["join"])
             frames.append(fills + ed)
             print("  %s frame k=%.2f  %6.1f kB" % ("light" if light else "dark", k, len(frames[-1]) / 1024), flush=True)
         p = ra.P(light)
@@ -332,13 +340,13 @@ def write_readme(text: str):
 
 
 def main():
+    global FRAMES
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--showcase", type=Path, default=ROOT / "showcase")
     ap.add_argument("--only", help="comma-separated designs to draw again (the README lists every ready one)")
     ap.add_argument("--names", help="comma-separated designs to list (default: every one whose exports exist)")
     ap.add_argument("--no-art", action="store_true")
     a = ap.parse_args()
-    ra.DRAW.update(DRAW)
     parts = []
     for name, az, el in DESIGNS:
         if a.names and name not in a.names.split(","):
@@ -349,8 +357,21 @@ def main():
             continue
         D = load(d)
         if not a.no_art and (not a.only or name in a.only.split(",")):
-            print("%s: %d triangles" % (name, len(D["tris"])), flush=True)
-            for light, text in drawing(name, D, part_edges(D), az, el).items():
+            n = len(D["tris"])
+            E = part_edges(D)
+            level = 0 if n < 150_000 else 1 if n < 300_000 else 2
+            while True:
+                lv = LEVELS[level]
+                FRAMES = lv["frames"]
+                ra.DRAW.update({k: v for k, v in lv.items() if k != "frames"})
+                print("%s: %d triangles, level %d" % (name, n, level), flush=True)
+                out = drawing(name, D, E, az, el)
+                big = max(len(t.encode()) for t in out.values())
+                if big <= LIMIT or level == len(LEVELS) - 1:
+                    break
+                print("  %.0f kB is over the limit: one level coarser" % (big / 1024), flush=True)
+                level += 1
+            for light, text in out.items():
                 path = OUT / ("showcase-%s-%s.svg" % (name, "light" if light else "dark"))
                 path.write_text(text, encoding="utf-8")
                 print("%-44s %7.1f kB" % (path.relative_to(ROOT), path.stat().st_size / 1024))
