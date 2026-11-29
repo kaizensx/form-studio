@@ -12,6 +12,7 @@ Caret 1.0 Caret.qml
 StageTabs 1.0 StageTabs.qml
 Cue 1.0 Cue.qml
 Room 1.0 Room.qml
+StudioRoom 1.0 StudioRoom.qml
 Icon 1.0 Icon.qml
 Btn 1.0 Btn.qml
 Tip 1.0 Tip.qml
@@ -78,6 +79,7 @@ Veil 1.0 Veil.qml
 Toggle 1.0 Toggle.qml
 Tabs 1.0 Tabs.qml
 Pop 1.0 Pop.qml
+ModelChip 1.0 ModelChip.qml
 PopMenu 1.0 PopMenu.qml
 ActivityBar 1.0 ActivityBar.qml
 Splash 1.0 Splash.qml

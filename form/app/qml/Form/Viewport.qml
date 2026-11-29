@@ -81,8 +81,11 @@ Item {
     // by day the frame is toned with a linear curve (the floor stays paper white), so the lights are turned down to match
     readonly property real lightK: Theme.dark ? 1 : 0.48
     property bool floorGrid: !lite           // the 10 mm drafting grid on the studio floor (off for thumbnails)
-    property bool cutout: false              // no floor and no backdrop: the part alone over what is behind the view (Home's pedestals)
+    property bool cutout: false              // no floor and no backdrop: the part alone over the room behind the view (Home's designs)
     property bool lite: false                // thumbnails: no shadow map, no AO, lighter MSAA (many on screen at once)
+    // the workspace's own rendering (shadow map, AO, full MSAA) on a view that is otherwise lite: Home's designs are
+    // drawn exactly as the workspace draws a part, only without its tools
+    property bool fine: !lite
     // the part is dithered by this many 8-bit steps before it is written (clay.frag, game.frag): a smooth face lit
     // across a few steps otherwise shows as bands. Fixed to the pixels: a still view is not redrawn for it.
     readonly property real ditherK: 1
@@ -1012,12 +1015,12 @@ Item {
         camera: vp.sketching ? ocam : cam
         environment: SceneEnvironment {
             clearColor: vp.cutout ? "transparent" : Theme.plate; backgroundMode: vp.cutout ? SceneEnvironment.Transparent : SceneEnvironment.Color
-            antialiasingMode: SceneEnvironment.MSAA; antialiasingQuality: vp.lite ? SceneEnvironment.Medium : SceneEnvironment.VeryHigh
+            antialiasingMode: SceneEnvironment.MSAA; antialiasingQuality: vp.fine ? SceneEnvironment.VeryHigh : SceneEnvironment.Medium
             // ambient occlusion reaches 6 mm: once that is under a few pixels (zoomed far out) it reads depth noise, not
             // creases, and the part's light jumps from one angle to the next (Windows' rasterizer, at 3000 mm). It fades
             // out between 3 and 1 px of reach, smoothly, so a zoom never steps
             readonly property real aoPx: 6 / Math.max(1e-6, vp.mmPerPx)
-            aoEnabled: !vp.lite && aoPx > 1; aoStrength: 55 * Math.max(0, Math.min(1, (aoPx - 1) / 2)); aoDistance: 6; aoSoftness: 30; aoSampleRate: 3
+            aoEnabled: vp.fine && aoPx > 1; aoStrength: 55 * Math.max(0, Math.min(1, (aoPx - 1) / 2)); aoDistance: 6; aoSoftness: 30; aoSampleRate: 3
             tonemapMode: Theme.dark ? SceneEnvironment.TonemapModeFilmic : SceneEnvironment.TonemapModeLinear
         }
         PerspectiveCamera {
@@ -1083,11 +1086,11 @@ Item {
         // key from the upper left front (casts the shadow), a warm fill, a cool rim from behind that draws the
         // far silhouette, and a little light from straight above so top faces separate from walls
         DirectionalLight { eulerRotation: Qt.vector3d(-50, -34, 0); brightness: 2.0 * vp.lightK; color: Theme.dark ? "#f6f9ff" : "#fffaf2"
-            castsShadow: !vp.lite; shadowFactor: 92; shadowMapQuality: Light.ShadowMapQualityVeryHigh; softShadowQuality: Light.PCF32; pcfFactor: 7; shadowMapFar: cam.shadowFar; csmNumSplits: 1
+            castsShadow: vp.fine; shadowFactor: 92; shadowMapQuality: Light.ShadowMapQualityVeryHigh; softShadowQuality: Light.PCF32; pcfFactor: 7; shadowMapFar: cam.shadowFar; csmNumSplits: 1
             lockShadowmapTexels: true }       // the shadow map's texels stay put while the camera moves: no shimmering edges
         DirectionalLight { eulerRotation: Qt.vector3d(-16, 112, 0); brightness: 0.62 * vp.lightK; color: Theme.dark ? "#e4ecf8" : "#ffeedd" }      // the fill: cool in the dark studio (owner: no brown)
-        // the back light; on Home's stage (cutout) it is the stage's cyan rim from behind
-        DirectionalLight { eulerRotation: Qt.vector3d(vp.cutout ? -28 : -24, vp.cutout ? 196 : 164, 0); brightness: (vp.cutout ? 3.4 : 0.9) * vp.lightK; color: vp.cutout ? Theme.datum : "#c4dcff" }
+        // the back light: the same in every view, Home's designs included (owner: Home looks exactly like the workspace)
+        DirectionalLight { eulerRotation: Qt.vector3d(-24, 164, 0); brightness: 0.9 * vp.lightK; color: "#c4dcff" }
         DirectionalLight { eulerRotation: Qt.vector3d(-90, 0, 0); brightness: 0.22 * vp.lightK }
         // (four is Qt Quick 3D's limit for directional lights. The bounce from the bench that lights faces looking
         // down is an ambient term in shaders/clay.frag.)

@@ -11,7 +11,7 @@ import "F.js" as F
 //   · the question, and one pane of glass that takes words, a photo, a sketch, a part or a drawing, or a link, with
 //     the numbered ways to start under it. Make it for: Anything / My printer (only when 3D printing is on) / Game asset.
 //   · concepts the agent proposed and you have not picked yet
-//   · the shelf: your designs as live parts, each standing in its own pool of light, one per design family (a design
+//   · the shelf: your designs as live parts, drawn as the workspace draws a part, one per design family (a design
 //     with its copies, variants and picked concepts: they share lineage.root); a family opens under its row. The first
 //     row shows what fits and "All N designs" shows the rest. Then your recent conversations.
 // Nothing pre-made: no recipe gallery, no briefs, no example projects. Every design starts from what the person
@@ -20,21 +20,28 @@ import "F.js" as F
 Item {
     id: home
     objectName: "homeView"
-    clip: true
+    // (the history's column reaches up into the top row, so Home does not clip while it is shown; the first day's
+    // bench, which scrolls under the top row, only shows without it)
+    clip: !historyShown
     property string filter: "all"             // all | released | open
     // Home is one centred screen (owner, Home Y): the conversation's question and composer in the middle, what you were
-    // talking about just above it, and your designs on pedestals in an arc under it. "All N designs" opens the shelf:
+    // talking about just above it, and your designs in a row under it, in the workspace's own room. "All N designs" opens the shelf:
     // every design with filters and families, and the conversations.
     property bool shelf: false
     onShelfChanged: { showAll = shelf; flick.contentY = 0 }
     readonly property bool stage: !shelf && !fresh
-    // the conversation history at the left (HomeHistory.qml): opened it takes 300 px, folded it is the rail's capsule
+    // the conversation history at the left (HomeHistory.qml): opened it is the workspace's conversation column (its
+    // frame, width and glass), folded it is that column's rail
     readonly property bool historyShown: !chatting && !split && width >= 900
-    readonly property real leftRoom: historyShown ? (Store.homeHistory ? Theme.edge + 300 + 28 : Theme.edge + 44 + 24) : (width < 1000 ? 24 : 48)
+    property real winTop: 0                    // where Home starts in the window (Main: under the top bar)
+    property real colW: 320                    // the workspace's column width (Main: talk.colW)
+    readonly property real historyR: historyShown ? Theme.edge + (Store.homeHistory ? colW : 44) : 0
+    // Home stays centred on the window whatever the history does (owner: nothing slides sideways). Its content narrows
+    // to stay clear of the history instead: the same margin on both sides of the centre line.
+    readonly property real leftRoom: historyShown ? historyR + 28 : (width < 1000 ? 24 : 48)
     readonly property real topPad: 72          // under the top row (logo, search)
-    // the open room right of the history: what Home centres in (owner: opening the history moves everything to the middle of what is left)
-    readonly property real freeL: historyShown ? leftRoom : 0
-    readonly property real freeCx: freeL + (width - freeL) / 2
+    readonly property real freeL: 0
+    readonly property real freeCx: width / 2
     property string order: "recent"           // recent | name
     property string renaming: ""
     property string renameDraft: ""      // what has been typed so far: kept here so a list refresh that rebuilds the card does not wipe it
@@ -71,7 +78,7 @@ Item {
     // one card per conversation thread (its newest branch): a fork is not a second conversation
     readonly property var talks: { var seen = {}; return Store.convs.filter(function (c) {
         var t = c.thread || c.id; if (c.messages <= 0 || seen[t]) return false; seen[t] = true; return true }).slice(0, home.width > 1500 ? 4 : 3) }
-    readonly property real cw: Math.max(320, Math.min(historyShown ? width - leftRoom - 40 : width - 2 * leftRoom, stage ? 1080 : 1200))          // content width: centred on the window, clear of the history
+    readonly property real cw: Math.max(320, Math.min(width - 2 * leftRoom, stage ? 1080 : 1200))          // content width: centred on the window, clear of the history on both sides
     readonly property real heroH: hero.height
     property bool showAll: false              // the shelf shows every row (off: the first row, and "All N designs")
     // "More ways to start" under the composer is open (the purpose, the agent and model, the makers' generators).
@@ -97,7 +104,7 @@ Item {
     Timer { interval: 40 + 9 * Theme.stagger + Theme.slow; running: true; onTriggered: home.entered = true }
     Connections { target: Store; function onStudioChanged() { home.loadPhotos() }
         function onSheetChanged() { if (!Store.sheet) Store.loadStart() }                 // a printer chosen in its sheet shows here
-        function onModelPickWanted() { if (Store.screen === "home" && !Store.talkOpen) { home.moreStarts = true; Qt.callLater(function () { startModel.pick() }) } } }
+        function onModelPickWanted() { if (Store.screen === "home" && !Store.talkOpen) Qt.callLater(function () { composer.pickModel() }) } }
     function recipeTitle(id) {
         if (!Store.studio) return ""
         if (String(id).indexOf("src:") === 0 || String(id).indexOf("scad:") === 0) return "Designed as code"
@@ -244,45 +251,23 @@ Item {
             NumberAnimation { target: arr.lift; property: "y"; from: Theme.shift(Theme.rise); to: 0; duration: Theme.move(Theme.slow + 80); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
 
-    // the stage's air: a cool wash over the room, deepest at the floor, so Home reads as the app's own blue-black studio
-    component Bloom: Shape {
-        id: bl
-        property real cx: 0
-        property real cy: 0
-        property real r: 400
-        property color tint: "white"
-        property real k: 0.06
-        x: cx - r; y: cy - r; width: 2 * r; height: 2 * r
-        ShapePath { strokeWidth: -1
-            fillGradient: RadialGradient { centerX: bl.r; centerY: bl.r; focalX: bl.r; focalY: bl.r; centerRadius: bl.r
-                GradientStop { position: 0; color: Theme.alpha(bl.tint, bl.k) }
-                GradientStop { position: 0.45; color: Theme.alpha(bl.tint, bl.k * 0.4) }
-                GradientStop { position: 1; color: Theme.alpha(bl.tint, 0) } }
-            startX: 0; startY: bl.r
-            PathArc { x: 2 * bl.r; y: bl.r; radiusX: bl.r; radiusY: bl.r }
-            PathArc { x: 0; y: bl.r; radiusX: bl.r; radiusY: bl.r } } }
+    // Where the room's key light falls (Main.qml draws the room: the workspace's own, StudioRoom): on the middle of
+    // the row of your designs, as it falls on the part in a workspace; with none, on the middle of the free room.
+    readonly property point keyAt: peds.visible
+        ? Qt.point(home.freeCx, hero.y + peds.y + peds.partCy - flick.contentY)
+        : Qt.point(home.freeCx, home.height * 0.5)
 
-    // what Home's glass sees through: the air and everything on the stage (the history pane blurs it)
+    // Home's own items (the history pane's glass blurs the room behind them, Store.backdrop, as the workspace's panes
+    // blur its 3D view)
     Item { id: scene; anchors.fill: parent
-        Item { id: air; anchors.fill: parent; visible: home.stage && Theme.dark
-            Rectangle { anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(0.008, 0.016, 0.03, 0) }
-                    GradientStop { position: 0.12; color: Qt.rgba(0.008, 0.016, 0.03, 0.5) }
-                    GradientStop { position: 0.55; color: Qt.rgba(0.004, 0.02, 0.032, 0.5) }
-                    GradientStop { position: 1; color: Qt.rgba(0.0, 0.012, 0.02, 0.75) } } }
-            // two blooms of coloured light far behind everything: cyan low on the horizon, indigo high on the left
-            Bloom { cx: home.freeCx; cy: air.height * 0.86; r: Math.max(air.width * 0.55, 600); tint: Theme.datum; k: 0.075 }
-            Bloom { cx: air.width * 0.22; cy: air.height * 0.3; r: Math.max(air.width * 0.42, 460); tint: "#3b4bff"; k: 0.05 }
-            Bloom { cx: air.width * 0.86; cy: air.height * 0.3; r: Math.max(air.width * 0.3, 360); tint: "#1fa3c9"; k: 0.035 } }
 
         Flickable {
             id: flick
             anchors.fill: parent; contentHeight: col.implicitHeight + 72; clip: true; boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { width: 6 }
             Column {
+                // (centred on the window: opening or folding the history narrows or widens it about the same centre)
                 id: col; x: Math.max(home.leftRoom, Math.round(home.freeCx - width / 2)); width: home.cw; spacing: 0
-                Behavior on x { enabled: home.entered; NumberAnimation { duration: Theme.move(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0, 1, 1, 1] } }
                 Item { visible: home.shelf; width: 1; height: home.topPad }
 
                 // ════ the question and the bar ════
@@ -372,7 +357,7 @@ Item {
                                 // a choice away from the default stays said on the line, so a hidden setting never surprises
                                 text: "More ways to start" + (Store.newPurpose === "game" ? " · Game asset" : Store.printOn && Store.newPurposeEffective === "print" ? " · My printer" : !Store.chatReady && Store.studio ? " · No agent" : "")
                                 chevron: true; lit: home.moreStarts
-                                tip: "What it is made for, the agent and model that design it, and one-click makers: a name tag, a lithophane, a Gridfinity bin and more"
+                                tip: "What it is made for, and one-click makers: a name tag, a lithophane, a Gridfinity bin and more"
                                 onClicked: home.moreStarts = !home.moreStarts } }
                         // ── More ways to start, opened: the options that were always on screen before ──
                         Item { id: moreBox; objectName: "startMore"; visible: !home.chatting && height > 0.5; width: parent.width; clip: true
@@ -381,8 +366,8 @@ Item {
                             Behavior on height { enabled: home.entered; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                             Behavior on opacity { enabled: home.entered; NumberAnimation { duration: Theme.base } }
                             Column { id: moreCol; y: 6; width: parent.width; spacing: 6
-                                // what it is for and which printer at the left, the agent and model that design it at the right
-                                // (StartModel.qml). Every item is one height on one centre line.
+                                // what it is for and which printer (the agent and model are in the composer itself:
+                                // ModelChip.qml). Every item is one height on one centre line.
                                 Item { id: opts; objectName: "startOptions"; width: parent.width
                                     readonly property int h: 34
                                     readonly property int inset: 20         // the composer's inner edge
@@ -400,8 +385,7 @@ Item {
                                             visible: Store.printOn && Store.newPurposeEffective === "print"
                                             text: Store.printerName ? Store.printerName : "Choose a printer"
                                             tip: "The printer the next design is checked and sliced for. Click to change it."
-                                            onClicked: Store.openSheet("printer") } }
-                                    StartModel { id: startModel; x: opts.width - width - 4; room: opts.width - 4 - opts.inset - forRow.width - 14 } }
+                                            onClicked: Store.openSheet("printer") } } }
                                 // the makers' generators: a name tag, a lithophane, a jar ... made in one click, still editable
                                 MakersRow { id: makers; x: opts.inset; width: parent.width - opts.inset - 4 } } }
                         Note { visible: !!Store.fatal; width: parent.width; kind: "red"; title: Store.fatal ? Store.fatal.message : ""; text: Store.fatal ? (Store.fatal.hint || "") : "" }
@@ -435,12 +419,11 @@ Item {
                         MouseArea { id: ntm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { if (notice.concepts) Store.openSheet("concepts", { group: Store.concepts[0].id }); else if (notice.talk) { Store.talkOpen = true; Store.openConv(notice.talk.id) } } }
                     }
-                    // ── your designs, on pedestals in an arc under the composer ──
+                    // ── your designs, in a row under the composer, lit as in a workspace ──
                     HomePedestals {
                         id: peds; visible: home.stage && !home.chatting && home.families.length > 0
                         width: Math.min(parent.width, 1080); x: Math.round((parent.width - width) / 2)
                         y: heroCol.y + heroCol.height + 22
-                        stageW: home.width; stageX: col.x + x; stageLeft: 0
                         host: home; families: home.families; total: home.everything.length
                         opacity: 0; transform: Translate { id: pedLift }
                         Arrive { item: peds; lift: pedLift; beat: 3 }
@@ -643,7 +626,18 @@ Item {
     }
 
     // ── the conversation history, at the left ──
-    HomeHistory { id: history; backdrop: scene; visible: home.historyShown; z: 4; x: Theme.edge; y: home.topPad; fullH: home.height - home.topPad - Theme.edge }
+    // the workspace's column frame (its x, width, glass and foot), carrying the logo at its head: one column of glass
+    // from the top row's margin (Theme.capY, where the right capsule starts) to an edge above the window's foot. On a
+    // Mac with its window buttons at the top left the folded rail (44 px, narrower than the buttons) starts one row
+    // lower (Theme.paneTop), so the buttons never stand on it; opened, the buttons stand in its head, left of the logo.
+    readonly property real historyTop: !Store.homeHistory && btnInset > 0 ? Theme.paneTop : Theme.capY
+    property real btnInset: 0                  // the window buttons' room at the top left (Main: the top bar's inset)
+    HomeHistory { id: history; backdrop: Store.backdrop; visible: home.historyShown; z: 4; x: Theme.edge; y: home.historyTop - home.winTop
+        btnInset: home.btnInset
+        openW: 44 + Theme.gap + home.colW - 52; fullH: home.height + home.winTop - home.historyTop - Theme.edge }
+    Binding { target: Frame; property: "columnLogo"; value: history.logoItem; when: home.historyShown; restoreMode: Binding.RestoreNone }
+    Binding { target: Frame; property: "columnLogo"; value: null; when: !home.historyShown; restoreMode: Binding.RestoreNone }
+    Component.onDestruction: Frame.columnLogo = null
 
     // ── drop anything, anywhere on Home: photos, parts, drawings; a dropped link is a link ──
     DropArea {

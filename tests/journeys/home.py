@@ -68,6 +68,8 @@ def run(ui):
     # waiting for words, not Home redrawing.
     ui.hover("homeTitle")
     ui.run_js("win.contentItem.forceActiveFocus()")
+    # (at rest means once the parts have arrived: each is read from the kernel and cross-fades in when it is there)
+    ui.wait_until(lambda: all(p.property("partShown") for p in ui.find_all(name="homePedestal")), 30, "the parts to arrive")
     ui.settle(1500)
     n = frames(ui, 2000)
     print(f"HOME IDLE: {n} frames in 2 s", flush=True)

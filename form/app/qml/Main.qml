@@ -65,17 +65,19 @@ Window {
     Loader { active: win.mac; sourceComponent: MacMenu { onFullScreen: win.visibility = win.full ? Window.Windowed : Window.FullScreen } }
 
     // the room behind Home, the first run and the opening screen: what their glass blurs. A workspace brings its own
-    // (the 3D view) and puts it in Store.backdrop while it is in front.
-    Room { id: room; anchors.fill: parent; visible: !win.plates; poolX: 0.5; poolY: 0.27; poolW: Math.min(width * 1.1, 1500); poolH: 760; poolK: Theme.dark ? 0.1 : 0.9
-        // (it does not breathe: a breath step is under one 8-bit level, which nobody can see, and each one redrew the
-        // whole window and its blurred glass, two and a half times a second on a Home that nobody touches)
-        breathe: false }
+    // (the 3D view) and puts it in Store.backdrop while it is in front. It is the workspace's own room with no part in
+    // it (owner: Home looks exactly like the inside of the app), its key light falling where Home shows your designs.
+    StudioRoom { id: room; anchors.fill: parent; visible: !win.plates
+        readonly property var homeAt: homeLd.item ? homeLd.item.keyAt : null
+        keyX: homeAt ? stage.x + homeAt.x : width / 2
+        keyY: homeAt ? stage.y + homeAt.y : height * 0.55 }
     function setBackdrop() { if (!win.plates) Store.backdrop = room }
     Connections { target: Store; function onScreenChanged() { win.setBackdrop() } }
 
     // the project rail of a workspace (ProjectRail.qml): folded, the conversation's column gives it its 52 px, so the
     // stage keeps its width; opened, the column and the stage move right of it
     readonly property bool railOn: Store.screen === "work" && !Store.focusView
+    readonly property int homeColW: talk.colW          // Home's history is the workspace's column: the same width
     readonly property real railRoom: railOn ? (Frame.railOpen ? 220 + Theme.gap : 44 + Theme.gap) : 0
     ProjectRail {
         id: rail; z: 7; source: Store.backdrop
@@ -92,6 +94,7 @@ Window {
     }
 
     TopBar { id: top;width: parent.width; inset: win.mac && !win.full ? top.buttonsX + 54 + 8 : 0; z: 10; logoHeld: splash.visible && splash.carrying }
+    Binding { target: Frame; property: "logoHeld"; value: splash.visible && splash.carrying }
 
     // The conversation. In a workspace: one bar under the part, clear of the view buttons on its left and the panes on
     // its right; it opens upward into the transcript sheet with a spring and folds back while a build plays. On Home:
@@ -231,7 +234,10 @@ Window {
         ParallelAnimation { id: arrive; property Item target: null
             NumberAnimation { target: arrive.target; property: "opacity"; from: 0; to: 1; duration: Theme.screen * 0.7; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
             NumberAnimation { id: arriveScale; target: arrive.target; property: "scale"; to: 1; duration: Theme.move(Theme.screen); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        Loader { id: homeLd; anchors.fill: parent; active: Store.screen === "home"; onLoaded: stage.enter(item); sourceComponent: Home {} }
+        Loader { id: homeLd; anchors.fill: parent; active: Store.screen === "home"; sourceComponent: Home {}
+            // where Home starts in the window, and the workspace column's width: its history stands in that frame
+            onLoaded: { item.winTop = Qt.binding(function () { return stage.y }); item.colW = Qt.binding(function () { return win.homeColW })
+                item.btnInset = Qt.binding(function () { return top.inset }); stage.enter(item) } }
         Loader { anchors.fill: parent; active: Store.screen === "work"; onLoaded: stage.enter(item); sourceComponent: Workspace {} }
         Loader { anchors.fill: parent
             active: Store.screen === "designing"; onLoaded: stage.enter(item); sourceComponent: Designing {} }

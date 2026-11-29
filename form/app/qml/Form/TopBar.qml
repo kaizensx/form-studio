@@ -32,7 +32,9 @@ Item {
     readonly property bool work: Store.screen === "work"
     readonly property bool roomy: width >= 1500
     readonly property bool tight: width < 1260
-    readonly property Item logo: mark         // where the opening screen's lockup lands (Splash.qml)
+    // Home's history holds the logo at the head of its column: the left capsule stands aside for it
+    readonly property bool logoInColumn: !bar.work && !!Frame.columnLogo
+    readonly property Item logo: logoInColumn ? Frame.columnLogo : mark         // where the opening screen's lockup lands (Splash.qml)
     property bool logoHeld: false             // while that lockup travels here, so there are never two logos on screen
     // the free strip between the capsules, where the engine's work is named (ActivityBar.qml)
     readonly property real freeX: (stages.visible ? stages.x + stages.width : left.x + left.width) + 12
@@ -49,7 +51,7 @@ Item {
         // the same pane of glass on Home as in a design (owner: Home feels like the app inside)
         bare: false
         x: Math.max(Theme.edge, bar.inset + 6); y: bar.capY; height: bar.capH; radius: height / 2
-        visible: !Store.welcome               // the first run brings its own lockup
+        visible: !Store.welcome && !bar.logoInColumn               // the first run brings its own lockup
         width: lrow.implicitWidth + (bar.work ? 22 : 12)
         Row { id: lrow; x: bar.work ? 8 : 6; anchors.verticalCenter: parent.verticalCenter; spacing: 4
             // the way back to all designs: in a design the mark carries a ‹, and the two are one button

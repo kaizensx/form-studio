@@ -25,6 +25,10 @@ QtObject {
     property real stageL: 0                // the stage's edges (Workspace stageL, stageR): what stands under the ribbon stands on them
     property real stageR: 0
     property real footTop: 0
+    // Home's history carries the logo at the head of its column (HomeHistory): the top bar's left capsule then stands
+    // aside, and the opening screen's lockup lands on the column's logo instead
+    property Item columnLogo: null
+    property bool logoHeld: false          // while the opening screen's lockup travels (Main.qml)
 
     // ── the tabs ──
     property var tabs: []                  // [{ key, kind, id, title, full, icon }] of the design in front; the model is not in it

@@ -95,7 +95,7 @@ Rectangle {
         return "Working…"
     }
     function showList() { list.open() }
-    function showModels() { mpop.open() }
+    function showModels() { mchip.open() }
     function money(v) { return v === null || v === undefined ? "" : v < 0.01 ? "under $0.01" : "$" + v.toFixed(2) }
     function tokens(u) {
         if (!u) return ""
@@ -109,8 +109,8 @@ Rectangle {
         var t = talk.tokens(m.usage)
         return t ? " · " + t : " · cost not reported"
     }
-    Connections { target: Store; function onModelPickWanted() { Qt.callLater(function () { if (!mpop.opened) mpop.open() }) } }
-    function tryAnother() { Store.retryAfterPick = true; Qt.callLater(function () { mpop.open() }) }   // after the click ends: the menu may open under the pointer
+    Connections { target: Store; function onModelPickWanted() { Qt.callLater(function () { mchip.open() }) } }
+    function tryAnother() { Store.retryAfterPick = true; Qt.callLater(function () { mchip.open() }) }   // after the click ends: the menu may open under the pointer
     function secs(s) { return s === null || s === undefined ? "" : s < 90 ? Math.round(s) + " s" : Math.floor(s / 60) + " min " + Math.round(s % 60) + " s" }
 
     // ── the feed as blocks: messages, folded step groups, footers ──
@@ -769,30 +769,11 @@ Rectangle {
                         Btn { small: true; kind: "quiet"; icon: "paperclip"; iconSize: 16; width: 30; height: 30; anchors.verticalCenter: parent.verticalCenter; tip: "Attach a photo, a PDF drawing, or a STEP, STL, 3MF or OBJ part. You can also drop files here, or paste a link."
                             enabled: Store.chat.available; onClicked: Store.ask(pick) }
                         // agent and model for this conversation
-                        Item { id: mchip; objectName: "modelChip"; visible: !talk.slim || ta.activeFocus || mpop.opened; width: ml.width + (talk.slim ? 42 : 55); height: 30; anchors.verticalCenter: parent.verticalCenter
-                            Rectangle { anchors.fill: parent; radius: height / 2; color: mcm.pressed ? Theme.washPress : mcm.containsMouse || mpop.opened ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
-                            Icon { x: 9; name: "sparkles"; size: 15; color: Theme.ink2; anchors.verticalCenter: parent.verticalCenter }
-                            Txt { id: ml; x: 31; font.pixelSize: 12; tone: 2; wrapMode: Text.NoWrap; anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, comp.width - (talk.slim ? 300 : 190)); elide: Text.ElideRight
-                                text: Store.chatAgentLabel + " · " + Store.modelShort(Store.chatAgent, Store.chatModel) + (Store.chatEffort ? " · " + Store.chatEffort : "") }
-                            Icon { visible: !talk.slim; x: ml.x + ml.width + 7; name: "chevron_down"; size: 13; color: Theme.ink3; anchors.verticalCenter: parent.verticalCenter }
-                            MouseArea { id: mcm; anchors.fill: parent; hoverEnabled: true; onClicked: mpop.opened ? mpop.close() : mpop.open() }
-                            Tip { show: mcm.containsMouse && !mpop.opened; text: "Agent and model for this conversation" }
-                            Pop {
-                                id: mpop; x: -34; width: Math.min(380, talk.width - 24); padding: 6
-                                onAboutToShow: mp.reset()
-                                onOpened: mp.opened()
-                                onClosed: Qt.callLater(function () {     // after a pick in the same moment has had its turn: it sends the message
-                                    Store.retryAfterPick = false
-                                    if (Store.pendingSend) { Store.chatPrefill(Store.pendingSend); Store.pendingSend = "" } })
-                                height: Math.min(mp.implicitHeight + 12, talk.popRoom - 70)
-                                y: -height - 6
-                                origin: Popup.BottomLeft
-                                Flickable { anchors.fill: parent; clip: true; contentHeight: mp.implicitHeight; boundsBehavior: Flickable.StopAtBounds
-                                    ScrollBar.vertical: ScrollBar { width: 6 }
-                                    TalkModelPicker { id: mp; width: parent.width; onDone: mpop.close() } }
-                            }
-                        }
+                        // (the same chip and menu as Home's composer: ModelChip.qml)
+                        ModelChip { id: mchip; objectName: "modelChip"; visible: !talk.slim || ta.activeFocus || mchip.popOpen; height: 30; anchors.verticalCenter: parent.verticalCenter
+                            room: comp.width - (talk.slim ? 300 : 190) + 58; chevron: !talk.slim
+                            popX: -34; popW: Math.min(380, talk.width - 24); popMaxH: talk.popRoom - 70; upOnly: true
+                            tipText: "Agent and model for this conversation" }
                     }
                     // send, or stop while a reply is being written: one round button in one place
                     Rectangle { id: sendBtn; objectName: "sendBtn"

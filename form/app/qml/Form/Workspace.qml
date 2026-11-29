@@ -112,7 +112,7 @@ Item {
     readonly property bool ribbonFolded: !wsMem.ribbon
     function setRibbon(on) { wsMem.ribbon = on }
     // where the stage's head begins: under the ribbon when it shows (40 + 8, the frame grid's line and gap)
-    readonly property real headY: Theme.paneTop + (ribbonOn ? Theme.lineH + Theme.gridGap : 0)
+    readonly property real headY: ribbonOn ? Theme.colTop : Theme.paneTop
     // the folded project rail stands on the stage's left edge (the conversation folded, the rail not opened; Main.qml)
     readonly property bool railOnStage: !col && !Frame.railOpen && !Store.focusView
     // the folded rail's column on the stage's left edge (it stands centred vertically there, Main.qml): the ribbon,
@@ -516,8 +516,8 @@ Item {
         Room { id: keyLight; anchors.fill: parent; wall: false; vignetteK: 0; visible: !Store.layers && !Store.plateWanted
             poolX: (vp.shownLeft + (centre.width - vp.shownRight)) / 2 / Math.max(1, centre.width)
             poolY: Math.min(0.72, (vp.shownTop + (centre.height - vp.shownBottom)) / 2 / Math.max(1, centre.height) + 0.1)
-            poolW: ws.cueOn ? 640 : 900; poolH: ws.cueOn ? 300 : 380
-            poolK: Theme.dark ? (ws.cueOn ? 0.16 : 0.09) : (ws.cueOn ? 0.5 : 0.25)
+            poolW: ws.cueOn ? 640 : Theme.keyW; poolH: ws.cueOn ? 300 : Theme.keyH
+            poolK: ws.cueOn ? (Theme.dark ? 0.16 : 0.5) : Theme.keyK
             // (it does not breathe here: the pool's breath changed it by under one 8-bit level a step, which nobody
             // could see, and cost a still workspace two and a half redraws a second)
             breathe: false
