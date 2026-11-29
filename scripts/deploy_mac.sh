@@ -77,5 +77,6 @@ if [ -n "$TRASHED" ]; then
   echo "Notice: an old Form Studio is still in the Trash, and Spotlight keeps showing it as a second app:$TRASHED"
   echo "  Empty the Trash (Finder > Empty Trash) to remove it. Nothing in the Trash was touched."
 fi
-[ "$WAS_RUNNING" = 1 ] && open -a "$DEST_APP" && echo "Opened the new Form Studio"
+# in the background (-g): the new copy never comes to the front over what the owner is doing
+[ "$WAS_RUNNING" = 1 ] && open -g -a "$DEST_APP" && echo "Opened the new Form Studio in the background"
 command -v uv >/dev/null && uv tool install --force --python 3.12 "form-studio[all] @ $PWD" >/dev/null 2>&1 && echo "form command updated" || true
