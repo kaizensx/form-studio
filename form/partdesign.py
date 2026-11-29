@@ -126,7 +126,9 @@ def _stats(shape) -> dict:
 
 def _edge_sig(e) -> dict:
     from build123d import CenterOf
-    return {"c": _v3(e.center(CenterOf.MASS)), "l": float(e.length), "geom": e.geom_type.name}
+    # "m": the point halfway along the edge (the Autodesk Fusion export matches edges by it; FreeCAD's runner uses "c")
+    return {"c": _v3(e.center(CenterOf.MASS)), "l": float(e.length), "geom": e.geom_type.name,
+            "m": _v3(e.position_at(0.5))}
 
 
 def _face_sig(f) -> dict:

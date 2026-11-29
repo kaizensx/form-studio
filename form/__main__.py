@@ -309,6 +309,9 @@ def main(argv=None):
         from .concepts import main as concepts_main
         return concepts_main(argv[1:])
     # -- home workstream: archives, conversation export, learned starters, recipe library (each prints JSON) --
+    if argv[:2] == ["export", "fusion"]:          # a script for Autodesk Fusion that rebuilds a timeline (JSON)
+        from .fusion import main as fusion_main
+        return fusion_main(argv[2:])
     if argv[:2] == ["export", "fcstd"]:           # a FreeCAD PartDesign feature tree, checked in FreeCAD (JSON)
         from .partdesign import main as fcstd_main
         return fcstd_main(argv[2:])

@@ -1560,6 +1560,8 @@ from .massprops import KERNEL_OPS as _MASS_OPS  # noqa: E402  (mass, centre of m
 OPS.update(_MASS_OPS)
 from .partdesign import KERNEL_OPS as _PD_OPS  # noqa: E402  (a FreeCAD PartDesign feature tree)
 OPS.update(_PD_OPS)
+from .fusion import KERNEL_OPS as _FUSION_OPS  # noqa: E402  (an Autodesk Fusion script: the plan and its STEP files)
+OPS.update(_FUSION_OPS)
 from .drawing.kernel_ops import KERNEL_OPS as _DRAWING_OPS  # noqa: E402  (drawing views, sections, PMI)
 OPS.update(_DRAWING_OPS)
 from .catalog import KERNEL_OPS as _CATALOG_OPS  # noqa: E402  (standard parts: build and measure one part)

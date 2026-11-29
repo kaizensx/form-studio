@@ -2313,7 +2313,7 @@ def build() -> MCPServer:
     # -- engineering drawings, PMI and drawing checks (form/drawing) ------------------------------------------
     @mcp.tool(annotations=RW)
     async def drawing(project: str, sheet: str = "A3", projection: str = "first", rev: int | None = None,
-                      spec: dict | None = None, prove: bool = True, kind: str = "part") -> dict:
+                      spec: dict | None = None, prove: bool = True, kind: str = "part", dwg: bool = False) -> dict:
         """Make the engineering drawing. A shop drawing made from the solid: views by OCCT hidden-line removal (first or third angle, a
         section through the bores, a detail of small features, an isometric), the largest ISO scale that fits the sheet
         (A4-A0, ANSI A-E), dimensions measured on the B-rep and placed without overlaps, an ISO 7200 title block. Each
@@ -2334,7 +2334,9 @@ def build() -> MCPServer:
         one dimensioned sheet per made item (its parameters bound by the faces their features made), none for bought
         parts; kind="assembly_only": sheet 1 alone. Freeform parts are projected on their mesh (seconds, not
         minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
-        sheets with scale and dropped)."""
+        sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
+        it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
+        written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG."""
         st = studio()
         def go():
             from . import drawing as D
@@ -2346,7 +2348,11 @@ def build() -> MCPServer:
                     raise D.DrawingError("kind must be part, assembly or assembly_only")
                 if spec:
                     D.set_spec(st, p["id"], spec)
-                return D.build(st, p, rev, sheet=sheet, projection=projection, prove=prove)
+                res = D.build(st, p, rev, sheet=sheet, projection=projection, prove=prove)
+                if dwg:
+                    from . import dwg as dwg_mod
+                    res = {**res, "dwg": dwg_mod.convert(res["paths"].get("dxf") or "")}
+                return res
             except D.DrawingError as e:
                 raise StudioError(str(e), e.hint)
         out = await _run(go)
@@ -2915,6 +2921,25 @@ def build() -> MCPServer:
         res = await _run(lambda: partdesign.export(st, st.load(project), out or None, edit or None))
         act(project, "look", f"Exported a FreeCAD PartDesign tree: {len(res['editable'])} editable feature(s), "
                              f"{len(res['non_parametric'])} non-parametric", ctx)
+        return res
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
+                                          open_world_hint=False))
+    async def fusion_script(project: str, out: str = "", ctx: Context = None) -> dict:
+        """Export for Autodesk Fusion: a Python script (public adsk.core / adsk.fusion API only) that rebuilds the
+        design as a parametric timeline when run in Fusion (Utilities > Scripts and Add-Ins). A user parameter for
+        every design parameter (mm, deg or unitless) and sketches, extrudes, revolves, holes, fillets, chamfers,
+        linear and circular patterns and shells whose sizes are those parameters' names. It shares the FreeCAD
+        PartDesign export's feature analysis. A feature with no Fusion operation here is imported from its STEP file
+        inside the script and listed as "not native"; one that changes no solid is "not mapped"; nothing is dropped.
+        out: the folder to write the script folder in (default: the project's fusion folder). Fusion is not run
+        here: the result always says "script not run in Fusion: unverified". Autodesk Fusion is Autodesk's trademark;
+        Form Studio is not endorsed by Autodesk."""
+        st = studio()
+        from . import fusion
+        res = await _run(lambda: fusion.export(st, st.load(project), out or None))
+        act(project, "look", f"Wrote a script for Autodesk Fusion: {len(res['native'])} native feature(s), "
+                             f"{len(res['not_native'])} not native (unverified)", ctx)
         return res
 
     # ---- analysis on the model (form/analysis.py): maps, measuring, print orientation -------------
@@ -3800,6 +3825,8 @@ def build() -> MCPServer:
     linkage_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import phototrace                  # a photo with a reference to a dimensioned profile: photo_profile
     phototrace.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import multiphoto                  # several photos of one object to a parametric design: photos_to_cad
+    multiphoto.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import parts_tools                 # the parts catalogue and the cut-service specs (form/parts_tools.py)
     parts_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from .scan import tools as scan_tools     # texture, mesh_quality, scan_check (form/texturing, form/procmesh, form/scan)

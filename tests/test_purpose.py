@@ -133,7 +133,9 @@ class JustDesigning(unittest.TestCase):
         self.assertIn("Plate contact", s["checks"]["not_applicable"])
         self.assertIsNone(s["fit"])
         self.assertEqual(s["purpose"]["purpose"], "model")
-        self.assertEqual(sorted(s["exports"]["files"]), ["glb", "obj", "step", "stl"])
+        self.assertEqual(sorted(set(s["exports"]["files"]) - {"usdz"}), ["glb", "obj", "step", "stl"])
+        from form import usdz
+        self.assertEqual("usdz" in s["exports"]["files"], usdz.available())   # the export pipeline writes it, or says why
         g = s["gate"]
         self.assertTrue(g["ready"], g["reasons"])
         self.assertNotIn("slice", (g["evidence_level"] + " ".join(g["reasons"])).lower())

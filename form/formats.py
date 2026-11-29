@@ -87,12 +87,15 @@ NATIVE_MESH = (".stl", ".obj", ".3mf")               # read by form/recon/mesh.p
 
 NOT_READ = {
     ".fbx": "FBX has no reader with a licence Form Studio can ship. Export OBJ, glTF (GLB) or STL from the program.",
-    ".usd": "USD needs Pixar's usd-core library (about 100 MB), which Form Studio does not carry. Export glTF (GLB), "
-            "OBJ or STL.",
-    ".usdz": "USDZ needs Pixar's usd-core library (about 100 MB), which Form Studio does not carry. Export glTF (GLB), "
-             "OBJ or STL.",
-    ".usda": "USD needs Pixar's usd-core library, which Form Studio does not carry. Export glTF (GLB), OBJ or STL.",
-    ".usdc": "USD needs Pixar's usd-core library, which Form Studio does not carry. Export glTF (GLB), OBJ or STL.",
+    ".usd": "USD files are not read: usd-core, when installed, only writes USDZ. Export glTF (GLB), OBJ or STL.",
+    ".usdz": "USD files are not read: usd-core, when installed, only writes USDZ. Export glTF (GLB), OBJ or STL.",
+    ".usda": "USD files are not read: usd-core, when installed, only writes USDZ. Export glTF (GLB), OBJ or STL.",
+    ".usdc": "USD files are not read: usd-core, when installed, only writes USDZ. Export glTF (GLB), OBJ or STL.",
+    ".x_t": "Parasolid (X_T) has no reader with a licence Form Studio can use: the format belongs to Siemens and only "
+            "its licensed kernel reads it. Export STEP (AP214 or AP242) from the program that made it.",
+    ".x_b": "Parasolid (X_B) has no reader with a licence Form Studio can use: the format belongs to Siemens and only "
+            "its licensed kernel reads it. Export STEP (AP214 or AP242) from the program that made it.",
+    ".dwg": "DWG is not read: no free reader can be shipped. Save the drawing as DXF from the program.",
     ".laz": "LAZ is compressed LAS, which Form Studio does not decompress. Save it as LAS, E57, PLY or XYZ.",
     ".ifc": "IFC (building models) is not read. Export STEP or OBJ from the program.",
     ".sldprt": "A SolidWorks part is a closed format. Save it as STEP (File > Save As > STEP AP214).",

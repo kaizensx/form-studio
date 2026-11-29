@@ -135,7 +135,7 @@ instead.
 
 ## Tools at a glance
 
-177 tools. Read-only tools never change a project.
+179 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -230,6 +230,7 @@ instead.
 | [`fit_params`](#fit_params) | changes | Tune the design's declared Params so it lies closer to an imported mesh: bounded least squares over those Params only (each inside its own min and max and at most max_change mm from its value), every evaluation a real build. |
 | [`freecad_macro`](#freecad_macro) | read-only | Write a FreeCAD macro (.FCMacro) next to the current STEP export. |
 | [`freecad_partdesign`](#freecad_partdesign) | changes | The design as a native FreeCAD PartDesign feature tree (.FCStd) with editable history, built and checked in FreeCAD's command line (freecadcmd). |
+| [`fusion_script`](#fusion_script) | changes | Export for Autodesk Fusion: a Python script (public adsk.core / adsk.fusion API only) that rebuilds the design as a parametric timeline when run in Fusion (Utilities > Scripts and Add-Ins). |
 | [`analyze`](#analyze) | read-only | Analyze the part as a map. An analysis map of the part, computed from the real geometry: a picture with its legend, and the statistics. |
 | [`measure`](#measure) | read-only | Measure distances and features of the part. |
 | [`mass_properties`](#mass_properties) | read-only | Mass, centre of mass, inertia tensor and principal axes, computed on the B-rep (OCCT), per part and for the whole. |
@@ -308,6 +309,7 @@ instead.
 | [`lattice_fill`](#lattice_fill) | changes | Fill a design (or a box inside it) with a lattice or TPMS, leaving a skin: one feature in the design's source, a new revision. |
 | [`linkage_synthesis`](#linkage_synthesis) | changes | Find a four-bar linkage from what it must do, check it and play it. |
 | [`photo_profile`](#photo_profile) | changes | A flat part's outline from a photo with a reference object, as a dimensioned sketch in millimetres. |
+| [`photos_to_cad`](#photos_to_cad) | changes | Several photos of one object (front, side, top) to an editable parametric design. |
 | [`catalogue_parts`](#catalogue_parts) | changes | The parts catalogue: ISO fasteners and maker hardware modelled from the maker's drawing or datasheet (NEMA 8-23 steppers, MISUMI 3030/4040 T-slot profiles, nuts and brackets, V-Slot 2020/2040, HIWIN MGN7-15 rails and blocks, LM bushings and rods, 6xx/68x bearings, GT2 pulleys and idlers, heat-set inserts, Raspberry Pi 4/5/Zero 2 W, Pico, Arduino Uno/Nano, ESP32-DevKitC, USB-C breakout, SG90/MG996R servos, 4010/5015 fans, Omron micro switches and B3F buttons, DC jacks), every dimension with its document and the date it was read (specified) or marked assumed with why. |
 | [`service_specs`](#service_specs) | changes | Read a cut service's published specs again (size per material and thickness, bending chart, K-factors), only when the person asked for it. |
 | [`texture`](#texture) | changes | Put a displacement texture on a design or a mesh. |
@@ -1738,7 +1740,9 @@ when the parts list would push the views below the scale that suits the assembly
 one dimensioned sheet per made item (its parameters bound by the faces their features made), none for bought
 parts; kind="assembly_only": sheet 1 alone. Freeform parts are projected on their mesh (seconds, not
 minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
-sheets with scale and dropped).
+sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
+it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
+written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1749,6 +1753,7 @@ sheets with scale and dropped).
 | `spec` | object \| null |  |
 | `prove` | boolean |  |
 | `kind` | string |  |
+| `dwg` | boolean |  |
 
 ### `export_pmi`
 
@@ -2189,6 +2194,23 @@ parity. FreeCAD's topological naming is still fragile (read the toponaming note)
 | `project` | string | yes |
 | `out` | string |  |
 | `edit` | object \| null |  |
+
+### `fusion_script`
+
+Export for Autodesk Fusion: a Python script (public adsk.core / adsk.fusion API only) that rebuilds the
+design as a parametric timeline when run in Fusion (Utilities > Scripts and Add-Ins). A user parameter for
+every design parameter (mm, deg or unitless) and sketches, extrudes, revolves, holes, fillets, chamfers,
+linear and circular patterns and shells whose sizes are those parameters' names. It shares the FreeCAD
+PartDesign export's feature analysis. A feature with no Fusion operation here is imported from its STEP file
+inside the script and listed as "not native"; one that changes no solid is "not mapped"; nothing is dropped.
+out: the folder to write the script folder in (default: the project's fusion folder). Fusion is not run
+here: the result always says "script not run in Fusion: unverified". Autodesk Fusion is Autodesk's trademark;
+Form Studio is not endorsed by Autodesk.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `out` | string |  |
 
 ### `analyze`
 
@@ -3750,6 +3772,40 @@ extruded by depth (assumed: a photo does not show it); its parameters are assume
 | `depth` | number |  |
 | `purpose` | string |  |
 | `full` | boolean |  |
+
+### `photos_to_cad`
+
+Several photos of one object (front, side, top) to an editable parametric design. photos: absolute paths
+of pictures the person gave, each square on to one face, the object on a plain background. views: one per
+photo, front | side (= right) | top | back | left | bottom (default: front, right, top in order, said to be
+assumed). reference: the scale object, for every photo or a list per photo: {"kind": "card"} (default, a
+bank card 85.60 x 53.98 mm), {"kind": "coin", "coin": "eur_1" | "diameter_mm": d}, {"kind": "scale",
+"points": [[x, y], [x, y]], "length_mm": L} (ruler marks), or {"kind": "none"}: that photo's scale comes
+from a view that has one, over the size both show. dimension: a length the person measured, {"axis": "x" |
+"y" | "z", "mm": L, "tolerance_mm": t} (x across the front, y the depth, z the height): scales photos
+without a reference, or gives a size no photo shows. Each photo is traced (photo_profile's silhouette,
+holes, lines and arcs), the views are combined (sizes seen twice: weighted mean, conflicts reported) and
+written as the drawing-to-CAD FeatureDesign: outlines extruded and intersected, quarter-round corners as
+fillets, round openings as through holes; when one view is a circle and another shows the profile along
+its axis, a turned part (steps revolved, bores on the axis). A round outline with no profile view is
+approximated as a box and says so. not_applied lists every feature that is not on the built solid
+(a fillet whose edge is missing after the intersection, an off-axis or cross hole on a turned part) with
+the reason; the same words are in those parameters' notes. Then design_brief (every dimension "assumed") and create_design
+(purpose "model"). Returns dimensions (value, sigma at k = 1 and U95, the views it came from; every one
+assumed, never measured), the parameters with their sigma, unusable photos and why, and residual: per
+photo the built design's silhouette against the photo's (IoU, mean / p95 / max contour distance in mm,
+measured). status "ask": a size no photo shows; put the question to the person. create=False returns the
+source without making a design.
+
+| Argument | Type | Required |
+|---|---|---|
+| `photos` | array | yes |
+| `views` | array \| null |  |
+| `reference` | object \| array \| null |  |
+| `dimension` | object \| null |  |
+| `name` | string |  |
+| `create` | boolean |  |
+| `part_at` | array \| null |  |
 
 ### `catalogue_parts`
 

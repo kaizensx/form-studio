@@ -170,6 +170,10 @@ metadata or the project's own licence file. The name each one has in the app is 
 - **CADFit** (the Mesh-to-CAD module, `recon.cadfit`): its code is in this repository (see ghadinehme/CADFit above). Libraries in its
   environment: build123d 0.13.0 (Apache License 2.0), NumPy 2.5.4, SciPy 1.18.1 and scikit-learn 1.9.1
   (BSD-3-Clause), trimesh 5.2.1 (MIT), manifold3d 3.5.5 (Apache License 2.0).
+- **usd-core** (Pixar's OpenUSD, optional extra `usd`, used by `form/usdz.py` for USDZ export when installed; https://openusd.org).
+  Licence: Tomorrow Open Source Technology License 1.0 (TOST-1.0, a modified Apache License 2.0). Not bundled; installed from PyPI.
+- **LibreDWG** `dxf2dwg` (https://www.gnu.org/software/libredwg/; GPL-3.0-or-later). Not bundled, linked or vendored: when the
+  person has installed it, `form/dwg.py` runs it as a separate program to convert a drawing's DXF to DWG.
 - **CoACD** 1.0.14 (the Collision module, `game.coacd`; https://github.com/SarahWeiii/CoACD). Licence: MIT. With NumPy 2.5.4.
 - **Strength studies (FEA)** (the Strength module, `fea`, `form/fea/`). Libraries in its environment, each used as the unmodified wheel
   from PyPI and loaded only by that environment's own Python, never linked into Form Studio:

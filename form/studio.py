@@ -1804,8 +1804,20 @@ class Studio:
                 f = tmp / f"{name}.{kind}"
                 f.write_bytes(make(tmp / files["stl"]["name"], p["name"]))
                 files[kind] = {"name": f.name, "bytes": f.stat().st_size, "sha256": sha_file(f)}
-        if r.get("unavailable"):
-            meta["unavailable"] = r["unavailable"]
+        unavailable = dict(r.get("unavailable") or {})
+        if "stl" in files:                                # USDZ for AR Quick Look, when usd-core is installed (form/usdz.py)
+            from . import usdz
+            if usdz.available():
+                try:
+                    f = tmp / f"{name}.usdz"
+                    f.write_bytes(usdz.usdz_bytes(tmp / files["stl"]["name"], p["name"]))
+                    files["usdz"] = {"name": f.name, "bytes": f.stat().st_size, "sha256": sha_file(f)}
+                except Exception as e:                    # noqa: BLE001 - the other exports stand; the reason is kept
+                    unavailable["usdz"] = f"USDZ could not be written: {e}"
+            else:
+                unavailable["usdz"] = usdz.reason()
+        if unavailable:
+            meta["unavailable"] = unavailable
         if r.get("closure"):                              # the export ladder: closed, its rung and deviation, or why not
             meta["closure"] = r["closure"]
         if r.get("mesh_texture"):                         # STL/OBJ/GLB carry the textured mesh; STEP is the smooth solid
@@ -2196,7 +2208,7 @@ class Studio:
             sl = None if (g.get("design_only") or model) else self.read(p, "slice", keys["slice"])
             ch = self.read(p, "checks", keys["checks"])
             files = {}
-            for kind in ("step", "stl", "obj", "glb"):
+            for kind in ("step", "stl", "obj", "glb", "usdz"):
                 if kind not in ex["files"]:
                     continue
                 src = self.apath(p, "exports", keys["exports"]) / ex["files"][kind]["name"]
