@@ -119,14 +119,13 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `0e1d468c` (2026-11-29). 2 merged, 0 superseded, 3 to read by hand, 1 with a separate history.
+Base `origin/dev` at `e9572ce6` (2026-11-29). 2 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `91bcc69d` 2026-11-29 `Interface baselines from dev 0e1d468ca8` | its own history (339 commits, no common ancestor with the base): not meant to merge |
-| `design-intel` | ahead | `71222385` 2026-11-29 `Intent section: a split that keeps no solid is 'not computed', neve...` | **5 commits not in the base (5 without a patch twin); would change `CHANGELOG.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `docs/MCP.md`, `docs/readme/feature-headless-dark.svg` and 22 more; 71 of 2774 added lines stand in the base** |
-| `dev` | merged | `0e1d468c` 2026-11-29 `Headless journey image: a lib3mf stand-in so build123d loads, and t...` | merged into dev at `0e1d468c` on 2026-11-29 |
-| `headless-only` | ahead | `3144a1da` 2026-11-29 `A Preview pressed in the live pause runs once; design.py takes a sl...` | **3 commits not in the base (3 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/bench.yml`, `.github/workflows/nightly.yml`, `.github/workflows/pr-preview.yml`, `.github/workflows/release-smoke.yml`, `.github/workflows/ui.yml` and 24 more; 33 of 674 added lines stand in the base** |
+| `ci-assets` | separate | `c46a61cd` 2026-11-29 `Benchmarks for e9572ce675` | its own history (340 commits, no common ancestor with the base): not meant to merge |
+| `design-intel` | ahead | `f7995c6a` 2026-11-29 `Design-intelligence benchmark on all 57 exemplars: 1 safe fix (96.2...` | **6 commits not in the base (6 without a patch twin); would change `CHANGELOG.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `docs/MCP.md`, `docs/benchmarks/design-intel.json` and 24 more; 71 of 5309 added lines stand in the base** |
+| `dev` | merged | `e9572ce6` 2026-11-29 `STATUS: headless-only is merged` | merged into dev at `e9572ce6` on 2026-11-29 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `owner-fix-1` | ahead | `c9fa4da0` 2026-11-29 `Status: owner-fix-1 in the ledger` | **9 commits not in the base (9 without a patch twin); would change `CHANGELOG.md`, `docs/STATUS.md`, `docs/design/directions/i/IA.md`, `form/app/main.py`, `form/app/qml/Form/Bench.qml`, `form/app/qml/Form/BenchCard.qml` and 53 more; 60 of 1520 added lines stand in the base** |
+| `owner-fix-1` | conflicts | `c9fa4da0` 2026-11-29 `Status: owner-fix-1 in the ledger` | **9 commits not in the base (9 without a patch twin); would conflict in `docs/STATUS.md`; 62 of 1520 added lines stand in the base** |
 <!-- branches:end -->

@@ -1,0 +1,2442 @@
+{
+ "date": "2026-11-29",
+ "machine": "Darwin arm64",
+ "build123d": "0.13.0",
+ "build_timeout": 90,
+ "seconds": 965.120717048645,
+ "critique": [
+  {
+   "name": "action_cam_mount",
+   "process": "fdm",
+   "built": true,
+   "s": 3.5,
+   "before": 92.5,
+   "axes_before": {
+    "manufacturability": 98.0,
+    "strength": 78.4,
+    "aesthetics": 93.5,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 1.87,
+   "after": 92.5
+  },
+  {
+   "name": "battery_box_sliding",
+   "process": "injection",
+   "built": true,
+   "s": 2.0,
+   "before": 89.9,
+   "axes_before": {
+    "manufacturability": 90.0,
+    "strength": 79.0,
+    "aesthetics": 90.7,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 0.01,
+   "after": 89.9
+  },
+  {
+   "name": "bayonet_lens_cap",
+   "process": "injection",
+   "built": true,
+   "s": 4.9,
+   "before": 88.8,
+   "axes_before": {
+    "manufacturability": 94.0,
+    "strength": 80.4,
+    "aesthetics": 82.9,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 970.21,
+   "after": 88.8
+  },
+  {
+   "name": "bearing_flange",
+   "process": "fdm",
+   "built": true,
+   "s": 0.4,
+   "before": 85.6,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 87.2,
+    "aesthetics": 81.3,
+    "editability": 73.8,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 23105.61,
+   "after": 85.6
+  },
+  {
+   "name": "bike_grip",
+   "process": "fdm",
+   "built": true,
+   "s": 10.5,
+   "before": 89.9,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 74.8,
+    "aesthetics": 84.9,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 2859.53,
+   "after": 89.9
+  },
+  {
+   "name": "bottle_and_cap",
+   "process": "fdm",
+   "built": true,
+   "s": 10.3,
+   "before": 90.1,
+   "axes_before": {
+    "manufacturability": 90.0,
+    "strength": 82.0,
+    "aesthetics": 88.3,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 2963.9,
+   "after": 90.1
+  },
+  {
+   "name": "bottle_pipe_adapter",
+   "process": "injection",
+   "built": true,
+   "s": 3.7,
+   "before": 91.6,
+   "axes_before": {
+    "manufacturability": 96.0,
+    "strength": 76.0,
+    "aesthetics": 96.3,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 1943.04,
+   "after": 91.6
+  },
+  {
+   "name": "braille_sign",
+   "process": "injection",
+   "built": true,
+   "s": 0.8,
+   "before": 85.0,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 78.0,
+    "aesthetics": 95.0,
+    "editability": 66.8,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 6385.13,
+   "after": 85.0
+  },
+  {
+   "name": "cable_chain_link",
+   "process": "fdm",
+   "built": true,
+   "s": 0.8,
+   "before": 88.7,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 77.5,
+    "aesthetics": 81.3,
+    "editability": 96.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 0.16,
+   "after": 88.7
+  },
+  {
+   "name": "cable_dock",
+   "process": "injection",
+   "built": true,
+   "s": 5.9,
+   "before": 83.8,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 56.4,
+    "aesthetics": 100.0,
+    "editability": 78.8,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 20967.67,
+   "after": 83.8
+  },
+  {
+   "name": "cam_follower",
+   "process": "fdm",
+   "built": true,
+   "s": 1.7,
+   "before": 91.5,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 74.8,
+    "aesthetics": 91.4,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 12.73,
+   "after": 91.5
+  },
+  {
+   "name": "camera_mount",
+   "process": "fdm",
+   "built": true,
+   "s": 5.7,
+   "before": 78.9,
+   "axes_before": {
+    "manufacturability": 65.0,
+    "strength": 58.8,
+    "aesthetics": 93.8,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 9272.08,
+   "after": 78.9
+  },
+  {
+   "name": "chain_drive",
+   "process": "fdm",
+   "built": true,
+   "s": 4.1,
+   "before": 88.5,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 73.0,
+    "aesthetics": 80.9,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 60.83,
+   "after": 88.5
+  },
+  {
+   "name": "compression_spring",
+   "process": "fdm",
+   "built": true,
+   "s": 1.8,
+   "before": 91.1,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 80.0,
+    "aesthetics": 91.0,
+    "editability": 93.3,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 6.54,
+   "after": 91.1
+  },
+  {
+   "name": "connector_panel",
+   "process": "injection",
+   "built": true,
+   "s": 1.2,
+   "before": 84.3,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 100.0,
+    "aesthetics": 75.9,
+    "editability": 61.2,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 7.26,
+   "after": 84.3
+  },
+  {
+   "name": "cube_speaker",
+   "process": "injection",
+   "built": true,
+   "s": 10.1,
+   "before": 78.0,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 50.2,
+    "aesthetics": 93.6,
+    "editability": 68.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 116434.31,
+   "after": 78.0
+  },
+  {
+   "name": "desk_organizer",
+   "process": "injection",
+   "built": true,
+   "s": 18.1,
+   "before": 95.6,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 82.5,
+    "aesthetics": 100.0,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 17441.87,
+   "after": 95.6
+  },
+  {
+   "name": "door_wedge",
+   "process": "injection",
+   "built": true,
+   "s": 0.5,
+   "before": 82.2,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 52.1,
+    "aesthetics": 96.8,
+    "editability": 80.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 18105.03,
+   "after": 82.2
+  },
+  {
+   "name": "drone_arm",
+   "process": "fdm",
+   "built": true,
+   "s": 7.6,
+   "before": 85.2,
+   "axes_before": {
+    "manufacturability": 96.0,
+    "strength": 54.6,
+    "aesthetics": 90.4,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 753.2,
+   "after": 85.2
+  },
+  {
+   "name": "earbud_case",
+   "process": "injection",
+   "built": true,
+   "s": 11.0,
+   "before": 86.0,
+   "axes_before": {
+    "manufacturability": 96.0,
+    "strength": 54.0,
+    "aesthetics": 96.0,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 14440.23,
+   "after": 86.0
+  },
+  {
+   "name": "electronics_enclosure",
+   "process": "injection",
+   "built": true,
+   "s": 2.3,
+   "before": 93.2,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 81.5,
+    "aesthetics": 93.2,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 316.96,
+   "after": 93.2
+  },
+  {
+   "name": "ergonomic_handle",
+   "process": "fdm",
+   "built": true,
+   "s": 2.1,
+   "before": 87.0,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 50.9,
+    "aesthetics": 97.2,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 3321.27,
+   "after": 87.0
+  },
+  {
+   "name": "extrusion_corner",
+   "process": "fdm",
+   "built": true,
+   "s": 0.8,
+   "before": 91.8,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 73.4,
+    "aesthetics": 95.9,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 34.12,
+   "after": 91.8
+  },
+  {
+   "name": "fan_duct_adapter",
+   "process": "fdm",
+   "built": true,
+   "s": 1.2,
+   "before": 91.6,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 100.0,
+    "aesthetics": 90.8,
+    "editability": 75.6,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 9960.59,
+   "after": 91.6
+  },
+  {
+   "name": "flat_flask",
+   "process": "injection",
+   "built": true,
+   "s": 1.1,
+   "before": 89.1,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 82.0,
+    "aesthetics": 95.0,
+    "editability": 79.3,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 2512.7,
+   "after": 89.1
+  },
+  {
+   "name": "floating_wall_hook",
+   "process": "injection",
+   "built": true,
+   "s": 2.1,
+   "before": 86.6,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 80.0,
+    "aesthetics": 100.0,
+    "editability": 66.5,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": null,
+   "after": 86.6
+  },
+  {
+   "name": "fluted_cup",
+   "process": "fdm",
+   "built": true,
+   "s": 2.5,
+   "before": 94.0,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 78.7,
+    "aesthetics": 97.4,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 9553.79,
+   "after": 94.0
+  },
+  {
+   "name": "gusseted_bracket",
+   "process": "fdm",
+   "built": true,
+   "s": 2.1,
+   "before": 96.2,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 90.0,
+    "aesthetics": 95.0,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 1,
+   "safe_fixes": 1,
+   "changes": {
+    "root_r": 2.0
+   },
+   "section_before": 8.63,
+   "fixed_built": true,
+   "after": 97.8,
+   "axes_after": {
+    "manufacturability": 100.0,
+    "strength": 96.0,
+    "aesthetics": 95.0,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "section_after": 10.87
+  },
+  {
+   "name": "handheld_enclosure",
+   "process": "injection",
+   "built": true,
+   "s": 11.8,
+   "before": 93.1,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 79.0,
+    "aesthetics": 93.2,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 0.83,
+   "after": 93.1
+  },
+  {
+   "name": "headphone_hook",
+   "process": "injection",
+   "built": true,
+   "s": 6.8,
+   "before": 95.0,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 80.0,
+    "aesthetics": 100.0,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 255.77,
+   "after": 95.0
+  },
+  {
+   "name": "hex_planter",
+   "process": "fdm",
+   "built": true,
+   "s": 12.1,
+   "before": 92.8,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 77.7,
+    "aesthetics": 93.7,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 63593.69,
+   "after": 92.8
+  },
+  {
+   "name": "hinged_case",
+   "process": "fdm",
+   "built": true,
+   "s": 1.6,
+   "before": 94.0,
+   "axes_before": {
+    "manufacturability": 90.0,
+    "strength": 95.2,
+    "aesthetics": 94.9,
+    "editability": 96.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 5729.98,
+   "after": 94.0
+  },
+  {
+   "name": "i_beam",
+   "process": "fdm",
+   "built": true,
+   "s": 0.7,
+   "before": 93.1,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 100.0,
+    "aesthetics": 94.6,
+    "editability": 77.8,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 145.6,
+   "after": 93.1
+  },
+  {
+   "name": "knurled_knob",
+   "process": "fdm",
+   "built": true,
+   "s": 9.9,
+   "before": 85.0,
+   "axes_before": {
+    "manufacturability": 90.0,
+    "strength": 51.9,
+    "aesthetics": 100.0,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 3038.19,
+   "after": 85.0
+  },
+  {
+   "name": "lamp_base",
+   "process": "injection",
+   "built": true,
+   "s": 0.8,
+   "before": 78.8,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 50.5,
+    "aesthetics": 99.0,
+    "editability": 65.5,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 94969.22,
+   "after": 78.8
+  },
+  {
+   "name": "lead_screw_axis",
+   "process": "fdm",
+   "built": true,
+   "s": 7.3,
+   "before": 87.0,
+   "axes_before": {
+    "manufacturability": 90.0,
+    "strength": 63.9,
+    "aesthetics": 94.0,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 265.26,
+   "after": 87.0
+  },
+  {
+   "name": "linear_slide",
+   "process": "fdm",
+   "built": true,
+   "s": 1.3,
+   "before": 85.9,
+   "axes_before": {
+    "manufacturability": 96.0,
+    "strength": 55.9,
+    "aesthetics": 91.7,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 63.07,
+   "after": 85.9
+  },
+  {
+   "name": "perforated_lampshade",
+   "process": "fdm",
+   "built": true,
+   "s": 19.0,
+   "before": 91.1,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 83.3,
+    "aesthetics": 81.2,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 72471.03,
+   "after": 91.1
+  },
+  {
+   "name": "pillow_block",
+   "process": "fdm",
+   "built": true,
+   "s": 0.8,
+   "before": 85.4,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 53.0,
+    "aesthetics": 88.4,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 10.09,
+   "after": 85.4
+  },
+  {
+   "name": "pipe_elbow",
+   "process": "fdm",
+   "built": true,
+   "s": 0.8,
+   "before": 94.5,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 100.0,
+    "aesthetics": 95.3,
+    "editability": 82.7,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 17382.06,
+   "after": 94.5
+  },
+  {
+   "name": "pipe_saddle_clamp",
+   "process": "fdm",
+   "built": true,
+   "s": 0.5,
+   "before": 89.3,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 98.4,
+    "aesthetics": 86.6,
+    "editability": 72.2,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 1.98,
+   "after": 89.3
+  },
+  {
+   "name": "planetary_gearbox",
+   "process": "fdm",
+   "built": true,
+   "s": 15.7,
+   "before": 82.4,
+   "axes_before": {
+    "manufacturability": 75.0,
+    "strength": 56.8,
+    "aesthetics": 100.0,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 0.06,
+   "after": 82.4
+  },
+  {
+   "name": "pulley_idler",
+   "process": "fdm",
+   "built": true,
+   "s": 1.0,
+   "before": 84.4,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 54.0,
+    "aesthetics": 85.8,
+    "editability": 98.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 3.27,
+   "after": 84.4
+  },
+  {
+   "name": "quick_release_clamp",
+   "process": "fdm",
+   "built": true,
+   "s": 0.9,
+   "before": 87.5,
+   "axes_before": {
+    "manufacturability": 96.0,
+    "strength": 75.2,
+    "aesthetics": 83.0,
+    "editability": 96.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 77.33,
+   "after": 87.5
+  },
+  {
+   "name": "ratchet_wrench",
+   "process": "fdm",
+   "built": true,
+   "s": 3.2,
+   "before": 84.5,
+   "axes_before": {
+    "manufacturability": 92.0,
+    "strength": 70.5,
+    "aesthetics": 75.6,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 6.37,
+   "after": 84.5
+  },
+  {
+   "name": "ribbon_phone_stand",
+   "process": "injection",
+   "built": true,
+   "s": 4.8,
+   "before": 97.5,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 100.0,
+    "aesthetics": 100.0,
+    "editability": 90.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 262.06,
+   "after": 97.5
+  },
+  {
+   "name": "screw_post_enclosure",
+   "process": "fdm",
+   "built": true,
+   "s": 3.7,
+   "before": 90.6,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 100.0,
+    "aesthetics": 95.4,
+    "editability": 66.8,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 1.79,
+   "after": 90.6
+  },
+  {
+   "name": "shaft_coupler",
+   "process": "fdm",
+   "built": true,
+   "s": 1.6,
+   "before": 90.5,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 71.3,
+    "aesthetics": 90.7,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 274.62,
+   "after": 90.5
+  },
+  {
+   "name": "slim_remote",
+   "process": "injection",
+   "built": true,
+   "s": 12.1,
+   "before": 73.8,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 50.8,
+    "aesthetics": 94.0,
+    "editability": 50.7,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 29284.82,
+   "after": 73.8
+  },
+  {
+   "name": "soap_dish",
+   "process": "injection",
+   "built": true,
+   "s": 8.6,
+   "before": 93.7,
+   "axes_before": {
+    "manufacturability": 96.0,
+    "strength": 78.7,
+    "aesthetics": 100.0,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 0.17,
+   "after": 93.7
+  },
+  {
+   "name": "sofa_arm_clip",
+   "process": "injection",
+   "built": true,
+   "s": 1.9,
+   "before": 87.8,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 80.7,
+    "aesthetics": 95.0,
+    "editability": 75.6,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 3.88,
+   "after": 87.8
+  },
+  {
+   "name": "spiral_vase",
+   "process": "fdm",
+   "built": true,
+   "s": 18.3,
+   "before": 94.5,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 81.5,
+    "aesthetics": 96.6,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 15596.05,
+   "after": 94.5
+  },
+  {
+   "name": "spur_gear",
+   "process": "fdm",
+   "built": true,
+   "s": 13.9,
+   "before": 87.3,
+   "axes_before": {
+    "manufacturability": 90.0,
+    "strength": 92.8,
+    "aesthetics": 100.0,
+    "editability": 66.3,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 20724.17,
+   "after": 87.3
+  },
+  {
+   "name": "table_lamp",
+   "process": "injection",
+   "built": true,
+   "s": 7.0,
+   "before": 89.1,
+   "axes_before": {
+    "manufacturability": 73.0,
+    "strength": 91.6,
+    "aesthetics": 91.8,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 59458.11,
+   "after": 89.1
+  },
+  {
+   "name": "valet_tray",
+   "process": "injection",
+   "built": true,
+   "s": 5.9,
+   "before": 89.3,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 81.8,
+    "aesthetics": 100.0,
+    "editability": 75.6,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 133592.95,
+   "after": 89.3
+  },
+  {
+   "name": "wall_hook",
+   "process": "injection",
+   "built": true,
+   "s": 2.7,
+   "before": 100.0,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 100.0,
+    "aesthetics": 100.0,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 11.39,
+   "after": 100.0
+  },
+  {
+   "name": "woven_basket",
+   "process": "fdm",
+   "built": true,
+   "s": 9.7,
+   "before": 100.0,
+   "axes_before": {
+    "manufacturability": 100.0,
+    "strength": 100.0,
+    "aesthetics": 100.0,
+    "editability": 100.0,
+    "ergonomics": null
+   },
+   "fixes": 0,
+   "safe_fixes": 0,
+   "changes": {},
+   "section_before": 131118.38,
+   "after": 100.0
+  }
+ ],
+ "repair": [
+  {
+   "name": "bearing_flange",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": true,
+   "strategy": "safe_fillet",
+   "tried": [
+    "safe_fillet"
+   ],
+   "s": 1.6,
+   "dvol_mm3": -132.164
+  },
+  {
+   "name": "bearing_flange",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 0.3,
+   "dvol_mm3": null
+  },
+  {
+   "name": "bearing_flange",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 1.5,
+   "dvol_mm3": null
+  },
+  {
+   "name": "braille_sign",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 1.2,
+   "dvol_mm3": null
+  },
+  {
+   "name": "braille_sign",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 0.7,
+   "dvol_mm3": null
+  },
+  {
+   "name": "braille_sign",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 0.8,
+   "dvol_mm3": null
+  },
+  {
+   "name": "cable_dock",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 16.3,
+   "dvol_mm3": null
+  },
+  {
+   "name": "cable_dock",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 9.0,
+   "dvol_mm3": null
+  },
+  {
+   "name": "cable_dock",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "timeout": true,
+   "note": "the mutation as given ran past 90 s: not counted"
+  },
+  {
+   "name": "compression_spring",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 8.9,
+   "dvol_mm3": null
+  },
+  {
+   "name": "compression_spring",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 4.6,
+   "dvol_mm3": null
+  },
+  {
+   "name": "compression_spring",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 5.8,
+   "dvol_mm3": null
+  },
+  {
+   "name": "connector_panel",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 0.9,
+   "dvol_mm3": null
+  },
+  {
+   "name": "connector_panel",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 0.4,
+   "dvol_mm3": null
+  },
+  {
+   "name": "connector_panel",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 0.6,
+   "dvol_mm3": null
+  },
+  {
+   "name": "cube_speaker",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 22.2,
+   "dvol_mm3": null
+  },
+  {
+   "name": "cube_speaker",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": true,
+   "strategy": "safe_union",
+   "tried": [
+    "safe_union"
+   ],
+   "s": 15.2,
+   "dvol_mm3": 9334.256
+  },
+  {
+   "name": "cube_speaker",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "timeout": true,
+   "note": "the mutation as given ran past 90 s: not counted"
+  },
+  {
+   "name": "door_wedge",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 2.2,
+   "dvol_mm3": null
+  },
+  {
+   "name": "door_wedge",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 0.5,
+   "dvol_mm3": null
+  },
+  {
+   "name": "door_wedge",
+   "kind": "shell_too_thick",
+   "fails_as_given": false,
+   "note": "the mutation built as given: not a failing feature"
+  },
+  {
+   "name": "fan_duct_adapter",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 1.4,
+   "dvol_mm3": null
+  },
+  {
+   "name": "fan_duct_adapter",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 1.0,
+   "dvol_mm3": null
+  },
+  {
+   "name": "fan_duct_adapter",
+   "kind": "shell_too_thick",
+   "fails_as_given": false,
+   "note": "the mutation built as given: not a failing feature"
+  },
+  {
+   "name": "flat_flask",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 1.7,
+   "dvol_mm3": null
+  },
+  {
+   "name": "flat_flask",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 1.2,
+   "dvol_mm3": null
+  },
+  {
+   "name": "flat_flask",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 1.5,
+   "dvol_mm3": null
+  },
+  {
+   "name": "floating_wall_hook",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 5.4,
+   "dvol_mm3": null
+  },
+  {
+   "name": "floating_wall_hook",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 2.6,
+   "dvol_mm3": null
+  },
+  {
+   "name": "floating_wall_hook",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 4.5,
+   "dvol_mm3": null
+  },
+  {
+   "name": "i_beam",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": true,
+   "strategy": "safe_fillet",
+   "tried": [
+    "safe_fillet"
+   ],
+   "s": 0.7,
+   "dvol_mm3": -932.505
+  },
+  {
+   "name": "i_beam",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": true,
+   "strategy": "safe_union",
+   "tried": [
+    "safe_union"
+   ],
+   "s": 0.5,
+   "dvol_mm3": 768.427
+  },
+  {
+   "name": "i_beam",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 58.0,
+   "dvol_mm3": null
+  },
+  {
+   "name": "lamp_base",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 1.4,
+   "dvol_mm3": null
+  },
+  {
+   "name": "lamp_base",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": true,
+   "strategy": "safe_union",
+   "tried": [
+    "safe_union"
+   ],
+   "s": 1.1,
+   "dvol_mm3": 1203.913
+  },
+  {
+   "name": "lamp_base",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 1.4,
+   "dvol_mm3": null
+  },
+  {
+   "name": "pipe_elbow",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 1.0,
+   "dvol_mm3": null
+  },
+  {
+   "name": "pipe_elbow",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 0.6,
+   "dvol_mm3": null
+  },
+  {
+   "name": "pipe_elbow",
+   "kind": "shell_too_thick",
+   "fails_as_given": false,
+   "note": "the mutation built as given: not a failing feature"
+  },
+  {
+   "name": "pipe_saddle_clamp",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 0.5,
+   "dvol_mm3": null
+  },
+  {
+   "name": "pipe_saddle_clamp",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 0.3,
+   "dvol_mm3": null
+  },
+  {
+   "name": "pipe_saddle_clamp",
+   "kind": "shell_too_thick",
+   "fails_as_given": false,
+   "note": "the mutation built as given: not a failing feature"
+  },
+  {
+   "name": "ribbon_phone_stand",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 16.7,
+   "dvol_mm3": null
+  },
+  {
+   "name": "ribbon_phone_stand",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 8.2,
+   "dvol_mm3": null
+  },
+  {
+   "name": "ribbon_phone_stand",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 14.7,
+   "dvol_mm3": null
+  },
+  {
+   "name": "screw_post_enclosure",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 6.3,
+   "dvol_mm3": null
+  },
+  {
+   "name": "screw_post_enclosure",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 2.7,
+   "dvol_mm3": null
+  },
+  {
+   "name": "slim_remote",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 25.1,
+   "dvol_mm3": null
+  },
+  {
+   "name": "slim_remote",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 10.6,
+   "dvol_mm3": null
+  },
+  {
+   "name": "slim_remote",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 18.5,
+   "dvol_mm3": null
+  },
+  {
+   "name": "sofa_arm_clip",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 3.0,
+   "dvol_mm3": null
+  },
+  {
+   "name": "sofa_arm_clip",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": true,
+   "strategy": "safe_union",
+   "tried": [
+    "safe_union"
+   ],
+   "s": 2.2,
+   "dvol_mm3": 2192.601
+  },
+  {
+   "name": "sofa_arm_clip",
+   "kind": "shell_too_thick",
+   "fails_as_given": false,
+   "note": "the mutation built as given: not a failing feature"
+  },
+  {
+   "name": "spur_gear",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": true,
+   "strategy": "safe_fillet",
+   "tried": [
+    "safe_fillet"
+   ],
+   "s": 9.9,
+   "dvol_mm3": -12.329
+  },
+  {
+   "name": "spur_gear",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 9.9,
+   "dvol_mm3": null
+  },
+  {
+   "name": "spur_gear",
+   "kind": "shell_too_thick",
+   "fails_as_given": false,
+   "note": "the mutation built as given: not a failing feature"
+  },
+  {
+   "name": "valet_tray",
+   "kind": "fillet_too_big",
+   "fails_as_given": true,
+   "operation": "fillet",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_fillet",
+    "half_radius",
+    "quarter_radius"
+   ],
+   "s": 16.5,
+   "dvol_mm3": null
+  },
+  {
+   "name": "valet_tray",
+   "kind": "fuse_gap",
+   "fails_as_given": true,
+   "operation": "fuse",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_union"
+   ],
+   "s": 21.3,
+   "dvol_mm3": null
+  },
+  {
+   "name": "valet_tray",
+   "kind": "shell_too_thick",
+   "fails_as_given": true,
+   "operation": "shell",
+   "repaired": false,
+   "strategy": null,
+   "tried": [
+    "safe_shell",
+    "half_wall",
+    "quarter_wall"
+   ],
+   "s": 27.6,
+   "dvol_mm3": null
+  }
+ ],
+ "preflight": {
+  "rows": [
+   {
+    "name": "bearing_flange",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "bearing_flange",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "bearing_flange",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "braille_sign",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "braille_sign",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "braille_sign",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "cable_dock",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "cable_dock",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "cable_dock",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "compression_spring",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "compression_spring",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "compression_spring",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "connector_panel",
+    "kind": "zero_box",
+    "before": true,
+    "after": true,
+    "rules": [
+     "names"
+    ]
+   },
+   {
+    "name": "connector_panel",
+    "kind": "fillet_on_primitive",
+    "before": true,
+    "after": true,
+    "rules": [
+     "names"
+    ]
+   },
+   {
+    "name": "connector_panel",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "cube_speaker",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "cube_speaker",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "cube_speaker",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "door_wedge",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "door_wedge",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "door_wedge",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "fan_duct_adapter",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "fan_duct_adapter",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "fan_duct_adapter",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "flat_flask",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "flat_flask",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "flat_flask",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "floating_wall_hook",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "floating_wall_hook",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "floating_wall_hook",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "i_beam",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "i_beam",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "i_beam",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "lamp_base",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "lamp_base",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "lamp_base",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "pipe_elbow",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "pipe_elbow",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "pipe_elbow",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "pipe_saddle_clamp",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "pipe_saddle_clamp",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "pipe_saddle_clamp",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "ribbon_phone_stand",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "ribbon_phone_stand",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "ribbon_phone_stand",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "screw_post_enclosure",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "screw_post_enclosure",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "screw_post_enclosure",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "slim_remote",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "slim_remote",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "slim_remote",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "sofa_arm_clip",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "sofa_arm_clip",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "sofa_arm_clip",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "spur_gear",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "spur_gear",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "spur_gear",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   },
+   {
+    "name": "valet_tray",
+    "kind": "zero_box",
+    "before": false,
+    "after": true,
+    "rules": [
+     "degenerate"
+    ]
+   },
+   {
+    "name": "valet_tray",
+    "kind": "fillet_on_primitive",
+    "before": false,
+    "after": true,
+    "rules": [
+     "fillet_size"
+    ]
+   },
+   {
+    "name": "valet_tray",
+    "kind": "default_out_of_range",
+    "before": true,
+    "after": true,
+    "rules": [
+     "constraints",
+     "param_ranges"
+    ]
+   }
+  ],
+  "false_alarms_on_exemplars": 0,
+  "exemplars_checked": 67
+ }
+}

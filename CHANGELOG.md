@@ -40,6 +40,14 @@
 
 ### Added
 
+- **Design intelligence.** Five new MCP tools, 174 in all. `design_rules` checks twelve sourced design rules on the
+  design's parameters, scores manufacturability, strength proxies, aesthetics and editability, and ranks fixes as
+  `edit_design` ops; the safe ones can be applied as one revision and undone rule by rule. `intent_edit` turns
+  "taller", "stronger" or "lighter" into parameter changes that keep ratios and leave fits alone. `repair_feature`
+  tries the known rewrites for a failing fillet, chamfer, boolean, loft or shell. `design_table` makes a checked
+  family of variants, and `explain_design` describes a design in words. Preflight also catches a default outside its
+  range, a zero size and a fillet larger than the primitive it rounds. `craft.safe_shell` now accepts a single
+  opening face. Benchmark: [docs/benchmarks/design-intel.md](docs/benchmarks/design-intel.md).
 - **A nightly run on every system.** Every night one commit of dev runs the whole unit suite and every interface
   journey on macOS, Windows and Linux. Its record is kept per night and per system, a failure is posted once in the
   Discord server's #github channel and tracked as an issue until a night passes again.

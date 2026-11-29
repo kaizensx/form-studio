@@ -45,7 +45,7 @@ Workflow: form_overview -> create_design from your own code (design_guide), or c
 (describe_recipe) -> render -> preview_change -> commit_change, or edit_design (ops on one feature or parameter;
 update_design: a whole file) -> get_project (checks, the brief's proof sheet, next actions). Only for purpose "print":
 run_pipeline (exports, print checks, a slice) -> request_release. After a build, background refinement lands as one
-more revision (refine_design shows, undoes or turns it off). Long work answers with a job: get_job.
+more revision (refine_design undoes it). Rules: design_rules; a failing feature: repair_feature. Job: get_job.
 
 Rules:
 - Units are mm, degrees, grams. Only change parameters that describe_recipe lists.
@@ -652,6 +652,86 @@ def build() -> MCPServer:
             out.append(Image(path=r["closeups"]))
         out.append(json.dumps({k: v for k, v in r.items() if k != "closeups"}, indent=1, default=str))
         return out
+
+    @mcp.tool(annotations=RW)
+    async def design_rules(project: str = "", process: str = "", material: str = "", purpose: str = "",
+                           measure: bool = True, apply: bool = False, undo: str = "",
+                           expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Design rules from the design's intent, a self-critique score, and fixes as edit_design ops.
+        Without a project: the rules to design to before writing code, for a process (fdm, injection, cnc...),
+        purpose and material, each with its guidance and published source. With a project: every rule checked on
+        its parameters (read through the intent graph: walls, ribs, bosses, rounds, clearances, holes, snap hooks),
+        scores for manufacturability, strength proxies, aesthetics and editability (ergonomics is not scored: no
+        sourced table), each deduction with its cause and evidence class, and ranked fixes. A safe fix moves a free
+        "form" parameter toward a source's limit inside its range and passes the design's own constraints.
+        apply=True keeps every safe fix as one revision and scores it again; undo="<rule id>" or "all" puts the
+        values back as a new revision. Pass expect_head when you apply."""
+        st = studio()
+        from .intent import api as intent_api
+        if not project:
+            return await _run(intent_api.guidance, process, purpose, material)
+        if undo:
+            r = await _run(intent_api.undo, st, project, undo, expect_head)
+            act(project, "design", "Undid design-rule fixes", ctx)
+            return r
+        r = await _run(intent_api.rules, st, project, process, material, measure, apply, expect_head)
+        if r.get("applied"):
+            act(project, "design", f"Applied design-rule fixes (r{r['applied']['rev']})", ctx)
+        return r
+
+    @mcp.tool(annotations=RW)
+    async def intent_edit(project: str, text: str, keep: str = "ratios", apply: bool = False,
+                          expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Change a design from words: "a little taller", "stronger", "lighter", "20 % wider", "height to 50 mm".
+        Reads which parameters drive that direction from the design's intent graph (sizes along Z for taller, the
+        structural walls and ribs for stronger or lighter, rounds for rounder) and moves the related ones with them:
+        keep="ratios" (default) keeps walls, ribs and rounds in proportion to the size they follow; keep="sizes"
+        moves the driver alone. Fits, clearances and holes stay unless the words name them ("looser fit"). Lighter
+        never goes under the process floor. Returns edit_design ops, each change with why, what was kept, and any rule
+        the new values miss. apply=True commits them as one revision (preview_change first to look)."""
+        st = studio()
+        from .intent import api as intent_api
+        r = await _run(intent_api.edit, st, project, text, keep, apply, expect_head)
+        if r.get("applied"):
+            act(project, "design", f"Edit: {text[:60]}", ctx)
+        return r
+
+    @mcp.tool(annotations=RO)
+    async def explain_design(project: str, process: str = "", material: str = "") -> dict:
+        """Explain a design in words: what it is, its size, how it is built feature by feature (and the parameters
+        each reads), where it meets other parts (the fits and holes edits keep), its walls, and how the design rules
+        for its process stand. Read from the code (static); it never claims more than the source holds."""
+        st = studio()
+        from .intent import api as intent_api
+        return await _run(intent_api.explain, st, project, process, material)
+
+    @mcp.tool(annotations=RW)
+    async def repair_feature(project: str, feature: str = "", code: str = "", apply: bool = False,
+                             expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Repair a feature that does not build. Diagnoses the failure (fillet too large, a boolean that grazes or
+        misses, a loft that twists, a shell that folds) and tries the known rewrites for that cause in order, each
+        built by the kernel: craft.safe_fillet then half and quarter radius; craft.safe_cut / safe_union /
+        safe_intersect; craft.safe_loft; craft.safe_shell. feature + code: the method you sent that failed; without
+        code, the head's skipped feature. Returns the first rewrite that builds as an edit_design op (every one tried,
+        with its result), or says none did. Never deletes a feature. apply=True keeps it as a revision."""
+        st = studio()
+        from .intent import api as intent_api
+        r = await _run(intent_api.repair, st, project, feature, code, apply, expect_head)
+        if r.get("applied"):
+            act(project, "design", f"Repaired {r.get('feature')}: {r.get('strategy')}", ctx)
+        return r
+
+    @mcp.tool(annotations=RW)
+    async def design_table(project: str, rows: list[dict] | None = None, scales: dict[str, float] | None = None,
+                           save: bool = False) -> dict:
+        """A design table: a family of variants of one design. rows: [{name, values: {param: value}}]; scales:
+        {"S": 0.8, "M": 1.0, "L": 1.25}, each made like "20 % bigger" (free sizes scale, walls and rounds keep
+        their ratios, fits stay). Every row is checked against the design's own constraints (a dry run of its numbers)
+        and the design rules before anything is built; a row that breaks one is marked, never dropped. save=True keeps
+        the good rows as named variants (list_variants), each built by the kernel when it is saved."""
+        st = studio()
+        from .intent import api as intent_api
+        return await _run(intent_api.table, st, project, rows, scales, save)
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True), structured_output=False)
     async def read_document(source: str, pages: str = "1") -> list:
