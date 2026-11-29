@@ -37,10 +37,13 @@ def open_from_home(ui, cid):
     ui.settle(300)
     # the hand first: in a low window the card is below Home's fold and the harness scrolls to it, which is not the
     # app's time to land
-    ui.hover(card)
+    p = ui.hover(card)
     ui.settle(200)
+    # the press itself, where the hand rests: ui.click() would aim again first (scroll, then wait for the card to stand
+    # still over three looks, some 0.4 to 1.2 s on a slow runner), and that is the harness's time, not the app's
     t0 = time.time()
-    ui.click(card)
+    ui.T.mouseClick(ui.win, ui._btn("left"), ui._mods(), p)
+    ui.log.append("click historyRow (the conversation's card)")
     return t0
 
 
