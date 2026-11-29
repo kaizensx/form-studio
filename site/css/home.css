@@ -334,13 +334,3 @@ body.landing { padding-top: 0; }
 .gal-card:hover, .gal-card.open, .cap-grid > li:hover, #download .dl a:hover { border-color: var(--rule3); }
 .dm-3d, .gal-v, .cap-v, .ss-view { background: transparent; }
 
-/* the stage's air behind the hero (Home.qml `air`): a cool wash, deepest at the floor, and three far blooms of
-   light, cyan low in the middle, indigo high on the left, blue high on the right. Dark theme only, as in the app */
-.hx-air { position: absolute; inset: 0; z-index: 0; pointer-events: none; display: none;
-  background:
-    radial-gradient(circle min(55vw, 900px) at 50% 86%, rgba(62,230,255,.075), rgba(62,230,255,.03) 45%, transparent 100%),
-    radial-gradient(circle min(42vw, 700px) at 22% 30%, rgba(59,75,255,.05), rgba(59,75,255,.02) 45%, transparent 100%),
-    radial-gradient(circle min(30vw, 520px) at 86% 30%, rgba(31,163,201,.035), rgba(31,163,201,.014) 45%, transparent 100%),
-    linear-gradient(rgba(2,4,8,0) 0%, rgba(2,4,8,.5) 12%, rgba(1,5,8,.5) 55%, rgba(0,3,5,.75) 100%); }
-:root:not([data-theme="light"]) .hx-air { display: block; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hx-air { display: none; } }
