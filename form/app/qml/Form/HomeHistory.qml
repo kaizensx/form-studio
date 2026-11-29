@@ -55,7 +55,7 @@ Item {
         // the head: the logo, on the top row's centre line (the column starts on the row's margin, Theme.capY). Folded
         // the mark alone, opened the lockup; on a Mac the window buttons stand left of it, where they always do.
         Item { id: cell; objectName: "historyHead"; width: frame.width; height: hh.headH; clip: true
-            Logo { id: lockup; objectName: "historyLogo"; size: 24; word: hh.open; opacity: Frame.logoHeld ? 0 : 1
+            Logo { id: lockup; objectName: "historyLogo"; size: hh.open ? 24 : 18; word: hh.open; opacity: Frame.logoHeld ? 0 : 1
                 // opened: on the column's text line (the conversations' left edge), or 12 px after a Mac's window buttons
                 // when they reach further
                 x: hh.open ? Math.max(pane.x + 4, hh.btnInset - 16) : Math.round((44 - width) / 2); y: Math.round((Theme.capH - height) / 2) }
