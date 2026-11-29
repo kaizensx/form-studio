@@ -13,6 +13,19 @@ Nothing is typed by hand. `site/tools/check_site.py` validates the folder agains
 
 Only showcase designs go here. Never a built-in recipe.
 
+## Adding a design
+
+Export it (below). `export_showcase.py` then runs `site/tools/showcase_index.py`, which lists every exported design in
+`index.json`; a new one gets the `gallery` role and appears in the Designs gallery as a card that turns and comes apart
+on hover (on a phone, when it is in the middle of the screen). Nothing on the page names a design. Roles:
+`hero` (exactly one; `check_site.py` budgets its file), `gallery`, `demo`. Change them with
+`python site/tools/showcase_index.py --role SLUG=hero,gallery --order a,b,c`.
+
+## index.json (schema 1)
+
+`designs[]` in page order: `slug`, `name`, `summary`, `rev`, `json`, `glb`, `glb_bytes`, `parts`, `features`, `joints`,
+`build_s`, `checks_pass`, `checks`, `provisional`, `roles`. Everything but `roles` is read from the design's export.
+
 ## Refreshing
 
 ```

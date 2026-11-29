@@ -40,9 +40,24 @@ def showcase_errors() -> list[str]:
     """site/assets/showcase against its contract (site/assets/showcase/README.md)."""
     import struct
     errs, d = [], SITE / "assets" / "showcase"
-    designs = [f for f in sorted(d.glob("*.json")) if not f.stem.endswith(("-drawing", "-variants"))]
+    designs = [f for f in sorted(d.glob("*.json")) if f.name != "index.json" and not f.stem.endswith(("-drawing", "-variants"))]
     if not (d / f"{HERO}.json").exists():
         errs.append(f"assets/showcase: the hero's design {HERO}.json is missing")
+    # the page's list of designs (site/tools/showcase_index.py): every export listed, one hero, the one budgeted here
+    try:
+        idx = json.loads((d / "index.json").read_text(encoding="utf-8"))
+        listed = {x["slug"] for x in idx["designs"]}
+        for f in designs:
+            if f.stem not in listed:
+                errs.append(f"assets/showcase/index.json: {f.stem} is exported but not listed (run site/tools/showcase_index.py)")
+        for x in idx["designs"]:
+            if not (d / x["json"]).exists():
+                errs.append(f"assets/showcase/index.json: {x['slug']} is listed but {x['json']} is missing")
+        heroes = [x["slug"] for x in idx["designs"] if "hero" in x.get("roles", [])]
+        if heroes != [HERO]:
+            errs.append(f"assets/showcase/index.json: the hero is {heroes}, check_site.py budgets {HERO}")
+    except (OSError, ValueError, KeyError) as e:
+        errs.append(f"assets/showcase/index.json: {e}")
     for f in designs:
         rel = f"assets/showcase/{f.name}"
         try:

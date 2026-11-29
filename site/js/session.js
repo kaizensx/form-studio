@@ -24,7 +24,7 @@ export async function initSession() {
 
   // the 3D view
   const renderer = makeRenderer(canvas);
-  const scene = new THREE.Scene(); lights(scene);
+  const scene = new THREE.Scene(); lights(scene, renderer);
   let k = inks();
   const mat = new THREE.MeshStandardMaterial({ color: k.alu, roughness: 0.55, metalness: 0.08, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const hot = new THREE.MeshStandardMaterial({ color: k.cut, roughness: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });

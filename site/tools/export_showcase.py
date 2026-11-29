@@ -288,6 +288,8 @@ def main() -> int:
             out["exports"] = st.get("exports")
         (OUT / f"{a.slug}.json").write_text(json.dumps(out, indent=1, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
         print(a.slug, "glb", meta["bytes"], "bytes;", len(out["parts"]), "parts;", len(feats), "features")
+        import showcase_index                         # the page's list of designs: a new one joins the gallery
+        showcase_index.main([])
     finally:
         if hasattr(s, "close"):
             s.close()

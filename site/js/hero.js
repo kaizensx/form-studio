@@ -4,7 +4,7 @@
 // parameter values the exporter read from the revision.
 import * as THREE from "three";
 import { scrub, easeInOut, span, clamp, reduced } from "./motion.js";
-import { loadDesign, buildParts, inks, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js";
+import { loadDesign, buildParts, inks, inkFor, lights, viewDir, fitPoints, contactShadow, makeRenderer, onTheme, esc } from "./showcase.js";
 
 const $ = (s) => document.querySelector(s);
 
@@ -22,7 +22,7 @@ export async function initHero(slug = "planetary-gearbox") {
   let renderer;
   try { renderer = makeRenderer(canvas); } catch { view.classList.add("flat"); return; }
   const scene = new THREE.Scene();
-  lights(scene);
+  lights(scene, renderer);
   let k = inks();
   const { parts, edgeMat, mats } = buildParts(m, nodes, k);
   // a design that comes apart along X is stood on end, so its stack reads upwards beside the labels (a view turn only)
@@ -60,8 +60,15 @@ export async function initHero(slug = "planetary-gearbox") {
     return pts;
   });
 
+  // a few thousand of the model's own vertices, to fit the camera to what is drawn
+  const fitPts = [];
+  for (const it of items) {
+    const pos = it.mesh.geometry.attributes.position, st = Math.max(1, Math.floor(pos.count / 90));
+    for (let i = 0; i < pos.count; i += st) fitPts.push({ it, v: new THREE.Vector3().fromBufferAttribute(pos, i), w: new THREE.Vector3() });
+  }
+  const shadow = contactShadow(); scene.add(shadow);
   const camera = new THREE.PerspectiveCamera(20, 1, 1, 10000); camera.up.set(0, 0, 1);
-  const dir = viewDir(m.view?.azimuth ?? -36, m.view?.elevation ?? 22);
+  const dir = viewDir(m.view?.azimuth ?? -34, m.view?.elevation ?? 18);
   let W = 1, H = 1, narrow = false, progress = 0, cTop = 0, cBot = 0, navB = 0, footT = 0, legendT = 0;
   const box = new THREE.Box3(), tmp = new THREE.Vector3(), bb = new THREE.Box3();
 
@@ -91,6 +98,7 @@ export async function initHero(slug = "planetary-gearbox") {
     ghost.opacity = 0.32 * clamp(b * 4);
     root.updateMatrixWorld(true);
     for (const P of parts.values()) { bb.setFromObject(P.group); box.union(bb); }
+    const world = fitPts.map((q) => (it => q.w.copy(q.v).applyMatrix4(it.mesh.matrixWorld))(q.it));
     // the model's rectangle: beside the copy at first (a phone shows the copy alone), then the stage left of the labels
     let r0, r1;
     if (narrow) {
@@ -98,11 +106,16 @@ export async function initHero(slug = "planetary-gearbox") {
       r0 = { cx: W / 2, cy: (cBot + bottom) / 2 + 40, w: W * 0.9, h: Math.max(40, bottom - cBot) };
       r1 = { cx: W / 2, cy: (navB + bottom) / 2, w: W * 0.92, h: Math.max(60, bottom - navB) };
     } else {
-      r0 = { cx: W * 0.71, cy: (navB + footT) / 2, w: W * 0.46, h: footT - navB - 10 };
-      r1 = { cx: W * 0.37, cy: (navB + footT) / 2, w: W * 0.58, h: footT - navB - 10 };
+      r0 = { cx: W * 0.72, cy: (navB + footT) / 2 + 10, w: W * 0.5, h: footT - navB - 20 };
+      r1 = { cx: W * 0.36, cy: (navB + footT) / 2, w: W * 0.6, h: footT - navB - 10 };
     }
     const r = { cx: r0.cx + (r1.cx - r0.cx) * fade, cy: r0.cy + (r1.cy - r0.cy) * fade, w: r0.w + (r1.w - r0.w) * fade, h: r0.h + (r1.h - r0.h) * fade };
-    fit(camera, box, dir, W, H, r, 0.9);
+    fitPoints(camera, world, dir, W, H, r, 0.94);
+    // the contact shadow sits on the floor under the model, as wide as the model, fading as it comes apart
+    const sz = box.getSize(tmp);
+    shadow.scale.set(Math.max(sz.x, sz.y) * 1.7, Math.max(sz.x, sz.y) * 1.7, 1);
+    shadow.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, box.min.z - 0.5);
+    shadow.material.opacity = (k.light ? 0.55 : 0.9) * (1 - 0.6 * a);
     canvas.style.opacity = narrow ? String(0.0 + fade) : "";
     renderer.render(scene, camera);
     bar.style.transform = `scaleX(${p.toFixed(4)})`;
@@ -151,8 +164,7 @@ export async function initHero(slug = "planetary-gearbox") {
 
   const retheme = () => {
     k = inks();
-    for (const P of parts.values()) for (const mesh of P.meshes) mesh.userData.base.color.set(
-      (P.info.material || "").toUpperCase().startsWith("AL") ? k.alu : !P.info.material ? k.bought : k.steel);
+    for (const P of parts.values()) for (const mesh of P.meshes) mesh.userData.base.color.set(inkFor(P.info.material, k));
     edgeMat.color.set(k.edge); ghost.color.set(k.cut);
     draw(progress);
   };

@@ -6,7 +6,7 @@
 //  proof  a real run of scripts/proof_demo.py, its rows measured on the solid of each revision (assets/data/proof.json)
 import * as THREE from "three";
 import { reduced } from "./motion.js";
-import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, visible, esc } from "./showcase.js";
+import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, fitPoints, sectionCaps, makeRenderer, onTheme, visible, esc } from "./showcase.js";
 import { loadGLB } from "./data.js";
 
 const $ = (s) => document.querySelector(s);
@@ -74,7 +74,7 @@ export async function initDemos() {
 async function param({ renderer, camera }) {
   const info = await fetch(SHOW + "pan-tilt-head-variants.json").then((r) => r.json());
   const nodes = await loadGLB(SHOW + info.glb);
-  const scene = new THREE.Scene(); lights(scene);
+  const scene = new THREE.Scene(); lights(scene, renderer);
   let k = inks();
   const mat = new THREE.MeshStandardMaterial({ color: k.alu, roughness: 0.55, metalness: 0.08, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const edge = new THREE.LineBasicMaterial({ color: k.edge, transparent: true, opacity: 0.35 });
@@ -116,7 +116,7 @@ async function param({ renderer, camera }) {
 // ---------- 02 joints: pan and tilt on the design's own axes ----------
 async function joint({ renderer, camera }) {
   const { m, nodes } = await loadDesign("pan-tilt-head");
-  const scene = new THREE.Scene(); lights(scene);
+  const scene = new THREE.Scene(); lights(scene, renderer);
   let k = inks();
   const { parts, edgeMat, mats } = buildParts(m, nodes, k);
   const J = Object.fromEntries(m.joints.map((j) => [j.id, j]));
@@ -157,7 +157,7 @@ async function joint({ renderer, camera }) {
 // ---------- 03 the vise: a slide driven by a screw, through the coupling the design declares ----------
 async function vise({ renderer, camera }) {
   const { m, nodes } = await loadDesign("precision-vise");
-  const scene = new THREE.Scene(); lights(scene);
+  const scene = new THREE.Scene(); lights(scene, renderer);
   let k = inks();
   const { parts, edgeMat } = buildParts(m, nodes, k);
   const slideJ = m.joints.find((j) => j.kind === "slide"), turnJ = m.joints.find((j) => j.kind === "hinge");
@@ -201,13 +201,12 @@ async function vise({ renderer, camera }) {
 // ---------- 04 the gearbox: couplings and a section plane ----------
 async function gear({ renderer, camera }) {
   const { m, nodes } = await loadDesign("planetary-gearbox");
-  const scene = new THREE.Scene(); lights(scene);
+  const scene = new THREE.Scene(); lights(scene, renderer);
   let k = inks();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);      // keeps the far side; the cut faces the camera
   const { parts, mats } = buildParts(m, nodes, k, { edges: false, clipping: [plane] });
-  // the cut faces: each mesh again, back faces only, in the cut ink, so the section reads solid
-  const capMat = new THREE.MeshBasicMaterial({ color: k.cap, side: THREE.BackSide, clippingPlanes: [plane] });
-  for (const P of parts.values()) for (const ms of [...P.meshes]) { const c = new THREE.Mesh(ms.geometry, capMat); P.group.add(c); }
+  // the cut faces: each part's own tint, hatched, with its edges
+  let caps = sectionCaps(parts, plane, k);
   // joints as pivots: a joint turns its parts about its axis through its origin, inside its parent's pivot
   const piv = {}, J = m.joints;
   const pivotFor = (j) => {
@@ -223,7 +222,13 @@ async function gear({ renderer, camera }) {
   for (const j of J) for (const id of j.moves) if (!owner[id] || j.moves.length < J.find((q) => q.id === owner[id]).moves.length) owner[id] = j.id;
   for (const P of parts.values()) (owner[P.id] ? piv[owner[P.id]].inner : scene).add(P.group);
   const box = new THREE.Box3().setFromObject(scene);
-  const dir = viewDir(-48, 26);
+  scene.updateMatrixWorld(true);
+  const pts = [];                       // the model's own vertices (at rest), to frame what is drawn rather than its box
+  for (const P of parts.values()) for (const ms of P.meshes) {
+    const pos = ms.geometry.attributes.position, st = Math.max(1, Math.floor(pos.count / 60));
+    for (let i = 0; i < pos.count; i += st) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(ms.matrixWorld));
+  }
+  const dir = viewDir(-30, 20);
   // angles from the couplings: follower = ratio × driver + offset, starting from the input
   const driver = J[0].id;
   const angles = (th) => {
@@ -258,10 +263,15 @@ async function gear({ renderer, camera }) {
       $("#gi-val").textContent = `${Math.round(th)}°`;
       if (ids.c1) $("#g-c1").textContent = `${(ang[ids.c1] || 0).toFixed(1)}°`;
       if (ids.out) $("#g-out").textContent = `${(ang[ids.out] || 0).toFixed(1)}°`;
-      fit(camera, box, dir, renderer.domElement.clientWidth || 1, renderer.domElement.clientHeight || 1, null, 0.88);
+      const cw = renderer.domElement.clientWidth || 1, ch = renderer.domElement.clientHeight || 1;
+      fitPoints(camera, pts, dir, cw, ch, { cx: cw / 2, cy: ch / 2, w: cw, h: ch }, 0.94);
       renderer.render(scene, camera);
     },
-    retheme() { k = inks(); for (const P of parts.values()) for (const ms of P.meshes) ms.material.color.set(inkFor(P.info.material, k)); capMat.color.set(k.cap); },
+    retheme() {
+      k = inks();
+      for (const P of parts.values()) for (const ms of P.meshes) ms.material.color.set(inkFor(P.info.material, k));
+      for (const c of caps) { c.cap.color.set(c.base).lerp(new THREE.Color(k.light ? 0xffffff : 0x1a1d21), k.light ? 0.25 : 0.35); c.line.color.set(k.edge); }
+    },
     enter() { if (!reduced && !p.touched) auto = true; },
   };
   return p;

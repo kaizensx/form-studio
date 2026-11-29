@@ -1,7 +1,7 @@
 // The capabilities' pictures, drawn here from the engine's output with one off-screen renderer: each 3D picture is
 // rendered once at its card's size and copied into the card's canvas (again on resize and on a theme change).
 import * as THREE from "three";
-import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, fmtBytes, esc } from "./showcase.js";
+import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, sectionCaps, makeRenderer, onTheme, fmtBytes, esc } from "./showcase.js";
 import { loadGLB } from "./data.js";
 
 const $ = (s) => document.querySelector(s);
@@ -55,14 +55,14 @@ export async function initCaps() {
   let k = inks();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   pics.kernel = () => {
-    const s = new THREE.Scene(); lights(s);
+    const s = new THREE.Scene(); lights(s, renderer);
     const { parts } = buildParts(box.m, box.nodes, k, { edges: false, clipping: [plane] });
-    const cap = new THREE.MeshBasicMaterial({ color: k.cap, side: THREE.BackSide, clippingPlanes: [plane] });
-    for (const P of parts.values()) { s.add(P.group); for (const ms of [...P.meshes]) P.group.add(new THREE.Mesh(ms.geometry, cap)); }
+    for (const P of parts.values()) s.add(P.group);
+    sectionCaps(parts, plane, k);
     return { s, dir: viewDir(-40, 20), fill: 1.0 };
   };
   pics.features = () => {
-    const s = new THREE.Scene(); lights(s);
+    const s = new THREE.Scene(); lights(s, renderer);
     const { parts } = buildParts(head.m, head.nodes, k, { partFilter: (p) => p === "yoke" });
     const order = head.m.features.map((f) => f.id);
     for (const P of parts.values()) {
@@ -73,7 +73,7 @@ export async function initCaps() {
     return { s, dir: viewDir(-40, 26), fill: 0.9 };
   };
   pics.xray = () => {
-    const s = new THREE.Scene(); lights(s);
+    const s = new THREE.Scene(); lights(s, renderer);
     const { parts, edgeMat } = buildParts(head.m, head.nodes, k);
     const glass = new THREE.MeshStandardMaterial({ color: k.light ? 0x9fb3bd : 0x6d8a98, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
     edgeMat.color.copy(k.datum); edgeMat.opacity = k.light ? 0.75 : 0.6;
@@ -81,13 +81,13 @@ export async function initCaps() {
     return { s, dir: viewDir(-36, 20), fill: 0.9 };
   };
   pics.exploded = () => {
-    const s = new THREE.Scene(); lights(s);
+    const s = new THREE.Scene(); lights(s, renderer);
     const { parts } = buildParts(box.m, box.nodes, k, { edges: false });
     for (const P of parts.values()) { s.add(P.group); P.group.position.set(...P.info.explode); }
     return { s, dir: viewDir(-12, 16), fill: 1.0 };
   };
   pics.recon = () => {
-    const s = new THREE.Scene(); lights(s);
+    const s = new THREE.Scene(); lights(s, renderer);
     const node = (n) => reconNodes.find((x) => x.name === n);
     const mesh = geometry(node("mesh"));
     const left = new THREE.Group(), right = new THREE.Group();

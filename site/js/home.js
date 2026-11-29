@@ -5,7 +5,9 @@ import { reveals, countUp } from "./motion.js";
 
 const $ = (s) => document.querySelector(s);
 const SHOW = "assets/showcase/";
-const HERO = "planetary-gearbox";
+// the hero is the design index.json gives the `hero` role (site/tools/showcase_index.py)
+const index = fetch(SHOW + "index.json").then((r) => r.json());
+const heroSlug = index.then((i) => (i.designs.find((d) => (d.roles || []).includes("hero")) || i.designs[0]).slug);
 const near = (el, fn, margin = "100% 0px") => {
   if (!el) return;
   const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); fn(); } }, { rootMargin: margin });
@@ -14,7 +16,8 @@ const near = (el, fn, margin = "100% 0px") => {
 
 reveals();
 
-import("./hero.js").then((m) => m.initHero(HERO)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
+Promise.all([import("./hero.js"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
+near($("#designs"), () => import("./gallery.js").then((m) => m.initGallery()).catch(console.error));
 near($("#demos"), () => import("./demos.js").then((m) => m.initDemos()).catch(console.error));
 near($("#capabilities"), () => import("./caps.js").then((m) => m.initCaps()).catch(console.error));
 near($("#agent"), () => import("./session.js").then((m) => m.initSession()).catch(console.error));
@@ -23,7 +26,7 @@ near($("#agent"), () => import("./session.js").then((m) => m.initSession()).catc
 async function initDrawing() {
   const host = $("#dw-svg");
   if (!host) return;
-  const hero = await fetch(SHOW + HERO + ".json").then((r) => r.json());
+  const hero = await fetch(SHOW + (await heroSlug) + ".json").then((r) => r.json());
   const d = await fetch(SHOW + hero.drawing).then((r) => r.json());
   host.innerHTML = await fetch(SHOW + d.svg).then((r) => r.text());
   const svg = host.querySelector("svg");
@@ -44,7 +47,12 @@ async function initDrawing() {
     $("#dw-cap").insertAdjacentHTML("beforeend", ` Shown: ${d.dimensions} of the ${d.dimensions_on_sheet} dimensions the engine placed; left out: those bound to numbers lifted from the code rather than declared parameters, and the chains that locate holes.`);
   if (hero.provisional) $("#dw-cap").insertAdjacentHTML("beforeend", ' <span class="prov">The design is still being written on the showcase branch; this sheet is drawn from its current revision.</span>');
 }
-initDrawing().catch(console.error);
+// the sheet arrives after the page and makes its section taller: a link to an anchor below it lands where it meant to
+const landedAt = scrollY;
+initDrawing().then(() => {
+  const t = location.hash && document.querySelector(location.hash);
+  if (t && Math.abs(scrollY - landedAt) < 4 && performance.now() < 6000) t.scrollIntoView({ behavior: "instant" });
+}).catch(console.error);
 
 // docs/MCP.md: N tools (site/tools/check_site.py keeps the number in step); plugins/form/skills: one folder per skill
 countUp($("#why-tools"), +$("#why-tools").dataset.count);
