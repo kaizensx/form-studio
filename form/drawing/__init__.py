@@ -27,7 +27,7 @@ import json
 import time
 from pathlib import Path
 
-VERSION = 1
+VERSION = 3          # what a drawing is made of (layout rules included); part of its cache key
 SPEC_FILE = "drawing.json"
 
 

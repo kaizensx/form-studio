@@ -37,7 +37,8 @@ def _scale(shape):
 class OffOrigin(unittest.TestCase):
     def test_same_scale_wherever_the_part_sits(self):
         centred = _scale(_lbracket((-30, -15, 0)))
-        self.assertEqual(centred, (1, 1))
+        # 60 x 40 x 30 mm on A3: 2:1 since a view's dimensions may take its other side (sheet.FLIPS); 1:1 before
+        self.assertIn(centred, ((2, 1), (1, 1)))
         for off in ((0, 0, 0), (100, 50, 20), (-200, 30, -15)):
             with self.subTest(off=off):
                 self.assertEqual(_scale(_lbracket(off)), centred)

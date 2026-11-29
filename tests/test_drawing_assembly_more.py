@@ -301,6 +301,34 @@ class ShowcaseStudioPath(unittest.TestCase):
             sc = self.mcp[fn]["report"]["sheets"][0]["scale"]
             self.assertGreaterEqual(sc[0] / sc[1], 0.2, (fn, sc))            # all three are under 320 mm long
 
+    def test_output_carrier_sheet_carries_its_parameters_and_drops_nothing(self):
+        """It kept only Ø12 and dropped 17: key_b's text met the section's letter A, the overlap check failed every
+        arrangement holding it, and the bisection over importance dropped key_b and everything less important."""
+        sheets = self.mcp["planetary_gearbox"]["report"]["sheets"]
+        s = next(x for x in sheets if x.get("name") == "Output carrier and shaft")
+        shown = {d["param"] for d in s["dimensions"] if d["param"]}
+        self.assertIn("shaft_d", s["bound"])
+        self.assertIn("key_b", s["bound"])
+        self.assertLessEqual(set(s["bound"]), shown)                   # every declared parameter with a size: placed
+        self.assertEqual(s["dropped"], [])                             # the sheet has room for all of them
+        self.assertGreaterEqual(len(s["dimensions"]), 15)
+
+    def test_every_part_sheet_places_its_bound_parameters(self):
+        for fn, _n in self.DESIGNS:
+            for s in self.mcp[fn]["report"]["sheets"][1:]:
+                shown = {d["param"] for d in s["dimensions"] if d["param"]}
+                self.assertLessEqual(set(s["bound"]), shown, (fn, s["name"]))
+                self.assertEqual(s["unplaced"], [], (fn, s["name"]))
+
+    def test_assembly_sheet_sizes_are_overall_or_declared_interfaces(self):
+        p = self.st.load(self.pids["planetary_gearbox"])
+        iface = {q.key for q in self.st.recipe(p).params if q.group == "interface"}
+        dims_ = self.mcp["planetary_gearbox"]["report"]["sheets"][0]["dimensions"]
+        self.assertTrue(dims_)
+        for d in dims_:
+            self.assertTrue(d["candidate"].startswith("ext_") or d["param"] in iface, d)
+        self.assertNotIn("Ø3.5", [d["text"] for d in dims_])         # the bearing cap's tapped holes: no interface
+
     def test_app_route_matches_the_tool(self):
         for fn, _n in self.DESIGNS:
             a, m = self.app[fn], self.mcp[fn]

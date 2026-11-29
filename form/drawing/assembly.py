@@ -31,7 +31,7 @@ from . import scene as S
 from . import sheet as SH
 from . import standards as STD
 
-VERSION = 3              # what an assembly drawing is made of; part of its cache key
+VERSION = 5              # what an assembly drawing is made of; part of its cache key
 PREF_MM = 200.0          # an assembly's largest extent on paper at the scale that suits it (at most 1:1)
 _UP = {"A4": "A3", "A3": "A2", "A2": "A1", "A1": "A0", "ANSI A": "ANSI B", "ANSI B": "ANSI C", "ANSI C": "ANSI D",
        "ANSI D": "ANSI E"}
@@ -250,7 +250,11 @@ def collect(parts: list, details: bool = True) -> dict:
     timing = {}
     shapes = [p["shape"] for p in parts]
     whole = Compound(children=list(shapes)) if len(shapes) > 1 else shapes[0]
-    m = V.measure(whole)
+    ffs = [f for p in parts for f in (p.get("face_features") or [])]
+    try:                                  # each face with the feature that made it: interface sizes bind by it
+        m = V.measure(whole, ffs if len(ffs) == len(whole.faces()) else None)
+    except Exception:  # noqa: BLE001
+        m = V.measure(whole)
     pl = _plane(m)
     view_sec = (tuple(pl["normal"]), tuple(pl["right"]))
     kinds = [classify(str(p.get("label") or ""), str(p.get("note") or ""), str(p.get("feature_label") or ""),
@@ -413,13 +417,28 @@ def items(parts: list) -> list:
 
 # ── the assembly sheet ─────────────────────────────────────────────────────────────────────────────────────────
 
-def interface_plan(cands: list, m: dict) -> list:
-    """Overall sizes, and the diameters whose faces reach the outside of the assembly's box along their axis."""
+def interface_plan(cands: list, m: dict, params: list | None = None, values: dict | None = None) -> list:
+    """What an assembly sheet dimensions: the overall sizes, and the interface sizes. When the design declares
+    interface parameters (Param group "interface": a mounting hole, a bolt circle, a shaft, a spigot), the interface
+    sizes are the ones those parameters are bound to, by the faces their features made (dims.bind), and nothing else:
+    a tapped hole for the bearing cap's own screws is no interface. Without any, the diameters whose faces reach the
+    outside of the assembly's box along their axis."""
+    from . import dims as D
     bb = m["bbox"]
-    out = []
+    out = [{**c, "param": None, "binding": "model"} for c in cands if c["id"].startswith("ext_")]
+    iface = [q for q in params or [] if q.get("group") == "interface" and not D.lifted(q)]
+    if iface:
+        by = {c["id"]: c for c in cands}
+        for r in D.bind(iface, values or {}, cands):
+            c = by.get(r.get("candidate") or "")
+            if c is None or c["id"].startswith("ext_") or c["kind"] not in ("diameter", "linear", "pitch"):
+                continue
+            if c["kind"] == "linear" and not c.get("features"):
+                continue
+            out.append({**c, "param": r["param"], "binding": r["status"], "label": r["label"], "interface": True})
+        return out
     for c in cands:
         if c["id"].startswith("ext_"):
-            out.append({**c, "param": None, "binding": "model"})
             continue
         if c["kind"] != "diameter":
             continue
@@ -592,12 +611,13 @@ def _sheet_xy(view: dict, xy) -> tuple:
     return (view["origin"][0] + xy[0] * view["scale"], view["origin"][1] + xy[1] * view["scale"])
 
 
-def assembly_sheet(raw: dict, its: list, title: dict, sheet="A3", projection="first", theme="night") -> dict:
+def assembly_sheet(raw: dict, its: list, title: dict, sheet="A3", projection="first", theme="night", params=None,
+                   values=None) -> dict:
     from . import dims as D
     a = raw["assembly"]
     m = a["measure"]
     cands = D.candidates(m)
-    plan = interface_plan(cands, m)
+    plan = interface_plan(cands, m, params, values)
     ann = {"fits_by_dim": {}, "datum": [], "gdt": [], "surface": [],
            "notes": [f"General tolerances ISO 2768-{title.get('_general', 'mK')}", "Item references ISO 6433"]}
     reserve = ROW_H * (len(its) + 1)
@@ -677,7 +697,7 @@ def make_sheets(raw: dict, title: dict, sheet: str = "A3", projection: str = "fi
     t1 = {**title, "type": "Assembly drawing", "sheet": f"1/{n_sheets}"}
     t1["tolerance"] = t1.get("tolerance") or "ISO 2768-mK"
     t1c = {k: v for k, v in t1.items() if not k.startswith("_")}
-    asm = assembly_sheet(raw, its, t1c, sheet, projection, theme)
+    asm = assembly_sheet(raw, its, t1c, sheet, projection, theme, params, values)
     # the parts list and the balloons take room beside the views: when the assembly comes out below the scale that
     # suits its size (its largest extent near PREF_MM on paper, at most 1:1), its sheet goes up to two sizes
     # (ISO 5457) and the report says so; the part sheets keep the sheet asked for
@@ -692,7 +712,7 @@ def make_sheets(raw: dict, title: dict, sheet: str = "A3", projection: str = "fi
         cur = _UP.get(cur, "")
         if not cur:
             break
-        bigger = assembly_sheet(raw, its, t1c, cur, projection, theme)
+        bigger = assembly_sheet(raw, its, t1c, cur, projection, theme, params, values)
         if bigger["scale"][0] / bigger["scale"][1] > asm["scale"][0] / asm["scale"][1] + 1e-9:
             asm, a_sheet = bigger, cur
     asm["sheet_note"] = (f"assembly sheet on {a_sheet}: with the parts list and balloons beside them the views would "
@@ -717,12 +737,16 @@ def make_sheets(raw: dict, title: dict, sheet: str = "A3", projection: str = "fi
             made["sheet"]["title"] = t["title"]
             sheets.append({"n": len(sheets) + 1, "kind": "part", "item": it["item"], "name": it["name"],
                            "scene": made["sheet"], "scale": made["sheet"]["scale"], "dropped": made["report"]["dropped"],
-                           "unplaced": made["report"]["unplaced"], "report": made["report"]})
+                           "unplaced": made["report"]["unplaced"], "report": made["report"],
+                           "bound": [b["param"] for b in made["report"]["bindings"] if b.get("candidate")]})
             it["sheet"] = sheets[-1]["n"]
     for row, it in zip(bom, its):
         row["sheet"] = it.get("sheet")
     report = {"items": bom, "balloons": asm["balloons"],
-              "sheets": [{k: s.get(k) for k in ("n", "kind", "item", "name", "scale", "sheet", "dropped", "unplaced")}
+              "sheets": [{**{k: s.get(k) for k in ("n", "kind", "item", "name", "scale", "sheet", "dropped", "unplaced",
+                                                   "bound")},
+                          "dimensions": [{k: g["meta"].get(k) for k in ("candidate", "kind", "param", "text")}
+                                         for g in S.groups(s["scene"], "dimension")]}
                          for s in sheets],
               "parts": len(raw["parts"]), "sheet_note": asm.get("sheet_note", ""),
               "standards": ["ISO 7200", "ISO 6433", "ISO 7573", "ISO 128-50", "ISO 5455", "ISO 5457"]}

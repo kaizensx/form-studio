@@ -117,9 +117,17 @@ def bbox(node) -> list | None:
             return None
         xs, ys = [p[0] for p in node["pts"]], [p[1] for p in node["pts"]]
         return [min(xs), min(ys), max(xs), max(ys)]
-    if k in ("circle", "arc"):
+    if k == "circle":
         c, rad = node["c"], node["r"]
         return [c[0] - rad, c[1] - rad, c[0] + rad, c[1] + rad]
+    if k == "arc":                       # its ends and the quadrant points it passes (counter-clockwise a0 -> a1)
+        c, rad = node["c"], node["r"]
+        a0 = node["a0"] % 360
+        span = (node["a1"] - node["a0"]) % 360 or 360
+        angs = [a0, a0 + span] + [q for q in (0, 90, 180, 270, 360, 450, 540, 630) if a0 < q < a0 + span]
+        xs = [c[0] + rad * math.cos(math.radians(a)) for a in angs]
+        ys = [c[1] + rad * math.sin(math.radians(a)) for a in angs]
+        return [min(xs), min(ys), max(xs), max(ys)]
     if k == "text":
         return text_box(node)
     if k in ("group", "sheet"):

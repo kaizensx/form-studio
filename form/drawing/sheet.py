@@ -178,7 +178,16 @@ def _place_linear(dims: list[Dim], vbox, occupied_texts: list):
         if not options:
             options = [(lo, hi + tw + 4.0, hi + 2.5 + tw / 2, "after")]
         placed = False
-        for strict in (True, False):
+
+        def text_free(t, tc):
+            """The text at tier t clears every text already on the sheet (a cutting plane's letters, the dimensions
+            of the other sides and views) and every view."""
+            off = edge + sign * (TIER0 + TIER * t)
+            tx = S.text((tc, off + 1.0), d.text, TH, "middle", "baseline", 0) if horiz else \
+                S.text((off - 1.0, tc), d.text, TH, "middle", "baseline", 90)
+            box = S.text_box(tx, 0.3)
+            return not any(S.overlap(box, o, 0.0) for o in occupied_texts)
+        for strict, avoid in ((True, True), (False, True), (False, False)):
             for t in range(0, 40):
                 for (a, b, tc, where) in options:
                     ok = t >= len(tiers) or all(b + 1.0 <= x0 or a >= x1 + 1.0 or
@@ -189,6 +198,8 @@ def _place_linear(dims: list[Dim], vbox, occupied_texts: list):
                             for (_x0, _x1, t0, t1, _w) in tiers[tt]:
                                 if t0 - 0.5 < lo < t1 + 0.5 or t0 - 0.5 < hi < t1 + 0.5:
                                     ok = False
+                    if ok and avoid and occupied_texts and not text_free(t, tc):
+                        ok = False
                     if ok:
                         while len(tiers) <= t:
                             tiers.append([])
@@ -538,9 +549,22 @@ def _sides(name, method):
     return {"h": "bottom", "v": "right"}
 
 
-def _view_dims(view: View, plan: list, fits, method, assigned: set) -> list[Dim]:
+_OPPOSITE = {"bottom": "top", "top": "bottom", "left": "right", "right": "left"}
+# dimension sides a crowded arrangement may move to the other side of their view, tried in this order: the top
+# view's horizontal and vertical ones first (they meet the title block), then the front's, then the right view's
+FLIPS = ((), ("top.v",), ("top.h",), ("top.h", "top.v"), ("front.v",), ("right.v",), ("front.v", "top.v"),
+         ("front.h",), ("right.h",))
+# the layouts a scale tries, in order: (sides moved, room kept for leaders): the full room for leaders round every
+# view first, then half of it (the leaders are still placed and checked one by one against everything on the sheet)
+LAYOUTS = tuple((f, 1.0) for f in FLIPS) + tuple((f, 0.5) for f in FLIPS[:4])
+
+
+def _view_dims(view: View, plan: list, fits, method, assigned: set, flips=()) -> list[Dim]:
     out = []
-    sides = _sides(view.name, method)
+    sides = dict(_sides(view.name, method))
+    for o in ("h", "v"):                    # dimensions moved to the other side of this view (FLIPS)
+        if f"{view.name}.{o}" in flips:
+            sides[o] = _OPPOSITE[sides[o]]
     for spec in plan:
         if spec["id"] in assigned:
             continue
@@ -588,7 +612,7 @@ def layout_dims(views: list[View], occupied: list, region, view_boxes=()) -> lis
             for d in ds:
                 occupied += d.text_boxes
         alld += v.dims
-    boxes = [v.box() for v in views]
+    boxes = list(view_boxes) or [v.box() for v in views]      # every view, also those that carry no dimension
     for v in views:
         for d in v.dims:
             if d.orient != "leader":
@@ -609,7 +633,7 @@ def layout_dims(views: list[View], occupied: list, region, view_boxes=()) -> lis
                         best = (q, a0)
                 if best:
                     ctr, a0 = best
-                    angles = [a0, a0 + 12, a0 - 12, a0 + 24, a0 - 24]
+                    angles = [a0 + k for k in (0, 12, -12, 24, -24, 36, -36, 50, -50, 65, -65, 80, -80)]
             lines = [b for dd in alld for b in dd.line_boxes]
             texts = [b for b in occupied if not any(b is vb for vb in view_boxes)]
             if not _leader(d, ctr, rad, texts + lines, region, boxes, texts, angles):
@@ -636,7 +660,7 @@ def cutting_planes(views) -> list:
         cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
         c_along = (o[0] - cx) * t2[0] + (o[1] - cy) * t2[1]
         base = (o[0] - t2[0] * c_along, o[1] - t2[1] * c_along)
-        L = half + 3.0
+        L = half + 6.0                     # the letters stand clear of the view's outline
         p0 = (base[0] - t2[0] * L, base[1] - t2[1] * L)
         p1 = (base[0] + t2[0] * L, base[1] + t2[1] * L)
         kids = [S.line(p0, p1, "center")]
@@ -682,6 +706,7 @@ def _keep(plan: list, k: int) -> list:
 
 KEEP_SHARE = 0.5     # a larger scale is kept when it carries at least this share of the most dimensions any scale carries
 MAX_STEPS_DOWN = 1     # below the scale the views alone fit at, at most this many ISO 5455 steps before thinning
+GREEDY_TRIES = 80      # dimensions tried one at a time after the bisection, at one scale
 
 
 def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, keep_share=None):
@@ -692,9 +717,34 @@ def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, ke
     least important dimensions (importance()) are left out, as few as a bisection finds, at each of those scales;
     the largest scale keeping at least keep_share (default KEEP_SHARE) of the best count wins. Dimension tiers take
     the same sheet room at any scale, so shrinking the views below the floor never makes room for them.
+    At each scale the views' dimension sides are chosen first (FLIPS): the first set of sides under which the full
+    plan fits, else under which its views and dimensions fit the sheet at all, else the usual sides; the free area
+    on a view's other side is used before any dimension is left out.
     Returns (scale, arrangement, plan used, dimensions left out)."""
+    flip_of = {}
+
+    def raw_arrange(sc_, pl, fl=((), 1.0)):
+        return _arrange(raw, [dict(x) for x in pl], fits, sc_[0] / sc_[1], projection, frame, block, details, pad,
+                        fl[0], fl[1])
+
+    def sides_for(sc_):
+        if sc_ not in flip_of:
+            some = None
+            for fl in LAYOUTS:
+                r = raw_arrange(sc_, plan, fl)
+                if r is not None and r["fits"]:
+                    flip_of[sc_] = fl
+                    break
+                if r is not None and some is None:
+                    some = fl
+            else:
+                flip_of[sc_] = some or ((), 1.0)
+        return flip_of[sc_]
+
     def arrange(sc_, pl):
-        return _arrange(raw, [dict(x) for x in pl], fits, sc_[0] / sc_[1], projection, frame, block, details, pad)
+        if not pl:
+            return raw_arrange(sc_, pl)
+        return raw_arrange(sc_, pl, sides_for(sc_))
 
     nat = next((i for i, sc_ in enumerate(STD.SCALES) if (r := arrange(sc_, [])) is not None and r["fits"]), None)
     if nat is None:                       # the views do not fit even bare: the old fallback, the smallest scale
@@ -714,6 +764,24 @@ def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, ke
                 best, lo = (pl, r, mid), mid + 1
             else:
                 hi = mid - 1
+        if best is None:
+            return None
+        # one dimension that has no room must not take every less important one with it: the rest are added one at
+        # a time, in importance order, each kept when the sheet still fits (the free area is used before dropping)
+        kept = list(best[0])
+        ids = {x["id"] for x in kept}
+        tries = 0
+        for x in sorted(plan, key=importance):
+            if x["id"] in ids or (x.get("of") and x["of"] not in ids):
+                continue
+            if tries >= GREEDY_TRIES:
+                break
+            tries += 1
+            pl = [y for y in plan if y["id"] in ids or y["id"] == x["id"]]
+            r = arrange(sc_, pl)
+            if r is not None and r["fits"]:
+                kept, best = pl, (pl, r, len(pl))
+                ids.add(x["id"])
         return best
 
     def done(i, best):
@@ -789,9 +857,27 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
             hc = v.host.p(v.c2)
             hr = v.rr * v.host.s
             letter = v.name.split("_", 1)[1]
+            vbs_ = [w.box() for w in views]
+            taken = [b for d in dims for b in d.text_boxes]
+            for w in views:                                    # the views' names ("A–A") stand above them
+                if w.label:
+                    wb = w.box()
+                    taken.append(S.text_box(S.text(((wb[0] + wb[2]) / 2, wb[3] + 4.0), w.label, STD.TEXT_H["label"],
+                                                   "middle"), 0.5))
+            lt = None
+            for ang in (45, 135, 315, 225, 90, 270, 0, 180, 20, 160, 340, 200):     # the letter off the part
+                u = (math.cos(math.radians(ang)), math.sin(math.radians(ang)))
+                for gap_ in (2.0, 4.0, 7.0, 11.0):
+                    t = S.text((hc[0] + u[0] * (hr + gap_ + 2.0), hc[1] + u[1] * (hr + gap_ + 2.0)), letter,
+                               STD.TEXT_H["dimension"], "middle", "middle", layer="text")
+                    if not any(S.overlap(S.text_box(t, 0.3), b, 0.0) for b in vbs_ + taken + [block]):
+                        lt = t
+                        break
+                if lt:
+                    break
             mark = [S.circle(hc, hr, "thin"),
-                    S.text((hc[0] + hr * 0.75 + 2.0, hc[1] + hr * 0.75 + 2.0), letter, STD.TEXT_H["dimension"], "start",
-                           layer="text")]
+                    lt or S.text((hc[0] + hr * 0.75 + 2.0, hc[1] + hr * 0.75 + 2.0), letter, STD.TEXT_H["dimension"],
+                                 "start", layer="text")]
             children.append(S.group("detail_mark", mark, f"detail_mark_{letter}", {"detail": letter, "view": v.host.name}))
         kids += _center_marks(v, cands or []) if v.kind not in ("iso", "detail") else []
         lab = v.label or {"front": "", "top": "", "right": "", "iso": ""}.get(v.name, "")
@@ -948,20 +1034,20 @@ def _translate(node, dx, dy):
     return n
 
 
-def _arrange(raw, plan, fits, s, method, frame, tb, details, pad=0.0):
+def _arrange(raw, plan, fits, s, method, frame, tb, details, pad=0.0, flips=(), leader_room=1.0):
     names = [n for n in ("front", "top", "right", "iso") if n in raw["views"]]
     views = {n: View(n, raw["views"][n], s, kind="iso" if n == "iso" else "view") for n in names}
     secs = [View(f"section_{x['id']}", x, s, f"{x['id']}–{x['id']}", "section") for x in raw.get("sections", [])]
     assigned: set = set()
     for n in ("front", "top", "right"):
         if n in views:
-            views[n].dims = _view_dims(views[n], plan, fits, method, assigned)
+            views[n].dims = _view_dims(views[n], plan, fits, method, assigned, flips)
     for spec in plan:                         # a linear size the first choice could not show: try the second view
         if spec["id"] not in assigned and spec["kind"] == "linear":
             spec["_try_second"] = True
     for n in ("front", "top", "right"):
         if n in views:
-            views[n].dims += _view_dims(views[n], plan, fits, method, assigned)
+            views[n].dims += _view_dims(views[n], plan, fits, method, assigned, flips)
     # margins each view needs for its dimensions (tiers) on each side, at this scale
     memo = {}
 
@@ -990,8 +1076,8 @@ def _arrange(raw, plan, fits, s, method, frame, tb, details, pad=0.0):
         leaders = [d for d in v.dims if d.orient == "leader"]
         if leaders:
             w = max(S.text_width(d.text, TH) for d in leaders) + 10.0
-            for k in m:
-                m[k] = max(m[k], w if k in ("left", "right") else 16.0)
+            for k in m:                      # room for the leaders on every side (leader_room < 1: less, when the
+                m[k] = max(m[k], (w if k in ("left", "right") else 16.0) * leader_room)   # sheet is tight)
         memo[v.name] = m
         return m
     gap = 10.0
@@ -1181,6 +1267,8 @@ def overlaps(sheet: dict) -> list:
                 items.append((g["id"], "datum triangle", g["meta"]["triangle"]))
         elif g["role"] == "note":
             items.append((g["id"], "note", g["bbox"]))
+        elif g["role"] in ("view", "section", "detail"):           # the view's name ("A–A", "B (10:1)")
+            items += [(g["id"] + ":label", "text", S.text_box(c)) for c in g["children"] if c["kind"] == "text"]
     views = [(g["id"], "view", _geom_box(g)) for g in S.groups(sheet) if g["role"] in ("view", "section", "detail")]
     out = []
     texts = [(i, b) for i, k, b in items if k in ("text", "note")]

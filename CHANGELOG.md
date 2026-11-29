@@ -33,6 +33,16 @@
   the output carrier's Ø12 was bound to the planets' face width `t2` (also 12). A nudge that moves no equal size,
   or an equal size made by another feature, now leaves the parameter unbound and says why; on a model with no
   feature record, a value that equals two kinds of size stays unbound. Part sheets of an assembly bind this way.
+- **Part sheets keep their dimensions.** The gearbox's output carrier kept only Ø12 and dropped 17 dimensions with
+  half the sheet empty: the key width's text met the section's letter A, and the search left out that dimension and
+  every less important one with it. Tier placement now keeps clear of every text already on the sheet, the
+  dimensions that still do not fit are added back one at a time, a view's dimensions may move to its other side,
+  and leaders get less reserved room when the sheet is tight. The carrier now carries 16 dimensions at 1:1 with
+  none left out, and no gearbox or headphones part sheet leaves any out. An overall size that equals a round
+  part's diameter is no longer drawn twice ("55" beside "Ø55").
+- **Assembly sheets carry only overall and declared interface sizes.** When the design declares interface
+  parameters, the assembly sheet dimensions those (bound by their features) and nothing else; the gearbox's Ø3.5
+  tapped holes for the bearing cap screws are gone.
 - **Drawings of freeform parts in seconds.** The headphones' drawing set took over 500 s: the exact hidden-line
   removal spent minutes per view on B-spline faces. Parts with freeform faces are now projected on their mesh
   (63 s for all 20 sheets); dimensions are still measured on the B-rep. An HLR edge that strays far outside the part

@@ -249,6 +249,9 @@ def choose(cands: list, rows: list, holes_mode: str = "baseline") -> list[dict]:
             used.add(c["id"])
     for ax in "xyz":
         c = by[f"ext_{ax}"]
+        if any(o["kind"] == "diameter" and not o.get("inner") and o["axis"] != ax and abs(o["value"] - c["value"]) < EPS
+               for o in cands):
+            continue                                       # the overall size across a round part is its diameter
         if not any(abs(d["value"] - c["value"]) < EPS and d["axis"] == ax and d["kind"] == "linear" for d in out):
             out.append({**c, "param": None, "binding": "model"})
     for c in cands:
