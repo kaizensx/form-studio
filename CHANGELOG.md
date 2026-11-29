@@ -12,17 +12,19 @@
   engine refuses says why under the row as well as in a toast, and a study that is already current says so. A ribbon
   tool that cannot work now, or a greyed context-menu item, says why when it is clicked. The engine refuses to run a
   strength entry with nothing defined instead of recording an empty result.
-- **The project rail is centred.** Folded, it is a floating capsule centred vertically between the top row and the
-  window's foot at every size, beside the conversation's column or on the stage's left edge, where the ribbon, the
-  dock, the size line and the sheets start right of it.
-- **The ribbon's groups are spread evenly.** The ribbon is one width in every mode, centred in its band, and each
-  mode's groups share the room it leaves between all the rules, the one before Hide included, so there is no empty
-  stretch before Hide; the four universal tools still never move. Captions, icons and labels stand on one centre
-  line (the middle of a word's capitals), and a tool's width is measured with the label it shows now ("Hide
-  dimensions"), so a long label no longer pushes the last tools under Hide.
-- **What opens under the ribbon lines up with it.** The tool options (Measure, Section, Analyze, Assembly with its
-  sliders, Annotate), the sketch's capsule, the history and the gizmo's modes stand on the ribbon's left edge, as
-  wide as the ribbon, one line high (40 px, radius 20).
+- **The frame has two rows, then the work.** The top row is unchanged; the ribbon is the second row, across the
+  window between its gutters; under it the conversation's column, the stage, the view cube and the pane all start on
+  one line, and nothing stands beside the ribbon. With the conversation open, the project rail is part of its column:
+  a slim strip at its left inside the same glass. Folded to the bar, the rail is a floating capsule centred
+  vertically on the left at every size, and it glides between the two.
+- **The ribbon's groups are spread evenly.** The tools stand in one block, one width in every mode, centred in the
+  ribbon; each mode's groups share the room it leaves between all the rules, the one before Hide included, measured
+  on what is drawn, so there is no empty stretch before Hide and the four universal tools never move. Captions, icons
+  and labels stand on one centre line (the middle of a word's capitals), and a tool is measured with the label it
+  shows now ("Hide dimensions").
+- **What opens under the ribbon stands on the stage's edges.** The tool options (Measure, Section, Analyze, Assembly
+  with its sliders, Annotate), the sketch's capsule, the history and the gizmo's modes take the stage's left edge
+  and its width up to the view cube, one line high (40 px, radius 20), and never cross the column or the pane.
 - **Home is calm.** The composer is the one focal point under a smaller title; one quiet line holds Start blank,
   Replace a broken part and Continue; Make it for, the agent and model, and the makers are behind More ways to start
   (which names a choice that is not the default); the designs follow closer.

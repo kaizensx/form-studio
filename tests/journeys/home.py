@@ -79,7 +79,10 @@ def run(ui):
     ui.shot("home-shelf")
     # Home at rest draws nothing: no clock, no shimmer, no breathing light while the window is not touched. (The
     # pointer first goes where nothing answers to it: a card under it turns its part, as it should while hovered.)
+    # The keyboard leaves the composer too: its caret blinks twice a second by design (Caret.qml), which is a field
+    # waiting for words, not Home redrawing.
     ui.hover("homeTitle")
+    ui.run_js("win.contentItem.forceActiveFocus()")
     ui.settle(1500)
     n = frames(ui, 2000)
     print(f"HOME IDLE: {n} frames in 2 s", flush=True)

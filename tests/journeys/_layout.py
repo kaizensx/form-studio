@@ -39,6 +39,13 @@ def rail(ui, what, report=False):
     if it is None:
         print(f"RAIL {what} {ui.win.width()}: not shown", flush=True)
         return None
+    last = None
+    for _ in range(20):                          # it glides for 220 ms when the column or the window changes
+        now = (_box(it), ui.win.height())
+        if now == last:
+            break
+        last = now
+        ui._pump(150)
     x, y, w, h = _box(it)
     open_ = bool(ui.js("Frame.railOpen"))
     col = (ui.js("Store.talkCol") or 0) > 0

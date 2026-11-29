@@ -1,8 +1,10 @@
 """The frame grid (docs/design/directions/i/IA.md, "The frame grid"), measured on every screen at 1440, 1280 and 1100.
 
 The top row: the design capsule, the document tabs, the modes and the tools capsule are one height, one radius and
-one centre line, with the same gap between neighbours; the words in them share a baseline. The ribbon stands centred
-in the band between the conversation's column (or the folded rail) and the view cube, within 2 px. Then the tour:
+one centre line, with the same gap between neighbours; the words in them share a baseline. The ribbon is the second
+row, across the window between its gutters (within 1 px); the column, the pane and the view cube start on one line
+under it; the rail is a strip in the open column or a centred capsule; the ribbon's groups are spread evenly on one
+centre line; every capsule under the ribbon stands on the stage's edges (_layout.py, owner-fix-1). Then the tour:
 Home, the first run, each mode with the column open and folded, the Bench open (list and tiles), the compare sheet,
 Settings (General, Modules, About and licences), the shortcuts, the palette and the Overview (Brief, Knowledge),
 each pictured whole at 200 % (FORM_CRAFT_OUT) with a 200 % crop of the top row and of the head of the stage.
