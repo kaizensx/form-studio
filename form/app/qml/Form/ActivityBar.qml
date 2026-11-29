@@ -44,6 +44,12 @@ Item {
     // centre line instead (over the dimmed capsules), never over the sheet's own title
     readonly property bool covered: !!Store.sheet || Store.paletteOpen || Store.benchOpen || Store.overview
     readonly property bool onRow: inBar || covered
+    // covered, it takes the place of the modes capsule (dimmed under the sheet): its edges and the row's one height,
+    // so it stands on the frame grid instead of across the tabs and the modes
+    property real capH: 44
+    property real modesX: -1
+    property real modesW: 0
+    readonly property bool overModes: covered && modesX >= 0 && modesW >= 200
     Glass {
         id: card
         objectName: "activityCard"
@@ -51,14 +57,14 @@ Item {
         source: Store.backdrop; flat: ab.inBar && !ab.covered; shadow: false
         readonly property real want: row.implicitWidth + 28
         readonly property real room: ab.inBar && !ab.covered ? ab.slotW : 460
-        width: Math.min(want, room); height: 28; radius: 14
-        x: ab.covered ? Math.round((ab.width - width) / 2) : ab.inBar ? Math.round(Math.max(ab.slotX, Math.min(ab.slotX + ab.slotW - width, (ab.width - width) / 2))) : ab.dropX >= 0 ? Math.round(ab.dropX - width / 2) : ab.width - width - 14
+        width: ab.overModes ? Math.round(ab.modesW) : Math.min(want, room); height: ab.covered ? ab.capH : 28; radius: height / 2
+        x: ab.overModes ? Math.round(ab.modesX) : ab.covered ? Math.round((ab.width - width) / 2) : ab.inBar ? Math.round(Math.max(ab.slotX, Math.min(ab.slotX + ab.slotW - width, (ab.width - width) / 2))) : ab.dropX >= 0 ? Math.round(ab.dropX - width / 2) : ab.width - width - 14
         y: (ab.onRow ? Math.round((ab.barH - height) / 2) : ab.barH + 8) + (ab.named ? 0 : Theme.shift(-3))
         opacity: ab.named ? 1 : 0; visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: ab.named ? Theme.base : Theme.slow } }
         Behavior on y { Glide { duration: Theme.base } }
-        Shadow { visible: !ab.inBar || ab.covered; radius: 14; spread: 14; drop: 6 }
-        Row { id: row; x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 7
+        Shadow { visible: !ab.inBar || ab.covered; radius: card.radius; spread: 14; drop: 6 }
+        Row { id: row; x: ab.overModes ? Math.max(12, Math.round((card.width - implicitWidth) / 2)) : 12; anchors.verticalCenter: parent.verticalCenter; spacing: 7
             Item { width: 13; height: 13; anchors.verticalCenter: parent.verticalCenter
                 Spinner { anchors.fill: parent; size: 13; visible: ab.lead && !ab.lead.done }
                 Icon { anchors.centerIn: parent; size: 13; visible: !!ab.lead && ab.lead.done; name: ab.lead && !ab.lead.ok ? "circle_alert" : "circle_check"

@@ -37,6 +37,9 @@ Item {
     // the free strip between the capsules, where the engine's work is named (ActivityBar.qml)
     readonly property real freeX: (stages.visible ? stages.x + stages.width : left.x + left.width) + 12
     readonly property real freeW: Math.max(0, right.x - freeX - 12)
+    // the modes capsule, where the activity card stands while a sheet covers the top row (ActivityBar.qml)
+    readonly property real modesX: stages.visible ? stages.x : -1
+    readonly property real modesW: stages.visible ? stages.width : 0
 
     // ── left: where you are ──
     Glass {

@@ -893,8 +893,13 @@ Item {
             map: Store.analysisShown; busy: Store.analysisBusy; pending: Store.analysisLabel(Store.analysisMap); check: Store.analysis ? Store.analysisCheck() : null
             // clear of the scale cue at the stage's foot (it stands at the size line's left, at most 140 px long)
             readonly property real room0: Math.max(lay.freeL, status.x + 152)
-            width: Math.round(Math.max(300, Math.min(616, lay.freeR - room0 - 4)))
-            x: Math.round(Math.max(room0, Math.min(lay.freeR - width, (ws.col ? (lay.freeL + lay.freeR) / 2 : lay.mid) - width / 2)))
+            // over the conversation's bar it stands on the bar's own edges (one column of glass at the stage's foot),
+            // when the bar is wide enough for it and clear of the scale cue
+            // (the scale cue stands over the size line, its foot 12 px above it: a strip that ends above the cue's top
+            // can reach left over it)
+            readonly property bool onBar: !ws.col && Store.barW >= 300 && (Store.barX >= room0 - 0.5 || y + height <= status.y - 48)
+            width: onBar ? Math.round(Store.barW) : Math.round(Math.max(300, Math.min(616, lay.freeR - room0 - 4)))
+            x: onBar ? Math.round(Store.barX) : Math.round(Math.max(room0, Math.min(lay.freeR - width, (ws.col ? (lay.freeL + lay.freeR) / 2 : lay.mid) - width / 2)))
             y: Math.round((ws.col ? centre.height - Theme.edge : Math.min(centre.height - Theme.edge, Store.barY - Theme.gap)) - height) }
 
         // the same strip for a result of the later engines (strength, manufacturability, CNC, flat pattern, motion)
@@ -1084,7 +1089,7 @@ Item {
         objectName: "programPane"
         source: studio; arrive: 5
         width: Theme.paneW; radius: Theme.rPane; visible: !ws.panesOff && opacity > 0.01
-        opacity: Store.benchOpen ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Theme.exit } }
+        opacity: Store.benchOpen || (Store.overview && !!Store.data) ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Theme.exit } }   // (under the Bench sheet or the Overview, its foot would show below them)
         x: ws.width - Theme.edge - width; y: ws.headY
         // as tall as what it holds, down to the foot of the window or the legends' dock under it
         readonly property real room_: ws.colFoot - y - dock.reserve

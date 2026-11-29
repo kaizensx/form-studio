@@ -250,6 +250,7 @@ Window {
     Connections { target: Store; function onMorphFrom(r) { morph.play(r) } }
     Toasts { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 18; z: 80 }
     ActivityBar { y: 0; width: parent.width; z: 70; barH: top.capY * 2 + top.capH; slotX: top.freeX; slotW: top.freeW
+        capH: top.capH; modesX: top.modesX; modesW: top.modesW
         dropX: win.plates ? talk.barX + talk.barW / 2 : -1 }          // named engine work over 300 ms, with progress
     SheetHost {}
     Exports {}
