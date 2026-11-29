@@ -1,32 +1,5 @@
 # Changelog
 
-## Unreleased (1.3.0)
-
-### Added
-
-- **Several photos of one object to an editable design (`photos_to_cad`).** Give front, side and top photos with a
-  bank card, coin or ruler in view (or one length you measured): each photo is traced as `photo_profile` does, a
-  photo without a reference takes its scale from a size it shares with one that has, the views are combined and
-  written as the drawing-to-CAD feature design (outlines extruded and intersected, rounded corners, through holes),
-  then briefed and built. Every size is assumed, with its sigma; the built design is laid on each photo and the
-  residual (IoU, contour distance in mm) is reported.
-- **USDZ export for AR Quick Look.** With the optional `usd` extra (Pixar's usd-core, TOST-1.0, not in `all`), a design's exports include a
-  `.usdz`: millimetres (metersPerUnit 0.001), Y up, one mesh with normals and a preview material, packaged as an
-  uncompressed, 64-byte-aligned zip. Without usd-core the exports say what to install.
-- **DWG from drawings, through LibreDWG.** `drawing(dwg=True)` converts the sheet's DXF to DWG when LibreDWG's
-  `dxf2dwg` is installed on the machine (a separate GPL program, never bundled). Without it the answer says what to
-  install and keeps the DXF; a DXF is never renamed to DWG.
-- **Parasolid (X_T, X_B) is refused clearly.** Triage and import say no licence-compatible reader exists and ask for
-  STEP from the host program.
-- **Export for Autodesk Fusion.** `fusion_script` (MCP) and `form export fusion <project>` write a script folder
-  for Autodesk Fusion (Utilities > Scripts and Add-Ins) that rebuilds the design as a parametric timeline: a user
-  parameter for every design parameter (mm, deg or unitless), and sketches, extrudes, revolves, holes, fillets,
-  chamfers, linear and circular patterns and shells whose sizes are those parameters' names. It shares the FreeCAD
-  PartDesign export's feature analysis. Features without a Fusion operation are imported from STEP inside the
-  script and reported as "not native"; steps that change no solid are "not mapped". The script uses only the public
-  adsk.core and adsk.fusion API, checked against an allowlist; it has not been run in Fusion (unverified).
-  Autodesk Fusion is a trademark of Autodesk, Inc.
-
 ## 1.2.0 (2026-11-29)
 
 Form Studio 1.2 turns the studio into a full engineering workspace. A design has four modes (Design, Check, Make,
@@ -111,6 +84,28 @@ Every change in 1.2.0, by kind.
   is checked against the release's sums before anything is unpacked and every unpacked file against the manifest;
   the download resumes, shows its progress, and Remove deletes only a folder Form Studio installed. Off by default;
   study-only and copyleft entries come back as patterns and notes, never as code.
+- **Several photos of one object to an editable design (`photos_to_cad`).** Give front, side and top photos with a
+  bank card, coin or ruler in view (or one length you measured): each photo is traced as `photo_profile` does, a
+  photo without a reference takes its scale from a size it shares with one that has, the views are combined and
+  written as the drawing-to-CAD feature design (outlines extruded and intersected, rounded corners, through holes),
+  then briefed and built. Every size is assumed, with its sigma; the built design is laid on each photo and the
+  residual (IoU, contour distance in mm) is reported.
+- **USDZ export for AR Quick Look.** With the optional `usd` extra (Pixar's usd-core, TOST-1.0, not in `all`), a design's exports include a
+  `.usdz`: millimetres (metersPerUnit 0.001), Y up, one mesh with normals and a preview material, packaged as an
+  uncompressed, 64-byte-aligned zip. Without usd-core the exports say what to install.
+- **DWG from drawings, through LibreDWG.** `drawing(dwg=True)` converts the sheet's DXF to DWG when LibreDWG's
+  `dxf2dwg` is installed on the machine (a separate GPL program, never bundled). Without it the answer says what to
+  install and keeps the DXF; a DXF is never renamed to DWG.
+- **Parasolid (X_T, X_B) is refused clearly.** Triage and import say no licence-compatible reader exists and ask for
+  STEP from the host program.
+- **Export for Autodesk Fusion.** `fusion_script` (MCP) and `form export fusion <project>` write a script folder
+  for Autodesk Fusion (Utilities > Scripts and Add-Ins) that rebuilds the design as a parametric timeline: a user
+  parameter for every design parameter (mm, deg or unitless), and sketches, extrudes, revolves, holes, fillets,
+  chamfers, linear and circular patterns and shells whose sizes are those parameters' names. It shares the FreeCAD
+  PartDesign export's feature analysis. Features without a Fusion operation are imported from STEP inside the
+  script and reported as "not native"; steps that change no solid are "not mapped". The script uses only the public
+  adsk.core and adsk.fusion API, checked against an allowlist; it has not been run in Fusion (unverified).
+  Autodesk Fusion is a trademark of Autodesk, Inc.
 - **Design intelligence.** Five new MCP tools. `design_rules` checks twelve sourced design rules on the
   design's parameters, scores manufacturability, strength proxies, aesthetics and editability, and ranks fixes as
   `edit_design` ops; the safe ones can be applied as one revision and undone rule by rule. `intent_edit` turns
