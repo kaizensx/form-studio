@@ -24,12 +24,14 @@ Item {
     property real btnInset: 0                  // the window buttons' room at the top left, in the window (a Mac's)
     // the column's head is its title bar: as tall as the top row's capsules and on their centre line, so the window
     // buttons (centred on that line, Main.centerButtons) have even room above and below them
-    readonly property real headH: Theme.capH
+    // folded on a Mac with its buttons the head is a capsule of its own above the rail (titleCap), and the rail has none
+    readonly property bool capHead: !open && btnInset > 0
+    readonly property real headH: capHead ? 0 : Theme.capH
     readonly property real inset: 16          // what stands in the head starts this far in from the glass's edge
     readonly property real buttonsW: 54       // AppKit's three window buttons: 14 px each, 20 px apart
     // opened on a Mac with its buttons: the buttons, a gap as wide as the inset, then the lockup
     readonly property real lockupX: btnInset > 0 ? inset + buttonsW + inset : pane.x + 4
-    readonly property Item logoItem: lockup   // where the opening screen's lockup lands (Frame.columnLogo)
+    readonly property Item logoItem: capHead ? capMark : lockup   // where the opening screen's lockup lands (Frame.columnLogo)
     property string query: ""
     // one row per conversation thread (its newest branch), with something said in it
     readonly property var threads: {
@@ -55,13 +57,23 @@ Item {
     function newConv() { Store.newChat(); Store.talkOpen = true }
     Component.onCompleted: Store.loadConvs()
 
+    // ── folded on a Mac: the title bar as a capsule above the rail, the window buttons and the mark in one row, as the
+    // opened head holds them; its left edge is the rail's, and the rail starts one gap under it ──
+    Glass {
+        id: titleCap; objectName: "historyTitleCap"; source: hh.backdrop; visible: opacity > 0.01; opacity: hh.capHead ? 1 : 0
+        Behavior on opacity { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        y: Theme.capY - Theme.paneTop          // (the folded rail stands on paneTop: Home.historyTop)
+        width: hh.inset + hh.buttonsW + hh.inset + capMark.width + hh.inset; height: Theme.capH; radius: height / 2
+        Logo { id: capMark; objectName: "historyCapMark"; word: false; size: 18; opacity: Frame.logoHeld ? 0 : 1
+            x: hh.inset + hh.buttonsW + hh.inset; y: Math.round((Theme.capH - height) / 2) } }
+
     // ── the column's glass: the rail always, the conversations beside it while opened ──
     Glass {
         id: frame; source: hh.backdrop; width: hh.w; height: hh.fullH; radius: Theme.rPane
         // the head: the logo on the top row's centre line (the column starts on the row's margin, Theme.capY). Folded
         // the mark alone; opened the lockup, on the column's text line, or on a Mac after the window buttons that stand
         // in the head (Home.qml moves them there: Frame.buttonsLeft)
-        Item { id: cell; objectName: "historyHead"; width: frame.width; height: hh.headH; clip: true
+        Item { id: cell; objectName: "historyHead"; visible: !hh.capHead; width: frame.width; height: hh.headH; clip: true
             Logo { id: lockup; objectName: "historyLogo"; size: hh.open ? 24 : 18; word: hh.open; opacity: Frame.logoHeld ? 0 : 1
                 x: hh.open ? hh.lockupX : Math.round((44 - width) / 2); y: Math.round((Theme.capH - height) / 2) }
             Rectangle { x: 10; width: parent.width - 20; y: parent.height - 1; height: 1; color: Theme.rule } }
