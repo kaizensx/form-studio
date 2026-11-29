@@ -286,7 +286,10 @@ Rectangle {
                 id: dsi; objectName: "designStripItem"; required property var modelData; required property int index
                 readonly property bool here: modelData.project === Store.pid
                 readonly property string title: modelData.name
-                width: Math.min(200, dl.implicitWidth + 50); height: 36; radius: Theme.rMd
+                // all of them in the column while each keeps its picture and a few letters (the name elides; its
+                // tooltip is the whole name); only more than that scroll sideways
+                width: Math.min(200, dl.implicitWidth + 50, Math.max(76, (stripList.width - (stripList.count - 1) * stripList.spacing) / Math.max(1, stripList.count)))
+                height: 36; radius: Theme.rMd
                 color: here ? Theme.plate3 : dm.pressed ? Theme.washPress : dm.containsMouse && modelData.live ? Theme.washHover : "transparent"
                 border.color: here ? Theme.alpha(Theme.datum, 0.45) : Theme.rule
                 opacity: modelData.live ? 1 : 0.55

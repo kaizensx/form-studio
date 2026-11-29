@@ -445,9 +445,9 @@ Item {
             slack: 0.98
             // the line under the ribbon: the gizmo's modes stand on it, as every capsule under the ribbon does
             lineX: ws.lineX; lineW: ws.ribbonOn ? ws.lineW : 0; lineY: ws.headY
-            // the part's box takes about three quarters of the free stage's binding side (0.86 with its dimension lines and
-            // their numbers: the box alone is measured at 75-78 %, stage_space), a little above its middle
-            fill: 0.86; lift: Math.round(0.03 * (lay.bottom - lay.top))
+            // the part's box takes about three quarters of the free stage's binding side (0.83 with its dimension lines and
+            // their numbers: the box alone is measured at 72-76 %, stage_space; it was 0.86, 77 %, and felt full), a little above its middle
+            fill: 0.83; lift: Math.round(0.03 * (lay.bottom - lay.top))
             scaleLeft: status.x; scaleFoot: status.y - 12
             floorGrid: Store.floorGrid
             shading: Store.shadingShown          // the ball under the view cube; X held is X-ray

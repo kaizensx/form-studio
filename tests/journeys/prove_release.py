@@ -84,6 +84,11 @@ def journey_prove(ui):
     ui.click("stage-prove")
     ui.wait_until(lambda: ui.store.get("stage") == "prove", 3, "the Prove stage")
     ui.settle(500)
+    # Check remembers the row a person opened (Fit, above): the checks are the Checks row's own panel, opened from it
+    if (ui.js("Store.benchSel.check") or "checks") != "checks":
+        ui.click("bench-checks")
+        ui.wait_until(lambda: ui.js("Store.benchSel.check") == "checks", 3, "the Checks row")
+        ui.settle(400)
     checks = data(ui)["checks"]["checks"]
     passed = [c for c in checks if c["status"] == "PASS"]
     ui.check(len(passed) > 0, "some checks pass")
@@ -131,6 +136,14 @@ def journey_release(ui):
     ui.wait_until(lambda: ui.store.get("stage") == "release", 3, "Make with Ctrl+3")
     ui.settle(500)
     g = data(ui)["gate"]
+    # a slicer installed on this machine without the preset the design asks for blocks the slice: the gate says so
+    # and refuses, which is right; nothing of this design is wrong, so the rest of the release cannot be walked here
+    if not g["ready"] and g.get("blocking") and all(r.startswith("Slice is blocked") for r in g["blocking"]):
+        ui.check(not g.get("can_override"), "a blocked slice cannot be overridden")
+        ui.check(not ui.exists(text="Approve and release r%02d" % head(ui)) or not ui.item(text="Approve and release r%02d" % head(ui)).isEnabled(),
+                 "Approve is not offered while the slice is blocked")
+        print(f"  (the release is blocked by this machine's slicer setup: {g['blocking'][0][:120]})")
+        return
     ui.check(g["ready"], f"the gate is ready: {g}")
     n0 = len(data(ui)["releases"])
     btn = ui.item(text="Approve and release r%02d" % head(ui))

@@ -2750,7 +2750,8 @@ QtObject {
         var a = e.app || ""
         if (a.indexOf("map.") === 0) { if (stage !== "prove") setStage("prove"); setAnalysis(a.slice(4)); return }
         if (a === "simulate") { simulate(); return }
-        if (a === "orient") { if (stage !== "prove") setStage("prove"); findOrientation(); return }
+        // (the candidates are read in the entry's own row, opened: in Check already, the row is what changes)
+        if (a === "orient") { if (stage !== "prove") setStage("prove"); findOrientation(); benchPick(benchChapter(e), e); return }
         if (a === "slicerOpen") { openInSlicer(); return }
         if (a === "exportProject") { exportProject(pid); return }
         if (a === "review") { runStudy(e.id); return }
@@ -2760,7 +2761,10 @@ QtObject {
         if (a === "parts") { openSheet("parts", { item: (selection && selection.items || []).filter(function (x) { return !!x.on })[0] || null }); return }
         if (a === "fit") { setStage("fit"); return }
         if (a === "mass") { massOn = true; benchPick(benchChapter(e), e); return }    // the readout and the centre of mass, and its row
-        if (a === "materials" || a === "tree") { if (stage !== "shape") setStage("shape"); return }   // Colour and material; the Program
+        // Colour and material; the Program. Already in Design with the tree in front, its row opens over it instead
+        if (a === "materials" || a === "tree") {
+            if (stage !== "shape" || feature || paneFolded) { if (stage !== "shape") setStage("shape"); if (feature) select(""); paneFolded = false; return }
+            benchPick(benchChapter(e), e); return }
         if (e.files && e.files.length) { Bridge.reveal(Bridge.fileUrl(e.files[0])); return }
         // nothing of its own to open: its row, opened in its chapter (never nothing)
         if (e.id) { var ch = benchChapter(e); if (stage !== benchModeOf(ch)) setStage(benchModeOf(ch)); benchPick(ch, e); return }

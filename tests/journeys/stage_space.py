@@ -4,7 +4,7 @@ The part's box is projected to the screen through the view's own camera and comp
 rectangle the camera frames into: under the ribbon, left of the pane, above the bottom stack; with the ribbon showing
 there is no tool dock, so it starts right of the conversation's column or of the folded project rail). At 1440, 1280
 and 1100, the column open and folded, the part's box fills at least 70 % of the free stage's binding side (height or
-width, whichever binds) and at most 82 %; it stands a little above the free stage's middle, never below it. The free
+width, whichever binds) and at most 80 %; it stands a little above the free stage's middle, never below it. The free
 stage keeps most of the window's height (the head and the bottom stack stay slim), nothing is left of the dock, and an
 idle tool leaves no options capsule on the stage. The conversation column is 320 px from the window's gutter by default;
 dragging its edge resizes it between 280 and 520 px, the part is framed again in what is left, and the width is
@@ -87,7 +87,7 @@ def measure(ui, what, tall=None, idle=False):
              100 * fill, 100 * m["up"]), flush=True)
     if os.environ.get("FORM_SPACE_REPORT") == "1":
         return m
-    ui.check(0.70 <= fill <= 0.82, f"{what}: the part fills {fill:.0%} of the free stage's binding side; 70 to 82 %")
+    ui.check(0.70 <= fill <= 0.80, f"{what}: the part fills {fill:.0%} of the free stage's binding side; 70 to 80 %")
     ui.check(0.0 <= m["up"] <= 0.06, f"{what}: the part stands {m['up']:.1%} of the free height above its middle; 0 to 6 %")
     # the free stage keeps most of the window's height: the head and the bottom stack stay slim
     if tall is not None:
