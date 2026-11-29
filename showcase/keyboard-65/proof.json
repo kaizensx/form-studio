@@ -1,0 +1,43 @@
+{
+ "summary": "4 of 4 requirements proved (r34)",
+ "green": true,
+ "rows": [
+  {
+   "id": "c1",
+   "requirement": "153 separate part(s)",
+   "measured": "153 solid(s)",
+   "tolerance": "exact",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "badge"
+  },
+  {
+   "id": "c2",
+   "requirement": "\u00d86 mm boss",
+   "measured": "\u00d86 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "keycaps_alpha"
+  },
+  {
+   "id": "c3",
+   "requirement": "\u00d82.1 mm bore",
+   "measured": "\u00d82.1 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "foot_pockets"
+  },
+  {
+   "id": "c4",
+   "requirement": "\u00d82 mm boss",
+   "measured": "\u00d82 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "feet"
+  }
+ ],
+ "note": "PASS and FAIL are measured on the kernel's solid of this revision; UNPROVEN was not measured and is never a pass. Nothing here is a physical result."
+}

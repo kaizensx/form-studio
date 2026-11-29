@@ -1,0 +1,1784 @@
+{
+ "project": "65-percent-mechanical-keyboard",
+ "head": 34,
+ "parameters": {
+  "bezel": "6 mm (assumed)",
+  "plate_margin": "5.6 mm (assumed)",
+  "floor": "6 mm (assumed)",
+  "split_z": "16.6 mm (assumed)",
+  "top_z": "24.2 mm (assumed)",
+  "crown_r": "3 mm (assumed)",
+  "corner_r": "10 mm (assumed)",
+  "plate_t": "1.5 mm (specified)",
+  "cutout": "14 mm (specified)",
+  "gasket_t": "2 mm (assumed)",
+  "gasket_w": "4 mm (assumed)",
+  "pcb_t": "1.6 mm (specified)",
+  "cap_gap": "7 mm (assumed)",
+  "dish": "0.6 mm (assumed)",
+  "h0": "11 mm (assumed)",
+  "h1": "9.6 mm (assumed)",
+  "h2": "8.8 mm (assumed)",
+  "h3": "9.2 mm (assumed)",
+  "h4": "9.2 mm (assumed)",
+  "t0": "9 deg (assumed)",
+  "t1": "5 deg (assumed)",
+  "t2": "0 deg (assumed)",
+  "t3": "-5 deg (assumed)",
+  "t4": "-7 deg (assumed)",
+  "foot_open": "90 deg (assumed)",
+  "setup_value_offset": "5 mm (assumed)",
+  "setup_value_offset_2": "8 mm (assumed)",
+  "setup_value_offset_3": "2.5 mm (assumed)",
+  "setup_value_offset_4": "1.6 mm (assumed)",
+  "setup_value_offset_5": "1.6 mm (assumed)",
+  "case_bottom_extrude_amount_offset": "4 mm (assumed)",
+  "case_bottom_extrude_amount": "30 mm (assumed)",
+  "ledges_z0_offset": "0.2 mm (assumed)",
+  "ledges_value": "1 mm (assumed)",
+  "ledges_value_2": "-1 mm (assumed)",
+  "ledges_box_width_offset": "12 mm (assumed)",
+  "ledges_box_length_offset": "0.5 mm (assumed)",
+  "ledges_pos_x_offset": "0.5 mm (assumed)",
+  "usb_port_extrude_amount": "40 mm (assumed)",
+  "usb_port_plane_x_dir": "1 mm (assumed)",
+  "usb_port_plane_z_dir": "1 mm (assumed)",
+  "usb_port_plane_origin_offset": "-6 mm (assumed)",
+  "usb_port_plane_origin_offset_2": "2 mm (assumed)",
+  "usb_port_plane_origin_offset_3": "1.63 mm (assumed)",
+  "foot_pockets_yp_offset": "10.6 mm (assumed)",
+  "foot_pockets_value_offset": "30 mm (assumed)",
+  "foot_pockets_value_offset_2": "30 mm (assumed)",
+  "foot_pockets_pos_z": "-1 mm (assumed)",
+  "foot_pockets_box_length": "34 mm (assumed)",
+  "foot_pockets_box_width": "18 mm (assumed)",
+  "foot_pockets_box_height": "5.2 mm (assumed)",
+  "foot_pockets_cylinder_radius": "1.05 mm (assumed)",
+  "foot_pockets_cylinder_height": "40 mm (assumed)",
+  "foot_pockets_pos_y_offset": "13 mm (assumed)",
+  "foot_pockets_pos_z_2": "2.1 mm (assumed)",
+  "pad_recesses_value_offset": "20 mm (assumed)",
+  "pad_recesses_value_offset_2": "20 mm (assumed)",
+  "pad_recesses_pos_z": "-0.1 mm (assumed)",
+  "pad_recesses_cylinder_radius": "6.25 mm (assumed)",
+  "pad_recesses_cylinder_height": "1.1 mm (assumed)",
+  "pad_recesses_pos_y_offset": "12 mm (assumed)",
+  "badge_recess_extrude_amount": "1 mm (assumed)",
+  "badge_recess_plane_origin": "9 mm (assumed)",
+  "badge_recess_plane_x_dir": "1 mm (assumed)",
+  "badge_recess_plane_z_dir": "-1 mm (assumed)",
+  "badge_recess_plane_origin_offset": "0.2 mm (assumed)",
+  "key_opening_value_offset": "0.85 mm (assumed)",
+  "key_opening_value_offset_2": "0.85 mm (assumed)",
+  "plate_rectanglerounded_radius": "3 mm (assumed)",
+  "switch_cutouts_pos_z_offset": "1 mm (assumed)",
+  "switch_cutouts_box_height_offset": "2 mm (assumed)",
+  "stab_cutouts_value": "-1 mm (assumed)",
+  "stab_cutouts_value_2": "1 mm (assumed)",
+  "stab_cutouts_box_length": "7 mm (assumed)",
+  "stab_cutouts_box_width": "12.5 mm (assumed)",
+  "stab_cutouts_pos_y_offset": "1.9 mm (assumed)",
+  "stab_cutouts_pos_z_offset": "1 mm (assumed)",
+  "stab_cutouts_box_height_offset": "2 mm (assumed)",
+  "pcb_value_offset": "4.5 mm (assumed)",
+  "pcb_value_offset_2": "1.5 mm (assumed)",
+  "pcb_rectanglerounded_radius": "1.5 mm (assumed)",
+  "pcb_rectanglerounded_width_offset": "0.6 mm (assumed)",
+  "receptacle_yb_offset": "4.5 mm (assumed)",
+  "receptacle_box_length": "8.94 mm (assumed)",
+  "receptacle_box_width": "7.35 mm (assumed)",
+  "receptacle_box_height": "3.26 mm (assumed)",
+  "receptacle_box_length_2": "7 mm (assumed)",
+  "receptacle_box_width_2": "7 mm (assumed)",
+  "receptacle_box_height_2": "1 mm (assumed)",
+  "receptacle_pos_x_offset": "-6 mm (assumed)",
+  "receptacle_pos_y_offset": "1 mm (assumed)",
+  "receptacle_pos_x_offset_2": "-2 mm (assumed)",
+  "receptacle_pos_z_offset": "0.01 mm (assumed)",
+  "receptacle_pos_y_offset_2": "7.35 mm (assumed)",
+  "gaskets_bottom_value": "1 mm (assumed)",
+  "gaskets_bottom_value_2": "-1 mm (assumed)",
+  "gaskets_bottom_rectanglerounded_radius": "1.2 mm (assumed)",
+  "gaskets_bottom_rectanglerounded_height_offse": "30 mm (assumed)",
+  "gaskets_top_value": "1 mm (assumed)",
+  "gaskets_top_value_2": "-1 mm (assumed)",
+  "gaskets_top_rectanglerounded_radius": "1.2 mm (assumed)",
+  "gaskets_top_rectanglerounded_height_offset": "30 mm (assumed)",
+  "switches_pos_z_offset": "4.95 mm (assumed)",
+  "switches_box_length_offset": "0.05 mm (assumed)",
+  "switches_box_width_offset": "0.05 mm (assumed)",
+  "switches_box_height_offset": "4.95 mm (assumed)",
+  "switches_box_height_offset_2": "0.1 mm (assumed)",
+  "switches_pos_z_offset_2": "6.5 mm (assumed)",
+  "switches_box_length": "4 mm (assumed)",
+  "switches_box_width": "1.2 mm (assumed)",
+  "switches_box_height": "3.6 mm (assumed)",
+  "switches_box_length_2": "1.2 mm (assumed)",
+  "switches_box_width_2": "4 mm (assumed)",
+  "switches_box_height_2": "3.6 mm (assumed)",
+  "stabilisers_k": "1 mm (assumed)",
+  "stabilisers_value": "-1 mm (assumed)",
+  "stabilisers_value_2": "1 mm (assumed)",
+  "stabilisers_cylinder_radius": "0.75 mm (assumed)",
+  "stabilisers_box_length": "6.9 mm (assumed)",
+  "stabilisers_box_width": "12.4 mm (assumed)",
+  "stabilisers_pos_y_offset": "8 mm (assumed)",
+  "stabilisers_pos_z_offset": "1.6 mm (assumed)",
+  "stabilisers_pos_y_offset_2": "1.9 mm (assumed)",
+  "stabilisers_pos_z_offset_2": "0.6 mm (assumed)",
+  "stabilisers_box_height_offset": "0.6 mm (assumed)",
+  "stabilisers_pos_z_offset_3": "3.3 mm (assumed)",
+  "stabilisers_box_length_2": "4 mm (assumed)",
+  "stabilisers_box_width_2": "1.2 mm (assumed)",
+  "stabilisers_box_length_3": "1.2 mm (assumed)",
+  "stabilisers_box_width_3": "4 mm (assumed)",
+  "stabilisers_box_height_offset_2": "3.3 mm (assumed)",
+  "stabilisers_box_height_offset_3": "3.3 mm (assumed)",
+  "stabilisers_box_height_offset_4": "3.4 mm (assumed)",
+  "stabilisers_box_height_offset_5": "3.6 mm (assumed)",
+  "stabilisers_box_height_offset_6": "3.6 mm (assumed)",
+  "feet_yp_offset": "10.6 mm (assumed)",
+  "feet_value_offset": "30 mm (assumed)",
+  "feet_value_offset_2": "30 mm (assumed)",
+  "feet_pos_z": "0.3 mm (assumed)",
+  "feet_extrude_amount": "3.6 mm (assumed)",
+  "feet_cylinder_radius": "1.8 mm (assumed)",
+  "feet_cylinder_height": "32 mm (assumed)",
+  "feet_cylinder_radius_2": "1 mm (assumed)",
+  "feet_cylinder_height_2": "37.8 mm (assumed)",
+  "feet_pos_y_offset": "6 mm (assumed)",
+  "feet_rectanglerounded_width": "32 mm (assumed)",
+  "feet_rectanglerounded_height": "12 mm (assumed)",
+  "feet_rectanglerounded_radius": "2 mm (assumed)",
+  "feet_pos_z_2": "2.1 mm (assumed)",
+  "feet_pos_z_3": "2.1 mm (assumed)",
+  "feet_pos_x_offset": "16 mm (assumed)",
+  "feet_pos_x_offset_2": "18.9 mm (assumed)",
+  "pads_safe_fillet_arg3": "0.5 mm (assumed)",
+  "pads_value_offset": "20 mm (assumed)",
+  "pads_value_offset_2": "20 mm (assumed)",
+  "pads_pos_z": "-0.6 mm (assumed)",
+  "pads_cylinder_radius": "6 mm (assumed)",
+  "pads_cylinder_height": "1.6 mm (assumed)",
+  "pads_pos_y_offset": "12 mm (assumed)",
+  "badge_extrude_amount": "1 mm (assumed)",
+  "badge_plane_origin": "9 mm (assumed)",
+  "badge_plane_x_dir": "1 mm (assumed)",
+  "badge_plane_z_dir": "1 mm (assumed)",
+  "badge_plane_origin_offset": "0.8 mm (assumed)"
+ },
+ "values": {
+  "bezel": 6.0,
+  "plate_margin": 5.6,
+  "floor": 6.0,
+  "split_z": 16.6,
+  "top_z": 24.2,
+  "crown_r": 3.0,
+  "corner_r": 10.0,
+  "plate_t": 1.5,
+  "cutout": 14.0,
+  "gasket_t": 2.0,
+  "gasket_w": 4.0,
+  "pcb_t": 1.6,
+  "cap_gap": 7.0,
+  "dish": 0.6,
+  "h0": 11.0,
+  "h1": 9.6,
+  "h2": 8.8,
+  "h3": 9.2,
+  "h4": 9.2,
+  "t0": 9.0,
+  "t1": 5.0,
+  "t2": 0.0,
+  "t3": -5.0,
+  "t4": -7.0,
+  "foot_open": 90.0,
+  "setup_value_offset": 5.0,
+  "setup_value_offset_2": 8.0,
+  "setup_value_offset_3": 2.5,
+  "setup_value_offset_4": 1.6,
+  "setup_value_offset_5": 1.6,
+  "case_bottom_extrude_amount_offset": 4.0,
+  "case_bottom_extrude_amount": 30.0,
+  "ledges_z0_offset": 0.2,
+  "ledges_value": 1.0,
+  "ledges_value_2": -1.0,
+  "ledges_box_width_offset": 12.0,
+  "ledges_box_length_offset": 0.5,
+  "ledges_pos_x_offset": 0.5,
+  "usb_port_extrude_amount": 40.0,
+  "usb_port_plane_x_dir": 1.0,
+  "usb_port_plane_z_dir": 1.0,
+  "usb_port_plane_origin_offset": -6.0,
+  "usb_port_plane_origin_offset_2": 2.0,
+  "usb_port_plane_origin_offset_3": 1.63,
+  "foot_pockets_yp_offset": 10.6,
+  "foot_pockets_value_offset": 30.0,
+  "foot_pockets_value_offset_2": 30.0,
+  "foot_pockets_pos_z": -1.0,
+  "foot_pockets_box_length": 34.0,
+  "foot_pockets_box_width": 18.0,
+  "foot_pockets_box_height": 5.2,
+  "foot_pockets_cylinder_radius": 1.05,
+  "foot_pockets_cylinder_height": 40.0,
+  "foot_pockets_pos_y_offset": 13.0,
+  "foot_pockets_pos_z_2": 2.1,
+  "pad_recesses_value_offset": 20.0,
+  "pad_recesses_value_offset_2": 20.0,
+  "pad_recesses_pos_z": -0.1,
+  "pad_recesses_cylinder_radius": 6.25,
+  "pad_recesses_cylinder_height": 1.1,
+  "pad_recesses_pos_y_offset": 12.0,
+  "badge_recess_extrude_amount": 1.0,
+  "badge_recess_plane_origin": 9.0,
+  "badge_recess_plane_x_dir": 1.0,
+  "badge_recess_plane_z_dir": -1.0,
+  "badge_recess_plane_origin_offset": 0.2,
+  "key_opening_value_offset": 0.85,
+  "key_opening_value_offset_2": 0.85,
+  "plate_rectanglerounded_radius": 3.0,
+  "switch_cutouts_pos_z_offset": 1.0,
+  "switch_cutouts_box_height_offset": 2.0,
+  "stab_cutouts_value": -1.0,
+  "stab_cutouts_value_2": 1.0,
+  "stab_cutouts_box_length": 7.0,
+  "stab_cutouts_box_width": 12.5,
+  "stab_cutouts_pos_y_offset": 1.9,
+  "stab_cutouts_pos_z_offset": 1.0,
+  "stab_cutouts_box_height_offset": 2.0,
+  "pcb_value_offset": 4.5,
+  "pcb_value_offset_2": 1.5,
+  "pcb_rectanglerounded_radius": 1.5,
+  "pcb_rectanglerounded_width_offset": 0.6,
+  "receptacle_yb_offset": 4.5,
+  "receptacle_box_length": 8.94,
+  "receptacle_box_width": 7.35,
+  "receptacle_box_height": 3.26,
+  "receptacle_box_length_2": 7.0,
+  "receptacle_box_width_2": 7.0,
+  "receptacle_box_height_2": 1.0,
+  "receptacle_pos_x_offset": -6.0,
+  "receptacle_pos_y_offset": 1.0,
+  "receptacle_pos_x_offset_2": -2.0,
+  "receptacle_pos_z_offset": 0.01,
+  "receptacle_pos_y_offset_2": 7.35,
+  "gaskets_bottom_value": 1.0,
+  "gaskets_bottom_value_2": -1.0,
+  "gaskets_bottom_rectanglerounded_radius": 1.2,
+  "gaskets_bottom_rectanglerounded_height_offse": 30.0,
+  "gaskets_top_value": 1.0,
+  "gaskets_top_value_2": -1.0,
+  "gaskets_top_rectanglerounded_radius": 1.2,
+  "gaskets_top_rectanglerounded_height_offset": 30.0,
+  "switches_pos_z_offset": 4.95,
+  "switches_box_length_offset": 0.05,
+  "switches_box_width_offset": 0.05,
+  "switches_box_height_offset": 4.95,
+  "switches_box_height_offset_2": 0.1,
+  "switches_pos_z_offset_2": 6.5,
+  "switches_box_length": 4.0,
+  "switches_box_width": 1.2,
+  "switches_box_height": 3.6,
+  "switches_box_length_2": 1.2,
+  "switches_box_width_2": 4.0,
+  "switches_box_height_2": 3.6,
+  "stabilisers_k": 1.0,
+  "stabilisers_value": -1.0,
+  "stabilisers_value_2": 1.0,
+  "stabilisers_cylinder_radius": 0.75,
+  "stabilisers_box_length": 6.9,
+  "stabilisers_box_width": 12.4,
+  "stabilisers_pos_y_offset": 8.0,
+  "stabilisers_pos_z_offset": 1.6,
+  "stabilisers_pos_y_offset_2": 1.9,
+  "stabilisers_pos_z_offset_2": 0.6,
+  "stabilisers_box_height_offset": 0.6,
+  "stabilisers_pos_z_offset_3": 3.3,
+  "stabilisers_box_length_2": 4.0,
+  "stabilisers_box_width_2": 1.2,
+  "stabilisers_box_length_3": 1.2,
+  "stabilisers_box_width_3": 4.0,
+  "stabilisers_box_height_offset_2": 3.3,
+  "stabilisers_box_height_offset_3": 3.3,
+  "stabilisers_box_height_offset_4": 3.4,
+  "stabilisers_box_height_offset_5": 3.6,
+  "stabilisers_box_height_offset_6": 3.6,
+  "feet_yp_offset": 10.6,
+  "feet_value_offset": 30.0,
+  "feet_value_offset_2": 30.0,
+  "feet_pos_z": 0.3,
+  "feet_extrude_amount": 3.6,
+  "feet_cylinder_radius": 1.8,
+  "feet_cylinder_height": 32.0,
+  "feet_cylinder_radius_2": 1.0,
+  "feet_cylinder_height_2": 37.8,
+  "feet_pos_y_offset": 6.0,
+  "feet_rectanglerounded_width": 32.0,
+  "feet_rectanglerounded_height": 12.0,
+  "feet_rectanglerounded_radius": 2.0,
+  "feet_pos_z_2": 2.1,
+  "feet_pos_z_3": 2.1,
+  "feet_pos_x_offset": 16.0,
+  "feet_pos_x_offset_2": 18.9,
+  "pads_safe_fillet_arg3": 0.5,
+  "pads_value_offset": 20.0,
+  "pads_value_offset_2": 20.0,
+  "pads_pos_z": -0.6,
+  "pads_cylinder_radius": 6.0,
+  "pads_cylinder_height": 1.6,
+  "pads_pos_y_offset": 12.0,
+  "badge_extrude_amount": 1.0,
+  "badge_plane_origin": 9.0,
+  "badge_plane_x_dir": 1.0,
+  "badge_plane_z_dir": 1.0,
+  "badge_plane_origin_offset": 0.8
+ },
+ "tree": [
+  {
+   "id": "case_bottom",
+   "label": "Bottom case",
+   "suppressed": false,
+   "after": null,
+   "reads": {
+    "params": [
+     "case_bottom_extrude_amount",
+     "case_bottom_extrude_amount_offset",
+     "corner_r",
+     "floor",
+     "split_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_pack",
+     "_rr"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "ledges",
+    "usb_port",
+    "foot_pockets",
+    "pad_recesses",
+    "badge_recess"
+   ]
+  },
+  {
+   "id": "ledges",
+   "label": "Gasket ledges",
+   "suppressed": false,
+   "after": "case_bottom",
+   "reads": {
+    "params": [
+     "gasket_w",
+     "ledges_box_length_offset",
+     "ledges_box_width_offset",
+     "ledges_pos_x_offset",
+     "ledges_value",
+     "ledges_value_2",
+     "ledges_z0_offset"
+    ],
+    "features": [
+     "case_bottom"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "usb_port",
+   "label": "USB-C port",
+   "suppressed": false,
+   "after": "ledges",
+   "reads": {
+    "params": [
+     "usb_port_extrude_amount",
+     "usb_port_plane_origin_offset",
+     "usb_port_plane_origin_offset_2",
+     "usb_port_plane_origin_offset_3",
+     "usb_port_plane_x_dir",
+     "usb_port_plane_z_dir"
+    ],
+    "features": [
+     "case_bottom"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_rr"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "foot_pockets",
+   "label": "Foot pockets",
+   "suppressed": false,
+   "after": "usb_port",
+   "reads": {
+    "params": [
+     "foot_pockets_box_height",
+     "foot_pockets_box_length",
+     "foot_pockets_box_width",
+     "foot_pockets_cylinder_height",
+     "foot_pockets_cylinder_radius",
+     "foot_pockets_pos_y_offset",
+     "foot_pockets_pos_z",
+     "foot_pockets_pos_z_2",
+     "foot_pockets_value_offset",
+     "foot_pockets_value_offset_2",
+     "foot_pockets_yp_offset"
+    ],
+    "features": [
+     "case_bottom"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pad_recesses",
+   "label": "Front pad recesses",
+   "suppressed": false,
+   "after": "foot_pockets",
+   "reads": {
+    "params": [
+     "pad_recesses_cylinder_height",
+     "pad_recesses_cylinder_radius",
+     "pad_recesses_pos_y_offset",
+     "pad_recesses_pos_z",
+     "pad_recesses_value_offset",
+     "pad_recesses_value_offset_2"
+    ],
+    "features": [
+     "case_bottom"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "badge_recess",
+   "label": "Badge recess",
+   "suppressed": false,
+   "after": "pad_recesses",
+   "reads": {
+    "params": [
+     "badge_recess_extrude_amount",
+     "badge_recess_plane_origin",
+     "badge_recess_plane_origin_offset",
+     "badge_recess_plane_x_dir",
+     "badge_recess_plane_z_dir"
+    ],
+    "features": [
+     "case_bottom"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "case_top",
+   "label": "Top case",
+   "suppressed": false,
+   "after": "badge_recess",
+   "reads": {
+    "params": [
+     "corner_r",
+     "crown_r",
+     "split_z",
+     "top_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_rr"
+    ],
+    "members": [
+     "_rounded_top_sections",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "key_opening"
+   ]
+  },
+  {
+   "id": "key_opening",
+   "label": "Key opening with a rounded mouth",
+   "suppressed": false,
+   "after": "case_top",
+   "reads": {
+    "params": [
+     "key_opening_value_offset",
+     "key_opening_value_offset_2",
+     "split_z",
+     "top_z"
+    ],
+    "features": [
+     "case_top"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_rr"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "plate",
+   "label": "Plate",
+   "suppressed": false,
+   "after": "key_opening",
+   "reads": {
+    "params": [
+     "plate_rectanglerounded_radius",
+     "plate_t"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "switch_cutouts",
+    "stab_cutouts"
+   ]
+  },
+  {
+   "id": "switch_cutouts",
+   "label": "Switch cutouts",
+   "suppressed": false,
+   "after": "plate",
+   "reads": {
+    "params": [
+     "cutout",
+     "plate_t",
+     "switch_cutouts_box_height_offset",
+     "switch_cutouts_pos_z_offset"
+    ],
+    "features": [
+     "plate"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "stab_cutouts",
+   "label": "Stabiliser cutouts",
+   "suppressed": false,
+   "after": "switch_cutouts",
+   "reads": {
+    "params": [
+     "plate_t",
+     "stab_cutouts_box_height_offset",
+     "stab_cutouts_box_length",
+     "stab_cutouts_box_width",
+     "stab_cutouts_pos_y_offset",
+     "stab_cutouts_pos_z_offset",
+     "stab_cutouts_value",
+     "stab_cutouts_value_2"
+    ],
+    "features": [
+     "plate"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pcb",
+   "label": "PCB",
+   "suppressed": false,
+   "after": "stab_cutouts",
+   "reads": {
+    "params": [
+     "pcb_rectanglerounded_radius",
+     "pcb_rectanglerounded_width_offset",
+     "pcb_t",
+     "pcb_value_offset",
+     "pcb_value_offset_2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "receptacle"
+   ]
+  },
+  {
+   "id": "receptacle",
+   "label": "USB-C receptacle",
+   "suppressed": false,
+   "after": "pcb",
+   "reads": {
+    "params": [
+     "receptacle_box_height",
+     "receptacle_box_height_2",
+     "receptacle_box_length",
+     "receptacle_box_length_2",
+     "receptacle_box_width",
+     "receptacle_box_width_2",
+     "receptacle_pos_x_offset",
+     "receptacle_pos_x_offset_2",
+     "receptacle_pos_y_offset",
+     "receptacle_pos_y_offset_2",
+     "receptacle_pos_z_offset",
+     "receptacle_yb_offset"
+    ],
+    "features": [
+     "pcb"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "gaskets_bottom",
+   "label": "Bottom gaskets",
+   "suppressed": false,
+   "after": "receptacle",
+   "reads": {
+    "params": [
+     "gasket_t",
+     "gasket_w",
+     "gaskets_bottom_rectanglerounded_height_offse",
+     "gaskets_bottom_rectanglerounded_radius",
+     "gaskets_bottom_value",
+     "gaskets_bottom_value_2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "gaskets_top",
+   "label": "Top gaskets",
+   "suppressed": false,
+   "after": "gaskets_bottom",
+   "reads": {
+    "params": [
+     "gasket_t",
+     "gasket_w",
+     "gaskets_top_rectanglerounded_height_offset",
+     "gaskets_top_rectanglerounded_radius",
+     "gaskets_top_value",
+     "gaskets_top_value_2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "switches",
+   "label": "Switches (MX-style envelope)",
+   "suppressed": false,
+   "after": "gaskets_top",
+   "reads": {
+    "params": [
+     "cutout",
+     "switches_box_height",
+     "switches_box_height_2",
+     "switches_box_height_offset",
+     "switches_box_height_offset_2",
+     "switches_box_length",
+     "switches_box_length_2",
+     "switches_box_length_offset",
+     "switches_box_width",
+     "switches_box_width_2",
+     "switches_box_width_offset",
+     "switches_pos_z_offset",
+     "switches_pos_z_offset_2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_rr"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "stabilisers",
+   "label": "Plate stabilisers",
+   "suppressed": false,
+   "after": "switches",
+   "reads": {
+    "params": [
+     "stabilisers_box_height_offset",
+     "stabilisers_box_height_offset_2",
+     "stabilisers_box_height_offset_3",
+     "stabilisers_box_height_offset_4",
+     "stabilisers_box_height_offset_5",
+     "stabilisers_box_height_offset_6",
+     "stabilisers_box_length",
+     "stabilisers_box_length_2",
+     "stabilisers_box_length_3",
+     "stabilisers_box_width",
+     "stabilisers_box_width_2",
+     "stabilisers_box_width_3",
+     "stabilisers_cylinder_radius",
+     "stabilisers_k",
+     "stabilisers_pos_y_offset",
+     "stabilisers_pos_y_offset_2",
+     "stabilisers_pos_z_offset",
+     "stabilisers_pos_z_offset_2",
+     "stabilisers_pos_z_offset_3",
+     "stabilisers_value",
+     "stabilisers_value_2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "keycaps_alpha",
+   "label": "Alpha keycaps",
+   "suppressed": false,
+   "after": "stabilisers",
+   "reads": {
+    "params": [
+     "cap_gap",
+     "dish",
+     "h0",
+     "h1",
+     "h2",
+     "h3",
+     "h4",
+     "t0",
+     "t1",
+     "t2",
+     "t3",
+     "t4"
+    ],
+    "features": [],
+    "helpers": [],
+    "members": [
+     "_keycaps"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "keycaps_mod",
+   "label": "Modifier keycaps",
+   "suppressed": false,
+   "after": "keycaps_alpha",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [],
+    "members": [
+     "_keycaps"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "keycaps_accent",
+   "label": "Accent keycaps",
+   "suppressed": false,
+   "after": "keycaps_mod",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [],
+    "members": [
+     "_keycaps"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "spacebar",
+   "label": "Spacebar",
+   "suppressed": false,
+   "after": "keycaps_accent",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [],
+    "members": [
+     "_keycaps"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "feet",
+   "label": "Flip-out feet",
+   "suppressed": false,
+   "after": "spacebar",
+   "reads": {
+    "params": [
+     "feet_cylinder_height",
+     "feet_cylinder_height_2",
+     "feet_cylinder_radius",
+     "feet_cylinder_radius_2",
+     "feet_extrude_amount",
+     "feet_pos_x_offset",
+     "feet_pos_x_offset_2",
+     "feet_pos_y_offset",
+     "feet_pos_z",
+     "feet_pos_z_2",
+     "feet_pos_z_3",
+     "feet_rectanglerounded_height",
+     "feet_rectanglerounded_radius",
+     "feet_rectanglerounded_width",
+     "feet_value_offset",
+     "feet_value_offset_2",
+     "feet_yp_offset"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pads",
+   "label": "Front pads",
+   "suppressed": false,
+   "after": "feet",
+   "reads": {
+    "params": [
+     "pads_cylinder_height",
+     "pads_cylinder_radius",
+     "pads_pos_y_offset",
+     "pads_pos_z",
+     "pads_safe_fillet_arg3",
+     "pads_value_offset",
+     "pads_value_offset_2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "badge",
+   "label": "Badge",
+   "suppressed": false,
+   "after": "pads",
+   "reads": {
+    "params": [
+     "badge_extrude_amount",
+     "badge_plane_origin",
+     "badge_plane_origin_offset",
+     "badge_plane_x_dir",
+     "badge_plane_z_dir"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  }
+ ],
+ "parts": [
+  {
+   "id": "case_bottom",
+   "label": "Bottom case",
+   "triangles": 10990
+  },
+  {
+   "id": "case_top",
+   "label": "Top case",
+   "triangles": 23932
+  },
+  {
+   "id": "plate",
+   "label": "Plate",
+   "triangles": 1740
+  },
+  {
+   "id": "pcb",
+   "label": "PCB",
+   "triangles": 256
+  },
+  {
+   "id": "gasket_bottom_right",
+   "label": "Bottom gasket, right",
+   "triangles": 220
+  },
+  {
+   "id": "gasket_bottom_left",
+   "label": "Bottom gasket, left",
+   "triangles": 220
+  },
+  {
+   "id": "gasket_top_right",
+   "label": "Top gasket, right",
+   "triangles": 220
+  },
+  {
+   "id": "gasket_top_left",
+   "label": "Top gasket, left",
+   "triangles": 220
+  },
+  {
+   "id": "sw_r0_0",
+   "label": "Switch Esc",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_1",
+   "label": "Switch 1",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_2",
+   "label": "Switch 2",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_3",
+   "label": "Switch 3",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_4",
+   "label": "Switch 4",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_5",
+   "label": "Switch 5",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_6",
+   "label": "Switch 6",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_7",
+   "label": "Switch 7",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_8",
+   "label": "Switch 8",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_9",
+   "label": "Switch 9",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_10",
+   "label": "Switch 0",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_11",
+   "label": "Switch -",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_12",
+   "label": "Switch =",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_13",
+   "label": "Switch Backspace",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r0_14",
+   "label": "Switch Home",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_0",
+   "label": "Switch Tab",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_1",
+   "label": "Switch Q",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_2",
+   "label": "Switch W",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_3",
+   "label": "Switch E",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_4",
+   "label": "Switch R",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_5",
+   "label": "Switch T",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_6",
+   "label": "Switch Y",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_7",
+   "label": "Switch U",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_8",
+   "label": "Switch I",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_9",
+   "label": "Switch O",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_10",
+   "label": "Switch P",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_11",
+   "label": "Switch [",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_12",
+   "label": "Switch ]",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_13",
+   "label": "Switch \\",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r1_14",
+   "label": "Switch PgUp",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_0",
+   "label": "Switch Caps",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_1",
+   "label": "Switch A",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_2",
+   "label": "Switch S",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_3",
+   "label": "Switch D",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_4",
+   "label": "Switch F",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_5",
+   "label": "Switch G",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_6",
+   "label": "Switch H",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_7",
+   "label": "Switch J",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_8",
+   "label": "Switch K",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_9",
+   "label": "Switch L",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_10",
+   "label": "Switch ;",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_11",
+   "label": "Switch '",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_12",
+   "label": "Switch Enter",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r2_13",
+   "label": "Switch PgDn",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_0",
+   "label": "Switch Shift",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_1",
+   "label": "Switch Z",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_2",
+   "label": "Switch X",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_3",
+   "label": "Switch C",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_4",
+   "label": "Switch V",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_5",
+   "label": "Switch B",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_6",
+   "label": "Switch N",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_7",
+   "label": "Switch M",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_8",
+   "label": "Switch ,",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_9",
+   "label": "Switch .",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_10",
+   "label": "Switch /",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_11",
+   "label": "Switch Shift R",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_12",
+   "label": "Switch Up",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r3_13",
+   "label": "Switch End",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_0",
+   "label": "Switch Ctrl",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_1",
+   "label": "Switch Super",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_2",
+   "label": "Switch Alt",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_3",
+   "label": "Switch Space",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_4",
+   "label": "Switch Alt R",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_5",
+   "label": "Switch Fn",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_6",
+   "label": "Switch Ctrl R",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_7",
+   "label": "Switch Left",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_8",
+   "label": "Switch Down",
+   "triangles": 1564
+  },
+  {
+   "id": "sw_r4_9",
+   "label": "Switch Right",
+   "triangles": 1564
+  },
+  {
+   "id": "stab_r0_13",
+   "label": "Stabiliser Backspace",
+   "triangles": 340
+  },
+  {
+   "id": "stab_r2_12",
+   "label": "Stabiliser Enter",
+   "triangles": 340
+  },
+  {
+   "id": "stab_r3_0",
+   "label": "Stabiliser Shift",
+   "triangles": 340
+  },
+  {
+   "id": "stab_r4_3",
+   "label": "Stabiliser Space",
+   "triangles": 340
+  },
+  {
+   "id": "kc_r0_1",
+   "label": "Keycap 1",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_2",
+   "label": "Keycap 2",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_3",
+   "label": "Keycap 3",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_4",
+   "label": "Keycap 4",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_5",
+   "label": "Keycap 5",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_6",
+   "label": "Keycap 6",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_7",
+   "label": "Keycap 7",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_8",
+   "label": "Keycap 8",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_9",
+   "label": "Keycap 9",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_10",
+   "label": "Keycap 0",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_11",
+   "label": "Keycap -",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r0_12",
+   "label": "Keycap =",
+   "triangles": 4856
+  },
+  {
+   "id": "kc_r1_1",
+   "label": "Keycap Q",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_2",
+   "label": "Keycap W",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_3",
+   "label": "Keycap E",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_4",
+   "label": "Keycap R",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_5",
+   "label": "Keycap T",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_6",
+   "label": "Keycap Y",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_7",
+   "label": "Keycap U",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_8",
+   "label": "Keycap I",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_9",
+   "label": "Keycap O",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_10",
+   "label": "Keycap P",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_11",
+   "label": "Keycap [",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r1_12",
+   "label": "Keycap ]",
+   "triangles": 4410
+  },
+  {
+   "id": "kc_r2_1",
+   "label": "Keycap A",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_2",
+   "label": "Keycap S",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_3",
+   "label": "Keycap D",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_4",
+   "label": "Keycap F",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_5",
+   "label": "Keycap G",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_6",
+   "label": "Keycap H",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_7",
+   "label": "Keycap J",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_8",
+   "label": "Keycap K",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_9",
+   "label": "Keycap L",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_10",
+   "label": "Keycap ;",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r2_11",
+   "label": "Keycap '",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r3_1",
+   "label": "Keycap Z",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_2",
+   "label": "Keycap X",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_3",
+   "label": "Keycap C",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_4",
+   "label": "Keycap V",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_5",
+   "label": "Keycap B",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_6",
+   "label": "Keycap N",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_7",
+   "label": "Keycap M",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_8",
+   "label": "Keycap ,",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_9",
+   "label": "Keycap .",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r3_10",
+   "label": "Keycap /",
+   "triangles": 4248
+  },
+  {
+   "id": "kc_r0_13",
+   "label": "Keycap Backspace",
+   "triangles": 6826
+  },
+  {
+   "id": "kc_r0_14",
+   "label": "Keycap Home",
+   "triangles": 4860
+  },
+  {
+   "id": "kc_r1_0",
+   "label": "Keycap Tab",
+   "triangles": 4982
+  },
+  {
+   "id": "kc_r1_13",
+   "label": "Keycap \\",
+   "triangles": 4982
+  },
+  {
+   "id": "kc_r1_14",
+   "label": "Keycap PgUp",
+   "triangles": 4342
+  },
+  {
+   "id": "kc_r2_0",
+   "label": "Keycap Caps",
+   "triangles": 5114
+  },
+  {
+   "id": "kc_r2_13",
+   "label": "Keycap PgDn",
+   "triangles": 4392
+  },
+  {
+   "id": "kc_r3_0",
+   "label": "Keycap Shift",
+   "triangles": 5908
+  },
+  {
+   "id": "kc_r3_11",
+   "label": "Keycap Shift R",
+   "triangles": 5022
+  },
+  {
+   "id": "kc_r3_12",
+   "label": "Keycap Up",
+   "triangles": 4326
+  },
+  {
+   "id": "kc_r3_13",
+   "label": "Keycap End",
+   "triangles": 4326
+  },
+  {
+   "id": "kc_r4_0",
+   "label": "Keycap Ctrl",
+   "triangles": 4738
+  },
+  {
+   "id": "kc_r4_1",
+   "label": "Keycap Super",
+   "triangles": 4738
+  },
+  {
+   "id": "kc_r4_2",
+   "label": "Keycap Alt",
+   "triangles": 4738
+  },
+  {
+   "id": "kc_r4_4",
+   "label": "Keycap Alt R",
+   "triangles": 4450
+  },
+  {
+   "id": "kc_r4_5",
+   "label": "Keycap Fn",
+   "triangles": 4450
+  },
+  {
+   "id": "kc_r4_6",
+   "label": "Keycap Ctrl R",
+   "triangles": 4450
+  },
+  {
+   "id": "kc_r4_7",
+   "label": "Keycap Left",
+   "triangles": 4450
+  },
+  {
+   "id": "kc_r4_8",
+   "label": "Keycap Down",
+   "triangles": 4450
+  },
+  {
+   "id": "kc_r4_9",
+   "label": "Keycap Right",
+   "triangles": 4450
+  },
+  {
+   "id": "kc_r0_0",
+   "label": "Keycap Esc",
+   "triangles": 4860
+  },
+  {
+   "id": "kc_r2_12",
+   "label": "Keycap Enter",
+   "triangles": 6038
+  },
+  {
+   "id": "kc_r4_3",
+   "label": "Keycap Space",
+   "triangles": 9960
+  },
+  {
+   "id": "foot_l",
+   "label": "Flip-out foot, left",
+   "triangles": 1036
+  },
+  {
+   "id": "foot_r",
+   "label": "Flip-out foot, right",
+   "triangles": 1036
+  },
+  {
+   "id": "pad_l",
+   "label": "Front pad, left",
+   "triangles": 1526
+  },
+  {
+   "id": "pad_r",
+   "label": "Front pad, right",
+   "triangles": 1526
+  },
+  {
+   "id": "badge",
+   "label": "Badge",
+   "triangles": 1076
+  }
+ ],
+ "derived": [
+  {
+   "key": "keys",
+   "label": "Keys",
+   "value": 68,
+   "unit": "",
+   "formula": "65 % layout, 16 u x 5 rows",
+   "feature": "switches"
+  },
+  {
+   "key": "case_w",
+   "label": "Case width",
+   "value": 331.2,
+   "unit": "mm",
+   "formula": "16 u + 2 (plate margin + 1.6 + wall)",
+   "feature": "case_bottom"
+  },
+  {
+   "key": "case_d",
+   "label": "Case depth",
+   "value": 121.65,
+   "unit": "mm",
+   "formula": "5 u + 2 (plate margin + 1.6 + wall)",
+   "feature": "case_bottom"
+  },
+  {
+   "key": "plate_over_pcb",
+   "label": "Plate top over the PCB",
+   "value": 5.0,
+   "unit": "mm",
+   "formula": "MX-style stack",
+   "feature": "plate"
+  }
+ ],
+ "hardware": [],
+ "drawing_report": null
+}

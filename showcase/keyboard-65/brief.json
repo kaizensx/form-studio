@@ -1,0 +1,41 @@
+{
+ "name": "65 percent mechanical keyboard",
+ "purpose": "model",
+ "goal": "A gasket-mounted 65 percent mechanical keyboard of original design: 68 keys on a 19.05 mm pitch, a split case (top half and bottom half) with a tucked underside and a crowned top frame, a floating plate on four gasket strips, MX-style switch envelopes on a PCB with a USB-C receptacle, plate stabilisers under the four long keys, sculpted keycaps on a cylindrical row profile, two flip-out feet and two front pads.",
+ "requirements": [
+  "68 keys, 16 u wide and 5 rows, every keycap its own part on its own switch",
+  "Plate 1.5 mm thick, 5 mm over the PCB, with a square cutout under every switch",
+  "Keycap rows with their own height and top tilt; a cylindrical dish on every keycap",
+  "Feet that flip out from their pockets through 90 degrees without touching the case",
+  "153 separate parts in an assembly; no interference"
+ ],
+ "constraints": [
+  "Purpose: a 3D model for rendering and CAD exchange; aluminium case, steel plate, PBT keycaps",
+  "Stated assumption: switch and stabiliser geometry is an envelope of the common MX-style dimensions, not a vendor model"
+ ],
+ "assertions": [
+  {
+   "kind": "part_count",
+   "count": 153
+  },
+  {
+   "kind": "cylinder",
+   "d": 6.0,
+   "of": "boss",
+   "feature": "keycaps_alpha"
+  },
+  {
+   "kind": "cylinder",
+   "d": 2.1,
+   "of": "bore",
+   "feature": "foot_pockets"
+  },
+  {
+   "kind": "cylinder",
+   "d": 2.0,
+   "of": "boss",
+   "feature": "feet"
+  }
+ ],
+ "style": "Warm grey aluminium case, cream alphas, warm grey modifiers, one terracotta accent; soft G2 plan corners, a crowned frame, a flared key opening"
+}

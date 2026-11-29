@@ -325,7 +325,12 @@ def summary(name: str) -> str:
     out += [f"| {r['requirement']} | {r['measured']} | {r.get('tolerance', '')} | {r.get('evidence', '')} | {r['status']} |"
             for r in proof["rows"]]
     out += ["", f"Proof sheet: {proof['summary']}", "", "| Check | Value | Status |", "|---|---|---|"]
-    out += [f"| {c['label']} | {c.get('value', '')} | {c['status']} |" for c in checks]
+    fits = [c for c in checks if str(c.get("id", "")).startswith("asm_fit_")]
+    out += [f"| {c['label']} | {c.get('value', '')} | {c['status']} |" for c in checks
+            if not (len(fits) > 12 and c in fits)]
+    if len(fits) > 12:                                   # a keyboard's 200-odd mates, as one row
+        st = sorted({c["status"] for c in fits})
+        out.append(f"| Joined pairs (mates), each measured at rest | {len(fits)} rows | {', '.join(st)} |")
     out += ["", "| Derived value | Value | Formula |", "|---|---|---|"]
     for r in feats.get("derived") or []:
         val = r["value"]
