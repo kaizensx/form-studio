@@ -69,13 +69,13 @@ def _theme() -> dict:
 T = _theme()
 # Lightdesk, the approved direction (docs/design/directions/h/style.css): a near-black studio, warm key light, and one
 # accent, cyan, for "this is where you are". Set here so the drawings match the website and the app's new look;
-# the mark is the brand's (brand/build.py): a clay F with its origin in the accent.
+# the mark is the brand's (brand/build.py): the Matriz, a clay plate with the F cut out and the datum in the accent.
 T.update(plate="#0b0b0c", plate1="#121213", plate2="#19191a", plate3="#232324", plate4="#2f2f31", well="#070708",
          ink="#f4f3f1", ink2="#a9a8a5", ink3="#7d7c78", ink4="#4c4b48", datum="#3ee6ff", datumInk="#0b0b0c",
          blueprint="#3ee6ff", amber="#f2c36b", signal="#ff6f51", clay="#d8d3c8")
 T["pass"] = "#7bd88f"
 KEY = "#ffe9cf"
-MARK_ORIGIN, MARK_ORIGIN_LIGHT = "#3ee6ff", "#0a8fb3"   # the mark's origin: cyan on the room, its deep shade on paper
+MARK_ORIGIN, MARK_ORIGIN_LIGHT = "#3ee6ff", "#06708d"   # the mark's datum square: cyan on the room, the light datum on paper
 
 
 def alpha(hexv: str, a: float) -> str:
@@ -701,27 +701,28 @@ LOGO_FORM = re.search(r'var form = "([^"]+)"', _LP).group(1)
 LOGO_STUDIO = re.search(r'var studio = "([^"]+)"', _LP).group(1)
 LOGO_W = float(re.search(r"width = ([\d.]+)", _LP).group(1))
 LOGO_CAP = float(re.search(r"capHeight = ([\d.]+)", _LP).group(1))
+LOGO_SIDE = float(re.search(r"side = ([\d.]+)", _LP).group(1))
+LOGO_WX = float(re.search(r"wordX = ([\d.]+)", _LP).group(1))
+LOGO_WY = float(re.search(r"wordY = ([\d.]+)", _LP).group(1))
+LOGO_WK = float(re.search(r"wordK = ([\d.]+)", _LP).group(1))
+LOGO_PLATE = "M46 0H84L98 14V98H14L0 84V46Z M30 23H76V39H47V47H66V62H47V77H30Z"   # brand/masters/form-studio-matriz.svg
 
 
 def logo(svg: Svg, x, cy, size=14, ink=None, ink2=None, cls="", part=None, word=True, datum=None) -> float:
-    """Logo.qml: the F as a coordinate frame (the origin in datum, the arms in clay) and the wordmark outlines,
-    left edge at x, centred on cy. Returns the width."""
-    u = size / 48
+    """Logo.qml: the Matriz (the owner's plate with the F cut out, and the datum square, in a 98-unit square) and
+    the wordmark outlines, left edge at x, centred on cy. Returns the width."""
+    u = size / LOGO_SIDE
     y = cy - size / 2
-    cut = 2 * u if size >= 24 else 0
     clay = part or T["clay"]
     out = ['<g%s>' % (' class="%s"' % cls if cls else "")]
-    out.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>' % (f1(x), f1(y), "%.2f" % (12 * u), "%.2f" % (12 * u), datum or MARK_ORIGIN))
-    for rx, ry, rw, rh in ((12 * u + cut, 0, 28 * u - cut, 12 * u), (0, 12 * u + cut, 12 * u, 36 * u - cut), (12 * u, 20 * u, 20 * u, 12 * u)):
-        out.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>' % (x + rx, y + ry, rw, rh, clay))
-    w = 40 * u
+    out.append('<g transform="translate(%.2f %.2f) scale(%.5f)"><path d="%s" fill="%s" fill-rule="evenodd"/>'
+               '<path d="M0 0H18V18H0Z" fill="%s"/></g>' % (x, y, u, LOGO_PLATE, clay, datum or MARK_ORIGIN))
+    w = size
     if word:
-        cap = size / 1.5
-        k = cap / LOGO_CAP
-        wx, wy = x + 40 * u + 0.42 * size, y + (size - cap) / 2
+        k = LOGO_WK * u
         out.append('<g transform="translate(%.2f %.2f) scale(%.5f)"><path d="%s" fill="%s"/><path d="%s" fill="%s"/></g>'
-                   % (wx, wy, k, LOGO_FORM, ink or T["ink"], LOGO_STUDIO, ink2 or T["ink2"]))
-        w += 0.42 * size + LOGO_W * k
+                   % (x + LOGO_WX * u, y + LOGO_WY * u, k, LOGO_FORM, ink or T["ink"], LOGO_STUDIO, ink2 or T["ink2"]))
+        w = LOGO_WX * u + LOGO_W * k
     out.append("</g>")
     svg.add("".join(out))
     return w

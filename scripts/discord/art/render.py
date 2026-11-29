@@ -4,7 +4,8 @@ profile banner.
     .venv/bin/python scripts/discord/art/render.py          # writes art/guides/<slug>.png, art/banner.html,
                                                             # art/banner.png, art/profile-banner.png and art/icon.png
 
-art/icon.png, the server's icon and the bot's avatar, is the app icon at 512 px (brand/build.py draws it).
+art/icon.png, the server's icon and the bot's avatar, is brand/upload/discord-server-icon-512.png: the mark on the room,
+clear of the circle Discord crops it to (brand/build.py draws it).
 
 art/welcome.gif is the same banner in motion: art/frames.py records art/banner.html.
 
@@ -135,7 +136,7 @@ def render(jobs):
 
 
 def main():
-    shutil.copyfile(ROOT / "form" / "app" / "assets" / "icon-512.png", HERE / "icon.png")
+    shutil.copyfile(ROOT / "brand" / "upload" / "discord-server-icon-512.png", HERE / "icon.png")
     print((HERE / "icon.png").relative_to(ROOT), "512 x 512")
     # also what art/frames.py records for welcome.gif; its links are relative, so the file is the same on any machine
     (HERE / "banner.html").write_text(banner().replace(ROOT.as_uri(), "../../.."), encoding="utf-8")

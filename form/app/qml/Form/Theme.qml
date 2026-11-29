@@ -86,9 +86,9 @@ QtObject {
     readonly property color pass: dark ? "#7bd88f" : "#1a7a3a"
     readonly property color annotate: dark ? "#c7b2ff" : "#6f49cc"              // selections and annotations on the part
     readonly property color clay: "#d8d3c8"   // the part itself, the same in both
-    // the mark, as brand/README.md sets it on graphite and on a light ground
-    readonly property color markPart: dark ? clay : "#0e1113"
-    readonly property color markOrigin: dark ? "#1fcff2" : "#0a8fb3"              // the mark's origin square: the accent as the brand sets it at small sizes
+    // the mark (the Matriz), as brand/README.md sets it on the room and on paper
+    readonly property color markPart: dark ? clay : "#161616"                     // the plate
+    readonly property color markOrigin: dark ? "#3ee6ff" : "#06708d"              // the datum square: on paper, the light datum
     readonly property color markInk: dark ? "#f4f3f1" : "#161616"   // "Form"
     readonly property color markInk2: dark ? "#a9a8a5" : "#5d5c59"   // "Studio"
     readonly property color datumHi: dark ? "#7ff0ff" : "#055d76"   // the accent, hovered
