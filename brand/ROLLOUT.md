@@ -70,7 +70,8 @@ GitHub's social preview and avatar, and Discord's server icon, banner, emoji and
 
 - `brand/options/` and `docs/design/directions/` keep the earlier mark: they are the record of how the brand was
   chosen, not surfaces anyone sees in the product.
-- `scripts/discord/art/banner.png`, `profile-banner.png`, `welcome.gif` and `guides/*.png` were drawn with the old
-  lockup. `scripts/discord/art/render.py` redraws them from `brand/lockup.svg`, but it opens a web view window, so it
-  was not run here; run it when a window on screen is fine (see OWNER_STEPS.md).
+- `scripts/discord/art/welcome.gif` still has the old lockup (its recorder opens a window; OWNER_STEPS.md). The guide
+  covers and banners are redrawn, but their drawings of the app come from `docs/readme/*.svg` (old until the README
+  branch reruns `scripts/readme_art.py`).
+- The full list, surface by surface, with what is still old and why: [`AUDIT.md`](AUDIT.md).
 - `docs/readme/*.svg` are redrawn only when `scripts/readme_art.py` is run (the README branch owns that run).

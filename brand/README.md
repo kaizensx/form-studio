@@ -34,7 +34,8 @@ record of the choice.
 | `cad-part.png`, `cad_part.py` | The build on the social card and the README banner: the two-stage planetary gearbox from the engine's showcase export (branch `showcase`, `showcase/planetary-gearbox/features.glb` and `explode.json`, exploded to 0.45), drawn in the app's CAD look (flat light grey, crisp edges, orthographic; no photoreal render). Redraw it with `.venv/bin/python brand/cad_part.py features.glb explode.json --explode-k=0.45 --size 1400x1000` |
 | `build.py` | Builds all of the above, the app's icons and the outlines `Logo.qml` draws |
 
-Where each surface takes its files from: [`ROLLOUT.md`](ROLLOUT.md).
+Where each surface takes its files from: [`ROLLOUT.md`](ROLLOUT.md). Every place the mark appears, and what is still
+old: [`AUDIT.md`](AUDIT.md).
 
 Rebuild everything with `QT_QPA_PLATFORM=offscreen .venv/bin/python brand/build.py` (PySide6, Pillow and fonttools
 from the dev environment; macOS for `iconutil`). `--site` also copies the web files into `site/`. Never edit an
