@@ -61,6 +61,25 @@
     "gallery",
     "demo"
    ]
+  },
+  {
+   "slug": "desk-lamp",
+   "name": "Articulated desk lamp",
+   "summary": "Desk lamp with a weighted turned base, a swivelling turret, two tapering lofted arms on forked pivots with torsion springs and knurled knobs, and a sculpted head with an LED board and a recessed diffuser.",
+   "rev": 1,
+   "json": "desk-lamp.json",
+   "glb": "desk-lamp.glb",
+   "glb_bytes": 1070440,
+   "parts": 14,
+   "features": 23,
+   "joints": 4,
+   "build_s": 7.53,
+   "checks_pass": 16,
+   "checks": 18,
+   "provisional": false,
+   "roles": [
+    "gallery"
+   ]
   }
  ]
 }

@@ -104,7 +104,7 @@ def foot(prefix: str) -> str:
         <a class="brand" href="{home}"><img class="lk-d" src="{prefix}assets/lockup.svg" alt="Form Studio" width="143" height="22"><img class="lk-l" src="{prefix}assets/lockup-light.svg" alt="" width="143" height="22"></a>
         <p>Describe a part, get editable CAD. Open source, MIT licence.</p>
       </div>
-      <nav aria-label="Product"><span class="cap">Product</span><a href="{home}#top">Feature stack</a><a href="{home}#drawing">Drawing</a><a href="{home}#designs">Designs</a><a href="{home}#demos">See it work</a><a href="{home}#capabilities">Capabilities</a><a href="{home}#agent">Agents</a><a href="{home}#download">Download</a><a href="{home}#faq">Questions</a></nav>
+      <nav aria-label="Product"><span class="cap">Product</span><a href="{home}#top">Overview</a><a href="{home}#drawing">Drawing</a><a href="{home}#designs">Designs</a><a href="{home}#demos">See it work</a><a href="{home}#capabilities">Capabilities</a><a href="{home}#agent">Agents</a><a href="{home}#download">Download</a><a href="{home}#faq">Questions</a></nav>
       <nav aria-label="Measured"><span class="cap">Measured</span><a href="{prefix}measure/">How we measure</a><a href="{prefix}benchmarks.html">Benchmarks</a><a href="{prefix}bench/">Build timings</a><a href="{prefix}compat/">Compatibility</a><a href="{prefix}status/">Status</a></nav>
       <nav aria-label="Docs"><span class="cap">Docs</span><a href="{prefix}docs/features.html">Features</a><a href="{prefix}docs/app.html">The app</a><a href="{prefix}docs/cli.html">Command line</a><a href="{prefix}docs/mcp.html">MCP tools</a><a href="{prefix}docs/changelog.html">Changelog</a></nav>
       <nav aria-label="Community"><span class="cap">Community</span><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="{REPO}/discussions">Discussions</a><a href="{REPO}/issues/new/choose">Report an issue</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contributing</a></nav>
@@ -135,6 +135,18 @@ def expected(rel: str) -> tuple[str, str] | None:
     return None
 
 
+def page_assets(text: str, prefix: str) -> str:
+    """Every page but the home page carries the shared page language: css/pages.css after its own sheets and
+    js/page.js (the nav, and the quiet motion)."""
+    css = f'<link rel="stylesheet" href="{prefix}css/pages.css">'
+    js = f'<script type="module" src="{prefix}js/page.js"></script>'
+    if css not in text:
+        text = text.replace("</head>", f"{css}\n</head>", 1)
+    if js not in text:
+        text = text.replace("</head>", f"{js}\n</head>", 1)
+    return text
+
+
 def stamp(site: Path) -> list[str]:
     """Write the shared nav and footer into each hand-written page. Returns the pages it changed."""
     changed = []
@@ -143,6 +155,8 @@ def stamp(site: Path) -> list[str]:
         text = f.read_text(encoding="utf-8")
         new = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda _m: nav(prefix, cur), text, count=1, flags=re.S)
         new = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda _m: foot(prefix), new, count=1, flags=re.S)
+        if path != "index.html":
+            new = page_assets(new, prefix)
         if new != text:
             f.write_text(new, encoding="utf-8")
             changed.append(path)

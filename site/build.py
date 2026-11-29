@@ -99,7 +99,7 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Form Studio docs</title>
 <meta name="description" content="{desc}">
-<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1c1d20" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#eeece8" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="{base}docs/{file}">
 <meta property="og:type" content="article">
@@ -118,14 +118,17 @@ PAGE = """<!doctype html>
 <link rel="preload" href="../fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../css/site.css">
 <link rel="stylesheet" href="../css/docs.css">
+<link rel="stylesheet" href="../css/pages.css">
 <script>document.documentElement.classList.add("js");try{{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}}catch(e){{}}</script>
-<script type="module" src="../js/nav.js"></script>
+<script type="module" src="../js/page.js"></script>
 <script type="module" src="../js/docs.js"></script>
 </head>
 <body>
 {navhtml}
 <div class="wrap docs">
   <nav class="docs-nav" aria-label="Docs">
+    <label class="docs-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="docs-q" placeholder="Search the docs" aria-label="Search the docs" aria-controls="docs-results" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd></label>
+    <ul class="docs-results" id="docs-results" hidden></ul>
     <details class="dn" open><summary><span class="cap">Docs</span><b>{title}</b></summary>
 {nav}
     </details>
@@ -267,6 +270,7 @@ def main() -> int:
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
     urls = ["", "docs/", "measure/", "benchmarks.html", "status/"]
+    index_rows = []                     # the docs search: each page's title and its headings, as the pages have them
     for slug, source, title, desc in PAGES:
         text = (ROOT / source).read_text(encoding="utf-8")
         out, tokens = render(text)
@@ -276,6 +280,14 @@ def main() -> int:
                            nav=nav(slug), src=src, body=body, navhtml=NAVHTML, foothtml=FOOTHTML, group=group_of(slug),
                            toc=toc(tokens), pager=pager(slug))
         (OUT / f"{slug}.html").write_text(page, encoding="utf-8")
+        heads = []
+        def walk(ts):
+            for t in ts:
+                if t.get("level") in (2, 3):
+                    heads.append({"id": t["id"], "t": html.unescape(re.sub(r"<[^>]+>", "", t["name"]))})
+                walk(t.get("children", []))
+        walk(tokens)
+        index_rows.append({"slug": slug, "title": title, "group": group_of(slug), "desc": desc, "h": heads})
         urls.append(f"docs/{slug}.html")
         print("docs", slug, "<-", source)
 
@@ -291,6 +303,9 @@ def main() -> int:
     (OUT / "index.html").write_text(PAGE.format(title="Docs", desc="Form Studio documentation: features, the desktop app, the command line, MCP tools, architecture and compatibility.",
                                                 file="", base=BASE, repo=REPO, nav=nav("index"), src="", body=index, navhtml=NAVHTML, foothtml=FOOTHTML,
                                                 group="Overview", toc="", pager=""), encoding="utf-8")
+
+    import json
+    (OUT / "search.json").write_text(json.dumps(index_rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     today = _dt.date.today().isoformat()
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']

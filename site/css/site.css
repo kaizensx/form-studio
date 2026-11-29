@@ -8,9 +8,11 @@
 
 :root, .island {
   /* every colour below is Form Studio's own token (form/app/qml/Form/Theme.qml), dark and light, set here once */
-  color-scheme: dark; --nav-bg: rgba(11,11,12,.84); --shadow: 0 30px 80px -30px rgba(0,0,0,.7);
+  color-scheme: dark; --nav-bg: rgba(28,29,32,.84); --shadow: 0 30px 80px -30px rgba(0,0,0,.7);
   /* the app's room (Theme.qml `room`: top, upper wall, the lit floor, the foot) and its plates, lowest to highest */
   --room0: #0a0a0b; --room1: #131314; --room2: #1b1b1c; --room3: #0d0d0e;
+  /* the room as the app renders it, washed by its cool key light (sampled from the app's workspace): the page */
+  --bg-key: #22282f; --bg-top: #1c1d20; --bg-bot: #17181a; --bg-edge: #161719;
   --well: #0e0e10; --plate: #0b0b0c; --plate1: #161617; --plate2: #1c1c1e; --plate3: #252527; --plate4: #313134;
   /* ink (Theme.qml ink, ink2, ink3, ink4) */
   --ink: #f4f3f1; --ink2: #a9a8a5; --ink3: #74736f; --ink3-app: #74736f; --ink4: #4d4c4a;
@@ -40,6 +42,7 @@
 :root[data-theme="light"] {
   color-scheme: light; --nav-bg: rgba(238,236,232,.84); --shadow: 0 30px 70px -34px rgba(60,50,40,.35);
   --room0: #e6e3de; --room1: #efede9; --room2: #f6f5f2; --room3: #e4e1dc;
+  --bg-key: #f6f5f2; --bg-top: #efede9; --bg-bot: #e6e3de; --bg-edge: #e4e1dc;
   --well: #ffffff; --plate: #eeece8; --plate1: #f4f2ef; --plate2: #f9f8f6; --plate3: #ffffff; --plate4: #e9e6e1;
   --ink: #161616; --ink2: #5d5c59; --ink3: #8b8a86; --ink3-app: #8b8a86; --ink4: #b3b1ac;
   --rule: rgba(20,17,14,.09); --rule2: rgba(20,17,14,.13); --rule3: rgba(20,17,14,.26);
@@ -55,6 +58,8 @@
   :root:not([data-theme="dark"]) {
     color-scheme: light; --nav-bg: rgba(238,236,232,.84); --shadow: 0 30px 70px -34px rgba(60,50,40,.35);
     --room0: #e6e3de; --room1: #efede9; --room2: #f6f5f2; --room3: #e4e1dc;
+    --bg-key: #f6f5f2; --bg-top: #efede9; --bg-bot: #e6e3de; --bg-edge: #e4e1dc;
+  --bg-key: #f6f5f2; --bg-top: #efede9; --bg-bot: #e6e3de; --bg-edge: #e4e1dc;
     --well: #ffffff; --plate: #eeece8; --plate1: #f4f2ef; --plate2: #f9f8f6; --plate3: #ffffff; --plate4: #e9e6e1;
     --ink: #161616; --ink2: #5d5c59; --ink3: #8b8a86; --ink3-app: #8b8a86; --ink4: #b3b1ac;
     --rule: rgba(20,17,14,.09); --rule2: rgba(20,17,14,.13); --rule3: rgba(20,17,14,.26);
@@ -74,7 +79,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-to
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
   margin: 0; color: var(--ink);
-  background: radial-gradient(110% 85% at 50% 60%, var(--room2), var(--room1) 40%, var(--room0) 80%) fixed, var(--room0); font-family: var(--sans); font-size: 16px; line-height: 1.6;
+  background: radial-gradient(72% 78% at 70% 45%, var(--bg-key), var(--bg-key) 24%, transparent 82%) fixed, linear-gradient(var(--bg-top), var(--bg-bot)) fixed, var(--bg-edge); font-family: var(--sans); font-size: 16px; line-height: 1.6;
   font-weight: 420; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
   overflow-x: clip;
 }
