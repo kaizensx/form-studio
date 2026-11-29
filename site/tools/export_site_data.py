@@ -71,6 +71,7 @@ class GLB:
     def __init__(self):
         self.bin = bytearray()
         self.views, self.accessors, self.meshes, self.nodes = [], [], [], []
+        self._shared: dict[tuple, list] = {}       # meshes already written, by triangles and box (see add)
 
     def _view(self, data: bytes, target: int | None) -> int:
         while len(self.bin) % 4:
@@ -96,6 +97,17 @@ class GLB:
         q = np.round((P - lo) / span * 65534 - 32767).clip(-32767, 32767).astype("<i2")
         pad = np.zeros((len(q), 1), "<i2")                      # int16 VEC3 needs 4-byte aligned elements
         data = np.hstack([q, pad]).tobytes()
+        half = (np.asarray(span) / 2).tolist()
+        centre = (np.asarray(lo) + np.asarray(span) / 2).tolist()
+        # the same shape again (a keycap, a switch, a screw), placed elsewhere: same triangles, same box, and every
+        # quantised position within one step of a mesh already written (a step is the box / 65534, 0.0003 mm on a
+        # keycap; a copy differs from the first only where rounding fell the other way). The node reuses that mesh
+        # with its own translation; nothing else is simplified (site/js/data.js loadGLB places each node).
+        key = (T.astype("<u4").tobytes() if T is not None else b"", lines, len(q), tuple(round(h, 6) for h in half))
+        for q0, mesh in self._shared.get(key, []):
+            if np.abs(q0.astype(np.int32) - q).max() <= 1:
+                self.nodes.append({"name": name, "mesh": mesh, "translation": centre, "scale": half, "extras": extras})
+                return
         v = self._view(data, 34962)
         self.views[v]["byteStride"] = 8
         mn, mx = q.min(axis=0).tolist(), q.max(axis=0).tolist()
@@ -106,8 +118,7 @@ class GLB:
             iv = self._view(T.astype("<u4" if wide else "<u2").tobytes(), 34963)
             prim["indices"] = self._acc(iv, 5125 if wide else 5123, int(T.size), "SCALAR")
         self.meshes.append({"name": name, "primitives": [prim]})
-        half = (np.asarray(span) / 2).tolist()
-        centre = (np.asarray(lo) + np.asarray(span) / 2).tolist()
+        self._shared.setdefault(key, []).append((q, len(self.meshes) - 1))
         self.nodes.append({"name": name, "mesh": len(self.meshes) - 1, "translation": centre, "scale": half, "extras": extras})
 
     def write(self, path: Path, extras: dict) -> int:

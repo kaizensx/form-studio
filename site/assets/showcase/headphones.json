@@ -41,7 +41,7 @@
    189.0
   ]
  ],
- "build_s": 65.34,
+ "build_s": 51.62,
  "parts": [
   {
    "id": "headband",
@@ -951,7 +951,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.354,
+   "build_s": 0.265,
    "dvol_mm3": 43352.425
   },
   {
@@ -969,7 +969,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 1.282,
+   "build_s": 0.921,
    "dvol_mm3": 1940.287
   },
   {
@@ -987,7 +987,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 1.054,
+   "build_s": 0.665,
    "dvol_mm3": -28.335
   },
   {
@@ -1003,7 +1003,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.192,
+   "build_s": 0.111,
    "dvol_mm3": 18790.776
   },
   {
@@ -1021,7 +1021,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.2,
+   "build_s": 0.116,
    "dvol_mm3": 16975.229
   },
   {
@@ -1037,7 +1037,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.181,
+   "build_s": 0.106,
    "dvol_mm3": 24489.468
   },
   {
@@ -1053,7 +1053,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.551,
+   "build_s": 0.314,
    "dvol_mm3": 131438.856
   },
   {
@@ -1068,7 +1068,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 1.884,
+   "build_s": 1.148,
    "dvol_mm3": -73.186
   },
   {
@@ -1083,7 +1083,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.264,
+   "build_s": 0.151,
    "dvol_mm3": 77.379
   },
   {
@@ -1101,7 +1101,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 1.069,
+   "build_s": 0.662,
    "dvol_mm3": 15893.018
   },
   {
@@ -1117,7 +1117,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.432,
+   "build_s": 0.27,
    "dvol_mm3": 1934.637
   },
   {
@@ -1133,7 +1133,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 2.324,
+   "build_s": 1.336,
    "dvol_mm3": 12734.678
   },
   {
@@ -1148,7 +1148,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 2.233,
+   "build_s": 1.429,
    "dvol_mm3": 63960.136
   },
   {
@@ -1163,7 +1163,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.753,
+   "build_s": 0.491,
    "dvol_mm3": 45038.647
   },
   {
@@ -1179,7 +1179,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 52.571,
+   "build_s": 43.633,
    "dvol_mm3": -196.784
   }
  ],
@@ -1591,8 +1591,8 @@
    "id": "asm_budget",
    "label": "Assembly checks finished in their time budget",
    "status": "PASS",
-   "value": "30.4 s of 600 s",
-   "detail": "Every check above ran to the end. Time per stage: mesh 1.36 s, rest 5.37 s, fits 1.32 s, joint fold_r 4.85 s, joint slide_r 5.29 s, joint tilt_r 0.8 s, joint fold_l 4.65 s, joint slide_l 5.7 s, joint tilt_l 0.86 s, joint press 0.18 s, access 0 s.",
+   "value": "32.3 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 1.35 s, rest 5.48 s, fits 1.28 s, joint fold_r 5.08 s, joint slide_r 5.58 s, joint tilt_r 1 s, joint fold_l 5.55 s, joint slide_l 5.87 s, joint tilt_l 0.91 s, joint press 0.2 s, access 0 s.",
    "evidence": "computed"
   },
   {
@@ -1610,7 +1610,7 @@
    "step": {
     "name": "headphones_r01.step",
     "bytes": 18804427,
-    "sha256": "f85b8f904a4addcf59f868125fcc4e9fc56e9ed1a60c689fdf003c69a8823984"
+    "sha256": "8d3093033910b93df6ef802bca0b4eca1ddb2034d2d0f86f73a77aa3529b567e"
    },
    "stl": {
     "name": "headphones_r01.stl",
@@ -1644,7 +1644,7 @@
    "solids": 19,
    "rung": "welded",
    "deviation_mm": 0.01,
-   "seconds": 34.13,
+   "seconds": 32.16,
    "per_solid": [
     {
      "solid": 0,
@@ -1656,7 +1656,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 8.22
+       "at_s": 7.9
       }
      ]
     },
@@ -1670,7 +1670,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 8.66
+       "at_s": 8.3
       }
      ]
     },
@@ -1684,7 +1684,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 8.8
+       "at_s": 8.44
       }
      ]
     },
@@ -1698,7 +1698,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 8.93
+       "at_s": 8.56
       }
      ]
     },
@@ -1712,7 +1712,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 9.83
+       "at_s": 9.4
       }
      ]
     },
@@ -1726,7 +1726,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 10.71
+       "at_s": 10.25
       }
      ]
     },
@@ -1740,7 +1740,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 10.86
+       "at_s": 10.4
       }
      ]
     },
@@ -1754,7 +1754,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 11.01
+       "at_s": 10.54
       }
      ]
     },
@@ -1768,7 +1768,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 11.13
+       "at_s": 10.65
       }
      ]
     },
@@ -1782,7 +1782,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 11.25
+       "at_s": 10.77
       }
      ]
     },
@@ -1796,7 +1796,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 11.26
+       "at_s": 10.78
       }
      ]
     },
@@ -1810,7 +1810,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 11.44
+       "at_s": 10.95
       }
      ]
     },
@@ -1824,7 +1824,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 11.62
+       "at_s": 11.12
       }
      ]
     },
@@ -1838,7 +1838,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 11.62
+       "at_s": 11.12
       }
      ]
     },
@@ -1852,7 +1852,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 11.63
+       "at_s": 11.12
       }
      ]
     },
@@ -1866,7 +1866,7 @@
       {
        "rung": "mesh",
        "open_edges": 187,
-       "at_s": 11.66,
+       "at_s": 11.15,
        "note": {
         "faces_without_triangles": 1
        }
@@ -1874,7 +1874,7 @@
       {
        "rung": "finer",
        "open_edges": 188,
-       "at_s": 13.65,
+       "at_s": 12.99,
        "note": {
         "tolerance": 0.005,
         "faces_without_triangles": 1
@@ -1883,7 +1883,7 @@
       {
        "rung": "finer",
        "open_edges": 109,
-       "at_s": 15.23,
+       "at_s": 14.65,
        "note": {
         "tolerance": 0.01,
         "faces_without_triangles": 1
@@ -1892,7 +1892,7 @@
       {
        "rung": "finer",
        "open_edges": 15,
-       "at_s": 17.32,
+       "at_s": 16.72,
        "note": {
         "tolerance": 0.0025
        }
@@ -1900,7 +1900,7 @@
       {
        "rung": "finer",
        "open_edges": 10,
-       "at_s": 19.93,
+       "at_s": 19.27,
        "note": {
         "tolerance": 0.001
        }
@@ -1908,7 +1908,7 @@
       {
        "rung": "sewn",
        "open_edges": 185,
-       "at_s": 21.72,
+       "at_s": 20.95,
        "note": {
         "sewing_mm": 0.001,
         "faces_without_triangles": 1
@@ -1917,7 +1917,7 @@
       {
        "rung": "welded",
        "open_edges": 0,
-       "at_s": 22.42,
+       "at_s": 21.56,
        "note": {
         "weld_mm": 0.0001,
         "stitch_mm": 0.0025,
@@ -1939,7 +1939,7 @@
       {
        "rung": "mesh",
        "open_edges": 187,
-       "at_s": 22.46,
+       "at_s": 21.6,
        "note": {
         "faces_without_triangles": 1
        }
@@ -1947,7 +1947,7 @@
       {
        "rung": "finer",
        "open_edges": 188,
-       "at_s": 24.53,
+       "at_s": 23.29,
        "note": {
         "tolerance": 0.005,
         "faces_without_triangles": 1
@@ -1956,7 +1956,7 @@
       {
        "rung": "finer",
        "open_edges": 109,
-       "at_s": 26.31,
+       "at_s": 24.85,
        "note": {
         "tolerance": 0.01,
         "faces_without_triangles": 1
@@ -1965,7 +1965,7 @@
       {
        "rung": "finer",
        "open_edges": 15,
-       "at_s": 28.48,
+       "at_s": 26.88,
        "note": {
         "tolerance": 0.0025
        }
@@ -1973,7 +1973,7 @@
       {
        "rung": "finer",
        "open_edges": 10,
-       "at_s": 31.21,
+       "at_s": 29.38,
        "note": {
         "tolerance": 0.001
        }
@@ -1981,7 +1981,7 @@
       {
        "rung": "sewn",
        "open_edges": 185,
-       "at_s": 33.04,
+       "at_s": 31.11,
        "note": {
         "sewing_mm": 0.001,
         "faces_without_triangles": 1
@@ -1990,7 +1990,7 @@
       {
        "rung": "welded",
        "open_edges": 0,
-       "at_s": 33.65,
+       "at_s": 31.69,
        "note": {
         "weld_mm": 0.0001,
         "stitch_mm": 0.0025,
@@ -2012,7 +2012,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 33.85
+       "at_s": 31.89
       }
      ]
     },
@@ -2026,7 +2026,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 34.13
+       "at_s": 32.15
       }
      ]
     }

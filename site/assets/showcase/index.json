@@ -12,7 +12,7 @@
    "parts": 25,
    "features": 36,
    "joints": 9,
-   "build_s": 17.29,
+   "build_s": 18.79,
    "checks_pass": 48,
    "checks": 49,
    "provisional": false,
@@ -36,7 +36,7 @@
    "parts": 13,
    "features": 34,
    "joints": 2,
-   "build_s": 6.01,
+   "build_s": 5.67,
    "checks_pass": 18,
    "checks": 19,
    "provisional": false,
@@ -55,11 +55,11 @@
    "rev": 1,
    "json": "precision-vise.json",
    "glb": "precision-vise.glb",
-   "glb_bytes": 643256,
+   "glb_bytes": 639484,
    "parts": 9,
    "features": 24,
    "joints": 2,
-   "build_s": 7.74,
+   "build_s": 8.22,
    "checks_pass": 15,
    "checks": 16,
    "provisional": false,
@@ -72,26 +72,26 @@
    "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/precision-vise/precision-vise.step"
   },
   {
-   "slug": "desk-lamp",
-   "name": "Articulated desk lamp",
-   "summary": "Desk lamp with a weighted turned base, a swivelling turret, two tapering lofted arms on forked pivots with torsion springs and knurled knobs, and a sculpted head with an LED board and a recessed diffuser.",
+   "slug": "keyboard-65",
+   "name": "65 % mechanical keyboard",
+   "summary": "Gasket-mounted 65 % keyboard: two-piece case with a crowned top frame, floating plate on gasket strips, MX-style switches, plate stabilisers, sculpted row-profile keycaps and flip-out feet.",
    "rev": 1,
-   "json": "desk-lamp.json",
-   "glb": "desk-lamp.glb",
-   "glb_bytes": 1070440,
-   "parts": 14,
-   "features": 23,
-   "joints": 4,
-   "build_s": 7.53,
-   "checks_pass": 16,
-   "checks": 18,
+   "json": "keyboard-65.json",
+   "glb": "keyboard-65.glb",
+   "glb_bytes": 1059472,
+   "parts": 153,
+   "features": 24,
+   "joints": 2,
+   "build_s": 15.17,
+   "checks_pass": 234,
+   "checks": 235,
    "provisional": false,
    "roles": [
     "gallery",
     "showcase"
    ],
-   "source_url": "",
-   "step_url": ""
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/keyboard-65/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/keyboard-65/keyboard-65.step"
   },
   {
    "slug": "headphones",
@@ -104,7 +104,7 @@
    "parts": 19,
    "features": 15,
    "joints": 7,
-   "build_s": 65.34,
+   "build_s": 51.62,
    "checks_pass": 24,
    "checks": 26,
    "provisional": false,
@@ -112,8 +112,30 @@
     "gallery",
     "showcase"
    ],
-   "source_url": "",
-   "step_url": ""
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/headphones/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/headphones/headphones.step"
+  },
+  {
+   "slug": "desk-lamp",
+   "name": "Articulated desk lamp",
+   "summary": "Desk lamp with a weighted turned base, a swivelling turret, two tapering lofted arms on forked pivots with torsion springs and knurled knobs, and a sculpted head with an LED board and a recessed diffuser.",
+   "rev": 1,
+   "json": "desk-lamp.json",
+   "glb": "desk-lamp.glb",
+   "glb_bytes": 1067520,
+   "parts": 14,
+   "features": 23,
+   "joints": 4,
+   "build_s": 8.37,
+   "checks_pass": 16,
+   "checks": 18,
+   "provisional": false,
+   "roles": [
+    "gallery",
+    "showcase"
+   ],
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/desk-lamp/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/desk-lamp/desk-lamp.step"
   }
  ]
 }

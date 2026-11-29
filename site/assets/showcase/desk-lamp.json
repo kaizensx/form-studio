@@ -41,7 +41,7 @@
    316.85
   ]
  ],
- "build_s": 7.53,
+ "build_s": 8.37,
  "parts": [
   {
    "id": "pad",
@@ -667,7 +667,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.064,
+   "build_s": 0.065,
    "dvol_mm3": -188738.242
   },
   {
@@ -682,7 +682,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.018,
+   "build_s": 0.019,
    "dvol_mm3": -1025.762
   },
   {
@@ -728,7 +728,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.022,
+   "build_s": 0.023,
    "dvol_mm3": 38095.108
   },
   {
@@ -758,7 +758,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 1.573,
+   "build_s": 1.821,
    "dvol_mm3": 35635.839
   },
   {
@@ -773,7 +773,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.184,
+   "build_s": 0.202,
    "dvol_mm3": -856.821
   },
   {
@@ -788,7 +788,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.199,
+   "build_s": 0.228,
    "dvol_mm3": 2539.799
   },
   {
@@ -803,7 +803,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.129,
+   "build_s": 0.146,
    "dvol_mm3": 29695.347
   },
   {
@@ -818,7 +818,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.093,
+   "build_s": 0.103,
    "dvol_mm3": -1493.52
   },
   {
@@ -833,7 +833,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.273,
+   "build_s": 0.32,
    "dvol_mm3": 28730.719
   },
   {
@@ -848,7 +848,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.722,
+   "build_s": 0.613,
    "dvol_mm3": 2692.152
   },
   {
@@ -863,7 +863,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 1.468,
+   "build_s": 1.526,
    "dvol_mm3": 432.95
   },
   {
@@ -878,7 +878,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.353,
+   "build_s": 0.454,
    "dvol_mm3": -858.189
   },
   {
@@ -893,7 +893,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.302,
+   "build_s": 0.355,
    "dvol_mm3": 7039.108
   },
   {
@@ -908,7 +908,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.187,
+   "build_s": 0.203,
    "dvol_mm3": 11804.153
   },
   {
@@ -923,7 +923,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.364,
+   "build_s": 0.426,
    "dvol_mm3": 3650.722
   },
   {
@@ -938,7 +938,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.392,
+   "build_s": 0.474,
    "dvol_mm3": 2704.875
   },
   {
@@ -953,7 +953,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.422,
+   "build_s": 0.489,
    "dvol_mm3": 1900.399
   },
   {
@@ -968,7 +968,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.353,
+   "build_s": 0.417,
    "dvol_mm3": 404.687
   },
   {
@@ -983,7 +983,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.373,
+   "build_s": 0.449,
    "dvol_mm3": 404.686
   }
  ],
@@ -1331,8 +1331,8 @@
    "id": "asm_budget",
    "label": "Assembly checks finished in their time budget",
    "status": "PASS",
-   "value": "7.8 s of 600 s",
-   "detail": "Every check above ran to the end. Time per stage: mesh 1.18 s, rest 0.29 s, fits 0.76 s, joint swivel 0.99 s, joint shoulder 1.4 s, joint elbow 1.99 s, joint tilt 1.23 s, access 0 s.",
+   "value": "6.8 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 1.12 s, rest 0.25 s, fits 0.64 s, joint swivel 0.95 s, joint shoulder 1.23 s, joint elbow 1.57 s, joint tilt 1.08 s, access 0 s.",
    "evidence": "computed"
   },
   {
@@ -1350,7 +1350,7 @@
    "step": {
     "name": "desk-lamp_r01.step",
     "bytes": 16854716,
-    "sha256": "1ad3f1720acdd493e09b40ea0b1eea23ba27ddb08afc3c4f0ac357fdd108be1e"
+    "sha256": "961d5bdb35531b80a52cb69915c51fdb524e0104a958d0af525ad2e7e90d3a8d"
    },
    "stl": {
     "name": "desk-lamp_r01.stl",
@@ -1384,7 +1384,7 @@
    "solids": 14,
    "rung": "finer",
    "deviation_mm": 0.01,
-   "seconds": 9.68,
+   "seconds": 10.6,
    "per_solid": [
     {
      "solid": 0,
@@ -1396,7 +1396,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 5.05
+       "at_s": 5.2
       }
      ]
     },
@@ -1410,7 +1410,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 5.06
+       "at_s": 5.2
       }
      ]
     },
@@ -1424,7 +1424,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 5.06
+       "at_s": 5.21
       }
      ]
     },
@@ -1438,7 +1438,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 5.07
+       "at_s": 5.21
       }
      ]
     },
@@ -1452,7 +1452,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 5.55
+       "at_s": 5.71
       }
      ]
     },
@@ -1466,7 +1466,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 5.75
+       "at_s": 5.93
       }
      ]
     },
@@ -1480,12 +1480,12 @@
       {
        "rung": "mesh",
        "open_edges": 96,
-       "at_s": 6.0
+       "at_s": 6.19
       },
       {
        "rung": "finer",
        "open_edges": 0,
-       "at_s": 9.15,
+       "at_s": 9.88,
        "note": {
         "tolerance": 0.005
        }
@@ -1503,7 +1503,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 9.18
+       "at_s": 9.92
       }
      ]
     },
@@ -1517,7 +1517,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 9.23
+       "at_s": 9.98
       }
      ]
     },
@@ -1531,7 +1531,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 9.23
+       "at_s": 9.98
       }
      ]
     },
@@ -1545,7 +1545,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 9.24
+       "at_s": 9.98
       }
      ]
     },
@@ -1559,7 +1559,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 9.24
+       "at_s": 9.98
       }
      ]
     },
@@ -1573,7 +1573,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 9.46
+       "at_s": 10.3
       }
      ]
     },
@@ -1587,7 +1587,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 9.67
+       "at_s": 10.59
       }
      ]
     }

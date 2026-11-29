@@ -146,7 +146,10 @@ def export_mesh(v: dict, out: Path, extras: dict, edges: bool) -> dict:
     for (part, feat), (Ps, Ts, _n) in groups.items():
         P, T = weld(np.concatenate(Ps), np.concatenate(Ts))
         name = f"{part}/{feat}"
-        glb.add(name, P, T, lo, hi - lo, {"part": part, "feature": feat})
+        # each mesh quantised over its own box (finer than the design's box, and a translated copy of a shape, a keycap
+        # or a switch, comes out byte for byte the same, so the GLB stores it once: export_site_data.GLB.add)
+        plo = P.min(0)
+        glb.add(name, P, T, plo, np.maximum(P.max(0) - plo, 1e-3), {"part": part, "feature": feat})
         nodes.setdefault(feat, []).append(name)
     if edges and not asm.get("parts") and v.get("edges"):        # one solid: the design's own B-rep edges
         glb.add("/#edges", f32(v["edges"]), None, lo, hi - lo, {"part": "", "edges": True}, lines=True)
