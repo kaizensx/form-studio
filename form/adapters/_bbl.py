@@ -81,10 +81,10 @@ def find(fam: Family, config_dir: Path, kind: str, name: str, shipped=()) -> Pat
         for cand in (d / f"{name}.json", d / "base" / f"{name}.json"):
             if cand.exists():
                 return cand
-    if fam.deep_search:
-        for d in dirs:
-            for cand in sorted(d.rglob(f"{name}.json")):
-                return cand
+    for d in dirs:                                   # Bambu Studio keeps some vendor presets per printer (BBL/filament/P1P/)
+        for cand in sorted(d.rglob(f"{name}.json")):
+            return cand
+    if fam.deep_search:                              # OrcaSlicer's libraries: also by the "name" field
         for d in dirs:
             for cand in sorted(d.rglob("*.json")):
                 try:

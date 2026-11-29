@@ -130,13 +130,15 @@ def render(doc: dict | None, lock: dict, now: dt.datetime | None = None) -> str:
     now = now or dt.datetime.now(dt.timezone.utc)
     pins = _pinned_from_lock(lock)
     fs = (doc or {}).get("form_studio") or {}
-    dev = fs.get("dev") or dev_version()
-    stable = fs.get("stable") or ""
+    here = dev_version()
+    release = bool(here) and "-" not in here
+    dev = fs.get("dev") or ("" if release else here)
+    stable = fs.get("stable") or (here if release else "")
     gen = _parse((doc or {}).get("generated", ""))
     stale = bool(gen and (now - gen).days >= STALE_DAYS)
     out = ['<div class="ci-versions">'
            f'<span>Form Studio stable <b>{_e(stable) if stable else "—"}</b></span>'
-           f'<span>dev <b>{_e(dev)}</b></span></div>']
+           f'<span>dev <b>{_e(dev) if dev else "—"}</b></span></div>']
     if not doc:
         out.append('<p class="ci-stamp" id="prog-stamp">The compatibility watch has not run yet. Each module shows the '
                    'version Form Studio pins; none of them is a result.</p>')
@@ -145,7 +147,7 @@ def render(doc: dict | None, lock: dict, now: dt.datetime | None = None) -> str:
         if stale:
             txt += f" · the watch has not run for {(now - gen).days} days, so these are past results, not current ones"
         out.append(f'<p class="ci-stamp" id="prog-stamp">{txt}</p>')
-    sections = [("dev", f"With Form Studio dev ({dev})")]
+    sections = [("dev", f"With Form Studio dev ({dev})" if dev else "With Form Studio dev")]
     if stable:
         sections.insert(0, (stable, f"With Form Studio {stable}"))
     for app, title in sections:
@@ -160,7 +162,7 @@ def render(doc: dict | None, lock: dict, now: dt.datetime | None = None) -> str:
         out.append(f'<h3 class="ci-sub">History</h3><ul class="ci-history">{items}</ul>')
     # what the browser needs to draw this again (site/js/compat.js): the platforms each pinned program has a build for
     out.append('<script type="application/json" id="prog-pins">' +
-               json.dumps({"pins": pins, "dev": dev_version(), "labels": labels()}, sort_keys=True).replace("</", "<\\/") + "</script>")
+               json.dumps({"pins": pins, "dev": dev, "labels": labels()}, sort_keys=True).replace("</", "<\\/") + "</script>")
     return "\n".join(out)
 
 

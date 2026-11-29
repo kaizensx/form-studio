@@ -66,9 +66,9 @@ export async function initDesk() {
     ${[0, 1, 2].map((i) => `<span class="d-dim" data-i="${i}" aria-hidden="true"></span>`).join("")}
     <div class="d-cap tl d-glass">${MARK}<b>${esc(d.name)}</b><span class="mono rev">${rev}</span><span class="d-tag">Unreleased</span>${I("down", 14)}</div>
     <nav class="d-stages d-glass" aria-label="Modes">${["Design", "Check", "Make", "Document"].map((s, i) => `<div class="d-seg ${i === 0 ? "on" : ""}"><b>${s}</b><span id="d-st${i}"></span></div>`).join("")}</nav>
-    <div class="d-cap tr d-glass">${d.slice ? `<span class="printer">${I("printer", 15)}${esc(d.slice.printer)}</span><i></i>` : ""}<span class="d-b">${I("search", 16)}<kbd>⌘K</kbd></span><span class="d-b">${I("bench", 16)}<kbd>⌘B</kbd></span><span class="d-b">${I("gear", 16)}</span></div>
+    <div class="d-cap tr d-glass"><span class="d-b">${I("search", 16)}<kbd>⌘K</kbd></span><span class="d-b">${I("bench", 16)}<kbd>⌘B</kbd></span><span class="d-b">${I("gear", 16)}</span></div>
     <div class="d-ribbon d-glass" aria-hidden="true">${["cursor", "ruler", "scissors", "pin"].map((ic, i) => `<span class="t io${i ? "" : " on"}">${I(ic, 17)}</span>`).join("")}<i></i>${RIBBON.map(([cap, tools]) => `<span class="cap">${cap}</span>${tools.map(([ic, l]) => `<span class="t">${I(ic, 16)}<em>${l}</em></span>`).join("")}<i></i>`).join("")}<span class="t io">${I("hide", 16)}</span></div>
-    <div class="d-rail d-glass" aria-hidden="true">${["panel", "home", "bench"].map((ic) => `<span>${I(ic, 17)}</span>`).join("")}<span class="me">F</span>${["trash", "gear"].map((ic) => `<span>${I(ic, 17)}</span>`).join("")}</div>
+    <div class="d-rail d-glass" aria-hidden="true">${["panel", "home", "bench"].map((ic) => `<span>${I(ic, 17)}</span>`).join("")}<hr><span class="me">S</span><hr>${["trash", "gear"].map((ic) => `<span>${I(ic, 17)}</span>`).join("")}</div>
     <aside class="d-program d-glass" id="d-program" aria-label="Program: the features in build order">
       <header><b>Tree</b><span class="mono">${feats.length}</span><em class="rest"><i class="on">Values</i><i>Source</i></em><em class="mono run"><i class="d-live a"></i><span id="d-run"></span></em></header>
       <i class="d-pc" id="d-pc"></i>

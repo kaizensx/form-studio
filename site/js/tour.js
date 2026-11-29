@@ -153,10 +153,11 @@ const bounds = (F, S) => {
 // ---------------------------------------------------------------- the engine's data ----------
 // site/assets/data/mount.json and mount-field.bin, written by site/tools/export_mount.py from a real run: the design,
 // its checks, mass, the strength study and its field, the analysis maps, the drag preview, the Bench and Knowledge.
-let D = null, FIELD = null;
+let D = null, FIELD = null, M = {};
 async function load() {
-  const [j, b] = await Promise.all([fetch("assets/data/mount.json").then((r) => r.json()), fetch("assets/data/mount-field.bin").then((r) => r.arrayBuffer())]);
-  D = j;
+  const [j, b, m] = await Promise.all([fetch("assets/data/mount.json").then((r) => r.json()), fetch("assets/data/mount-field.bin").then((r) => r.arrayBuffer()),
+    fetch("assets/data/more.json").then((r) => r.json())]);
+  D = j; M = m;
   const V = j.field.vertices, T = j.field.triangles;
   let o = 0;
   const take = (Type, n) => { const a = new Type(b, o, n); o += n * Type.BYTES_PER_ELEMENT; return a; };
@@ -192,7 +193,7 @@ const head = (m) => { const ids = ROWS[m].filter(entry); return `<header><b>${m}
 const MODES = ["Design", "Check", "Make", "Document"];
 const modeLine = (m) => {
   if (m === "Design") return [`${D.design.features.length} features`, ""];
-  if (m === "Check") { const w = D.design.rollup.WARN || 0, f = D.design.rollup.FAIL || 0; return [f ? `${f} failed` : w ? `${w} to review` : "All pass", f || w ? "warn" : ""]; }
+  if (m === "Check") { const w = D.design.rollup.WARN || 0, f = D.design.rollup.FAIL || 0; return [f ? `${f} failed` : w ? `${w} to review` : "All pass", f || w ? "warn" : "pass"]; }
   if (m === "Make") { const r = entry("release"); return [r && r.row ? r.row[0].toUpperCase() + r.row.slice(1) : "Not ready", ""]; }
   return [`${current("document")} current`, ""];
 };
@@ -200,16 +201,17 @@ const RIBBON = {
   Design: [["Create", [["sketch", "Sketch"], ["extrude", "Extrude"], ["cut", "Cut"], ["revolve", "Revolve"], ["loft", "Loft"]]],
     ["Modify", [["fillet", "Fillet"], ["chamfer", "Chamfer"], ["hole", "Hole"], ["pattern", "Pattern"], ["shell", "Shell"]]],
     ["Insert", [["part", "Part here"], ["text", "Text"]]]],
-  Check: [["Inspect", [["analyze", "Analyze"], ["mass", "Mass"]]], ["Studies", [["strength", "Strength"], ["dfm", "DFM"], ["fit", "Fit"], ["stack", "Stack-up"], ["motion", "Motion"]]], ["Review", [["history", "History"]]]],
+  Check: [["Inspect", [["analyze", "Analyze"], ["mass", "Mass"]]], ["Studies", [["strength", "Strength"], ["dfm", "DFM"], ["stack", "Stack-up"]]], ["Review", [["part", "Assembly"], ["history", "History"]]]],
   Make: [["Print", [["revolve", "Print orient"], ["plates", "Plates"], ["slice", "Slice"]]], ["Machine", [["cam", "CAM"], ["flat", "Flat pattern"]]], ["Output", [["game", "Game asset"], ["render", "Photo render"]]]],
   Document: [["Sheets", [["drawing", "Drawing"], ["views", "Views"], ["dims", "Dimensions"], ["pmi", "PMI"]]], ["Lists", [["bom", "BOM"], ["report", "Report"]]], ["Picture", [["frame", "Frame"], ["render", "Photo render"]]]],
 };
 const top = (mode) => `
   <div class="d-cap tl d-glass tw-cap">${MARK}<b>${esc(D.design.name)}</b><span class="mono rev">${rev()}</span><span class="d-tag">Unreleased</span>${I("down", 14)}</div>
-  <nav class="d-stages d-glass tw-modes">${MODES.map((m) => { const [s, c] = modeLine(m); return `<button type="button" class="d-seg${m === mode ? " on" : ""}" data-mode="${m}" tabindex="-1"><b>${m}</b><span class="${c}">${esc(s)}</span></button>`; }).join("")}</nav>
+  <nav class="d-stages d-glass tw-modes">${MODES.map((m) => { const [s, c] = modeLine(m); return `<button type="button" class="d-seg${m === mode ? " on" : ""}" data-mode="${m}" tabindex="-1" title="${esc(s)}"><b>${m}</b><span class="${c}">${esc(s)}</span></button>`; }).join("")}</nav>
   <div class="d-cap tr d-glass tw-app"><span class="d-b">${I("search", 16)}<kbd>⌘K</kbd></span><span class="d-b">${I("bench", 16)}<kbd>⌘B</kbd></span><span class="d-b">${I("gear", 16)}</span></div>`;
 const ribbon = (mode, opts = {}) => `<div class="tw-ribbon d-glass${opts.col ? " col" : ""}">${["select", "measure", "section", "annotate"].map((t, i) => `<span class="tw-tool ic-only${i === 0 && !opts.tool ? " on" : ""}">${I(t, 17)}</span>`).join("")}<i class="rule"></i>${RIBBON[mode].map(([cap, tools]) => `<span class="tw-cap-t">${cap}</span>${tools.map(([ic, l]) => `<span class="tw-tool${opts.tool === l ? " on" : ""}${opts.hint === l ? " hint" : ""}">${I(ic, 16)}<em>${l}</em></span>`).join("")}<i class="rule"></i>`).join("")}<span class="tw-tool ic-only end">${I("hide", 16)}</span></div>`;
-const rail = () => `<div class="tw-rail d-glass">${["panel", "home", "bench"].map((i) => `<span>${I(i, 17)}</span>`).join("")}<span class="me">F</span>${["trash", "gear"].map((i) => `<span>${I(i, 17)}</span>`).join("")}</div>`;
+// the project rail: a floating capsule on the left, or (in) a strip at the head of the open conversation's column
+const rail = (inCol = false) => `<div class="tw-rail${inCol ? " in" : " d-glass"}">${["panel", "home", "bench"].map((i) => `<span>${I(i, 17)}</span>`).join("")}<hr><span class="me">M</span><hr>${["trash", "gear"].map((i) => `<span>${I(i, 17)}</span>`).join("")}</div>`;
 const cube = (open = false, on = 0) => `<div class="tw-cube d-glass"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="t" d="M20 6l13 7-13 7-13-7z"/><path class="l" d="M7 13l13 7v15L7 28z"/><path class="r" d="M33 13L20 20v15l13-7z"/></svg></div>
   <div class="tw-ball d-glass${open ? " open" : ""}"><i></i>${open ? `<ul>${["Studio", "Clay", "Technical", "X-ray", "Silhouette"].map((s, i) => `<li class="${i === on ? "on" : ""}" data-i="${i}"><b class="sw sw${i}"></b>${s}${i === on ? I("check", 14, 2) : ""}</li>`).join("")}</ul>` : ""}</div>`;
 const bar = (ph, col = false) => `<div class="tw-bar d-glass${col ? " col" : ""}"><span class="gt mono">›</span><i class="caret"></i><span class="ph">${esc(ph || `Ask about ${D.design.name}, or describe a change…`)}</span>${I("history", 17)}${I("clip", 17)}<span class="send">${I("enter", 17, 2)}</span></div>`;
@@ -372,8 +374,8 @@ scene("modes", [330, 4, 780, 540], () => {
 scene("ribbon", [14, 60, 700, 420], () => {
   const sp = stagePart("studio", { box: BOX, sel: 6 }), fl = D.design.features.find((f) => f.id === "fillet");
   return `${top("Design")}${ribbon("Design", { tool: "Fillet", hint: "Fillet" })}${pane("Design")}${rail()}${cube()}${sp.html}${sizeLine()}${bar()}
-    <div class="tw-tip d-glass" data-at="Fillet" style="top:124px"><b>Fillet <kbd>Shift F</kbd></b><span>Pick the edges to round.</span></div>
-    <div class="tw-optcap d-glass" data-at="Fillet" style="top:186px"><b>${esc(fl.label)}</b><span>1 edge</span><span class="fld mono">${esc(fl.value.replace("r ", ""))}<em>mm</em></span><span class="btn">OK</span></div>`;
+    <div class="tw-tip d-glass" data-at="Fillet" style="top:166px"><b>Fillet <kbd>Shift F</kbd></b><span>Pick the edges to round.</span></div>
+    <div class="tw-optcap d-glass"><b>${esc(fl.label)}</b><span>1 edge</span><span class="fld mono">${esc(fl.value.replace("r ", ""))}<em>mm</em></span><span class="btn">OK</span></div>`;
 });
 
 // 3. direct manipulation: the upright's top face dragged up; the readout is the engine's preview of that value
@@ -407,7 +409,7 @@ scene("results", [370, 96, 700, 790], () => {
       <div><dt>Max displacement</dt><dd class="mono">${f2(r.max_displacement_mm, 5)} mm</dd></div><div><dt>Discretisation error</dt><dd class="mono">${f2(err, 1)} %</dd></div>
       <div><dt>Elements</dt><dd class="mono">${Number(r.elements).toLocaleString("en")}</dd></div></dl>
     <p class="fine">${esc(r.evidence)}. Singular zones left out: ${r.singularities.length}.</p></div>`;
-  return `${top("Check")}${ribbon("Check", { tool: "Strength", col: true })}${pane("Check", card, null, "card")}${cube()}
+  return `${top("Check")}${ribbon("Check", { tool: "Strength" })}${pane("Check", card, null, "card")}${cube()}${rail(true)}
     <section class="tw-col d-glass"><header><i class="dot pass"></i><b>${esc(D.design.name)}</b></header>
       <p class="you">Will it hold a ${Math.abs(def.loads[0].vector[0])} N belt pull?</p><p class="tool">${I("strength", 14)}Ran the strength study on ${rev()}<span class="mono">${Math.round(r.seconds)} s</span></p>
       <p class="say">Yes. The peak von Mises stress is <b class="mono">${f2(r.peak_von_mises_MPa)} MPa</b><sup>1</sup> by the pilot bore, against a yield of <b class="mono">${src.value} MPa</b><sup>2</sup>: a safety factor of <b class="mono">${f2(sf.value)}</b>, at least ${f2(sf.low)}. Simulated, linear static, converged to ${f2(err, 1)} %.</p>
@@ -428,7 +430,7 @@ scene("maps", [330, 96, 760, 790], () => {
     ["curvature", "Curvature", `<span>${esc(M.curvature.legend.title)}</span>${st("curvature").map(key).join("")}`],
     ["zebra", "Zebra", `<span>${esc(st("zebra")[0].label)}</span>`]];
   return `${top("Check")}${ribbon("Check", { tool: "Analyze" })}${pane("Check")}${rail()}${cube()}
-    <div class="tw-optcap d-glass tw-maptabs" data-at="Analyze" style="top:124px"><b>Analyze</b>${looks.map(([, l], i) => `<button type="button" tabindex="-1" class="${i ? "" : "on"}" data-go="${i}">${l}</button>`).join("")}</div>
+    <div class="tw-optcap d-glass tw-maptabs"><b>Analyze</b>${looks.map(([, l], i) => `<button type="button" tabindex="-1" class="${i ? "" : "on"}" data-go="${i}">${l}</button>`).join("")}</div>
     ${looks.map(([look, , leg], i) => `<div class="tw-cv${i ? "" : " on"}" data-cv="${i}">${meshLayer(look)}<div class="tw-legend d-glass">${leg}${ev(word(M[look].evidence))}</div></div>`).join("")}
     ${bar()}`;
 });
@@ -483,6 +485,105 @@ scene("firstrun", [330, 130, 780, 640], () => {
       ${steps.map(([, b], i) => `<div class="tw-cv body${i ? "" : " on"}" data-cv="${i}">${b}</div>`).join("")}
       <footer><span>Skip</span><span class="btn on">Next</span></footer></div>`;
 });
+// ---------------------------------------------------------------- 1.2: more of the window (site/assets/data/more.json) ----------
+// What these chapters show is what site/tools/export_more.py asked the engine about the same motor mount: its
+// parameters, the design rules and the score, an intent edit, and the catalogue's NEMA 17 with its documents.
+const pr = (k) => (M.params || []).find((q) => q.key === k);
+const num = (v) => (Number.isInteger(+v) ? String(v) : f2(v, 2).replace(/0$/, ""));
+
+// the gizmo on the body (a one-body design): arrows along X, Y and Z, rings about them through its middle, the square
+// that scales it; then a face dragged with the value typed, and the engine's preview of that value
+scene("move", [300, 100, 760, 700], () => {
+  const g = D.drag, bb = D.design.bbox, mid = [0, 1, 2].map((i) => (bb[0][i] + bb[1][i]) / 2);
+  const giz = (() => {
+    const sp = stagePart("studio", { box: BOX });
+    const [cx, cy] = sp.at(mid), L = 40, R0 = 30;
+    const ax = (d, c, l) => { const [x, y] = sp.at([mid[0] + d[0] * L, mid[1] + d[1] * L, mid[2] + d[2] * L]); return `<line class="${c}" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/><circle class="${c} tip" cx="${x}" cy="${y}" r="7"/><text x="${x + 11}" y="${y - 9}" class="${c}">${l}</text>`; };
+    const ring = (c, f) => `<polyline class="${c} ring" points="${Array.from({ length: 49 }, (_, i) => { const t = (i / 48) * Math.PI * 2; return sp.at(f(R0 * Math.cos(t), R0 * Math.sin(t))).map((v) => v.toFixed(1)).join(","); }).join(" ")}"/>`;
+    return `<div class="tw-cv on" data-cv="0">${pane("Design")}${sp.html}
+      <svg class="tw-gizmo" viewBox="0 0 ${W} ${H}" aria-hidden="true">${ring("z", (a, b) => [mid[0] + a, mid[1] + b, mid[2]])}${ring("x", (a, b) => [mid[0], mid[1] + a, mid[2] + b])}${ax([1, 0, 0], "x", "X")}${ax([0, 1, 0], "y", "Y")}${ax([0, 0, 1], "z", "Z")}<rect class="sq" x="${cx - 8}" y="${cy - 8}" width="16" height="16" rx="3"/></svg>
+      <div class="tw-optcap d-glass"><b>Move</b><span class="seg"><i class="on">Move</i><i>Rotate</i><i>Scale</i></span><span>Body</span><span class="mono">written into the design as a Placement</span></div>${sizeLine()}</div>`;
+  })();
+  const drags = [[g.from, null], [g.to, g]].map(([h, pv], i) => {
+    const sp = stagePart("studio", { box: BOX, h, sel: 1, top: true });
+    const [hx, hy] = sp.at([28, 49, h]), [gx, gy] = sp.at([28, 49, h + 18]);
+    const size = pv ? `<p class="tw-size mono">${dims(pv.bbox)} mm<i>·</i>${f2(pv.volume_cm3)} cm³<em>a preview built in the kernel <b>COMPUTED</b></em></p>` : sizeLine();
+    const typed = num(g.to);
+    return `<div class="tw-cv" data-cv="${i + 1}">${pane("Design", "", pv ? `${g.to} tall` : null)}${sp.html}
+      <svg class="tw-handle" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="${hx}" y1="${hy}" x2="${gx}" y2="${gy}"/><path d="M${gx - 7} ${gy + 10}L${gx} ${gy - 2}L${gx + 7} ${gy + 10}z"/><circle cx="${hx}" cy="${hy}" r="6"/></svg>
+      <div class="tw-read d-glass tw-typed" style="left:${gx + 26}px;top:${gy - 22}px"><b>Upright · ${esc(g.label)}</b><span class="mono">${f2(g.from, 1)} → <em class="fld">${typed}${pv ? "" : '<i class="caret"></i>'}</em> mm</span>${pv ? `<span class="mono dim">${pv.dvol_cm3 >= 0 ? "+" : ""}${f2(pv.dvol_cm3)} cm³ · exactly ${typed} mm</span>` : `<span class="dim">typed while dragging · Enter sets it</span>`}</div>
+      ${size}</div>`;
+  }).join("");
+  return `${top("Design")}${ribbon("Design")}${rail()}${cube()}${giz}${drags}
+    <div class="tw-hint"><kbd>Q</kbd> gizmo <i>·</i> type a number while you drag, <kbd>Enter</kbd> sets it <i>·</i> one revision</div>`;
+});
+
+// the property card of a code feature: each operation's numbers as values (lifted into parameters)
+scene("cards", [640, 110, 780, 780], () => {
+  const up = (M.params || []).filter((q) => q.feature === "upright");
+  const f = D.design.features.find((x) => x.id === "upright");
+  const field = (q, on) => `<li class="${on ? "on" : ""}"><span>${esc(q.label.replace(/^Upright: (.)/, (_, c) => c.toUpperCase()))}</span><span class="fld mono">${num(q.value)}<em>${esc(q.unit)}</em></span><span class="rng mono">${num(q.min)} – ${num(q.max)}</span></li>`;
+  const h = up.find((q) => q.key === "h"), rest = up.filter((q) => q.key !== "h");
+  const card = `<div class="tw-card tw-fc"><header><span class="mono no">02</span><b>${esc(f.label)}</b><span class="ev">code feature</span></header>
+      <section><h5>Box</h5><ul>${field(h, true)}${rest.filter((q) => /box/.test(q.key)).map((q) => field(q)).join("")}</ul></section>
+      <section><h5>Move</h5><ul>${rest.filter((q) => /pos/.test(q.key)).map((q) => field(q)).join("")}</ul></section>
+      <p class="fine">Every number in the feature is a parameter. A value previews in the kernel with its change in volume.</p>
+      <footer><span class="btn">Cancel</span><span class="btn on">OK</span></footer></div>`;
+  const sp = stagePart("studio", { box: BOX, sel: 1 });
+  return `${top("Design")}${ribbon("Design")}${rail()}${cube()}${sp.html}${sizeLine()}${bar()}
+    <aside class="tw-pane d-glass card">${PANES.Design(null).replace("<li data-f=\"1\">", "<li data-f=\"1\" class=\"sel\">")}${card}${pipe()}</aside>`;
+});
+
+// design intelligence: the score with its axes and sourced deductions, and an intent edit in the conversation
+scene("intel", [380, 110, 1040, 780], () => {
+  const r = M.rules, sc = r.score, ax = sc.axes || {};
+  const AX = [["manufacturability", "Manufacturability"], ["strength", "Strength"], ["aesthetics", "Aesthetics"], ["editability", "Editability"]];
+  const bars = AX.filter(([k]) => ax[k] && ax[k].score != null).map(([k, l]) => `<li><span>${l}</span><i><b style="width:${ax[k].score}%"></b></i><span class="mono">${f2(ax[k].score, 1)}</span><span class="ev">${esc(word(ax[k].evidence))}</span></li>`).join("");
+  const ded = AX.flatMap(([k]) => ((ax[k] || {}).deductions || []).map((d) => `<li><span class="mono">−${f2(d.points, 1)}</span><span>${esc(d.why)}</span></li>`)).slice(0, 3).join("");
+  const rows = (r.rows || []).map((x) => `<li class="br"><i class="dot${x.status === "pass" ? " pass" : ""}"></i><b>${esc(x.title)}</b><span class="num">${esc(x.status === "n/a" ? "n/a" : x.status.replace("_", " "))}</span>${ev("SPECIFIED")}</li>`).join("");
+  const card = `<div class="tw-card tw-score"><header><b>Design critique</b><span class="mono big">${f2(sc.overall, 1)}</span>${ev("HEURISTIC")}</header>
+      <ul class="bars">${bars}</ul><ul class="ded">${ded}</ul><ul class="tw-rows">${rows}</ul>
+      <p class="fine">${(r.fixes || []).length ? `${r.fixes.length} fixes ranked as edits.` : "No safe fix to apply here."} Each deduction names its cause and source. Not a verdict.</p></div>`;
+  const e = M.intent, ch = (e.changes || []).filter((c) => c.to !== c.from);
+  const lbl = (k) => (pr(k) || {}).label || k;
+  const kept = [...new Set((e.kept || []).map((k) => k.param).filter((k) => pr(k) && !pr(k).label.includes(":")))].map(lbl);
+  return `${top("Check")}${ribbon("Check")}${pane("Check", card, null, "card").replace(/<header>[\s\S]*?<\/ul>/, "<header><b>Check</b></header>")}${cube()}${rail(true)}
+    <section class="tw-col d-glass"><header><i class="dot pass"></i><b>${esc(D.design.name)}</b></header>
+      <p class="you">${esc(e.text)}</p><p class="tool">${I("spark", 14)}intent_edit<span class="mono">keeps ratios</span></p>
+      <div class="tw-chg">${ch.map((c) => `<div class="c"><b>${esc(lbl(c.param))}</b><span class="mono">${num(c.from)} → <em>${num(c.to)}</em> mm</span><small>${esc(c.why)}</small></div>`).join("")}</div>
+      <p class="say">Kept as they are: ${kept.map((k) => `<b>${esc(k)}</b>`).join(", ")}. How the part meets another stays.</p>
+      ${bar("Apply it as one revision", true).replace("tw-bar", "tw-bar in")}</section>
+    ${stagePart("studio", { box: BOX, col: true }).html}`;
+});
+
+// the parts catalogue: the NEMA 17 the mount is for, every number with its document
+scene("parts", [640, 110, 780, 780], () => {
+  const p = M.part, LBL = { frame: "Frame", hole_spacing: "Hole spacing", hole_d: "Mounting hole", pilot_d: "Pilot", pilot_h: "Pilot height", shaft_d: "Shaft", body_length: "Body length", shaft_length: "Shaft length",
+    pilot_pocket_d: "Pilot pocket", pilot_pocket_depth: "Pocket depth", shaft_hole_d: "Shaft hole", screw_hole_d: "Screw holes" };
+  const li = (d) => `<li class="br"><b>${esc(LBL[d.key] || d.key)}</b><span class="num mono">${num(d.value)} ${esc(d.unit || "")}</span>${ev(String(d.provenance || "").toUpperCase())}</li>`;
+  const card = `<div class="tw-card tw-cat"><header><b>${esc(p.label)}</b><span class="ev">${esc(p.standard)}</span></header>
+      <p class="verdict">${esc(p.designation)}</p>
+      <ul class="tw-rows">${p.dims.filter((d) => ["frame", "hole_spacing", "pilot_d", "pilot_h", "shaft_d"].includes(d.key)).map(li).join("")}</ul>
+      <h5>The cut it makes</h5><ul class="tw-rows">${p.mating.filter((d) => ["pilot_pocket_d", "screw_hole_d", "hole_spacing"].includes(d.key)).map(li).join("")}</ul>
+      <p class="fine">${esc(p.dims.find((d) => d.key === "pilot_d").source)}. What no document gave is marked assumed.</p>
+      <footer><span class="btn">Preview</span><span class="btn on">Place on the picked hole</span></footer></div>`;
+  const sp = stagePart("studio", { box: BOX, sel: 3 });
+  const [bx, by] = sp.at([28, 46, 36]);
+  return `${top("Design")}${ribbon("Design", { tool: "Part here" })}${rail()}${cube()}${sp.html}
+    <span class="tw-peak" style="left:${bx}px;top:${by}px"><i></i>Pilot bore Ø${num(pr("bore").value)} · screws on a ${num(pr("pitch").value)} mm square</span>
+    <aside class="tw-pane d-glass card"><header><b>Catalogue parts</b><span class="n">Motion</span></header>${card}${pipe()}</aside>${sizeLine()}${bar()}`;
+});
+
+// Settings › Modules: the programs the lock pins, from Form Studio's own mirror
+scene("setup", [84, 100, 1356, 790], () => {
+  const m = M.modules, PL = { "macos-arm64": "Mac", "macos-x86_64": "Intel Mac", "windows-x86_64": "Windows", "linux-x86_64": "Linux" };
+  const rows = m.programs.filter((x) => !/^runtime\./.test(x.id)).map((x) => `<li><b>${esc(x.name)}</b><span class="mono v">${esc(x.version)}</span><span class="pl">${Object.keys(PL).filter((q) => x.platforms.includes(q)).map((q) => `<i>${PL[q]}</i>`).join("")}</span><span class="st"><i class="dot pass"></i>Pinned</span></li>`).join("");
+  return `${top("Design")}${ribbon("Design")}${rail()}${stagePart("studio", { box: BOX }).html}
+    <div class="tw-sheet d-glass tw-set"><nav><b>Settings</b>${["General", "Agents & models", "Modules", "Costs", "Other apps", "Appearance", "Backups", "Setup & Updates", "Advanced", "About"].map((n) => `<span class="${n === "Modules" ? "on" : ""}">${n}</span>`).join("")}</nav>
+      <div class="body"><header><h4>Modules</h4><p>Every file a module uses is listed in the lock this version ships with, checked by size and SHA-256, and installed from Form Studio’s own mirror: <b class="mono">${esc(m.tag)}</b>, <b class="mono">${m.files}</b> files.</p></header>
+        <ul class="tw-mods">${rows}</ul>
+        <p class="fine">A daily compatibility watch runs each new release of these programs through Form Studio’s adapters on macOS, Windows and Linux; a version that passes everywhere moves into the next lock.</p></div></div>`;
+});
 // ---------------------------------------------------------------- mount ----------
 function windowHTML(s) { return `<div class="d-room"></div><div class="d-pool"></div>${s.fn()}`; }
 
@@ -494,7 +595,7 @@ function mount(frame, s, crop) {
   desk.innerHTML = windowHTML(s);
   frame.appendChild(desk);
   // a tool's hint and options sit under the tool itself, wherever the ribbon laid it out
-  desk.querySelectorAll("[data-at]").forEach((el) => {
+  desk.querySelectorAll(".tw-tip[data-at]").forEach((el) => {
     const t = [...desk.querySelectorAll(".tw-ribbon .tw-tool")].find((b) => b.textContent.trim() === el.dataset.at);
     if (t) el.style.left = `${t.offsetLeft + t.parentElement.offsetLeft - 6}px`;
   });
@@ -532,12 +633,15 @@ function cycler(desk, ms) {
     stop() { clearInterval(timer); timer = 0; },
   };
 }
-const CYCLE = { modes: 2600, maps: 2800, shading: 2200, firstrun: 2600, direct: 1700 };
+const CYCLE = { modes: 2600, maps: 2800, shading: 2200, firstrun: 2600, direct: 1700, move: 1600 };
+// the chapters in the order the page lists them (.tour-copy)
+const ORDER = ["modes", "ribbon", "direct", "move", "cards", "results", "maps", "shading", "bench", "intel", "parts", "knowledge", "setup", "firstrun"];
 
 export async function initTour() {
   const sec = document.getElementById("tour");
   if (!sec) return;
   await load();
+  SCENES.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   BOX = drawPart("studio", { h: 68, scale: SCALE }).box;     // one frame for every look, room for the taller upright
   const big = document.getElementById("tw-frame");
   const items = [...sec.querySelectorAll(".tour-copy > li")];

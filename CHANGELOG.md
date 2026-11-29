@@ -2,55 +2,63 @@
 
 ## Unreleased
 
-### Fixed
+## 1.2.0 (2026-11-29)
 
-- **The part has more air.** A design is framed with its box at 74 to 75 % of the free stage's binding side (it was
-  77 %), a little above the middle, at 1440, 1280 and 1100 wide, with the conversation open or folded.
-- **A feature you pick shows its panel.** Picking a feature on the part or in the tree brings its name and parameters
-  into view in the pane, and again when a draft opens; in a long tree they were a scroll below it.
-- **A conversation's designs all stand in its column.** With three or four designs the strip's cards share the
-  column's width (each keeps its picture and its name, cut short, with the whole name in its tooltip) instead of one
-  running past the column's edge.
-- **A map's legend stands on the bar's edges** when it is over the conversation's bar, instead of starting further left.
-- **Engine work named over a sheet takes the modes' place:** the card is the top row's height and stands on the modes
-  capsule's edges, instead of a smaller card across the tabs and the modes.
-- **The Overview covers the pane.** The pane steps back under it as it does under the Bench sheet; its foot showed
-  below the Overview.
-- **Features and Print orientations from the palette** open their row when you are already in their mode; they did
-  nothing there.
-- **Every button does something.** A Bench row that cannot run yet no longer shows a Run that does nothing: its
-  button says the step it needs and takes it. Strength and Strength as printed with no study defined open a strength
-  setup on the part (pick the held faces and the loaded faces, set the force and its direction, the material, and
-  for a printed part the print orientation); a missing module offers "Install the Strength module · about 190 MB";
-  a missing slice or export offers that step; a row that cannot be helped from here says why in place. A Run the
-  engine refuses says why under the row as well as in a toast, and a study that is already current says so. A ribbon
-  tool that cannot work now, or a greyed context-menu item, says why when it is clicked. The engine refuses to run a
-  strength entry with nothing defined instead of recording an empty result.
-- **The frame has two rows, then the work.** The top row is unchanged; the ribbon is the second row, across the
-  window between its gutters; under it the conversation's column, the stage, the view cube and the pane all start on
-  one line, and nothing stands beside the ribbon. With the conversation open, the project rail is part of its column:
-  a slim strip at its left inside the same glass. Folded to the bar, the rail is a floating capsule centred
-  vertically on the left at every size, and it glides between the two.
-- **The ribbon's groups are spread evenly.** The tools stand in one block, one width in every mode, centred in the
-  ribbon; each mode's groups share the room it leaves between all the rules, the one before Hide included, measured
-  on what is drawn, so there is no empty stretch before Hide and the four universal tools never move. A sparse mode does not scatter: a
-  gap grows to 44 px at most, and the mode's groups then stand together in the middle. Captions, icons
-  and labels stand on one centre line (the middle of a word's capitals), and a tool is measured with the label it
-  shows now ("Hide dimensions").
-- **What opens under the ribbon stands on the stage's edges.** The tool options (Measure, Section, Analyze, Assembly
-  with its sliders, Annotate), the sketch's capsule, the history and the gizmo's modes take the stage's left edge
-  and its width up to the view cube, one line high (40 px, radius 20), and never cross the column or the pane.
-- **A request a tool writes names what is picked.** Sweep, Loft, Rib, Mirror, Draft, Split, Move face, Plane and Axis
-  write their request in the conversation with the names of the picked feature and faces, or ask for the picks in
-  words; never an empty slot. The conversation's composer grows to show all it holds (up to 40 % of the column, then
-  it scrolls) and is one line only while idle and empty. The top row's tooltips wait 600 ms and stand under the
-  ribbon, never over its tools.
-- **Home is calm.** The composer is the one focal point under a smaller title; one quiet line holds Start blank,
-  Replace a broken part and Continue; Make it for, the agent and model, and the makers are behind More ways to start
-  (which names a choice that is not the default); the designs follow closer.
+Form Studio 1.2 turns the studio into a full engineering workspace. A design has four modes (Design, Check, Make,
+Document) with a labelled tool ribbon and document tabs, and every study, route and document is a row of the Bench
+whose result is drawn on the part itself. You change the part where it stands: drag a face, move it with the gizmo,
+type the value while you drag, or type a dimension on the model. Every feature has a property card, every number in
+it is a parameter, and design intelligence checks sourced rules, critiques, repairs and edits by intent. Under it,
+new engines: strength with a stated error, drawings with fits and GD&T, CNC toolpaths, sheet metal, cost, tolerance
+stack-ups, inverse design and topology, lattices, textures, scan checks and process meshes. Modules now install
+only the versions Form Studio pins, from its own mirror, checked every day against what their programs publish.
 
-- The headless interface runner now fails when a journey fails; before, the log's pipe hid the journeys' exit code.
-- On Windows the app no longer stops at start with "'NoneType' object has no attribute 'isatty'". A windowed build has no console, so its output streams are missing; the app now gives each one the null device, and the setup checks no longer read a stream that is not there.
+### Highlights
+
+- **Four modes, a labelled ribbon and document tabs.** Design, Check, Make and Document, each with one line of
+  state. The mode's tools stand in a labelled ribbon, a project rail keeps Home, the Bench and your recent designs
+  one click away, and the model, each result, the drawing and the report open as tabs beside the design's name. The
+  Bench (⌘B) lists every study, route and document in one row grammar: a state, a name, a number and how it is known.
+- **Results drawn on the part.** Select a row and its result is on the design: the stress field with the peak,
+  the held faces and the loads; manufacturability per face with its fixes previewed; CNC toolpaths with the
+  simulated stock; bends folding flat; motion over its cycle; the tolerance loop; the drawing sheet. A strip under
+  the part gives the scale, how the result is known and what it does not tell.
+- **Analysis maps and five ways to shade.** Zebra, curvature and draft maps computed from the B-rep, each legend
+  stating its thresholds and its limits. Studio, Clay, Technical, X-ray and Silhouette shading, a section cap with
+  a hatch, before and after on the stage, and a view cube with all 26 views.
+- **Change the part where it stands.** Drag a face or a round feature's handle and the part rebuilds as it moves.
+  Move, rotate and scale with the gizmo, written into the design. Type the value while you drag. Double-click a
+  dimension on the model and type the size: Form Studio finds the parameter that sets it and solves it.
+- **A property card for every feature.** Fillets, holes, patterns, shells, extrudes, cuts and revolves open as cards
+  with their end conditions (through all, up to next, up to a face, mid-plane, two directions, draft, thin wall).
+  Every number an agent writes becomes a parameter, one feature makes one operation, and a click picks one part
+  alone, then its feature, its face and its edge.
+- **Design intelligence.** Twelve sourced design rules on the design's parameters, a score with ranked fixes you
+  can apply and undo rule by rule, intent edits ("taller", "stronger", "lighter") that keep ratios and leave fits
+  alone, repairs for a failing fillet, boolean, loft or shell, checked design tables and a design explained in words.
+- **Engineering engines on the solid.** Strength studies with a stated error and named singularities; drawings with
+  ISO 286 fits, GD&T and STEP with PMI; 3-axis CNC with a stock simulation; manufacturability with proved fixes;
+  sheet metal with flat patterns; cost per process from sourced rates; tolerance stack-ups found through the mates;
+  inverse design, topology optimisation, lattices, calculators, mass properties and motion studies.
+- **Textures, scan check and process meshes.** Displacement textures as one feature with two parameters (the STEP
+  stays smooth), a 3D scan measured against the design with its deviation drawn on the part, and watertight,
+  sliver-free meshes of the solid with their quality numbers.
+- **Parts from the makers' own drawings, and a cut-service preflight.** Steppers, rails, T-slot, boards, servos,
+  fans and switches as parametric parts whose every number names its datasheet and date, placed on a picked hole in
+  one action. A flat pattern is checked against a cut service's dated rule tables, row by row.
+- **Knowledge and a first run that builds something.** The Overview's Knowledge page keeps what a design is, its
+  notes, decisions and open questions with their evidence, and documents from templates. The first run asks what
+  you make, then builds three real parts and guides one real edit.
+- **Modules pinned from our own mirror, and a setup that knows what you need.** Every module, program and data file
+  installs at the version Form Studio was tested with, checked by SHA-256, from Form Studio's own mirror. A daily
+  compatibility watch runs each new program release through the adapters. Settings › Setup & Updates lists what
+  you have and what you need, installs it in one click, checks its health, and updates in channels on restart.
+- **A release system you can check.** A nightly run on macOS, Windows and Linux, a release gate, signed provenance
+  and an SBOM on every download, and a Status page that says when each part last ran.
+
+### Details
+
+Every change in 1.2.0, by kind.
 
 ### Added
 
@@ -165,8 +173,483 @@
   bundled sample when the app is built (a map's picture is the map computed on the sample), and says what it works
   on, what you give, what you get and what it needs, with sizes.
 
+- **Makers' generators: one-click, print-ready parts that stay editable** (wave S, [docs/MAKERS.md](docs/MAKERS.md)).
+  Name tags and keychains (real font outlines, raised or engraved), lithophanes and reliefs from a picture (a height
+  field kept as a grid in the design, a mesh body exact at every sample), Gridfinity bins, trays and baseplates, D-shaft
+  knobs (knurled or smooth), cable clips, wall hooks, phone and tablet stands, drawer dividers, hinged boxes with a
+  print-in-place hinge whose clearance comes from the fit model, threaded jars (a 45-degree printing thread or ISO 68-1
+  at the ISO 261 coarse pitch) and spur-gear pairs from the gear calculator. Each is a parametric design with presets,
+  built before it is saved and run through the print checks in the tests at its presets. On Home under the bar, one MCP
+  tool each (`make_name_tag`, `make_lithophane`, `make_gridfinity`, `make_knob`, `make_cable_clip`, `make_hook`,
+  `make_stand`, `make_drawer_divider`, `make_hinge_box`, `make_threaded_jar`, `make_spur_gears`) and `form make
+  <generator> [preset] key=value ... [--text T] [--image F]`.
+- **Image or words to a mesh, then to editable CAD** (wave Q). `generate_mesh` and `mesh_generators` (MCP), `form
+  generate`, and **Generate from words or a picture** on Home. The mesh is split into parts at its concave creases
+  (`form/recon/partseg.py`), each part triaged and rebuilt through the reconstruction routes with its deviation map,
+  and the design is labelled "generated by <provider>/<model>". Generators are opt-in with no default: TRELLIS.2 on
+  this computer once you install it (its MIT licence is checked and recorded; Linux and an NVIDIA GPU with 24 GB, per
+  its README), Meshy and Tripo on your own API key and your switch. Before every hosted run Form Studio says what is
+  sent, to which host and that it is billed to your account, and runs only on your yes. Hunyuan 3D is listed, not
+  wired (its licence excludes the EU, the UK and South Korea). The tests use a fixture provider; none reaches a
+  hosted API.
+
+- **A board designed here: schematic, placement and routing on KiCad's files** (wave K2, `form/board/`,
+  [docs/BOARDS.md](docs/BOARDS.md)). **`board_schematic`**, **`board_place`**, **`board_route`** (MCP) and
+  **`form board schematic|place|route|copper`** (terminal, JSON). All of it is Form Studio's own code.
+  - *Schematic.* `.kicad_sch` read and written back atom for atom; the netlist (wires, junctions, labels, power
+    symbols; this sheet only); operations an agent sends (place a symbol from the KiCad libraries on this computer,
+    join pins, label, annotate), all or nothing; a new board from the netlist with footprints from the person's
+    libraries. **Form Studio's ERC is a subset and says so** (open pins, power inputs nothing drives, inputs nothing
+    drives, outputs that fight, dangling labels, references); KiCad's own ERC runs beside it when kicad-cli is
+    installed.
+  - *Placement.* Force-directed, then every constraint made exact: connectors stay on their wall openings, the
+    standoff and screw head at each mounting hole are keep-outs, a part must fit under the lid (less under its lip)
+    and under the board, the board's keep-outs and outline. A part with no legal place is reported and left alone.
+  - *Routing.* A grid maze router (A\*, Lee's wavefront on small grids) on two layers with vias, rip-up and reroute,
+    PathFinder negotiated congestion, and a pull-tight pass to straight and 45° tracks; widths, clearances and via
+    sizes from the net classes in the `.kicad_pro`. Real segments and vias in the `.kicad_pcb`. A net that cannot be
+    finished is reported with the pad it could not reach.
+  - *Checked, and by whom.* Every routed board is read back from the file and measured by **Form Studio's own
+    geometric check** (closed-form gaps between copper shapes; labelled, with what it does not look at), and by
+    **KiCad's DRC when kicad-cli is installed**; without KiCad the result says KiCad did not run.
+  - *Freerouting, opt-in.* Your own Freerouting (a separate GPL-3.0 program; off until you install it and switch it
+    on) through a Specctra `.dsn` and `.ses`. None of its code is in Form Studio and it is never downloaded.
+  - The Bench: **Board copper**, **Board placement**, **Schematic checks**. In a design, the board's own copy is
+    changed and the version before is kept in `board/history/`; a file outside a design is never written over.
+  - Not yet verified against KiCad or Freerouting themselves on a machine that has them (see docs/BOARDS.md).
+- **FreeCAD PartDesign export with editable history.** **`freecad_partdesign`** (MCP) and **`form export
+  fcstd <project> [--out f.FCStd] [--edit key=value]`** (terminal, JSON) write the design as a native PartDesign
+  Body, not a baked solid: sketches with Sketcher constraints and named dimensions, Pad, Pocket, Revolution, Groove,
+  Fillet and Chamfer on the edges they were picked on, Hole (ISO size and fit when FreeCAD's table gives the same
+  diameter), LinearPattern, PolarPattern, and Thickness for a shell. A "Params" spreadsheet holds every parameter and
+  the feature sizes are expressions on its cells, so editing a cell in FreeCAD edits the model as the parameter does
+  in Form Studio. Free code is decomposed where it is a prism (a sketch of its cap and a Pad or Pocket, sizes not bound
+  to the parameters); what is not recognised goes in as a frozen solid, and the report lists those features as
+  non-parametric. FreeCAD's command line builds the file, recomputes it and checks every feature against Form
+  Studio's solid (symmetric difference per feature; volume, bounding box and face count of the result): only a
+  feature that recomputes to that solid is reported editable. Measured with FreeCAD 1.1.4: a bracket made by hand
+  (sketch, pad, ISO 273 holes, counterbore, fillet, chamfer, linear pattern), a revolve, and a tray (shell, cut, polar
+  pattern) come back fully native at 0 % volume deviation, equal face counts, and a width edited in the spreadsheet
+  gives exactly Form Studio's solid at that width; all 14 built-in building blocks come back at volume parity
+  (≤ 0.00005 %, bounding box exact), their free-code stages decomposed (24 stages) or frozen (32, parts included), with
+  equal face counts on 12 of 14 (gridfinity_bin 134 in Form Studio against 135 in FreeCAD, battery_holder 74 against
+  86; the same solid, cut into more faces).
+  Designs of several solids are one frozen Body per part. FreeCAD's topological naming is still fragile: a fillet,
+  chamfer or thickness names edges and faces of the solid before it, found by geometry on FreeCAD's own solid, and an
+  edit that changes the topology before it can move or break it. The export writes element names in full (the
+  document's string hasher off): with the hasher, FreeCAD 1.1.4 lost a scripted fillet's edges on the first edit.
+  Parametric CAD Bench runs now write their answer with this export (answer.FCStd and the answer.py that made it);
+  the agent's own FreeCAD script stays the fallback.
+- **Fixed: a sketch with a construction line could not build.** The sketch literal in the design's source was JSON
+  (`"construction": true`); it is Python now (`True`), so a revolve about a construction line builds.
+- **Benchmarks in public.** `form bench list|run|publish` runs Form Studio's own verification suites and publishes
+  every row, failures included, with the commit, machine and date: strength studies against textbook and NAFEMS cases,
+  calculators against published worked examples, ISO 286 limits against the ISO 286-2 tables, every manufacturability
+  rule probed on both sides of its threshold, and mesh to editable CAD against tolerance. The results are
+  `docs/BENCHMARKS.md` and the site's benchmarks page; the Benchmark suites workflow regenerates them on dev, so they
+  are never edited by hand. **`form bench cadbench`** runs Parametric CAD Bench v3 (100 public FreeCAD tasks,
+  Apache-2.0) through Form Studio: each task's prompt to the agent with Form Studio's MCP server attached, in a data
+  folder of its own, scored by the task's own verifier image with no network; `form bench oracle` checks that a
+  task's reference scores 1.0 through the same path. The stand-in agent proves the plumbing; the score is pending a
+  run with a real model.
+- **Print physics.** Three tools for a printed part, each number saying how it is known.
+  **Orientation** is a search over several objectives at once, and the answer is the Pareto front: the orientations
+  no other one beats on everything. Support volume and support contact are computed from the facets that overhang
+  past the critical angle, each support column going down to the plate or to the part below; print time comes from a
+  layer-time model that reads the slicer preset and is calibrated on a real slice when you ask, with the factor
+  stated; strength comes from a strength study's stress field against the filament datasheet's Z and X-Y strengths;
+  stair height is computed on the faces you mark cosmetic; and the tilt at which the part tips is computed from its
+  centre of mass over the plate contact. The search covers the six axis orientations, every flat face the part can
+  lie on and a geodesic grid of 162 directions, then refines to 1 degree. You pick; the pick is written to the print
+  setup. `verify=N` slices the best candidates with the real slicer and reports the model's error in time and in
+  support filament.
+  **Strength as printed** is a strength study with a layered (transversely isotropic) material turned to the print
+  orientation: the safety factor across the layers with its own stated error, the in-plane one, and how both change
+  with the orientation. In-plane and Z moduli and strengths are the datasheet's; what no source gives is given by you
+  or assumed by a stated rule, and every assumed value is listed. Verified against Lekhnitskii's off-axis modulus and
+  a Timoshenko beam in three build directions (errors 0.00 to 0.28 %).
+  **Warp risk** is a first-order indicator from the layer-shrinkage model of Wang, Xi and Jin (2007), with the
+  material's thermal expansion and glass transition from named documents, the first layer, the longest span, the
+  height and the corners. It is an indicator, never a predicted lift. [docs/PRINT_PHYSICS.md](docs/PRINT_PHYSICS.md).
+- **`print_orient`, `print_strength`, `print_warp`** (MCP) and **`form print orient|strength|warp <project>`**
+  (terminal, JSON). Bench entries in Check (Orientation front, Strength as printed, Warp risk) and in Make (Print
+  orientation: the setup's orientation, and whether it is on the front).
+- A strength study's field data now carries the stress tensor at the surface nodes (`stress`, six components), and
+  for a layered study the tension across the layers and the shear between them.
+- **Engineering drawings from the solid.** A shop drawing of any design on A4 to A0 or ANSI A to E: the views
+  projected by OCCT's hidden-line removal on the B-rep (first or third angle, ISO 5456-2), a full section through the
+  bores with hatching and its cutting plane, a detail view of a chamfer too small to read at the sheet's scale, an
+  isometric, the largest ISO 5455 scale that fits, an ISO 5457 border and an ISO 7200 title block that leaves a field
+  empty when Form Studio does not know it. Vector PDF (drawn by Qt, fonts embedded), SVG and DXF, plus paper and night
+  previews; the sheet itself is a scene graph (`sheet.json`) for the direction-I sheet pane to draw.
+- **A dimension is its parameter.** Sizes are measured on the B-rep and each size parameter is bound to the one it
+  equals, proved by building the design again with the parameter nudged. The drawing says "5 of 7 size parameters
+  dimensioned, 0 twice", lists each parameter it cannot show with the sizes it drives, and changing a dimension
+  commits a new value for its parameter. Placement is a layout algorithm: linear dimensions packed into tiers
+  (baseline nests, chain shares a line, ISO 129-1), leaders and frames searched for free space, and every sheet is
+  checked for overlaps.
+- **Fits, general tolerances, GD&T and surface texture.** ISO 286 limits computed from the standard's formulas (IT5
+  to IT11, deviations d to u, the delta rule for K to U holes) and checked cell by cell against the published
+  tables; the few cells where the standard's own table differs from its formula are listed and say so. ISO 2768
+  general tolerances, ISO 1101 feature control frames, ISO 5459 datums and ISO 21920-1 surface symbols, drawn only
+  where the design (a `drawing()` method) or the person declares them, and refused when the declaration breaks the
+  standard (a datum on a flatness, perpendicularity without one).
+- **STEP AP242 with semantic PMI.** Dimensions with their limits, datums and geometric tolerances attached to the
+  solid's faces through OCCT's XCAF document, then the file is read back and compared annotation by annotation:
+  14 of 14 on the bearing flange.
+- **Check against a drawing.** A person's drawing (PDF, DXF or an image) checked dimension by dimension against the
+  part: expected and measured, the tolerance it was judged by, PASS, FAIL or UNSURE, a crop of the sheet and a render
+  with the measured feature lit. A PDF's text layer and DXF entities are read exactly; an image is read by the agent,
+  row by row with its place on the sheet, and anything it is unsure of stays UNSURE. Form Studio runs no OCR.
+- MCP tools `drawing`, `export_pmi` and `check_drawing`; `form drawing <project> [--sheet A3]
+  [--projection first] [--out part.pdf]`, `form drawing pmi|check|spec|set ...`; a Drawing section with "Drawing,
+  A3", "STEP with PMI" in the app's documents.
+- **Inverse design.** Say what the part must do ("hold 60 N with a safety factor of 3, as light and as stiff as
+  possible") and get the variants of the design that do it, on a Pareto front. The search runs over the design's own
+  parameters with Gaussian-process surrogates, NSGA-II and hypervolume infill, and the surrogate only chooses what
+  to try next: every reported variant was built by the kernel and solved by the strength study, the safety factor
+  that counts is the lower one, and candidates that failed or missed a requirement are shown with the reason. The
+  result states the solves, builds and seconds used and that the front is approximate. Any point is saved as a named
+  variant. Objectives and requirements: mass from the material's sourced density, safety factor, stress,
+  displacement, first natural frequency, support area, wall thickness, and cost when a price is given (no rate is
+  made up). Checked on ZDT1 and ZDT2 against their known fronts.
+- **Topology optimisation written back as features.** SIMP (density filter, optimality criteria) on the strength
+  study's own mesh finds where material carries the load; the faces that carry supports and loads stay solid. The
+  density field is then rebuilt as CAD: threshold, outlines, ribs measured, and one named feature per lightening
+  pocket, with three parameters (rib inset, corner radius, web thickness). The rebuilt design is built by the kernel
+  and its strength study is solved again with the refining solver; the result sets its safety factor, displacement
+  and mass beside the density field's own numbers and beside the solid part. On the test arm: 42 % lighter, safety
+  factor 2.53 (at least 2.46) against 2.37 read from the density field. A target can be a volume fraction, a mass or
+  a safety factor. When the features cannot be fitted or built, the run says why and offers the smoothed dense
+  region as a mesh body, labelled as one. SIMP reproduces the published compliance of the MBB beam (Andreassen et
+  al. 2011) to 0.002 %. [docs/OPTIMISATION.md](docs/OPTIMISATION.md).
+- **`inverse_design`, `get_inverse_design`, `topology_optimise`, `get_topology`, `apply_topology`** (MCP) and
+  **`form optimize pareto`**, **`form optimize topology`** (terminal, JSON), with the Bench entries **Inverse
+  design** and **Topology optimisation** in the Design chapter. Both run in the background with progress and cancel.
+  The stored records hold the Pareto chart data and the density field of every iteration.
+- **Lattices and TPMS infill.** Fill a design, or a box inside it, with a strut lattice (BCC, FCC, octet, Kelvin) or
+  a TPMS (gyroid, Schwarz P, Schwarz D / diamond, Neovius; as a sheet or a network), leaving a skin of the thickness
+  you give. It is one feature in the design's source. Struts are an exact B-rep, real cylinders and node spheres
+  fused in OCCT and written to STEP, up to about 900 struts; above that they are a mesh body. A TPMS has no exact
+  B-rep: it is meshed by marching tetrahedra, kept as a faceted B-rep cut into the exact body while it is small and
+  as a mesh body when it is large. The result says which was produced and why. Density can be uniform, graded by
+  distance from the boundary, a point or a plane, or graded by the von Mises field of a strength study. Relative
+  density is computed on the unit cell and measured on the built solid; stiffness and strength come from
+  Gibson-Ashby scaling and are labelled *computed (scaling law)*; on request one periodic cell is solved by finite
+  elements (a frame for struts, voxels for a TPMS) and the law's difference from it is reported. Printability reads
+  the thinnest strut or wall against the process's sourced limit and the nozzle, counts the closed voids a skin
+  leaves for resin and powder processes, and compares the pores with the escape hole the table asks for.
+  [docs/LATTICES.md](docs/LATTICES.md).
+- **`lattice_properties`, `lattice_fill`** (MCP), **`form lattice list|props|fill|show|remove`** (terminal, JSON), and
+  the Bench entry **Lattice infill** in Check.
+- **A photo with a reference object to a dimensioned profile.** From a photo of a flat part beside a bank card, a
+  coin or two ruler marks, Form Studio finds the part's outline at sub-pixel positions and fits it with lines, arcs
+  and circles as a `form.sketch2d` profile: horizontal, vertical and tangent where they are, and the dimensions that
+  drive it. A card's four corners give a homography, so perspective in its plane is removed. Every dimension carries
+  ± at k = 2 from the pixel size and the reference's own accuracy, and is marked *estimated from the photo*; a design
+  built from it has assumed parameters, never measured ones. Pillow and numpy only: no new dependency.
+  **`photo_profile`** (MCP), **`form photo-profile`** (terminal, JSON).
+- **Four-bar linkage synthesis.** Say what a linkage must do and get its link lengths: three poses of the coupler
+  (Burmester's three-position synthesis), three pairs of input and output angles (Freudenstein's equation), both
+  exact at the three positions, or a coupler curve through target points (differential evolution and a Nelder-Mead
+  polish; the RMS and largest error are returned). Every result is checked for Grashof's condition, the transmission
+  angle, and branch, order and circuit defects, then played by the motion solver, which knows nothing of the
+  synthesis, and compared with the targets. `build=True` writes the linkage as an assembly with its joints and plays
+  it again on the real parts. **`linkage_synthesis`** (MCP), **`form linkage motion|function|path`** (terminal, JSON).
+  [docs/PHOTO_AND_LINKAGES.md](docs/PHOTO_AND_LINKAGES.md).
+- **Tolerance stack-up from the assembly.** Pick the two faces of a gap and Form Studio finds the loop itself: a
+  graph search over the declared mates keeps those that hold the parts along the gap (a seat, or a radial fit whose
+  clearance is a float), and each part on the path adds the distance between the faces the loop enters and leaves by.
+  The links close to the measured gap exactly. Sensitivities come from finite differences on the rebuilt CAD, so
+  angles count. Each tolerance names its source: the request, the drawing's ISO 286 fits, a measured parameter's
+  sigma, the drawing's ISO 2768 class, the printer's calibration, or FDM ±0.2 mm and ISO 2768-m, both labelled
+  assumed. Declared position and profile tolerances are converted by a stated rule. Results: worst case, RSS, a seeded
+  Monte Carlo, Cpk and the share out of spec, a contribution chart, the gap over a temperature span from sourced
+  expansion (never assumed), and what to tighten first, with cost hints labelled assumed. The result carries the
+  loop's faces and segments for the viewport. [docs/TOLERANCES.md](docs/TOLERANCES.md).
+- **`tolerance_stack`, `get_tolerance_stack`** (MCP), **`form stack run|add|list|show|rerun|rm`** (terminal, JSON), and
+  the Bench entry **Tolerance stack-up** in Check, stale after any change.
+- **Engineering calculators that write the part.** Seven calculators size a part from what it has to do, by a named
+  standard's equations, and write it as a design with parameters: snap joints (cantilever and annular, Bayer's
+  snap-fit guide), living hinges (elastic by strain, or moulded PP and PE from cited practice), springs
+  (compression, extension and torsion to EN 13906, with a printed-spring mode), bolted joints (VDI 2230 Part 1,
+  simplified: size from the load, preload, tightening torque, thread stripping; bosses with heat-set inserts),
+  involute gears (spur and helical with profile shift, internal pairs, rack and pinion; contact ratio, backlash, Lewis
+  bending), plate cams from a motion law, and ISO 286 fits over a temperature span. Every number is labelled
+  computed, specified or assumed, with its equation and its source; a material value with no source leaves its
+  result out instead of being guessed. The calculation stays in the design and runs again on every revision. Checked
+  against 72 published quantities; a snap hook is also checked by finite elements where the strength engine is
+  installed. [docs/CALCULATORS.md](docs/CALCULATORS.md).
+- **`calculate`** (MCP) and **`form calc <calculator> key=value ... [--build]`** (terminal, JSON), and the Bench
+  entry **Engineering calculation**.
+- ISO 286 tables and published fastener dimensions moved to modules with no CAD kernel behind them
+  (`form/iso286.py`, `form/hardware_tables.py`); `form.craft.fits` and `form.parts` read the same copy.
+- **Cost per process, with sourced rates.** See what a design costs to make by FDM, resin (SLA), SLS, Multi Jet
+  Fusion, metal (LPBF), 3-axis CNC, injection moulding or sheet metal, plus the parts you buy. Each estimate is built
+  from the design's own drivers:
+  - FDM uses the slicer's grams and hours.
+  - CNC uses the current CAM simulation's cycle time and the setups manufacturability counts.
+  - Moulding uses the projected area and thickest wall manufacturability measures.
+  - Sheet metal uses the unfold's flat area, cut length and bends.
+  - Purchased parts use the parts list, priced only where you gave a price.
+
+  Without a slice or a CAM simulation the time is estimated and says so. Moulding follows Boothroyd, Dewhurst and
+  Knight: the clamp force picks the machine, the cycle is fill plus cooling (h²/(π²α) · ln(4/π · (Ti − Tm)/(Tx − Tm)))
+  plus resetting, and the mould is a mould base plus cavity hours. The model reproduces the book's worked numbers.
+
+  Every rate is published, cited and dated, or it is a process parameter labelled assumed:
+  - labour and electricity from Eurostat;
+  - printer, material and powder prices from vendor pages;
+  - LPBF and milling machine rates from a 2026 paper;
+  - resin prices from PlasticPortal;
+  - US dollars converted at the ECB reference rate.
+
+  Money is never assumed. A line nobody has priced, such as an MJF machine hour or a press-brake hour, is left out of
+  the total and says what to set. Each line shows its formula with the numbers filled in and the evidence of every
+  input.
+
+  You can compare cost per part against quantity across processes. The comparison shows the cheapest process at each
+  quantity and where one process overtakes another, with the arithmetic, for example "Injection moulding costs less
+  per part than FDM printing from about 628 parts". Your own rates, currency and exchange rates go in a shop, in
+  Settings › Costs or with `form cost rates`. They are recorded as yours and replace the published ones.
+  `costing.cost()` and `costing.objective()` give optimise and inverse design a cost per part.
+  Inverse design takes it as the metric `cost.per_part` (`costing={"process", "quantity", "shop"}`; terminal
+  `form optimize pareto --cost-process --cost-quantity`): each candidate is costed from its own volume and bounding
+  box by FDM, SLA, SLS, MJF, LPBF or CNC, and the axis is labelled with the rates' evidence classes and the largest
+  assumed share. Moulding and sheet metal need a check of each candidate's solid and are refused, not guessed.
+
+  Available as `estimate_cost` (now with `process` and `quantities`; without them it is unchanged), `cost_compare`
+  and `cost_rates` over MCP, as `form cost <project> --process ...`, `form cost compare` and
+  `form cost rates`, and as the Bench's **Cost per process** in Make. See docs/COST.md.
+- **Sheet metal and cut parts.** Design a bent part from a base flange, edge flanges, hems, jogs, relief cuts
+  (rectangular or obround) and louvres, each with its thickness and inside radius (`form.sheet.build.Sheet`). The
+  part is unfolded on the exact solid: one skin walked across tangent edges, constant thickness checked face by
+  face and by volume, each bend's allowance θ·(r + K·t) with a K-factor from a cited table (the generic air,
+  bottoming and coining table, DIN 6935's formula, or your shop's value, recorded as specified). The flat is proved
+  by folding it back from its own numbers onto the part (within 0.01 mm; on the test parts under 1e-13 mm), and an
+  L-bracket and a U-channel match their analytic flat lengths. What cannot be unfolded is named with the face and
+  why. The flat pattern DXF has cut, bend-up, bend-down (with angle, radius and K notes), etch (the label as
+  outlines) and notes layers. A cut-file checker reads any DXF (layers by intent) for laser, waterjet or router:
+  open contours, duplicates and overlaps, crossings, tiny segments, text not converted to outlines, the smallest
+  hole or slot, hole to edge and to bend, inside corner radius, part size, each rule with the SendCutSend or
+  Protolabs page it comes from, or marked unsourced. A bend order is searched with a stated V-die and gooseneck
+  punch model and collisions are flagged. Any flat part exports as a clean profile with optional kerf
+  compensation. A SendCutSend preflight checks material, thickness, bending and limits from their pages, read
+  2026-11-28; nothing is uploaded or ordered. Manufacturability's `sheet_metal` process now judges bent parts
+  (flange length, holes to edge and bend, hems). `flat_pattern`, `cut_file_check`, `bend_order`,
+  `service_preflight` over MCP, `form sheet`, three Bench entries, and docs/SHEET_METAL.md.
+- **CNC, 3-axis: toolpaths with a stock simulation that measures gouge and leftover.** Plan the machining of a
+  design on a mill or router: facing, adaptive clearing at constant engagement, finishing of floors and walls, the
+  outline cut through with tabs, drilling with pecks, helical boring, chamfering, and 3D finishing in parallel
+  passes and waterlines. Tools are flat, ball, bull-nose, drill and chamfer, each with its flute length, stick-out
+  and holder. Speeds and feeds are chip load × flutes × RPM from a table that quotes its source (Harvey Tool's
+  machining guidelines); plunge feeds, drills and materials no source covers are marked assumed. The G-code is
+  written for Grbl, LinuxCNC, Fanuc, Haas or Marlin, then read back the way that controller reads it and run on a
+  model of the stock with the tools' real shapes. You get the deepest gouge and where it is, the material left and
+  where, rapid moves through stock, shank and holder collisions, and the cycle time under your machine's limits.
+  Setups come from the manufacturability check when you ask for them. A program goes into a release only with a
+  current simulation (a new revision, another tool or an edited file makes it stale), nothing assumed and your
+  approval, and it is labelled "simulated, not proven on a machine" until you record what it did on one. The
+  viewport's data (toolpaths by operation, the stock with gouge and leftover marked) is written beside it.
+  `cam_plan`, `cam_post`, `cam_simulate` over MCP, `form cam`, the Bench's "CNC, 3-axis", and
+  docs/CAM.md.
+- **Manufacturability, with fixes that are proved.** Check a design for CNC milling (3, 4 or 5 axes), injection
+  moulding, or FDM, resin (SLA), SLS, MJF and metal (LPBF) printing. Every rule is measured on the exact solid and
+  every limit names the guide it was read from and the date (Protolabs, Protolabs Network, Formlabs, Materialise,
+  RJG), or says it is geometry. Moulding proposes the pull direction and the parting line, finds undercuts and says
+  which need a side action or a lifter, checks draft per face and estimates clamp tonnage with its range; CNC finds
+  what a cutter of your diameter cannot reach, the setups needed, internal corners against the tool and the cavity
+  depth, tool reach and holes. Problems are drawn on the part. Draft, internal corners, escape holes and walls or
+  holes set by a parameter can be fixed: the fix is written into the design as a parameter and a feature, checked
+  before it is saved, saved as a revision and checked again; it is called fixed only when that check passes. A rule
+  that could not be checked is never a pass. `manufacturability` and `apply_fix` over MCP, `form dfm`,
+  and docs/MANUFACTURABILITY.md.
+- **Test plan.** For any design, Form Studio writes what to measure on the made part, from what the design claims:
+  one test for each requirement of the brief, each fit (an ISO 286 hole, an ISO 286 pair in the code, the fit window of
+  a part that meets another, each mate of an assembly with its designed clearance), each critical dimension (the
+  brief's and the interfaces', every measured or specified value, the overall size) and each load of a strength study.
+  Each test names the instrument (its resolution a tenth of the tolerance band or finer), the limits and where they
+  come from (a dimension the design gives no tolerance gets ISO 2768-1 m, and says so), how many readings, and when it
+  passes. A critical dimension takes its limits from the drawing where it states them (an ISO 286 fit on the size, or
+  the drawing's ISO 2768-1 class), and a load test quotes the strength study's converged displacement with its
+  stated error. A PDF set in Geist with a checklist to fill in, Markdown, and the checklist as CSV. Document › **Test plan**
+  on the Bench; `test_plan` (MCP); `form testplan`.
+- **Results are measured, and only measured.** `record_physical_result(kind="test", test=..., values=[...])` or
+  `form testplan record` (one test, or the filled checklist) keeps each reading with provenance "measured", the
+  instrument, who measured it and the limits it was judged against.
+- **Results report.** One document for the head revision: the design with its revision, geometry key, design-code
+  and STEP SHA-256; every check and study with its evidence class and what it states about its error; the physical
+  results against the test plan; the open items; and a verdict. PASS only when every required test is measured within
+  its limits and nothing is open; anything unchecked is NOT A PASS; a measured failure is FAIL. The physical section
+  holds only numbers a person measured. PDF and Markdown. Document › **Results report** on the Bench;
+  `results_report` (MCP); `form report`.
+- **Backups.** Every design and conversation (the reference leaves conversations out), on a schedule (hourly, daily
+  or weekly) while Form Studio is open, to a folder you choose, and optionally pushed to a Git repository you created,
+  with your own Git sign-in. Each backup is one .zip with the SHA-256 of every file; it is read back and checked after
+  it is written, the oldest beyond the number you keep are removed (nothing else in the folder is touched), and a
+  restore writes back the same bytes. Form Studio never creates a repository and refuses an address with a password
+  in it. Settings › **Backups**; `backup` (MCP); `form backup`.
+- **Recently deleted, 30 days.** A deleted design is listed with the days it has left and the backup that holds it,
+  and comes back with its conversations attached. After 30 days it leaves only when a verified backup holds it.
+
+- **The Bench.** Every study, route and document of a design in one listing: at the top of the Review pane the
+  studies (checks, assembly and joints, requirements, analysis maps, fit, critique, slice, print simulation,
+  orientation, every printer, cost, make it lighter), at the top of the Make pane the routes (exports, 3MF with
+  colours, slicer project, FreeCAD macro, project archive, game asset, release) and the documents (parts list, assembly
+  notes, motion checks, print report, measurement plan, instructions, four-view sheet, photoreal render, turntable,
+  share card). Each line shows its state (current, stale with the revision it describes, never run, failed, running,
+  or why it cannot run here), its headline number with its evidence, and runs on click; a current one opens what it
+  made. States come from keys of the head revision's inputs, never set by hand. The command palette finds every
+  entry.
+- **`list_studies`, `run_study`, `get_study`** (MCP) and **`form study list|run|show <project> [id]`** (terminal): the
+  same Bench, headless. Mass & inertia, Materials & sources (each value with its document) and Features
+  (built, suppressed by hand, left out with the reason) are Bench studies too; a change made by hand is a new
+  revision, so every study of the revision before it shows stale. The command palette also finds the hand tools:
+  Sketch on a plane, Fillet or chamfer, Hole, shell or sketch on a face, Feature tree.
+- **Model by hand, in the same code the agent writes.** The Program pane is a feature tree you can work in: drag
+  the rollback bar up to any feature and the part shows as it stood then, from the feature checkpoints (a few
+  milliseconds; nothing is saved); a line's menu suppresses and restores it, renames it in place, moves it up or
+  down, and says what it depends on (the parameters it reads, the features it names, what reads it); drag a line
+  by its number to reorder. A move that would make a feature do nothing, or come before one it reads, is refused
+  with the reason. Each action is one revision of the design's code, and the checks run again.
+- **Fillet, chamfer, hole, pattern and shell on what you pick.** Pick edges in Annotate for a fillet or a chamfer,
+  a flat face for a hole (ISO 273 clearance, tap drill, an ISO 286 fit such as H7, or a plain Ø; plain,
+  counterbore or countersink, each size with its source) or a shell open there, or a feature in the Program for a
+  linear or polar pattern. Preview builds it in the kernel and shows the draft over the head with the change in
+  volume; Add to design writes one named feature method and its parameters. Edges and faces are kept as stable
+  queries (the features that made them, their kind, direction and place), so a parameter change keeps them; a
+  rebuild that cannot find one leaves the feature out and says which. Fix with your agent puts a refusal in the
+  conversation.
+- **Sketch, then extrude, cut or revolve.** Start blank → **Model it by hand** opens a sketch editor on a datum
+  plane; in a design, **Sketch here…** puts it on a picked flat face (its outline drawn as a reference) and the tool
+  dock's **Sketch** on a datum. Draw lines, rectangles and circles; lines drawn nearly level or upright snap
+  horizontal or vertical; dimension a line or a circle and the solver (form.sketch2d) keeps it true, with the
+  degrees of freedom left in mono. Every dimension is a parameter of the design, so changing one later re-solves the
+  sketch. A sketch feature's line menu has **Edit sketch…**. The bracket from Start blank (an L profile, four
+  dimensions, a 40 mm extrusion, an M4 hole, a 2 mm fillet) is a timed interface test.
+- **Hand tools in the dock and in the conversation.** The tool dock has a group for Sketch, Fillet or chamfer and
+  Hole, shell or sketch on a face. A pattern can take its direction from a picked edge (a straight edge: along it; a
+  round one: around its axis). Every change made by hand appears in the open conversation as the same revision
+  card an agent's change gets. Preview and Add to design stay pinned at the foot of the selection pane.
+- **The same headless.** New MCP tools `get_sketch` and `edit_sketch` (ops on points, lines, circles, arcs,
+  constraints and dimensions; refused when the sketch would not solve or close); `add_feature` kinds `extrude`,
+  `cut` and `revolve` with a sketch; `form sketch`, `form model ... extrude|cut|revolve`. `edit_design` gains the ops `suppress`, `restore`, `move` and `rename`; `add_feature`
+  the kinds `fillet`, `chamfer`, `hole`, `pattern` and `shell` (with `preview`); `render(upto=)` and
+  `get_design_source`'s `tree`. In the terminal: `form tree <project>` (and `suppress|restore|move|rename`,
+  `--upto`), `form model <project> fillet|chamfer|hole|pattern|shell`, `form render --upto`.
+- **Mass properties from the B-rep.** Mass, centre of mass, inertia tensor and principal axes of every part and of
+  the whole, computed by OCCT on the solid; an assembly at any pose of its joints. The grams on the size line show
+  the centre of mass and the principal axes on the part with a glass readout (also in Analyze). MCP
+  `mass_properties`, `form mass`. Checked against closed-form solids to 1e-6 relative.
+- **A materials library with sources.** Density, stiffness, Poisson's ratio, strength, thermal values for 10 printing
+  filaments (manufacturers' printed-specimen values in X-Y and Z) and 18 engineering metals, plastics and woods; every
+  value names its document, URL and the line it was read from. A value no source gave says "unsourced". `form
+  materials`. New engineering materials: alloy steel 4140, white oak, nylon PA6 (moulded).
+- **Concept cards show mass and material.** `propose_concepts` takes a material per concept; a print concept without
+  one is shown in PLA, marked assumed.
+- **Standard parts, generated from the standards' tables.** ISO 4762 (and DIN 912) socket head, ISO 7380-1 button
+  head and ISO 10642 countersunk screws, ISO 4032 nuts, ISO 7089 washers, CNC Kitchen heat-set inserts, ISO 15
+  deep-groove bearings (60x, 62x, 6xx, 608), ISO 8734 dowels, DIN 705 A collars, ground shafts and THK LM6-12UU
+  bushings, GT2 pulleys and belts, NEMA 17/23 motors, V-Slot 2020/2040 with T-nuts, NdFeB magnets by grade and
+  ISO 3601-1 O-rings with their gland. Every dimension names its table or datasheet; sizes outside a table are
+  refused; threads are cosmetic and say so. Designations as they are ordered ("ISO 4762 M5×12 A2-70").
+- **Place a part by picking a hole or a face.** It snaps to the hole's axis or the face, measures the host's
+  thickness, picks a screw's stock length, cuts the matching hole, counterbore, pocket, seat or motor mount into the
+  design's source as a feature, enters the assembly as purchased, and is checked for fit on the B-rep (interference
+  of the fitted part with the cut host, and the clearance per side from the tables). In the app: **Part here…** on a
+  selection, the Bench's **Standard parts**, or the palette.
+- **A buyable parts list.** Purchased items grouped by designation, with quantity, material and mass (catalogue value,
+  else the B-rep volume times the sourced density, else none), and the made parts with their mass; CSV and a PDF
+  page. Supplier numbers come only from you or a page at a link you give. An optional catalogue service is in
+  Settings, off by default, and says before each search what is sent and to whom; no provider ships yet.
+- **`standard_part`, `bom`** (MCP) and **`form parts …`, `form bom …`** (terminal).
+- **Motion studies.** A mechanism played over time from its own declaration: drivers (a ramp, keyframes, a speed or a
+  sine), couplings (gears, rack and pinion, lead screw, belt, cam) and closed loops solved per frame by Newton's method
+  on the loop-closure equations, so a four-bar moves as one. Frames a linkage cannot reach (beyond its Grashof limit)
+  are reported, never posed. Points are traced with path, velocity and acceleration; every pair of parts that moves
+  relative to another is checked at every frame, with the smallest gap, when it happens and the first contact; the
+  holding torque under gravity of each driven joint comes from the parts' masses. An MP4 film of the motion (ffmpeg,
+  no GIF). MCP `motion_study`, `animate(kind="motion")`, `form motion`. Verified against the closed-form four-bar
+  (Freudenstein) to 1e-5°, and the non-Grashof case frame by frame.
+- **More joints.** `cylindrical` (turns and slides on one axis) and `ball` joints; `Coupling`, `gears`, `rack`,
+  `lead_screw`, `cam` and `Loop` in the assembly declaration.
+- **Robot files.** URDF, SRDF and MJCF from the assembly: a link per part, joints with their limits, couplings as
+  mimic and equality joints, loops as MJCF connects, inertia per link from the B-rep mass properties, visual meshes
+  and collision as CoACD pieces or convex hulls. Health checks (positive-definite inertia, triangle inequality, mesh
+  paths, unit axes, one tree, no self-collision at rest), then the files are loaded by yourdfpy and MuJoCo (a new
+  optional engine, MuJoCo 4.0.1 and yourdfpy 0.0.60 in their own Python), or validated structurally and labelled so.
+  MCP `robot_files`, `form urdf`, `form mjcf`.
+- **Assembly sequence.** A feasible order and each part's straight insertion direction, by disassembly: local freedom
+  from the contact normals, then a collision sweep. Threads unscrew along their mate axis. The exploded view and the
+  assembly instructions follow it, so each arrow is a proved direction. A set that cannot come apart one at a time is
+  reported, never ordered by guess. MCP `assembly_sequence`, `form sequence`.
+- Bench entries Motion, Robot files and Assembly steps.
+- **Boards and enclosures.** Bring a KiCad `.kicad_pcb` (read by Form Studio's own parser, no KiCad needed) or an
+  IDF `.emn`, and get an enclosure made around it as editable features: corner lugs clear of the board, standoffs
+  under its mounting holes with heat-set inserts, an opening for each connector sized from its plug's envelope and
+  centred on its face, a lid with a lip printed beside the box, vents, and the inserts and screws in the parts list.
+  The board is then checked against the enclosure on the solids: board to wall, a standoff under each hole, each
+  plug swept out through its wall, every part of known height under the lid, a screwdriver's way to each board screw.
+  Bring the board again after a change and the checks say what no longer lines up, with what moved. Heights come only
+  from the board file, a board STEP or you; a part without one is "not checked".
+- **Board checks with your own KiCad.** When `kicad-cli` is installed, KiCad's DRC and ERC run and are reported as
+  KiCad's; when it is not, the result says so and KiCad is an opt-in engine in Settings (`form install kicad`). The
+  board's track widths, spacing, drills, annular rings and size are checked against the published limits of JLCPCB,
+  PCBWay and OSH Park, each quoted with its page and the date it was read.
+- **Board fab files.** Gerbers, drill files, pick-and-place, BOM and the board STEP through your KiCad.
+- **`board_import`, `board_check`, `board_fab`** (MCP), **`form board read|import|check|fab|kicad`** (terminal) and the
+  Bench's **Board and enclosure**, **Board checks** and **Board fab files**. docs/BOARDS.md, with the plan for
+  schematic capture and routing (K2).
+
 ### Changed
 
+- **The part has more air.** A design is framed with its box at 74 to 75 % of the free stage's binding side (it was
+  77 %), a little above the middle, at 1440, 1280 and 1100 wide, with the conversation open or folded.
+- **A feature you pick shows its panel.** Picking a feature on the part or in the tree brings its name and parameters
+  into view in the pane, and again when a draft opens; in a long tree they were a scroll below it.
+- **A conversation's designs all stand in its column.** With three or four designs the strip's cards share the
+  column's width (each keeps its picture and its name, cut short, with the whole name in its tooltip) instead of one
+  running past the column's edge.
+- **A map's legend stands on the bar's edges** when it is over the conversation's bar, instead of starting further left.
+- **Engine work named over a sheet takes the modes' place:** the card is the top row's height and stands on the modes
+  capsule's edges, instead of a smaller card across the tabs and the modes.
+- **The Overview covers the pane.** The pane steps back under it as it does under the Bench sheet; its foot showed
+  below the Overview.
+- **Features and Print orientations from the palette** open their row when you are already in their mode; they did
+  nothing there.
+- **Every button does something.** A Bench row that cannot run yet no longer shows a Run that does nothing: its
+  button says the step it needs and takes it. Strength and Strength as printed with no study defined open a strength
+  setup on the part (pick the held faces and the loaded faces, set the force and its direction, the material, and
+  for a printed part the print orientation); a missing module offers "Install the Strength module · about 190 MB";
+  a missing slice or export offers that step; a row that cannot be helped from here says why in place. A Run the
+  engine refuses says why under the row as well as in a toast, and a study that is already current says so. A ribbon
+  tool that cannot work now, or a greyed context-menu item, says why when it is clicked. The engine refuses to run a
+  strength entry with nothing defined instead of recording an empty result.
+- **The frame has two rows, then the work.** The top row is unchanged; the ribbon is the second row, across the
+  window between its gutters; under it the conversation's column, the stage, the view cube and the pane all start on
+  one line, and nothing stands beside the ribbon. With the conversation open, the project rail is part of its column:
+  a slim strip at its left inside the same glass. Folded to the bar, the rail is a floating capsule centred
+  vertically on the left at every size, and it glides between the two.
+- **The ribbon's groups are spread evenly.** The tools stand in one block, one width in every mode, centred in the
+  ribbon; each mode's groups share the room it leaves between all the rules, the one before Hide included, measured
+  on what is drawn, so there is no empty stretch before Hide and the four universal tools never move. A sparse mode does not scatter: a
+  gap grows to 44 px at most, and the mode's groups then stand together in the middle. Captions, icons
+  and labels stand on one centre line (the middle of a word's capitals), and a tool is measured with the label it
+  shows now ("Hide dimensions").
+- **What opens under the ribbon stands on the stage's edges.** The tool options (Measure, Section, Analyze, Assembly
+  with its sliders, Annotate), the sketch's capsule, the history and the gizmo's modes take the stage's left edge
+  and its width up to the view cube, one line high (40 px, radius 20), and never cross the column or the pane.
+- **A request a tool writes names what is picked.** Sweep, Loft, Rib, Mirror, Draft, Split, Move face, Plane and Axis
+  write their request in the conversation with the names of the picked feature and faces, or ask for the picks in
+  words; never an empty slot. The conversation's composer grows to show all it holds (up to 40 % of the column, then
+  it scrolls) and is one line only while idle and empty. The top row's tooltips wait 600 ms and stand under the
+  ribbon, never over its tools.
+- **Home is calm.** The composer is the one focal point under a smaller title; one quiet line holds Start blank,
+  Replace a broken part and Continue; Make it for, the agent and model, and the makers are behind More ways to start
+  (which names a choice that is not the default); the designs follow closer.
+
+- The headless interface runner now fails when a journey fails; before, the log's pipe hid the journeys' exit code.
+- On Windows the app no longer stops at start with "'NoneType' object has no attribute 'isatty'". A windowed build has no console, so its output streams are missing; the app now gives each one the null device, and the setup checks no longer read a stream that is not there.
 - **Every action pinned by commit, checked.** The workflow security check now requires every action, GitHub's own
   included, to be pinned by its full commit, and a test checks every workflow the same way.
 - **Silhouette and X-ray read better on paper.** Silhouette is a soft ink on the paper rather than a black block: flat,
@@ -297,7 +780,7 @@
   log. Attach a datasheet or a photo; make a requirements list, a PRD, an FMEA or a design review from a template,
   filled from the brief and the checks, and the FMEA says how many of its rows a passing check covers. Everything lives
   in the design's folder, so export, duplicate and backups carry it. The agent reads it in every conversation about
-  the design, and through two new MCP tools, `project_knowledge` and `search_projects` (164 in all).
+  the design, and through two new MCP tools, `project_knowledge` and `search_projects`.
 - **Search finds a design by what it is.** The palette's search everywhere (Tab) also looks through designs by a
   description written from the brief, the building block, the features, the size, the colours and what it is for
   ("box for a board", "red bracket"), and through features, parameters, notes, documents and attached files. It runs
@@ -502,8 +985,6 @@
     arrays stay in the engines' files and are read by the view's own geometry. The manufacturability overlay
     (`form-dfm-overlay/1`) gains `face`, the B-rep face of each triangle.
 
-### Changed
-
 - **The top row is one height.** The design capsule, its tabs, the modes and the tools capsule are all 44 px tall,
   fully round, on one centre line, and their words stand on one baseline. The modes are one line: each mode's word,
   with a small dot when its state is worth a glance (all pass, to review, failed, a draft, released); the line that
@@ -540,7 +1021,78 @@
   and the example prompts on Home change in seven steps every six seconds instead of a fade at sixty frames a second
   (that fade was about ten redraws a second on a Home nobody touched). They rest while the window is in the background.
 
+- **One ISO 286 module** (`form/iso286.py`) for drawings, hand-made holes and the fit calculator: limits computed
+  from the standard's formulas, the cells where its published table differs kept as the table says, and the printed
+  tables kept as the reference every cell is checked against. Fits now cover deviations d to u and holes D to U.
+- **A drawing's title block gives the material and the mass** from the B-rep volume and the sourced density, with
+  the evidence; with no material both stay empty. A new material makes a new sheet.
+- **The Bench lists every wave's entries:** strength, the engineering calculation, manufacturability, sheet metal,
+  CNC, the drawing and STEP with PMI, standard parts and the parts list, motion, robot files and assembly steps,
+  the board and its enclosure, beside mass, materials and features.
+- The packaged app paints drawings and reads PDF drawings (its executable runs the Qt painter, and QtPdf ships), the
+  MuJoCo check finds its code, and CAM's speeds table ships with the rule and bend tables.
+- Filament and engineering densities are now the cited datasheet values (for example PETG 1.28, PA-CF 1.09, stainless
+  304 8.00 g/cm³); woods keep the bd_materials catalogue density, labelled typical. "Oak" is red oak.
+- **Strength studies with a stated error.** Pick the faces that are held and the faces that are loaded, and get
+  stress, displacement and a safety factor against the material's yield; also natural frequencies (modal) and the
+  load at which a slender part buckles. Supports are fixed, roller and pin; loads are force, pressure, a bolt's
+  preload and gravity. A design of several parts is solved assembled, bonded where its parts touch, with a material
+  for each. Netgen meshes the B-rep into quadratic tetrahedra, finer on fillets and holes, and the solid is meshed
+  and solved again until the answer stops changing. Every result says how it is known:
+  `simulated (FEA, linear static, converged to 1.1 %)`, with the convergence of every refinement kept. A study that
+  does not reach its tolerance says so and gives no safety factor.
+- **Singularities are named, never reported as strength.** At a sharp inside corner the elastic stress has no finite
+  value. The study finds such edges, leaves the stress within a stated radius of them out of the peak and the safety
+  factor, and lists each with where it is, why, and how the stress there grew with refinement. The edge of a fixed
+  face and the edge of a loaded face are treated the same way when the stress there keeps growing.
+- **Material numbers with their sources.** A study takes Young's modulus, Poisson's ratio, yield strength and
+  density from the materials library, each with its document, or from values given with the study and their source.
+  Nothing is defaulted: a missing modulus stops the study, a missing yield strength means no safety factor. A
+  printed filament is solved solid and isotropic, judged against its weakest sourced strength, and says so.
+- **A verification suite, published.** Textbook and published cases, each quantity with its reference and tolerance:
+  a cantilever against Timoshenko and Euler-Bernoulli, a plate with a hole against Peterson's chart, Lamé's thick
+  cylinder, self weight, two bonded solids, a bolt preload, the frequencies of a clamped and a free beam, Euler's
+  column, and a sharp corner that must be named. [docs/STRENGTH.md](docs/STRENGTH.md) has the table;
+  `form strength verify` runs it.
+- **Headless and in the background.** `strength_study` and `get_strength_study` over MCP, and `form strength
+  static|modal|buckling|thermal|thermal_stress|run|list|show|verify` (also as `form study strength ...`) with JSON
+  output. A study runs
+  as a job with progress and cancel. Its result is stored beside the revision under a key of the geometry, the
+  loads, the material's numbers and the engine, so it goes stale after any change and says which revision it
+  describes. A typical bracket converges in about 10 s.
+- **Field data for the viewport.** Each result has a compact surface field: per-vertex displacement, von Mises
+  stress, safety factor and a mask of the singular zones; mode shapes for modal and buckling studies.
+- **Curved elements.** The quadratic tetrahedra are isoparametric: every mid-side node lies on the geometry, so a
+  fillet or a bore is a curved surface in the model. Lamé's cylinder comes out within 0.1 %, and the bracket's fillet
+  stress settles in three refinements.
+- **NAFEMS LE1 and LE10** are in the verification suite with their published targets (92.7 MPa and −5.38 MPa).
+- **A hand estimate beside the result.** Where a part reads as a bar fixed at one end, a static result carries the
+  beam-theory stress and deflection from section properties measured on the solid (evidence: computed, closed
+  form). Any other shape says why no formula fits.
+- **Strength as a constraint in a search.** `optimize` and `make_lighter` take `fea.safety_factor >= 2` (the lower
+  value, with the stated error applied). The study is solved on real candidates, best first, within 8 solves and
+  300 s; only candidates that were solved and passed count, and the result lists each one.
+- **Heat and thermal stress.** `thermal` studies solve steady conduction with temperature, convection, heat and
+  heat-flux conditions on picked faces, and report the temperature range, the heat through each condition and the
+  heat balance. `thermal_stress` adds the expansion of that temperature field to a static study. Checked against a
+  wall with convection, a pipe wall, a held bar and Timoshenko's thick cylinder.
+- **A `hold` support** stops single directions of a face, and a support along a line is named as singular.
+- **Guidance for agents.** A `strength-studies` skill and `design_guide(topic="strength")`: loads on picked faces,
+  sourced materials, reading convergence, and never quoting the stress at a singularity.
+- **The solver is an optional engine.** "Strength studies (FEA)" in Settings, Engines & software installs Netgen
+  (LGPL-2.1, unmodified wheels), scikit-fem and SciPy (BSD-3-Clause) and PyAMG (MIT) into a Python of their own,
+  about 190 MB. Without it a study computes nothing and says how to get it.
+
 ### Fixed
+
+- **A dimension typed on the model changes the parameter that sets it.** Typing a height picked a helper value (an
+  offset lifted from the code) that moves the same faces, and a width or depth could find nothing when many such values
+  came first. The lookup now tries the parameters named for that size first and helpers last, and keeps the one whose
+  millimetre is a millimetre of the size, named for it, over a helper.
+- **The slicing module for Bambu printers finds the presets its slicer keeps per printer** (a folder inside the
+  vendor's filaments), instead of saying the selected filament was not found.
+- The headless interface runner now fails when a journey fails; before, the log's pipe hid the journeys' exit code.
+- On Windows the app no longer stops at start with "'NoneType' object has no attribute 'isatty'". A windowed build has no console, so its output streams are missing; the app now gives each one the null device, and the setup checks no longer read a stream that is not there.
 
 - **The folded project rail stood over the Overview and the Bench sheet.** Both now start right of it, so their words
   keep the sheet's own margin.
@@ -629,502 +1181,6 @@
 - **The printer is named in Make only**, for a design made for printing: it is a property of the print route.
 - **Nothing is set smaller than 11 px.** Evidence tags, list numbers and file keys that were 9 to 10 px are 11 px;
   the window's margin is 20 px and the right pane 332 px wide, as the direction sets them.
-
-### New
-
-- **Makers' generators: one-click, print-ready parts that stay editable** (wave S, [docs/MAKERS.md](docs/MAKERS.md)).
-  Name tags and keychains (real font outlines, raised or engraved), lithophanes and reliefs from a picture (a height
-  field kept as a grid in the design, a mesh body exact at every sample), Gridfinity bins, trays and baseplates, D-shaft
-  knobs (knurled or smooth), cable clips, wall hooks, phone and tablet stands, drawer dividers, hinged boxes with a
-  print-in-place hinge whose clearance comes from the fit model, threaded jars (a 45-degree printing thread or ISO 68-1
-  at the ISO 261 coarse pitch) and spur-gear pairs from the gear calculator. Each is a parametric design with presets,
-  built before it is saved and run through the print checks in the tests at its presets. On Home under the bar, one MCP
-  tool each (`make_name_tag`, `make_lithophane`, `make_gridfinity`, `make_knob`, `make_cable_clip`, `make_hook`,
-  `make_stand`, `make_drawer_divider`, `make_hinge_box`, `make_threaded_jar`, `make_spur_gears`) and `form make
-  <generator> [preset] key=value ... [--text T] [--image F]`. MCP: 158 tools.
-- **Image or words to a mesh, then to editable CAD** (wave Q). `generate_mesh` and `mesh_generators` (MCP), `form
-  generate`, and **Generate from words or a picture** on Home. The mesh is split into parts at its concave creases
-  (`form/recon/partseg.py`), each part triaged and rebuilt through the reconstruction routes with its deviation map,
-  and the design is labelled "generated by <provider>/<model>". Generators are opt-in with no default: TRELLIS.2 on
-  this computer once you install it (its MIT licence is checked and recorded; Linux and an NVIDIA GPU with 24 GB, per
-  its README), Meshy and Tripo on your own API key and your switch. Before every hosted run Form Studio says what is
-  sent, to which host and that it is billed to your account, and runs only on your yes. Hunyuan 3D is listed, not
-  wired (its licence excludes the EU, the UK and South Korea). The tests use a fixture provider; none reaches a
-  hosted API.
-
-- **A board designed here: schematic, placement and routing on KiCad's files** (wave K2, `form/board/`,
-  [docs/BOARDS.md](docs/BOARDS.md)). **`board_schematic`**, **`board_place`**, **`board_route`** (MCP, 145 tools) and
-  **`form board schematic|place|route|copper`** (terminal, JSON). All of it is Form Studio's own code.
-  - *Schematic.* `.kicad_sch` read and written back atom for atom; the netlist (wires, junctions, labels, power
-    symbols; this sheet only); operations an agent sends (place a symbol from the KiCad libraries on this computer,
-    join pins, label, annotate), all or nothing; a new board from the netlist with footprints from the person's
-    libraries. **Form Studio's ERC is a subset and says so** (open pins, power inputs nothing drives, inputs nothing
-    drives, outputs that fight, dangling labels, references); KiCad's own ERC runs beside it when kicad-cli is
-    installed.
-  - *Placement.* Force-directed, then every constraint made exact: connectors stay on their wall openings, the
-    standoff and screw head at each mounting hole are keep-outs, a part must fit under the lid (less under its lip)
-    and under the board, the board's keep-outs and outline. A part with no legal place is reported and left alone.
-  - *Routing.* A grid maze router (A\*, Lee's wavefront on small grids) on two layers with vias, rip-up and reroute,
-    PathFinder negotiated congestion, and a pull-tight pass to straight and 45° tracks; widths, clearances and via
-    sizes from the net classes in the `.kicad_pro`. Real segments and vias in the `.kicad_pcb`. A net that cannot be
-    finished is reported with the pad it could not reach.
-  - *Checked, and by whom.* Every routed board is read back from the file and measured by **Form Studio's own
-    geometric check** (closed-form gaps between copper shapes; labelled, with what it does not look at), and by
-    **KiCad's DRC when kicad-cli is installed**; without KiCad the result says KiCad did not run.
-  - *Freerouting, opt-in.* Your own Freerouting (a separate GPL-3.0 program; off until you install it and switch it
-    on) through a Specctra `.dsn` and `.ses`. None of its code is in Form Studio and it is never downloaded.
-  - The Bench: **Board copper**, **Board placement**, **Schematic checks**. In a design, the board's own copy is
-    changed and the version before is kept in `board/history/`; a file outside a design is never written over.
-  - Not yet verified against KiCad or Freerouting themselves on a machine that has them (see docs/BOARDS.md).
-- **FreeCAD PartDesign export with editable history.** **`freecad_partdesign`** (MCP, 142 tools) and **`form export
-  fcstd <project> [--out f.FCStd] [--edit key=value]`** (terminal, JSON) write the design as a native PartDesign
-  Body, not a baked solid: sketches with Sketcher constraints and named dimensions, Pad, Pocket, Revolution, Groove,
-  Fillet and Chamfer on the edges they were picked on, Hole (ISO size and fit when FreeCAD's table gives the same
-  diameter), LinearPattern, PolarPattern, and Thickness for a shell. A "Params" spreadsheet holds every parameter and
-  the feature sizes are expressions on its cells, so editing a cell in FreeCAD edits the model as the parameter does
-  in Form Studio. Free code is decomposed where it is a prism (a sketch of its cap and a Pad or Pocket, sizes not bound
-  to the parameters); what is not recognised goes in as a frozen solid, and the report lists those features as
-  non-parametric. FreeCAD's command line builds the file, recomputes it and checks every feature against Form
-  Studio's solid (symmetric difference per feature; volume, bounding box and face count of the result): only a
-  feature that recomputes to that solid is reported editable. Measured with FreeCAD 1.1.4: a bracket made by hand
-  (sketch, pad, ISO 273 holes, counterbore, fillet, chamfer, linear pattern), a revolve, and a tray (shell, cut, polar
-  pattern) come back fully native at 0 % volume deviation, equal face counts, and a width edited in the spreadsheet
-  gives exactly Form Studio's solid at that width; all 14 built-in building blocks come back at volume parity
-  (≤ 0.00005 %, bounding box exact), their free-code stages decomposed (24 stages) or frozen (32, parts included), with
-  equal face counts on 12 of 14 (gridfinity_bin 134 in Form Studio against 135 in FreeCAD, battery_holder 74 against
-  86; the same solid, cut into more faces).
-  Designs of several solids are one frozen Body per part. FreeCAD's topological naming is still fragile: a fillet,
-  chamfer or thickness names edges and faces of the solid before it, found by geometry on FreeCAD's own solid, and an
-  edit that changes the topology before it can move or break it. The export writes element names in full (the
-  document's string hasher off): with the hasher, FreeCAD 1.1.4 lost a scripted fillet's edges on the first edit.
-  Parametric CAD Bench runs now write their answer with this export (answer.FCStd and the answer.py that made it);
-  the agent's own FreeCAD script stays the fallback.
-- **Fixed: a sketch with a construction line could not build.** The sketch literal in the design's source was JSON
-  (`"construction": true`); it is Python now (`True`), so a revolve about a construction line builds.
-- **Benchmarks in public.** `form bench list|run|publish` runs Form Studio's own verification suites and publishes
-  every row, failures included, with the commit, machine and date: strength studies against textbook and NAFEMS cases,
-  calculators against published worked examples, ISO 286 limits against the ISO 286-2 tables, every manufacturability
-  rule probed on both sides of its threshold, and mesh to editable CAD against tolerance. The results are
-  `docs/BENCHMARKS.md` and the site's benchmarks page; the Benchmark suites workflow regenerates them on dev, so they
-  are never edited by hand. **`form bench cadbench`** runs Parametric CAD Bench v3 (100 public FreeCAD tasks,
-  Apache-2.0) through Form Studio: each task's prompt to the agent with Form Studio's MCP server attached, in a data
-  folder of its own, scored by the task's own verifier image with no network; `form bench oracle` checks that a
-  task's reference scores 1.0 through the same path. The stand-in agent proves the plumbing; the score is pending a
-  run with a real model.
-- **Print physics.** Three tools for a printed part, each number saying how it is known.
-  **Orientation** is a search over several objectives at once, and the answer is the Pareto front: the orientations
-  no other one beats on everything. Support volume and support contact are computed from the facets that overhang
-  past the critical angle, each support column going down to the plate or to the part below; print time comes from a
-  layer-time model that reads the slicer preset and is calibrated on a real slice when you ask, with the factor
-  stated; strength comes from a strength study's stress field against the filament datasheet's Z and X-Y strengths;
-  stair height is computed on the faces you mark cosmetic; and the tilt at which the part tips is computed from its
-  centre of mass over the plate contact. The search covers the six axis orientations, every flat face the part can
-  lie on and a geodesic grid of 162 directions, then refines to 1 degree. You pick; the pick is written to the print
-  setup. `verify=N` slices the best candidates with the real slicer and reports the model's error in time and in
-  support filament.
-  **Strength as printed** is a strength study with a layered (transversely isotropic) material turned to the print
-  orientation: the safety factor across the layers with its own stated error, the in-plane one, and how both change
-  with the orientation. In-plane and Z moduli and strengths are the datasheet's; what no source gives is given by you
-  or assumed by a stated rule, and every assumed value is listed. Verified against Lekhnitskii's off-axis modulus and
-  a Timoshenko beam in three build directions (errors 0.00 to 0.28 %).
-  **Warp risk** is a first-order indicator from the layer-shrinkage model of Wang, Xi and Jin (2007), with the
-  material's thermal expansion and glass transition from named documents, the first layer, the longest span, the
-  height and the corners. It is an indicator, never a predicted lift. [docs/PRINT_PHYSICS.md](docs/PRINT_PHYSICS.md).
-- **`print_orient`, `print_strength`, `print_warp`** (MCP) and **`form print orient|strength|warp <project>`**
-  (terminal, JSON). Bench entries in Check (Orientation front, Strength as printed, Warp risk) and in Make (Print
-  orientation: the setup's orientation, and whether it is on the front). 142 MCP tools.
-- A strength study's field data now carries the stress tensor at the surface nodes (`stress`, six components), and
-  for a layered study the tension across the layers and the shear between them.
-- **Engineering drawings from the solid.** A shop drawing of any design on A4 to A0 or ANSI A to E: the views
-  projected by OCCT's hidden-line removal on the B-rep (first or third angle, ISO 5456-2), a full section through the
-  bores with hatching and its cutting plane, a detail view of a chamfer too small to read at the sheet's scale, an
-  isometric, the largest ISO 5455 scale that fits, an ISO 5457 border and an ISO 7200 title block that leaves a field
-  empty when Form Studio does not know it. Vector PDF (drawn by Qt, fonts embedded), SVG and DXF, plus paper and night
-  previews; the sheet itself is a scene graph (`sheet.json`) for the direction-I sheet pane to draw.
-- **A dimension is its parameter.** Sizes are measured on the B-rep and each size parameter is bound to the one it
-  equals, proved by building the design again with the parameter nudged. The drawing says "5 of 7 size parameters
-  dimensioned, 0 twice", lists each parameter it cannot show with the sizes it drives, and changing a dimension
-  commits a new value for its parameter. Placement is a layout algorithm: linear dimensions packed into tiers
-  (baseline nests, chain shares a line, ISO 129-1), leaders and frames searched for free space, and every sheet is
-  checked for overlaps.
-- **Fits, general tolerances, GD&T and surface texture.** ISO 286 limits computed from the standard's formulas (IT5
-  to IT11, deviations d to u, the delta rule for K to U holes) and checked cell by cell against the published
-  tables; the few cells where the standard's own table differs from its formula are listed and say so. ISO 2768
-  general tolerances, ISO 1101 feature control frames, ISO 5459 datums and ISO 21920-1 surface symbols, drawn only
-  where the design (a `drawing()` method) or the person declares them, and refused when the declaration breaks the
-  standard (a datum on a flatness, perpendicularity without one).
-- **STEP AP242 with semantic PMI.** Dimensions with their limits, datums and geometric tolerances attached to the
-  solid's faces through OCCT's XCAF document, then the file is read back and compared annotation by annotation:
-  14 of 14 on the bearing flange.
-- **Check against a drawing.** A person's drawing (PDF, DXF or an image) checked dimension by dimension against the
-  part: expected and measured, the tolerance it was judged by, PASS, FAIL or UNSURE, a crop of the sheet and a render
-  with the measured feature lit. A PDF's text layer and DXF entities are read exactly; an image is read by the agent,
-  row by row with its place on the sheet, and anything it is unsure of stays UNSURE. Form Studio runs no OCR.
-- MCP tools `drawing`, `export_pmi` and `check_drawing` (142 tools); `form drawing <project> [--sheet A3]
-  [--projection first] [--out part.pdf]`, `form drawing pmi|check|spec|set ...`; a Drawing section with "Drawing,
-  A3", "STEP with PMI" in the app's documents.
-- **Inverse design.** Say what the part must do ("hold 60 N with a safety factor of 3, as light and as stiff as
-  possible") and get the variants of the design that do it, on a Pareto front. The search runs over the design's own
-  parameters with Gaussian-process surrogates, NSGA-II and hypervolume infill, and the surrogate only chooses what
-  to try next: every reported variant was built by the kernel and solved by the strength study, the safety factor
-  that counts is the lower one, and candidates that failed or missed a requirement are shown with the reason. The
-  result states the solves, builds and seconds used and that the front is approximate. Any point is saved as a named
-  variant. Objectives and requirements: mass from the material's sourced density, safety factor, stress,
-  displacement, first natural frequency, support area, wall thickness, and cost when a price is given (no rate is
-  made up). Checked on ZDT1 and ZDT2 against their known fronts.
-- **Topology optimisation written back as features.** SIMP (density filter, optimality criteria) on the strength
-  study's own mesh finds where material carries the load; the faces that carry supports and loads stay solid. The
-  density field is then rebuilt as CAD: threshold, outlines, ribs measured, and one named feature per lightening
-  pocket, with three parameters (rib inset, corner radius, web thickness). The rebuilt design is built by the kernel
-  and its strength study is solved again with the refining solver; the result sets its safety factor, displacement
-  and mass beside the density field's own numbers and beside the solid part. On the test arm: 42 % lighter, safety
-  factor 2.53 (at least 2.46) against 2.37 read from the density field. A target can be a volume fraction, a mass or
-  a safety factor. When the features cannot be fitted or built, the run says why and offers the smoothed dense
-  region as a mesh body, labelled as one. SIMP reproduces the published compliance of the MBB beam (Andreassen et
-  al. 2011) to 0.002 %. [docs/OPTIMISATION.md](docs/OPTIMISATION.md).
-- **`inverse_design`, `get_inverse_design`, `topology_optimise`, `get_topology`, `apply_topology`** (MCP) and
-  **`form optimize pareto`**, **`form optimize topology`** (terminal, JSON), with the Bench entries **Inverse
-  design** and **Topology optimisation** in the Design chapter. Both run in the background with progress and cancel.
-  The stored records hold the Pareto chart data and the density field of every iteration. 142 MCP tools.
-- **Lattices and TPMS infill.** Fill a design, or a box inside it, with a strut lattice (BCC, FCC, octet, Kelvin) or
-  a TPMS (gyroid, Schwarz P, Schwarz D / diamond, Neovius; as a sheet or a network), leaving a skin of the thickness
-  you give. It is one feature in the design's source. Struts are an exact B-rep, real cylinders and node spheres
-  fused in OCCT and written to STEP, up to about 900 struts; above that they are a mesh body. A TPMS has no exact
-  B-rep: it is meshed by marching tetrahedra, kept as a faceted B-rep cut into the exact body while it is small and
-  as a mesh body when it is large. The result says which was produced and why. Density can be uniform, graded by
-  distance from the boundary, a point or a plane, or graded by the von Mises field of a strength study. Relative
-  density is computed on the unit cell and measured on the built solid; stiffness and strength come from
-  Gibson-Ashby scaling and are labelled *computed (scaling law)*; on request one periodic cell is solved by finite
-  elements (a frame for struts, voxels for a TPMS) and the law's difference from it is reported. Printability reads
-  the thinnest strut or wall against the process's sourced limit and the nozzle, counts the closed voids a skin
-  leaves for resin and powder processes, and compares the pores with the escape hole the table asks for.
-  [docs/LATTICES.md](docs/LATTICES.md).
-- **`lattice_properties`, `lattice_fill`** (MCP), **`form lattice list|props|fill|show|remove`** (terminal, JSON), and
-  the Bench entry **Lattice infill** in Check. 146 MCP tools.
-- **A photo with a reference object to a dimensioned profile.** From a photo of a flat part beside a bank card, a
-  coin or two ruler marks, Form Studio finds the part's outline at sub-pixel positions and fits it with lines, arcs
-  and circles as a `form.sketch2d` profile: horizontal, vertical and tangent where they are, and the dimensions that
-  drive it. A card's four corners give a homography, so perspective in its plane is removed. Every dimension carries
-  ± at k = 2 from the pixel size and the reference's own accuracy, and is marked *estimated from the photo*; a design
-  built from it has assumed parameters, never measured ones. Pillow and numpy only: no new dependency.
-  **`photo_profile`** (MCP), **`form photo-profile`** (terminal, JSON).
-- **Four-bar linkage synthesis.** Say what a linkage must do and get its link lengths: three poses of the coupler
-  (Burmester's three-position synthesis), three pairs of input and output angles (Freudenstein's equation), both
-  exact at the three positions, or a coupler curve through target points (differential evolution and a Nelder-Mead
-  polish; the RMS and largest error are returned). Every result is checked for Grashof's condition, the transmission
-  angle, and branch, order and circuit defects, then played by the motion solver, which knows nothing of the
-  synthesis, and compared with the targets. `build=True` writes the linkage as an assembly with its joints and plays
-  it again on the real parts. **`linkage_synthesis`** (MCP), **`form linkage motion|function|path`** (terminal, JSON).
-  [docs/PHOTO_AND_LINKAGES.md](docs/PHOTO_AND_LINKAGES.md).
-- **Tolerance stack-up from the assembly.** Pick the two faces of a gap and Form Studio finds the loop itself: a
-  graph search over the declared mates keeps those that hold the parts along the gap (a seat, or a radial fit whose
-  clearance is a float), and each part on the path adds the distance between the faces the loop enters and leaves by.
-  The links close to the measured gap exactly. Sensitivities come from finite differences on the rebuilt CAD, so
-  angles count. Each tolerance names its source: the request, the drawing's ISO 286 fits, a measured parameter's
-  sigma, the drawing's ISO 2768 class, the printer's calibration, or FDM ±0.2 mm and ISO 2768-m, both labelled
-  assumed. Declared position and profile tolerances are converted by a stated rule. Results: worst case, RSS, a seeded
-  Monte Carlo, Cpk and the share out of spec, a contribution chart, the gap over a temperature span from sourced
-  expansion (never assumed), and what to tighten first, with cost hints labelled assumed. The result carries the
-  loop's faces and segments for the viewport. [docs/TOLERANCES.md](docs/TOLERANCES.md).
-- **`tolerance_stack`, `get_tolerance_stack`** (MCP), **`form stack run|add|list|show|rerun|rm`** (terminal, JSON), and
-  the Bench entry **Tolerance stack-up** in Check, stale after any change. 142 MCP tools.
-- **Engineering calculators that write the part.** Seven calculators size a part from what it has to do, by a named
-  standard's equations, and write it as a design with parameters: snap joints (cantilever and annular, Bayer's
-  snap-fit guide), living hinges (elastic by strain, or moulded PP and PE from cited practice), springs
-  (compression, extension and torsion to EN 13906, with a printed-spring mode), bolted joints (VDI 2230 Part 1,
-  simplified: size from the load, preload, tightening torque, thread stripping; bosses with heat-set inserts),
-  involute gears (spur and helical with profile shift, internal pairs, rack and pinion; contact ratio, backlash, Lewis
-  bending), plate cams from a motion law, and ISO 286 fits over a temperature span. Every number is labelled
-  computed, specified or assumed, with its equation and its source; a material value with no source leaves its
-  result out instead of being guessed. The calculation stays in the design and runs again on every revision. Checked
-  against 72 published quantities; a snap hook is also checked by finite elements where the strength engine is
-  installed. [docs/CALCULATORS.md](docs/CALCULATORS.md).
-- **`calculate`** (MCP) and **`form calc <calculator> key=value ... [--build]`** (terminal, JSON), and the Bench
-  entry **Engineering calculation**. 142 MCP tools.
-- ISO 286 tables and published fastener dimensions moved to modules with no CAD kernel behind them
-  (`form/iso286.py`, `form/hardware_tables.py`); `form.craft.fits` and `form.parts` read the same copy.
-- **Cost per process, with sourced rates.** See what a design costs to make by FDM, resin (SLA), SLS, Multi Jet
-  Fusion, metal (LPBF), 3-axis CNC, injection moulding or sheet metal, plus the parts you buy. Each estimate is built
-  from the design's own drivers:
-  - FDM uses the slicer's grams and hours.
-  - CNC uses the current CAM simulation's cycle time and the setups manufacturability counts.
-  - Moulding uses the projected area and thickest wall manufacturability measures.
-  - Sheet metal uses the unfold's flat area, cut length and bends.
-  - Purchased parts use the parts list, priced only where you gave a price.
-
-  Without a slice or a CAM simulation the time is estimated and says so. Moulding follows Boothroyd, Dewhurst and
-  Knight: the clamp force picks the machine, the cycle is fill plus cooling (h²/(π²α) · ln(4/π · (Ti − Tm)/(Tx − Tm)))
-  plus resetting, and the mould is a mould base plus cavity hours. The model reproduces the book's worked numbers.
-
-  Every rate is published, cited and dated, or it is a process parameter labelled assumed:
-  - labour and electricity from Eurostat;
-  - printer, material and powder prices from vendor pages;
-  - LPBF and milling machine rates from a 2026 paper;
-  - resin prices from PlasticPortal;
-  - US dollars converted at the ECB reference rate.
-
-  Money is never assumed. A line nobody has priced, such as an MJF machine hour or a press-brake hour, is left out of
-  the total and says what to set. Each line shows its formula with the numbers filled in and the evidence of every
-  input.
-
-  You can compare cost per part against quantity across processes. The comparison shows the cheapest process at each
-  quantity and where one process overtakes another, with the arithmetic, for example "Injection moulding costs less
-  per part than FDM printing from about 628 parts". Your own rates, currency and exchange rates go in a shop, in
-  Settings › Costs or with `form cost rates`. They are recorded as yours and replace the published ones.
-  `costing.cost()` and `costing.objective()` give optimise and inverse design a cost per part.
-  Inverse design takes it as the metric `cost.per_part` (`costing={"process", "quantity", "shop"}`; terminal
-  `form optimize pareto --cost-process --cost-quantity`): each candidate is costed from its own volume and bounding
-  box by FDM, SLA, SLS, MJF, LPBF or CNC, and the axis is labelled with the rates' evidence classes and the largest
-  assumed share. Moulding and sheet metal need a check of each candidate's solid and are refused, not guessed.
-
-  Available as `estimate_cost` (now with `process` and `quantities`; without them it is unchanged), `cost_compare`
-  and `cost_rates` over MCP (142 tools), as `form cost <project> --process ...`, `form cost compare` and
-  `form cost rates`, and as the Bench's **Cost per process** in Make. See docs/COST.md.
-- **Sheet metal and cut parts.** Design a bent part from a base flange, edge flanges, hems, jogs, relief cuts
-  (rectangular or obround) and louvres, each with its thickness and inside radius (`form.sheet.build.Sheet`). The
-  part is unfolded on the exact solid: one skin walked across tangent edges, constant thickness checked face by
-  face and by volume, each bend's allowance θ·(r + K·t) with a K-factor from a cited table (the generic air,
-  bottoming and coining table, DIN 6935's formula, or your shop's value, recorded as specified). The flat is proved
-  by folding it back from its own numbers onto the part (within 0.01 mm; on the test parts under 1e-13 mm), and an
-  L-bracket and a U-channel match their analytic flat lengths. What cannot be unfolded is named with the face and
-  why. The flat pattern DXF has cut, bend-up, bend-down (with angle, radius and K notes), etch (the label as
-  outlines) and notes layers. A cut-file checker reads any DXF (layers by intent) for laser, waterjet or router:
-  open contours, duplicates and overlaps, crossings, tiny segments, text not converted to outlines, the smallest
-  hole or slot, hole to edge and to bend, inside corner radius, part size, each rule with the SendCutSend or
-  Protolabs page it comes from, or marked unsourced. A bend order is searched with a stated V-die and gooseneck
-  punch model and collisions are flagged. Any flat part exports as a clean profile with optional kerf
-  compensation. A SendCutSend preflight checks material, thickness, bending and limits from their pages, read
-  2026-11-28; nothing is uploaded or ordered. Manufacturability's `sheet_metal` process now judges bent parts
-  (flange length, holes to edge and bend, hems). `flat_pattern`, `cut_file_check`, `bend_order`,
-  `service_preflight` over MCP (142 tools), `form sheet`, three Bench entries, and docs/SHEET_METAL.md.
-- **CNC, 3-axis: toolpaths with a stock simulation that measures gouge and leftover.** Plan the machining of a
-  design on a mill or router: facing, adaptive clearing at constant engagement, finishing of floors and walls, the
-  outline cut through with tabs, drilling with pecks, helical boring, chamfering, and 3D finishing in parallel
-  passes and waterlines. Tools are flat, ball, bull-nose, drill and chamfer, each with its flute length, stick-out
-  and holder. Speeds and feeds are chip load × flutes × RPM from a table that quotes its source (Harvey Tool's
-  machining guidelines); plunge feeds, drills and materials no source covers are marked assumed. The G-code is
-  written for Grbl, LinuxCNC, Fanuc, Haas or Marlin, then read back the way that controller reads it and run on a
-  model of the stock with the tools' real shapes. You get the deepest gouge and where it is, the material left and
-  where, rapid moves through stock, shank and holder collisions, and the cycle time under your machine's limits.
-  Setups come from the manufacturability check when you ask for them. A program goes into a release only with a
-  current simulation (a new revision, another tool or an edited file makes it stale), nothing assumed and your
-  approval, and it is labelled "simulated, not proven on a machine" until you record what it did on one. The
-  viewport's data (toolpaths by operation, the stock with gouge and leftover marked) is written beside it.
-  `cam_plan`, `cam_post`, `cam_simulate` over MCP (142 tools), `form cam`, the Bench's "CNC, 3-axis", and
-  docs/CAM.md.
-- **Manufacturability, with fixes that are proved.** Check a design for CNC milling (3, 4 or 5 axes), injection
-  moulding, or FDM, resin (SLA), SLS, MJF and metal (LPBF) printing. Every rule is measured on the exact solid and
-  every limit names the guide it was read from and the date (Protolabs, Protolabs Network, Formlabs, Materialise,
-  RJG), or says it is geometry. Moulding proposes the pull direction and the parting line, finds undercuts and says
-  which need a side action or a lifter, checks draft per face and estimates clamp tonnage with its range; CNC finds
-  what a cutter of your diameter cannot reach, the setups needed, internal corners against the tool and the cavity
-  depth, tool reach and holes. Problems are drawn on the part. Draft, internal corners, escape holes and walls or
-  holes set by a parameter can be fixed: the fix is written into the design as a parameter and a feature, checked
-  before it is saved, saved as a revision and checked again; it is called fixed only when that check passes. A rule
-  that could not be checked is never a pass. `manufacturability` and `apply_fix` over MCP (142 tools), `form dfm`,
-  and docs/MANUFACTURABILITY.md.
-- **Test plan.** For any design, Form Studio writes what to measure on the made part, from what the design claims:
-  one test for each requirement of the brief, each fit (an ISO 286 hole, an ISO 286 pair in the code, the fit window of
-  a part that meets another, each mate of an assembly with its designed clearance), each critical dimension (the
-  brief's and the interfaces', every measured or specified value, the overall size) and each load of a strength study.
-  Each test names the instrument (its resolution a tenth of the tolerance band or finer), the limits and where they
-  come from (a dimension the design gives no tolerance gets ISO 2768-1 m, and says so), how many readings, and when it
-  passes. A critical dimension takes its limits from the drawing where it states them (an ISO 286 fit on the size, or
-  the drawing's ISO 2768-1 class), and a load test quotes the strength study's converged displacement with its
-  stated error. A PDF set in Geist with a checklist to fill in, Markdown, and the checklist as CSV. Document › **Test plan**
-  on the Bench; `test_plan` (MCP); `form testplan`.
-- **Results are measured, and only measured.** `record_physical_result(kind="test", test=..., values=[...])` or
-  `form testplan record` (one test, or the filled checklist) keeps each reading with provenance "measured", the
-  instrument, who measured it and the limits it was judged against.
-- **Results report.** One document for the head revision: the design with its revision, geometry key, design-code
-  and STEP SHA-256; every check and study with its evidence class and what it states about its error; the physical
-  results against the test plan; the open items; and a verdict. PASS only when every required test is measured within
-  its limits and nothing is open; anything unchecked is NOT A PASS; a measured failure is FAIL. The physical section
-  holds only numbers a person measured. PDF and Markdown. Document › **Results report** on the Bench;
-  `results_report` (MCP); `form report`.
-- **Backups.** Every design and conversation (the reference leaves conversations out), on a schedule (hourly, daily
-  or weekly) while Form Studio is open, to a folder you choose, and optionally pushed to a Git repository you created,
-  with your own Git sign-in. Each backup is one .zip with the SHA-256 of every file; it is read back and checked after
-  it is written, the oldest beyond the number you keep are removed (nothing else in the folder is touched), and a
-  restore writes back the same bytes. Form Studio never creates a repository and refuses an address with a password
-  in it. Settings › **Backups**; `backup` (MCP); `form backup`.
-- **Recently deleted, 30 days.** A deleted design is listed with the days it has left and the backup that holds it,
-  and comes back with its conversations attached. After 30 days it leaves only when a verified backup holds it.
-  142 MCP tools.
-- **The Bench.** Every study, route and document of a design in one listing: at the top of the Review pane the
-  studies (checks, assembly and joints, requirements, analysis maps, fit, critique, slice, print simulation,
-  orientation, every printer, cost, make it lighter), at the top of the Make pane the routes (exports, 3MF with
-  colours, slicer project, FreeCAD macro, project archive, game asset, release) and the documents (parts list, assembly
-  notes, motion checks, print report, measurement plan, instructions, four-view sheet, photoreal render, turntable,
-  share card). Each line shows its state (current, stale with the revision it describes, never run, failed, running,
-  or why it cannot run here), its headline number with its evidence, and runs on click; a current one opens what it
-  made. States come from keys of the head revision's inputs, never set by hand. The command palette finds every
-  entry.
-- **`list_studies`, `run_study`, `get_study`** (MCP) and **`form study list|run|show <project> [id]`** (terminal): the
-  same Bench, headless. 142 MCP tools. Mass & inertia, Materials & sources (each value with its document) and Features
-  (built, suppressed by hand, left out with the reason) are Bench studies too; a change made by hand is a new
-  revision, so every study of the revision before it shows stale. The command palette also finds the hand tools:
-  Sketch on a plane, Fillet or chamfer, Hole, shell or sketch on a face, Feature tree.
-- **Model by hand, in the same code the agent writes.** The Program pane is a feature tree you can work in: drag
-  the rollback bar up to any feature and the part shows as it stood then, from the feature checkpoints (a few
-  milliseconds; nothing is saved); a line's menu suppresses and restores it, renames it in place, moves it up or
-  down, and says what it depends on (the parameters it reads, the features it names, what reads it); drag a line
-  by its number to reorder. A move that would make a feature do nothing, or come before one it reads, is refused
-  with the reason. Each action is one revision of the design's code, and the checks run again.
-- **Fillet, chamfer, hole, pattern and shell on what you pick.** Pick edges in Annotate for a fillet or a chamfer,
-  a flat face for a hole (ISO 273 clearance, tap drill, an ISO 286 fit such as H7, or a plain Ø; plain,
-  counterbore or countersink, each size with its source) or a shell open there, or a feature in the Program for a
-  linear or polar pattern. Preview builds it in the kernel and shows the draft over the head with the change in
-  volume; Add to design writes one named feature method and its parameters. Edges and faces are kept as stable
-  queries (the features that made them, their kind, direction and place), so a parameter change keeps them; a
-  rebuild that cannot find one leaves the feature out and says which. Fix with your agent puts a refusal in the
-  conversation.
-- **Sketch, then extrude, cut or revolve.** Start blank → **Model it by hand** opens a sketch editor on a datum
-  plane; in a design, **Sketch here…** puts it on a picked flat face (its outline drawn as a reference) and the tool
-  dock's **Sketch** on a datum. Draw lines, rectangles and circles; lines drawn nearly level or upright snap
-  horizontal or vertical; dimension a line or a circle and the solver (form.sketch2d) keeps it true, with the
-  degrees of freedom left in mono. Every dimension is a parameter of the design, so changing one later re-solves the
-  sketch. A sketch feature's line menu has **Edit sketch…**. The bracket from Start blank (an L profile, four
-  dimensions, a 40 mm extrusion, an M4 hole, a 2 mm fillet) is a timed interface test.
-- **Hand tools in the dock and in the conversation.** The tool dock has a group for Sketch, Fillet or chamfer and
-  Hole, shell or sketch on a face. A pattern can take its direction from a picked edge (a straight edge: along it; a
-  round one: around its axis). Every change made by hand appears in the open conversation as the same revision
-  card an agent's change gets. Preview and Add to design stay pinned at the foot of the selection pane.
-- **The same headless.** New MCP tools `get_sketch` and `edit_sketch` (ops on points, lines, circles, arcs,
-  constraints and dimensions; refused when the sketch would not solve or close); `add_feature` kinds `extrude`,
-  `cut` and `revolve` with a sketch; `form sketch`, `form model ... extrude|cut|revolve`. `edit_design` gains the ops `suppress`, `restore`, `move` and `rename`; `add_feature`
-  the kinds `fillet`, `chamfer`, `hole`, `pattern` and `shell` (with `preview`); `render(upto=)` and
-  `get_design_source`'s `tree`. In the terminal: `form tree <project>` (and `suppress|restore|move|rename`,
-  `--upto`), `form model <project> fillet|chamfer|hole|pattern|shell`, `form render --upto`.
-- **Mass properties from the B-rep.** Mass, centre of mass, inertia tensor and principal axes of every part and of
-  the whole, computed by OCCT on the solid; an assembly at any pose of its joints. The grams on the size line show
-  the centre of mass and the principal axes on the part with a glass readout (also in Analyze). MCP
-  `mass_properties`, `form mass`. Checked against closed-form solids to 1e-6 relative.
-- **A materials library with sources.** Density, stiffness, Poisson's ratio, strength, thermal values for 10 printing
-  filaments (manufacturers' printed-specimen values in X-Y and Z) and 18 engineering metals, plastics and woods; every
-  value names its document, URL and the line it was read from. A value no source gave says "unsourced". `form
-  materials`. New engineering materials: alloy steel 4140, white oak, nylon PA6 (moulded).
-- **Concept cards show mass and material.** `propose_concepts` takes a material per concept; a print concept without
-  one is shown in PLA, marked assumed.
-- **Standard parts, generated from the standards' tables.** ISO 4762 (and DIN 912) socket head, ISO 7380-1 button
-  head and ISO 10642 countersunk screws, ISO 4032 nuts, ISO 7089 washers, CNC Kitchen heat-set inserts, ISO 15
-  deep-groove bearings (60x, 62x, 6xx, 608), ISO 8734 dowels, DIN 705 A collars, ground shafts and THK LM6-12UU
-  bushings, GT2 pulleys and belts, NEMA 17/23 motors, V-Slot 2020/2040 with T-nuts, NdFeB magnets by grade and
-  ISO 3601-1 O-rings with their gland. Every dimension names its table or datasheet; sizes outside a table are
-  refused; threads are cosmetic and say so. Designations as they are ordered ("ISO 4762 M5×12 A2-70").
-- **Place a part by picking a hole or a face.** It snaps to the hole's axis or the face, measures the host's
-  thickness, picks a screw's stock length, cuts the matching hole, counterbore, pocket, seat or motor mount into the
-  design's source as a feature, enters the assembly as purchased, and is checked for fit on the B-rep (interference
-  of the fitted part with the cut host, and the clearance per side from the tables). In the app: **Part here…** on a
-  selection, the Bench's **Standard parts**, or the palette.
-- **A buyable parts list.** Purchased items grouped by designation, with quantity, material and mass (catalogue value,
-  else the B-rep volume times the sourced density, else none), and the made parts with their mass; CSV and a PDF
-  page. Supplier numbers come only from you or a page at a link you give. An optional catalogue service is in
-  Settings, off by default, and says before each search what is sent and to whom; no provider ships yet.
-- **`standard_part`, `bom`** (MCP) and **`form parts …`, `form bom …`** (terminal). 142 MCP tools.
-- **Motion studies.** A mechanism played over time from its own declaration: drivers (a ramp, keyframes, a speed or a
-  sine), couplings (gears, rack and pinion, lead screw, belt, cam) and closed loops solved per frame by Newton's method
-  on the loop-closure equations, so a four-bar moves as one. Frames a linkage cannot reach (beyond its Grashof limit)
-  are reported, never posed. Points are traced with path, velocity and acceleration; every pair of parts that moves
-  relative to another is checked at every frame, with the smallest gap, when it happens and the first contact; the
-  holding torque under gravity of each driven joint comes from the parts' masses. An MP4 film of the motion (ffmpeg,
-  no GIF). MCP `motion_study`, `animate(kind="motion")`, `form motion`. Verified against the closed-form four-bar
-  (Freudenstein) to 1e-5°, and the non-Grashof case frame by frame.
-- **More joints.** `cylindrical` (turns and slides on one axis) and `ball` joints; `Coupling`, `gears`, `rack`,
-  `lead_screw`, `cam` and `Loop` in the assembly declaration.
-- **Robot files.** URDF, SRDF and MJCF from the assembly: a link per part, joints with their limits, couplings as
-  mimic and equality joints, loops as MJCF connects, inertia per link from the B-rep mass properties, visual meshes
-  and collision as CoACD pieces or convex hulls. Health checks (positive-definite inertia, triangle inequality, mesh
-  paths, unit axes, one tree, no self-collision at rest), then the files are loaded by yourdfpy and MuJoCo (a new
-  optional engine, MuJoCo 4.0.1 and yourdfpy 0.0.60 in their own Python), or validated structurally and labelled so.
-  MCP `robot_files`, `form urdf`, `form mjcf`.
-- **Assembly sequence.** A feasible order and each part's straight insertion direction, by disassembly: local freedom
-  from the contact normals, then a collision sweep. Threads unscrew along their mate axis. The exploded view and the
-  assembly instructions follow it, so each arrow is a proved direction. A set that cannot come apart one at a time is
-  reported, never ordered by guess. MCP `assembly_sequence`, `form sequence`.
-- Bench entries Motion, Robot files and Assembly steps.
-- **Boards and enclosures.** Bring a KiCad `.kicad_pcb` (read by Form Studio's own parser, no KiCad needed) or an
-  IDF `.emn`, and get an enclosure made around it as editable features: corner lugs clear of the board, standoffs
-  under its mounting holes with heat-set inserts, an opening for each connector sized from its plug's envelope and
-  centred on its face, a lid with a lip printed beside the box, vents, and the inserts and screws in the parts list.
-  The board is then checked against the enclosure on the solids: board to wall, a standoff under each hole, each
-  plug swept out through its wall, every part of known height under the lid, a screwdriver's way to each board screw.
-  Bring the board again after a change and the checks say what no longer lines up, with what moved. Heights come only
-  from the board file, a board STEP or you; a part without one is "not checked".
-- **Board checks with your own KiCad.** When `kicad-cli` is installed, KiCad's DRC and ERC run and are reported as
-  KiCad's; when it is not, the result says so and KiCad is an opt-in engine in Settings (`form install kicad`). The
-  board's track widths, spacing, drills, annular rings and size are checked against the published limits of JLCPCB,
-  PCBWay and OSH Park, each quoted with its page and the date it was read.
-- **Board fab files.** Gerbers, drill files, pick-and-place, BOM and the board STEP through your KiCad.
-- **`board_import`, `board_check`, `board_fab`** (MCP), **`form board read|import|check|fab|kicad`** (terminal) and the
-  Bench's **Board and enclosure**, **Board checks** and **Board fab files**. docs/BOARDS.md, with the plan for
-  schematic capture and routing (K2). 142 MCP tools.
-
-### Changed
-
-- **One ISO 286 module** (`form/iso286.py`) for drawings, hand-made holes and the fit calculator: limits computed
-  from the standard's formulas, the cells where its published table differs kept as the table says, and the printed
-  tables kept as the reference every cell is checked against. Fits now cover deviations d to u and holes D to U.
-- **A drawing's title block gives the material and the mass** from the B-rep volume and the sourced density, with
-  the evidence; with no material both stay empty. A new material makes a new sheet.
-- **The Bench lists every wave's entries:** strength, the engineering calculation, manufacturability, sheet metal,
-  CNC, the drawing and STEP with PMI, standard parts and the parts list, motion, robot files and assembly steps,
-  the board and its enclosure, beside mass, materials and features.
-- The packaged app paints drawings and reads PDF drawings (its executable runs the Qt painter, and QtPdf ships), the
-  MuJoCo check finds its code, and CAM's speeds table ships with the rule and bend tables.
-- Filament and engineering densities are now the cited datasheet values (for example PETG 1.28, PA-CF 1.09, stainless
-  304 8.00 g/cm³); woods keep the bd_materials catalogue density, labelled typical. "Oak" is red oak.
-- **Strength studies with a stated error.** Pick the faces that are held and the faces that are loaded, and get
-  stress, displacement and a safety factor against the material's yield; also natural frequencies (modal) and the
-  load at which a slender part buckles. Supports are fixed, roller and pin; loads are force, pressure, a bolt's
-  preload and gravity. A design of several parts is solved assembled, bonded where its parts touch, with a material
-  for each. Netgen meshes the B-rep into quadratic tetrahedra, finer on fillets and holes, and the solid is meshed
-  and solved again until the answer stops changing. Every result says how it is known:
-  `simulated (FEA, linear static, converged to 1.1 %)`, with the convergence of every refinement kept. A study that
-  does not reach its tolerance says so and gives no safety factor.
-- **Singularities are named, never reported as strength.** At a sharp inside corner the elastic stress has no finite
-  value. The study finds such edges, leaves the stress within a stated radius of them out of the peak and the safety
-  factor, and lists each with where it is, why, and how the stress there grew with refinement. The edge of a fixed
-  face and the edge of a loaded face are treated the same way when the stress there keeps growing.
-- **Material numbers with their sources.** A study takes Young's modulus, Poisson's ratio, yield strength and
-  density from the materials library, each with its document, or from values given with the study and their source.
-  Nothing is defaulted: a missing modulus stops the study, a missing yield strength means no safety factor. A
-  printed filament is solved solid and isotropic, judged against its weakest sourced strength, and says so.
-- **A verification suite, published.** Textbook and published cases, each quantity with its reference and tolerance:
-  a cantilever against Timoshenko and Euler-Bernoulli, a plate with a hole against Peterson's chart, Lamé's thick
-  cylinder, self weight, two bonded solids, a bolt preload, the frequencies of a clamped and a free beam, Euler's
-  column, and a sharp corner that must be named. [docs/STRENGTH.md](docs/STRENGTH.md) has the table;
-  `form strength verify` runs it.
-- **Headless and in the background.** `strength_study` and `get_strength_study` over MCP, and `form strength
-  static|modal|buckling|thermal|thermal_stress|run|list|show|verify` (also as `form study strength ...`) with JSON
-  output. A study runs
-  as a job with progress and cancel. Its result is stored beside the revision under a key of the geometry, the
-  loads, the material's numbers and the engine, so it goes stale after any change and says which revision it
-  describes. A typical bracket converges in about 10 s.
-- **Field data for the viewport.** Each result has a compact surface field: per-vertex displacement, von Mises
-  stress, safety factor and a mask of the singular zones; mode shapes for modal and buckling studies.
-- **Curved elements.** The quadratic tetrahedra are isoparametric: every mid-side node lies on the geometry, so a
-  fillet or a bore is a curved surface in the model. Lamé's cylinder comes out within 0.1 %, and the bracket's fillet
-  stress settles in three refinements.
-- **NAFEMS LE1 and LE10** are in the verification suite with their published targets (92.7 MPa and −5.38 MPa).
-- **A hand estimate beside the result.** Where a part reads as a bar fixed at one end, a static result carries the
-  beam-theory stress and deflection from section properties measured on the solid (evidence: computed, closed
-  form). Any other shape says why no formula fits.
-- **Strength as a constraint in a search.** `optimize` and `make_lighter` take `fea.safety_factor >= 2` (the lower
-  value, with the stated error applied). The study is solved on real candidates, best first, within 8 solves and
-  300 s; only candidates that were solved and passed count, and the result lists each one.
-- **Heat and thermal stress.** `thermal` studies solve steady conduction with temperature, convection, heat and
-  heat-flux conditions on picked faces, and report the temperature range, the heat through each condition and the
-  heat balance. `thermal_stress` adds the expansion of that temperature field to a static study. Checked against a
-  wall with convection, a pipe wall, a held bar and Timoshenko's thick cylinder.
-- **A `hold` support** stops single directions of a face, and a support along a line is named as singular.
-- **Guidance for agents.** A `strength-studies` skill and `design_guide(topic="strength")`: loads on picked faces,
-  sourced materials, reading convergence, and never quoting the stress at a singularity.
-- **The solver is an optional engine.** "Strength studies (FEA)" in Settings, Engines & software installs Netgen
-  (LGPL-2.1, unmodified wheels), scikit-fem and SciPy (BSD-3-Clause) and PyAMG (MIT) into a Python of their own,
-  about 190 MB. Without it a study computes nothing and says how to get it.
-
-### Fixed
 
 - A commit no longer fails on a design whose `derived()` reports a value as text (the bearing flange's housing
   limits).

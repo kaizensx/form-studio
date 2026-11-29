@@ -109,6 +109,21 @@ class OrcaPresets(unittest.TestCase):
         self.assertIn("Outer wall", {p["t"] for p in L[0]["paths"]})
 
 
+class BambuPresets(unittest.TestCase):
+    def test_finds_a_preset_kept_per_printer(self):
+        """Bambu Studio keeps some vendor filaments in a folder per printer (system/BBL/filament/P1P/)."""
+        from form.adapters import _bbl, bambu
+        root = Path(tempfile.mkdtemp(prefix="form-bbl-"))
+        nested = root / "system" / "BBL" / "filament" / "P1P"
+        nested.mkdir(parents=True)
+        (nested / "Generic PETG-CF @BBL A1M.json").write_text('{"name": "Generic PETG-CF @BBL A1M"}', encoding="utf-8")
+        found = _bbl.find(bambu.FAMILY, root, "filament", "Generic PETG-CF @BBL A1M")
+        self.assertEqual(found, nested / "Generic PETG-CF @BBL A1M.json")
+        with self.assertRaises(common.SlicerBlocked):
+            _bbl.find(bambu.FAMILY, root, "filament", "No such filament")
+        shutil.rmtree(root)
+
+
 class PrusaPresets(unittest.TestCase):
     def test_resolves_bundle_and_user_preset(self):
         r = prusa.resolve(prusa_cfg())
