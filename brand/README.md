@@ -69,20 +69,24 @@ size, on the device's own pixels. This is the only change made to the shape, and
 
 ## Colours
 
-The colours are the app's own tokens (`form/app/qml/Form/Theme.qml`), the same values as the owner's masters.
+The colours are the app's own tokens (`form/app/qml/Form/Theme.qml`). On dark they are the owner's masters' values.
 
 | Role | Token | On the room (dark) | On paper (light) |
 |---|---|---|---|
 | Ground | `Theme.plate` | Room `#0b0b0c` | Paper `#eeece8`, or white |
 | The plate | `Theme.markPart` | Clay `#d8d3c8` | Ink `#161616` |
-| The datum | `Theme.markOrigin` | Cyan `#3ee6ff` | Cyan `#3ee6ff` |
+| The datum | `Theme.markOrigin` | Cyan `#3ee6ff` | Deep cyan `#06708d` |
 | "Form" | `Theme.markInk` | `#f4f3f1` | `#161616` |
 | "Studio" | `Theme.markInk2` | `#a9a8a5` | `#5d5c59` |
 | One colour | | Ink `#161616`, or white on a dark photo | |
 
-Cyan is the only accent. In the logo it is the datum and nothing else. On paper the datum stays the full cyan, as the
-owner drew it: it is a solid square beside a dark plate, not text, so it does not need the contrast words do. Words
-and controls on paper use the deeper `Theme.datum` (`#06708d`, 4.8:1 on paper).
+Cyan is the only accent. In the logo it is the datum and nothing else.
+
+**The light files are derived, not copied.** The owner's light masters (`masters/*-claro.svg`) draw the datum in the
+full cyan `#3EE6FF`. By the owner's decision (2026-11-29), every light file built from them uses the app's own light
+datum token instead, `Theme.datum` on paper, `#06708d` (4.8:1 on paper, 5.7:1 on white; `#3ee6ff` is 1.3:1): the
+light mark, lockups, size variants, favicon, README header, reveal and previews. Shape and every other colour are the
+masters' own. The masters themselves stay untouched in `masters/`.
 
 The app icon lights the plate from above (`#e7e2d8` to `#cbc5b8`) and the datum (`#7df0ff` to `#22d2f4`), on a tile
 that runs `#2b2b2e` to `#0b0b0c`. Those shades are the icon's only.

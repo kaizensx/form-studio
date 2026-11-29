@@ -61,11 +61,13 @@ LOCK_VB, WORD_AT, WORD_K = "-6 -6 529 110", (139, 24), 0.067
 # ── colours: Theme.qml's tokens (the owner's files use the same values) ────────────────────────────────────────
 ROOM, PAPER = "#0b0b0c", "#eeece8"          # Theme.plate dark / light
 CLAY, INK_L = "#d8d3c8", "#161616"          # the plate: Theme.markPart dark / light
-DATUM = "#3ee6ff"                           # Theme.markOrigin, both themes (as the owner's light master)
+DATUM = "#3ee6ff"                           # Theme.markOrigin on dark (the owner's masters)
+DATUM_L = "#06708d"                         # Theme.markOrigin on light = Theme.datum light (owner's decision, 2026-11-29):
+                                            # the light masters' #3EE6FF is replaced by it in every derived light file
 INK, INK2 = "#f4f3f1", "#a9a8a5"            # "Form", "Studio" on dark (Theme.markInk, markInk2)
 INK_P, INK2_P = "#161616", "#5d5c59"        # the same on paper
 DARK = {"plate": CLAY, "datum": DATUM, "ink": INK, "ink2": INK2}
-LIGHT = {"plate": INK_L, "datum": DATUM, "ink": INK_P, "ink2": INK2_P}
+LIGHT = {"plate": INK_L, "datum": DATUM_L, "ink": INK_P, "ink2": INK2_P}
 MONO = {"plate": INK_L, "datum": INK_L, "ink": INK_L, "ink2": INK_L}
 DATUM_TOP, DATUM_FOOT = "#7df0ff", "#22d2f4"   # the datum on the app icon: lit from above
 CLAY_TOP, CLAY_FOOT = "#e7e2d8", "#cbc5b8"     # the plate on the app icon
@@ -390,8 +392,8 @@ def build_app_icon():
 
 
 FAVICON_SVG = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{MARK_VB}" width="32" height="32"><title>Form Studio</title>
-<style>.p{{fill:{INK_L}}}@media (prefers-color-scheme:dark){{.p{{fill:{CLAY}}}}}</style>
-<path class="p" d="{PLATE_D}" fill-rule="evenodd"/><path d="{DATUM_D}" fill="{DATUM}"/></svg>
+<style>.p{{fill:{INK_L}}}.d{{fill:{DATUM_L}}}@media (prefers-color-scheme:dark){{.p{{fill:{CLAY}}}.d{{fill:{DATUM}}}}}</style>
+<path class="p" d="{PLATE_D}" fill-rule="evenodd"/><path class="d" d="{DATUM_D}"/></svg>
 """
 
 

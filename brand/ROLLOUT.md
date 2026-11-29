@@ -13,7 +13,7 @@ forward. Surfaces marked **done** changed on the `brand-matriz` branch; the othe
 | Top bar: lockup on Home, mark beside a design's name | `Logo { size: 24 }` / `Logo { size: 18 }` | `form/app/qml/Form/TopBar.qml` |
 | The mark and wordmark in QML | `form/app/qml/Form/Logo.qml`, `LogoPaths.js` (generated) | About, Settings › software, first run |
 | Opening screen | `form/app/qml/Form/Splash.qml`: the reveal, then it lands on the top bar's logo | `form/app/qml/Main.qml` |
-| Theme tokens | `Theme.markPart` (clay / `#161616`), `Theme.markOrigin` (`#3ee6ff`) | `Logo.qml`, `Splash.qml` |
+| Theme tokens | `Theme.markPart` (clay / `#161616`), `Theme.markOrigin` (`#3ee6ff` / `#06708d`) | `Logo.qml`, `Splash.qml` |
 | README drawings of the app | `scripts/readme_art.py` `logo()` draws the Matriz (the drawings change when that script is next run) | `docs/readme/*.svg` |
 | Discord bot's default avatar | `scripts/discord/art/icon.png` (= `brand/upload/discord-server-icon-512.png`) | `scripts/discord/setup_server.py` |
 
@@ -24,7 +24,7 @@ Run `QT_QPA_PLATFORM=offscreen .venv/bin/python brand/build.py --site` to copy t
 | Site file | From |
 |---|---|
 | `site/favicon.ico` | `brand/web/favicon.ico` (16, 32, 48; the mark on a dark tile) |
-| `site/assets/favicon.svg` | `brand/web/favicon.svg` (follows a light or dark tab: ink plate on light, clay on dark) |
+| `site/assets/favicon.svg` | `brand/web/favicon.svg` (follows a light or dark tab: ink plate and `#06708d` datum on light, clay and `#3ee6ff` on dark) |
 | `site/assets/favicon.png` | `brand/web/favicon-32.png` |
 | `site/assets/apple-touch-icon.png` | `brand/web/apple-touch-icon.png` (180) |
 | `site/assets/icon-192.png`, `icon-512.png` | `brand/web/icon-192.png`, `brand/web/icon-512.png` |
@@ -41,7 +41,7 @@ own square, keeping the classes (`.f` is the plate, `.o` the datum):
 <svg class="mark" viewBox="0 0 98 98" aria-hidden="true"><path class="f" fill-rule="evenodd" d="M46 0H84L98 14V98H14L0 84V46Z M30 23H76V39H47V47H66V62H47V77H30Z"/><path class="o" d="M0 0H18V18H0Z"/></svg>
 ```
 
-The plate is clay `#d8d3c8` on the room and `#161616` on paper; the datum is `#3ee6ff` on both. The Matriz is square
+The plate is clay `#d8d3c8` on the room and `#161616` on paper; the datum is `#3ee6ff` on the room and `#06708d` on paper. The Matriz is square
 where the old F was 40 × 48, so a replica's mark box goes from 15 × 18 to 18 × 18 px at the same height.
 
 ## The README (`README.md`, owned by the README branch)

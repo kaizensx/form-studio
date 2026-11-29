@@ -75,7 +75,7 @@ T.update(plate="#0b0b0c", plate1="#121213", plate2="#19191a", plate3="#232324", 
          blueprint="#3ee6ff", amber="#f2c36b", signal="#ff6f51", clay="#d8d3c8")
 T["pass"] = "#7bd88f"
 KEY = "#ffe9cf"
-MARK_ORIGIN, MARK_ORIGIN_LIGHT = "#3ee6ff", "#3ee6ff"   # the mark's datum square: cyan on the room and on paper (the owner's masters)
+MARK_ORIGIN, MARK_ORIGIN_LIGHT = "#3ee6ff", "#06708d"   # the mark's datum square: cyan on the room, the light datum on paper
 
 
 def alpha(hexv: str, a: float) -> str:
