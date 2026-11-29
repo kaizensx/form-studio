@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "journeys"))
-from _lib import has_slicer, make, open_project, printing_on, wait_job  # noqa: E402
+from _lib import dock, has_slicer, make, open_project, printing_on, wait_job  # noqa: E402
 
 DATA = "fresh"
 FPS = 30
@@ -175,7 +175,10 @@ def journey_print(ui):
     ui.run_js("Store.setAsmMode('print')")
     ui.settle(800)
     ui.wait_until(lambda: ui.js("!!Store.data.slice"), 600, "a current slice")
-    ui.click_text("Simulate the print")
+    ui.click("stage-release")                                # Make, where the print is played, and its Slice tool
+    ui.wait_until(lambda: ui.js("Store.mode") == "release", 3, "Make")
+    ui.settle(260)
+    dock(ui, "Simulate the print")
     ui.wait_until(lambda: ui.store.get("layers") is not None, 60, "the simulation to open")
     sim = ui.item("printSim")
     ui.wait_until(lambda: sim.property("count") > 0, 180, "the toolpaths to load")
