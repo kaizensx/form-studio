@@ -91,24 +91,10 @@ def main():
            fill=render.MUTED, font=render._font(15))
     pair.save(OUT / "optimize-hook.png", optimize=True)
 
-    # --- social preview (1280 x 640) ----------------------------------------------------------------
-    card = Image.new("RGB", (1280, 640), render.PAPER)
-    d = ImageDraw.Draw(card)
-    d.rectangle([0, 0, 1280, 8], fill=render.SIGNAL)
-    d.text((64, 70), "FORM", fill=render.INK, font=render._font(120))
-    d.text((68, 220), "Coding agents that design parts", fill=render.INK, font=render._font(40))
-    d.text((68, 270), "you can actually print.", fill=render.INK, font=render._font(40))
-    d.text((68, 350), "Real CAD kernel  ·  real slicer  ·  honest evidence  ·  MCP", fill=render.MUTED, font=render._font(24))
-    d.text((68, 560), "Claude Code  ·  Codex  ·  Gemini CLI  ·  Cursor", fill=render.MUTED, font=render._font(22))
-    for i, p in enumerate((bin_, pl)):
-        rr = st.recipes[p["recipe"]]
-        im = render.render_png(st.view(p), [{"id": f.id, "label": f.label} for f in rr.features], camera=(-55, 26),
-                               frame_box=animate._bbox(st.view(p)), size=(360, 300), overlay=False, as_image=True)
-        import numpy as np
-        px = np.asarray(im).astype(int)
-        mask = Image.fromarray(((np.abs(px - render.PAPER).sum(2) > 6) * 255).astype("uint8"))   # part only, no tile
-        card.paste(im, (700 + i * 230, 90 + i * 230), mask)
-    card.save(OUT / "social-preview.png", optimize=True)
+    # --- social preview (1280 x 640): the brand's card (brand/build.py), not drawn here ---------------------------
+    import shutil
+    shutil.copyfile(Path(__file__).resolve().parents[1] / "brand" / "upload" / "github-social-preview-1280x640.png",
+                    OUT / "social-preview.png")
 
     (OUT / "agent-session.svg").write_text(agent_svg(), encoding="utf-8")
     st.kernel.stop()

@@ -371,8 +371,12 @@ def build_sources(wm):
 
 def build_app_icon():
     print("form/app/assets/")
+    v = [float(x) for x in LOCK_VB.split()]
+    h = round(32 * v[3] / SIDE)                       # the share card's lockup: the mark 32 px tall on the 1600x900 card
+    save(render(lockup_svg(DARK, _masters()), round(h * v[2] / v[3]), h), ASSETS / "lockup-share.png")
     write(ASSETS / "icon.svg", icon_svg())
     save(icon_at(1024), ASSETS / "icon.png")
+    save(icon_at(1024), ROOT / "plugins" / "form" / ".claude-plugin" / "icon.png")   # the Claude Code plugin's icon
     for px in (512, 256, 128, 64, 32, 16):
         save(icon_at(px), ASSETS / f"icon-{px}.png")
     if sys.platform == "darwin":

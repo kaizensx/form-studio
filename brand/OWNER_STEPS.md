@@ -27,11 +27,14 @@ automatically.
 8. **The bot's avatar.** discord.com/developers/applications › the Form Studio app › **Bot** › *Icon* ›
    `brand/upload/discord-server-icon-512.png` (`scripts/discord/setup_server.py` sets the avatar only when the bot has
    none, so it will not replace the old one by itself). The same file goes under **General Information** › *App Icon*.
-9. **The Discord guide covers, banner and #welcome animation** (`scripts/discord/art/banner.png`,
-   `profile-banner.png`, `welcome.gif`, `guides/*.png`) still show the old lockup. Redraw them with
-   `.venv/bin/python scripts/discord/art/render.py` (it opens a web view window while it works, which is why it was
-   not run on this branch), then `art/frames.py` for `welcome.gif` as its header says; then upload the bot's profile
-   banner (**Bot** › *Banner*) from `scripts/discord/art/profile-banner.png`.
+9. **The Discord art.** The guide covers, server banner and bot profile banner (`scripts/discord/art/guides/*.png`,
+   `banner.png`, `profile-banner.png`) already carry the new lockup: they were redrawn on this branch without a window
+   (`FORM_HEADLESS_CHROME=<headless Chromium> .venv/bin/python scripts/discord/art/render.py`). The drawings of the app
+   inside three of them come from the README's drawings, which still show the old mark until the README branch reruns
+   `scripts/readme_art.py`; then run `render.py` the same way again. Upload the bot's profile banner (**Bot** ›
+   *Banner*) from `scripts/discord/art/profile-banner.png`.
+   **`scripts/discord/art/welcome.gif`** (the #welcome animation) still shows the old lockup: `art/frames.py` records it
+   from a web view window, so it was not run here. Run it as its header says when a window on screen is fine.
 10. Messages the webhooks post use `form/app/assets/icon-64.png` from `main` as their avatar
     (`scripts/discord/server.py`). That changes by itself when this branch reaches `main`; nothing to do.
 
@@ -43,6 +46,10 @@ automatically.
 
 ## The website and the README
 
-12. The site and README branches take their files from `brand/ROLLOUT.md` (favicons, touch and manifest icons,
+12. **Docs pictures with no working script.** `docs/images/release.webp`, `print-sim.webp`, `print-sim-play.webp` and the four map pictures
+    (`app-fit`, `app-measure`, `app-overhang`, `app-thickness`) still show the old mark; `brand/AUDIT.md` says why
+    each could not be retaken here. `docs/screenshots/` (41 unreferenced pictures from the "FORM" days) and 13
+    unreferenced files in `docs/images/` are old too: keep them as history or delete them.
+13. The site and README branches take their files from `brand/ROLLOUT.md` (favicons, touch and manifest icons,
     `og.png`, the header lockups, the banner, and the inline mark in the site's app replicas). Merge those after
     this branch so no page shows the old mark beside the new one.

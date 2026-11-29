@@ -1,6 +1,7 @@
 """Render the Discord art in the app's look, Lightdesk: a cover for every guide, the server banner and the bot's
 profile banner.
 
+    FORM_HEADLESS_CHROME=/path/to/headless_shell .venv/bin/python scripts/discord/art/render.py   # no window at all
     .venv/bin/python scripts/discord/art/render.py          # writes art/guides/<slug>.png, art/banner.html,
                                                             # art/banner.png, art/profile-banner.png and art/icon.png
 
@@ -55,8 +56,11 @@ def page(w, h, body):
 
 def guide(i, title, tag, art):
     if art == "hero":
-        pic = f"<img src='{(README / 'hero-dark.svg').as_uri()}' style='position:absolute;right:-40px;top:70px;width:840px;" \
-              "border-radius:28px;box-shadow:0 30px 120px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.11)'>"
+        import re
+        svg = (README / "hero-dark.svg").read_text(encoding="utf-8")       # inlined: an <img> SVG may refuse its fonts
+        m = re.search(r'width="([\d.]+)" height="([\d.]+)"', svg)
+        svg = svg.replace(m.group(0), f'width="840" height="{round(840 * float(m.group(2)) / float(m.group(1)))}"', 1)
+        pic = f"<div class='pane' style='position:absolute;right:-40px;top:70px'>{svg}</div>"
     elif art.startswith("made-"):                 # a product picture from a real build (docs/readme/made-*.jpg)
         pic = f"<img src='{(README / (art + '.jpg')).as_uri()}' style='position:absolute;right:90px;top:70px;width:660px;" \
               "height:660px;object-fit:cover;border-radius:28px;box-shadow:0 30px 120px rgba(0,0,0,.55),0 0 0 1px " \
@@ -78,8 +82,11 @@ def guide(i, title, tag, art):
 
 def _workspace(width: int) -> str:
     """The README's drawing of the workspace mid-build (docs/readme/building-dark.svg), inlined at a width."""
+    import re
     svg = (README / "building-dark.svg").read_text(encoding="utf-8")
-    return svg.replace('width="828" height="520"', f'width="{width}" height="{round(width * 520 / 828)}"', 1)
+    m = re.search(r'width="([\d.]+)" height="([\d.]+)"', svg)          # whatever size the drawing is drawn at
+    w, h = float(m.group(1)), float(m.group(2))
+    return svg.replace(m.group(0), f'width="{width}" height="{round(width * h / w)}"', 1)
 
 
 def banner():
@@ -135,14 +142,32 @@ def render(jobs):
     app.exec()
 
 
+def render_headless(jobs, shell: str):
+    """The same pages through a headless Chromium (FORM_HEADLESS_CHROME=<its binary>): no window at all."""
+    import subprocess
+    import tempfile
+    for out, w, h, doc in jobs:
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "page.html"
+            page.write_text(doc, encoding="utf-8")
+            out.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run([shell, "--headless", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
+                            f"--window-size={w},{h}", "--virtual-time-budget=8000", f"--screenshot={out}", page.as_uri()],
+                           check=True, capture_output=True, timeout=120)
+        print(out.relative_to(ROOT), w, "x", h)
+
+
 def main():
     shutil.copyfile(ROOT / "brand" / "upload" / "discord-server-icon-512.png", HERE / "icon.png")
     print((HERE / "icon.png").relative_to(ROOT), "512 x 512")
     # also what art/frames.py records for welcome.gif; its links are relative, so the file is the same on any machine
     (HERE / "banner.html").write_text(banner().replace(ROOT.as_uri(), "../../.."), encoding="utf-8")
-    render([(HERE / "guides" / f"{slug}.png", W, H, guide(i, title, tag, art))
-            for i, (slug, title, tag, art, _) in enumerate(S.GUIDES, 1)]
-           + [(HERE / "banner.png", 1600, 900, banner()), (HERE / "profile-banner.png", 1360, 480, profile_banner())])
+    jobs = ([(HERE / "guides" / f"{slug}.png", W, H, guide(i, title, tag, art))
+             for i, (slug, title, tag, art, _) in enumerate(S.GUIDES, 1)]
+            + [(HERE / "banner.png", 1600, 900, banner()), (HERE / "profile-banner.png", 1360, 480, profile_banner())])
+    import os
+    shell = os.environ.get("FORM_HEADLESS_CHROME")
+    render_headless(jobs, shell) if shell else render(jobs)
 
 
 if __name__ == "__main__":
