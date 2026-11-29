@@ -138,6 +138,7 @@ BUILD_TIMEOUT = float(os.environ.get("FORM_BUILD_TIMEOUT") or 180)   # seconds f
 # The prior is above every build_s in the owner's 97 geometry records (at most 0.8 s per feature, 6.1 s for 8).
 DEADLINE_MIN, DEADLINE_MAX = 60.0, 1200.0
 EXPORT_MIN_S = 180.0    # an export is not interactive: STEP, then an STL ladder with its own 35 s budget (form/meshclose.py)
+CHECKS_MIN_S = 180.0    # nor are the checks: they read the exported mesh (walls, overhangs, the plate), not the build
 DEADLINE_FACTOR, DEADLINE_PAD = 3.0, 45.0
 DEADLINE_PRIOR_S, DEADLINE_PER_FEATURE = 2.0, 1.0
 DRAFT_KEEP = 40                     # draft files (the live stages of an attempt) kept; older ones go
@@ -1820,7 +1821,10 @@ class Studio:
         model = purpose_mod.is_model(p)
         s = self.slicer_info(p=p) if not model else {}
         pe = self.printer_env(p) if not model else {"envelope": MODEL_ENVELOPE, "margin": 0.0, "name": "no printer"}
-        a = self._k("analyse", key=keys["geometry"], recipe_id=self.rid(p), values=rev["values"], stl_path=str(stl),
+        # their time is the mesh's, not the build's: a tablet stand built in 0.4 s took over a minute to check on a
+        # busy CI runner and was stopped at the build-based 60 s
+        a = self._k("analyse", timeout=max(CHECKS_MIN_S, self.deadline("analyse", p, self.rid(p))),
+                    key=keys["geometry"], recipe_id=self.rid(p), values=rev["values"], stl_path=str(stl),
                     nozzle=s.get("nozzle_mm", 0.4), envelope=pe["envelope"], orientation=p["orientation"], p=p,
                     orient=plates_mod.part_orientations(p), margin=pe["margin"])
         if a.get("mesh", {}).get("sha256") and a["mesh"]["sha256"] != ex["files"]["stl"]["sha256"]:
