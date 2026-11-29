@@ -11,6 +11,7 @@ Item {
     id: hh
     objectName: "homeHistory"
     property real fullH: 600                   // the room under the top row
+    property Item backdrop: null               // what its glass blurs: Home's stage, as the workspace's panes blur the 3D view
     readonly property bool open: Store.homeHistory
     readonly property real openW: 300
     width: open ? openW : 44
@@ -41,7 +42,7 @@ Item {
 
     // ── opened ──
     Glass {
-        id: pane; objectName: "homeHistoryPane"; visible: hh.open; width: hh.openW; height: hh.fullH; radius: Theme.rPane
+        id: pane; objectName: "homeHistoryPane"; source: hh.backdrop; visible: hh.open; width: hh.openW; height: hh.fullH; radius: Theme.rPane
         Item { id: head; x: 16; y: 12; width: parent.width - 28; height: 32
             Row { anchors.verticalCenter: parent.verticalCenter; spacing: 8
                 Txt { text: "Conversations"; font.pixelSize: 15; font.weight: Theme.wSemi; wrapMode: Text.NoWrap; anchors.verticalCenter: parent.verticalCenter }
@@ -120,7 +121,7 @@ Item {
         Tip { show: rbm.containsMouse; text: rb.tip; keys: rb.keys }
     }
     Glass {
-        id: rail; objectName: "homeHistoryRail"; visible: !hh.open; width: 44; radius: 22
+        id: rail; objectName: "homeHistoryRail"; source: hh.backdrop; visible: !hh.open; width: 44; radius: 22
         height: rcol.implicitHeight + 12; y: Math.round((hh.fullH - height) / 2)
         Column { id: rcol; x: 6; y: 6; spacing: 2
             RailBtn { objectName: "historyUnfold"; icon: "panel_left_open"; tip: "Open the conversation history"; onClicked: Store.homeHistory = true }

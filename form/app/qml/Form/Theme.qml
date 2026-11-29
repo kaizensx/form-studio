@@ -37,7 +37,7 @@ QtObject {
     readonly property color glass: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.62)
     readonly property color glass2: dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.95)
     readonly property color glassEdge: dark ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(1, 1, 1, 0.9)
-    readonly property color glassTint: dark ? Qt.rgba(0.04, 0.04, 0.045, 0.3) : Qt.rgba(0.96, 0.95, 0.93, 0.5)   // under `glass`, over the blur: keeps text legible on a bright part
+    readonly property color glassTint: dark ? Qt.rgba(0.035, 0.04, 0.05, 0.2) : Qt.rgba(0.96, 0.95, 0.93, 0.5)   // under `glass`, over the blur: keeps text legible on a bright part
     readonly property color glassSolid: dark ? Qt.rgba(0.098, 0.098, 0.106, 0.94) : Qt.rgba(0.972, 0.965, 0.953, 0.95)
     readonly property color glassWell: dark ? Qt.rgba(0.043, 0.043, 0.047, 0.66) : Qt.rgba(1, 1, 1, 0.82)        // the prompt inside the bar
     readonly property color send: dark ? "#f4f3f1" : "#161616"       // the one filled button: send, Design it, the active tool

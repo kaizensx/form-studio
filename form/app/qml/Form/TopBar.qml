@@ -46,8 +46,8 @@ Item {
         id: left
         objectName: "titleCapsule"
         source: Store.backdrop; arrive: 0
-        // on Home it is the lockup alone: no pane
-        bare: !bar.work
+        // the same pane of glass on Home as in a design (owner: Home feels like the app inside)
+        bare: false
         x: Math.max(Theme.edge, bar.inset + 6); y: bar.capY; height: bar.capH; radius: height / 2
         visible: !Store.welcome               // the first run brings its own lockup
         width: lrow.implicitWidth + (bar.work ? 22 : 12)

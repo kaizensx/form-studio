@@ -49,7 +49,7 @@ Item {
             //   pyside6-qsb --glsl "100 es,120,150" --hlsl 50 --msl 12 -o shaders/glass.frag.qsb shaders/glass.frag
             MultiEffect {
                 anchors.fill: parent; source: grab
-                blurEnabled: true; blur: 1; blurMax: 32; blurMultiplier: 1.0; autoPaddingEnabled: false
+                blurEnabled: true; blur: 1; blurMax: 48; blurMultiplier: 1.0; autoPaddingEnabled: false
                 saturation: 0.3
                 layer.enabled: true; layer.format: ShaderEffectSource.RGBA16F; layer.smooth: true
                 layer.textureSize: grab.textureSize
