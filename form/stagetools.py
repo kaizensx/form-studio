@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ast
 import math
+import re
 import time
 
 import numpy as np
@@ -289,12 +290,41 @@ def _extent(shape, axis: int) -> float:
     return float((bb.size.X, bb.size.Y, bb.size.Z)[axis])
 
 
+# the words that name an overall size along each of the design's axes (X, Y, Z), and the short keys for them
+DIM_WORDS = ({"width", "wide", "length", "long"}, {"depth", "deep", "length", "long"},
+             {"height", "high", "tall", "thickness", "thick"})
+DIM_KEYS = ({"w", "l", "x", "width", "length"}, {"d", "l", "y", "depth", "length"}, {"h", "z", "height"})
+
+
+def _named_for(p, ax: int) -> bool:
+    """Is parameter p named for the overall size along design axis `ax` ("Height", key "h", "Base depth")?"""
+    words = set(re.findall(r"[a-z]+", (p.label or "").lower()))
+    return p.key.lower() in DIM_KEYS[ax] or bool(words & DIM_WORDS[ax])
+
+
+def _helper(p) -> bool:
+    """A helper value: a literal lifted from the code (form/lift.py) or an offset, not a size the person set."""
+    from .lift import MARK
+    words = (p.key + " " + (p.label or "")).lower()
+    return (p.doc or "").startswith(MARK) or "offset" in words
+
+
+def dim_rank(c: dict) -> tuple:
+    """The order a dimension's candidates are chosen in: the one that changes only this size first; among those a
+    direct parameter (one mm of it is one mm of the size) named for it, then any direct one, helpers (lifted
+    literals, offsets) after the person's own values, then by how far the rate is from 1 mm/mm."""
+    direct = abs(abs(c["rate"]) - 1.0) <= 0.05
+    return (round(c["others"], 1), not (direct and c.get("named")), not direct, bool(c.get("helper")),
+            not c.get("named"), abs(math.log(abs(c["rate"]))))
+
+
 def op_dim_param(key, recipe_id, values, axis, target, mm=None, tol=0.05, budget_s: float = 90.0):
     """Worker: the parameter that drives the overall size along one axis, and the value that makes it `target` mm.
 
     axis 0, 1, 2 is the window's (along X, Y, Z of the drawn box); mm, the size it showed, picks the design axis that
-    measures it (a part laid on its side is drawn in another frame). Each candidate is rebuilt once a small step away;
-    the one that changes this size most per unit while changing the others least is chosen, and its value solved by
+    measures it (a part laid on its side is drawn in another frame). Each candidate is rebuilt once a small step away
+    (those named for the size first, lifted literals and offsets last); the one that changes the other sizes least
+    wins, and among those the driving one (dim_rank: 1 mm/mm, named for the size, not a helper). Its value is solved by
     secant steps (each one a rebuild) until the size is within DIM_TOL or the range ends."""
     from . import kernel
     from .dragface import _shape_at, _step, candidates
@@ -309,9 +339,12 @@ def op_dim_param(key, recipe_id, values, axis, target, mm=None, tol=0.05, budget
     cur = ext[ax]
     target = float(target)
     found, tried = [], 0
-    for p in candidates(recipe, ""):
-        if p.unit != "mm" or tried >= DIM_TRIES or time.perf_counter() - t0 > budget_s:
-            continue
+    # the parameters named for this size first, then the person's own values, helpers (lifted literals, offsets)
+    # last: the rebuilds are spent where the driving parameter is
+    pool = sorted((p for p in candidates(recipe, "") if p.unit == "mm"), key=lambda p: (not _named_for(p, ax), _helper(p)))
+    for p in pool:
+        if tried >= DIM_TRIES or time.perf_counter() - t0 > budget_s:
+            break
         tried += 1
         v0 = float(vals.get(p.key, p.default))
         d = _step(p, v0)
@@ -325,11 +358,12 @@ def op_dim_param(key, recipe_id, values, axis, target, mm=None, tol=0.05, budget
             continue
         others = sum(abs(e2[i] - ext[i]) for i in range(3) if i != ax) / abs(e2[ax] - cur)
         found.append({"key": p.key, "label": p.label, "unit": p.unit, "value": v0, "min": p.min, "max": p.max,
-                      "step": p.step, "rate": rate, "others": round(others, 3)})
+                      "step": p.step, "rate": rate, "others": round(others, 3), "named": _named_for(p, ax),
+                      "helper": _helper(p)})
     if not found:
         return {"best": None, "axis": ax, "from_mm": cur, "tried": tried,
                 "text": "No parameter changes this size: it follows from the others."}
-    found.sort(key=lambda c: (round(c["others"], 1), abs(math.log(abs(c["rate"])))))
+    found.sort(key=dim_rank)
     b = found[0]
     v, size = b["value"], cur
     lo, hi = b["min"], b["max"]

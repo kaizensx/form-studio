@@ -21,7 +21,7 @@ Parametric B-rep CAD, every requirement proved on the solid, on your computer.</
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/building-dark.svg">
-    <img src="docs/readme/building-light.svg" width="828" alt="The Form Studio workspace, drawn, while a design builds: a sensor case, line 6 of 12 of the program, Board screw holes, being built. The part stands in a pool of light with its size so far on dimension lines; the features built so far are solid and the rest of the design is a faint plot. The program lists the 13 features in build order.">
+    <img src="docs/readme/building-light.svg" width="828" alt="The Form Studio 1.2.0 workspace, drawn, while a design builds: a sensor case, line 6 of the tree, Board screw holes, being built. The design and the four modes stand across the top, the ribbon of tools under them from edge to edge, and under the ribbon the conversation's column with the project rail inside it, the stage, the view cube and the tree. The part stands in a pool of light with its size so far on dimension lines; the features built so far are solid and the rest of the design is a faint plot. The tree lists the 13 features in build order.">
   </picture>
 </p>
 
@@ -56,11 +56,11 @@ Parametric B-rep CAD, every requirement proved on the solid, on your computer.</
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/numbers-1-dark.svg">
-    <img src="docs/readme/numbers-1-light.svg" width="414" alt="174 MCP tools for any agent. 18 agent apps, model APIs and local models.">
+    <img src="docs/readme/numbers-1-light.svg" width="414" alt="174 MCP tools for any agent. 20 design skills your agent loads.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/numbers-2-dark.svg">
-    <img src="docs/readme/numbers-2-light.svg" width="414" alt="3 platforms: macOS, Windows and Linux. 0 uploads of your files by Form Studio on its own.">
+    <img src="docs/readme/numbers-2-light.svg" width="414" alt="18 agent apps, model APIs and local models. 0 uploads of your files by Form Studio on its own.">
   </picture>
 </p>
 

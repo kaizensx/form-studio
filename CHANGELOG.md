@@ -1038,6 +1038,12 @@ Every change in 1.2.0, by kind.
 
 ### Fixed
 
+- **A dimension typed on the model changes the parameter that sets it.** Typing a height picked a helper value (an
+  offset lifted from the code) that moves the same faces, and a width or depth could find nothing when many such values
+  came first. The lookup now tries the parameters named for that size first and helpers last, and keeps the one whose
+  millimetre is a millimetre of the size, named for it, over a helper.
+- **The slicing module for Bambu printers finds the presets its slicer keeps per printer** (a folder inside the
+  vendor's filaments), instead of saying the selected filament was not found.
 - The headless interface runner now fails when a journey fails; before, the log's pipe hid the journeys' exit code.
 - On Windows the app no longer stops at start with "'NoneType' object has no attribute 'isatty'". A windowed build has no console, so its output streams are missing; the app now gives each one the null device, and the setup checks no longer read a stream that is not there.
 

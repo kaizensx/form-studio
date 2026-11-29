@@ -44,6 +44,8 @@ OUT = ROOT / "docs" / "readme"
 QML = ROOT / "form" / "app" / "qml" / "Form"
 FONTS = ROOT / "form" / "app" / "assets" / "fonts"
 sys.path.insert(0, str(ROOT))
+from form import __version__  # noqa: E402
+from form.modules import registry  # noqa: E402
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -363,11 +365,15 @@ def engine(data_dir: Path) -> dict:
                 print("no toolpath for %s: %s" % (pid, e))
         derived = {d["key"]: d for d in (st.head_summary(p).get("derived") or [])}
         try:                                                 # a recipe lists its features in build order
-            features = [{"id": f.id, "label": f.label, "role": f.role} for f in st.recipe(p).features]
+            rec = st.recipe(p)
+            features = [{"id": f.id, "label": f.label, "role": f.role} for f in rec.features]
+            # the tree's Equations row: the design's values, the brief's own left out (TreeExtras.qml)
+            values = sum(1 for q in rec.public()["params"] if q.get("group") != "brief")
         except Exception:
-            features = []
+            features, values = [], None
         out[pid] = {"state": state, "view": view, "meshes": meshes, "edges": edges, "asm": asm, "features": features,
-                    "part_edges": part_edges, "toolpath": tp, "derived": derived}
+                    "part_edges": part_edges, "toolpath": tp, "derived": derived,
+                    "values": values}
     env = {**os.environ, "FORM_DATA": str(data_dir)}
 
     def cli(*args) -> str:
@@ -386,10 +392,23 @@ def engine(data_dir: Path) -> dict:
             if p.exists():
                 hashes.append((kind, p.name, hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_size))
         out[pid]["hashes"] = hashes
-    import importlib
-    from form import adapters
-    out["slicers"] = [importlib.import_module(m).LABEL for m in adapters.SLICERS.values()]
+    out["slicers"] = slicing_for()
     return out
+
+
+def slicing_for() -> str:
+    """Whom the slicing modules are for, by their neutral names (form/modules/registry.py): "Bambu, Prusa, … and most
+    printers". The README names modules, not the projects they are built on (tests/test_neutral_names.py)."""
+    brands, most = [], False
+    for m in registry.MODULES:
+        if m.group != "slicing":
+            continue
+        hit = re.fullmatch(r"Slicing module for (.+) printers", m.label)
+        if hit and hit.group(1) == "most":
+            most = True
+        elif hit:
+            brands.append(hit.group(1))
+    return ", ".join(brands) + (" and most printers" if most else " printers")
 
 
 def parse_check(s: str) -> dict:
@@ -808,17 +827,22 @@ def ev_ink(p: dict, ev: str) -> str:
 
 
 def stand_facts(d) -> dict:
+    """The print design's name, checks and size; its slice only when there is one (printing is optional: `form state`
+    has no `slice_simulated` until a slicer has sliced it, and says why in `slicer_unavailable`)."""
     s = d["state"]
-    sl = s["slice_simulated"]
     checks = [parse_check(c) for c in s["checks"]]
     v = d["view"]
     lo, hi = np.array(v["bbox"][0]), np.array(v["bbox"][1])
     ev = {}
     for c in checks:
         ev[c["evidence"]] = ev.get(c["evidence"], 0) + 1
-    return {"name": s["name"], "rev": "r%02d" % s["head"], "checks": checks, "evidence": ev,
-            "time": fmt_min(sl["time_min"]), "grams": "%.1f g" % sl["filament_g"], "layers": sl["layers"],
-            "presets": sl["presets"], "size": " × ".join("%.1f" % x for x in hi - lo)}
+    out = {"name": s["name"], "rev": "r%02d" % s["head"], "checks": checks, "evidence": ev,
+           "size": " × ".join("%.1f" % x for x in hi - lo)}
+    sl = s.get("slice_simulated")
+    if sl:
+        out.update({"time": fmt_min(sl["time_min"]) if sl.get("time_min") is not None else None,
+                    "grams": "%.1f g" % sl["filament_g"], "layers": sl["layers"], "presets": sl["presets"]})
+    return out
 
 
 def all_tris(d) -> np.ndarray:
@@ -976,15 +1000,15 @@ def hero(data, light: bool):
         svg.text(x, H - 40, sub, 13, 450, p["ink3"], anchor="middle")
     svg.end()
     desc = ("Form Studio. Describe anything. An engineer-grade agent builds it as real, editable CAD. Two designs written as "
-            "build123d code and built by the CAD kernel draw themselves as their B-rep edges and fill in: a %s (%s) and an "
+            "parametric CAD code and built by the CAD kernel draw themselves as their B-rep edges and fill in: a %s (%s) and an "
             "%s (%s mm)." % (G["name"].lower(), g_sub, M["name"].lower(), M["size"]))
     return [("hero", svg.render(desc))]
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
-# The workspace mid-build, as Lightdesk draws it (docs/design/directions/h): the part in a pool of light with its
-# size on dimension lines, the features as a program listing whose gutter is lit down to the line that is running,
-# a lower-third title for that feature, and one bar under the part. The features, their names, their order and
+# The workspace mid-build, in the app's frame: the part in a pool of light with its size on dimension lines, the
+# features as the tree whose gutter is lit down to the line that is running, a lower-third title for that feature,
+# and the conversation's column beside the stage. The features, their names, their order and
 # their faces are the design's own (the recipe and Studio.view); the drawing stops the build at one of them.
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 BUILDING_ID = "sensor-case"
@@ -1001,6 +1025,37 @@ def build_order(d) -> list:
     return [(k, label.get(k, k.replace("_", " ").capitalize()), np.concatenate(by[k])) for k in order]
 
 
+@lru_cache(maxsize=None)
+def _icons() -> dict:
+    """Icons.qml: the app's icon names and their glyphs in the icon font (Lucide)."""
+    src = (QML / "Icons.qml").read_text(encoding="utf-8")
+    return {k: chr(int(v, 16)) for k, v in re.findall(r'"(\w+)": "\\u(\w+)"', src)}
+
+
+def icon(svg: Svg, x, y, name: str, size=16, fill=None):
+    """Icon.qml at its item's top-left corner: the glyph fills the em box above its baseline."""
+    svg.text(x, y + size, _icons()[name], size, 400, fill, family="icon")
+
+
+# The window drawn at 1200 × 788, the frame as the app lays it out at that size (owner-fix-1; measured from the app's
+# own item tree, `form app --tree`): row 1 the top capsules; row 2 the ribbon from gutter to gutter; under it, on one
+# line, the conversation's column with the folded project rail inside its glass, the stage, the view cube and the pane.
+FRAME = {"W": 1200, "H": 788, "edge": 20, "top": 16, "topH": 44, "ribbonY": 72, "ribbonH": 40, "headY": 120,
+         "colW": 324, "railW": 44, "paneX": 848, "paneW": 332, "cube": 64}
+# the Design mode's ribbon in that window, left to right: (caption, [(icon, label or "")])
+RIBBON = [("", [("mouse_pointer_2", ""), ("pencil_ruler", ""), ("scissors", ""), ("map_pin", "")]),
+          ("Create", [("pen_tool", "Sketch"), ("arrow_up", "Extrude"), ("arrow_down_to_line", "Cut"), ("rotate_3d", "Revolve")]),
+          ("Modify", [("move_3d", ""), ("radius", ""), ("triangle", ""), ("circle_dot", ""), ("layout_grid", ""), ("box", "")]),
+          ("Insert", [("wrench", ""), ("hexagon", ""), ("type", "")]),
+          ("", [("ellipsis", "")]), ("", [("eye_off", "")])]
+MODES = ["Design", "Check", "Make", "Document"]
+
+
+def rail_names(data) -> list:
+    """The project rail's designs, the newest first: the order the engine built them in, reversed."""
+    return [data[pid]["state"]["name"] for pid in reversed([*DESIGNS, *CODE_DESIGNS, PRINT_ID]) if pid in data]
+
+
 def building(data, light: bool):
     p = P(light)
     d = data[BUILDING_ID]
@@ -1011,9 +1066,13 @@ def building(data, light: bool):
     at = max(2, min(n - 1, round(n * 0.5)))             # the line running: half way down the program
     fid, name = feats[at - 1][0], feats[at - 1][1]
     line_of = {f["id"]: i for i, f in enumerate(listing)}
-    W, H = 828, 520
-    PW, PX, PY = 240, W - 16 - 240, 62                  # the program pane
-    CX = (16 + PX - 12) / 2                             # the centre of the room left of it
+    F = FRAME
+    W, H, E = F["W"], F["H"], F["edge"]
+    colR = E + F["colW"]                                 # the column's right edge
+    PX, PW, PY = F["paneX"], F["paneW"], F["headY"]
+    cubeX = PX - 12 - F["cube"]
+    foot = H - E                                         # the foot of the column and the pane
+    CX = (colR + 12 + cubeX - 12) / 2                    # the middle of the free stage
     loop = 6.0
     acc, glass, glass2, edge = p["datum"], p["glass"], p["glass2"], p["glass_edge"]
     svg = Svg(W, H, loop, "Form Studio, building")
@@ -1022,57 +1081,141 @@ def building(data, light: bool):
                     % "".join('<stop offset="%s" stop-color="%s"/>' % (o, c) for o, c in zip((0, .38, .6, 1), p["room"])))
     svg.defs.append('<radialGradient id="pl"><stop offset="0" stop-color="%s" stop-opacity="%s"/><stop offset=".55" stop-color="%s" stop-opacity="%s"/>'
                     '<stop offset="1" stop-color="%s" stop-opacity="0"/></radialGradient>' % (p["key"], p["key_a"], p["key"], p["key_a"] * 0.3, p["key"]))
-    svg.defs.append('<clipPath id="win"><rect x="0.5" y="0.5" width="%s" height="%s" rx="22"/></clipPath>' % (W - 1, H - 1))
-    svg.add('<g clip-path="url(#win)"><rect width="%s" height="%s" fill="url(#rm)"/><ellipse cx="%s" cy="232" rx="300" ry="150" fill="url(#pl)"/></g>' % (W, H, f1(CX)))
-    svg.rect(0.5, 0.5, W - 1, H - 1, 22, stroke=edge)
+    svg.defs.append('<clipPath id="win"><rect x="0.5" y="0.5" width="%s" height="%s" rx="26"/></clipPath>' % (W - 1, H - 1))
+    svg.add('<g clip-path="url(#win)"><rect width="%s" height="%s" fill="url(#rm)"/><ellipse cx="%s" cy="360" rx="330" ry="190" fill="url(#pl)"/></g>'
+            % (W, H, f1(CX)))
+    svg.rect(0.5, 0.5, W - 1, H - 1, 26, stroke=edge)
     pulse = svg.anim([(0, {"opacity": "1"}), (loop / 2, {"opacity": ".35"}), (loop, {"opacity": "1"})], ease="ease-in-out")
 
     def pane(x, y, w, h, r, fill=None):
         svg.rect(x, y, w, h, r, fill=fill or glass, stroke=edge)
 
-    # title capsule: the mark, the design, its revision and state
-    nm_w = text_w(M["name"], 13, 600)
+    # ── row 1: the design's capsule, the four modes, search, the Bench and settings ──
+    ty_ = F["top"]
     rv = "r%02d" % d["state"]["head"]
-    tag_w = text_w("UNRELEASED", 8.5, 500, "mono", 0.8) + 12
-    cap_w = 14 + 16 + 9 + nm_w + 8 + text_w(rv, 10.5, 450, "mono") + 9 + tag_w + 10
-    pane(16, 14, cap_w, 32, 16)
-    logo(svg, 28, 30, size=14, part=p["logo_part"], datum=p["mark"], word=False)
-    x = 28 + 14 * 40 / 48 + 9
-    x += svg.text(x, 34.5, M["name"], 13, 600, p["ink"], ls=-0.1) + 8
-    x += svg.text(x, 34, rv, 10.5, 450, p["ink2"], family="mono") + 9
-    svg.rect(x, 21.5, tag_w, 17, 8.5, fill=glass2)
-    svg.text(x + tag_w / 2, 33, "UNRELEASED", 8.5, 500, p["ink2"], family="mono", anchor="middle", ls=0.8)
-    # stages: the one in front on raised glass, its count in the accent
-    stages = [("Describe", ""), ("Design", "%d of %d" % (at, n)), ("Review", ""), ("Make", "")]
-    sw_ = 74
-    sx = max(CX - sw_ * len(stages) / 2, 16 + cap_w + 18)
-    pane(sx - 4, 10, sw_ * len(stages) + 8, 40, 20)
-    for i, (s, sub) in enumerate(stages):
-        cx = sx + i * sw_ + sw_ / 2
-        if sub:
-            svg.rect(sx + i * sw_, 14, sw_, 32, 16, fill=glass2)
-            svg.text(cx, 29, s, 11.5, 600, p["ink"], anchor="middle")
-            svg.text(cx, 40.5, sub, 9, 450, acc, anchor="middle")
-        else:
-            svg.text(cx, 34, s, 11.5, 600, p["ink2"], anchor="middle")
+    nm_w = text_w(M["name"], 15, 600)
+    cap_w = 59 + nm_w + 12 + text_w(rv, 13, 450, "mono") + 38
+    pane(92, ty_, cap_w, F["topH"], 22)
+    icon(svg, 105, 31, "chevron_left", 14, p["ink3"])
+    logo(svg, 124, 38, size=20, part=p["logo_part"], datum=p["mark"], word=False)
+    x = 151
+    x += svg.text(x, 44, M["name"], 15, 600, p["ink"]) + 12
+    x += svg.text(x, 43.5, rv, 13, 450, p["ink2"], family="mono") + 12
+    icon(svg, x, 31, "chevron_down", 13, p["ink3"])
+    mw = 112
+    mx = 433                                             # where the app puts them at this width
+    pane(mx - 4, ty_, mw * len(MODES) + 8, F["topH"], 22)
+    for i, m in enumerate(MODES):
+        cx = mx + i * mw + mw / 2
+        if i == 0:
+            svg.rect(mx + i * mw, 20, mw, 36, 18, fill=glass2)
+        tw = text_w(m, 15, 600 if i == 0 else 500)
+        dot = m == "Check"                               # the mode's state, as a dot: every check passes
+        svg.text(cx - (tw + (12 if dot else 0)) / 2, 43.5, m, 15, 600 if i == 0 else 500, p["ink"] if i == 0 else p["ink2"])
+        if dot:
+            svg.circle(cx + tw / 2 + 1, 38, 3, p["pass_"])
+    rx_ = W - E - 171
+    pane(rx_, ty_, 171, F["topH"], 22)
+    for ic, key, ox in (("search", "⌘K", 17), ("list_checks", "⌘B", 78.4)):
+        icon(svg, rx_ + ox, 30, ic, 16, p["ink2"])
+        svg.text(rx_ + ox + 24, 43.5, key, 11.5, 450, p["ink3"], family="mono")
+    icon(svg, rx_ + 139.8, 30, "sliders_horizontal", 16, p["ink2"])
 
-    # the program: the features in build order; the gutter is lit down to the line that is running
-    rows, rh = len(listing), 25.0
-    pane(PX, PY, PW, 38 + rows * rh + 8 + 30, 20)
-    # the pipeline: one line at the pane's foot, a dot for each step, and where the revision stands
-    fy_ = PY + 38 + rows * rh + 6
-    svg.line(PX + 10, fy_, PX + PW - 10, fy_, p["grid"])
-    for i in range(5):
-        svg.circle(PX + 19 + i * 11, fy_ + 16, 2.3, p["pass_"] if i == 0 else acc if i == 1 else p["ink4"], cls=pulse if i == 1 else "")
-    svg.text(PX + 19 + 5 * 11 + 3, fy_ + 19.5, "%s · building" % ("r%02d" % d["state"]["head"]), 9.5, 450, p["ink2"], family="mono")
-    svg.rect(PX + PW - 14 - 24, fy_ + 9, 24, 14, 7, fill=acc)
-    svg.circle(PX + PW - 14 - 7, fy_ + 16, 5, p["send_ink"] if not light else "#ffffff")
-    svg.text(PX + 16, PY + 24, "Program", 12.5, 600, p["ink"])
-    svg.text(PX + 16 + text_w("Program", 12.5, 600) + 7, PY + 24, str(rows), 10, 450, p["ink3"], family="mono")
+    # ── row 2: the ribbon, gutter to gutter; its groups share the room between the rules ──
+    ry = F["ribbonY"]
+    pane(E, ry, W - 2 * E, F["ribbonH"], 20)
+    def bw(ic, lab):
+        return 32 if not lab else 11 + 16 + 6 + text_w(lab, 14, 500) + 11
+    widths = [sum(bw(*t) for t in g) + 2 * (len(g) - 1) + (text_w(c.upper(), 11, 500, "mono", 1.6) + 11 if c else 0)
+              for c, g in RIBBON]
+    room = (W - 2 * E - 8) - sum(widths)
+    gap = room / (len(RIBBON) - 1)
+    x = E + 4
+    for gi, (c, g) in enumerate(RIBBON):
+        if gi:
+            svg.line(x - gap / 2, ry + 10, x - gap / 2, ry + 30, p["grid"])
+        if c:
+            x += svg.text(x, ry + 24.5, c.upper(), 11, 500, p["ink3"], family="mono", ls=1.6) + 11
+        for k, (ic, lab) in enumerate(g):
+            w_ = bw(ic, lab)
+            on = gi == 0 and k == 0                       # Select is the tool in hand
+            if on:
+                svg.circle(x + 16, ry + 20, 16, p["send"])
+            icon(svg, x + (8 if not lab else 11), ry + 12, ic, 16, p["send_ink"] if on else p["ink2"])
+            if lab:
+                svg.text(x + 33, ry + 25, lab, 14, 500, p["ink2"])
+            x += w_ + 2
+        x += gap - 2
+
+    # ── under it, on one line: the conversation's column, with the folded rail in its glass ──
+    hy = F["headY"]
+    pane(E, hy, F["colW"], foot - hy, 22)
+    svg.line(69.5, hy + 10, 69.5, foot - 10, p["grid"])
+    rail = [("panel_left_open", None), ("home", None), ("list_checks", None), None]
+    rail += [(None, nm) for nm in rail_names(data)] + [None, ("trash_2", None), ("sliders_horizontal", None)]
+    y = hy + 6
+    for it in rail:
+        if it is None:
+            svg.line(36, y + 4, 48, y + 4, p["grid"])
+            y += 11
+            continue
+        ic, letter = it
+        if ic:
+            icon(svg, 34, y + 8, ic, 16, p["ink2"])
+        else:
+            here = letter == M["name"]
+            svg.circle(42, y + 16, 13 if here else 12, alpha(acc, 0.16) if here and acc.startswith("#") else glass2)
+            if here:
+                svg.add('<circle cx="42" cy="%s" r="13" stroke="%s" stroke-width="1.2"/>' % (f1(y + 16), acc))
+            svg.text(42, y + 20.5, letter[0].upper(), 11, 600, acc if here else p["ink2"], anchor="middle")
+        y += 34
+    svg.circle(96, hy + 19.5, 3.5, p["pass_"])
+    svg.text(107, hy + 25, "New conversation", 14, 600, p["ink"])
+    icon(svg, 107 + text_w("New conversation", 14, 600) + 4, hy + 13, "chevron_down", 13, p["ink3"])
+    icon(svg, 314, hy + 13, "panel_left_close", 14, p["ink3"])
+    svg.line(90, hy + 39.5, colR - 14, hy + 39.5, p["grid"])
+    for i, ln in enumerate(("Ask about this design,", "or describe a change.")):
+        svg.text(92, hy + 85 + i * 26, ln, 18.5, 600, p["ink"], ls=-0.2)
+    words = "The agent works on the design with Form Studio's tools. Changes arrive as a draft or a new revision you can compare and undo."
+    for i, ln in enumerate(wrap(words, 236, 13.5, 450)):
+        svg.text(92, hy + 145 + i * 23.5, ln, 13.5, 450, p["ink2"])
+    for i, s in enumerate(("Review %s: design and engineering" % rv, "Make it lighter without failing a check",
+                           "Which dimensions are still assumed?")):
+        y = hy + 233 + i * 40
+        pane(92, y, 236, 34, 12)
+        svg.text(104, y + 22, elide(s, 196, 13.5, 450), 13.5, 450, p["ink2"])
+        icon(svg, 305, y + 10.5, "arrow_right", 13, p["ink3"])
+    # the composer at the column's foot: the caret is a thin lit line (Caret.qml)
+    by_ = foot - 56
+    pane(88, by_, 244, 52, 26)
+    svg.text(103, by_ + 32, "›", 18, 500, acc, family="mono")
+    svg.rect(120, by_ + 16, 2, 20, 1, fill=acc, cls=pulse)
+    svg.text(130, by_ + 31, elide("Ask about %s, or describe a change…" % M["name"], 104, 13.5, 450), 13.5, 450, p["ink3"])
+    icon(svg, 257, by_ + 18, "paperclip", 16, p["ink3"])
+    svg.circle(306, by_ + 26, 18, p["send"])
+    icon(svg, 297.5, by_ + 17.5, "corner_down_left", 17, p["send_ink"])
+
+    # ── the pane: the tree, the features in build order, its gutter lit down to the line that is running ──
+    pane(PX, PY, PW, foot - PY, 22)
+    svg.text(PX + 18, PY + 33, "Tree", 15.5, 600, p["ink"])
+    svg.text(PX + 18 + text_w("Tree", 15.5, 600) + 8, PY + 32, str(len(listing)), 11.5, 450, p["ink3"], family="mono")
     cnt = ("%d of %d" % (at, n)).upper()
-    svg.text(PX + PW - 16, PY + 23.5, cnt, 9, 500, acc, family="mono", anchor="end", ls=1.2)
-    svg.circle(PX + PW - 16 - text_w(cnt, 9, 500, "mono", 1.2) - 9, PY + 20.5, 2.6, acc, cls=pulse)
-    gx, gy = PX + 33, PY + 38
+    svg.text(PX + PW - 18, PY + 31.5, cnt, 10, 500, acc, family="mono", anchor="end", ls=1.2)
+    svg.circle(PX + PW - 18 - text_w(cnt, 10, 500, "mono", 1.2) - 9, PY + 28, 2.8, acc, cls=pulse)
+    extras = [("hash", "Equations", "%d values" % d["values"], ""),
+              ("boxes", "Parts", "%s parts" % M["parts"], "chevron_right"),
+              ("crosshair", "Origin", "XY · XZ · YZ", "chevron_right")]
+    for i, (ic, lab, val, chev) in enumerate(extras):
+        y = PY + 50 + i * 30
+        if chev:
+            icon(svg, PX + 8, y + 9, chev, 12, p["ink3"])
+        icon(svg, PX + 39, y + 8, ic, 13, p["ink2"])
+        svg.text(PX + 62, y + 20, lab, 14, 500, p["ink"])
+        svg.text(PX + PW - 18, y + 19.5, val, 11.5, 450, p["ink3"], family="mono", anchor="end")
+    svg.line(PX + 16, PY + 147.5, PX + PW - 16, PY + 147.5, p["grid"])
+    rh = 32.0
+    gx, gy = PX + 50.5, PY + 156
+    rows = len(listing)
     svg.line(gx, gy, gx, gy + rows * rh, p["grid"])
     now_row = line_of.get(fid, at - 1)
     g0, g1 = max(0.0, (now_row - 1) * rh + rh / 2), now_row * rh + rh / 2
@@ -1080,29 +1223,55 @@ def building(data, light: bool):
                     (loop - 0.7, {"transform": "scaleY(1)"}), (loop, {"transform": "scaleY(%.4f)" % (g0 / g1)})], origin="center top", rest={"transform": "scaleY(1)"})
     svg.rect(gx - 1, gy, 2, g1, 1, fill=acc, cls=lit)
     built = {k for k, _, _ in feats[:at - 1]}
+    own = {k for k, _, _ in feats}
     for i, f in enumerate(listing):
         y = gy + i * rh
-        now, done, off = f["id"] == fid, f["id"] in built, f["id"] not in {k for k, _, _ in feats}
+        now, done, off = f["id"] == fid, f["id"] in built, f["id"] not in own
         if now:
-            svg.rect(PX + 5, y + 0.5, PW - 10, rh - 1, 8, fill=glass2)
+            svg.rect(PX + 6, y + 1, PW - 12, rh - 2, 10, fill=glass2)
         ink = p["ink"] if now else p["ink2"] if done else p["ink3"]
-        svg.text(PX + 25, y + 16.5, "%02d" % (i + 1), 9.5, 450, acc if now else p["ink3"], family="mono", anchor="end")
+        svg.text(PX + 18, y + 21, "%02d" % (i + 1), 11.5, 450, acc if now else p["ink3"], family="mono")
         if done:
-            svg.add('<path d="%s" stroke="%s" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' % (check_mark(gx + 12, y + rh / 2, 0.6), p["pass_"]))
+            svg.add('<path d="%s" stroke="%s" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+                    % (check_mark(gx + 12, y + rh / 2, 0.7), p["pass_"]))
         elif now:
-            svg.add('<path d="M%s %sl6 3.6-6 3.6z" stroke="%s" stroke-width="1.3" stroke-linejoin="round" class="%s"/>' % (f1(gx + 9.5), f1(y + rh / 2 - 3.6), acc, pulse))
+            svg.add('<path d="M%s %sl7 4.2-7 4.2z" stroke="%s" stroke-width="1.4" stroke-linejoin="round" class="%s"/>'
+                    % (f1(gx + 9), f1(y + rh / 2 - 4.2), acc, pulse))
         kw = "BUILDING" if now else "OFF" if off else (f.get("role") or "").upper()
-        kw_w = text_w(kw, 7.5, 500, "mono", 0.7)
-        svg.text(PX + 52, y + 16.5, elide(f["label"], PW - 52 - 14 - kw_w - 8, 12, 600 if now else 500), 12, 600 if now else 500, ink)
-        svg.text(PX + PW - 14, y + 15.5, kw, 7.5, 500, acc if now else p["ink3"], family="mono", anchor="end", ls=0.7,
+        kw_w = text_w(kw, 9, 500, "mono", 0.8)
+        svg.text(PX + 80, y + 21, elide(f["label"], PW - 80 - 18 - kw_w - 10, 14, 600 if now else 500), 14, 600 if now else 500, ink)
+        svg.text(PX + PW - 18, y + 20, kw, 9, 500, acc if now else p["ink3"], family="mono", anchor="end", ls=0.8,
                  extra="" if now else ' opacity=".7"')
+    # the pipeline at the pane's foot: a dot for each step, and where the revision stands
+    fy_ = foot - 36
+    svg.line(PX + 14, fy_ - 6, PX + PW - 14, fy_ - 6, p["grid"])
+    for i in range(5):
+        svg.circle(PX + 21 + i * 16, fy_ + 15, 3, p["pass_"] if i == 0 else acc if i == 1 else p["ink4"], cls=pulse if i == 1 else "")
+    svg.text(PX + 21 + 5 * 16 + 4, fy_ + 20, "%s · building" % rv, 13, 450, p["ink2"])
+    svg.rect(PX + PW - 18 - 30, fy_ + 6, 30, 18, 9, fill=acc)
+    svg.circle(PX + PW - 18 - 9, fy_ + 15, 6.5, p["send_ink"] if not light else "#ffffff")
 
-    # the part: what is built so far solid, the feature arriving lit, the rest of the design a faint plot
+    # ── the view cube and the shading chip, on the line under the ribbon ──
+    pane(cubeX, hy, F["cube"], F["cube"], 18)
+    cc, s3 = (cubeX + 32, hy + 33), 15.0
+    top_ = [(cc[0], cc[1] - s3), (cc[0] + s3 * 0.87, cc[1] - s3 / 2), (cc[0], cc[1]), (cc[0] - s3 * 0.87, cc[1] - s3 / 2)]
+    left_ = [(cc[0] - s3 * 0.87, cc[1] - s3 / 2), cc, (cc[0], cc[1] + s3), (cc[0] - s3 * 0.87, cc[1] + s3 / 2)]
+    right_ = [cc, (cc[0] + s3 * 0.87, cc[1] - s3 / 2), (cc[0] + s3 * 0.87, cc[1] + s3 / 2), (cc[0], cc[1] + s3)]
+    for face, op in ((top_, ".22"), (left_, ".12"), (right_, ".06")):
+        svg.add('<path d="%s" fill="%s" fill-opacity="%s" stroke="%s" stroke-width="1" stroke-linejoin="round"/>'
+                % (rel_path(np.array(face)), p["ink"], op, p["ink3"]))
+    svg.circle(cc[0], cc[1], 2.2, acc)
+    pane(cubeX + 16, hy + 72, 32, 32, 16)
+    svg.defs.append('<radialGradient id="sh" cx=".38" cy=".34" r=".7"><stop offset="0" stop-color="#ffffff"/>'
+                    '<stop offset="1" stop-color="%s"/></radialGradient>' % p["ink3"])
+    svg.circle(cubeX + 32, hy + 88, 8, "url(#sh)")
+
+    # ── the part: what is built so far solid, the feature arriving lit, the rest of the design a faint plot ──
     every = all_tris(d).reshape(-1, 3)
     lo, hi = every.min(0), every.max(0)
     c = (lo + hi) / 2
     cam = Camera(az=-27, el=31, target=(c[0], c[1], c[2]), dist=470)
-    cam.fit(every, (60, 72, PX - 12 - 60 - 30, 250))
+    cam.fit(every, (colR + 60, hy + 70, cubeX - colR - 110, 330))
     made = np.concatenate([t for _, _, t in feats[:at]]).reshape(-1, 3)
     mlo, mhi = made.min(0), made.max(0)
     mc, kpx = (mlo + mhi) / 2, px_per_mm(cam, 470)
@@ -1121,72 +1290,69 @@ def building(data, light: bool):
                       ((mlo[0] - m, mhi[1], 0), (mlo[0] - m, mlo[1], 0), mhi[1] - mlo[1]),
                       ((mlo[0], mlo[1] - m, 0), (mhi[0], mlo[1] - m, 0), mhi[0] - mlo[0])):
         (ax, ay), (bx, by) = cam.project(np.array([a, b], float))[0]
-        svg.line(ax, ay, bx, by, acc, 1.1)
-        svg.circle(ax, ay, 2.2, acc)
-        svg.circle(bx, by, 2.2, acc)
+        svg.line(ax, ay, bx, by, acc, 1.3)
+        svg.circle(ax, ay, 2.6, acc)
+        svg.circle(bx, by, 2.6, acc)
         t = "%.1f" % val
-        tw = text_w(t, 9.5, 500, "mono") + 12
-        svg.rect((ax + bx) / 2 - tw / 2, (ay + by) / 2 - 8.5, tw, 17, 8.5, fill=p["dim_bg"], stroke=alpha(acc, 0.4) if acc.startswith("#") else acc)
-        svg.text((ax + bx) / 2, (ay + by) / 2 + 3.4, t, 9.5, 500, p["dim_ink"], family="mono", anchor="middle")
+        tw = text_w(t, 11.5, 500, "mono") + 14
+        svg.rect((ax + bx) / 2 - tw / 2, (ay + by) / 2 - 10.5, tw, 21, 10.5, fill=p["dim_bg"], stroke=alpha(acc, 0.4) if acc.startswith("#") else acc)
+        svg.text((ax + bx) / 2, (ay + by) / 2 + 4, t, 11.5, 500, p["dim_ink"], family="mono", anchor="middle")
 
-    # the cue: a lower-third title for the feature being built, and the build as twelve segments
-    ty = 356
-    pane(CX - 206, ty - 26, 412, 122, 20, fill=p["cue_glass"])
+    # ── the cue: a lower-third title for the feature being built, and the build as one segment per feature ──
+    ty = 534
+    cw = 404
+    pane(CX - cw / 2, ty - 30, cw, 128, 22, fill=p["cue_glass"])
     over = "BUILDING"
-    ow = text_w(over, 9, 500, "mono", 1.5)
+    ow = text_w(over, 10, 500, "mono", 1.6)
     of_ = ("%d of %d" % (at, n)).upper()
-    tot = 12 + ow + 9 + text_w(of_, 9, 500, "mono", 1.5)
+    tot = 13 + ow + 10 + text_w(of_, 10, 500, "mono", 1.6)
     ox = CX - tot / 2
-    svg.circle(ox + 3, ty - 3, 2.8, acc, cls=pulse)
-    svg.text(ox + 12, ty, over, 9, 500, acc, family="mono", ls=1.5)
-    svg.text(ox + 12 + ow + 9, ty, of_, 9, 500, p["ink2"], family="mono", ls=1.5)
+    svg.circle(ox + 3, ty - 3.5, 3, acc, cls=pulse)
+    svg.text(ox + 13, ty, over, 10, 500, acc, family="mono", ls=1.6)
+    svg.text(ox + 13 + ow + 10, ty, of_, 10, 500, p["ink2"], family="mono", ls=1.6)
     no = "%02d" % (now_row + 1)
-    nw, tw = text_w(no, 13, 500, "mono"), text_w(name, 38, 600, ls=-1.4)
-    tx = CX - (nw + 9 + tw) / 2
+    nw, tw = text_w(no, 14, 500, "mono"), text_w(name, 38, 600, ls=-1.4)
+    tx = CX - (nw + 10 + tw) / 2
     rise = svg.anim([(0, {"opacity": "0", "transform": "translateY(8px)"}), (0.5, {"opacity": "0", "transform": "translateY(8px)"}),
                      (1.0, {"opacity": "1", "transform": "translateY(0px)"}), (loop - 0.7, {"opacity": "1", "transform": "translateY(0px)"}),
                      (loop, {"opacity": "0", "transform": "translateY(0px)"})], rest={"opacity": "1"})
     svg.g(rise)
-    svg.text(tx, ty + 30, no, 13, 500, acc, family="mono")
-    svg.text(tx + nw + 9, ty + 44, name, 38, 600, p["ink"], ls=-1.4)
+    svg.text(tx, ty + 31, no, 14, 500, acc, family="mono")
+    svg.text(tx + nw + 10, ty + 45, name, 38, 600, p["ink"], ls=-1.4)
     svg.end()
-    tw_all, gap = 372.0, 4.0
+    tw_all, gap = 364.0, 4.0
     seg = (tw_all - gap * (n - 1)) / n
     fill_now = svg.anim([(0, {"transform": "scaleX(0)"}), (0.5, {"transform": "scaleX(0)"}), (1.7, {"transform": "scaleX(.55)"}),
                          (loop - 0.7, {"transform": "scaleX(.55)"}), (loop, {"transform": "scaleX(0)"})], origin="left center", rest={"transform": "scaleX(.55)"})
     for i in range(n):
         x0 = CX - tw_all / 2 + i * (seg + gap)
-        svg.rect(x0, ty + 60, seg, 4, 2, fill=p["ink"] if i < at - 1 else p["track"])
+        svg.rect(x0, ty + 62, seg, 4, 2, fill=p["ink"] if i < at - 1 else p["track"])
         if i == at - 1:
-            svg.rect(x0, ty + 60, seg, 4, 2, fill=acc, cls=fill_now)
+            svg.rect(x0, ty + 62, seg, 4, 2, fill=acc, cls=fill_now)
     if at > 1:
         pv = feats[at - 2]
         x = CX - tw_all / 2
-        x += svg.text(x, ty + 82, "built", 10.5, 450, p["ink3"]) + 7
-        x += svg.text(x, ty + 82, "%02d" % (line_of.get(pv[0], at - 2) + 1), 9.5, 500, p["ink2"], family="mono") + 7
-        svg.text(x, ty + 82, pv[1], 10.5, 450, p["ink3"])
+        x += svg.text(x, ty + 86, "built", 12, 450, p["ink3"]) + 7
+        x += svg.text(x, ty + 86, "%02d" % (line_of.get(pv[0], at - 2) + 1), 11, 500, p["ink2"], family="mono") + 7
+        svg.text(x, ty + 86, pv[1], 12, 450, p["ink3"])
     if at < n:
         nx = feats[at]
         x = CX + tw_all / 2
-        x -= svg.text(x, ty + 82, nx[1], 10.5, 450, p["ink3"], anchor="end") + 7
-        x -= svg.text(x, ty + 82, "%02d" % (line_of.get(nx[0], at) + 1), 9.5, 500, p["ink2"], family="mono", anchor="end") + 7
-        svg.text(x, ty + 82, "next", 10.5, 450, p["ink3"], anchor="end")
+        x -= svg.text(x, ty + 86, nx[1], 12, 450, p["ink3"], anchor="end") + 7
+        x -= svg.text(x, ty + 86, "%02d" % (line_of.get(nx[0], at) + 1), 11, 500, p["ink2"], family="mono", anchor="end") + 7
+        svg.text(x, ty + 86, "next", 12, 450, p["ink3"], anchor="end")
 
-    # the bar: one prompt under the part
-    bw_, by_ = 372.0, H - 16 - 40
-    pane(CX - bw_ / 2, by_, bw_, 40, 20)
-    svg.rect(CX - bw_ / 2 + 5, by_ + 5, bw_ - 10, 30, 15, fill=p["well_glass"])
-    svg.text(CX - bw_ / 2 + 18, by_ + 25.5, "›", 16, 500, acc, family="mono")
-    svg.rect(CX - bw_ / 2 + 33, by_ + 12, 2, 16, 1, fill=acc, cls=pulse)      # the caret: a thin lit line (Caret.qml)
-    svg.text(CX - bw_ / 2 + 42, by_ + 24.5, "Ask about %s, or describe a change…" % M["name"], 12, 450, p["ink3"])
-    svg.circle(CX + bw_ / 2 - 20, by_ + 20, 12, p["send"])
-    svg.add('<path d="M%s %sv4a2 2 0 01-2 2h-6m2.6-2.6l-2.6 2.6 2.6 2.6" stroke="%s" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-            % (f1(CX + bw_ / 2 - 15.5), f1(by_ + 15), p["send_ink"]))
-    svg.text(W - 26, H - 23, "build123d on OpenCascade", 10.5, 450, p["ink3"], anchor="end")
-    desc = ("The Form Studio workspace while a design builds: %s, line %d of the program, %s, being built. The part stands in a pool of "
-            "light with its size so far on dimension lines, the features built so far are solid and the rest of the design is a faint plot. "
-            "The program lists the features in build order: %s."
-            % (M["name"].lower(), now_row + 1, name, ", ".join(f["label"] for f in listing)))
+    # ── the size line at the stage's foot: the solid's size and volume so far, what it is built by ──
+    sx0 = colR + 22
+    size_ = " × ".join("%.1f" % v for v in mhi - mlo)
+    svg.text(sx0, foot - 27, size_ + " mm", 13, 450, p["ink2"], family="mono")
+    svg.text(sx0, foot - 7, "Form Studio %s · %s" % (__version__, registry.BY_ID["kernel"].label), 12.5, 450, p["ink3"])
+    desc = ("The Form Studio %s workspace while a design builds: %s, line %d of the tree, %s, being built. Across the top, the "
+            "design and the four modes (%s); under them the ribbon of Design's tools from edge to edge; under the ribbon, on one "
+            "line, the conversation's column with the project rail inside it, the stage, the view cube and the tree. The part stands "
+            "in a pool of light with its size so far on dimension lines, the features built so far are solid and the rest of the "
+            "design is a faint plot. The tree lists the features in build order: %s."
+            % (__version__, M["name"].lower(), now_row + 1, name, ", ".join(MODES), ", ".join(f["label"] for f in listing)))
     return [("building", svg.render(desc))]
 
 
@@ -1259,7 +1425,7 @@ def type_ink(p: dict, light: bool) -> dict:
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 BEAT_LOOP = 12.0
 BEATS = [("Describe", "Words, a photo, a sketch, a part or a link."),
-         ("Build", "Your agent writes real build123d CAD. It grows in front of you."),
+         ("Build", "Your agent writes real parametric CAD. It grows in front of you."),
          ("Review", "Every revision is checked on the solid itself."),
          ("Make", "STEP for CAD and CNC, meshes for renders, your slicer if you print.")]
 
@@ -1381,11 +1547,14 @@ def numbers(data, light: bool):
     p = P(light)
     n_tools = len(data["tools"])
     n_agents = len(AGENT_APPS) + len(MODEL_APIS) + len(LOCAL)
-    items = [(n_tools, "MCP tools for any agent"), (n_agents, "agent apps, model APIs and local models"),
-             (3, "platforms: macOS, Windows and Linux"), (0, "uploads of your files by Form Studio on its own")]
+    from form import guidance
+    n_skills = len(guidance.skills())                    # form/guidance/<skill>/SKILL.md, the ones in this build
+    items = [(n_tools, "MCP tools for any agent"), (n_skills, "design skills your agent loads"),
+             (n_agents, "agent apps, model APIs and local models"), (0, "uploads of your files by Form Studio on its own")]
     out = []
+    lines = max(len(wrap(label, 170, 16, 450)) for _, label in items)
     for half in (0, 1):
-        svg = Svg(414, 178, 4.0, "Form Studio in numbers")
+        svg = Svg(414, 156 + 22 * (lines - 1), 4.0, "Form Studio in numbers")   # every label whole, both cards one height
         for k in (0, 1):
             n, label = items[half * 2 + k]
             x = 3 + k * 207 + 20
@@ -1680,6 +1849,9 @@ def f_slicer(data, light):
     title = "Your slicer, if you print"
     d = data[PRINT_ID]
     tp = d["toolpath"]
+    if tp is None:
+        raise SystemExit("The slicer card needs a slice of %s: %s" % (PRINT_ID, d["state"].get("slicer_unavailable")
+                                                                       or "no slicer sliced it"))
     loop = 10.0
     svg, p = card(title, light, loop)
     L = tp.layers
@@ -1723,7 +1895,6 @@ def f_slicer(data, light):
             dd.append(rel_path(xy, close=False))
         draw_dash(svg, "".join(dd), ink.get(tp.types[ty], p["ink2"]), 1.0, t0 + i * span, t0 + (i + 1) * span, loop, hold=9.4,
                   ease="linear")
-    name = d["state"]["slice_simulated"]
     svg.text(27, 34, "Layer %d of %d" % (bl + 1, L), 13, 600, p["ink"])
     svg.text(27 + text_w("Layer %d of %d" % (bl + 1, L), 13, 600) + 8, 34, "z %.2f mm · from the G-code" % tp.z[bl], 13, 450, p["ink3"])
     x = 27
@@ -1735,10 +1906,11 @@ def f_slicer(data, light):
         svg.rect(x, 260, 8, 8, 2, fill=ink.get(nm, p["ink2"]))
         svg.text(x + 13, 268, nm, 11.5, 450, p["ink3"])
         x += wd + 14
-    sl = data["slicers"]
-    card_words(svg, p, title, "Printing is optional. %s and %s slice a print design with your printer's own presets." % (", ".join(sl[:-1]), sl[-1]))
-    desc = ("%s: layer %d of %d of the %s, drawn line type by line type from the slicer's G-code; slicers: %s." %
-            (title, bl + 1, L, d["state"]["name"].lower(), ", ".join(sl)))
+    sl = data["slicers"]                                 # neutral names: "for Bambu, Prusa, … and most printers"
+    card_words(svg, p, title, "Printing is optional. The Slicing module, for %s, slices a print design with your printer's own "
+               "presets." % sl)
+    desc = ("%s: layer %d of %d of the %s, drawn line type by line type from the slicer's G-code; by the Slicing module, for %s." %
+            (title, bl + 1, L, d["state"]["name"].lower(), sl))
     return svg.render(desc)
 
 
