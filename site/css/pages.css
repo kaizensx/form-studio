@@ -136,3 +136,10 @@
   .prose td:first-child { min-width: 0; font-weight: 560; }
   .prose tbody tr:hover td { background: none; }
 }
+
+/* one gap from a title to the paragraph under it on every page (about 18 px between the glyphs at 1440) */
+.prose h1.pg-title { margin-bottom: 30px; }
+.gallery-head h1.pg-title { margin-bottom: 14px; }
+.sc-head h1.pg-title { margin-bottom: 34px; }
+.lost h1.pg-title { margin-bottom: 22px; }
+@media (max-width: 760px) { .prose h1.pg-title { margin-bottom: 24px; } .gallery-head h1.pg-title { margin-bottom: 10px; } .sc-head h1.pg-title { margin-bottom: 26px; } }
