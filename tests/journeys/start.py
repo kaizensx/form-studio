@@ -240,7 +240,7 @@ def journey_concepts_dismiss(ui):
     ui.wait_until(lambda: not ui.exists("conceptsSheet"), 4, "Not now to close the sheet")
     ui.eq(ui.api("/concepts/" + g["id"])["state"], "open")
     # Home: the waiting group is offered above the question; on the shelf its card closes it, keeping both concepts
-    ui.wait_until(lambda: ui.exists("homeNotice") and ui.sees("Shelf peg", within=ui.item("homeNotice")), 10, "the group offered on Home")
+    ui.wait_until(lambda: ui.exists("homeNotice") and ui.sees("Waiting for your pick", within=ui.item("homeNotice")), 10, "a waiting group offered on Home")
     ui.item("homeView").setProperty("shelf", True)
     ui.settle(600)
     card = ui.wait_until(lambda: next((c for c in ui.find_all(name="conceptGroup") if ui.sees("Shelf peg", within=c)), None), 10, "the group's card")
