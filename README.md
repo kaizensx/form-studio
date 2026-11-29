@@ -943,7 +943,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/building-dark.svg">
-    <img src="docs/readme/building-light.svg" width="828" alt="The Form Studio 1.2.0 workspace, drawn, while a design builds: a sensor case, line 6 of the tree, Board screw holes, being built. The part stands with its size so far on dimension lines; the features built so far are solid and the rest of the design is a faint plot. The tree lists the 13 features in build order.">
+    <img src="docs/readme/building-light.svg" width="828" alt="The Form Studio 1.2.0 workspace, drawn, while a design builds: an ergonomic mouse shell written as code, line 2 of the tree, Thumb scoop, being built. The part stands with its size on dimension lines; the tree lists its 4 features in build order.">
   </picture>
 </p>
 
@@ -987,7 +987,7 @@ Start from words, a photo with a card or coin for scale, a sketch with real dime
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-move-dark.svg">
-    <img src="docs/readme/feature-move-light.svg" width="414" alt="Assemblies that move: the hinged box's lid swings on the lid hinge from 0 to 110 degrees; the lid hinge moves freely, 0 mm³ at 107 positions.">
+    <img src="docs/readme/feature-move-light.svg" width="414" alt="Assemblies that move: the pan-tilt head turns on its tilt joint from -90 to 90 degrees; tilt moves freely, 0 mm³ at 121 positions.">
   </picture>
 </p>
 
