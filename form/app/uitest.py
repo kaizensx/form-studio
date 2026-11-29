@@ -603,10 +603,13 @@ class UI:
         focus back fails here, saying so, instead of as a shortcut that did nothing."""
         if self.win.isActive():
             return
-        if os.environ.get("FORM_WINDOW_GHOST") == "1":      # an unseen window: Qt's focus only, the desk keeps its own
+        if os.environ.get("FORM_WINDOW_SHOW") != "1":       # a ghost (the default): Qt's focus only, the desk keeps its own
             from .main import ghost_focus
             if ghost_focus(self.win) and self.win.isActive():
                 return
+            # a ghost never asks the system for the keyboard: raising it would put it over the person's work
+            raise UIError("the ghost window could not take Qt's focus, so its keyboard shortcuts cannot fire "
+                          "(FORM_WINDOW_SHOW=1 runs the journey in a visible window instead)")
         t0 = time.time()
         while time.time() - t0 < limit:
             self.win.raise_()
@@ -734,7 +737,8 @@ def run_script(app, engine, win, studio, bridge, script: str, warnings: list, fi
     ui = UI(app, engine, win, studio, bridge, warnings, out)
     rc = 0
     try:
-        win.requestActivate()
+        if os.environ.get("FORM_WINDOW_SHOW") == "1":      # a ghost (the default) never asks to be the active window
+            win.requestActivate()
         ui.wait_until(lambda: ui.js("Store.screen") != "boot", 60, "the app to start")
         for name, fn in _load(script):
             t0 = time.time()

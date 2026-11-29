@@ -44,7 +44,7 @@ def run(ui):                                   # or several functions named jour
 - A journey fails on any QML warning. `FORM_UITEST_WATCHDOG=120` prints every thread's stack if the event loop blocks.
 - A new shortcut goes in `ShortcutsSheet.qml`; `tests/journeys/shell.py` presses every key the sheet lists.
 
-To look at the app or run a journey without a window appearing on the desk, set `FORM_WINDOW_GHOST=1` (with `--shot`,
+Screenshots, checks and journeys run as an unseen ghost window by default, so nothing appears on the desk (`FORM_WINDOW_SHOW=1` shows the window to watch a journey; `FORM_WINDOW_GHOST=1` (with `--shot`,
 `--check`, `--tree` or `--uitest`): the real window, drawn by the GPU as usual, but fully transparent, deaf to the
 real pointer and keyboard, and never the active app.
 

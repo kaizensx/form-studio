@@ -135,9 +135,12 @@ def main(argv=None) -> int:
         uitest.prepare(cfg)          # its own window settings; a stand-in agent when $FORM_UITEST_AGENT is set
     QCoreApplication.setApplicationVersion(__version__)
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
-    # FORM_WINDOW_GHOST=1 (development: screenshots and journeys on a desk someone is working at): the real window,
-    # rendered by the real GPU path, but never seen and never given the keyboard or the pointer. See _ghost().
-    ghost = os.environ.get("FORM_WINDOW_GHOST") == "1" and bool(args.shot or args.check or args.tree or args.uitest)
+    # Screenshots, checks and journeys (--shot, --check, --tree, --uitest) run as a ghost by default: the real window,
+    # rendered by the real GPU path, but never seen and never given the keyboard or the pointer, so a test never
+    # pops up over the work of the person at the desk. See _ghost(). FORM_WINDOW_SHOW=1 shows it (to watch a journey);
+    # FORM_WINDOW_GHOST=1 still forces it.
+    dev_run = bool(args.shot or args.check or args.tree or args.uitest)
+    ghost = dev_run and (os.environ.get("FORM_WINDOW_GHOST") == "1" or os.environ.get("FORM_WINDOW_SHOW") != "1")
     if ghost:
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"      # no Dock icon, never the active app
     app = QGuiApplication(sys.argv[:1])
