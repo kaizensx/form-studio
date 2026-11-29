@@ -10,9 +10,10 @@ lockup reference; pictures were opened and looked at. **Old** means the file sti
 
 | Surface | File | Now | How |
 |---|---|---|---|
-| macOS app icon (Dock, Finder) | `form/app/assets/icon.icns` | new | `brand/build.py`; checked in the built bundle |
-| Windows exe and taskbar icon | `form/app/assets/icon.ico` | new | `brand/build.py` (`packaging/form.spec` reads it) |
-| Linux and window icons | `form/app/assets/icon.png`, `icon-16…512.png` | new | `brand/build.py` (`form/app/main.py` reads them) |
+| macOS app icon (Dock, Finder) | `form/app/assets/icon.icns` | new, Apple's template | `brand/build.py`; the built bundle's `icon.icns` is byte-identical |
+| Windows exe, taskbar and window icon | `form/app/assets/icon.ico`, `form/app/assets/windows/` | new, rounded square | `brand/build.py` (`packaging/form.spec`, `form/app/main.py`) |
+| Linux icons (hicolor) and window icon | `form/app/assets/linux/hicolor/` | new, the mark's silhouette | `brand/build.py` (`form/app/main.py`) |
+| macOS window icons | `form/app/assets/icon.png`, `icon-16…512.png` | new | `brand/build.py` |
 | App icon source | `form/app/assets/icon.svg`, `brand/icon.svg` | new | `brand/build.py` |
 | Top bar, Home lockup and design capsule | `form/app/qml/Form/Logo.qml`, `LogoPaths.js`, `TopBar.qml` | new | rewritten; journeys `lightdesk`, `lightdesk_light` |
 | About, Settings › software, first run | `AboutSheet.qml`, `SetupPage.qml`, `Welcome.qml` | new | `Logo` sizes; journeys `settings_tour(_light)`, `first_run` |
