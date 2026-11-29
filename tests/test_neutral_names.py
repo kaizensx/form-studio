@@ -72,10 +72,18 @@ class NeutralNames(unittest.TestCase):
         # site/docs pages rendered from the developer and history records skipped above (and the changelog's past
         # releases, which stay as they were published) are not checked
         skip = {"changelog.html", "history.html", "mcp.html", "architecture.html"}
+        search = site / "docs" / "search.json"             # the docs search index (site/build.py): one row per page
         files = [p for p in site.rglob("*") if p.suffix in (".html", ".json") and "vendor" not in p.parts
-                 and not (p.parent.name == "docs" and p.name in skip)]
+                 and not (p.parent.name == "docs" and p.name in skip) and p != search]
         files += [p for p in (site / "js").glob("*.js")]
         self.assertEqual(hits(files, lambda s: _code_text(_html_text(s))), [])
+        if search.is_file():                                 # built: the rows of the pages skipped above are skipped too
+            import json
+            pages = {n.removesuffix(".html") for n in skip}
+            rows = [r for r in json.loads(search.read_text(encoding="utf-8")) if r.get("slug") not in pages]
+            found = [f"{search.relative_to(ROOT)} ({r.get('slug')}): {m.group(0)}" for r in rows
+                     for m in [NAMES.search(json.dumps(r, ensure_ascii=False))] if m]
+            self.assertEqual(found, [])
 
     def test_the_notices_still_name_them(self):
         notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
