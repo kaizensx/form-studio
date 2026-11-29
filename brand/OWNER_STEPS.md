@@ -48,8 +48,8 @@ automatically.
 
 12. **Docs pictures with no working script.** `docs/images/release.webp`, `print-sim.webp`, `print-sim-play.webp` and the four map pictures
     (`app-fit`, `app-measure`, `app-overhang`, `app-thickness`) still show the old mark; `brand/AUDIT.md` says why
-    each could not be retaken here. `docs/screenshots/` (41 unreferenced pictures from the "FORM" days) and 13
-    unreferenced files in `docs/images/` are old too: keep them as history or delete them.
+    each could not be retaken here. The 41 unreferenced pictures from the "FORM" days in `docs/screenshots/` and the
+    12 unreferenced ones in `docs/images/` were deleted for 1.2.0 (they stay in the history).
 13. The site and README branches take their files from `brand/ROLLOUT.md` (favicons, touch and manifest icons,
     `og.png`, the header lockups, the banner, and the inline mark in the site's app replicas). Merge those after
     this branch so no page shows the old mark beside the new one.

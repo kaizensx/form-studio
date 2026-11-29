@@ -63,7 +63,7 @@ form-app = "form.app.main:main"
 packages = ["form"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["projects", ".venv", "docs/screenshots"]
+exclude = ["projects", ".venv"]
 
 # Lint and format settings for ruff (run by .pre-commit-config.yaml and .github/workflows/quality.yml).
 # The rule set starts with what is always a bug (syntax errors, undefined names, misused comparisons) so the tree is
