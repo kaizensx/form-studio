@@ -62,12 +62,14 @@ Item {
     readonly property bool col: Store.talkCol > 0
     // A window under 1200 px has room for the conversation column or for the panes on the right, not both: while the
     // column is open the panes fold to one button in their corner (it folds the conversation and brings them back).
-    readonly property bool panesOff: (col && ws.width < 1200) || Store.focusView || Store.paneFolded
+    readonly property bool panesOff: (col && ws.width < 1200) || Store.focusView || Store.paneFolded || Store.paneCalm
     // a click into the 3D view from the conversation folds its column to the bar (calm); a message sent from the bar,
     // the bar's status line or Ctrl+J bring it back
     // (a press, not the keyboard arriving: a design that has just opened already has the keyboard on the part, and
     // the first click into the view must fold the column like any other)
-    Connections { target: vp; function onTouched() { if (ws.col) Store.talkCalm = true } }
+    Connections { target: vp; function onTouched() { if (ws.col) Store.talkCalm = true }
+                  // the pane folds the same way: on a click on the empty stage, and comes back on a click on the part
+                  function onStageClicked(onPart) { Store.stageClicked(onPart) } }
     // the part goes back to the middle of the free stage when the layout changes (Viewport.layoutChanged): a column
     // folds, opens or is resized, the pane folds, Focus. A view the person panned or zoomed is theirs until then.
     onPaneXChanged: vp.layoutChanged()
@@ -1078,8 +1080,9 @@ Item {
         visible: ws.panesOff; x: ws.width - Theme.edge - width; y: ws.headY; width: 44; height: 44; radius: 22
         Rectangle { anchors.fill: parent; anchors.margins: 4; radius: height / 2; color: pbm.pressed ? Theme.washPress : pbm.containsMouse ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
         Icon { anchors.centerIn: parent; name: "panel_right"; size: 16; color: pbm.containsMouse ? Theme.ink : Theme.ink2 }
-        MouseArea { id: pbm; anchors.fill: parent; hoverEnabled: true; onClicked: { if (Store.focusView) Store.focusView = false; else if (Store.paneFolded) Store.paneFolded = false; else Store.talkOpen = false } }
-        Tip { show: pbm.containsMouse; below: true; text: Store.focusView ? "Leave Focus: bring the side columns back" : Store.paneFolded ? "Show the " + (Store.stage === "shape" ? "Program" : "stage's pane") : "Show the " + (Store.stage === "shape" ? "Program" : "stage's pane") + " (folds the conversation)"; keys: Store.focusView ? "Ctrl+." : "Ctrl+J" }
+        MouseArea { id: pbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            onClicked: { if (Store.focusView) Store.focusView = false; else if (Store.paneFolded || Store.paneCalm) { Store.paneFolded = false; Store.paneCalm = false; if (ws.col && ws.width < 1200) Store.talkOpen = false } else Store.talkOpen = false } }
+        Tip { show: pbm.containsMouse; below: true; text: Store.focusView ? "Leave Focus: bring the side columns back" : Store.paneFolded || Store.paneCalm ? "Show the " + (Store.stage === "shape" ? "Program" : "stage's pane") : "Show the " + (Store.stage === "shape" ? "Program" : "stage's pane") + " (folds the conversation)"; keys: Store.focusView ? "Ctrl+." : "Ctrl+J" }
     }
     // the pane's tab: a handle on the middle of its outer edge folds it to its button, for a wider stage. It stands on
     // the edge's line, half on the pane and half on the stage, and is drawn over the pane (declared after it, below).
@@ -1088,8 +1091,11 @@ Item {
         id: insp
         objectName: "programPane"
         source: studio; arrive: 5
-        width: Theme.paneW; radius: Theme.rPane; visible: !ws.panesOff && opacity > 0.01
-        opacity: Store.benchOpen || (Store.overview && !!Store.data) ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Theme.exit } }   // (under the Bench sheet or the Overview, its foot would show below them)
+        width: Theme.paneW; radius: Theme.rPane; visible: opacity > 0.01
+        // (under the Bench sheet or the Overview, its foot would show below them). Folded (calm, its tab, Focus) it
+        // fades where it stands while the part glides into the wider stage, and fades back in when it is asked back.
+        opacity: Store.benchOpen || (Store.overview && !!Store.data) || ws.panesOff ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: ws.panesOff ? Theme.exit : Theme.fast; easing.type: Easing.OutCubic } }
         x: ws.width - Theme.edge - width; y: ws.headY
         // as tall as what it holds, down to the foot of the window or the legends' dock under it
         readonly property real room_: ws.colFoot - y - dock.reserve

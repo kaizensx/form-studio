@@ -72,9 +72,14 @@ QtObject {
     property bool talkCalm: false
     property bool focusView: false
     property bool paneFolded: false    // the pane on the right folded to its button by hand (its tab), until it is asked back
+    // Calm for the pane too: a click on the empty stage folds the pane on the right to its button, as the conversation's
+    // column folds, and the part is framed in the wider stage; a click on the part (a solid, a feature, a face) brings
+    // it back, and so do its button, a mode, a feature or a Bench row opened. Not remembered: every design opens with it.
+    property bool paneCalm: false
+    function stageClicked(onPart) { if (screen === "work") paneCalm = !onPart }
     onTalkOpenChanged: talkCalm = false
     onChatAskingChanged: if (chatAsking) talkCalm = false
-    onScreenChanged: { talkCalm = false; focusView = false }      // (the pane folded by hand stays folded: remembered with the window, Main.qml)
+    onScreenChanged: { talkCalm = false; focusView = false; paneCalm = false }      // (the pane folded by hand stays folded: remembered with the window, Main.qml)
     function toggleTalk() { if (focusView) { focusView = false; talkCalm = false; talkOpen = true } else if (talkOpen && talkCalm) talkCalm = false; else talkOpen = !talkOpen }
     property string convId: ""         // the open conversation; "" = a new one that is not saved yet
     property var conv: null            // its record: { id, title, project, agent, model, effort, resolved_model, cost_usd, … }
@@ -576,7 +581,7 @@ QtObject {
         hiddenParts = hiddenParts.indexOf(id) >= 0 ? hiddenParts.filter(function (x) { return x !== id }) : hiddenParts.concat([id])
     }
     function select(f) {
-        feature = f || ""; if (f) steered = true
+        feature = f || ""; if (f) { steered = true; paneCalm = false }
         if (parts.length) parts = []
         if (!viewer) return
         viewer.selected = feature
@@ -592,7 +597,7 @@ QtObject {
     // A pipeline that starts by itself as a design opens is not news when it ends: the dock and the bar show it.
     property real _openT: 0
     property bool _jobQuiet: false
-    onPidChanged: { _openT = Date.now(); benchSel = ({}); benchOpen = false; benchSheetSel = ""; strengthSetup = null; benchSaid = ({}); parts = []; hiddenParts = [] }
+    onPidChanged: { _openT = Date.now(); benchSel = ({}); benchOpen = false; paneCalm = false; benchSheetSel = ""; strengthSetup = null; benchSaid = ({}); parts = []; hiddenParts = [] }
     function track(id) { if (!id) return; job = id; jobSteps = []; _jobT0 = Date.now(); _jobQuiet = _jobT0 - _openT < 4000; _poll.restart(); _actTimer.start() }
     function _tick() {
         var id = job
@@ -618,7 +623,7 @@ QtObject {
     function setStage(id) {
         if (id === "brief") { overview = true; return }          // Describe is the Overview now: the mode stays
         if (id === "fit" && !printUi) id = "prove"                // the fit model is a printer's accuracy: only for a print
-        overview = false; benchOpen = false
+        overview = false; benchOpen = false; paneCalm = false
         stage = id; section = null
         if (id !== "prove") layers = null
         if (id !== "release" && compare) endCompare()
@@ -2770,7 +2775,7 @@ QtObject {
         if (a === "mass") { massOn = true; benchPick(benchChapter(e), e); return }    // the readout and the centre of mass, and its row
         // Colour and material; the Program. Already in Design with the tree in front, its row opens over it instead
         if (a === "materials" || a === "tree") {
-            if (stage !== "shape" || feature || paneFolded) { if (stage !== "shape") setStage("shape"); if (feature) select(""); paneFolded = false; return }
+            if (stage !== "shape" || feature || paneFolded) { if (stage !== "shape") setStage("shape"); if (feature) select(""); paneFolded = false; paneCalm = false; return }
             benchPick(benchChapter(e), e); return }
         if (e.files && e.files.length) { Bridge.reveal(Bridge.fileUrl(e.files[0])); return }
         // nothing of its own to open: its row, opened in its chapter (never nothing)
@@ -2878,6 +2883,7 @@ QtObject {
     // `again` is a click on the row in the pane (Bench.qml); a document tab or the sheet's Open in Design opens it
     function benchPick(ch, e, again) {
         var m = Object.assign({}, benchSel)
+        paneCalm = false
         // Design's own list is the tree: a Design entry opened from the sheet closes when its row is clicked again
         if (again && ch === "design" && m.design === e.id) { delete m.design; benchSel = m; return }
         m[ch] = e.id; benchSel = m

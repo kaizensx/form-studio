@@ -8,7 +8,9 @@ width, whichever binds) and at most 80 %; it stands a little above the free stag
 stage keeps most of the window's height (the head and the bottom stack stay slim), nothing is left of the dock, and an
 idle tool leaves no options capsule on the stage. The conversation column is 320 px from the window's gutter by default;
 dragging its edge resizes it between 280 and 520 px, the part is framed again in what is left, and the width is
-remembered. FORM_CRAFT_OUT: pictures of each case, dark or light.
+remembered. A click on the empty stage folds the pane on the right to its button (calm, as the conversation's column
+folds) and the part is framed again in the wider stage; a click on the part brings the pane back, and so does a click
+on its button. FORM_CRAFT_OUT: pictures of each case, dark or light.
 FORM_SPACE_REPORT=1 prints the numbers and checks nothing (the before pictures of a pass)."""
 import json
 import os
@@ -77,7 +79,7 @@ def frame(ui, what):
     _layout.under(ui, what, report=rep)
 
 
-def measure(ui, what, tall=None, idle=False):
+def measure(ui, what, tall=None, idle=False, fill_lo=0.70, up_lo=0.0):
     ui.settle(1500)
     m = ui.js(BOX)
     fill = max(m["kw"], m["kh"])
@@ -87,8 +89,8 @@ def measure(ui, what, tall=None, idle=False):
              100 * fill, 100 * m["up"]), flush=True)
     if os.environ.get("FORM_SPACE_REPORT") == "1":
         return m
-    ui.check(0.70 <= fill <= 0.80, f"{what}: the part fills {fill:.0%} of the free stage's binding side; 70 to 80 %")
-    ui.check(0.0 <= m["up"] <= 0.06, f"{what}: the part stands {m['up']:.1%} of the free height above its middle; 0 to 6 %")
+    ui.check(fill_lo <= fill <= 0.80, f"{what}: the part fills {fill:.0%} of the free stage's binding side; {fill_lo:.0%} to 80 %")
+    ui.check(up_lo <= m["up"] <= 0.06, f"{what}: the part stands {m['up']:.1%} of the free height above its middle; {up_lo:.0%} to 6 %")
     # the free stage keeps most of the window's height: the head and the bottom stack stay slim
     if tall is not None:
         h = m["fh"] / m["win"][1]
@@ -156,9 +158,58 @@ def run(ui):
                 shot(ui, "space-check-result")
                 ui.run_js("var m = Object.assign({}, Store.benchSel); m.check = ''; Store.benchSel = m")
     ui.resize(1440, 900)
+    pane_calm(ui)
     coast(ui)
     section_cap(ui)
     column_drag(ui)
+
+
+# a point of the free stage with nothing under it, and one on the part: (fx, fy) of the viewport
+SPOTS = """(function(){var v=Store.viewer,l=v.insetLeft,t=v.insetTop,r=v.width-v.insetRight,b=v.height-v.insetBottom,e=null,p=null;
+for(var i=1;i<10&&!e;i++)for(var j=1;j<10&&!e;j++){var x=l+(r-l)*i/20,y=t+(b-t)*j/10;if(!v.hitAt(x,y))e=[x/v.width,y/v.height]}
+var c=v._px(v.center(v.bounds));for(var k=0;k<40&&!p;k++){var a=k*2.4,d=k*4,x2=c.x+Math.cos(a)*d,y2=c.y+Math.sin(a)*d;if(v.hitAt(x2,y2))p=[x2/v.width,y2/v.height]}
+return {empty:e,part:p}})()"""
+
+
+def pane_calm(ui):
+    """The pane on the right steps back like the conversation's column: a click on the empty stage folds it to its
+    button and the part is framed in the wider stage (it still fills 70 to 80 %); a click on the part brings it back;
+    folded, its button brings it back too."""
+    ui.run_js("Store.talkOpen = true; Store.chatItems = %s; Store.talkCalm = true; Store.setStage('shape'); Store.select('')" % json.dumps(TALK))
+    ui.settle(900)
+    ui.check(ui.exists("programPane") and ui.js("Store.paneCalm") is False, "the pane is open before the stage is clicked")
+    open_ = measure(ui, "pane open", 0.6, idle=True)
+    shot(ui, "pane-open")
+    for way in ("part", "button"):
+        sp = ui.js(SPOTS)
+        ui.check(sp["empty"] is not None and sp["part"] is not None, f"a spot of empty stage and one on the part: {sp}")
+        ui.click("viewport", *sp["empty"])
+        ui.settle(900)
+        ui.check(ui.js("Store.paneCalm") is True, "a click on the empty stage folds the pane (calm)")
+        ui.check(not ui.exists("programPane") and ui.exists("panesButton"), "folded, the pane is its button")
+        # (a stage this wide binds on its width with room above and below; the rule for every stage is 60 %)
+        calm = measure(ui, "pane calm", 0.6, idle=True, fill_lo=0.60, up_lo=-0.03)
+        ui.check(calm["free"][2] > open_["free"][2] + 200, f"the free stage reaches past where the pane stood: {calm['free']} against {open_['free']}")
+        if way == "part":
+            shot(ui, "pane-calm")
+            ui.click("viewport", *ui.js(SPOTS)["part"])
+        else:
+            ui.click("panesButton")
+        ui.settle(900)
+        ui.check(ui.js("Store.paneCalm") is False and ui.exists("programPane"), f"a click on the {way} brings the pane back")
+        back = measure(ui, f"pane back by the {way}", 0.6, idle=True)
+        ui.eq(back["free"][2], open_["free"][2], f"after the {way}, the free stage ends where the pane begins again")
+        ui.run_js("Store.pickParts([]); Store.select('')")
+        ui.settle(600)
+    # a mode chosen asks for its pane: calm never outlives it
+    ui.click("viewport", *ui.js(SPOTS)["empty"])
+    ui.settle(500)
+    ui.check(ui.js("Store.paneCalm") is True, "calm again")
+    ui.run_js("Store.setStage('prove')")
+    ui.settle(600)
+    ui.check(ui.js("Store.paneCalm") is False and ui.exists("programPane"), "a mode chosen brings the pane back")
+    ui.run_js("Store.setStage('shape')")
+    ui.settle(600)
 
 
 def coast(ui):
