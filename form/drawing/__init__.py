@@ -239,7 +239,7 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
               "projection": projection, "general_tolerance": {"class": f"{gen}{geo}", "stated": bool(spec.get("general")),
                                                               "standard": "ISO 2768-1/-2"},
               "annotations": {"datums": len(ann["datum"]), "gdt": len(ann["gdt"]), "surface": len(ann["surface"])},
-              "fits_sheet": sc["fits_sheet"], "placed": len(placed)}
+              "fits_sheet": sc["fits_sheet"], "placed": len(placed), "dropped": sc["dropped"]}
     return {"sheet": sc, "report": report, "annotations": ann, "plan": plan, "cands": cands}
 
 
@@ -483,6 +483,42 @@ def build(st, p: dict, n: int | None = None, sheet: str | None = None, projectio
         res["not_written"] = {f: "drawn by Qt, which this install does not have (pip install 'form-studio[app]')"
                               for f in without_qt}
     (out_dir / "pmi_annotations.json").write_text(json.dumps(pmi_annotations(made)), encoding="utf-8")
+    meta.write_text(json.dumps(res, indent=1), encoding="utf-8")
+    return res
+
+
+def build_assembly(st, p: dict, n: int | None = None, sheet: str | None = None, projection: str | None = None,
+                   theme: str = "night", parts: bool = True, formats=("svg", "pdf", "png")) -> dict:
+    """The assembly drawing of revision n: sheet 1 with views, item balloons, the parts list and the overall and
+    interface sizes; with parts, one dimensioned sheet per item. SVG, PDF and PNG per sheet and one PDF of every
+    sheet (form/drawing/assembly.py). Cached by geometry, materials and options."""
+    from . import assembly as A
+    from .. import massprops
+    from ..studio import H
+    r, spec, sheet, projection = _resolve(st, p, n, sheet, projection)
+    gk = st.keys(p, r["n"])["geometry"]
+    key = H("drawing-assembly", VERSION, gk, sheet, projection, theme, parts, p["name"], _release_of(st, p, r["n"]),
+            massprops.study_key(st, p, r["n"]), sorted(formats))[:16]
+    out_dir = st.dir(p["id"]) / "artifacts" / "side" / f"assembly-{key}"
+    meta = out_dir / "assembly.json"
+    if meta.is_file():
+        return json.loads(meta.read_text(encoding="utf-8"))
+    try:
+        raw = st._k("drawing_assembly", timeout=900, key=gk, recipe_id=st.rid(p, r["n"]), values=r["values"], p=p,
+                    rev=r["n"], details=parts)
+    except ValueError as e:
+        raise DrawingError(str(e), "drawing(kind=\"part\") draws a single part.")
+    chosen = p.get("parts") or {}
+    for x in raw["parts"]:                      # what the person chose for a part wins over the design's default
+        m = (chosen.get(x["id"]) or {}).get("material")
+        if m:
+            x["material"] = m
+    title = {k: v for k, v in _title(st, p, r, raw["assembly"]["measure"].get("volume")).items() if not k.startswith("_")}
+    title.update(material="see parts list", mass="")
+    made = A.make_sheets(raw, title, sheet, projection, theme, details=parts)
+    files = A.write(made, out_dir, f"{p['id']}_r{r['n']:02d}_{sheet.replace(' ', '')}", formats)
+    res = {"rev": r["n"], "key": key, "dir": str(out_dir), "files": files, "bom": made["bom"], "report": made["report"],
+           "geometry": gk, "title": title}
     meta.write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
 

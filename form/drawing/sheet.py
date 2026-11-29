@@ -652,8 +652,96 @@ def cutting_planes(views) -> list:
     return out
 
 
+def importance(spec: dict) -> tuple:
+    """How much a dimension matters on a crowded sheet (lower is kept first): a size parameter, the overall sizes,
+    hole patterns, pitches and other lengths, the remaining diameters (largest first), hole locations, radii."""
+    k = spec["kind"]
+    if spec.get("param"):
+        rank = 0
+    elif k == "linear" and (spec.get("overall") or str(spec["id"]).startswith("ext_")):
+        rank = 1
+    elif k == "diameter" and spec.get("inner") and (spec.get("count") or 1) > 1:
+        rank = 2
+    elif k in ("pitch", "linear"):
+        rank = 3
+    elif k == "diameter":
+        rank = 4
+    elif k == "location":
+        rank = 5
+    else:
+        rank = 6
+    return (rank, -float(spec.get("value") or 0.0), str(spec["id"]))
+
+
+def _keep(plan: list, k: int) -> list:
+    """The k most important dimensions, without a pitch or location whose hole was left out."""
+    kept = sorted(plan, key=importance)[:k]
+    ids = {x["id"] for x in kept}
+    return [x for x in plan if x["id"] in ids and (not x.get("of") or x["of"] in ids)]
+
+
+KEEP_SHARE = 0.5     # a larger scale is kept when it carries at least this share of the most dimensions any scale carries
+MAX_STEPS_DOWN = 1     # below the scale the views alone fit at, at most this many ISO 5455 steps before thinning
+
+
+def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, keep_share=None):
+    """The scale and the dimensions the sheet carries.
+
+    The views alone (no dimensions) fix the natural scale: the largest ISO 5455 scale at which they fit. The full
+    plan is tried there and at most MAX_STEPS_DOWN steps smaller (the floor). When it crowds at all of them, the
+    least important dimensions (importance()) are left out, as few as a bisection finds, at each of those scales;
+    the largest scale keeping at least keep_share (default KEEP_SHARE) of the best count wins. Dimension tiers take
+    the same sheet room at any scale, so shrinking the views below the floor never makes room for them.
+    Returns (scale, arrangement, plan used, dimensions left out)."""
+    def arrange(sc_, pl):
+        return _arrange(raw, [dict(x) for x in pl], fits, sc_[0] / sc_[1], projection, frame, block, details, pad)
+
+    nat = next((i for i, sc_ in enumerate(STD.SCALES) if (r := arrange(sc_, [])) is not None and r["fits"]), None)
+    if nat is None:                       # the views do not fit even bare: the old fallback, the smallest scale
+        sc_ = STD.SCALES[-1]
+        return sc_, arrange(sc_, plan) or arrange(sc_, []), plan, []
+    floor = min(nat + MAX_STEPS_DOWN, len(STD.SCALES) - 1)
+    must = sum(importance(x)[0] <= 1 for x in plan)     # size parameters and overall sizes
+
+    def thinned(i):
+        sc_ = STD.SCALES[i]
+        lo, hi, best = 0, len(plan) - 1, None          # the largest k whose k most important dimensions fit
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            pl = _keep(plan, mid)
+            r = arrange(sc_, pl)
+            if r is not None and r["fits"]:
+                best, lo = (pl, r, mid), mid + 1
+            else:
+                hi = mid - 1
+        return best
+
+    def done(i, best):
+        ids = {x["id"] for x in best[0]}
+        return STD.SCALES[i], best[1], best[0], [x for x in plan if x["id"] not in ids]
+
+    # every dimension at the largest scale from the natural one down to the floor; else, at each of those scales,
+    # the least important left out: the larger scale wins unless a smaller one keeps clearly more (KEEP_SHARE)
+    for i in range(nat, (nat if keep_share == 0 else floor) + 1):      # keep_share 0: the scale comes first
+        r = arrange(STD.SCALES[i], plan)
+        if r is not None and r["fits"]:
+            return STD.SCALES[i], r, plan, []
+    tries = [(i, b) for i in range(nat, floor + 1) if (b := thinned(i)) is not None]
+    if tries:
+        most = max(b[2] for _i, b in tries)
+        for i, b in tries:                       # in scale order, largest first
+            if b[2] >= max(must, (KEEP_SHARE if keep_share is None else keep_share) * most):
+                return done(i, b)
+        return done(*max(tries, key=lambda t: t[1][2]))
+    sc_ = STD.SCALES[nat]
+    return sc_, arrange(sc_, []), [], list(plan)
+
+
 def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = "A3", projection: str = "first",
-            theme: str = "night", details: list | None = None, cands=None) -> dict:
+            theme: str = "night", details: list | None = None, cands=None, reserve: float = 0.0, pad: float = 0.0,
+            extra: list | None = None, keep_share: float | None = None) -> dict:
+    """The sheet scene. reserve: height (mm) kept free above the title block (a parts list goes there); pad: room
+    (mm) kept round each view (item balloons go there); extra: groups drawn on the sheet as they are."""
     if sheet not in STD.SHEETS:
         raise ValueError(f"sheet must be one of {', '.join(STD.SHEETS)}")
     if projection not in STD.PROJECTIONS:
@@ -673,19 +761,15 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
         if dd["id"] in used:
             dd["id"] = next(c for c in G.LETTERS if c not in used)
         used.add(dd["id"])
-    best = None
-    for sc_ in STD.SCALES:
-        s = sc_[0] / sc_[1]
-        res = _arrange(raw, plan, fits, s, projection, frame, tb, details)
-        if res is not None and res["fits"]:
-            best = (sc_, res)
-            break
-        if best is None and res is not None:
-            best = (sc_, res)
-    sc_, res = best
+    n_notes = len(annotations.get("notes") or [])
+    block = [tb[0], tb[1], tb[2], tb[3] + reserve]
+    # the notes go above the title block (and the parts list): their lines are kept free of views as well
+    block_views = [block[0], block[1], block[2], block[3] + (4.0 + STD.TEXT_H["note"] * 1.8 * n_notes if n_notes else 0.0)]
+    sc_, res, plan, dropped = choose_scale(raw, plan, fits, projection, frame, block_views, details, pad,
+                                              keep_share)
     views, dims = res["views"], res["dims"]
     title = {**title, "scale": STD.scale_text(sc_), "projection": projection}
-    children = [border(size, frame), title_block(frame, title, projection)]
+    children = [border(size, frame), title_block(frame, title, projection)] + list(extra or [])
     for v in views:
         kids = v.edges()
         if v.kind == "section":
@@ -732,7 +816,7 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
             meta["fit"] = fits.get(sp["id"]) or fits.get(sp["param"])
         children.append(S.group("dimension", d.nodes, f"dim_{sp['id']}", meta))
     occupied = [b for d in dims for b in d.text_boxes]
-    occupied += [tb] + [S.text_box(c, 0.4) for g in children if g.get("role") in ("cutting_plane", "detail_mark")
+    occupied += [block] + [S.text_box(c, 0.4) for g in children if g.get("role") in ("cutting_plane", "detail_mark")
                         for c in g["children"] if c["kind"] == "text"]
     vboxes = [v.box() for v in views]
     region = [frame[0] + 2, frame[1] + 2, frame[2] - 2, frame[3] - 2]
@@ -747,14 +831,20 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
             children.append(g)
             occupied.append(g["bbox"])
     notes = annotations.get("notes") or []
-    ny = tb[3] + 4.0
+    ny = block[3] + 4.0
     for n in reversed(notes):
         t = S.text((tb[0], ny), n, STD.TEXT_H["note"], "start", layer="text")
         children.append(S.group("note", [t], f"note_{len(children)}", {"text": n}))
         ny += STD.TEXT_H["note"] * 1.8
     sheet_node = {"kind": "sheet", "version": S.VERSION, "name": sheet, "size": list(size), "frame": frame,
                   "title_box": tb, "projection": projection, "scale": list(sc_), "theme": theme,
-                  "colors": S.THEMES[theme], "children": children, "fits_sheet": res["fits"], "unplaced": unplaced}
+                  "colors": S.THEMES[theme], "children": children, "fits_sheet": res["fits"], "unplaced": unplaced,
+                  "dropped": [{"id": x["id"], "kind": x["kind"], "value": x["value"], "param": x.get("param"),
+                               "why": "left out: the sheet is crowded at the largest scale the views fit"}
+                              for x in dropped],
+                  "block": block, "views_at": {v.name: {"origin": [S.r(v.origin[0]), S.r(v.origin[1])], "scale": v.s,
+                                                         "box": [S.r(q) for q in v.box()], "kind": v.kind}
+                                               for v in views}}
     return sheet_node
 
 
@@ -858,7 +948,7 @@ def _translate(node, dx, dy):
     return n
 
 
-def _arrange(raw, plan, fits, s, method, frame, tb, details):
+def _arrange(raw, plan, fits, s, method, frame, tb, details, pad=0.0):
     names = [n for n in ("front", "top", "right", "iso") if n in raw["views"]]
     views = {n: View(n, raw["views"][n], s, kind="iso" if n == "iso" else "view") for n in names}
     secs = [View(f"section_{x['id']}", x, s, f"{x['id']}–{x['id']}", "section") for x in raw.get("sections", [])]
@@ -879,9 +969,9 @@ def _arrange(raw, plan, fits, s, method, frame, tb, details):
         """What the view's own dimensions take on each side: laid out once at the origin and measured."""
         if v.name in memo:
             return memo[v.name]
-        m = {"left": 3.0, "right": 3.0, "top": 3.0, "bottom": 3.0}
+        m = {"left": 3.0 + pad, "right": 3.0 + pad, "top": 3.0 + pad, "bottom": 3.0 + pad}
         if v.label:
-            m["top"] = 9.0
+            m["top"] = 9.0 + pad
         groups = {}
         for d in v.dims:
             if d.orient in ("h", "v"):

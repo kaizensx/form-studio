@@ -2286,7 +2286,7 @@ def build() -> MCPServer:
     # -- engineering drawings, PMI and drawing checks (form/drawing) ------------------------------------------
     @mcp.tool(annotations=RW)
     async def drawing(project: str, sheet: str = "A3", projection: str = "first", rev: int | None = None,
-                      spec: dict | None = None, prove: bool = True) -> dict:
+                      spec: dict | None = None, prove: bool = True, kind: str = "part") -> dict:
         """Make the engineering drawing. A shop drawing made from the solid: views by OCCT hidden-line removal (first or third angle, a
         section through the bores, a detail of small features, an isometric), the largest ISO scale that fits the sheet
         (A4-A0, ANSI A-E), dimensions measured on the B-rep and placed without overlaps, an ISO 7200 title block. Each
@@ -2297,19 +2297,32 @@ def build() -> MCPServer:
         "fits": [{"class": "H7", "at": selector}], "surface": [{"ra": 1.6, "at": selector}], "general": "m",
         "holes": "baseline"|"chain", "notes": [...]}; selector: {"feature": id, "normal": [x,y,z]}, {"feature": id,
         "cylinder": true, "d": mm}, {"param": key} or {"face": i}. GD&T is drawn only where declared. Returns the PDF,
-        SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and the report."""
+        SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and the report; report.dropped lists
+        the dimensions left out when the sheet crowds (the scale never goes more than one ISO step below the one the
+        views fit at). kind="assembly" (a design with several parts): sheet 1 with views, a section, item balloons
+        (ISO 6433), the parts list (ISO 7573: item, qty, part name, material) and only overall and interface sizes,
+        then one dimensioned sheet per item; kind="assembly_only": sheet 1 alone. Returns SVG, PDF and PNG per sheet,
+        one PDF of every sheet, the BOM and the report (balloons, sheets with scale and dropped)."""
         st = studio()
         def go():
             from . import drawing as D
             p = st.load(project)
             try:
+                if kind in ("assembly", "assembly_only"):
+                    return D.build_assembly(st, p, rev, sheet=sheet, projection=projection, parts=kind == "assembly")
+                if kind != "part":
+                    raise D.DrawingError("kind must be part, assembly or assembly_only")
                 if spec:
                     D.set_spec(st, p["id"], spec)
                 return D.build(st, p, rev, sheet=sheet, projection=projection, prove=prove)
             except D.DrawingError as e:
                 raise StudioError(str(e), e.hint)
         out = await _run(go)
-        act(project, "make", f"Drawing, {sheet}: {out['report']['completeness']['text']}", None)
+        if kind == "part":
+            act(project, "make", f"Drawing, {sheet}: {out['report']['completeness']['text']}", None)
+        else:
+            act(project, "make", f"Assembly drawing, {sheet}: {len(out['report']['sheets'])} sheets, "
+                                 f"{len(out['bom'])} items", None)
         return out
 
     @mcp.tool(annotations=RW)

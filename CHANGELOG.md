@@ -9,12 +9,20 @@
   vertical, concentric, tangent, parallel, perpendicular, equal, symmetric and fix constraints within tolerances,
   then round-valued dimensions until the sketch is fully constrained. Both report degrees of freedom before and
   after and every moved point. DXF profiles from triage go through both in one call.
+- **Assembly drawings.** `drawing(kind="assembly")` makes an assembly sheet for a design with several parts: views,
+  a section with each part hatched differently, item balloons (ISO 6433), a parts list (ISO 7573: item, qty, part
+  name, material) and only the overall and interface sizes. Then one dimensioned sheet per part follows. You get
+  SVG, PDF and PNG for each sheet and one PDF of all of them. `kind="assembly_only"` makes the first sheet alone.
 
 ### Fixed
 
 - **Drawings of parts away from the origin.** A part not centred on the origin (an L-bracket with its corner there)
   was laid out at 1:200; a dimension kept stale text boxes from the margin pass, which collided. It now gets the
   same scale as the centred part.
+- **Drawings of crowded parts and assemblies.** The planetary gearbox (116 × 116 × 140 mm) was laid out at 1:500
+  with its views collapsed: it carried 88 dimensions, and their tiers take the same room at any scale, so no scale
+  fitted. Now the views fix the scale and the search goes at most one ISO step below it. If the sheet still crowds,
+  the least important dimensions are left out and listed in the report (`dropped`). The gearbox now draws at 1:2.
 
 ### Changed
 

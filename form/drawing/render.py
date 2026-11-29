@@ -140,11 +140,20 @@ def qt_ready() -> bool:
 QT_FORMATS = ("pdf", "png")
 
 
+def qt_pages(sheets: list, pdf: str) -> dict:
+    """One PDF with every sheet as a page, by Qt in a child process."""
+    return _qt_job({"pages": sheets, "pdf": pdf})
+
+
 def qt(sheet: dict, pdf: str | None = None, png: str | None = None, dpi: int = 150, crops: list | None = None) -> dict:
     """PDF and/or PNG of the sheet by Qt, in a child process. crops: [{"box": [x0,y0,x1,y1] sheet mm, "out": png}]."""
+    return _qt_job({"sheet": sheet, "pdf": pdf, "png": png, "dpi": dpi, "crops": crops or []})
+
+
+def _qt_job(payload: dict) -> dict:
     import tempfile
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as fh:
-        json.dump({"sheet": sheet, "pdf": pdf, "png": png, "dpi": dpi, "crops": crops or []}, fh)
+        json.dump(payload, fh)
         job = fh.name
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     root = str(Path(__file__).resolve().parents[2])
