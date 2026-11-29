@@ -1,7 +1,7 @@
-"""Crop and encode the chosen renders: WebP into site/assets/shots, JPEG into docs/readme, and brand/og-part.png.
+"""Crop and encode the chosen renders: WebP into site/assets/shots and JPEG into docs/readme.
 
     .venv/bin/python scripts/media/showcase/encode.py
-    .venv/bin/python brand/build.py          # then: site/assets/og.png from brand/og-part.png
+    .venv/bin/python brand/build.py          # the social card and the README banner (brand/cad-part.png, the CAD look)
 
 Reads .dev/showcase/out (SHOWCASE_WORK). Every picture on the page is listed in JOBS with its crop, so the framing is
 kept with the source.
@@ -41,12 +41,11 @@ for src, name, (l, t, r, b), w, q in JOBS:
         im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
     im.save(SITE / f"{name}.webp", "WEBP", quality=q, method=6)
     print(name, im.size, (SITE / f"{name}.webp").stat().st_size)
-# README: JPEG (GitHub shows it everywhere), a strip of four; the banner on top is brand/build.py's (og-part.png)
+# README: JPEG (GitHub shows it everywhere), a strip of four; the banner on top is brand/build.py's (cad-part.png)
 for n in ("planetary", "ratchet", "game-chest", "vase", "shade", "cam", "bottle", "speaker"):
     im = Image.open(SITE / f"{n}.webp").convert("RGB")
     s = min(im.size)
     im = im.crop(((im.width - s) // 2, (im.height - s) // 2, (im.width + s) // 2, (im.height + s) // 2)).resize((800, 800), Image.LANCZOS)
     im.save(DOCS / f"made-{n}.jpg", quality=84, optimize=True, progressive=True)
-# the social card and the README banner: the planetary stage, square (brand/build.py fades its edges into the card)
-Image.open(S / "readme_planetary-hero.png").convert("RGB").crop((600, 273, 1800, 1473)).resize((1600, 1600), Image.LANCZOS).save(ROOT / "brand" / "og-part.png", optimize=True)
-print("readme and og-part ok")
+# the social card and the README banner are drawn in the app's CAD look by brand/cad_part.py, not from these renders
+print("readme ok")

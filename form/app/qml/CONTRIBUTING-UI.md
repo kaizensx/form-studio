@@ -108,7 +108,7 @@ every screen you change in both.
 | Edges | `rule` 7 % · `rule2` 12 % · `rule3` 20 % (hovered or raised) · `focus` (keyboard ring). A low-opacity white (dark) or near-black (light), never a solid grey |
 | Washes over any plate | `washHover` `washPress` `washOn` (selected) · `scrim` behind sheets |
 | Meaning | `datum` (+ `datumHi`, `datumInk`) `blueprint` `amber` `signal` `pass` `clay`; `Theme.evidence(kind)` |
-| The mark and the bench | `markPart` (the logo's arms) · `benchGround` `benchPool` `benchLine` `benchPlate` `benchGrid` `benchEdge` (the 3D bench: floor, its pool of light, its 10 mm grid, the printer's plate) · `gleam` (light on a raised top edge) · `lineBase` (what edges and washes are an alpha of) |
+| The mark and the bench | `markPart` (the logo's plate) · `markOrigin` (its datum square) · `benchGround` `benchPool` `benchLine` `benchPlate` `benchGrid` `benchEdge` (the 3D bench: floor, its pool of light, its 10 mm grid, the printer's plate) · `gleam` (light on a raised top edge) · `lineBase` (what edges and washes are an alpha of) |
 | Space | `s1 4` `s2 8` `s3 12` `s4 16` `s5 20` `s6 24` `s8 32` `s10 40` `s12 48` `s16 64` |
 | Type | `tCap 10` `tFine 11` `tBody 13` `tLead 15` `tH3 18` `tH2 22` `tH1 30` `tHero 44` `tDisplay 52` · weights `wBody 420` `wMedium 520` `wSemi 620` `wBold 700` |
 | Radii | `rXs 4` `rSm 6` `rMd 9` `rLg 14` `rXl 18`. Nested radii are concentric: inner = outer − padding |
@@ -162,7 +162,7 @@ Shortcuts are written the Qt way everywhere (`"Ctrl+Shift+O"`) and shown the pla
 | `Viewport`, `MiniView { projectId; turning }` | 3D |
 | `BuildLedger { label; at; of; running; pulse }` | the build's caption over the part: the feature arriving, "6 of 12", a progress hairline. The parent places and fades it |
 | `Fold { title; note; tag; key; openByDefault }` | a section that folds. Its content fades and settles 6 px into place; its height is never animated |
-| `Logo { size; mark; word }` | the Form Studio mark and wordmark as vectors in Theme colours (`size` = mark height: 12, 18, 24, 36). Never write the name as styled text; rules in `brand/README.md` |
+| `Logo { size; mark; word }` | the Form Studio mark and wordmark as vectors in Theme colours (`size` = mark height: 18 beside a design's name, 24 on Home, 28 to 32 in About and on first run; corners snap to device pixels). Never write the name as styled text; rules in `brand/README.md` |
 
 `import "F.js" as F` gives `F.fmt(v, d)`, `F.trim(v, d)`, `F.pad(rev)` → `r04`, `F.dur(seconds)`, `F.ago(ts)`, `F.keys(o)`, `F.vals(o)`, `F.plural(n, word)`.
 `import FormNative` gives `Bridge`: `Bridge.baseUrl`, `Bridge.save(apiPath, fileUrl) → bool`, `Bridge.downloads() → url`, `Bridge.reveal(fileUrl)`,

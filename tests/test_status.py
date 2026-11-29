@@ -25,6 +25,17 @@ class StatusLedger(unittest.TestCase):
     def setUp(self):
         self.text = status.STATUS.read_text()
 
+    def test_git_output_of_a_binary_file_is_read(self):
+        """A branch that adds pictures: `git show base:icon.png` prints raw bytes, which must not stop the ledger."""
+        try:
+            r = status.git("show", "HEAD:form/app/assets/icon-16.png", check=False)
+        except OSError:
+            self.skipTest("no git")
+        if r.returncode:
+            self.skipTest("not a checkout with history")
+        self.assertIsInstance(r.stdout, str)
+        self.assertTrue(r.stdout.startswith("\ufffdPNG"))
+
     def test_markers(self):
         self.assertIn(status.START, self.text)
         self.assertIn(status.END, self.text)

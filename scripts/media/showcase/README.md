@@ -1,7 +1,6 @@
 # Showcase pictures
 
-The product pictures on the website (`site/assets/shots/`), in the README (`docs/readme/banner.png` through `brand/build.py`,
-`made-*.jpg`) and on the social card (`brand/og-part.png`) are made here, from designs in this repository. Nothing is
+The product pictures on the website (`site/assets/shots/`) and in the README (`made-*.jpg`) are made here, from designs in this repository. Nothing is
 drawn by hand: each picture is a build of the engine, rendered.
 
 | Script | What it makes |
@@ -25,7 +24,7 @@ SHOWCASE_DATA=.dev/showcase/refine-data .venv/bin/python scripts/media/showcase/
 .venv/bin/python scripts/media/showcase/game_shots.py shoot vehicle_wheel 35 14 hero 1600 1200 128
 .venv/bin/python scripts/media/showcase/recon_shots.py stepped_bracket -55 28
 .venv/bin/python scripts/media/showcase/encode.py
-QT_QPA_PLATFORM=offscreen .venv/bin/python brand/build.py     # site/assets/og.png from brand/og-part.png
+QT_QPA_PLATFORM=offscreen .venv/bin/python brand/build.py     # the social card and banner, from brand/cad-part.png (brand/cad_part.py)
 ```
 
 Rules for these pictures:

@@ -111,7 +111,7 @@ Rectangle {
         width: 320; height: parent.height
         Glass { source: room; x: Theme.edge; y: 8; width: parent.width - Theme.edge; height: parent.height - 8 - Theme.edge; arrive: 0 }
         Column { x: 48; y: 40; width: parent.width - 76; spacing: 6
-            Logo { size: 24 }
+            Logo { size: 32 }
             Item { width: 1; height: 22 }
             Txt { kind: "cap"; color: Theme.datum; text: "Set up Form Studio" }
             Txt { kind: "h2"; text: "Describe it. Form Studio engineers it."; width: parent.width; wrapMode: Text.WordWrap }

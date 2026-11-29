@@ -22,10 +22,10 @@ Column {
 
     Row { spacing: 16
         Rectangle { width: 56; height: 56; radius: Theme.rLg; color: Theme.glass2
-            Logo { word: false; size: 24; anchors.centerIn: parent; anchors.horizontalCenterOffset: 1 } }   // optical centre: the F leans on its stem
+            Logo { word: false; size: 28; anchors.centerIn: parent } }
         Column { spacing: 3; anchors.verticalCenter: parent.verticalCenter
             Row { spacing: 10
-                Logo { mark: false; size: 24 }
+                Logo { mark: false; size: 32 }
                 Txt { mono: true; tone: 2; text: Bridge.version; anchors.baseline: parent.children[0].baseline } }
             Txt { tone: 2; width: ab.width - 72; text: "An agent designs parts with a real CAD kernel and an honest record of what is known." } } }
 

@@ -37,7 +37,7 @@ SKIP = {"origin", "origin/HEAD"}
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
-    # (errors="replace": a branch may change a binary file, whose bytes are not UTF-8; its lines are only compared)
+    # git show and git diff print binary files (PNG, ICNS) as raw bytes: decode them leniently, never crash on them
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace", check=check)
 

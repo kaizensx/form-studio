@@ -3,14 +3,17 @@ import FormNative
 
 // The opening screen while the engine starts, about a second.
 //
-// One idea: the mark is a coordinate frame, so the app opens on its origin. Two construction lines come in from the
-// window's edges and meet at the origin, the mark is built on them the way a part is (origin, then the X arm and the Y stem, then the middle arm)
-// and the name sets beside it as the brand lockup, all within half a second. The lockup is centred in the window and
-// the one status line sits centred under it; that line says what the engine is really doing.
+// One idea: the mark is a datum and a machined plate, so the app opens the way a part is made. Two construction lines
+// come in from the window's edges and meet where the datum lands; then the plate is machined from square stock, the
+// chamfers first and the F pocket after (its stem plunged, then its two arms fed out), and the name sets beside it
+// as the brand lockup. The timeline is brand/build.py's TIMELINE (the website's brand/animated-*.svg uses the same
+// numbers): 0.86 s in all. The lockup is centred in the window and the one status line sits centred under it; that
+// line says what the engine is really doing.
 //
 // The hand-off is the point: when the app is ready the lockup travels to where the top bar's logo sits and lands on it
 // at the same size, while the plate fades to show Home behind. There is no cut, no flash, and the logo you watched
-// being drawn is the one that stays. `landOn` is that logo (see Main.qml).
+// being made is the one that stays. `landOn` is that logo (see Main.qml). If the engine is ready before the mark is
+// finished, the hand-off waits for it.
 // Reduced motion: the finished lockup, then a plain fade.
 Item {
     id: sp
@@ -20,8 +23,9 @@ Item {
     property Item landOn: null                        // the top bar's Logo; without one it lands top left
     property point landing: Qt.point(24, 15)
     property int landingSize: 14
-    readonly property int s: 72                       // the mark's height here: a multiple of 12, so every edge is on a pixel
-    readonly property real u: s / 48
+    readonly property int s: 98                       // the mark's height here: one px per unit of the owner's square
+    readonly property real u: s / 98
+    property bool built: calm                         // the reveal has finished
     readonly property bool calm: Theme.reduced
     readonly property real homeX: Math.round((width - lock.width) / 2)
     readonly property real homeY: Math.round(height * 0.46 - s / 2)
@@ -31,7 +35,10 @@ Item {
     visible: showing
     readonly property bool carrying: showing && go < 1      // the lockup is still on its way: the top bar holds its own logo back until it lands
 
-    onDoneChanged: if (done) {
+    onDoneChanged: if (done && built) handOver()
+    onBuiltChanged: if (done && built) handOver()
+    function handOver() {
+        if (leave.running || go > 0) return
         if (landOn) { landing = landOn.mapToItem(sp, 0, 0); landingSize = landOn.size }
         if (calm) { go = 1; lock.opacity = 0 }          // no travel: the real logo is already there under the fade
         leave.start()
@@ -53,32 +60,31 @@ Item {
 
     // everything that belongs to the splash only and leaves first: the construction lines and the status
     Item { id: quiet; anchors.fill: parent
-        readonly property real ox: sp.homeX + 6 * sp.u          // the origin's centre
-        readonly property real oy: sp.homeY + 6 * sp.u
+        readonly property real ox: sp.homeX + 9 * sp.u          // the datum's centre
+        readonly property real oy: sp.homeY + 9 * sp.u
         property real reach: sp.calm ? 1 : 0                    // how far the lines have been drawn, 0..1
         NumberAnimation on reach { running: !sp.calm; to: 1; duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-        // X comes in from the left edge and Y from the top, and they meet at the origin: the mark's top arm and stem
-        // carry them on. They are drawn outward from the origin and are faintest far from it.
+        // X comes in from the left edge and Y from the top, and they meet at the datum. They are drawn outward from the origin and are faintest far from it.
         Rectangle { y: Math.round(quiet.oy); height: 1; width: Math.round(quiet.ox * quiet.reach); x: Math.round(quiet.ox - width)
             gradient: Gradient { orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: Theme.alpha(Theme.datum, 0.04) } GradientStop { position: 1; color: Theme.alpha(Theme.datum, 0.42) } } }
         Rectangle { x: Math.round(quiet.ox); width: 1; height: Math.round(quiet.oy * quiet.reach); y: Math.round(quiet.oy - height)
             gradient: Gradient {
                 GradientStop { position: 0; color: Theme.alpha(Theme.datum, 0.04) } GradientStop { position: 1; color: Theme.alpha(Theme.datum, 0.42) } } }
-        // ticks every 12 units along both, the grid the mark is drawn on
+        // ticks every 18 units along both: the datum's own size, the module of the mark
         Repeater { model: 10
             Rectangle { required property int index; readonly property int n: index + 2
-                x: Math.round(quiet.ox - n * 12 * sp.u); y: Math.round(quiet.oy) - 3; width: 1; height: 7; color: Theme.datum
-                opacity: quiet.reach * Math.max(0, 0.5 - n * 0.042) } }
+                x: Math.round(quiet.ox - n * 18 * sp.u); y: Math.round(quiet.oy) - 3; width: 1; height: 7; color: Theme.datum
+                opacity: quiet.reach * Math.max(0, 0.5 - n * 0.06) } }
         Repeater { model: 10
             Rectangle { required property int index; readonly property int n: index + 2
-                y: Math.round(quiet.oy - n * 12 * sp.u); x: Math.round(quiet.ox) - 3; height: 1; width: 7; color: Theme.datum
-                opacity: quiet.reach * Math.max(0, 0.5 - n * 0.042) } }
+                y: Math.round(quiet.oy - n * 18 * sp.u); x: Math.round(quiet.ox) - 3; height: 1; width: 7; color: Theme.datum
+                opacity: quiet.reach * Math.max(0, 0.5 - n * 0.06) } }
 
         Column { anchors.horizontalCenter: parent.horizontalCenter; y: Math.round(sp.homeY + sp.s + 56); spacing: 12
             opacity: sp.calm ? 1 : 0
             // the status arrives with the name, so it is never read under half a lockup
-            SequentialAnimation on opacity { running: !sp.calm; PauseAnimation { duration: 150 } NumberAnimation { to: 1; duration: 220; easing.type: Easing.OutCubic } }
+            SequentialAnimation on opacity { running: !sp.calm; PauseAnimation { duration: 600 } NumberAnimation { to: 1; duration: 220; easing.type: Easing.OutCubic } }
             // Indeterminate, always: how long the kernel takes is not known and nothing feeds this a real fraction, so it
             // never pretends to be one. It says "working", the line under it says on what.
             Rectangle { id: rail; width: 120; height: 2; radius: 1; color: Theme.rule2; clip: true; anchors.horizontalCenter: parent.horizontalCenter
@@ -91,37 +97,37 @@ Item {
             text: Bridge.version }
     }
 
-    // the lockup: drawn at 72, it lands on the top bar at `landingSize` (the same drawing, scaled about its corner)
+    // the lockup: drawn at 98, it lands on the top bar at `landingSize` (the same drawing, scaled about its corner)
     Item {
         id: lock
-        width: word.x + word.width; height: sp.s
+        width: word.implicitWidth; height: sp.s
         transformOrigin: Item.TopLeft
         x: sp.homeX + (sp.landing.x - sp.homeX) * sp.go
         y: sp.homeY + (sp.landing.y - sp.homeY) * sp.go
         scale: 1 + (sp.landingSize / sp.s - 1) * sp.go
-        // the mark, built on the lines: origin, X arm and Y stem, middle arm
-        Rectangle { id: org; width: 12 * sp.u; height: width; color: Theme.markOrigin; opacity: sp.calm ? 1 : 0; scale: sp.calm ? 1 : 0.6 }
-        Rectangle { id: xa; x: 14 * sp.u; height: 12 * sp.u; color: Theme.markPart; width: sp.calm ? 26 * sp.u : 0 }
-        Rectangle { id: ya; y: 14 * sp.u; width: 12 * sp.u; color: Theme.markPart; height: sp.calm ? 34 * sp.u : 0 }
-        Rectangle { id: ma; x: 12 * sp.u; y: 20 * sp.u; height: 12 * sp.u; color: Theme.markPart; width: sp.calm ? 20 * sp.u : 0 }
-        Logo { id: word; mark: false; size: sp.s; x: Math.round(40 * sp.u + 0.42 * sp.s)
-            opacity: sp.calm ? 1 : 0
-            transform: Translate { id: wordTr; x: sp.calm ? 0 : -10 } }
-        // Built in 0.45 s, everything overlapping: the origin, the arms from 70 ms, the middle arm and the name from
-        // 150 ms. The whole lockup is on screen, centred, well before the status under it is read.
+        // the mark and the name, made: the datum lands, the corners are cut, the F pocket is cut
+        Logo { id: word; size: sp.s
+            stock: sp.calm ? 1 : 0; land: sp.calm ? 1 : 0; chamferBig: sp.calm ? 1 : 0; chamfer: sp.calm ? 1 : 0
+            plunge: sp.calm ? 1 : 0; armTop: sp.calm ? 1 : 0; armMid: sp.calm ? 1 : 0; wordIn: sp.calm ? 1 : 0 }
+        // brand/build.py TIMELINE, in ms: stock 0-120, datum 0-240, big chamfer 160-420, small chamfers 220-440,
+        // stem 400-580, top arm 520-720, middle arm 560-760, the name 600-860. All with Theme.easeOut.
         ParallelAnimation {
             running: !sp.calm
-            NumberAnimation { target: org; property: "opacity"; to: 1; duration: 110 }
-            NumberAnimation { target: org; property: "scale"; to: 1; duration: 160; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-            SequentialAnimation { PauseAnimation { duration: 70 }
-                ParallelAnimation {
-                    NumberAnimation { target: xa; property: "width"; to: 26 * sp.u; duration: 240; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                    NumberAnimation { target: ya; property: "height"; to: 34 * sp.u; duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } } }
-            SequentialAnimation { PauseAnimation { duration: 150 }
-                ParallelAnimation {
-                    NumberAnimation { target: ma; property: "width"; to: 20 * sp.u; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                    NumberAnimation { target: word; property: "opacity"; to: 1; duration: 220; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: wordTr; property: "x"; to: 0; duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } } }
+            onFinished: sp.built = true
+            NumberAnimation { target: word; property: "stock"; to: 1; duration: 120; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: word; property: "land"; to: 1; duration: 240; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            SequentialAnimation { PauseAnimation { duration: 160 }
+                NumberAnimation { target: word; property: "chamferBig"; to: 1; duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            SequentialAnimation { PauseAnimation { duration: 220 }
+                NumberAnimation { target: word; property: "chamfer"; to: 1; duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            SequentialAnimation { PauseAnimation { duration: 400 }
+                NumberAnimation { target: word; property: "plunge"; to: 1; duration: 180; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            SequentialAnimation { PauseAnimation { duration: 520 }
+                NumberAnimation { target: word; property: "armTop"; to: 1; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            SequentialAnimation { PauseAnimation { duration: 560 }
+                NumberAnimation { target: word; property: "armMid"; to: 1; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            SequentialAnimation { PauseAnimation { duration: 600 }
+                NumberAnimation { target: word; property: "wordIn"; to: 1; duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
     }
 }
