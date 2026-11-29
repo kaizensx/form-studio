@@ -4,7 +4,7 @@ import FormNative
 import "F.js" as F
 
 // Home's conversation history, at the left: the workspace's conversation column, in its frame (Home.qml places it on
-// Theme.colTop, an edge from the window's side and foot) and its glass, with the same rail at its left (32 px buttons
+// Theme.paneTop, one gap under the top bar, an edge from the window's side and foot) and its glass, with the same rail at its left (32 px buttons
 // 34 apart, a hairline between the rail and the column). Folded (Store.homeHistory, remembered) only the rail stays:
 // open, a new conversation, the latest conversations as discs, and Trash and Settings. Opened the glass widens to
 // the column's width over Theme.base with the app's easing, and the conversations fade in beside the rail: search,

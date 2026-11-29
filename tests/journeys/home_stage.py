@@ -55,7 +55,7 @@ def run(ui):
     hist = ui.item("homeHistory")
     ui.check(comp.mapToItem(None, 0, 0).x() > hist.mapToItem(None, 0, 0).x() + hist.width(), "nothing under the opened history")
     at =hist.mapToItem(None, 0, 0)
-    edge, col_top = ui.js("Theme.edge"), ui.js("Theme.colTop")
+    edge, col_top = ui.js("Theme.edge"), ui.js("Theme.paneTop")
     win_h = home.mapToItem(None, 0, home.height()).y()
     ui.check(abs(at.x() - edge) < 1 and abs(at.y() - col_top) < 1 and abs(at.y() + hist.height() - (win_h - edge)) < 1,
              f"the history stands in the workspace column's frame: {at.x()}, {at.y()}, {hist.height()}")

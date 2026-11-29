@@ -624,9 +624,10 @@ Item {
     }
 
     // ── the conversation history, at the left ──
-    // the workspace's column frame: from the line under the ribbon (Theme.colTop, in the window) to one edge above the foot
-    HomeHistory { id: history; backdrop: Store.backdrop; visible: home.historyShown; z: 4; x: Theme.edge; y: Theme.colTop - home.winTop
-        openW: 44 + Theme.gap + home.colW - 52; fullH: home.height + home.winTop - Theme.colTop - Theme.edge }
+    // the workspace's column frame (its x, width, glass and foot). Home has no ribbon, so it starts where a workspace's
+    // first row under the top bar does (Theme.paneTop, one gap under the capsules, in the window): no empty band above it
+    HomeHistory { id: history; backdrop: Store.backdrop; visible: home.historyShown; z: 4; x: Theme.edge; y: Theme.paneTop - home.winTop
+        openW: 44 + Theme.gap + home.colW - 52; fullH: home.height + home.winTop - Theme.paneTop - Theme.edge }
 
     // ── drop anything, anywhere on Home: photos, parts, drawings; a dropped link is a link ──
     DropArea {
