@@ -97,8 +97,10 @@ jobs:
           # leaves no other trace)
           MEM=""
           if [ "$RUNNER_OS" = "Linux" ]; then
+            export FORM_KERNEL_TRACE="$RUNNER_TEMP/kernel-trace.log"
             ( while sleep 10; do a=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
-                if [ "$a" -lt 4000 ]; then echo "[memory] $a MB available"; ps -eo rss,etimes,args --sort=-rss | head -5 | cut -c1-150; fi; done ) &
+                if [ "$a" -lt 4000 ]; then echo "[memory] $a MB available"; ps -eo rss,etimes,args --sort=-rss | head -5 | cut -c1-150
+                  tail -n 6 "$FORM_KERNEL_TRACE" 2>/dev/null; fi; done ) &
             MEM=$!
           fi
           rc=0; eval "$RUN" '"$PY" -m unittest -v $TESTS' || rc=$?
