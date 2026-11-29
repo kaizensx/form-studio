@@ -1,6 +1,6 @@
 """Home is one centred screen: the conversation you were in above the question, the composer in the middle, your
-designs on pedestals in an arc under it (always assembled), arrows that page through them, "All N designs" for the
-shelf, and the conversation history at the left, opened and folded to the rail."""
+designs in a row under it in the workspace's own room (always assembled), arrows that page through them, "All N
+designs" for the shelf, and the conversation history at the left, opened and folded to the rail."""
 import time
 
 from _lib import wait_job
@@ -92,7 +92,7 @@ def run(ui):
     ui.click(ui.item("shelfBack"))
     ui.settle(800)
     ui.check(ui.exists("homePedestals"), "Home comes back from the shelf")
-    # a pedestal opens its design (the workspace's studio light is the same cool blue)
+    # a design opens from the row (Home and the workspace are one room: StudioRoom)
     ped = next(p for p in ui.find_all(name="homePedestal") if p.property("title") == "Double badge holder")
     ui.click(ped, 0.5, 0.4)
     ui.wait_until(lambda: ui.store.get("screen") == "work", 60, "the design to open from its pedestal")

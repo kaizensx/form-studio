@@ -44,6 +44,11 @@ QtObject {
     readonly property color sendInk: dark ? "#0b0b0c" : "#ffffff"
     readonly property color sendHi: dark ? "#ffffff" : "#2c2c2c"
     readonly property color key: dark ? "#cfe5ff" : "#ffffff"        // the key light: cool blue in the dark studio (owner: blue, like the app)
+    // the workspace's key light at rest, as it falls on the room around the part (Workspace.qml); Home's room
+    // (StudioRoom.qml) uses the same, so the two can never drift apart
+    readonly property real keyW: 900
+    readonly property real keyH: 380
+    readonly property real keyK: dark ? 0.09 : 0.25
     // the room behind everything: top, upper wall, the lit floor, the foot
     readonly property var room: dark ? ["#0a0a0b", "#131314", "#1b1b1c", "#0d0d0e"] : ["#e6e3de", "#efede9", "#f6f5f2", "#e4e1dc"]
     readonly property color vignette: dark ? Qt.rgba(0, 0, 0, 0.78) : Qt.rgba(0.47, 0.41, 0.35, 0.16)

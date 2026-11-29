@@ -11,7 +11,7 @@ import "F.js" as F
 //   · the question, and one pane of glass that takes words, a photo, a sketch, a part or a drawing, or a link, with
 //     the numbered ways to start under it. Make it for: Anything / My printer (only when 3D printing is on) / Game asset.
 //   · concepts the agent proposed and you have not picked yet
-//   · the shelf: your designs as live parts, each standing in its own pool of light, one per design family (a design
+//   · the shelf: your designs as live parts, drawn as the workspace draws a part, one per design family (a design
 //     with its copies, variants and picked concepts: they share lineage.root); a family opens under its row. The first
 //     row shows what fits and "All N designs" shows the rest. Then your recent conversations.
 // Nothing pre-made: no recipe gallery, no briefs, no example projects. Every design starts from what the person
@@ -23,7 +23,7 @@ Item {
     clip: true
     property string filter: "all"             // all | released | open
     // Home is one centred screen (owner, Home Y): the conversation's question and composer in the middle, what you were
-    // talking about just above it, and your designs on pedestals in an arc under it. "All N designs" opens the shelf:
+    // talking about just above it, and your designs in a row under it, in the workspace's own room. "All N designs" opens the shelf:
     // every design with filters and families, and the conversations.
     property bool shelf: false
     onShelfChanged: { showAll = shelf; flick.contentY = 0 }
@@ -244,37 +244,15 @@ Item {
             NumberAnimation { target: arr.lift; property: "y"; from: Theme.shift(Theme.rise); to: 0; duration: Theme.move(Theme.slow + 80); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
 
-    // the stage's air: a cool wash over the room, deepest at the floor, so Home reads as the app's own blue-black studio
-    component Bloom: Shape {
-        id: bl
-        property real cx: 0
-        property real cy: 0
-        property real r: 400
-        property color tint: "white"
-        property real k: 0.06
-        x: cx - r; y: cy - r; width: 2 * r; height: 2 * r
-        ShapePath { strokeWidth: -1
-            fillGradient: RadialGradient { centerX: bl.r; centerY: bl.r; focalX: bl.r; focalY: bl.r; centerRadius: bl.r
-                GradientStop { position: 0; color: Theme.alpha(bl.tint, bl.k) }
-                GradientStop { position: 0.45; color: Theme.alpha(bl.tint, bl.k * 0.4) }
-                GradientStop { position: 1; color: Theme.alpha(bl.tint, 0) } }
-            startX: 0; startY: bl.r
-            PathArc { x: 2 * bl.r; y: bl.r; radiusX: bl.r; radiusY: bl.r }
-            PathArc { x: 0; y: bl.r; radiusX: bl.r; radiusY: bl.r } } }
+    // Where the room's key light falls (Main.qml draws the room: the workspace's own, StudioRoom): on the middle of
+    // the row of your designs, as it falls on the part in a workspace; with none, on the middle of the free room.
+    readonly property point keyAt: peds.visible
+        ? Qt.point(home.freeCx, hero.y + peds.y + peds.partCy - flick.contentY)
+        : Qt.point(home.freeCx, home.height * 0.5)
 
-    // what Home's glass sees through: the air and everything on the stage (the history pane blurs it)
+    // Home's own items (the history pane's glass blurs the room behind them, Store.backdrop, as the workspace's panes
+    // blur its 3D view)
     Item { id: scene; anchors.fill: parent
-        Item { id: air; anchors.fill: parent; visible: home.stage && Theme.dark
-            Rectangle { anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(0.008, 0.016, 0.03, 0) }
-                    GradientStop { position: 0.12; color: Qt.rgba(0.008, 0.016, 0.03, 0.5) }
-                    GradientStop { position: 0.55; color: Qt.rgba(0.004, 0.02, 0.032, 0.5) }
-                    GradientStop { position: 1; color: Qt.rgba(0.0, 0.012, 0.02, 0.75) } } }
-            // two blooms of coloured light far behind everything: cyan low on the horizon, indigo high on the left
-            Bloom { cx: home.freeCx; cy: air.height * 0.86; r: Math.max(air.width * 0.55, 600); tint: Theme.datum; k: 0.075 }
-            Bloom { cx: air.width * 0.22; cy: air.height * 0.3; r: Math.max(air.width * 0.42, 460); tint: "#3b4bff"; k: 0.05 }
-            Bloom { cx: air.width * 0.86; cy: air.height * 0.3; r: Math.max(air.width * 0.3, 360); tint: "#1fa3c9"; k: 0.035 } }
 
         Flickable {
             id: flick
@@ -435,12 +413,11 @@ Item {
                         MouseArea { id: ntm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { if (notice.concepts) Store.openSheet("concepts", { group: Store.concepts[0].id }); else if (notice.talk) { Store.talkOpen = true; Store.openConv(notice.talk.id) } } }
                     }
-                    // ── your designs, on pedestals in an arc under the composer ──
+                    // ── your designs, in a row under the composer, lit as in a workspace ──
                     HomePedestals {
                         id: peds; visible: home.stage && !home.chatting && home.families.length > 0
                         width: Math.min(parent.width, 1080); x: Math.round((parent.width - width) / 2)
                         y: heroCol.y + heroCol.height + 22
-                        stageW: home.width; stageX: col.x + x; stageLeft: 0
                         host: home; families: home.families; total: home.everything.length
                         opacity: 0; transform: Translate { id: pedLift }
                         Arrive { item: peds; lift: pedLift; beat: 3 }
@@ -643,7 +620,7 @@ Item {
     }
 
     // ── the conversation history, at the left ──
-    HomeHistory { id: history; backdrop: scene; visible: home.historyShown; z: 4; x: Theme.edge; y: home.topPad; fullH: home.height - home.topPad - Theme.edge }
+    HomeHistory { id: history; backdrop: Store.backdrop; visible: home.historyShown; z: 4; x: Theme.edge; y: home.topPad; fullH: home.height - home.topPad - Theme.edge }
 
     // ── drop anything, anywhere on Home: photos, parts, drawings; a dropped link is a link ──
     DropArea {

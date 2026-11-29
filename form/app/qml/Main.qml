@@ -65,11 +65,12 @@ Window {
     Loader { active: win.mac; sourceComponent: MacMenu { onFullScreen: win.visibility = win.full ? Window.Windowed : Window.FullScreen } }
 
     // the room behind Home, the first run and the opening screen: what their glass blurs. A workspace brings its own
-    // (the 3D view) and puts it in Store.backdrop while it is in front.
-    Room { id: room; anchors.fill: parent; visible: !win.plates; poolX: 0.5; poolY: 0.27; poolW: Math.min(width * 1.1, 1500); poolH: 760; poolK: Theme.dark ? 0.1 : 0.9
-        // (it does not breathe: a breath step is under one 8-bit level, which nobody can see, and each one redrew the
-        // whole window and its blurred glass, two and a half times a second on a Home that nobody touches)
-        breathe: false }
+    // (the 3D view) and puts it in Store.backdrop while it is in front. It is the workspace's own room with no part in
+    // it (owner: Home looks exactly like the inside of the app), its key light falling where Home shows your designs.
+    StudioRoom { id: room; anchors.fill: parent; visible: !win.plates
+        readonly property var homeAt: homeLd.item ? homeLd.item.keyAt : null
+        keyX: homeAt ? stage.x + homeAt.x : width / 2
+        keyY: homeAt ? stage.y + homeAt.y : height * 0.55 }
     function setBackdrop() { if (!win.plates) Store.backdrop = room }
     Connections { target: Store; function onScreenChanged() { win.setBackdrop() } }
 

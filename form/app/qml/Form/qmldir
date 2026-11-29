@@ -12,6 +12,7 @@ Caret 1.0 Caret.qml
 StageTabs 1.0 StageTabs.qml
 Cue 1.0 Cue.qml
 Room 1.0 Room.qml
+StudioRoom 1.0 StudioRoom.qml
 Icon 1.0 Icon.qml
 Btn 1.0 Btn.qml
 Tip 1.0 Tip.qml

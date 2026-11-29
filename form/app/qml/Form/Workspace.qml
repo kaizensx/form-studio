@@ -516,8 +516,8 @@ Item {
         Room { id: keyLight; anchors.fill: parent; wall: false; vignetteK: 0; visible: !Store.layers && !Store.plateWanted
             poolX: (vp.shownLeft + (centre.width - vp.shownRight)) / 2 / Math.max(1, centre.width)
             poolY: Math.min(0.72, (vp.shownTop + (centre.height - vp.shownBottom)) / 2 / Math.max(1, centre.height) + 0.1)
-            poolW: ws.cueOn ? 640 : 900; poolH: ws.cueOn ? 300 : 380
-            poolK: Theme.dark ? (ws.cueOn ? 0.16 : 0.09) : (ws.cueOn ? 0.5 : 0.25)
+            poolW: ws.cueOn ? 640 : Theme.keyW; poolH: ws.cueOn ? 300 : Theme.keyH
+            poolK: ws.cueOn ? (Theme.dark ? 0.16 : 0.5) : Theme.keyK
             // (it does not breathe here: the pool's breath changed it by under one 8-bit level a step, which nobody
             // could see, and cost a still workspace two and a half redraws a second)
             breathe: false
