@@ -544,7 +544,12 @@ Item {
     onInsetTopChanged: { _fitIn = true; _fitDue.restart() }
     onInsetBottomChanged: { _fitIn = true; _fitDue.restart() }
     property bool _fitIn: false
-    Timer { id: _fitDue; interval: 0; onTriggered: vp._keepFit() }
+    // The framing follows the free area once it has settled: 120 ms, or two and a half frames where a frame takes
+    // longer (software rendering). A layout that changes in steps (the bar from a short talk to its suggestions is
+    // shorter for a moment between them, then taller while they lay out) was framed at each step, and the camera
+    // went closer, then back out.
+    Timer { id: _fitDue; onTriggered: vp._keepFit()
+        interval: { var ft = (view.renderStats && view.renderStats.frameTime) || 0; return Math.min(1500, Math.max(120, 2.5 * ft)) } }
     // A panel that opens or a window that shrinks can leave almost no free area, or an inset mid-glide that is not a
     // number yet: the free area never drops under 40 px, and the pull-back stays at most 4x, so the camera never runs
     // past its far plane and the view never goes black.
@@ -658,25 +663,12 @@ Item {
     // the free area or the part changed: a whole part (not a view the person panned or zoomed) is framed again when
     // it would reach past the free area, and comes back to its own framing when the area frees up again. The camera
     // glides there with the insets, so the part never slides under the bar first.
-    // A pull-back (the part would reach under a panel) is made at once; a move closer waits two and a half frames
-    // (150 ms at least): the bar that changes from a short talk to its suggestions is shorter for a moment between
-    // the two, and where a frame takes long (software rendering) the camera went closer, then back out.
-    Timer { id: _fitCloser; onTriggered: vp._keepFit(true) }
-    function _keepFit(settled) {
-        var back = _fitIn || settled === true; _fitIn = false
+    function _keepFit() {
+        var back = _fitIn; _fitIn = false
         if (!interactive || lite || !model || _moved || revealing || ma.pressed || pinch.active || faceDrag.active || spin) return
         // (against where the camera is going, not where it is mid-glide: the bar glides, and so do the insets)
         var d = homeDist(), cur = _homeDist > 0 ? _homeDist : dist
-        if (d > cur * 1.01) {
-            _fitCloser.stop()
-            tween = true; target = center(bounds); dist = d; _homeDist = d
-        } else if (back && Math.abs(d - cur) > 0.01 * cur) {
-            if (settled !== true) {
-                var ft = (view.renderStats && view.renderStats.frameTime) || 0
-                _fitCloser.interval = Math.min(1500, Math.max(150, 2.5 * ft))
-                _fitCloser.restart()
-                return
-            }
+        if (d > cur * 1.01 || (back && Math.abs(d - cur) > 0.01 * cur)) {
             tween = true; target = center(bounds); dist = d; _homeDist = d
         }
     }
