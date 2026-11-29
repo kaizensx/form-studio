@@ -331,6 +331,12 @@ class Journeys(unittest.TestCase):
     def test_pro_frame_light(self):         # the same on paper, at 1280 x 800
         self.journey("pro_frame.py", size="1280x800", env_extra={"FORM_APPEARANCE": "light"})
 
+    def test_ribbon_fold(self):             # the eye folds the ribbon to a capsule at its row's right end and back, aligned, nothing moves
+        self.journey("ribbon_fold.py", size="1600x1000", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_ribbon_fold_light(self):
+        self.journey("ribbon_fold.py", size="1280x800", env_extra={"FORM_APPEARANCE": "light"})
+
     def test_stage_space(self):             # the part fills the free stage, in Design and in Check with a result, at 1440, 1280 and 1100
         self.journey("stage_space.py", env_extra={"FORM_APPEARANCE": "dark"})
 

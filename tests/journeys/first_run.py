@@ -152,7 +152,7 @@ def first_steps(ui):
         titles.append(ui.item("tourTitle").property("text"))
         ui.shot(f"first-run-t7-tour{k + 1}")
         ui.click("tourNext")
-    ui.eq(titles, ["Talk to the agent", "The stages", "The tree", "The tool dock", "The palette"], "five places")
+    ui.eq(titles, ["Talk to the agent", "The stages", "The tree", "The tools", "The palette"], "five places")
     ui.wait_until(lambda: ui.api("/firstrun")["done"] is True, 5, "the first run to be done")
     ui.check(not ui.exists("tourCard") and not ui.exists("firstRunCard"), "nothing of it stays on screen")
     ui.eq(ui.api("/firstrun/start", {})["show"], False, "closing the launcher again never shows it again")

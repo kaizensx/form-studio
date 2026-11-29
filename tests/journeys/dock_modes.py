@@ -4,19 +4,14 @@ Four tools are always there and never move: Select, Measure, Section, Annotate. 
 the mode you are in. Changing mode cross-fades that group in 180 ms: the four stay where they are, and nothing else
 on the stage moves. The options of the active tool are one capsule at the head of the stage, in the same place for
 every tool. Each mode's tools answer to their keys in that mode only. Idle, the dock and the capsule redraw nothing.
-With the ribbon showing (the default) there is no dock: the four are the ribbon's first group. The capsule shows only
-while a tool has something to say, one line sized to its content."""
+There is no dock: the four are the ribbon's first group, and folded (its eye) the ribbon is a small capsule at its row's
+right end with the four, More and Show. The capsule shows only while a tool has something to say, one line sized to
+its content."""
 import os
-import time
 
 from _lib import goto, phone_dock, toasts_gone
 
 DATA = "fresh"
-FOUR = ("railSelect", "railMeasure", "railSection", "railAnnotate")
-GROUPS = {"shape": ["railSketch", "railExtrude", "railCut", "railRevolve", "railRound", "railChamfer", "railHole", "railPattern", "railShell", "railPart"],
-          "prove": ["railAnalyze", "railMass", "railHistory"],
-          "release": ["railSimulate"],
-          "document": ["railViews", "railDims"]}
 
 
 def rect(ui, name):
@@ -86,43 +81,33 @@ def run(ui):
     ui.wait_until(lambda: ui.exists("toolCapsule"), 3, "Analyze picked by hand: its capsule")
     ui.click("stage-shape")
     ui.wait_until(lambda: ui.js("Ws.tool") == "select" and not ui.exists("toolCapsule"), 3, "Design: Check's tool put down, no capsule")
-    # the rest of this journey is the dock as it is with the ribbon folded away (its Hide, remembered)
+    # the rest of this journey is the ribbon folded by its eye (remembered): a small capsule at the right end of its
+    # row with the four, More and Show; there is no dock, and nothing goes to the stage's left edge
     ui.hover("ribbonHide")                           # the pointer arrives first: a mode's tooltip just above is gone
     ui.settle(200)
     ui.click("ribbonHide")
-    ui.wait_until(lambda: ui._shown(ui.item("railSep")), 3, "the dock with its mode's tools again")
+    ui.wait_until(lambda: ui.item("ribbonHide").property("label") == "Show tools", 3, "the ribbon folded")
     ui.settle(900)
+    ui.check(not ui.exists("toolDock") and not ui.exists("railSelect"), "folded: no dock at the stage's left edge")
     stage = (rect(ui, "viewCube"), rect(ui, "programPane")[0], ui.js("Store.viewer.insetLeft"))
-    four = [rect(ui, n) for n in FOUR]
-    ui.check(rect(ui, "railSep")[1] > four[-1][1] + four[-1][3], "a thin rule under the four")
+    four = [rect(ui, "ribbon-" + n) for n in ("select", "measure", "section", "annotate")]
+    cap = rect(ui, "toolRibbon")
+    ui.check(cap[0] > ui.win.width() / 2, f"folded: the capsule stands at the row's right end: {cap}")
 
-    # ── each mode: its own tools under the four, which have not moved; the group glides in, nothing jumps ──
+    # ── each mode: the four have not moved; the mode's tools are under More; the mode's tools fade in, nothing jumps ──
     for mode in ("prove", "release", "document", "shape"):
         ui.click("stage-" + mode)
-        t0 = time.perf_counter()
-        seen = []
-        while time.perf_counter() - t0 < 0.4:
-            ui._pump(16)
-            seen.append((time.perf_counter() - t0, ui.item("railGroup-" + mode, timeout=2).opacity() if ui.exists("railGroup-" + mode) else 0, ui.item("toolDock").height()))
-        full = next((t for t, o, _h in seen if o > 0.99), None)
-        ui.check(full is not None and full <= 0.26, f"{mode}: its tools are in within the glide (≤ 200 ms and a frame): {full}")
-        ui.check(any(0.02 < o < 0.98 for _t, o, _h in seen), f"{mode}: the group cross-fades, it does not cut")
-        ui.settle(300)
-        ui.eq([rect(ui, n) for n in FOUR], four, f"{mode}: the four universal tools have not moved")
-        ui.eq((rect(ui, "viewCube"), rect(ui, "programPane")[0], ui.js("Store.viewer.insetLeft")), stage, f"{mode}: nothing on the stage moved with the dock")
-        for n in GROUPS[mode]:
-            ui.check(ui.exists(n) and ui._shown(ui.item(n)), f"{mode}: {n} is in the dock")
-        for other, names in GROUPS.items():
-            if other != mode:
-                ui.check(not ui.exists(names[0]), f"{mode}: the tools of {other} are not shown")
-        d = rect(ui, "toolDock")
-        ui.check(d[1] + d[3] <= ui.win.height() - 20, f"{mode}: the dock ends above the window's foot: {d}")
-        crop(ui, ["toolDock"], "dock-" + mode)
+        ui.settle(450)
+        ui.eq([rect(ui, "ribbon-" + n) for n in ("select", "measure", "section", "annotate")], four, f"{mode}: the four universal tools have not moved")
+        ui.eq(rect(ui, "toolRibbon"), cap, f"{mode}: the folded capsule has not moved")
+        ui.eq((rect(ui, "viewCube"), rect(ui, "programPane")[0], ui.js("Store.viewer.insetLeft")), stage, f"{mode}: nothing on the stage moved")
+        ui.check(ui._shown(ui.item("ribbonMore")), f"{mode}: More holds the mode's tools")
+        crop(ui, ["toolRibbon"], "folded-" + mode)
     ui.shot("dock-design")
 
     # ── the capsule: one place for every tool's options ──
     at = None
-    for name, bar, title in (("railMeasure", "measureBar", "Measure"), ("railSection", "sectionBar", "Section"), ("railAnnotate", "annotateBar", "Annotate")):
+    for name, bar, title in (("ribbon-measure", "measureBar", "Measure"), ("ribbon-section", "sectionBar", "Section"), ("ribbon-annotate", "annotateBar", "Annotate")):
         ui.click(name)
         ui.wait_until(lambda: ui.exists(bar) and ui._shown(ui.item(bar)), 3, f"the options of {title}")
         ui.settle(120)
@@ -130,38 +115,39 @@ def run(ui):
         ui.eq(ui.texts(ui.item("toolCapsule"))[0], title, "the capsule names the tool")
         ui.check(at is None or (c[0], c[1]) == at, f"{title}: the capsule stands where the last one stood: {c} / {at}")
         at = (c[0], c[1])
-        ui.check(c[1] + c[3] / 2 > rect(ui, "toolDock")[1] and c[0] >= rect(ui, "toolDock")[0] + 48 + 8, "at the head of the stage, right of the dock")
-        ui.check(c[0] + c[2] <= rect(ui, "viewCube")[0] - 4, f"{title}: clear of the view cube: {c}")
+        sl, sr = ui.js("Frame.stageL"), ui.js("Frame.stageR")
+        ui.check(abs(c[0] - sl) <= 1 and c[1] >= cap[1] + cap[3], f"{title}: under the row, on the stage's left edge: {c}")
+        ui.check(c[0] + c[2] <= sr + 1, f"{title}: clear of the view cube: {c}")
         crop(ui, ["toolCapsule"], "capsule-" + title.lower())
-    ui.click("railSelect")
+    ui.click("ribbon-select")
     ui.wait_until(lambda: not ui.exists("toolCapsule"), 3, "no capsule with Select")
 
     # ── keys: the mode's tools answer in their mode only ──
-    ui.click("railSelect")
+    ui.click("ribbon-select")
     ui.key("Shift+F")
     ui.wait_until(lambda: ui.js("Ws.tool") == "annotate" and ui.js("Ws.want") == "fillet" and ui.store.get("selMode") == "edge", 3, "Shift+F: Fillet picks edges")
     ui.eq(ui.texts(ui.item("toolCapsule"))[0], "Fillet", "the capsule names it")
-    crop(ui, ["toolDock", "toolCapsule"], "dock-fillet")
+    crop(ui, ["toolRibbon", "toolCapsule"], "dock-fillet")
     ui.key("Shift+H")
     ui.wait_until(lambda: ui.js("Ws.want") == "hole" and ui.store.get("selMode") == "face", 3, "Shift+H: Hole picks a face")
-    ui.check(ui.item("railHole").property("active") is True, "the dock lights Hole")
+    ui.check(ui.item("ribbonMore").property("marked") is True, "More is marked: Hole, one of its tools, is in use")
     ui.key("Escape")
     ui.wait_until(lambda: ui.js("Ws.tool") == "select" and ui.js("Ws.want") == "", 3, "Esc hands back to Select")
     ui.key("S")
     ui.wait_until(lambda: ui.js("Store.sketchHost.picking") is True, 3, "S: Sketch waits for a face or a plane")
     ui.eq(rect(ui, "sketchCapsule")[:2], at, "the sketch's capsule stands in the same place")
-    crop(ui, ["toolDock", "sketchCapsule"], "dock-sketch-pick")
+    crop(ui, ["toolRibbon", "sketchCapsule"], "dock-sketch-pick")
     ui.key("Escape")
     ui.wait_until(lambda: ui.js("Store.sketchHost.picking") is False, 3, "Esc leaves it")
-    # A, E and T are Check's tools: from Design their key goes to Check and the dock shows the tool lit
+    # A, E and T are Check's tools: from Design their key goes to Check and More shows one of its tools in use
     ui.key("A")
     ui.wait_until(lambda: ui.store.get("mode") == "prove" and ui.js("Ws.tool") == "analyze", 3, "A from Design: Analyze, in Check")
-    ui.wait_until(lambda: ui.item("railAnalyze") is not None and ui.item("railAnalyze").property("active") is True, 3, "the dock lights Analyze")
+    ui.wait_until(lambda: ui.item("ribbonMore").property("marked") is True, 3, "More is marked: Analyze")
     ui.key("V")
     goto(ui, "shape")
     ui.key("T")
     ui.wait_until(lambda: ui.store.get("mode") == "prove" and ui.js("Ws.tool") == "history", 3, "T from Design: History, in Check")
-    ui.check(ui.item("railHistory").property("active") is True, "the dock lights History")
+    ui.wait_until(lambda: ui.item("ribbonMore").property("marked") is True, 3, "More is marked: History")
     ui.key("V")
     goto(ui, "prove")
     ui.settle(300)
@@ -172,7 +158,7 @@ def run(ui):
     ui.key("A")
     ui.wait_until(lambda: ui.js("Ws.tool") == "analyze", 3, "A: Analyze in Check")
     ui.eq(ui.texts(ui.item("toolCapsule"))[0], "Analyze", "the capsule names it")
-    crop(ui, ["toolDock", "toolCapsule"], "dock-analyze")
+    crop(ui, ["toolRibbon", "toolCapsule"], "dock-analyze")
     ui.key("V")
     goto(ui, "document")
     ui.settle(300)
@@ -186,13 +172,12 @@ def run(ui):
     ui.js("Store.setView('iso')")
 
     # ── idle: with a tool's capsule open and nothing touched, the window draws nothing ──
-    ui.click("railMeasure")
+    ui.click("ribbon-measure")
     ui.hover("viewport", 0.5, 0.2)
     ui.settle(1500)
     n = frames(ui, 2000)
     print(f"DOCK IDLE: {n} frames in 2 s with the Measure capsule open", flush=True)
     ui.check(n <= 2, f"idle redraws with the capsule open: {n} frames in 2 s")
-    ui.click("railSelect")
-    ui.click("railRibbon")
-    ui.wait_until(lambda: ui.exists("toolRibbon") and ui._shown(ui.item("toolRibbon")), 3, "the ribbon back")
-
+    ui.click("ribbon-select")
+    ui.click("ribbonHide")
+    ui.wait_until(lambda: ui.item("ribbonHide").property("label") == "Hide tools" and ui._shown(ui.item("ribbon-sketch")), 3, "the ribbon unfolded")

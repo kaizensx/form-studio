@@ -13,7 +13,7 @@ Item {
         { target: "composer", title: "Talk to the agent", text: "Say what to make or change, in words, with a photo or a sketch. The agent works with Form Studio's tools and shows every step." },
         { target: "stageTabs", title: "The stages", text: "Design, Check, Make and Document: the same design, seen for what you are doing now. Hover one to see its key." },
         { target: "programPane", title: "The tree", text: "The design as its features, in order, each with its numbers and how each one is known. Click one to change it." },
-        { target: "toolDock", title: "The tool dock", text: "Tools for the stage you are in: sketch, measure, section, fillet and more, each on the part itself." },
+        { target: "toolRibbon", title: "The tools", text: "Tools for the stage you are in: sketch, measure, section, fillet and more, each on the part itself. The eye at its end folds them to the right." },
         { target: "", title: "The palette", keys: "Ctrl+K", text: "Every command, every design and everything you wrote, found by a few letters. Tab searches inside notes, documents and conversations too." }
     ]
     readonly property var stop: stops[i]
