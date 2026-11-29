@@ -5,7 +5,7 @@ and its section of the README (features, proof sheet, checks), all read from the
 Input is what scripts/media/showcase/engineered.py exports into showcase/<name>/ (see showcase/README.md):
 
     features.glb    one mesh per feature and part, placed as assembled; each triangle is coloured by its feature's
-                    colour in the design's own appearance() (design.py), as the app colours it
+                    colour in the design's own appearance() (design.py), used in the light theme
     explode.json    each part's resolved explode offset: the drawing moves every part by k x offset, k from 0 to 1
     features.json   the feature tree, every parameter with its value and provenance, derived values, bought parts
     proof.json      the proof sheet rows; checks.json, every check row of the head revision
@@ -14,9 +14,10 @@ Input is what scripts/media/showcase/engineered.py exports into showcase/<name>/
 Nothing is typed by hand: a design appears only when all of these files exist, so designs still being built (the
 headphones, the keyboard, the desk lamp) join the README the first time this runs after their export.
 
-The drawing: flat facets under the viewport's light (readme_art.shade) in the part's colour, the sharp edges of the
-mesh (dihedral angle over 28 degrees) and the silhouettes, stroked in the part's edge colour (Viewport.qml
-edgeColor: lighter on a dark part, darker on a light one), hidden lines removed with a depth buffer. GitHub shows an
+The drawing: flat facets under the viewport's light (readme_art.shade), the sharp edges of the mesh (dihedral angle
+over 28 degrees) and the silhouettes, hidden lines removed with a depth buffer. Dark theme: the app's own look, every
+part in clay on the workspace's room (#22282f to #17181a), edges in the clay's edge colour. Light theme: each part in
+its design's colour, edges in Viewport.qml's edgeColor (lighter on a dark part, darker on a light one). GitHub shows an
 SVG without scripts, so the explode is a run of whole frames, each one drawn with its own hidden-line removal, shown
 in turn by CSS; with reduced motion the exploded frame rests.
 
@@ -51,7 +52,12 @@ DESIGNS = [("planetary-gearbox", -24.0, 20.0), ("pan-tilt-head", -36.0, 16.0), (
 NEEDS = ("features.glb", "explode.json", "features.json", "proof.json", "checks.json", "brief.json", "design.py")
 W, HMIN, HMAX = 828, 400, 680
 TOP, FOOT = 64, 58
-FRAMES = 9
+FRAMES = 6
+ROOM_DARK = ("#22282f", "#17181a")        # the workspace's room as the app draws it in the dark (top, foot)
+CLAY_EDGE = "#2b2925"                     # Viewport.qml edgeColor() on a part with no colour of its own
+# coarser than the feature cards: 0.5 px coordinates, outlines within 0.35 px, wider tone bands, no edge runs under
+# 2.5 px (gear teeth seen edge-on); keeps an assembly of 100k triangles near half a megabyte per file
+DRAW = {"grid": 2, "simplify": 0.5, "band": 0.05, "min_edge": 2.5, "min_fill": 2.0}
 LOOP = 10.0
 OPEN0, OPEN1, CLOSE0, CLOSE1 = 1.4, 3.4, 7.4, 9.0      # seconds: pull apart, hold, put back together
 
@@ -208,36 +214,45 @@ def drawing(name: str, D: dict, E: dict, az: float, el: float) -> dict:
     H = int(min(HMAX, max(HMIN, TOP + FOOT + (W - 80) * span[1] / span[0])))
     box = (40, TOP, W - 80, H - TOP - FOOT)
     cam.fit(allp, box)
-    shaded = None
-    frames = []
     parts = np.unique(D["parts"])
     pshift = {p: off[D["parts"] == p][0] for p in parts}
-    for k in ks:
-        t = tris + k * off[:, None, :]
-        cam.fit(t.reshape(-1, 3), box)             # each frame framed on itself: the view widens as the parts part
-        if shaded is None:                         # translation does not change a facet's normal: shade once
-            nrm = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
-            ln = np.linalg.norm(nrm, axis=1)
-            nrm = nrm / np.where(ln > 0, ln, 1)[:, None]
-            shaded = [None] * len(tris)
-            for colr in np.unique(D["colour"]):
-                idx = np.nonzero(D["colour"] == colr)[0]
-                for i, s in zip(idx, ra.shade(nrm[idx], cam, colr)):
-                    shaded[i] = s
-        fe = frame_edges(E, cam, {p: k * pshift[p] for p in parts})
-        groups = {}
-        for p, segs in fe.items():
-            groups.setdefault(edge_colour(D["part_colour"][p]), []).append(segs)
-        eg = [(np.concatenate(v), ink) for ink, v in groups.items()]
-        fills, ed = ra.draw_solid(cam, t, W, H, colors=shaded, edge_groups=eg, edge_w=.7, edge_join=.3)
-        frames.append(fills + ed)
-        print("  frame k=%.2f  %6.1f kB" % (k, len(frames[-1]) / 1024), flush=True)
+    nrm = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    ln = np.linalg.norm(nrm, axis=1)
+    nrm = nrm / np.where(ln > 0, ln, 1)[:, None]
     f = facts(D)
     out = {}
     for light in (False, True):
+        # dark: the app's own look, light-grey clay in the dark room, the kernel's edges in the clay's edge colour;
+        # light: each part in the colour its design gives it, edges as Viewport.qml's edgeColor()
+        colour = D["colour"] if light else np.full(len(tris), ra.T["clay"])
+        cam.fit(tris.reshape(-1, 3), box)
+        shaded = [None] * len(tris)               # translation does not change a facet's normal: shade once
+        for colr in np.unique(colour):
+            idx = np.nonzero(colour == colr)[0]
+            for i, s_ in zip(idx, ra.shade(nrm[idx], cam, colr)):
+                shaded[i] = s_
+        frames = []
+        for k in ks:
+            t = tris + k * off[:, None, :]
+            cam.fit(t.reshape(-1, 3), box)         # each frame framed on itself: the view widens as the parts part
+            fe = frame_edges(E, cam, {p: k * pshift[p] for p in parts})
+            groups = {}
+            for p, segs in fe.items():
+                ink = edge_colour(D["part_colour"][p]) if light else CLAY_EDGE
+                groups.setdefault(ink, []).append(segs)
+            eg = [(np.concatenate(v), ink) for ink, v in groups.items()]
+            fills, ed = ra.draw_solid(cam, t, W, H, colors=shaded, edge_groups=eg, edge_w=.7, edge_join=.8)
+            frames.append(fills + ed)
+            print("  %s frame k=%.2f  %6.1f kB" % ("light" if light else "dark", k, len(frames[-1]) / 1024), flush=True)
         p = ra.P(light)
         svg = ra.Svg(W, H, LOOP, f["name"])
-        svg.rect(0, 0, W, H, 22, fill=p["panel"])
+        if light:
+            svg.rect(0, 0, W, H, 22, fill=p["panel"])
+        else:
+            gid = svg.id("room")
+            svg.defs.append('<linearGradient id="%s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/>'
+                            '<stop offset="1" stop-color="%s"/></linearGradient>' % (gid, ROOM_DARK[0], ROOM_DARK[1]))
+            svg.rect(0, 0, W, H, 22, fill="url(#%s)" % gid)
         svg.text(32, 40, "%d parts  ·  %s  ·  %d features  ·  %s" % (f["parts"], f["size"], f["features"], f["rev"]),
                  14, 500, p["ink2"])
         cls = frame_classes(svg, FRAMES - 1)
@@ -253,8 +268,8 @@ def drawing(name: str, D: dict, E: dict, az: float, el: float) -> dict:
         svg.rect(W - 32 - 9, H - 35, 9, 9, fill=p["pass_"] if f["green"] else p["amber"])
         svg.text(W - 48, H - 26, "Proof sheet: %s  ·  checks: %d of %d pass" % (f["proof"].split(" (")[0], f["checks_pass"], f["checks_n"]),
                  13, 520, p["ink2"], anchor="end")
-        desc = ("%s, drawn from the CAD kernel's meshes in the design's part colours: %d parts, %s. It pulls apart along "
-                "each part's explode offset and goes back together. Proof sheet: %s. Checks: %d of %d pass."
+        desc = ("%s, drawn from the CAD kernel's meshes: %d parts, %s. It pulls apart along each part's explode offset and "
+                "goes back together. Proof sheet: %s. Checks: %d of %d pass."
                 % (f["name"], f["parts"], f["size"], f["proof"], f["checks_pass"], f["checks_n"]))
         out[light] = svg.render(desc)
     return out
@@ -270,36 +285,37 @@ def num(v: float) -> str:
 
 
 def section(name: str, D: dict) -> str:
+    """The picture and one line in view; the brief, the proof sheet, the features, derived values and checks folded."""
     F, f = D["features"], facts(D)
     rel = "docs/readme/showcase-%s" % name
+    label = {t["id"]: t["label"] for t in F["tree"]}
     alt = ("%s, drawn from the CAD kernel's meshes: %d parts, %s, pulling apart along each part's explode offset. "
            "Proof sheet: %s." % (f["name"], f["parts"], f["size"], f["proof"]))
     o = ["### %s" % f["name"], "",
          '<p align="center">\n  <picture>\n    <source media="(prefers-color-scheme: dark)" srcset="%s-dark.svg">\n'
          '    <img src="%s-light.svg" width="828" alt="%s">\n  </picture>\n</p>' % (rel, rel, ra.esc(alt)), "",
+         "**Proof sheet: %s** · checks: %d of %d pass · %d parts · %s · [`showcase/%s/`](showcase/%s/)"
+         % (f["proof"], f["checks_pass"], f["checks_n"], f["parts"], f["size"], name, name), "",
+         "<details>",
+         "<summary>The brief, the proof sheet, the %d features and every check</summary>" % f["features"], "",
          "**The brief.** " + md(D["brief"]["goal"]), "",
-         "%d parts · %s · %d features · revision %s · checks: %d of %d pass · files in [`showcase/%s/`](showcase/%s/)"
-         % (f["parts"], f["size"], f["features"], f["rev"], f["checks_pass"], f["checks_n"], name, name), "",
-         "**Proof sheet, %s.** Each requirement of the brief, measured by the kernel on the solid:" % f["proof"], "",
-         "| Requirement | Measured | Tolerance | Evidence | Status |", "|---|---|---|---|---|"]
+         "**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of %s, with the feature "
+         "that must meet it:" % f["rev"], "",
+         "| Requirement | Feature | Measured | Tolerance | Evidence | Status |", "|---|---|---|---|---|---|"]
     for r in D["proof"]["rows"]:
-        o.append("| %s | %s | %s | %s | %s |" % tuple(md(r[k]) for k in ("requirement", "measured", "tolerance", "evidence", "status")))
-    o.append("")
+        o.append("| %s | %s | %s | %s | %s | %s |" % (md(r["requirement"]), md(label.get(r.get("feature"), r.get("feature") or "")),
+                                                     md(r["measured"]), md(r["tolerance"]), r["evidence"], r["status"]))
     vals = F["parameters"]
-    o += ["<details>", "<summary><b>The %d features</b> in build order, with the parameters each one reads</summary>" % f["features"], "",
-          "| Feature | Parameters (value, provenance) |", "|---|---|"]
+    o += ["", "**Features**, in build order, with the parameters each one reads (value and provenance):", "",
+          "| Feature | Parameters |", "|---|---|"]
     for t in F["tree"]:
         ps = ", ".join("`%s` %s" % (k, md(vals[k])) for k in t["reads"]["params"] if k in vals) or "placed from the features before it"
         o.append("| %s | %s |" % (md(t["label"]), ps))
-    o += ["", "</details>", ""]
     if F.get("derived"):
-        o += ["<details>", "<summary><b>Derived values</b>, computed from the parameters</summary>", "",
-              "| Value | | How |", "|---|---|---|"]
+        o += ["", "**Derived values**, computed from the parameters:", "", "| Value | | How |", "|---|---|---|"]
         for r in F["derived"]:
             o.append("| %s | %s %s | %s |" % (md(r["label"]), num(round(float(r["value"]), 3)), r["unit"], md(r["formula"])))
-        o += ["", "</details>", ""]
-    o += ["<details>", "<summary><b>Every check</b>: %d of %d pass at %s</summary>" % (f["checks_pass"], f["checks_n"], f["rev"]), "",
-          "| Check | Value | Evidence | Status |", "|---|---|---|---|"]
+    o += ["", "**Every check** at %s:" % f["rev"], "", "| Check | Value | Evidence | Status |", "|---|---|---|---|"]
     for c in D["checks"]["checks"]:
         o.append("| %s | %s | %s | %s |" % (md(c["label"]), md(c.get("value", "")), c.get("evidence", ""), c["status"]))
     hw = F.get("hardware") or []
@@ -322,6 +338,7 @@ def main():
     ap.add_argument("--names", help="comma-separated designs to list (default: every one whose exports exist)")
     ap.add_argument("--no-art", action="store_true")
     a = ap.parse_args()
+    ra.DRAW.update(DRAW)
     parts = []
     for name, az, el in DESIGNS:
         if a.names and name not in a.names.split(","):

@@ -599,7 +599,7 @@ hand is one revision of the design's code, so the studies of the revision before
 
 ## Checks and evidence
 
-![Review: the checks of a revision, each with its evidence](images/prove.webp)
+![Check: the checks of a revision, each with its evidence](images/prove.webp)
 
 Each revision is rebuilt and checked on the solid. The standard checks for a printed part:
 
@@ -1125,7 +1125,7 @@ sliced by your own slicer and played back; leave it off and none of it gets in t
 
 ### For a printer, or just a 3D model
 
-![A 3D model in Review: size, solid, mesh and STEP round trip, with no print checks](images/model-prove.webp)
+![A 3D model in Check: size, solid, mesh and STEP round trip, with no print checks](images/model-prove.webp)
 
 Every design has a **purpose**: *For 3D printing*, or *Just a 3D model* for rendering, CAD exchange, CNC, laser
 cutting, moulding or visualisation. New designs start from your answer on Home; change it any time in the Overview or
@@ -1186,7 +1186,7 @@ Measurements from a printed coupon calibrate the printer profile and are reused 
 - **Copies on a plate:** does N fit, how they pack, and how many plates they take.
 - **Cost:** filament, electricity and machine time from the slice and your prices. Form Studio never guesses a price.
 
-![Several plates in Review, each sliced on its own](images/plates.webp)
+![Several plates in Check, each sliced on its own](images/plates.webp)
 
 - **Open in your slicer, ready to print.** Review › **Open in slicer** (the slicer you chose
   for your printer) chooses the settings for this part on this printer and says why, one line each, labelled computed or

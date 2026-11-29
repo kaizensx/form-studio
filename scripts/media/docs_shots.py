@@ -15,7 +15,13 @@ CAD kernel and sliced by the slicer installed on this computer, so the numbers o
 Lines that only exist because of the run itself (which environment variables set the data folder, the path of the
 stand-in's interpreter, the development version) are hidden before a picture is taken; nothing else is changed.
 
-The scenes themselves are the functions named scene_* below; this file is also the journey the app runs.
+The designs on screen are original designs written as code, never the engine's built-in recipes: Form Studio's
+exemplars (form/exemplars/) and the engineered showcase assemblies (showcase/<name>/design.py; FORM_SHOWCASE names
+another folder that holds them).
+
+The scenes themselves are the functions named scene_* below; this file is also the journey the app runs. A scene in
+DEFERRED runs only when it is named (Home is being redesigned: `docs_shots.py home` takes docs/images/home.webp once
+the new Home has landed).
 """
 from __future__ import annotations
 
@@ -94,6 +100,27 @@ def start_home(ui):
     ui.settle(800)
 
 
+SHOWCASE = Path(os.environ.get("FORM_SHOWCASE") or ROOT / "showcase")
+
+
+def design_source(name: str) -> str:
+    """An exemplar's source (form/exemplars/<name>.py) or a showcase design's (showcase/<name>/design.py)."""
+    p = SHOWCASE / name / "design.py"
+    return (p if p.exists() else ROOT / "form" / "exemplars" / (name.replace("-", "_") + ".py")).read_text(encoding="utf-8")
+
+
+def make_code(ui, source: str, name: str, values=None, purpose="print", open=True):
+    """A design written as code (an exemplar or a showcase design), built, run and opened, as an agent's would be."""
+    from _lib import open_project, wait_job
+    d = ui.studio.create_design(name, design_source(source), values=values, purpose=purpose)
+    pid = d["id"]
+    ui.api("/projects/" + pid + "/run", {"nodes": [], "force": False})
+    wait_job(ui, pid, timeout=900)
+    if open:
+        open_project(ui, pid)
+    return pid
+
+
 def write_home(ui, text):
     ui.click("startText")
     ui.wait_until(lambda: ui.item("startText").property("activeFocus"), 3, "the composer to take the keyboard")
@@ -103,9 +130,10 @@ def write_home(ui, text):
 
 def scene_chat(ui):
     """A conversation about a design; the command palette; Review."""
-    from _lib import phone_dock, toasts_gone
+    from _lib import printing_on
     start_home(ui)
-    phone_dock(ui)
+    printing_on(ui)
+    make_code(ui, "ribbon_phone_stand", "Ribbon phone stand")
     ui.settle(2500)
     send(ui, "Review r01 and tell me what to change before I print it.")
     replied(ui)
@@ -215,7 +243,16 @@ def scene_maps(ui):
     ui.wait_until(lambda: ui.js("Ws.tool") == "analyze", 3, "Analyze")
     bar = ui.item("analyzeBar")
     for label, mid, view in (("Thickness", "thickness", "1"), ("Overhang", "overhang", "5")):
-        ui.click_text(label, within=bar)
+        if ui.exists("mapSeg"):
+            ui.click_text(label, within=bar)
+        else:                              # a design for printing has more maps than fit in one row: a menu
+            ui.click("mapPick")
+            ui.settle(300)
+            from tools import box
+            pk = box(ui.item("mapPick"))
+            opts = [o for o in ui.find_all(text=label) if ui._on_screen(o) and pk[0] - 40 <= box(o)[0] <= pk[2] and box(o)[1] >= pk[1]]
+            ui.check(bool(opts), f"the map menu lists {label}")
+            ui.click(min(opts, key=lambda o: box(o)[1]))
         ui.wait_until(lambda: ui.js("!!Store.analysis && Store.analysis.map === %r && !Store.analysisBusy" % mid), 180, "the map")
         ui.wait_until(lambda: ui.item("viewport").property("mapShown") is True, 8, "the map on the part")
         away(ui)
@@ -227,6 +264,17 @@ def scene_maps(ui):
         ui.key("1")
         ui.settle(600)
     ui.key("V")
+
+
+def scene_home(ui):
+    """Home with a few designs on it (deferred: run `docs_shots.py home` once the redesigned Home has landed)."""
+    start_home(ui)
+    for src, name in (("precision-vise", "Precision bench vise"), ("pan-tilt-head", "Pan-tilt head")):
+        make_code(ui, src, name, purpose="model", open=False)
+    ui.run_js("Store.reloadStudio()")
+    ui.settle(4000)
+    quiet(ui)
+    snap(ui, "home")
 
 
 def scene_concepts(ui):
@@ -243,9 +291,8 @@ def scene_concepts(ui):
 
 def scene_measure(ui):
     """Measure this: the agent asks for one number, with where to measure it."""
-    from _lib import DOCK, make
     start_home(ui)
-    make(ui, "dock", "Desk phone dock", DOCK)
+    make_code(ui, "ribbon_phone_stand", "Ribbon phone stand")
     ui.settle(2000)
     send(ui, "Measure the phone so the slot fits")
     ui.wait_until(lambda: ui.find("measureCard"), 120, "the measurement card")
@@ -277,10 +324,10 @@ def scene_photo(ui):
 def scene_inspect(ui):
     """Annotate (a face, an edge and a painted region with their computed numbers), then colours and materials."""
     import inspection as I
-    from _lib import make, printing_on, wait_job
+    from _lib import printing_on, wait_job
     start_home(ui)
     printing_on(ui)
-    pid = make(ui, "hinged_box", "Hinged keepsake box", purpose="print")
+    pid = make_code(ui, "electronics_enclosure", "Electronics enclosure")
     ui.settle(2000)
     ui.click_text("Annotate")
     ui.wait_until(lambda: ui.js("Ws.tool") == "annotate" and ui.store.get("selecting") is True, 3, "the Annotate tool")
@@ -335,9 +382,8 @@ def scene_inspect(ui):
 
 def scene_model(ui):
     """A 3D model (not for printing) in Review, and its release."""
-    from _lib import make
     start_home(ui)
-    pid = make(ui, "vase", "Fluted vase", purpose="model")
+    pid = make_code(ui, "precision-vise", "Precision bench vise", purpose="model")
     ui.settle(2000)
     ui.click("stage-prove")
     ui.wait_until(lambda: ui.store.get("stage") == "prove", 3, "Review")
@@ -361,10 +407,8 @@ def scene_model(ui):
 
 def scene_assembly(ui):
     """An assembly with its joint slider, and its exploded view."""
-    from _lib import make, printing_on
     start_home(ui)
-    printing_on(ui)
-    make(ui, "hinged_box", "Hinged keepsake box", purpose="print")
+    make_code(ui, "pan-tilt-head", "Pan-tilt head", purpose="model")
     ui.settle(2000)
     away(ui)
     ui.key("E")
@@ -397,13 +441,14 @@ def scene_assembly(ui):
 
 def scene_history(ui):
     """The revision timeline, and several plates in Review."""
-    from _lib import has_slicer, head, make, printing_on, wait_job
+    from _lib import has_slicer, printing_on, wait_job
     start_home(ui)
     printing_on(ui)
-    pid = make(ui, "enclosure", "Sensor case", purpose="print")
-    spec = [p for p in ui.api("/projects/" + pid)["recipe"]["params"] if p["key"] == "wall"][0]
+    pid = make_code(ui, "electronics_enclosure", "Electronics enclosure", open=False)
+    p = ui.studio.load(pid)
+    wall = next(r for r in p["revisions"] if r["n"] == p["head"])["values"]["wall"]
     for dv, note in ((0.4, "Thicker wall for the screws"), (0.8, "Stiffer still")):
-        ui.api("/projects/" + pid + "/commit", {"values": {"wall": spec["default"] + dv}, "provenance": {}, "note": note, "origin": "user"})
+        ui.api("/projects/" + pid + "/commit", {"values": {"wall": round(wall + dv, 2)}, "provenance": {}, "note": note, "origin": "user"})
         wait_job(ui, pid)
     from _lib import open_project
     open_project(ui, pid)
@@ -423,7 +468,7 @@ def scene_history(ui):
     ui.key("T")
     ui.wait_until(lambda: ui.store.get("timelineOpen") is False, 5, "the timeline to close")
     if has_slicer(ui):
-        make(ui, "hinged_box", "Wide keepsake box", {"inner_w": 110, "inner_d": 80}, purpose="print")
+        make_code(ui, "electronics_enclosure", "Wide enclosure", {"inner_w": 150, "inner_d": 100})
         ui.click("stage-prove")
         ui.wait_until(lambda: ui.store.get("stage") == "prove", 3, "Review")
         seg = ui.item("provePlates")
@@ -520,7 +565,9 @@ PICTURES = {
     "app-timeline": ("history", "app-timeline", False), "plates": ("history", "plates", False), "sketch": ("sketch", "sketch", True),
     "app-thickness": ("maps", "app-thickness", False), "app-overhang": ("maps", "app-overhang", False),
     "annotate": ("inspect", "annotate", False), "appearance": ("inspect", "appearance", False),
+    "home": ("home", "home", False),
 }
+DEFERRED = {"home"}                        # scenes run only when named
 
 
 def run_scene(name: str, out: Path) -> int:
@@ -559,7 +606,7 @@ def main() -> int:
     write, run = "--no-write" not in args, "--write-only" not in args
     args = [a for a in args if a not in ("--no-write", "--write-only")]
     out.mkdir(parents=True, exist_ok=True)
-    scenes = args or sorted({s for s, _, _ in PICTURES.values()})
+    scenes = args or sorted({s for s, _, _ in PICTURES.values()} - DEFERRED)
     for s in scenes if run else []:
         print("== scene", s, flush=True)
         run_scene(s, out)

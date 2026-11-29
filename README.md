@@ -44,7 +44,7 @@ Open source, MIT licensed, on your own computer: macOS, Windows and Linux.</p>
 
 ## Designed in Form Studio
 
-Three assemblies designed in Form Studio's own engine, the way an agent works: a brief whose numbers become requirements, a feature plan, the first feature, then one feature per edit, then the parts, joints, mates and explode offsets, then the exports and the checks. Each drawing is the kernel's own meshes in the design's part colours, pulling apart along each part's declared explode offset. Every value below is read from the files the engine exported into [`showcase/`](showcase/); [`scripts/readme_showcase.py`](scripts/readme_showcase.py) draws the pictures and writes this section from them. They are 3D models for machining: nothing here was made or measured physically, and strength, gear tooth load and bearing life are not analysed ([what the checks do and do not show](showcase/README.md#what-these-checks-do-and-do-not-show)).
+Three assemblies designed in Form Studio's own engine, the way an agent works: a brief whose numbers become requirements, a feature plan, the first feature, then one feature per edit, then the parts, joints, mates and explode offsets, then the exports and the checks. Each drawing is the kernel's own meshes, drawn as the app draws them (light-grey parts in the dark theme, each part in its design colour in the light theme), pulling apart along each part's declared explode offset. Every value below is read from the files the engine exported into [`showcase/`](showcase/); [`scripts/readme_showcase.py`](scripts/readme_showcase.py) draws the pictures and writes this section from them. They are 3D models for machining: nothing here was made or measured physically, and strength, gear tooth load and bearing life are not analysed ([what the checks do and do not show](showcase/README.md#what-these-checks-do-and-do-not-show)).
 
 <!-- showcase:start (scripts/readme_showcase.py writes this section) -->
 ### Two-stage planetary gearbox
@@ -56,28 +56,30 @@ Three assemblies designed in Form Studio's own engine, the way an agent works: a
   </picture>
 </p>
 
-**The brief.** A two-stage planetary gearbox, 25:1, machined aluminium housing and steel gears: input pinion shaft on a 6000 bearing in an O-ring sealed input cover, two planetary stages with three planets each, caged carriers on pressed dowels, keyed Ø12 output shaft on a 6201 and a 6001 bearing, and a mounting flange with 4 x Ø6.6 on a 100 mm bolt circle.
-
-25 parts · 116.0 × 116.0 × 140.0 mm · 36 features · revision r40 · checks: 49 of 49 pass · files in [`showcase/planetary-gearbox/`](showcase/planetary-gearbox/)
-
-**Proof sheet, 9 of 9 requirements proved (r40).** Each requirement of the brief, measured by the kernel on the solid:
-
-| Requirement | Measured | Tolerance | Evidence | Status |
-|---|---|---|---|---|
-| 4 x Ø6.6 mm on a Ø100 mm bolt circle | 4 x Ø6.6 on Ø100 | ±0.1 mm | computed | PASS |
-| 25 separate part(s) | 25 solid(s) | exact | computed | PASS |
-| Ø12 mm boss | Ø12 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø32 mm bore | Ø32 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø28 mm bore | Ø28 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø26 mm bore | Ø26 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø116 mm boss | Ø116 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø12 mm cylinder | Ø12 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø10 mm boss | Ø10 mm (nearest) | ±0.1 mm | computed | PASS |
+**Proof sheet: 9 of 9 requirements proved (r40)** · checks: 49 of 49 pass · 25 parts · 116.0 × 116.0 × 140.0 mm · [`showcase/planetary-gearbox/`](showcase/planetary-gearbox/)
 
 <details>
-<summary><b>The 36 features</b> in build order, with the parameters each one reads</summary>
+<summary>The brief, the proof sheet, the 36 features and every check</summary>
 
-| Feature | Parameters (value, provenance) |
+**The brief.** A two-stage planetary gearbox, 25:1, machined aluminium housing and steel gears: input pinion shaft on a 6000 bearing in an O-ring sealed input cover, two planetary stages with three planets each, caged carriers on pressed dowels, keyed Ø12 output shaft on a 6201 and a 6001 bearing, and a mounting flange with 4 x Ø6.6 on a 100 mm bolt circle.
+
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r40, with the feature that must meet it:
+
+| Requirement | Feature | Measured | Tolerance | Evidence | Status |
+|---|---|---|---|---|---|
+| 4 x Ø6.6 mm on a Ø100 mm bolt circle | Mounting holes | 4 x Ø6.6 on Ø100 | ±0.1 mm | computed | PASS |
+| 25 separate part(s) | Shaft end chamfers | 25 solid(s) | exact | computed | PASS |
+| Ø12 mm boss | Output shaft | Ø12 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø32 mm bore | Output bearing seats (6201, 6001) | Ø32 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø28 mm bore | Output bearing seats (6201, 6001) | Ø28 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø26 mm bore | Input bearing seat (6000) | Ø26 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø116 mm boss | Mounting flange and nose | Ø116 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø12 mm cylinder | Mounting flange and nose | Ø12 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø10 mm boss | Mounting flange and nose | Ø10 mm (nearest) | ±0.1 mm | computed | PASS |
+
+**Features**, in build order, with the parameters each one reads (value and provenance):
+
+| Feature | Parameters |
 |---|---|
 | Input cover | `cover_cylinder_radius` 28 mm (assumed), `cover_t` 8 mm (assumed), `hd` 90 mm (assumed), `spigot_h` 4 mm (assumed) |
 | Input bearing seat (6000) | placed from the features before it |
@@ -116,10 +118,7 @@ Three assemblies designed in Form Studio's own engine, the way an agent works: a
 | Housing edge chamfers | `edge` 0.8 mm (assumed), `flange_d` 116 mm (assumed), `hd` 90 mm (assumed), `nose_d` 46 mm (assumed) |
 | Shaft end chamfers | `shaft_d` 12 mm (specified), `shaft_edges_safe_chamfer_arg3` 0.6 mm (assumed), `shaft_edges_safe_chamfer_arg3_2` 0.5 mm (assumed) |
 
-</details>
-
-<details>
-<summary><b>Derived values</b>, computed from the parameters</summary>
+**Derived values**, computed from the parameters:
 
 | Value | | How |
 |---|---|---|
@@ -137,10 +136,7 @@ Three assemblies designed in Form Studio's own engine, the way an agent works: a
 | Cover spigot fit H7/g6 at 56 mm, clearance max | 0.059 mm | ISO 286 |
 | Reference: H7/f7 at 5 mm, clearance max | 0.034 mm | ISO 286 |
 
-</details>
-
-<details>
-<summary><b>Every check</b>: 49 of 49 pass at r40</summary>
+**Every check** at r40:
 
 | Check | Value | Evidence | Status |
 |---|---|---|---|
@@ -207,27 +203,29 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
   </picture>
 </p>
 
-**The brief.** A two-axis pan-tilt head driven by two NEMA 17 steppers (31 mm square bolt pattern, Ø22 pilot): the pan motor under the base deck drives the yoke spindle through a beam coupling, the spindle runs in two 608 bearings in a ribbed column and is held by a DIN 705 collar; the tilt cradle runs on Ø8 trunnions in a 608 in each ribbed yoke arm and is driven by the second NEMA 17 through a beam coupling. Cable channels run through the base deck, the yoke plate and up both arms.
-
-13 parts · 235.0 × 110.0 × 248.5 mm · 34 features · revision r36 · checks: 19 of 19 pass · files in [`showcase/pan-tilt-head/`](showcase/pan-tilt-head/)
-
-**Proof sheet, 8 of 8 requirements proved (r36).** Each requirement of the brief, measured by the kernel on the solid:
-
-| Requirement | Measured | Tolerance | Evidence | Status |
-|---|---|---|---|---|
-| 4 x Ø3.4 mm on a Ø43.84 mm bolt circle | 4 x Ø3.4 on Ø43.841 | ±0.1 mm | computed | PASS |
-| 4 x Ø3.4 mm on a Ø43.84 mm bolt circle | 4 x Ø3.4 on Ø43.841 | ±0.1 mm | computed | PASS |
-| 4 x Ø22 mm bore | 4 x Ø22 | ±0.1 mm | computed | PASS |
-| 13 separate part(s) | 13 solid(s) | exact | computed | PASS |
-| Ø22 mm cylinder | Ø22 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø8 mm cylinder | Ø8 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø22.2 mm cylinder | Ø22.2 mm (nearest) | ±0.1 mm | computed | PASS |
-| Ø18 mm cylinder | Ø18 mm (nearest) | ±0.1 mm | computed | PASS |
+**Proof sheet: 8 of 8 requirements proved (r36)** · checks: 19 of 19 pass · 13 parts · 235.0 × 110.0 × 248.5 mm · [`showcase/pan-tilt-head/`](showcase/pan-tilt-head/)
 
 <details>
-<summary><b>The 34 features</b> in build order, with the parameters each one reads</summary>
+<summary>The brief, the proof sheet, the 34 features and every check</summary>
 
-| Feature | Parameters (value, provenance) |
+**The brief.** A two-axis pan-tilt head driven by two NEMA 17 steppers (31 mm square bolt pattern, Ø22 pilot): the pan motor under the base deck drives the yoke spindle through a beam coupling, the spindle runs in two 608 bearings in a ribbed column and is held by a DIN 705 collar; the tilt cradle runs on Ø8 trunnions in a 608 in each ribbed yoke arm and is driven by the second NEMA 17 through a beam coupling. Cable channels run through the base deck, the yoke plate and up both arms.
+
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r36, with the feature that must meet it:
+
+| Requirement | Feature | Measured | Tolerance | Evidence | Status |
+|---|---|---|---|---|---|
+| 4 x Ø3.4 mm on a Ø43.84 mm bolt circle | Pan motor mount (NEMA 17) | 4 x Ø3.4 on Ø43.841 | ±0.1 mm | computed | PASS |
+| 4 x Ø3.4 mm on a Ø43.84 mm bolt circle | Tilt motor mount (NEMA 17) | 4 x Ø3.4 on Ø43.841 | ±0.1 mm | computed | PASS |
+| 4 x Ø22 mm bore | Trunnion bearing seats (2 x 608) | 4 x Ø22 | ±0.1 mm | computed | PASS |
+| 13 separate part(s) | Machined edge breaks | 13 solid(s) | exact | computed | PASS |
+| Ø22 mm cylinder | Base housing | Ø22 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø8 mm cylinder | Base housing | Ø8 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø22.2 mm cylinder | Base housing | Ø22.2 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø18 mm cylinder | Base housing | Ø18 mm (nearest) | ±0.1 mm | computed | PASS |
+
+**Features**, in build order, with the parameters each one reads (value and provenance):
+
+| Feature | Parameters |
 |---|---|
 | Base housing | `base_d` 110 mm (assumed), `bay_h` 44 mm (assumed), `deck_t` 6 mm (assumed), `wall` 4 mm (assumed) |
 | Spindle column | `boss_d` 40 mm (assumed), `column_cylinder_height_offset` 0.2 mm (assumed), `column_pos_z_offset` 0.2 mm (assumed) |
@@ -264,10 +262,7 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 | Cradle corner rounds | `cradle_d` 70 mm (assumed), `cradle_rounds_safe_fillet_arg3` 6 mm (assumed), `cradle_t` 8 mm (assumed), `drop` 60 mm (assumed) |
 | Machined edge breaks | `edge_breaks_safe_chamfer_arg3` 0.6 mm (assumed) |
 
-</details>
-
-<details>
-<summary><b>Derived values</b>, computed from the parameters</summary>
+**Derived values**, computed from the parameters:
 
 | Value | | How |
 |---|---|---|
@@ -276,10 +271,7 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 | Tilt axis height above the bench | 227.5 mm | stack of the base, column and yoke |
 | NEMA 17 hole circle | 43.841 mm | 31 mm square x sqrt 2 |
 
-</details>
-
-<details>
-<summary><b>Every check</b>: 19 of 19 pass at r36</summary>
+**Every check** at r36:
 
 | Check | Value | Evidence | Status |
 |---|---|---|---|
@@ -316,25 +308,27 @@ Bought parts: 4 x M3 x 8 socket screw (ISO 4762); 4 x M3 x 8 socket screw (ISO 4
   </picture>
 </p>
 
-**The brief.** A precision bench vise with 90 mm jaws and 0.5 to 80 mm opening: a Tr16x4 lead screw (ISO 2904, 4 mm lead) turns in a 6002 bearing (15 x 32 x 9) in the end block, held by a DIN 705 collar, and drives a replaceable nut under the moving jaw; the moving jaw is guided by a tongue in a T-slot and held down by the nut's flange under the ways; both jaws carry replaceable jaw plates on ISO 10642 M6 countersunk screws; a crank handle on a 14 mm hex.
-
-9 parts · 311.5 × 122.0 × 94.0 mm · 24 features · revision r29 · checks: 16 of 16 pass · files in [`showcase/precision-vise/`](showcase/precision-vise/)
-
-**Proof sheet, 6 of 6 requirements proved (r29).** Each requirement of the brief, measured by the kernel on the solid:
-
-| Requirement | Measured | Tolerance | Evidence | Status |
-|---|---|---|---|---|
-| M16x4 thread | 137 helical face(s) at Ø16 | ±0.1 mm | heuristic | PASS |
-| Ø32 mm bore | Ø32 mm (nearest) | ±0.1 mm | computed | PASS |
-| 9 separate part(s) | 9 solid(s) | exact | computed | PASS |
-| Ø32 mm cylinder | Ø32 mm (nearest) | ±0.1 mm | computed | PASS |
-| M16x4 thread | 137 helical face(s) at Ø16 | ±0.1 mm | heuristic | PASS |
-| M16x4 thread | 137 helical face(s) at Ø16 | ±0.1 mm | heuristic | PASS |
+**Proof sheet: 6 of 6 requirements proved (r29)** · checks: 16 of 16 pass · 9 parts · 311.5 × 122.0 × 94.0 mm · [`showcase/precision-vise/`](showcase/precision-vise/)
 
 <details>
-<summary><b>The 24 features</b> in build order, with the parameters each one reads</summary>
+<summary>The brief, the proof sheet, the 24 features and every check</summary>
 
-| Feature | Parameters (value, provenance) |
+**The brief.** A precision bench vise with 90 mm jaws and 0.5 to 80 mm opening: a Tr16x4 lead screw (ISO 2904, 4 mm lead) turns in a 6002 bearing (15 x 32 x 9) in the end block, held by a DIN 705 collar, and drives a replaceable nut under the moving jaw; the moving jaw is guided by a tongue in a T-slot and held down by the nut's flange under the ways; both jaws carry replaceable jaw plates on ISO 10642 M6 countersunk screws; a crank handle on a 14 mm hex.
+
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r29, with the feature that must meet it:
+
+| Requirement | Feature | Measured | Tolerance | Evidence | Status |
+|---|---|---|---|---|---|
+| M16x4 thread | Lead screw | 137 helical face(s) at Ø16 | ±0.1 mm | heuristic | PASS |
+| Ø32 mm bore | Screw bearing seat (6002) | Ø32 mm (nearest) | ±0.1 mm | computed | PASS |
+| 9 separate part(s) | Machined edge breaks | 9 solid(s) | exact | computed | PASS |
+| Ø32 mm cylinder | Body | Ø32 mm (nearest) | ±0.1 mm | computed | PASS |
+| M16x4 thread | Nut thread (Tr16x4) | 137 helical face(s) at Ø16 | ±0.1 mm | heuristic | PASS |
+| M16x4 thread | Lead-screw thread (Tr16x4) | 137 helical face(s) at Ø16 | ±0.1 mm | heuristic | PASS |
+
+**Features**, in build order, with the parameters each one reads (value and provenance):
+
+| Feature | Parameters |
 |---|---|
 | Body | `end_t` 25 mm (assumed), `end_x` 200 mm (assumed), `jaw_w` 90 mm (assumed), `way_z` 40 mm (assumed) |
 | T-slot and screw channel | `end_x` 200 mm (assumed), `slot_w` 30 mm (assumed), `under_w` 44 mm (assumed), `way_z` 40 mm (assumed) |
@@ -361,10 +355,7 @@ Bought parts: 4 x M3 x 8 socket screw (ISO 4762); 4 x M3 x 8 socket screw (ISO 4
 | Edge chamfers | `edge` 1 mm (assumed), `edges_safe_chamfer_arg3` 0.5 mm (assumed), `jaw_h` 40 mm (assumed), `jaw_w` 90 mm (assumed) |
 | Machined edge breaks | `edge_breaks_hw_offset` 0.5 mm (assumed), `edge_breaks_safe_chamfer_arg3` 0.6 mm (assumed), `edge_breaks_safe_chamfer_arg3_2` 0.6 mm (assumed), `under_w` 44 mm (assumed) |
 
-</details>
-
-<details>
-<summary><b>Derived values</b>, computed from the parameters</summary>
+**Derived values**, computed from the parameters:
 
 | Value | | How |
 |---|---|---|
@@ -374,10 +365,7 @@ Bought parts: 4 x M3 x 8 socket screw (ISO 4762); 4 x M3 x 8 socket screw (ISO 4
 | Self-locking margin (friction angle - lead angle, mu 0.15 assumed) | 3.631 deg | atan(mu / cos 15 deg) - lead angle; > 0 holds under load |
 | Thread pitch diameter d2 | 14 mm | ISO 2904: d - P/2 |
 
-</details>
-
-<details>
-<summary><b>Every check</b>: 16 of 16 pass at r29</summary>
+**Every check** at r29:
 
 | Check | Value | Evidence | Status |
 |---|---|---|---|

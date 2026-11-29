@@ -152,7 +152,8 @@ def esc(s: str) -> str:
 
 def f1(v: float) -> str:
     s = "%.1f" % v
-    return s[:-2] if s.endswith(".0") else s
+    s = s[:-2] if s.endswith(".0") else s
+    return s.replace("0.", ".", 1) if s.startswith(("0.", "-0.")) else s
 
 
 class Svg:
@@ -468,6 +469,10 @@ class Camera:
 
 
 CLAY = T["clay"]
+# How finely a drawing is written: coordinates per pixel (10: 0.1 px), outline simplification (px), the step between
+# tone bands, the shortest visible edge run kept (px) and the smallest filled shape kept (its box's longer side, px). The defaults are the README's feature cards; a script with
+# heavy assemblies (readme_showcase.py) sets coarser values for smaller files.
+DRAW = {"grid": 10, "simplify": 0.12, "band": 0.018, "min_edge": 0.0, "min_fill": 0.0}
 
 
 def shade(normals: np.ndarray, cam: Camera, base=CLAY) -> list:
@@ -479,7 +484,7 @@ def shade(normals: np.ndarray, cam: Camera, base=CLAY) -> list:
     k = np.clip(n @ key, 0, 1)
     s = np.clip(n @ sky, 0, 1)
     lum = 0.58 + 0.32 * k + 0.12 * s
-    lum = np.round(lum / 0.018) * 0.018          # tone bands: neighbouring facets of a fillet merge into one shape
+    lum = np.round(lum / DRAW["band"]) * DRAW["band"]          # tone bands: neighbouring facets of a fillet merge into one shape
     h = base.lstrip("#")
     rgb = np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float)
     cols = np.clip(rgb[None, :] * lum[:, None] * 0.98, 0, 255)
@@ -488,14 +493,15 @@ def shade(normals: np.ndarray, cam: Camera, base=CLAY) -> list:
 
 def rel_path(pts, close=True) -> str:
     """A polyline as one move and relative lines (about a third shorter than absolute coordinates)."""
-    q = np.round(np.asarray(pts, float) * 10).astype(int)
-    out = ["M%s %s" % (f1(q[0][0] / 10), f1(q[0][1] / 10))]
+    g = DRAW["grid"]
+    q = np.round(np.asarray(pts, float) * g).astype(int)
+    out = ["M%s %s" % (f1(q[0][0] / g), f1(q[0][1] / g))]
     prev = q[0]
     segs = []
     for cur in q[1:]:
         dx, dy = cur - prev
         if dx or dy:
-            segs.append("%s %s" % (f1(dx / 10), f1(dy / 10)))
+            segs.append("%s %s" % (f1(dx / g), f1(dy / g)))
         prev = cur
     if segs:
         out.append("l" + " ".join(segs).replace(" -", "-"))
@@ -573,7 +579,9 @@ def merged_outline(tris3: np.ndarray, xy: np.ndarray) -> str:
             cur = b
         if len(loop) >= 3:
             pts = np.array([pos[k] for k in loop])
-            pts = rdp(np.vstack([pts, pts[:1]]), 0.12)[:-1] if len(pts) > 4 else pts
+            pts = rdp(np.vstack([pts, pts[:1]]), DRAW["simplify"])[:-1] if len(pts) > 4 else pts
+            if DRAW["min_fill"] and (pts.max(0) - pts.min(0)).max() < DRAW["min_fill"]:
+                continue
             out.append(rel_path(pts))
     return "".join(out)
 
@@ -607,7 +615,9 @@ def _visible_edges(cam: Camera, edges: np.ndarray, zb: np.ndarray, ink: str, wid
                     out.append(rel_path([pts[run], pts[e_]], close=False) if not join else (pts[run], pts[e_]))
                 run = None
     if join and out:
-        out = [rel_path(rdp(np.array(pl), join), close=False) for pl in join_runs(out)]
+        lines = [rdp(np.array(pl), join) for pl in join_runs(out)]
+        out = [rel_path(pl, close=False) for pl in lines
+               if np.linalg.norm(np.diff(pl, axis=0), axis=1).sum() >= DRAW["min_edge"]]
     if not out:
         return ""
     return '<path d="%s" stroke="%s" stroke-width="%s" stroke-linecap="round" fill="none"/>' % ("".join(out), ink, f1(width))
