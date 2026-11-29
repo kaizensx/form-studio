@@ -59,6 +59,11 @@ def journey_review(ui):
     ui.wait_until(lambda: ui.store.get("stage") == "prove", 3, "Check")
     ui.wait_until(lambda: ui.find(name="bench-checks"), 10, "the Bench in the Review pane")
     rows = [e for e in bench(ui)["entries"] if e["chapter"] == "check" and e["state"] != "n/a"]
+    # the engine's answer above is the one the window must show: the window is asked again and the rows compared once
+    # its answer lands (a study measured meanwhile, mass by the size line, is then current in both)
+    ui.run_js("Store.loadBench()")
+    ui.wait_until(lambda: all(ui.js("(Store.benchEntry(%r) || {}).state" % e["id"]) == e["state"] for e in rows), 10,
+                  "the window's Bench to match the engine's")
     ui.check(len(rows) >= 8, f"the studies of a printed box are listed ({len(rows)})")
     for e in rows:                                     # every study the engine lists is a line, with the engine's state
         line = ui.find(name="bench-" + e["id"])

@@ -2685,6 +2685,9 @@ QtObject {
         for (var i = 0; i < es.length; i++) if (es[i].id === id) return es[i]
         return null
     }
+    // a mode shows its Bench chapter: what it lists is asked again on the way in, so a row measured while another
+    // mode was open (mass, by the size line) never reads "not run" when the engine already has it
+    onStageChanged: if (pid && bench) loadBench()
     property var _benchPoll: Timer { interval: 1200; repeat: true; running: !!s.bench && !!s.bench.counts && s.bench.counts.running > 0; onTriggered: s.loadBench() }
     function runStudy(id, force) {
         var e = benchEntry(id)
