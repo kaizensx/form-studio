@@ -1123,6 +1123,11 @@ Item {
             Rectangle { parent: scroll; z: 3; anchors.bottom: parent.bottom; anchors.bottomMargin: 5; anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 4; radius: 2; color: Theme.alpha(Theme.lineBase, 0.22)
                 opacity: scroll.contentHeight > scroll.height + 4 && scroll.contentY < 4 ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.base } } }
             Connections { target: Store; function onRevealInspector(y) { scroll.contentY = Math.max(0, Math.min(scroll.contentHeight - scroll.height, y)) } }
+            Connections { target: Store; function onShowInspector(top, h) {
+                var span = Math.min(h, scroll.height - 16), want = scroll.contentY
+                if (top < want) want = top
+                else if (top + span > want + scroll.height) want = top + span - scroll.height
+                scroll.contentY = Math.max(0, Math.min(scroll.contentHeight - scroll.height, want)) } }
             Column {
                 id: body; x: Store.stage === "shape" || Store.stage === "document" ? 6 : 16; y: 0; width: parent.width - 2 * x; spacing: 14
                 // the mode's chapter of the Bench (Check: studies, Make: routes, Document: documents), one row grammar;

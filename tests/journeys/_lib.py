@@ -200,6 +200,10 @@ def dock(ui, label):
         ui.wait_until(lambda: ui.js("Store.mode") == mode, 3, mode)
         ui.settle(260)
     tool(ui, tid)
+    # Check's own tools (Analyze, History, Assembly) are put down when you leave Check (Workspace.qml onModeChanged):
+    # a person using one stays in Check
+    if mode == "prove" and tid in ("analyze", "history", "assembly"):
+        return
     if there and not ui.store.get("sheet") and not ui.js("!!Store.layers"):      # a sheet or the print simulation is where it leads
         ui.settle(120)
         ui.click("stage-" + ("shape" if was == "brief" else "prove" if was == "fit" else was))

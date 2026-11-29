@@ -830,6 +830,7 @@ QtObject {
         return saveConfig({ "slicer.enabled": !on }).then(function (r) { if (pid) refresh(); return r })
     }
     signal revealInspector(real y)     // scroll the stage inspector (y in its content; a large value = the end)
+    signal showInspector(real top, real h)   // bring rows top..top+h of the inspector's content into view, moving it as little as it takes
     function simulate(o) { simAsk = o || ({}); if (!layers) showLayers(true) }
     // Open a native file or folder dialog. Under the interaction tests (form/app/uitest.py) no native window opens:
     // the dialog is answered at once with a path in the test's folder, so its own onAccepted handler runs as usual.

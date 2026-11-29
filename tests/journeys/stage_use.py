@@ -20,8 +20,9 @@ TALK = [{"t": "user", "text": "make the walls a little thicker and add vents to 
 
 
 def _centre(ui):
-    """How far the part's middle is from the middle of the free stage, in px (x, y), and the camera's distance."""
-    return ui.js("(function(){var v=Store.viewer,c=v._px(v.center(v.bounds));return [c.x-(v.insetLeft+v.width-v.insetRight)/2,c.y-(v.insetTop+v.height-v.insetBottom)/2,v.dist]})()")
+    """How far the part's middle is from where it belongs, in px (x, y), and the camera's distance: the middle of the
+    free stage across, and `lift` px above its middle (the eye reads a centred part as low; Workspace.qml sets it)."""
+    return ui.js("(function(){var v=Store.viewer,c=v._px(v.center(v.bounds));return [c.x-(v.insetLeft+v.width-v.insetRight)/2,c.y-((v.insetTop+v.height-v.insetBottom)/2-v.lift),v.dist]})()")
 
 
 def _enter(ui, pid, talk_open=True, build=False):
