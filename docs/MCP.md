@@ -1703,7 +1703,12 @@ size parameter is bound to the dimension it is (proved by a nudged rebuild when 
 "fits": [{"class": "H7", "at": selector}], "surface": [{"ra": 1.6, "at": selector}], "general": "m",
 "holes": "baseline"|"chain", "notes": [...]}; selector: {"feature": id, "normal": [x,y,z]}, {"feature": id,
 "cylinder": true, "d": mm}, {"param": key} or {"face": i}. GD&T is drawn only where declared. Returns the PDF,
-SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and the report.
+SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and the report; report.dropped lists
+the dimensions left out when the sheet crowds (the scale never goes more than one ISO step below the one the
+views fit at). kind="assembly" (a design with several parts): sheet 1 with views, a section, item balloons
+(ISO 6433), the parts list (ISO 7573: item, qty, part name, material) and only overall and interface sizes,
+then one dimensioned sheet per item; kind="assembly_only": sheet 1 alone. Returns SVG, PDF and PNG per sheet,
+one PDF of every sheet, the BOM and the report (balloons, sheets with scale and dropped).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1713,6 +1718,7 @@ SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and t
 | `rev` | integer \| null |  |
 | `spec` | object \| null |  |
 | `prove` | boolean |  |
+| `kind` | string |  |
 
 ### `export_pmi`
 

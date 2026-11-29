@@ -977,8 +977,10 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
   (ISO 5456-2) and an isometric; visible edges wide, tangent edges narrow, hidden edges dashed and left out where a
   visible edge covers them (ISO 128-2). A full section through the bores with 45° hatching and its cutting plane; a
   detail view, circled and lettered, of a chamfer too small to read at the sheet's scale.
-- **The sheet.** A4 to A0 and ANSI A to E, the largest ISO 5455 scale at which the views and their dimensions fit,
-  an ISO 5457 border with centring marks and an ISO 7200 title block: title, number, revision, date, material and
+- **The sheet.** A4 to A0 and ANSI A to E. The views fix the scale: the largest ISO 5455 scale at which they fit, or
+  one step below it so that every dimension fits. A sheet still crowded there leaves out its least important
+  dimensions (radii first, then hole locations, then diameters; never a size parameter or an overall size) rather
+  than shrink the views further, and the report lists each one it left out. An ISO 5457 border with centring marks and an ISO 7200 title block: title, number, revision, date, material and
   computed mass when the design has a material, the general tolerance, the projection symbol and the geometry hash
   (the release hash once released). A field Form Studio does not know stays empty.
 - **Dimensions are the parameters.** Sizes are measured on the solid (plane levels, hole and boss diameters, radii,
@@ -986,6 +988,13 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
   again with the parameter nudged to prove which size moves. The report states "N of N size parameters dimensioned,
   0 twice", lists the parameters with no size of their own and what each drives, and `form drawing set` (or the
   app) changes a dimension by committing its parameter.
+- **Assembly drawings.** For a design with several parts, `drawing` with `kind="assembly"` makes sheet 1: views
+  without hidden lines, a full section through the middle with each part hatched at its own angle and spacing, item
+  balloons (ISO 6433) kept in order round the view so leaders do not cross, and the parts list above the title block
+  (ISO 7573: item, quantity, part name, material as declared). It carries only the overall sizes and the interface
+  sizes, the diameters that reach the outside of the assembly. Equal parts are one item with a quantity. Each item
+  then gets its own dimensioned detail sheet, numbered N of M. Every sheet is written as SVG, PDF and PNG, with one
+  PDF of all the sheets. `kind="assembly_only"` makes sheet 1 alone.
 - **Placement without overlaps.** Linear dimensions are packed into tiers per view side, shortest nearest the part;
   text never sits on an extension line; baseline dimensions nest and chain dimensions share a line (ISO 129-1,
   `"holes": "baseline" | "chain"`); leaders, frames and symbols search for free space. Every sheet reports its

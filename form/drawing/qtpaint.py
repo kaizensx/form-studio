@@ -180,9 +180,35 @@ def do_read(job):
     return {"pages": pages}
 
 
+def do_pages(job):
+    """Several sheets as the pages of one PDF."""
+    from PySide6.QtCore import QMarginsF, QSizeF
+    from PySide6.QtGui import QPageLayout, QPageSize, QPainter, QPdfWriter
+    _app()
+    sheets = job["pages"]
+    w = QPdfWriter(job["pdf"])
+    w.setResolution(72)
+    w.setTitle(sheets[0].get("title", "Drawing"))
+    w.setCreator("Form Studio")
+
+    def layout(sh):
+        W, H = sh["size"]
+        return QPageLayout(QPageSize(QSizeF(W, H), QPageSize.Millimeter), QPageLayout.Portrait, QMarginsF(0, 0, 0, 0))
+    w.setPageLayout(layout(sheets[0]))
+    p = QPainter(w)
+    p.setRenderHint(QPainter.Antialiasing)
+    for i, sh in enumerate(sheets):
+        if i:
+            w.setPageLayout(layout(sh))
+            w.newPage()
+        paint(p, sh, 72 / 25.4, sh["size"][1])
+    p.end()
+    return {"pdf": job["pdf"], "pages": len(sheets)}
+
+
 def main():
     job = json.load(open(sys.argv[1], encoding="utf-8"))
-    out = do_read(job) if job.get("read_pdf") else do_paint(job)
+    out = do_read(job) if job.get("read_pdf") else do_pages(job) if job.get("pages") else do_paint(job)
     sys.stdout.write(json.dumps(out) + "\n")
 
 

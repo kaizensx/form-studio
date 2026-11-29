@@ -55,4 +55,21 @@ def op_drawing_pmi(key, recipe_id, values, path, annotations):
     return {"path": path, "written": written, "read_back": pmi.read(path)}
 
 
-KERNEL_OPS = {"drawing_views": op_drawing_views, "drawing_pmi": op_drawing_pmi}
+def op_drawing_assembly(key, recipe_id, values, details=True):
+    """The assembly drawing's kernel part (form/drawing/assembly.py collect): every part where the assembly puts it
+    and by itself. A design without an assembly() and with one solid is refused: it has one sheet, the drawing."""
+    from .. import assembly as asm
+    from .. import kernel
+    from . import assembly as A
+    model = kernel._get_near(key, recipe_id, values, 0.1)
+    a = asm.get(model)
+    if a is None:
+        raise ValueError("This design is one part: it has no assembly drawing. Make the drawing instead.")
+    if a.get("error"):
+        raise ValueError(f"The design's assembly cannot be used: {a['error']}")
+    parts = [{"id": pt.id, "label": pt.label, "material": pt.material, "shape": placed, "own": own}
+             for pt, own, placed in zip(a["spec"].parts, a["printed"], a["placed"])]
+    return A.collect(parts, details=details)
+
+
+KERNEL_OPS = {"drawing_views": op_drawing_views, "drawing_pmi": op_drawing_pmi, "drawing_assembly": op_drawing_assembly}
