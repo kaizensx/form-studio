@@ -50,7 +50,8 @@ where the old F was 40 × 48, so a replica's mark box goes from 15 × 18 to 18 �
 |---|---|
 | Header lockup, dark theme | `brand/readme/lockup-dark.svg` (or `.png`, 923 × 192, shown at 96 px tall) |
 | Header lockup, light theme | `brand/readme/lockup-light.svg` (or `.png`) |
-| The banner at the top (`docs/readme/banner.png`) | `brand/readme/banner.png` (2400 × 1260, the social card at 2x) |
+| The banner at the top (`docs/readme/banner.png`) | `brand/readme/banner.png` (2400 × 1260, the social card at 2x); `brand/readme/banner-light.png` for GitHub's light theme |
+| Discord #welcome art (`scripts/discord/setup_server.py` reads `docs/readme/banner.png`) | the same banner, once the README branch copies it |
 
 For a header that follows GitHub's theme:
 

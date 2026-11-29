@@ -28,10 +28,10 @@ record of the choice.
 | `animated-mark.svg`, `animated-lockup.svg` (and `-light`) | The reveal, in SVG and CSS (below) |
 | `animated-mark-static.svg` (and `-light`) | The reveal's last frame, for reduced motion or where nothing should move |
 | `web/` | Favicons, touch and manifest icons, the 1200 × 630 social card |
-| `readme/` | The README's header lockups (dark and light) and banner |
+| `readme/` | The README's header lockups (dark and light) and banner (`banner.png` on the workspace room `#22282f` to `#17181a`, `banner-light.png` on paper) |
 | `upload/` | What the owner uploads by hand: GitHub, Discord ([`OWNER_STEPS.md`](OWNER_STEPS.md)) |
 | `previews/` | Sheets to look at: the mark at 16 to 256 px, the app icon at Dock sizes, the reveal frame by frame |
-| `og-part.png` | A real build (the planetary gear stage, rendered by scripts/media/showcase), on the right of the social card |
+| `cad-part.png`, `cad_part.py` | The build on the social card and the README banner: the two-stage planetary gearbox from the engine's showcase export (branch `showcase`, `showcase/planetary-gearbox/features.glb` and `explode.json`, exploded to 0.45), drawn in the app's CAD look (flat light grey, crisp edges, orthographic; no photoreal render). Redraw it with `.venv/bin/python brand/cad_part.py features.glb explode.json --explode-k=0.45 --size 1400x1000` |
 | `build.py` | Builds all of the above, the app's icons and the outlines `Logo.qml` draws |
 
 Where each surface takes its files from: [`ROLLOUT.md`](ROLLOUT.md).

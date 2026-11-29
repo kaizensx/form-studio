@@ -13,7 +13,8 @@ Writes:
                          wordmark(-light), animated-mark(-light), animated-lockup(-light), animated-mark-static(-light)
   brand/web/             favicon.ico, favicon.svg, favicon-32.png, apple-touch-icon.png, icon-192.png, icon-512.png,
                          icon-maskable-512.png, og.png (1200x630)
-  brand/readme/          lockup-dark.svg/png, lockup-light.svg/png (the README header), banner.png (2400x1260)
+  brand/readme/          lockup-dark.svg/png, lockup-light.svg/png (the README header), banner.png and
+                         banner-light.png (2400x1260)
   brand/upload/          the files the owner uploads by hand (brand/OWNER_STEPS.md)
   brand/previews/        sheets to look at: the mark at sizes, the app icon at Dock sizes, the reveal's frames
   form/app/assets/       icon.svg, icon.png, icon-16...512.png, icon.icns (macOS only), icon.ico
@@ -415,6 +416,7 @@ def build_web(wm):
         v = [float(x) for x in LOCK_VB.split()]
         save(render(t, round(v[2] * 192 / v[3]), 192), README_DIR / f"{name}.png")    # 96 px tall at 2x
     save(og_card(wm, 1200, 630, scale=2), README_DIR / "banner.png")
+    save(og_card(wm, 1200, 630, scale=2, light=True), README_DIR / "banner-light.png")
 
 
 def build_upload(wm):
@@ -430,7 +432,6 @@ def build_upload(wm):
 
 
 # ── the social card (1200x630, GitHub's 1280x640, the README banner at 2x) ────────────────────────────────────
-KEY = (255, 233, 207)
 
 
 def _geist(weight: int, px: int, mono: bool = False):
@@ -451,13 +452,6 @@ def _geist(weight: int, px: int, mono: bool = False):
     return f
 
 
-def _room(p: QPainter, W, H):
-    floor = QLinearGradient(0, 0, 0, H)                  # the sweep of the studio floor
-    for at, c in ((0, "#0a0a0b"), (.38, "#131314"), (.6, "#1b1b1c"), (1, "#0d0d0e")):
-        floor.setColorAt(at, QColor(c))
-    p.fillRect(QRectF(0, 0, W, H), floor)
-
-
 def _painter(im: QImage, scale=1) -> QPainter:
     p = QPainter(im)
     p.scale(scale, scale)
@@ -466,30 +460,39 @@ def _painter(im: QImage, scale=1) -> QPainter:
     return p
 
 
-def og_card(wm, W: int, H: int, scale: int = 1, mark: float = 96) -> QImage:
-    """The lockup in the studio's room, two lines, and a real build photographed in the app (brand/og-part.png)
-    standing in the key light. `mark` is the mark's height in px on the card."""
-    from PySide6.QtGui import QFont, QRadialGradient
+WORKSPACE = ("#22282f", "#17181a")            # the workspace room, top to bottom (the app's 3D view)
+WORKSPACE_LIGHT = ("#f4f2ee", "#e2dfd9")      # the same on paper
+
+
+def _workspace(p: QPainter, W, H, light=False):
+    top, foot = WORKSPACE_LIGHT if light else WORKSPACE
+    g = QLinearGradient(0, 0, 0, H)
+    g.setColorAt(0, QColor(top))
+    g.setColorAt(1, QColor(foot))
+    p.fillRect(QRectF(0, 0, W, H), g)
+
+
+def og_card(wm, W: int, H: int, scale: int = 1, mark: float = 96, light: bool = False) -> QImage:
+    """The lockup on the workspace room, two lines, and a real build drawn in the app's CAD look (brand/cad-part.png:
+    the planetary gearbox from the engine's showcase export, flat grey with crisp edges; brand/cad_part.py).
+    `mark` is the mark's height in px on the card."""
+    from PySide6.QtGui import QFont
+    c = LIGHT if light else DARK
     im = QImage(W * scale, H * scale, QImage.Format.Format_ARGB32_Premultiplied)
-    im.fill(QColor(ROOM))
+    im.fill(QColor(PAPER if light else ROOM))
     p = _painter(im, scale)
-    _room(p, W, H)
-    lk = lockup_svg(DARK, wm)
+    _workspace(p, W, H, light)
+    lk = lockup_svg(c, wm)
     left = 72 * W / 1200
     v = [float(x) for x in LOCK_VB.split()]
     lh = float(mark) * v[3] / SIDE                    # the lockup's box, so the plate itself is `mark` tall
     lw = lh * v[2] / v[3]
-    part = HERE / "og-part.png"
+    part = HERE / "cad-part.png"
     if part.exists():
-        pim = to_qimage_soft(QImage(str(part)))
-        th = 600 * H / 630
-        tw = round(pim.width() * th / pim.height())
-        x, top = max(W - tw + 70, left + lw - 36), (H - th) / 2 + 20
-        pool = QRadialGradient(x + tw * 0.5, top + th * 0.62, tw * 0.62)
-        pool.setColorAt(0, QColor(*KEY, 46))
-        pool.setColorAt(.55, QColor(*KEY, 14))
-        pool.setColorAt(1, QColor(*KEY, 0))
-        p.fillRect(QRectF(0, 0, W, H), pool)
+        pim = QImage(str(part))
+        tw = 600 * W / 1200                           # the whole build, clear of the wordmark and the edge
+        th = tw * pim.height() / pim.width()
+        x, top = max(W - tw - 12 * W / 1200, left + lw + 8), (H - th) / 2 + 4
         p.drawImage(QRectF(x, top, tw, th), pim)
     size = 34
     lead = round(size * 1.38)
@@ -499,55 +502,36 @@ def og_card(wm, W: int, H: int, scale: int = 1, mark: float = 96) -> QImage:
     QSvgRenderer(QByteArray(lk.encode())).render(p, QRectF(left - 6 * lh / v[3], y, lw, lh))
     p.setFont(_geist(450, size))
     base = round(y + lh + size * 1.6)
-    p.setPen(QColor(INK))
+    p.setPen(QColor(c["ink"]))
     p.drawText(round(left), base, "Describe anything.")
-    p.setPen(QColor(INK2))
+    p.setPen(QColor(c["ink2"]))
     p.drawText(round(left), base + lead, "The open-source AI CAD studio.")
     f = _geist(500, cap, mono=True)
     f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, cap * 0.16)
     p.setFont(f)
     cy = base + lead + cap * 3.4
+    accent = QColor(c["datum"])
+    halo = QColor(accent)
+    halo.setAlpha(56)
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(62, 230, 255, 56))
+    p.setBrush(halo)
     p.drawEllipse(QRectF(left - 4, cy - cap * 0.36 - 7, 14, 14))
-    p.setBrush(QColor(DATUM))
+    p.setBrush(accent)
     p.drawEllipse(QRectF(left, cy - cap * 0.36 - 3, 6, 6))
-    p.setPen(QColor(DATUM))
+    p.setPen(accent)
     p.drawText(round(left + 20), round(cy), "MIT · MACOS · WINDOWS · LINUX")
     p.end()
     return im
 
 
-def to_qimage_soft(pim: QImage) -> QImage:
-    """The build's photograph with its own dark backdrop faded out towards its edges."""
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter
-    src = to_pil(pim)
-    w, h = src.size
-    mask = Image.new("L", (w, h), 0)
-    d = ImageDraw.Draw(mask)
-    d.ellipse((w * 0.10, h * 0.10, w * 1.02, h * 0.92), fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(w * 0.075))
-    src.putalpha(ImageChops.multiply(src.getchannel("A"), mask))
-    buf = io.BytesIO()
-    src.save(buf, "PNG")
-    out = QImage()
-    out.loadFromData(buf.getvalue(), "PNG")
-    return out
-
-
 def discord_banner(wm) -> QImage:
-    """960x540: the lockup in the room, under the key light. Discord crops the banner's edges in places, so
-    everything that matters sits in the middle half."""
-    from PySide6.QtGui import QRadialGradient
+    """960x540: the lockup on the workspace room. Discord crops the banner's edges in places, so everything that
+    matters sits in the middle half."""
     W, H = 960, 540
     im = QImage(W, H, QImage.Format.Format_ARGB32_Premultiplied)
     im.fill(QColor(ROOM))
     p = _painter(im)
-    _room(p, W, H)
-    pool = QRadialGradient(W / 2, H * 0.62, W * 0.42)
-    pool.setColorAt(0, QColor(*KEY, 30))
-    pool.setColorAt(1, QColor(*KEY, 0))
-    p.fillRect(QRectF(0, 0, W, H), pool)
+    _workspace(p, W, H)
     v = [float(x) for x in LOCK_VB.split()]
     lh = 84 * v[3] / SIDE
     lw = lh * v[2] / v[3]
