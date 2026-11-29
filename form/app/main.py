@@ -87,6 +87,49 @@ def _ghost(win) -> None:
     win.setOpacity(0.0)
 
 
+FOCUS_SYMBOL = "_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_19SynchronousDeliveryEEEvP7QWindowN2Qt11FocusReasonE"
+
+
+def _pe_exports(path) -> list[str]:
+    """The exported names of a Windows DLL (its PE export table), read from the file."""
+    import struct
+    data = Path(path).read_bytes()
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    n_sec, opt_size = struct.unpack_from("<H", data, pe + 6)[0], struct.unpack_from("<H", data, pe + 20)[0]
+    opt = pe + 24
+    dirs = opt + (112 if struct.unpack_from("<H", data, opt)[0] == 0x20B else 96)
+    exp_rva = struct.unpack_from("<I", data, dirs)[0]
+    secs = [struct.unpack_from("<IIII", data, opt + opt_size + 40 * i + 8) for i in range(n_sec)]
+
+    def off(rva):
+        for vsize, va, rsize, raw in secs:
+            if va <= rva < va + max(vsize, rsize):
+                return rva - va + raw
+        raise ValueError(rva)
+    e = off(exp_rva)
+    n_names, names_rva = struct.unpack_from("<I", data, e + 24)[0], struct.unpack_from("<I", data, e + 32)[0]
+    out = []
+    for i in range(n_names):
+        o = off(struct.unpack_from("<I", data, off(names_rva) + 4 * i)[0])
+        out.append(data[o:data.index(b"\0", o)].decode("ascii", "replace"))
+    return out
+
+
+def focus_function(lib, path):
+    """QWindowSystemInterface::handleFocusWindowChanged<SynchronousDelivery>(QWindow *, Qt::FocusReason) from QtGui:
+    its Itanium name (macOS, Linux), or on Windows the MSVC-mangled export that names the same template (looked up in
+    the DLL's export table, since the mangling spells the types differently)."""
+    try:
+        return getattr(lib, FOCUS_SYMBOL)
+    except AttributeError:
+        pass
+    if str(path).lower().endswith(".dll"):
+        for name in _pe_exports(path):
+            if "handleFocusWindowChanged" in name and "SynchronousDelivery" in name:
+                return lib[name]
+    return None
+
+
 def ghost_focus(win) -> bool:
     """Tell Qt this window has the keyboard without asking the system for it (a ghost window never takes it from
     the person at the desk). Qt Quick's Shortcuts fire only in Qt's focus window."""
@@ -104,7 +147,9 @@ def ghost_focus(win) -> bool:
                 break
         if lib is None:
             return False
-        fn = getattr(lib, "_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_19SynchronousDeliveryEEEvP7QWindowN2Qt11FocusReasonE")
+        fn = focus_function(lib, cand)
+        if fn is None:
+            return False
         fn.argtypes, fn.restype = [ctypes.c_void_p, ctypes.c_int], None
         fn(shiboken6.getCppPointer(win)[0], 7)          # Qt::OtherFocusReason
         QCoreApplication.processEvents()

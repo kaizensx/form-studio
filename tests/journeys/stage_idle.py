@@ -30,28 +30,17 @@ def inactive(ui):
     import ctypes
     from pathlib import Path
     from PySide6 import QtGui
-    lib = None
+    from form.app.main import focus_function
+    lib = fn = None
     for cand in (Path(QtGui.__file__).parent / "Qt" / "lib" / "QtGui.framework" / "Versions" / "A" / "QtGui",
                  Path(QtGui.__file__).parent / "Qt" / "lib" / "libQt6Gui.so.6", Path(QtGui.__file__).parent / "Qt6Gui.dll"):
         if cand.exists():
             lib = ctypes.CDLL(str(cand))
+            fn = focus_function(lib, cand)        # the Itanium name, or on Windows the MSVC export of the same function
             break
-    try:
-        fn = getattr(lib, "_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_19SynchronousDeliveryEEEvP7QWindowN2Qt11FocusReasonE")
-    except AttributeError:
-        fn = None                # Windows: Qt is built with MSVC, whose names are mangled otherwise
-    if fn is not None:
-        fn.argtypes, fn.restype = [ctypes.c_void_p, ctypes.c_int], None
-        fn(None, 7)
-    else:
-        # another window of this process takes the front (a CI runner's desktop is nobody's: FORM_UI_HOST=1, the only
-        # place a Windows journey opens a window)
-        from PySide6.QtGui import QWindow
-        other = QWindow()
-        other.setGeometry(0, 0, 1, 1)
-        other.show()
-        other.requestActivate()
-        ui._keep_inactive = other    # kept alive until the next activation
+    ui.check(fn is not None, "Qt's focus can be set without the window system (QWindowSystemInterface)")
+    fn.argtypes, fn.restype = [ctypes.c_void_p, ctypes.c_int], None
+    fn(None, 7)
     QCoreApplication.processEvents()
     ui.wait_until(lambda: QGuiApplication.focusWindow() is None and not ui.win.isActive(), 3, "the window to be inactive")
 
