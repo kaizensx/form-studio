@@ -78,7 +78,7 @@ DEFAULTS = {
     # Both are the "Use in Form Studio" switches of Settings › Modules (form/use.py).
     "recon": {"cadfit": False, "learned": True},
     # "Use in Form Studio" for the other optional engines and apps (form/use.py): false = installed but never called.
-    "use": {"coacd": True, "mujoco": True, "corpus": True, "blender": True, "freecad": True, "openscad": True, "kicad": True,
+    "use": {"coacd": True, "mujoco": True, "corpus": True, "library": True, "blender": True, "freecad": True, "openscad": True, "kicad": True,
             "freerouting": False, "bambu": True, "orca": True, "prusa": True, "superslicer": True, "qidi": True, "elegoo": True,
             "snapmaker": True},
     # "Use my own copy" (form/modules/apps.py, Settings › Modules): true runs the person's own installation of that

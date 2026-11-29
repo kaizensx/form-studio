@@ -58,6 +58,27 @@ def first_sentence(text: str) -> str:
     return out.replace("|", "\\|")
 
 
+LIBRARY = """\
+## Study library (optional)
+
+`design_examples` can also search a local CAD study library: a folder of indexed CAD models built outside Form
+Studio (`index.sqlite`, `emb.f16.npy`, `sig.f32.npy`, `sig_cols.json`, an embedding model and `curated/curated.json`).
+The folder is `$FORM_LIBRARY`, else `[exemplars] library` in studio.toml, else `~/FORM-library`. Without it the tool
+behaves exactly as before. Settings can switch it off (`[use] library`, or `FORM_USE_EXEMPLARS_LIBRARY=0`).
+
+- `query=...` ends with up to three library hits, tier `library`, always after Form's own exemplars.
+- `pattern=...` searches the library alone; words that name a mechanism search its assemblies.
+- `licence="ship"` (the default) keeps only models whose licence allows copying. Each carries `may_copy: true`, a
+  short snippet and an attribution line. `licence="any"` adds `study_only` and `copyleft` models as a pattern (the
+  operations used) and notes, never code.
+- `design_guide` adds a "Seen in the library" block (`seen_in_library`) to the mechanisms, dfm, surfacing and
+  texture topics.
+
+The library is read as data: its code is never run or imported, and it is loaded once, on the first query (a warm
+query takes about 0.2 s on 573k models). Models that mention text-to-cad are never returned.
+
+"""
+
 SKILLS = """\
 ## Skills
 
@@ -111,7 +132,7 @@ def main():
     ro = lambda t: bool(t.annotations and t.annotations.read_only_hint)  # noqa: E731
     always = ", ".join(f"`{n}`" for n in mcp_server.ALWAYS_LOAD)
     lines = [INTRO, "```", mcp_server.INSTRUCTIONS.strip(), "```", "",
-             SKILLS, "", *extension_lines(), QUESTIONS, "", SEARCH.format(always=always), "",
+             LIBRARY + SKILLS, "", *extension_lines(), QUESTIONS, "", SEARCH.format(always=always), "",
              "## Tools at a glance", "",
              f"{len(tools)} tools. Read-only tools never change a project.", "",
              "| Tool | Access | What it does |", "|---|---|---|"]
