@@ -48,9 +48,6 @@ export async function initHow() {
 // ---------- 1. Home: the brief typed into the composer, then Design it ----------
 function home(d) {
   const out = $("#hw-type"), go = $("#hw-go");
-  $("#hw-printer").textContent = d.slice_meta ? d.slice_meta.presets.machine.name : "";
-  const h = new Date().getHours();
-  $("#how-win .greet").textContent = h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   let shown = -1;
   return (g) => {
     const n = Math.round(span(g, 0, 0.8) * d.brief.length);

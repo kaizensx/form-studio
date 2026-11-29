@@ -77,21 +77,28 @@
 .d-cap .d-b { height: 32px; min-width: 32px; padding: 0 9px; border-radius: 16px; display: flex; align-items: center; gap: 8px; color: var(--d-ink2); }
 .desk kbd { font: 500 11px/1 var(--mono); color: var(--d-ink3); }
 
-.d-stages { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); height: 52px; border-radius: 26px; display: flex; padding: 4px; gap: 2px; }
-.d-seg { min-width: 104px; padding: 0 16px; border-radius: 22px; display: grid; align-content: center; justify-items: center; gap: 1px; }
+.d-stages { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); height: 44px; border-radius: 22px; display: flex; padding: 4px; gap: 2px; }
+.d-seg { min-width: 104px; padding: 0 16px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 7px; }
+/* one line: the mode's word, and a small dot when its state is worth a glance (the line of state is its tooltip) */
+.d-seg span { font-size: 0 !important; width: 0; height: 6px; border-radius: 50%; flex: none; } .d-seg span.pass, .d-seg span.warn { width: 6px; background: currentColor; }
 .d-seg b { font-size: 13.5px; font-weight: 600; color: var(--d-ink2); letter-spacing: -.01em; } .d-seg span { font-size: 11px; color: var(--d-ink3); white-space: nowrap; transition: color 220ms; }
 .d-seg.on { background: var(--d-glass2); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); } .d-seg.on b { color: var(--d-ink); } .d-seg.on span { color: var(--d-accent); }
 .d-seg .pass { color: var(--d-pass); } .d-seg .warn { color: var(--d-warn); }
 
-.d-ribbon { position: absolute; left: 20px; top: 76px; height: 40px; max-width: 996px; overflow: hidden; border-radius: 20px; padding: 0 5px; display: flex; align-items: center; gap: 1px; white-space: nowrap; font-size: 13.5px; color: var(--d-ink2); transition: opacity 300ms, left 340ms var(--ease-out); }
+.d-ribbon { position: absolute; left: 20px; right: 20px; top: 70px; height: 40px; overflow: hidden; border-radius: 20px; padding: 0 5px; display: flex; align-items: center; gap: 1px; white-space: nowrap; font-size: 13.5px; color: var(--d-ink2); transition: opacity 300ms, left 340ms var(--ease-out); }
 .d-ribbon .t { flex: none; height: 30px; padding: 0 10px; border-radius: 15px; display: inline-flex; align-items: center; gap: 7px; } .d-ribbon .t em { font-style: normal; }
 .d-ribbon .t.io { width: 32px; padding: 0; justify-content: center; } .d-ribbon .t.on { background: var(--d-send); color: var(--d-send-ink); }
 .d-ribbon .cap { flex: none; font: 500 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--d-ink3); padding: 0 6px 0 8px; }
-.d-ribbon > i { flex: none; width: 1px; height: 18px; background: var(--d-line); margin: 0 6px; }
-.d-rail { position: absolute; left: 20px; top: 130px; width: 44px; border-radius: 22px; padding: 6px; display: grid; gap: 6px; justify-items: center; color: var(--d-ink2); transition: opacity 300ms; }
+/* the groups share the room between all the rules (the one before Hide too), up to 44 px a side; then they stand
+   together in the middle, the four tools at the left end and Hide at the right */
+.d-ribbon > i { flex: 0 1 89px; min-width: 13px; height: 18px; background: linear-gradient(var(--d-line), var(--d-line)) center / 1px 100% no-repeat; }
+.d-ribbon > i:first-of-type + .cap { margin-left: auto; } .d-ribbon > i:last-of-type { margin-left: auto; }
+.d-rail { position: absolute; left: 20px; top: 499px; transform: translateY(-50%); width: 44px; border-radius: 22px; padding: 6px; display: grid; gap: 6px; justify-items: center; color: var(--d-ink2); transition: top 220ms var(--ease-out), transform 220ms var(--ease-out); }
+.d-rail hr { width: 20px; border: 0; border-top: 1px solid var(--d-line); margin: 0; }
 .d-rail span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 16px; }
 .d-rail .me { font: 600 12px var(--sans); color: var(--d-accent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--d-accent) 60%, transparent); background: color-mix(in srgb, var(--d-accent) 12%, transparent); }
-.desk.talking .d-rail { opacity: 0; } .desk-frame:not(.compact) .desk.talking .d-ribbon { left: 364px; max-width: 712px; } .desk.talking .d-ribbon .cap, .desk.talking .d-ribbon .t:not(.io) em { display: none; }
+/* with the conversation open the rail is part of its column: a strip at its left, inside the same glass */
+.desk-frame:not(.compact) .desk.talking .d-rail { top: 124px; transform: none; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 2; }
 .d-dock { position: absolute; left: 20px; top: 80px; width: 48px; border-radius: 24px; padding: 6px; display: grid; gap: 2px; justify-items: center; transition: opacity 300ms; }
 .d-dock span { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--d-ink2); }
 .d-dock span.on { background: var(--d-send); color: var(--d-send-ink); } .d-dock hr { width: 20px; border: 0; border-top: 1px solid var(--d-line); margin: 4px 0; }
@@ -102,7 +109,7 @@
 .d-pipe .mono { font-size: 11.5px; letter-spacing: -.02em; color: var(--d-ink2); margin: 0 auto 0 6px; white-space: nowrap; }
 .d-switch { flex: none; width: 30px; height: 18px; border-radius: 9px; background: var(--d-accent); padding: 0 !important; position: relative; } .d-switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--d-send-ink); }
 
-.d-views { position: absolute; left: 1028px; top: 76px; width: 64px; display: grid; justify-items: center; gap: 10px; transition: opacity 300ms; }
+.d-views { position: absolute; left: 1028px; top: 118px; width: 64px; display: grid; justify-items: center; gap: 10px; transition: opacity 300ms; }
 .d-cube { width: 64px; height: 64px; border-radius: 18px !important; display: grid !important; place-items: center; } .d-cube svg { width: 40px; height: 40px; } .d-cube path { stroke: var(--d-accent); stroke-width: 1.3; stroke-linejoin: round; }
 .d-cube .t { fill: color-mix(in srgb, var(--d-accent) 34%, transparent); } .d-cube .l { fill: color-mix(in srgb, var(--d-accent) 12%, transparent); } .d-cube .r { fill: color-mix(in srgb, var(--d-accent) 22%, transparent); }
 .d-ball { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; } .d-ball i { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c9c4ba 45%, #6d6a64); }
@@ -122,7 +129,7 @@
 .desk.orbiting .d-dims, .desk.orbiting .d-dim { opacity: .35; }
 
 /* the program: the features as a listing. While it runs, the gutter lights down to the current line */
-.d-program { position: absolute; right: 20px; top: 80px; width: 316px; border-radius: 22px; padding: 6px; }
+.d-program { position: absolute; right: 20px; top: 118px; width: 316px; border-radius: 22px; padding: 6px; }
 .d-program header { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
 .d-program header b { font-size: 13.5px; font-weight: 600; } .d-program header span { color: var(--d-ink3); font-size: 11px; }
 .d-program header em { margin-left: auto; font-style: normal; font-size: 11.5px; color: var(--d-ink3); }
@@ -195,7 +202,7 @@ html:not([data-theme="dark"]) .d-k { box-shadow: inset 0 0 0 1px color-mix(in sr
    and the view buttons stand right of it, and the part is framed in the stage that is left (desk.js, st.col) */
 .d-dock, .d-readout, .d-views, .d-pick { transition: opacity 300ms, translate 340ms var(--ease-out); }
 .d-pool { transition: transform 600ms ease-in-out, opacity 600ms ease-in-out, translate 340ms var(--ease-out); }
-.desk-frame:not(.compact) .desk.talking .d-talk { left: 12px; top: 76px; bottom: 12px; width: 340px; display: flex; flex-direction: column; gap: 0; border-radius: 22px; background: var(--d-glass);
+.desk-frame:not(.compact) .desk.talking .d-talk { left: 20px; top: 118px; bottom: 20px; width: 320px; padding-left: 52px; box-shadow: inset 52px 0 0 -51px var(--d-line), var(--d-shadow); display: flex; flex-direction: column; gap: 0; border-radius: 22px; background: var(--d-glass);
   -webkit-backdrop-filter: blur(28px) saturate(1.3); backdrop-filter: blur(28px) saturate(1.3); border: 1px solid var(--d-edge); box-shadow: var(--d-shadow), inset 0 1px 0 rgba(255,255,255,.07); padding: 6px; }
 .desk-frame:not(.compact) .desk.talking .d-answer { position: static; flex: 1; min-height: 0; overflow: auto; align-content: start; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 16px; padding: 8px 10px 12px; scrollbar-width: none; }
 .desk-frame:not(.compact) .desk.talking .d-answer .two { grid-template-columns: 1fr; }

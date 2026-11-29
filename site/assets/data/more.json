@@ -1,0 +1,741 @@
+{
+ "generated": "2026-11-29",
+ "design": {
+  "name": "Motor mount",
+  "rev": 1
+ },
+ "params": [
+  {
+   "key": "w",
+   "label": "Width",
+   "value": 56,
+   "min": 40,
+   "max": 90,
+   "unit": "mm",
+   "feature": "base"
+  },
+  {
+   "key": "d",
+   "label": "Base depth",
+   "value": 52,
+   "min": 40,
+   "max": 90,
+   "unit": "mm",
+   "feature": "base"
+  },
+  {
+   "key": "t",
+   "label": "Wall",
+   "value": 6,
+   "min": 4,
+   "max": 10,
+   "unit": "mm",
+   "feature": "base"
+  },
+  {
+   "key": "h",
+   "label": "Height",
+   "value": 62,
+   "min": 50,
+   "max": 90,
+   "unit": "mm",
+   "feature": "upright"
+  },
+  {
+   "key": "g",
+   "label": "Gusset thickness",
+   "value": 5,
+   "min": 3,
+   "max": 10,
+   "unit": "mm",
+   "feature": "gussets"
+  },
+  {
+   "key": "bore",
+   "label": "Pilot bore",
+   "value": 22,
+   "min": 16,
+   "max": 30,
+   "unit": "mm",
+   "feature": "bore"
+  },
+  {
+   "key": "screw",
+   "label": "Motor screws",
+   "value": 3.4,
+   "min": 2.5,
+   "max": 5,
+   "unit": "mm",
+   "feature": "screws"
+  },
+  {
+   "key": "pitch",
+   "label": "Screw square",
+   "value": 31,
+   "min": 26,
+   "max": 40,
+   "unit": "mm",
+   "feature": "screws"
+  },
+  {
+   "key": "slot_w",
+   "label": "Slot width",
+   "value": 5.5,
+   "min": 4,
+   "max": 8,
+   "unit": "mm",
+   "feature": "slots"
+  },
+  {
+   "key": "slot_l",
+   "label": "Slot length",
+   "value": 16,
+   "min": 8,
+   "max": 24,
+   "unit": "mm",
+   "feature": "slots"
+  },
+  {
+   "key": "r",
+   "label": "Root fillet",
+   "value": 4,
+   "min": 1,
+   "max": 6,
+   "unit": "mm",
+   "feature": "fillet"
+  },
+  {
+   "key": "upright_pos_z_offset",
+   "label": "Upright: pos z offset",
+   "value": 0.01,
+   "min": -19.99,
+   "max": 20.01,
+   "unit": "mm",
+   "feature": "upright"
+  },
+  {
+   "key": "upright_box_height_offset",
+   "label": "Upright: box height offset",
+   "value": 0.01,
+   "min": -19.99,
+   "max": 20.01,
+   "unit": "mm",
+   "feature": "upright"
+  },
+  {
+   "key": "gussets_value_offset",
+   "label": "Gussets: value offset",
+   "value": 6.0,
+   "min": -14,
+   "max": 26,
+   "unit": "mm",
+   "feature": "gussets"
+  },
+  {
+   "key": "gussets_polygon_arg2_offset",
+   "label": "Gussets: polygon arg2 offset",
+   "value": 0.01,
+   "min": -19.99,
+   "max": 20.01,
+   "unit": "mm",
+   "feature": "gussets"
+  },
+  {
+   "key": "gussets_polygon_arg3_offset",
+   "label": "Gussets: polygon arg3 offset",
+   "value": 0.01,
+   "min": -19.99,
+   "max": 20.01,
+   "unit": "mm",
+   "feature": "gussets"
+  },
+  {
+   "key": "bore_rot_x_angle",
+   "label": "Bore: rot x angle",
+   "value": 90.0,
+   "min": -360,
+   "max": 360,
+   "unit": "deg",
+   "feature": "bore"
+  },
+  {
+   "key": "bore_cylinder_height_offset",
+   "label": "Bore: cylinder height offset",
+   "value": 2.0,
+   "min": -18,
+   "max": 22,
+   "unit": "mm",
+   "feature": "bore"
+  },
+  {
+   "key": "bore_pos_y_offset",
+   "label": "Bore: pos y offset",
+   "value": 1.0,
+   "min": -19,
+   "max": 21,
+   "unit": "mm",
+   "feature": "bore"
+  },
+  {
+   "key": "screws_rot_x_angle",
+   "label": "Screws: rot x angle",
+   "value": 90.0,
+   "min": -360,
+   "max": 360,
+   "unit": "deg",
+   "feature": "screws"
+  },
+  {
+   "key": "screws_cylinder_height_offset",
+   "label": "Screws: cylinder height offset",
+   "value": 2.0,
+   "min": -18,
+   "max": 22,
+   "unit": "mm",
+   "feature": "screws"
+  },
+  {
+   "key": "screws_pos_y_offset",
+   "label": "Screws: pos y offset",
+   "value": 1.0,
+   "min": -19,
+   "max": 21,
+   "unit": "mm",
+   "feature": "screws"
+  },
+  {
+   "key": "slots_value",
+   "label": "Slots: value",
+   "value": 24.0,
+   "min": -24,
+   "max": 72,
+   "unit": "mm",
+   "feature": "slots"
+  },
+  {
+   "key": "slots_value_2",
+   "label": "Slots: value 2",
+   "value": 14.0,
+   "min": -14,
+   "max": 42,
+   "unit": "mm",
+   "feature": "slots"
+  },
+  {
+   "key": "slots_value_offset",
+   "label": "Slots: value offset",
+   "value": 14.0,
+   "min": -14,
+   "max": 42,
+   "unit": "mm",
+   "feature": "slots"
+  },
+  {
+   "key": "slots_pos_z",
+   "label": "Slots: pos z",
+   "value": -1.0,
+   "min": -21,
+   "max": 19,
+   "unit": "mm",
+   "feature": "slots"
+  },
+  {
+   "key": "slots_box_height_offset",
+   "label": "Slots: box height offset",
+   "value": 2.0,
+   "min": -18,
+   "max": 22,
+   "unit": "mm",
+   "feature": "slots"
+  },
+  {
+   "key": "slots_pos_z_2",
+   "label": "Slots: pos z 2",
+   "value": -1.0,
+   "min": -21,
+   "max": 19,
+   "unit": "mm",
+   "feature": "slots"
+  },
+  {
+   "key": "slots_cylinder_height_offset",
+   "label": "Slots: cylinder height offset",
+   "value": 2.0,
+   "min": -18,
+   "max": 22,
+   "unit": "mm",
+   "feature": "slots"
+  }
+ ],
+ "dim": {
+  "axis": "Z",
+  "target_mm": 70.0,
+  "text": "Upright: box height offset 0.01 → 8.01 mm gives 70.00 mm.",
+  "param": "upright_box_height_offset",
+  "label": "Upright: box height offset",
+  "value": 8.010000000000028,
+  "size_mm": 70.00000000000003,
+  "exact": true,
+  "seconds": 0.3,
+  "evidence": "computed (each candidate rebuilt in the kernel; nothing saved)"
+ },
+ "rules": {
+  "score": {
+   "overall": 89.4,
+   "axes": {
+    "manufacturability": {
+     "score": 100.0,
+     "evidence": "specified limits, computed on the solid",
+     "deductions": [],
+     "unproven": []
+    },
+    "strength": {
+     "score": 83.8,
+     "evidence": "heuristic (proxies)",
+     "deductions": [
+      {
+       "why": "smallest round 2.75 mm on a 6 mm median wall: R/T 0.46 < 0.5 (Stratasys Direct, p. 6: high stress concentration)",
+       "points": 16.2
+      }
+     ],
+     "unproven": [
+      "corner.inside: No inside-corner radius parameter: the sharpest inside corners are measured on the solid (strength proxy in score)."
+     ],
+     "facts": {
+      "r_over_t": 0.458,
+      "smallest_round_mm": 2.75,
+      "median_wall_mm": 6.0,
+      "section": {
+       "z_mm": 31.0,
+       "area_mm2": 209.187,
+       "Ix_mm4": 12476.01,
+       "Iy_mm4": 5497.89,
+       "Sx_mm3": 743.36,
+       "Sy_mm3": 109.84,
+       "S_min_mm3": 109.84,
+       "evidence": "computed"
+      }
+     }
+    },
+    "aesthetics": {
+     "score": 83.7,
+     "evidence": "heuristic",
+     "deductions": [
+      {
+       "why": "91 % of the edges are sharp creases",
+       "points": 16.3
+      }
+     ],
+     "unproven": []
+    },
+    "editability": {
+     "score": 90.0,
+     "evidence": "static",
+     "deductions": [
+      {
+       "why": "5 interface parameter(s) without a doc: bore, screw, pitch, slot_w",
+       "points": 10
+      }
+     ],
+     "unproven": [],
+     "facts": {
+      "params": 29,
+      "literals_liftable": 0,
+      "heavy_features": {}
+     }
+    },
+    "ergonomics": {
+     "score": null,
+     "evidence": "not scored",
+     "deductions": [],
+     "unproven": [
+      "No sourced grip-size or button-force table: ergonomics is not scored."
+     ]
+    }
+   },
+   "note": "Points rank what to fix first; each deduction names its cause and evidence. Not a verdict."
+  },
+  "rows": [
+   {
+    "rule": "corner.inside",
+    "title": "Inside corners at least half the wall",
+    "domain": "corner",
+    "status": "not_checked",
+    "text": "No inside-corner radius parameter: the sharpest inside corners are measured on the solid (strength proxy in score).",
+    "params": [],
+    "source": "stratasys-im",
+    "where": "p. 6",
+    "evidence": "specified"
+   },
+   {
+    "rule": "fastener.clearance",
+    "title": "Screw clearance holes by ISO 273",
+    "domain": "fastener",
+    "status": "n/a",
+    "text": "No screw clearance hole named with its size (M2–M6) in the design.",
+    "params": [],
+    "source": "iso273",
+    "where": "close/medium/loose",
+    "evidence": "specified"
+   },
+   {
+    "rule": "fit.iso286",
+    "title": "Sliding fit clearance by ISO 286",
+    "domain": "fit",
+    "status": "n/a",
+    "text": "No clearance parameter beside a diameter in the design.",
+    "params": [],
+    "source": "iso286",
+    "where": "H7/g6",
+    "evidence": "specified"
+   },
+   {
+    "rule": "snap.strain",
+    "title": "Snap hook strain under the permissible strain",
+    "domain": "snap",
+    "status": "n/a",
+    "text": "No snap hook parameters in the design.",
+    "params": [],
+    "source": "bayer-snap",
+    "where": "Table 1, Table 2",
+    "evidence": "specified"
+   }
+  ],
+  "fixes": [],
+  "measured": "critique metrics and the mid-height section",
+  "context": {
+   "purpose": "model",
+   "process": "cnc",
+   "material": "al-6061",
+   "textured_mm": 0.0,
+   "use": "single"
+  }
+ },
+ "intent": {
+  "text": "10 mm taller",
+  "understood": true,
+  "changes": [
+   {
+    "param": "h",
+    "from": 62.0,
+    "to": 72.0,
+    "why": "10 mm along Z"
+   },
+   {
+    "param": "g",
+    "from": 5.0,
+    "to": 6.0,
+    "why": "keeps its ratio to h"
+   },
+   {
+    "param": "t",
+    "from": 6.0,
+    "to": 7.0,
+    "why": "keeps its ratio to h"
+   }
+  ],
+  "kept": [
+   {
+    "param": "bore",
+    "why": "a hole: how the part meets another stays"
+   },
+   {
+    "param": "bore_cylinder_height_offset",
+    "why": "a hole: how the part meets another stays"
+   },
+   {
+    "param": "bore_pos_y_offset",
+    "why": "a hole: how the part meets another stays"
+   },
+   {
+    "param": "bore_rot_x_angle",
+    "why": "a hole: how the part meets another stays"
+   },
+   {
+    "param": "pitch",
+    "why": "a hole: how the part meets another stays"
+   },
+   {
+    "param": "screw",
+    "why": "a hole: how the part meets another stays"
+   },
+   {
+    "param": "screws_cylinder_height_offset",
+    "why": "a hole: how the part meets another stays"
+   },
+   {
+    "param": "screws_pos_y_offset",
+    "why": "a hole: how the part meets another stays"
+   },
+   {
+    "param": "screws_rot_x_angle",
+    "why": "a hole: how the part meets another stays"
+   }
+  ],
+  "notes": null,
+  "constraints": []
+ },
+ "part": {
+  "designation": "Stepper motor NEMA 17 (42 mm frame), body 40 mm",
+  "label": "Stepper motor (NEMA frame)",
+  "standard": "NEMA ICS 16",
+  "category": "Motion",
+  "dims": [
+   {
+    "key": "frame",
+    "value": 42.0,
+    "unit": "mm",
+    "provenance": "assumed",
+    "source": "about 42 mm (Aspina text)"
+   },
+   {
+    "key": "hole_spacing",
+    "value": 31.0,
+    "unit": "mm",
+    "provenance": "specified",
+    "source": "Hallikainen NEMA sizes table"
+   },
+   {
+    "key": "hole_d",
+    "value": 3.81,
+    "unit": "mm",
+    "provenance": "specified",
+    "source": "NEMA ICS 16-2001 frame dimensions as quoted by Aspina"
+   },
+   {
+    "key": "pilot_d",
+    "value": 22.0,
+    "unit": "mm",
+    "provenance": "specified",
+    "source": "NEMA ICS 16-2001 frame dimensions as quoted by Aspina"
+   },
+   {
+    "key": "pilot_h",
+    "value": 2.0,
+    "unit": "mm",
+    "provenance": "specified",
+    "source": "NEMA ICS 16-2001 frame dimensions as quoted by Aspina"
+   },
+   {
+    "key": "shaft_d",
+    "value": 5.0,
+    "unit": "mm",
+    "provenance": "specified",
+    "source": "NEMA ICS 16-2001 frame dimensions as quoted by Aspina"
+   },
+   {
+    "key": "body_length",
+    "value": 40.0,
+    "unit": "mm",
+    "provenance": "assumed",
+    "source": "caller"
+   },
+   {
+    "key": "shaft_length",
+    "value": 24.0,
+    "unit": "mm",
+    "provenance": "assumed",
+    "source": "caller"
+   }
+  ],
+  "mating": [
+   {
+    "key": "pilot_pocket_d",
+    "value": 22.2,
+    "unit": "mm",
+    "provenance": "computed",
+    "source": "pilot + 0.2 mm (assumed)"
+   },
+   {
+    "key": "pilot_pocket_depth",
+    "value": 2.2,
+    "unit": "mm",
+    "provenance": "computed",
+    "source": "pilot height + 0.2 mm"
+   },
+   {
+    "key": "shaft_hole_d",
+    "value": 7.0,
+    "unit": "mm",
+    "provenance": "computed",
+    "source": "shaft + 2 mm (assumed)"
+   },
+   {
+    "key": "screw_hole_d",
+    "value": 3.4,
+    "unit": "mm",
+    "provenance": "specified",
+    "source": "ISO 273 clearance holes, close / medium / coarse for M3 (the screws most 17 frames take"
+   },
+   {
+    "key": "hole_spacing",
+    "value": 31.0,
+    "unit": "mm",
+    "provenance": "specified",
+    "source": "Hallikainen NEMA sizes table"
+   }
+  ],
+  "documents": [
+   "NEMA ICS 16-2001 frame dimensions as quoted by Aspina",
+   "ST2018S0604-A datasheet drawing, Nanotec Electronic GmbH & Co. KG (Rev 06, released 2023-12-11",
+   "read 2026-11-28)",
+   "ST2818L1404-A datasheet drawing, Nanotec Electronic GmbH & Co. KG (Rev 05, released 2023-12-06",
+   "read 2026-11-28)",
+   "14HS10-0404S and 14HS14-1254H datasheets, STEPPERONLINE (OMC Corporation) (approved 2020-10-30 (14HS10), 2019-10-24 (14HS14)",
+   "read 2026-11-28)"
+  ]
+ },
+ "modules": {
+  "tag": "modules-1.1.0",
+  "files": 430,
+  "modules": [
+   "fea",
+   "game.coacd",
+   "recon.cadfit",
+   "recon.learned",
+   "robot.mujoco"
+  ],
+  "programs": [
+   {
+    "id": "blender",
+    "name": "Render module",
+    "version": "5.2.3",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "freecad",
+    "name": "CAD exchange module",
+    "version": "1.1.4",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "freerouting",
+    "name": "Routing module",
+    "version": "2.5.0",
+    "platforms": [
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64",
+     "linux-x86_64"
+    ]
+   },
+   {
+    "id": "kicad",
+    "name": "Board module",
+    "version": "10.0.8",
+    "platforms": [
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "openscad",
+    "name": "Script CAD module",
+    "version": "2026.10.11",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "runtime.java",
+    "name": "Routing module's Java runtime",
+    "version": "25.0.5.1+2",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "slicer.bambu",
+    "name": "Slicing for Bambu printers",
+    "version": "02.09.01.70",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "slicer.elegoo",
+    "name": "Slicing for Elegoo printers",
+    "version": "1.5.3.5",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "slicer.orca",
+    "name": "Slicing for most printers",
+    "version": "2.5.1",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "slicer.prusa",
+    "name": "Slicing for Prusa printers",
+    "version": "2.9.7",
+    "platforms": [
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "slicer.qidi",
+    "name": "Slicing for QIDI printers",
+    "version": "1.2.5",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "slicer.snapmaker",
+    "name": "Slicing for Snapmaker printers",
+    "version": "2.4.1",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   },
+   {
+    "id": "slicer.superslicer",
+    "name": "Slicing with extra settings",
+    "version": "2.5.59.13",
+    "platforms": [
+     "linux-x86_64",
+     "macos-arm64",
+     "macos-x86_64",
+     "windows-x86_64"
+    ]
+   }
+  ]
+ }
+}

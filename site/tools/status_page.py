@@ -58,7 +58,8 @@ def versions(v: dict | None) -> str:
     known = bool(v)
     v = v or {}
     st, pr, dv = v.get("stable"), v.get("preview"), dict(v.get("dev") or {})
-    dv["version"] = dv.get("version") or dev_version()
+    here = dev_version()
+    dv["version"] = dv.get("version") or (here if "-" in here else "")
 
     def one(label, r, none):
         if not r:

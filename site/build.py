@@ -46,6 +46,17 @@ PAGES = [
     ("tolerances", "docs/TOLERANCES.md", "Tolerance stack-up", "The loop found through the mates; worst case, RSS, Monte Carlo and temperature, each tolerance with its source."),
     ("lattices", "docs/LATTICES.md", "Lattices and TPMS", "Strut lattices and TPMS infill in a region with a skin: B-rep or mesh and why, density, stiffness by scaling law, printability."),
     ("photo-and-linkages", "docs/PHOTO_AND_LINKAGES.md", "Photo and linkage starts", "A dimensioned profile from a photo with a reference object, and four-bar synthesis checked by simulation."),
+    ("setup", "docs/SETUP_AND_UPDATES.md", "Setup and updates", "What this computer has and needs, modules from Form Studio's own mirror, health checks, offline installs and update channels."),
+    ("calculators", "docs/CALCULATORS.md", "Engineering calculators", "Snap fits, springs, bolted joints, gears, cams and fits sized from a standard's equations, and written as the part."),
+    ("manufacturability", "docs/MANUFACTURABILITY.md", "Manufacturability", "CNC, moulding and printing checks per face, with fixes that are proved by checking again."),
+    ("cam", "docs/CAM.md", "CNC toolpaths", "3-axis toolpaths and G-code, read back and run on a stock model that measures gouge and leftover."),
+    ("sheet-metal", "docs/SHEET_METAL.md", "Sheet metal", "Flanges, hems and reliefs, a flat pattern proved by folding back, and a cut service's dated rules."),
+    ("textures", "docs/TEXTURES.md", "Textures", "Displacement textures as one feature with two parameters, on a design or on any mesh, audited closed."),
+    ("meshing", "docs/MESHING.md", "Process meshes", "Watertight, sliver-free meshes of the solid at a target edge length, with their quality numbers."),
+    ("scan-check", "docs/SCAN_CHECK.md", "Scan check", "A 3D scan of the made part against the design: deviation, regions, fits and uncertainties."),
+    ("parts-catalogue", "docs/PARTS_CATALOGUE.md", "Parts catalogue", "Maker hardware from the makers' own drawings, placed on a picked hole with its mating cut."),
+    ("makers", "docs/MAKERS.md", "Makers' generators", "Name tags, lithophanes, bins, knobs, hooks, hinged boxes, jars and gears in one click, still editable."),
+    ("boards", "docs/BOARDS.md", "Boards", "Enclosures made around a circuit board and proved to fit, and the board itself on its own files."),
     ("verification", "docs/VERIFICATION.md", "Compatibility", "Platforms, agents, programs and slicers, and what CI exercises."),
     ("changelog", "CHANGELOG.md", "Changelog", "What changed in each version."),
     ("releasing", "docs/RELEASING.md", "Releases", "Stable, preview and patch releases, and how versions are numbered."),
@@ -57,9 +68,11 @@ PAGES = [
 BY_SOURCE = {src: slug for slug, src, _, _ in PAGES}
 # the sections of the docs menu; a page not named here is listed under "More"
 GROUPS = [
-    ("Start", ["features", "app"]),
+    ("Start", ["features", "app", "setup"]),
     ("Agents", ["cli", "mcp"]),
-    ("Engines", ["strength", "print-physics", "optimisation", "cost", "tolerances", "lattices", "photo-and-linkages"]),
+    ("Engines", ["strength", "calculators", "manufacturability", "cam", "sheet-metal", "print-physics", "optimisation", "cost",
+                 "tolerances", "lattices", "textures", "meshing", "scan-check", "photo-and-linkages"]),
+    ("Parts", ["parts-catalogue", "makers", "boards"]),
     ("Project", ["architecture", "verification", "changelog", "releasing", "history"]),
     ("Benchmarks", ["bench-recon", "bench-creation", "bench-game"]),
 ]
