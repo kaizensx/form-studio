@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from form.drawing import assembly as A  # noqa: E402
-from form.drawing import dims, scene  # noqa: E402
+from form.drawing import dims, render, scene  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures" / "assemblies"
 
@@ -301,6 +301,7 @@ class ShowcaseStudioPath(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="form-asm-studio-")
+        cls.env = {k: os.environ.get(k) for k in ("FORM_DATA", "FORM_REFINE")}   # given back in tearDownClass
         os.environ["FORM_DATA"] = cls.tmp
         os.environ["FORM_REFINE"] = "off"
         from form import config, mcp_server
@@ -332,6 +333,11 @@ class ShowcaseStudioPath(unittest.TestCase):
         cls.st.kernel.stop()
         mcp_server.S["studio"] = None
         shutil.rmtree(cls.tmp, ignore_errors=True)
+        for k, v in cls.env.items():          # a later test module must not find refinement switched off
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
     def test_every_declared_part_is_in_the_parts_list_once(self):
         for fn, _n in self.DESIGNS:
@@ -358,6 +364,9 @@ class ShowcaseStudioPath(unittest.TestCase):
             sheets = d["report"]["sheets"]
             made_items = sorted(r["item"] for r in d["bom"] if not r["bought"])
             self.assertEqual(sorted(s["item"] for s in sheets[1:]), made_items, fn)
+            if not render.qt_ready():                 # an engine-only install writes no PDF and says so
+                self.assertIn("pdf", d.get("not_written", {}), fn)
+                continue
             pdf = Path(d["files"]["pdf"]).read_bytes()
             self.assertEqual(len(re.findall(rb"/Type\s*/Page(?!s)", pdf)), len(sheets), fn)
 
@@ -410,7 +419,10 @@ class ShowcaseStudioPath(unittest.TestCase):
             a, m = self.app[fn], self.mcp[fn]
             self.assertEqual(len(a["report"]["sheets"]), 1)                  # assembly_only
             self.assertEqual([r["name"] for r in a["bom"]], [r["name"] for r in m["bom"]])
-            self.assertTrue(Path(a["files"]["sheets"][0]["png"]).is_file())
+            if render.qt_ready():                     # PNG is drawn by Qt; an engine-only install writes SVG
+                self.assertTrue(Path(a["files"]["sheets"][0]["png"]).is_file())
+            else:
+                self.assertTrue(Path(a["files"]["sheets"][0]["svg"]).is_file())
 
 
 def _data(res):
