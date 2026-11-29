@@ -10,7 +10,7 @@
   written as the drawing-to-CAD feature design (outlines extruded and intersected, rounded corners, through holes),
   then briefed and built. Every size is assumed, with its sigma; the built design is laid on each photo and the
   residual (IoU, contour distance in mm) is reported.
-- **USDZ export for AR Quick Look.** With the optional `usd` extra (Pixar's usd-core), a design's exports include a
+- **USDZ export for AR Quick Look.** With the optional `usd` extra (Pixar's usd-core, TOST-1.0, not in `all`), a design's exports include a
   `.usdz`: millimetres (metersPerUnit 0.001), Y up, one mesh with normals and a preview material, packaged as an
   uncompressed, 64-byte-aligned zip. Without usd-core the exports say what to install.
 - **DWG from drawings, through LibreDWG.** `drawing(dwg=True)` converts the sheet's DXF to DWG when LibreDWG's
