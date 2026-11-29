@@ -41,7 +41,7 @@
    58.89
   ]
  ],
- "build_s": 17.29,
+ "build_s": 18.79,
  "parts": [
   {
    "id": "ring2",
@@ -1517,7 +1517,7 @@
      "unit": "mm"
     }
    ],
-   "build_s": 0.006,
+   "build_s": 0.008,
    "dvol_mm3": 60745.836
   },
   {
@@ -1533,7 +1533,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 2.901,
+   "build_s": 2.895,
    "dvol_mm3": -5606.612
   },
   {
@@ -1548,7 +1548,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.007,
+   "build_s": 0.011,
    "dvol_mm3": -617.134
   },
   {
@@ -1563,7 +1563,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.102,
+   "build_s": 0.169,
    "dvol_mm3": -987.911
   },
   {
@@ -1593,7 +1593,7 @@
      "unit": "mm"
     }
    ],
-   "build_s": 0.439,
+   "build_s": 0.498,
    "dvol_mm3": 117880.588
   },
   {
@@ -1608,7 +1608,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.268,
+   "build_s": 0.307,
    "dvol_mm3": -1590.431
   },
   {
@@ -1632,7 +1632,7 @@
      "unit": "mm"
     }
    ],
-   "build_s": 0.344,
+   "build_s": 0.389,
    "dvol_mm3": 98057.375
   },
   {
@@ -1659,7 +1659,7 @@
      "unit": "mm"
     }
    ],
-   "build_s": 0.306,
+   "build_s": 0.345,
    "dvol_mm3": 100084.607
   },
   {
@@ -1685,7 +1685,7 @@
      "unit": "mm"
     }
    ],
-   "build_s": 0.418,
+   "build_s": 0.466,
    "dvol_mm3": -1094.782
   },
   {
@@ -1702,7 +1702,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.319,
+   "build_s": 0.35,
    "dvol_mm3": -5796.741
   },
   {
@@ -1717,7 +1717,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.357,
+   "build_s": 0.409,
    "dvol_mm3": -384.845
   },
   {
@@ -1732,7 +1732,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.37,
+   "build_s": 0.419,
    "dvol_mm3": -98.666
   },
   {
@@ -1757,7 +1757,7 @@
      "unit": ""
     }
    ],
-   "build_s": 0.224,
+   "build_s": 0.252,
    "dvol_mm3": 4614.832
   },
   {
@@ -1772,7 +1772,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.225,
+   "build_s": 0.257,
    "dvol_mm3": -81.751
   },
   {
@@ -1803,7 +1803,7 @@
      "unit": ""
     }
    ],
-   "build_s": 0.301,
+   "build_s": 0.349,
    "dvol_mm3": 6837.992
   },
   {
@@ -1818,7 +1818,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.316,
+   "build_s": 0.341,
    "dvol_mm3": 16812.853
   },
   {
@@ -1833,7 +1833,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.379,
+   "build_s": 0.418,
    "dvol_mm3": -525.911
   },
   {
@@ -1851,7 +1851,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.392,
+   "build_s": 0.418,
    "dvol_mm3": 3163.065
   },
   {
@@ -1868,7 +1868,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.319,
+   "build_s": 0.346,
    "dvol_mm3": 1151.155
   },
   {
@@ -1899,7 +1899,7 @@
      "unit": ""
     }
    ],
-   "build_s": 0.456,
+   "build_s": 0.503,
    "dvol_mm3": 12929.668
   },
   {
@@ -1914,7 +1914,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.477,
+   "build_s": 0.51,
    "dvol_mm3": 34509.774
   },
   {
@@ -1929,7 +1929,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.596,
+   "build_s": 0.629,
    "dvol_mm3": -926.843
   },
   {
@@ -1958,7 +1958,7 @@
      "unit": "mm"
     }
    ],
-   "build_s": 0.802,
+   "build_s": 0.853,
    "dvol_mm3": 6164.099
   },
   {
@@ -1985,7 +1985,7 @@
      "unit": "mm"
     }
    ],
-   "build_s": 0.594,
+   "build_s": 0.639,
    "dvol_mm3": -164.023
   },
   {
@@ -2000,7 +2000,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.581,
+   "build_s": 0.617,
    "dvol_mm3": -96.211
   },
   {
@@ -2017,7 +2017,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.459,
+   "build_s": 0.504,
    "dvol_mm3": 1965.179
   },
   {
@@ -2032,7 +2032,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.494,
+   "build_s": 0.526,
    "dvol_mm3": 3510.541
   },
   {
@@ -2048,7 +2048,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.473,
+   "build_s": 0.528,
    "dvol_mm3": 6745.628
   },
   {
@@ -2064,7 +2064,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.463,
+   "build_s": 0.514,
    "dvol_mm3": 302.378
   },
   {
@@ -2079,7 +2079,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.47,
+   "build_s": 0.524,
    "dvol_mm3": 3900.601
   },
   {
@@ -2094,7 +2094,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.463,
+   "build_s": 0.523,
    "dvol_mm3": 5629.734
   },
   {
@@ -2109,7 +2109,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.659,
+   "build_s": 0.736,
    "dvol_mm3": -291.417
   },
   {
@@ -2124,7 +2124,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.48,
+   "build_s": 0.526,
    "dvol_mm3": 274.265
   },
   {
@@ -2139,7 +2139,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.481,
+   "build_s": 0.518,
    "dvol_mm3": 483.369
   },
   {
@@ -2157,7 +2157,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.842,
+   "build_s": 0.931,
    "dvol_mm3": -681.198
   },
   {
@@ -2173,7 +2173,7 @@
    "labelled": false,
    "text": "",
    "values": [],
-   "build_s": 0.506,
+   "build_s": 0.563,
    "dvol_mm3": -9.637
   }
  ],
@@ -2794,8 +2794,8 @@
    "id": "asm_motion_carrier1",
    "label": "Stage 1 carrier moves freely",
    "status": "PASS",
-   "value": "0 mm³ at 67 positions",
-   "detail": "No overlap at any checked position; closest approach 0.50 mm at 41.25° (Stage 1 carrier with stage 2 sun / Input cover). Stage 1 carrier with stage 2 sun (carrying Stage 1 dowel 1, Stage 1 planet 1, Stage 1 dowel 2, Stage 1 planet 2, Stage 1 dowel 3, Stage 1 planet 3) swept 0–360° about its axis: 67 positions (13 declared, 54 added where it matters); between 0–360° the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there). Not compared (joined by design): Stage 1 carrier with stage 2 sun / Stage 2 planet 1, Stage 1 carrier with stage 2 sun / Stage 2 planet 2, Stage 1 carrier with stage 2 sun / Stage 2 planet 3, Stage 1 planet 1 / Stage 1 ring housing, Stage 1 planet 1 / Input pinion shaft, Stage 1 planet 2 / Stage 1 ring housing, Stage 1 planet 2 / Input pinion shaft, Stage 1 planet 3 / Stage 1 ring housing, Stage 1 planet 3 / Input pinion shaft.",
+   "value": "0 mm³ at 62 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 41.25° (Stage 1 carrier with stage 2 sun / Input cover). Stage 1 carrier with stage 2 sun (carrying Stage 1 dowel 1, Stage 1 planet 1, Stage 1 dowel 2, Stage 1 planet 2, Stage 1 dowel 3, Stage 1 planet 3) swept 0–360° about its axis: 62 positions (13 declared, 49 added where it matters); between 0–360° the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there). Not compared (joined by design): Stage 1 carrier with stage 2 sun / Stage 2 planet 1, Stage 1 carrier with stage 2 sun / Stage 2 planet 2, Stage 1 carrier with stage 2 sun / Stage 2 planet 3, Stage 1 planet 1 / Stage 1 ring housing, Stage 1 planet 1 / Input pinion shaft, Stage 1 planet 2 / Stage 1 ring housing, Stage 1 planet 2 / Input pinion shaft, Stage 1 planet 3 / Stage 1 ring housing, Stage 1 planet 3 / Input pinion shaft.",
    "evidence": "computed"
   },
   {
@@ -2858,8 +2858,8 @@
    "id": "asm_budget",
    "label": "Assembly checks finished in their time budget",
    "status": "PASS",
-   "value": "216.6 s of 600 s",
-   "detail": "Every check above ran to the end. Time per stage: mesh 0.73 s, rest 2.75 s, fits 3.5 s, joint input 17.53 s, joint carrier1 72.1 s, joint output 7.73 s, joint planet1_1 19.77 s, joint planet1_2 18.03 s, joint planet1_3 16.24 s, joint planet2_1 19.14 s, joint planet2_2 19.02 s, joint planet2_3 20.09 s, access 0 s.",
+   "value": "223.5 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 0.8 s, rest 3.24 s, fits 4.37 s, joint input 22.46 s, joint carrier1 71.16 s, joint output 6.17 s, joint planet1_1 18.48 s, joint planet1_2 17.51 s, joint planet1_3 17.31 s, joint planet2_1 20.71 s, joint planet2_2 20.64 s, joint planet2_3 20.66 s, access 0 s.",
    "evidence": "computed"
   },
   {
@@ -2877,7 +2877,7 @@
    "step": {
     "name": "planetary-gearbox_r01.step",
     "bytes": 11811059,
-    "sha256": "19b618e195856ffb2db9e19b8bd2877595369f7e904ef98e9110c32d3c7d992c"
+    "sha256": "1ffe870037b09263d02dc144ccec854b01ab81a63870822b30059e63d1c2bfd3"
    },
    "stl": {
     "name": "planetary-gearbox_r01.stl",
@@ -2903,15 +2903,15 @@
    140.0
   ],
   "units": "mm",
-  "source": "recipe src:af62a4f4383d114a@3934f2920f440de5",
+  "source": "recipe src:052d9e5cff032817@970bc82770d9c941",
   "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
-  "geometry_key": "042f534d85ec0c65",
+  "geometry_key": "8e65652703a06d96",
   "closure": {
    "closed": true,
    "solids": 25,
    "rung": "mesh",
    "deviation_mm": 0.01,
-   "seconds": 4.64,
+   "seconds": 5.69,
    "per_solid": [
     {
      "solid": 0,
@@ -2923,7 +2923,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 2.68
+       "at_s": 3.43
       }
      ]
     },
@@ -2937,7 +2937,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 3.01
+       "at_s": 3.78
       }
      ]
     },
@@ -2951,7 +2951,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 3.7
+       "at_s": 4.58
       }
      ]
     },
@@ -2965,7 +2965,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 3.79
+       "at_s": 4.69
       }
      ]
     },
@@ -2979,7 +2979,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 3.88
+       "at_s": 4.81
       }
      ]
     },
@@ -2993,7 +2993,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 3.99
+       "at_s": 4.95
       }
      ]
     },
@@ -3007,7 +3007,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.09
+       "at_s": 5.07
       }
      ]
     },
@@ -3021,7 +3021,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.18
+       "at_s": 5.18
       }
      ]
     },
@@ -3035,7 +3035,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.18
+       "at_s": 5.18
       }
      ]
     },
@@ -3049,7 +3049,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.19
+       "at_s": 5.18
       }
      ]
     },
@@ -3063,7 +3063,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.19
+       "at_s": 5.19
       }
      ]
     },
@@ -3077,7 +3077,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.29
+       "at_s": 5.31
       }
      ]
     },
@@ -3091,7 +3091,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.41
+       "at_s": 5.43
       }
      ]
     },
@@ -3105,7 +3105,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.52
+       "at_s": 5.56
       }
      ]
     },
@@ -3119,7 +3119,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.53
+       "at_s": 5.57
       }
      ]
     },
@@ -3133,7 +3133,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.53
+       "at_s": 5.58
       }
      ]
     },
@@ -3147,7 +3147,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.54
+       "at_s": 5.58
       }
      ]
     },
@@ -3161,7 +3161,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.54
+       "at_s": 5.58
       }
      ]
     },
@@ -3175,7 +3175,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.54
+       "at_s": 5.59
       }
      ]
     },
@@ -3189,7 +3189,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.55
+       "at_s": 5.59
       }
      ]
     },
@@ -3203,7 +3203,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.55
+       "at_s": 5.59
       }
      ]
     },
@@ -3217,7 +3217,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.55
+       "at_s": 5.6
       }
      ]
     },
@@ -3231,7 +3231,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.56
+       "at_s": 5.61
       }
      ]
     },
@@ -3245,7 +3245,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.56
+       "at_s": 5.61
       }
      ]
     },
@@ -3259,7 +3259,7 @@
       {
        "rung": "mesh",
        "open_edges": 0,
-       "at_s": 4.64
+       "at_s": 5.69
       }
      ]
     }

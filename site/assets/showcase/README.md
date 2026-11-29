@@ -10,7 +10,7 @@ Nothing is typed by hand. `site/tools/check_site.py` validates the folder agains
 | `planetary-gearbox` | the hero (feature stack), the drawing (its output carrier and shaft), the gearbox demo (couplings and a section plane), the kernel and assembly pictures |
 | `pan-tilt-head` | the joint demo (pan and tilt), the parameter demo (yoke inside width), the feature and check pictures |
 | `precision-vise` | the vise demo (the jaw's slide driven by the lead screw) |
-| `desk-lamp`, `headphones` | the Designs gallery |
+| `keyboard-65`, `headphones`, `desk-lamp` | the Designs gallery |
 
 Every design with the `showcase` role is also a specimen on the Showcase page (`site/showcase/`, `js/specimens.js`).
 
@@ -41,7 +41,16 @@ FORM_DATA=.dev/web/sc-p FORM_CONFIG=/nonexistent PYTHONPATH=. .venv/bin/python s
     pan-tilt-head <showcase>/pan-tilt-head/design.py --drawing yoke --edges --run --tol 0.08 --variants span=110,132,155,178,200
 FORM_DATA=.dev/web/sc-v FORM_CONFIG=/nonexistent PYTHONPATH=. .venv/bin/python site/tools/export_showcase.py \
     precision-vise <showcase>/precision-vise/design.py --edges --run --tol 0.1
+FORM_DATA=.dev/web/sc-k ... export_showcase.py keyboard-65 <showcase>/keyboard-65/design.py --run --tol 0.3
+FORM_DATA=.dev/web/sc-h ... export_showcase.py headphones <showcase>/headphones/design.py --run --tol 0.5
+FORM_DATA=.dev/web/sc-l ... export_showcase.py desk-lamp <showcase>/desk-lamp/design.py --run --tol 0.25
 ```
+
+Each mesh is quantised over its own box, and a shape that appears again elsewhere (a keycap, a switch) is stored once
+and placed by its node (site/tools/export_site_data.py `GLB.add`): a copy is reused only when its triangles and box
+are the same and every position is within one quantisation step (0.0003 mm on a keycap). The keyboard's 153 parts
+are 1.06 MB that way, where they were 2.39 MB stored one by one. Never the Blender `photo-*.png` renders: the site
+draws the CAD look only.
 
 Use a fresh FORM_DATA folder when the design's source changed: an existing project of the same name is reused.
 
