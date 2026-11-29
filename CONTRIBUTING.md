@@ -17,6 +17,8 @@ Issues labelled [`good first issue`](https://github.com/kaizensx/form-studio/lab
 self-contained. [`help wanted`](https://github.com/kaizensx/form-studio/labels/help%20wanted) marks larger pieces the
 maintainers would like a hand with.
 
+You can also support the project through [GitHub Sponsors](https://github.com/sponsors/kaizensx).
+
 ## Branches
 
 | Branch | Purpose |

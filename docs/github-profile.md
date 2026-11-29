@@ -42,6 +42,13 @@ open-source
 
 `3d-printing` stays last on purpose: printing is one optional output among STEP, CNC and renders.
 
+## Sponsors
+
+`.github/FUNDING.yml` (`github: [kaizensx]`) shows the **Sponsor** button on the repository page; the README has a
+sponsor badge in its header row and a short "Support the project" section before the licence. Profile:
+https://github.com/sponsors/kaizensx. Keep the wording plain: what sponsorship pays for, and that other help counts
+as much.
+
 ## Social preview
 
 The social preview image stays `site/assets/og.png` (1200 × 630). When it is redrawn, it should show a created design,
