@@ -101,6 +101,11 @@ def journey_orientation(ui):
     printing_on(ui)
     st = ui.studio
     pid = st.create_design("Print bracket", R.BRACKET, purpose="print")["id"]
+    # the time model's speeds and overhang angle pinned to its defaults: with a slicer installed they come from its
+    # preset (a Prusa MINI walks at 40 mm/s against 150, and calls 40 degrees an overhang, not 45), and then one
+    # orientation of this bracket beats every other and the front is one point. The search keeps these options.
+    from form.printphys import orient, timemodel
+    orient.run(st, st.load(pid), settings=dict(timemodel.DEFAULTS), remember=True)
     e = R.bench(st, pid, "print.orient")
     ui.check(e.get("state") == "current", f"the orientation front ran: {e.get('state')} {e.get('why', '')}")
     open_project(ui, pid)

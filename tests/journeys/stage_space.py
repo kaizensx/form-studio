@@ -212,6 +212,14 @@ def pane_calm(ui):
     ui.settle(600)
 
 
+# what the viewport's orbit saw at the release: the gap between its last two moves, the time since the last one, the
+# hand's speed and the render thread's frame time (Viewport.qml, the coast)
+ORBIT = """(function(){var vp=Store.viewer, m=null;(function w(x){if(m||!x)return;if(x._gap!==undefined&&x._vx!==undefined){m=x;return}
+var k=x.children||[];for(var i=0;i<k.length;i++)w(k[i])})(vp);
+return m?('moves '+m._gap+' ms apart, the last '+(Date.now()-m._t)+' ms ago at '+Math.round(m._vx)+' deg/s; frame '
++Math.round((vp.renderStats&&vp.renderStats.frameTime)||0)+' ms; interactive '+vp.interactive):'no orbit area'})()"""
+
+
 def coast(ui):
     """An orbit let go while moving coasts on a little, then stops; a press stops it at once."""
     ui.run_js("Store.talkCalm = true")
@@ -219,7 +227,8 @@ def coast(ui):
     a0 = ui.js("Store.viewer.az")
     ui.drag("viewport", (160, 0), fx=0.5, fy=0.55, steps=8)
     a1 = ui.js("Store.viewer.az")
-    ui.check(ui.js("Store.viewer.coasting") is True, "let go while turning: the view coasts")
+    ui.check(ui.js("Store.viewer.coasting") is True, f"let go while turning: the view coasts (the drag turned {a0 - a1:.1f} "
+             f"degrees; {ui.js(ORBIT)})")
     ui.wait_until(lambda: ui.js("Store.viewer.coasting") is False, 3, "the coast to settle")
     a2 = ui.js("Store.viewer.az")
     print(f"COAST: the drag turned {a0 - a1:.1f} degrees, the coast {a1 - a2:.1f} more", flush=True)

@@ -372,23 +372,28 @@ class Frames:
             and Qt Quick 3D's command recording), read on that thread
     fps     frames per second when every swapped frame turns the view a degree (as fast as the window can draw;
             the display's refresh is the ceiling)
-    idle    frames swapped in 1.2 s of a still view"""
+    idle    frames swapped in 1.2 s of a still view
+    gui     (reported) the GUI thread's milliseconds from turning the view to the next sync: bindings, label seating,
+            polish
+    sync    (reported) the sync itself, the GUI thread blocked while the scene is copied to the render thread"""
 
     def __init__(self, ui):
         import time
 
         from PySide6.QtCore import Qt
         self.ui, self.t, self.rb, self.ra, self.clock = ui, [], [], [], time.perf_counter
+        self.sb, self.sa, self.steps, self.last = [], [], [], {}
         self._hooks = [(ui.win.frameSwapped, lambda: self.t.append(self.clock())),
                        (ui.win.beforeRendering, lambda: self.rb.append(self.clock())),
-                       (ui.win.afterRendering, lambda: self.ra.append(self.clock()))]
+                       (ui.win.afterRendering, lambda: self.ra.append(self.clock())),
+                       (ui.win.beforeSynchronizing, lambda: self.sb.append(self.clock())),
+                       (ui.win.afterSynchronizing, lambda: self.sa.append(self.clock()))]
         for sig, fn in self._hooks:
             sig.connect(fn, Qt.DirectConnection)          # on the render thread: its own time, not the GUI's
 
     def _clear(self):
-        self.t.clear()
-        self.rb.clear()
-        self.ra.clear()
+        for x in (self.t, self.rb, self.ra, self.sb, self.sa, self.steps):
+            x.clear()
 
     def idle(self, ms=1200):
         self.ui.settle(400)
@@ -405,6 +410,7 @@ class Frames:
 
         def step():
             if on[0]:
+                self.steps.append(self.clock())
                 self.ui.run_js("Store.viewer.tween = false; Store.viewer.az += 1")
         self.ui.win.frameSwapped.connect(step)               # queued: the GUI thread turns the view after each frame
         self.ui.run_js("Store.viewer.tween = false; Store.viewer.az += 1")
@@ -413,6 +419,14 @@ class Frames:
         self.ui.win.frameSwapped.disconnect(step)
         n = min(len(self.rb), len(self.ra))
         d = sorted(1000 * (self.ra[i] - self.rb[i]) for i in range(n)) or [0.0]
+        sync = [1000 * (a - b) for b, a in zip(self.sb, self.sa)]
+        gui = []
+        for t in self.steps:                                 # from a turn to the first sync after it
+            nxt = next((b for b in self.sb if b > t), None)
+            if nxt is not None:
+                gui.append(1000 * (nxt - t))
+        mean = lambda xs: sum(xs) / len(xs) if xs else 0.0   # noqa: E731
+        self.last = {"gui_ms": mean(gui), "sync_ms": mean(sync)}
         return len(self.t) / secs, sum(d) / len(d), d[int(len(d) * 0.95)]
 
     def close(self):
@@ -428,6 +442,7 @@ def journey_perf(ui):
     ui.key(mode_key(1))
     ui.settle(600)
     out["part"] = (fr.idle(), *fr.orbit())
+    gui = {"part": fr.last}
     rows = [("dfm", S["bracket"], mode_key(2), "dfm_injection", "dfm"), ("cam", S["pocket"], mode_key(3), "cam_3axis", "cam"),
             ("flat", S["tray"], mode_key(3), "sheet_flat", "flat")]
     if S["fea"] and ui.studio.load(S["bracket"])["head"] == 1:
@@ -435,9 +450,12 @@ def journey_perf(ui):
     for name, pid, key, row, kind in rows:
         show(ui, pid, key, row, kind)
         out[name] = (fr.idle(), *fr.orbit())
+        gui[name] = fr.last
     fr.close()
     for k, (idle, fps, mean, p95) in out.items():
-        print(f"PERF {k:9s} idle frames in 1.2 s: {idle:3d}   orbit: {fps:5.1f} fps, render thread {mean:4.2f} ms mean, {p95:4.2f} ms 95th", flush=True)
+        g = gui.get(k) or {}
+        print(f"PERF {k:9s} idle frames in 1.2 s: {idle:3d}   orbit: {fps:5.1f} fps, render thread {mean:4.2f} ms mean, {p95:4.2f} ms 95th, "
+              f"GUI thread {g.get('gui_ms', 0):5.2f} ms to the sync, sync {g.get('sync_ms', 0):5.2f} ms", flush=True)
     base = out["part"]
     for k, (idle, fps, mean, p95) in out.items():
         if k == "part":
