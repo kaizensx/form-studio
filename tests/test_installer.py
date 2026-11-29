@@ -122,6 +122,22 @@ class MethodSelection(unittest.TestCase):
         self.assertEqual(installer.manual(installer.get("kicad"), "linux"), "https://www.kicad.org/download/")
 
     def test_elevation_is_skipped_and_explained(self):
+        """Where the lock has no build of a program (here OpenSCAD on a Linux the lock does not carry, such as arm64),
+        the package managers stay; one that needs a password is listed, skipped and explained."""
+        from form.modules import lock
+        with mock.patch.object(lock, "app_available", lambda *a, **k: False):
+            self._elevation()
+            self._no_sudo()
+        self._no_sudo()                                       # and with the lock's mirror installs where it has them
+
+    def _no_sudo(self):
+        for sw in installer.REGISTRY:                                                # no method FORM would run uses sudo
+            for plat in ("darwin", "win32", "linux"):
+                m = installer.plan(sw, plat, which=lambda n: "/x/" + n)
+                for c in (m.commands if m else []):
+                    self.assertNotIn("sudo", c, (sw.id, plat))
+
+    def _elevation(self):
         s = installer.get("openscad")
         ms = installer.methods_for(s, "linux", which=lambda n: "/usr/bin/apt-get" if n == "apt-get" else None)
         apt = next(m for m in ms if m.id == "apt")
@@ -131,11 +147,6 @@ class MethodSelection(unittest.TestCase):
         self.assertIsNone(installer.plan(s, "linux", which=lambda n: "/usr/bin/apt-get" if n == "apt-get" else None))
         both = installer.plan(s, "linux", which=lambda n: "/x")                     # flatpak comes first and needs no password
         self.assertEqual(both.id, "flatpak")
-        for sw in installer.REGISTRY:                                                # no method FORM would run uses sudo
-            for plat in ("darwin", "win32", "linux"):
-                m = installer.plan(sw, plat, which=lambda n: "/x/" + n)
-                for c in (m.commands if m else []):
-                    self.assertNotIn("sudo", c, (sw.id, plat))
 
     def test_parts_source_and_packaged(self):
         p = installer.get("parts")

@@ -131,6 +131,15 @@ def dxf(sheet: dict, path: str) -> str:
     return path
 
 
+def qt_ready() -> bool:
+    """Whether Qt (PySide6, the app extra) is installed: PDF and PNG sheets are drawn by it; SVG and DXF are not."""
+    import importlib.util
+    return importlib.util.find_spec("PySide6") is not None
+
+
+QT_FORMATS = ("pdf", "png")
+
+
 def qt(sheet: dict, pdf: str | None = None, png: str | None = None, dpi: int = 150, crops: list | None = None) -> dict:
     """PDF and/or PNG of the sheet by Qt, in a child process. crops: [{"box": [x0,y0,x1,y1] sheet mm, "out": png}]."""
     import tempfile

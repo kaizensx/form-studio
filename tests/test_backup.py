@@ -29,6 +29,8 @@ def tree(base: Path, skip_artifacts: bool = False) -> dict:
     out = {}
     for f in sorted(base.rglob("*")):
         rel = f.relative_to(base).as_posix()
+        if "__pycache__" in f.parts:       # Python's own bytecode of a design's source: derived, never backed up
+            continue
         if f.is_file() and not f.name.endswith(backup.SKIP_SUFFIX) and not (skip_artifacts and rel.startswith("artifacts/")):
             out[rel] = hashlib.sha256(f.read_bytes()).hexdigest()
     return out

@@ -197,6 +197,24 @@ class DrawingSheetLook(unittest.TestCase):
         self.assertIn("font.family: Theme.mono", (QML / "Tag.qml").read_text(encoding="utf-8"))
 
     def test_the_unseen_window_is_for_development_runs_only(self):
+        """The unseen window is only for development runs, the default on a Mac, opt-in elsewhere; CI runners
+        (FORM_UI_HOST=1) show a real window on Linux and Windows, and the nightly macOS journeys run unseen."""
+        from form.app.main import ghost_window, refuses_window
         main = (ROOT / "form" / "app" / "main.py").read_text(encoding="utf-8")
-        self.assertIn('os.environ.get("FORM_WINDOW_GHOST") == "1" and bool(args.shot or args.check or args.tree or args.uitest)', main)
+        self.assertIn("ghost = ghost_window(dev, os.environ, sys.platform)", main)
+        self.assertIn("dev = bool(args.shot or args.check or args.tree or args.uitest)", main)
+        for plat in ("darwin", "linux", "win32"):
+            for env in ({}, {"FORM_WINDOW_GHOST": "1"}, {"FORM_UI_HOST": "1"}):
+                self.assertFalse(ghost_window(False, env, plat), (plat, env))          # the app a person opens
+                self.assertFalse(ghost_window(True, {**env, "FORM_WINDOW_SHOW": "1"}, plat), (plat, env))
+                self.assertFalse(ghost_window(True, {**env, "QT_QPA_PLATFORM": "offscreen"}, plat), (plat, env))
+        self.assertTrue(ghost_window(True, {}, "darwin"))                              # the owner's desk
+        self.assertTrue(ghost_window(True, {"FORM_UI_HOST": "1", "FORM_WINDOW_GHOST": "1"}, "darwin"))  # nightly macOS
+        for plat in ("linux", "win32"):
+            self.assertFalse(ghost_window(True, {"FORM_UI_HOST": "1"}, plat), plat)    # CI: a real window
+            self.assertTrue(ghost_window(True, {"FORM_WINDOW_GHOST": "1"}, plat), plat)
+        self.assertTrue(refuses_window(True, {}, "nt"))                                # a Windows desk: the container
+        self.assertFalse(refuses_window(True, {"FORM_UI_HOST": "1"}, "nt"))            # a Windows CI runner
+        self.assertFalse(refuses_window(True, {}, "posix"))
+        self.assertFalse(refuses_window(False, {}, "nt"))
 

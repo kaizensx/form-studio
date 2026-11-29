@@ -390,11 +390,11 @@ def _tilde(p) -> str:
     return "~" + s[len(home):] if len(home) > 1 and s.startswith(home) else s
 
 
-def commands(aid: str, cfg: dict | None = None) -> list[str]:
-    """What an install does, shown before it runs."""
+def commands(aid: str, cfg: dict | None = None, plat: str | None = None) -> list[str]:
+    """What an install does on a platform (a lock key, default this machine's), shown before it runs."""
     try:
         lk = _lock.load()
-        a, pe, fs = _lock.app_platform(aid, None, lk)
+        a, pe, fs = _lock.app_platform(aid, plat, lk)
     except _lock.LockError as e:
         return [str(e)]
     v = pe.get("version") or a["version"]
@@ -402,7 +402,7 @@ def commands(aid: str, cfg: dict | None = None) -> list[str]:
     out = [f"fetch {fs[0]['name']} ({mb:.0f} MB) from {_mirror.base_url(lk.get('tag', ''))}, checked against its "
            f"SHA-256 in the lock"]
     for need in a.get("needs", []):
-        out.insert(0, f"first {label(need)} {_lock.app_version(need, None, lk)} the same way")
+        out.insert(0, f"first {label(need)} {_lock.app_version(need, plat, lk)} the same way")
     how = {"dmg": "copy the app out of the disk image (mounted read-only, then detached)",
            "zip": "unzip", "tar": "unpack the tarball", "appimage": "unpack the AppImage (--appimage-extract)",
            "jar": "keep the .jar", "7z": "unpack with the pinned 7-Zip", "nsis": "unpack the installer's files with "

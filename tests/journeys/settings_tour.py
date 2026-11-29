@@ -41,7 +41,11 @@ def run(ui):
     ui.check("LGPL" not in meta["fea"].split("Size:")[0], f"no licence on the row: {meta['fea']}")
     # a program installs its tested version from the mirror: its row shows that download's size (the lock's number)
     ksize = ui.js("Store.softwareItem('kicad').module.size")
-    ui.check(bool(ksize) and ksize in meta["kicad"], f"the Board module's row shows its pinned size: {meta['kicad']}")
+    from form.modules import lock
+    if lock.app_available("kicad"):                 # macOS and Windows: KiCad's own release, pinned in the lock
+        ui.check(bool(ksize) and ksize in meta["kicad"], f"the Board module's row shows its pinned size: {meta['kicad']}")
+    else:                                           # Linux: upstream publishes no file to pin; no size is claimed
+        ui.check(not ksize and " MB" not in meta["kicad"], f"no pinned copy, no size on the Board module's row: {meta['kicad']}")
     # the mesh generators stand in the same list with their switch (off until turned on; a switch sends nothing)
     gens = ui.wait_until(lambda: ui.find_all(name="generatorUse", shown=False), 10, "the mesh generators' switches")
     ui.check("trellis2" in {g.property("sid") for g in gens}, f"TRELLIS is listed: {[g.property('sid') for g in gens]}")

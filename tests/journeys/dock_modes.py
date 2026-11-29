@@ -100,13 +100,22 @@ def run(ui):
     for mode in ("prove", "release", "document", "shape"):
         ui.click("stage-" + mode)
         t0 = time.perf_counter()
-        seen = []
-        while time.perf_counter() - t0 < 0.4:
+        seen, steps, group = [], [], None
+
+        def took():
+            steps.append(group.opacity())
+        while time.perf_counter() - t0 < 0.4 * min(ui.slow, 3.0):
             ui._pump(16)
-            seen.append((time.perf_counter() - t0, ui.item("railGroup-" + mode, timeout=2).opacity() if ui.exists("railGroup-" + mode) else 0, ui.item("toolDock").height()))
+            if group is None and ui.exists("railGroup-" + mode):
+                group = ui.item("railGroup-" + mode, timeout=2)
+                steps.append(group.opacity())
+                group.opacityChanged.connect(took)       # every step of the fade, however few frames are drawn
+            seen.append((time.perf_counter() - t0, group.opacity() if group is not None else 0, ui.item("toolDock").height()))
+        if group is not None:
+            group.opacityChanged.disconnect(took)
         full = next((t for t, o, _h in seen if o > 0.99), None)
-        ui.check(full is not None and full <= 0.26, f"{mode}: its tools are in within the glide (≤ 200 ms and a frame): {full}")
-        ui.check(any(0.02 < o < 0.98 for _t, o, _h in seen), f"{mode}: the group cross-fades, it does not cut")
+        ui.check(full is not None and full <= 0.26 * ui.slow, f"{mode}: its tools are in within the glide (≤ 200 ms and a frame): {full}")
+        ui.check(ui.faded(steps + [o for _t, o, _h in seen]), f"{mode}: the group cross-fades, it does not cut: {steps[:6]}")
         ui.settle(300)
         ui.eq([rect(ui, n) for n in FOUR], four, f"{mode}: the four universal tools have not moved")
         ui.eq((rect(ui, "viewCube"), rect(ui, "programPane")[0], ui.js("Store.viewer.insetLeft")), stage, f"{mode}: nothing on the stage moved with the dock")

@@ -1834,7 +1834,9 @@ def _module_names() -> None:
 _module_names()
 
 
-def _pinned_method(sid: str, ctx: dict) -> Method:
+def _pinned_method(sid: str, ctx: dict, plat: str | None = None) -> Method:
+    """The mirror install of a pinned program; plat is the lock's platform key the plan is for (default this
+    machine's), so a plan made for another system shows that system's file and version."""
     from .modules import apps
     cfg = ctx.get("cfg")
     if cfg is None:
@@ -1844,9 +1846,9 @@ def _pinned_method(sid: str, ctx: dict) -> Method:
     def run(io) -> str:
         return apps.install(sid, cfg, io)
     from .modules import lock
-    v = lock.app_version(sid)
+    v = lock.app_version(sid, plat)
     return Method("mirror", "The tested version, from Form Studio's mirror", kind="action", streams=True,
-                  commands=apps.commands(sid, cfg), action=run,
+                  commands=apps.commands(sid, cfg, plat), action=run,
                   note=f"Installs {v}, the version Form Studio was tested with, into Form Studio's own folder. A copy "
                        "you installed yourself is left as it is; Settings › Modules can use it instead.")
 
@@ -1862,12 +1864,13 @@ def _pinned_apps() -> None:
 
         def methods(platform: str, ctx: dict, _old=old, _sid=sw.id) -> list[Method]:
             from .modules import lock
+            key = lock.platform_key(platform)
             try:
                 lk = lock.load()
-                here = lock.app_available(_sid, lock.platform_key(platform), lk)
+                here = lock.app_available(_sid, key, lk)
             except lock.LockError:
                 here = False
-            return [_pinned_method(_sid, ctx)] if here else _old(platform, ctx)
+            return [_pinned_method(_sid, ctx, key)] if here else _old(platform, ctx)
         sw.methods = methods
 
 

@@ -113,6 +113,26 @@ def ghost_focus(win) -> bool:
         return False
 
 
+def _offscreen(env) -> bool:
+    return env.get("QT_QPA_PLATFORM") in ("offscreen", "minimal")
+
+
+def refuses_window(dev: bool, env, os_name: str) -> bool:
+    """A development run (--shot, --check, --tree, --uitest) on a Windows desktop opens no window there: it runs in the
+    Linux container instead, unless FORM_UI_HOST=1 (CI runners: their desktop is nobody's). Offscreen shows nothing."""
+    return dev and os_name == "nt" and env.get("FORM_UI_HOST") != "1" and not _offscreen(env)
+
+
+def ghost_window(dev: bool, env, platform: str) -> bool:
+    """Whether the window is the unseen development window (_ghost): only for development runs, never for the app a
+    person opens. The default on a Mac (the owner's desk, and the nightly macOS journeys); elsewhere only with
+    FORM_WINDOW_GHOST=1, so Linux and Windows CI runners (FORM_UI_HOST=1) show a real window on their own desktop.
+    FORM_WINDOW_SHOW=1 always shows it; Qt's offscreen platform has no window to hide."""
+    if not dev or env.get("FORM_WINDOW_SHOW") == "1" or _offscreen(env):
+        return False
+    return platform == "darwin" or env.get("FORM_WINDOW_GHOST") == "1"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="form app", description="Form Studio desktop app")
     ap.add_argument("--check", action="store_true", help="load the interface, report QML errors, quit")
@@ -133,8 +153,7 @@ def main(argv=None) -> int:
     # FORM_WINDOW_SHOW=1 shows it. On Windows there is no invisible window yet: there it runs in the Linux container
     # (scripts/ui_headless.sh) unless FORM_UI_HOST=1, which CI runners set (their desktop is nobody's). Qt's offscreen
     # platform shows no window at all (the unit tests that load a screen use it).
-    offscreen = os.environ.get("QT_QPA_PLATFORM") in ("offscreen", "minimal")
-    if dev and os.name == "nt" and os.environ.get("FORM_UI_HOST") != "1" and not offscreen:
+    if refuses_window(dev, os.environ, os.name):
         print("form app: --shot, --check, --tree and --uitest never open a window on this desktop. Run journeys in "
               "the Linux container: scripts/ui_headless.sh <journey> (screenshots: scripts/ui_headless.sh --shots "
               "<journey>). FORM_UI_HOST=1 allows a window here (CI runners only).", file=sys.stderr)
@@ -166,8 +185,7 @@ def main(argv=None) -> int:
     # Ghost mode (development: screenshots, checks and journeys on a desk someone is working at): the real window,
     # rendered by the real GPU path, but never seen and never given the keyboard, the pointer or the front. The
     # default on a Mac; FORM_WINDOW_GHOST=1 elsewhere; FORM_WINDOW_SHOW=1 always shows the window. See _ghost().
-    ghost = dev and os.environ.get("FORM_WINDOW_SHOW") != "1" and not offscreen \
-        and (sys.platform == "darwin" or os.environ.get("FORM_WINDOW_GHOST") == "1")
+    ghost = ghost_window(dev, os.environ, sys.platform)
     if ghost:
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"      # no Dock icon, never the active app
         os.environ["FORM_WINDOW_GHOST"] = "1"                                     # the journey driver reads it (uitest.py)

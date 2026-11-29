@@ -267,7 +267,11 @@ class Decide(unittest.TestCase):
                            run_smoke=False)
             self.assertEqual(r["action"], "use_own")
             self.assertTrue(r["listed"])
-            self.assertEqual(r["pinned_text"][:27], "Works with this Form Studio")
+            if compat._lock.app_version("kicad"):          # a pinned copy for this system (macOS, Windows)
+                self.assertEqual(r["pinned_text"][:27], "Works with this Form Studio")
+            else:                                         # none (Linux: upstream publishes no file): no pinned line
+                self.assertIsNone(r["pinned"])
+                self.assertEqual(r["pinned_text"], "")
         finally:
             if old is None:
                 os.environ.pop("FORM_MODULES_DIR", None)

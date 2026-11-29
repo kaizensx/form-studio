@@ -1539,6 +1539,9 @@ def main(argv=None):
                 else:
                     out = _dr.build(st, p, a.rev, sheet=a.sheet, projection=a.projection, prove=not a.no_prove)
                     if a.out:
+                        if "pdf" not in out["paths"]:
+                            raise StudioError("No PDF: " + out.get("not_written", {}).get("pdf", "not written"),
+                                              "the SVG and DXF are in " + out["dir"])
                         _sh.copyfile(out["paths"]["pdf"], a.out)
                         out["paths"]["pdf"] = str(Path(a.out).resolve())
             except _dr.DrawingError as e:

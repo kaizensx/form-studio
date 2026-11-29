@@ -314,6 +314,7 @@ class CheckParsing(unittest.TestCase):
 
 
 TMP = tempfile.mkdtemp(prefix="form-drawing-")
+QT = render.qt_ready()      # PDF and PNG are drawn by Qt; an engine-only install writes SVG, DXF and the scene
 
 
 class StudioDrawing(unittest.TestCase):
@@ -352,9 +353,15 @@ class StudioDrawing(unittest.TestCase):
         fit = rep["fits"][0]
         self.assertEqual((fit["class"], fit["upper_um"], fit["lower_um"]), ("H7", 21, 0))
         self.assertEqual(rep["annotations"], {"datums": 2, "gdt": 3, "surface": 1})
-        for k in ("pdf", "svg", "dxf", "png", "scene"):
-            self.assertTrue(Path(d["paths"][k]).is_file(), k)
-        self.assertTrue(Path(d["paths"]["pdf"]).read_bytes().startswith(b"%PDF"))
+        if QT:
+            for k in ("pdf", "svg", "dxf", "png", "scene"):
+                self.assertTrue(Path(d["paths"][k]).is_file(), k)
+            self.assertTrue(Path(d["paths"]["pdf"]).read_bytes().startswith(b"%PDF"))
+        else:       # an engine-only install: the vector files, and the report says what Qt would have drawn
+            for k in ("svg", "dxf", "scene"):
+                self.assertTrue(Path(d["paths"][k]).is_file(), k)
+            self.assertEqual(sorted(d["not_written"]), ["pdf", "png"])
+            self.assertNotIn("pdf", d["paths"])
         sc = json.loads(Path(d["paths"]["scene"]).read_text())
         roles = {g["role"] for g in scene.groups(sc)}
         self.assertTrue({"view", "section", "detail", "dimension", "gdt", "datum", "surface", "title",
@@ -399,6 +406,11 @@ class StudioDrawing(unittest.TestCase):
 
     def test_check_a_drawing_with_planted_errors(self):
         d = self.build()
+        # the same sheet as DXF reads exactly (no Qt needed)
+        dx = check.run(self.st, self.st.load(self.p["id"]), d["paths"]["dxf"])
+        self.assertEqual(dx["counts"]["FAIL"], 0)
+        if not QT:
+            self.skipTest("the PDF and PNG checks draw and read the sheet with Qt; PySide6 is not installed")
         sc = json.loads(Path(d["paths"]["scene"]).read_text())
         planted = {"56": "58", "4× Ø5.5": "4× Ø6"}
         done = set()
@@ -421,9 +433,6 @@ class StudioDrawing(unittest.TestCase):
             if r["status"] == "UNSURE":
                 self.assertIsNone(r.get("model"))
         self.assertTrue(any(r.get("lit") for r in res["rows"]))
-        # the same sheet as DXF reads exactly
-        dx = check.run(self.st, self.st.load(self.p["id"]), d["paths"]["dxf"])
-        self.assertEqual(dx["counts"]["FAIL"], 0)
         # an image: nothing is read without the agent's rows, and a row the reader is unsure of stays UNSURE
         png = d["paths"]["png"]
         none = check.run(self.st, self.st.load(self.p["id"]), png)

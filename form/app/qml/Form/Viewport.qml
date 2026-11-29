@@ -1895,7 +1895,7 @@ Item {
         // a press on the part takes the keyboard from whatever text box had it, so V, M, F and the rest work again
         onPressed: function (e) {
             vp.forceActiveFocus(); vp.touched(); last = Qt.point(e.x, e.y); down = last; moved = false; vp.tween = false
-            vp.stopCoast(); _t = Date.now(); _vx = 0; _vy = 0
+            vp.stopCoast(); _t = Date.now(); _vx = 0; _vy = 0; _gap = 0
             if (vp.selecting && (vp.selectMode === "brush" || vp.selectMode === "lasso") && e.button === Qt.LeftButton && !(e.modifiers & Qt.AltModifier)) {
                 painting = true; _paint = []; vp.stroke = [Qt.point(e.x, e.y)]
                 if (vp.selectMode === "brush") sampleBrush(e.x, e.y)
@@ -1927,7 +1927,7 @@ Item {
                 vp.az -= dx * 0.4; vp.el = Math.max(-89, Math.min(89, vp.el + dy * 0.4))
                 // the hand's speed, smoothed over the last moves (for the coast when it lets go)
                 var now = Date.now(), dt = Math.max(1, now - _t) / 1000
-                _vx = _vx * 0.5 + dx * 0.4 / dt * 0.5; _vy = _vy * 0.5 + dy * 0.4 / dt * 0.5; _t = now
+                _vx = _vx * 0.5 + dx * 0.4 / dt * 0.5; _vy = _vy * 0.5 + dy * 0.4 / dt * 0.5; _gap = now - _t; _t = now
             } else {
                 var k = vp.mmPerPx                           // along the camera's own right and up: the part follows the pointer
                 vp.target = vp.clampTarget(vp.target.minus(cam.rightP.times(dx * k)).plus(cam.upP.times(dy * k)))
@@ -1952,8 +1952,10 @@ Item {
             if (held) { held = false; return }
             // let go while still turning (a move in the last 60 ms): the view coasts and settles. Where a frame takes
             // longer than that (a heavy part on a slow GPU, software rendering), the moves and the release arrive a
-            // frame apart however the hand moved: then the window is two and a half frames, at most 400 ms
-            var still = Math.min(400, Math.max(60, 2.5 * ((view.renderStats && view.renderStats.frameTime) || 0)))
+            // frame apart however the hand moved: then the window is two and a half frames, or one and a half of the
+            // gaps the moves themselves arrived at (the event loop's own pace, which the render stats do not always
+            // report), at most 400 ms
+            var still = Math.min(400, Math.max(60, 2.5 * ((view.renderStats && view.renderStats.frameTime) || 0), 1.5 * _gap))
             if (moved && (e.button === Qt.LeftButton) && !(e.modifiers & Qt.ShiftModifier) && !Theme.reduced && vp.interactive
                     && Date.now() - _t < still && Math.hypot(_vx, _vy) > 30) {
                 vp.coastAz = Math.max(-240, Math.min(240, _vx)); vp.coastEl = Math.max(-240, Math.min(240, _vy)); _coast.start()
@@ -1972,6 +1974,7 @@ Item {
             }
         }
         property bool held: false
+        property real _gap: 0                            // the time between the last two orbit moves (ms)
         property real _t: 0                              // the last orbit move, and the hand's speed then (degrees a second)
         property real _vx: 0
         property real _vy: 0

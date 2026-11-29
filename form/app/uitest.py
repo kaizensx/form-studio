@@ -749,6 +749,35 @@ class UI:
             p.write_text(json.dumps(t, indent=1, ensure_ascii=False), encoding="utf-8")
         return t
 
+    # -- motion --------------------------------------------------------------
+    def values_during(self, item, prop: str, ms: int, start=None) -> list:
+        """Every value `prop` of `item` takes during ms milliseconds of the event loop after start() (a click, say),
+        from the property's own change signal: an animation's every step, however few frames the machine draws."""
+        seen: list = []
+        sig = getattr(item, prop + "Changed")
+
+        def took(*_a):
+            seen.append(item.property(prop))
+        sig.connect(took)
+        try:
+            if start is not None:
+                start()
+            t0 = time.perf_counter()
+            while time.perf_counter() - t0 < ms / 1000.0:
+                self._pump(16)
+        finally:
+            sig.disconnect(took)
+        return seen
+
+    def faded(self, values, lo: float = 0.0, hi: float = 1.0) -> bool:
+        """Did a change between lo and hi fade (not cut)? A cut writes the two ends only; a fade passes between them.
+        On a machine as fast as the one the journeys were written on, one value well inside (2 % to 98 % of the way);
+        where frames come slowly (self.slow over 1.5: software rendering on a CI runner) a 200 ms fade may draw one
+        frame or two between its ends, so any value strictly between them."""
+        span = hi - lo
+        a, b = (0.02, 0.98) if self.slow <= 1.5 else (1e-6, 1 - 1e-6)
+        return any(lo + a * span < float(v) < lo + b * span for v in values)
+
     # -- assertions ----------------------------------------------------------
     def check(self, ok, msg: str = ""):
         if not ok:
