@@ -40,6 +40,13 @@
   and leaders get less reserved room when the sheet is tight. The carrier now carries 16 dimensions at 1:1 with
   none left out, and no gearbox or headphones part sheet leaves any out. An overall size that equals a round
   part's diameter is no longer drawn twice ("55" beside "Ø55").
+- **Sizes are written to the drawing's precision.** Dimensions are rounded half up to 0.01 mm under ISO 2768-f/m
+  (0.1 mm under c/v; fitted sizes keep 0.001 mm), so 43.738 is written 43.74; the report keeps the measured size
+  (`value`) beside what the sheet writes (`text`, `decimals`). The carrier's 43.738 and 11.262 were real geometry
+  (holes on an 18.75 mm circle at 120°), not floating-point noise, which is cleaned before rounding anyway.
+- **A view's title stands clear of detail marks.** The section title "A–A" sat on the detail mark B and its circle;
+  the title now goes above any detail circle on its view, the mark's letter keeps off titles, and the overlap check
+  covers detail circles.
 - **Assembly sheets carry only overall and declared interface sizes.** When the design declares interface
   parameters, the assembly sheet dimensions those (bound by their features) and nothing else; the gearbox's Ø3.5
   tapped holes for the bearing cap screws are gone.

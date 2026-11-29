@@ -31,7 +31,7 @@ from . import scene as S
 from . import sheet as SH
 from . import standards as STD
 
-VERSION = 5              # what an assembly drawing is made of; part of its cache key
+VERSION = 6              # what an assembly drawing is made of; part of its cache key
 PREF_MM = 200.0          # an assembly's largest extent on paper at the scale that suits it (at most 1:1)
 _UP = {"A4": "A3", "A3": "A2", "A2": "A1", "A1": "A0", "ANSI A": "ANSI B", "ANSI B": "ANSI C", "ANSI C": "ANSI D",
        "ANSI D": "ANSI E"}
@@ -618,6 +618,8 @@ def assembly_sheet(raw: dict, its: list, title: dict, sheet="A3", projection="fi
     m = a["measure"]
     cands = D.candidates(m)
     plan = interface_plan(cands, m, params, values)
+    for d in plan:                                   # the drawing's precision rule (sheet.decimals_for)
+        d["_decimals"] = SH.decimals_for(str(title.get("_general", "mK"))[:1].lower())
     ann = {"fits_by_dim": {}, "datum": [], "gdt": [], "surface": [],
            "notes": [f"General tolerances ISO 2768-{title.get('_general', 'mK')}", "Item references ISO 6433"]}
     reserve = ROW_H * (len(its) + 1)

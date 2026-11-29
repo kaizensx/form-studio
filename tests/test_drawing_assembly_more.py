@@ -216,6 +216,82 @@ class FreeformViews(unittest.TestCase):
                 self.assertLess(max(abs(p[0]), abs(p[1])), 12.0)
 
 
+def _pin_carrier():
+    """A disc with three holes on an 18.75 mm circle at 120 degrees and a shaft (the gearbox's output carrier: the
+    hole locations 27.5 ± 18.75 sin 60° = 43.738 / 11.262 are real geometry), a centre hole, and a small chamfer at
+    the top of the shaft: the detail view it asks for is marked at the top middle of the section, under its title."""
+    import math
+    from build123d import Axis, Cylinder, Pos, chamfer
+    s = Cylinder(27.5, 12) + Pos(0, 0, 36) * Cylinder(6, 60)
+    top = s.edges().filter_by(lambda e: e.geom_type.name == "CIRCLE").sort_by(Axis.Z)[-1]
+    s = chamfer(top, 0.6)
+    s -= Cylinder(1.75, 200)
+    for k in range(3):
+        a = math.radians(120 * k)
+        s -= Pos(18.75 * math.cos(a), 18.75 * math.sin(a), 0) * Cylinder(2.99, 12)
+    return s
+
+
+class Precision(unittest.TestCase):
+    def test_sizes_are_written_to_the_precision_rule(self):
+        from form.drawing import sheet
+        self.assertEqual(sheet.fmt(43.73798, 2), "43.74")
+        self.assertEqual(sheet.fmt(18.125, 2), "18.13")              # half up, not to even
+        self.assertEqual(sheet.fmt(12.000000000004, 2), "12")         # floating-point noise is no size
+        self.assertEqual(sheet.fmt(6.6, 2), "6.6")
+        self.assertEqual(sheet.fmt(26.152, 3), "26.152")
+        self.assertEqual(sheet.decimals_for("m"), 2)
+        self.assertEqual(sheet.decimals_for("c"), 1)
+
+    def test_the_sheet_rounds_and_the_report_keeps_the_true_size(self):
+        import math
+        from form import drawing
+        from form.drawing import views
+        s = _pin_carrier()
+        raw = {"views": {v: views.project(s, v, hidden=(v != "iso")) for v in ("front", "top", "right", "iso")},
+               "sections": [], "measure": views.measure(s)}
+        rep = drawing.make(raw, [], {}, {}, {"title": "Carrier"}, "A3", "first")["report"]
+        locs = [d for d in rep["dimensions"] if d["kind"] == "location"]
+        self.assertTrue(locs)
+        for d in rep["dimensions"]:
+            num = re.sub(r"^\d+× ", "", d["text"]).lstrip("ØR").split(" ")[0]
+            self.assertLessEqual(len(num.split(".")[1]) if "." in num else 0, 2, d["text"])
+            self.assertEqual(d["decimals"], 2)
+        true = 27.5 + 18.75 * math.sin(math.radians(60))           # the hole at +120 degrees, from the lower edge
+        hit = [d for d in locs if abs(d["value"] - true) < 1e-3]
+        self.assertTrue(hit, [d["value"] for d in locs])
+        self.assertEqual(hit[0]["text"], "43.74")
+        self.assertNotEqual(hit[0]["value"], 43.74)                  # the report keeps the measured size
+
+
+class TitlesClearOfDetailMarks(unittest.TestCase):
+    """Sheet 04 of the gearbox: the section's title "A–A" sat on the detail mark B and its circle at the top of the
+    section. A view's title now stands above any detail circle on that view, and the mark's letter keeps off it."""
+    def test_title_clears_the_mark(self):
+        from form import drawing
+        from form.drawing import sheet, views
+        s = _pin_carrier()
+        secs = []
+        for sec in drawing.auto_section(views.measure(s)):
+            r = views.section(s, sec["origin"], sec["normal"], sec["right"])
+            r["id"] = sec["id"]
+            secs.append(r)
+        raw = {"views": {v: views.project(s, v, hidden=(v != "iso")) for v in ("front", "top", "right", "iso")},
+               "sections": secs, "measure": views.measure(s)}
+        sc = drawing.make(raw, [], {}, {}, {"title": "Carrier"}, "A3", "first")["sheet"]
+        marks = scene.groups(sc, "detail_mark")
+        self.assertTrue(marks, "the chamfer asks for a detail view")
+        labels = [(g["id"], scene.text_box(c)) for g in scene.groups(sc) if g["role"] in ("view", "section", "detail")
+                  for c in g["children"] if c["kind"] == "text"]
+        self.assertTrue(any(i.endswith("section_A") for i, _b in labels))
+        for m in marks:
+            for c in m["children"]:
+                box = scene.bbox(c) if c["kind"] == "circle" else scene.text_box(c)
+                for i, lb in labels:
+                    self.assertFalse(scene.overlap(box, lb, 0.0), (m["id"], c["kind"], i))
+        self.assertEqual(sheet.overlaps(sc), [])
+
+
 class ShowcaseStudioPath(unittest.TestCase):
     """The three showcase assemblies through the studio: the MCP drawing tool (kind="assembly") and the app's engine
     route (POST /api/projects/<id>/drawing, kind="assembly_only"). Real kernel."""

@@ -34,9 +34,23 @@ TH = STD.TEXT_H["dimension"]
 CIRCLE_VIEW = {"z": "top", "y": "front", "x": "right"}
 
 
-def fmt(v: float) -> str:
-    s = f"{v:.3f}".rstrip("0").rstrip(".")
+def fmt(v: float, decimals: int = 3) -> str:
+    """A size as the drawing writes it: rounded half up to `decimals` places, trailing zeros left off (ISO 129-1).
+    The value is first cleaned of floating-point noise (12.000000000004 is 12) so that rounding never acts on it."""
+    from decimal import ROUND_HALF_UP, Decimal
+    v = round(float(v), 9)
+    q = Decimal(repr(v)).quantize(Decimal(1).scaleb(-int(decimals)), rounding=ROUND_HALF_UP)
+    s = format(q, "f")
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
     return "0" if s in ("-0", "") else s
+
+
+def decimals_for(general: str = "m") -> int:
+    """The drawing's precision rule for a size under the general tolerance (ISO 2768-1): written to 0.01 mm for the
+    fine and medium classes (their smallest deviation is ±0.05 / ±0.1 mm), to 0.1 mm for coarse and very coarse
+    (±0.2 mm and more). A size with a stated fit keeps 0.001 mm, as its limits are written in micrometres."""
+    return 1 if str(general or "m")[:1] in ("c", "v") else 2
 
 
 def _axis_vec(ax):
@@ -118,18 +132,21 @@ class Dim:
 
 
 def label(spec: dict, fits: dict) -> str:
+    """The text of a dimension, to the drawing's precision (spec["_decimals"], decimals_for; 3 without one): the
+    true size stays in the dimension's meta and in the report."""
     v = spec["value"]
+    f = fits.get(spec["id"]) or (fits.get(spec.get("param")) if spec.get("param") else None)
+    n = 3 if f else spec.get("_decimals", 3)
     if spec["kind"] == "diameter":
-        t = f"Ø{fmt(v)}"
+        t = f"Ø{fmt(v, n)}"
         if spec.get("count", 1) > 1:
             t = f"{spec['count']}× {t}"
     elif spec["kind"] == "radius":
-        t = f"R{fmt(v)}"
+        t = f"R{fmt(v, n)}"
         if spec.get("count", 1) > 1:
             t = f"{spec['count']}× {t}"
     else:
-        t = fmt(v)
-    f = fits.get(spec["id"]) or (fits.get(spec.get("param")) if spec.get("param") else None)
+        t = fmt(v, n)
     if f:
         t += f" {f['class']} ({_dev(f['upper_um'])}/{_dev(f['lower_um'])})"
     return t
@@ -838,6 +855,24 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
     views, dims = res["views"], res["dims"]
     title = {**title, "scale": STD.scale_text(sc_), "projection": projection}
     children = [border(size, frame), title_block(frame, title, projection)] + list(extra or [])
+    # where each view's title ("A–A", "B (10:1)") stands: above the view, and above any detail mark's circle on it
+    rings = {}
+    for w in views:
+        if w.kind == "detail":
+            rings.setdefault(w.host.name, []).append((w.host.p(w.c2), w.rr * w.host.s))
+
+    def label_text(w):
+        lab_ = w.label or ""
+        if not lab_:
+            return None
+        wb = w.box()
+        cx = (wb[0] + wb[2]) / 2
+        half = S.text_width(lab_, STD.TEXT_H["label"]) / 2 + 1.0
+        top = wb[3]
+        for (c, r) in rings.get(w.name, []):
+            if c[0] + r > cx - half - 1.0 and c[0] - r < cx + half + 1.0:
+                top = max(top, c[1] + r + 1.0)
+        return S.text((cx, top + 4.0), lab_, STD.TEXT_H["label"], "middle", layer="text")
     for v in views:
         kids = v.edges()
         if v.kind == "section":
@@ -860,10 +895,9 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
             vbs_ = [w.box() for w in views]
             taken = [b for d in dims for b in d.text_boxes]
             for w in views:                                    # the views' names ("A–A") stand above them
-                if w.label:
-                    wb = w.box()
-                    taken.append(S.text_box(S.text(((wb[0] + wb[2]) / 2, wb[3] + 4.0), w.label, STD.TEXT_H["label"],
-                                                   "middle"), 0.5))
+                lt_ = label_text(w)
+                if lt_ is not None:
+                    taken.append(S.text_box(lt_, 1.0))
             lt = None
             for ang in (45, 135, 315, 225, 90, 270, 0, 180, 20, 160, 340, 200):     # the letter off the part
                 u = (math.cos(math.radians(ang)), math.sin(math.radians(ang)))
@@ -880,10 +914,9 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
                                  "start", layer="text")]
             children.append(S.group("detail_mark", mark, f"detail_mark_{letter}", {"detail": letter, "view": v.host.name}))
         kids += _center_marks(v, cands or []) if v.kind not in ("iso", "detail") else []
-        lab = v.label or {"front": "", "top": "", "right": "", "iso": ""}.get(v.name, "")
-        if lab:
-            b = v.box()
-            kids.append(S.text(((b[0] + b[2]) / 2, b[3] + 4.0), lab, STD.TEXT_H["label"], "middle", layer="text"))
+        lt_ = label_text(v)
+        if lt_ is not None:
+            kids.append(lt_)
         children.append(S.group(v.kind if v.kind in ("section", "detail") else "view", kids, f"view_{v.name}",
                                 {"view": v.name, "scale": v.s, "origin": [S.r(v.origin[0]), S.r(v.origin[1])],
                                  "basis": [list(map(float, b)) for b in V.basis(v.basis_view())]}))
@@ -1272,6 +1305,11 @@ def overlaps(sheet: dict) -> list:
     views = [(g["id"], "view", _geom_box(g)) for g in S.groups(sheet) if g["role"] in ("view", "section", "detail")]
     out = []
     texts = [(i, b) for i, k, b in items if k in ("text", "note")]
+    for g in S.groups(sheet, "detail_mark"):     # a detail mark's circle sits on its view: no text on it but its letter
+        for c in g["children"]:
+            if c["kind"] == "circle":
+                cb = S.bbox(c)
+                out += [(g["id"], i) for i, t in texts if not i.startswith(g["id"]) and S.overlap(cb, t, -0.05)]
     for g in S.groups(sheet):                    # a leader of a frame, a symbol or a datum crosses no text
         if g["role"] in ("gdt", "surface", "datum") and g["meta"].get("leader"):
             a, b = g["meta"]["leader"]

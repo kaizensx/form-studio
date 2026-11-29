@@ -27,7 +27,7 @@ import json
 import time
 from pathlib import Path
 
-VERSION = 3          # what a drawing is made of (layout rules included); part of its cache key
+VERSION = 4          # what a drawing is made of (layout rules included); part of its cache key
 SPEC_FILE = "drawing.json"
 
 
@@ -224,6 +224,9 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
     notes = [f"General tolerances ISO 2768-{gen}{geo}"] + [str(n) for n in spec.get("notes") or []]
     ann["notes"] = notes
     title = {**title, "tolerance": STD.tolerance_note(gen, geo)}
+    places = SH.decimals_for(gen)                 # the drawing's precision rule: sizes written to 0.01 mm (2768-f/m)
+    for d in plan:
+        d["_decimals"] = places
     sc = SH.compose(raw, plan, ann, title, sheet, projection, theme, cands=cands)
     sc["title"] = title.get("title", "Drawing")
     comp = D.completeness(rows)
@@ -233,7 +236,8 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
         mt = g["meta"]
         dims_report.append({"id": g["id"], "text": mt["text"], "value": mt["value"], "kind": mt["kind"], "view": mt["view"],
                             "param": mt["param"], "binding": mt["binding"], "feature": mt["feature"],
-                            "tolerance": _tol_of(mt, gen)})
+                            "tolerance": _tol_of(mt, gen), "decimals": 3 if mt.get("fit") else places})
+        # "value" is the size measured on the B-rep, "text" what the sheet writes (rounded to "decimals")
     report = {"completeness": comp, "bindings": rows, "dimensions": dims_report, "fits": fits_report,
               "overlaps": SH.overlaps(sc), "unplaced": sc["unplaced"], "scale": sc["scale"], "sheet": sheet,
               "projection": projection, "general_tolerance": {"class": f"{gen}{geo}", "stated": bool(spec.get("general")),
