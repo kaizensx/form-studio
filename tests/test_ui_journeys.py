@@ -561,6 +561,12 @@ class Journeys(unittest.TestCase):
     def test_software_engines(self):        # Settings › Modules and About › Licences; a non-commercial module asks first
         self.journey("software_engines.py", env_extra={"FORM_INSTALL_MOCK_DOWNLOADS": "1", "FORM_APPEARANCE": "dark"})
 
+    def test_study_library(self):           # Settings › Modules › Study library: install (stand-in), Use on, study licence line, Remove
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            self.journey("study_library.py", env_extra={"FORM_INSTALL_MOCK_DOWNLOADS": "1",
+                                                        "FORM_LIBRARY": str(Path(td) / "FORM-library")})
+
     def test_software_engines_light(self):  # the same in the light appearance
         self.journey("software_engines.py", env_extra={"FORM_INSTALL_MOCK_DOWNLOADS": "1", "FORM_APPEARANCE": "light"})
 

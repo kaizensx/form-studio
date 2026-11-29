@@ -59,6 +59,7 @@ CAPABILITY_OF_GROUP = {"engine": "core", "slicer": "print", "ai": "agent", "agen
 CAPABILITY_OF_ID = {"parts": "parts", "blender": "render", "freecad": "exchange", "openscad": "exchange", "kicad": "exchange",
                     "freerouting": "exchange",
                     "recon.learned": "mesh", "recon.cadfit": "mesh", "exemplars.cadevolve": "core",
+                    "exemplars.library": "core", "exemplars.library.study": "core",
                     "game.coacd": "render", "fea": "core", "robot.mujoco": "exchange"}
 
 
@@ -562,6 +563,8 @@ from .modules.items import (  # noqa: E402  (the modules' rows; they import Foun
     _d_corpus,
     _d_fea,
     _d_learned,
+    _d_library,
+    _d_library_study,
     _d_mujoco,
     _enable_cadfit,
     _fea_engine,
@@ -572,6 +575,8 @@ from .modules.items import (  # noqa: E402  (the modules' rows; they import Foun
     _m_corpus,
     _m_fea,
     _m_learned,
+    _m_library,
+    _m_library_study,
     _m_mujoco,
     _mock_corpus,
     _mujoco_engine,
@@ -686,6 +691,20 @@ REGISTRY: list[Software] = [
                    "at for construction ideas, after Form Studio's own examples. Reference text only: never run, and "
                    "designs are still written with Form Studio's own tools.",
              gives="More worked examples for the agent to learn constructions from."),
+    Software("exemplars.library", "Study library",
+             "Optional: real CAD models (code, STEP parts, assembly mates) the agent studies for constructions, below "
+             "Form Studio's own examples. Read as data, never run.",
+             "optional", "engine", _d_library, _m_library, size="about 1.2 GB",
+             homepage="https://github.com/kaizensx/form-library", licence="CC0-1.0, Apache-2.0, MIT, BSD, CC-BY (per file)",
+             licence_url="https://github.com/kaizensx/form-library/blob/main/NOTICE.md"),
+    Software("exemplars.library.study", "Study-only sets",
+             "Optional, non-commercial and copyleft: fetches the study-only sets from their original publishers onto "
+             "this computer and indexes them. Shown as patterns and notes, never as code to copy.",
+             "optional", "engine", _d_library_study, _m_library_study, size="about 4 GB to download",
+             homepage="https://github.com/kaizensx/form-library#study-only-and-copyleft-sets",
+             licence="per set: CC-BY-NC-4.0, non-commercial research, CC-BY-NC-SA-4.0, GPL/LGPL, or none stated",
+             licence_url="https://github.com/kaizensx/form-library#study-only-and-copyleft-sets", noncommercial=True,
+             needs=("exemplars.library",)),
     Software("claude", "Claude Code", "Anthropic's agent. Chat can run it on your own Claude account. Everything else works without it.",
              "recommended", "ai", _d_claude, _m_claude, size="about 280 MB", homepage=CLAUDE_DOCS),
     Software("claude.signin", "Claude sign-in", "Claude Code answers in chat only when it is signed in to your account.",

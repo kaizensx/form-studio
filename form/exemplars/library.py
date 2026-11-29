@@ -83,9 +83,15 @@ def installed(folder: Path | None = None) -> bool:
 
 
 def enabled() -> bool:
-    """Installed, and not switched off: FORM_USE_EXEMPLARS_LIBRARY=0 (or off/false/no) for one run, or
-    `[exemplars] library = "off"` in studio.toml."""
-    if os.environ.get("FORM_USE_EXEMPLARS_LIBRARY", "").strip().lower() in ("0", "false", "no", "off"):
+    """Installed, and switched on: the "Use in Form Studio" switch of Settings › Modules › Study library
+    (form/use.py, `[use] library`, off until the library is installed from there; FORM_USE_EXEMPLARS_LIBRARY decides
+    it for one run), and not `[exemplars] library = "off"` in studio.toml. A folder named by $FORM_LIBRARY is used
+    unless the switch is explicitly off."""
+    from .. import use
+    ov = use.env_override("exemplars.library")
+    if ov is not None and not ov[1]:
+        return False
+    if ov is None and not os.environ.get("FORM_LIBRARY") and not use.on("exemplars.library"):
         return False
     if not os.environ.get("FORM_LIBRARY"):
         try:
@@ -236,7 +242,7 @@ def _code(row, root: Path) -> str:
     if not path or "#" in path or row["format"] == "step":
         return ""
     try:
-        p = Path(path).resolve()
+        p = (Path(path) if Path(path).is_absolute() else root / path).resolve()   # the pack stores paths relative
         if root not in p.parents or p.suffix.lower() not in (".py", ".scad", ".txt", ".json", ".fcmacro"):
             return ""
         with open(p, encoding="utf-8", errors="replace") as fh:

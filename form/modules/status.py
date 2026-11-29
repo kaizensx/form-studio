@@ -57,7 +57,8 @@ def module(row: dict, cfg: dict) -> dict | None:
             n = lock.data_size(m.id)
             out["size"] = size_text(n) if n else (f"{float(hit.group(1)):.1f} {hit.group(2)}" if hit else "")
             out["size_bytes"] = n
-        out["state"] = "ready" if row.get("status") == "ok" else "missing"
+        out["state"] = ("ready" if row.get("status") == "ok" else
+                        "update" if m.kind == "download" and row.get("status") == "warn" and row.get("version") else "missing")
     return out
 
 
