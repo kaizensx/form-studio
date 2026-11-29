@@ -35,7 +35,7 @@ Workflow: form_overview -> create_design from your own code (design_guide), or c
 (describe_recipe) -> render -> preview_change -> commit_change, or edit_design (ops on one feature or parameter;
 update_design: a whole file) -> get_project (checks, the brief's proof sheet, next actions). Only for purpose "print":
 run_pipeline (exports, print checks, a slice) -> request_release. After a build, background refinement lands as one
-more revision (refine_design shows, undoes or turns it off). Long work answers with a job: get_job.
+more revision (refine_design undoes it). Rules: design_rules; a failing feature: repair_feature. Job: get_job.
 
 Rules:
 - Units are mm, degrees, grams. Only change parameters that describe_recipe lists.
@@ -117,7 +117,7 @@ instead.
 
 ## Tools at a glance
 
-169 tools. Read-only tools never change a project.
+174 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -130,6 +130,11 @@ instead.
 | [`plan_design`](#plan_design) | changes | Plan a design's features. Stage 2: store the feature plan for a brief (the id design_brief returned, or a project id). |
 | [`design_examples`](#design_examples) | read-only | Search example designs and their code. |
 | [`critique`](#critique) | changes | Critique a design with close-ups and metrics. |
+| [`design_rules`](#design_rules) | changes | Design rules from the design's intent, a self-critique score, and fixes as edit_design ops. |
+| [`intent_edit`](#intent_edit) | changes | Change a design from words: "a little taller", "stronger", "lighter", "20 % wider", "height to 50 mm". |
+| [`explain_design`](#explain_design) | read-only | Explain a design in words: what it is, its size, how it is built feature by feature (and the parameters each reads), where it meets other parts (the fits and holes edits keep), its walls, and how the design rules for its process stand. |
+| [`repair_feature`](#repair_feature) | changes | Repair a feature that does not build. |
+| [`design_table`](#design_table) | changes | A design table: a family of variants of one design. |
 | [`read_document`](#read_document) | read-only | Read a document such as a datasheet or drawing. |
 | [`fetch_link`](#fetch_link) | changes | Download what a link the person gave points to, from Form Studio's engine (use this instead of a shell: it works where your sandbox has no network). |
 | [`resolve_model_page`](#resolve_model_page) | read-only | Resolve a model page link. What a model link is, without downloading files: site, title, author, licence, pictures and the file list (Printables, Thingiverse with an app token), or why the files cannot be fetched and how the person gets them (MakerWorld, Thingiverse without a token). |
@@ -470,6 +475,93 @@ released before its head revision has one.
 | `reads_as` | string |  |
 | `product_class` | string |  |
 | `aesthetic` | object \| null |  |
+
+### `design_rules`
+
+Design rules from the design's intent, a self-critique score, and fixes as edit_design ops.
+Without a project: the rules to design to before writing code, for a process (fdm, injection, cnc...),
+purpose and material, each with its guidance and published source. With a project: every rule checked on
+its parameters (read through the intent graph: walls, ribs, bosses, rounds, clearances, holes, snap hooks),
+scores for manufacturability, strength proxies, aesthetics and editability (ergonomics is not scored: no
+sourced table), each deduction with its cause and evidence class, and ranked fixes. A safe fix moves a free
+"form" parameter toward a source's limit inside its range and passes the design's own constraints.
+apply=True keeps every safe fix as one revision and scores it again; undo="<rule id>" or "all" puts the
+values back as a new revision. Pass expect_head when you apply.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string |  |
+| `process` | string |  |
+| `material` | string |  |
+| `purpose` | string |  |
+| `measure` | boolean |  |
+| `apply` | boolean |  |
+| `undo` | string |  |
+| `expect_head` | integer \| null |  |
+
+### `intent_edit`
+
+Change a design from words: "a little taller", "stronger", "lighter", "20 % wider", "height to 50 mm".
+Reads which parameters drive that direction from the design's intent graph (sizes along Z for taller, the
+structural walls and ribs for stronger or lighter, rounds for rounder) and moves the related ones with them:
+keep="ratios" (default) keeps walls, ribs and rounds in proportion to the size they follow; keep="sizes"
+moves the driver alone. Fits, clearances and holes stay unless the words name them ("looser fit"). Lighter
+never goes under the process floor. Returns edit_design ops, each change with why, what was kept, and any rule
+the new values miss. apply=True commits them as one revision (preview_change first to look).
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `text` | string | yes |
+| `keep` | string |  |
+| `apply` | boolean |  |
+| `expect_head` | integer \| null |  |
+
+### `explain_design`
+
+*Read-only.*
+
+Explain a design in words: what it is, its size, how it is built feature by feature (and the parameters
+each reads), where it meets other parts (the fits and holes edits keep), its walls, and how the design rules
+for its process stand. Read from the code (static); it never claims more than the source holds.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `process` | string |  |
+| `material` | string |  |
+
+### `repair_feature`
+
+Repair a feature that does not build. Diagnoses the failure (fillet too large, a boolean that grazes or
+misses, a loft that twists, a shell that folds) and tries the known rewrites for that cause in order, each
+built by the kernel: craft.safe_fillet then half and quarter radius; craft.safe_cut / safe_union /
+safe_intersect; craft.safe_loft; craft.safe_shell. feature + code: the method you sent that failed; without
+code, the head's skipped feature. Returns the first rewrite that builds as an edit_design op (every one tried,
+with its result), or says none did. Never deletes a feature. apply=True keeps it as a revision.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `feature` | string |  |
+| `code` | string |  |
+| `apply` | boolean |  |
+| `expect_head` | integer \| null |  |
+
+### `design_table`
+
+A design table: a family of variants of one design. rows: [{name, values: {param: value}}]; scales:
+{"S": 0.8, "M": 1.0, "L": 1.25}, each made like "20 % bigger" (free sizes scale, walls and rounds keep
+their ratios, fits stay). Every row is checked against the design's own constraints (a dry run of its numbers)
+and the design rules before anything is built; a row that breaks one is marked, never dropped. save=True keeps
+the good rows as named variants (list_variants), each built by the kernel when it is saved.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `rows` | array \| null |  |
+| `scales` | object \| null |  |
+| `save` | boolean |  |
 
 ### `read_document`
 
