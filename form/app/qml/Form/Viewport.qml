@@ -1958,8 +1958,10 @@ Item {
             // longer than that (a heavy part on a slow GPU, software rendering), the moves and the release arrive a
             // frame apart however the hand moved: then the window is two and a half frames, or one and a half of the
             // gaps the moves themselves arrived at (the event loop's own pace, which the render stats do not always
-            // report), at most 400 ms
-            var still = Math.min(400, Math.max(60, 2.5 * ((view.renderStats && view.renderStats.frameTime) || 0), 1.5 * _gap))
+            // report): 400 ms at most where frames are quick, and never less than two and a half frames (a machine
+            // drawing a frame a second cannot tell a release within one frame), up to 2.5 s
+            var ft = (view.renderStats && view.renderStats.frameTime) || 0
+            var still = Math.min(Math.max(400, 2.5 * ft), Math.max(60, 2.5 * ft, 1.5 * _gap), 2500)
             if (moved && (e.button === Qt.LeftButton) && !(e.modifiers & Qt.ShiftModifier) && !Theme.reduced && vp.interactive
                     && Date.now() - _t < still && Math.hypot(_vx, _vy) > 30) {
                 vp.coastAz = Math.max(-240, Math.min(240, _vx)); vp.coastEl = Math.max(-240, Math.min(240, _vy)); _coast.start()
