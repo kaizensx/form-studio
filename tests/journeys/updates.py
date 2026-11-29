@@ -23,11 +23,18 @@ def run(ui):
     ui.wait_until(lambda: next(r["value"] for r in ui.js("Store.config.settings") if r["key"] == "updates.channel") == "preview",
                   20, "the channel to be saved")
     ui.check(not ui.exists("settingsSaveBar"), "the channel needs no Save")
+    # the saved setting comes back as a new config and the page lays itself out again: the segment is found again
+    # where it now stands (Windows: the old one's place was a module's row by then)
+    ui.settle(500)
+    up = ui.wait_until(lambda: ui.find(name="setupUpdates"), 20, "the Updates group")
+    ui.scroll_to(up, 0.1)
+    seg = ui.item("setupChannel")
     ui.click_text("Dev", within=seg)
     ui.wait_until(lambda: next(r["value"] for r in ui.js("Store.config.settings") if r["key"] == "updates.channel") == "dev",
                   20, "dev")
     ui.wait_until(lambda: any("least tested" in s for s in ui.texts(up)), 10, "dev says what it is")
-    ui.click_text("Stable", within=seg)
+    ui.settle(500)
+    ui.click_text("Stable", within=ui.item("setupChannel"))
 
     # module updates: no index here, so nothing changes, and it says so
     mu = ui.item("setupModuleUpdates")

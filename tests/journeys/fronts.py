@@ -145,7 +145,9 @@ def journey_orientation(ui):
     ui.wait_until(lambda: res(ui, "Results.previewId") == pick["id"], 3, "the point again")
     ui.click("orientUseThis")
     ui.wait_until(lambda: st.load(pid)["orientation"] == pick["id"], 20, "Use this to write the print setup")
-    ui.check(st.load(pid)["print"]["orient"]["picked"]["was"] == was, "the pick says what it replaced")
+    # the setup is written first and the pick's record a moment later (form/printphys/orient.py pick): read once both are
+    picked = ui.wait_until(lambda: ((st.load(pid).get("print") or {}).get("orient") or {}).get("picked"), 10, "the pick's record")
+    ui.check(picked["was"] == was, "the pick says what it replaced")
     ui.wait_until(lambda: res(ui, "Store.viewer.orientK") < 1e-6, 3, "the preview to end once written")
 
 

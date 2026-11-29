@@ -193,7 +193,9 @@ def journey_slider_drag_is_live(ui):
             shown.append(x)
     ui.check(len(shown) >= 2, f"the part rebuilt while the slider was still moving ({len(shown)} different drafts drawn: {shown})")
     ui.check(not any("Preview" in a for a in labels), f"no preview step is announced while dragging: {sorted(labels)}")
-    limit = 6.0 if os.environ.get("CI") else 3.0     # shared CI runners build the draft about twice as slowly
+    # shared CI runners build the draft about twice as slowly; one measured slower than that (ui.slow, the machine's
+    # factor against the one the journeys were written on) has that much longer, as every timed check does
+    limit = max(6.0 if os.environ.get("CI") else 3.0, 3.0 * ui.slow)
     ui.check(lag < limit, f"the last position is drawn soon after the pointer stops: {lag:.2f} s")
     ui.log.append(f"slider: {len(sm.samples)} frames sampled")
     ui.check(ui.js("Store.viewer.model.mesh[0].positions === Store.preview.mesh[0].positions") is True,
