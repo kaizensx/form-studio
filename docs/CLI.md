@@ -15,11 +15,12 @@ Projects live in `~/FORM` by default. Set `FORM_DATA` to use another folder, and
 
 ```bash
 form start --text "A stand for my phone, 9.5 mm thick" --photo phone.jpg   # start the way Home does
-form new "Desk stand" device_stand device_width=75.6                    # or from a recipe: solid, exports, checks, slice
-form commit desk-stand lean=18 --expect-head 1                          # a new revision, rebuilt and checked
-form simulate desk-stand --png sim.png --layer 40                       # the print, drawn from the G-code
-form share desk-stand --out card.png                                    # a share card
-form chat "Make the base 92 mm deep" --project desk-stand --agent codex
+form start --blank --name "Phone stand"                                 # or a blank design to shape
+form state phone-stand                                                  # every parameter with its provenance, every check
+form commit phone-stand lean=18 --expect-head 1                         # a new revision, rebuilt and checked
+form simulate phone-stand --png sim.png --layer 40                      # the print, drawn from the G-code (if you print)
+form share phone-stand --out card.png                                   # a share card
+form chat "Make the base 92 mm deep" --project phone-stand --agent codex
 ```
 
 ## Apps and servers
@@ -181,6 +182,11 @@ message, with what the design is for.
 | `form reconstruct FILE [FILE ...] [--name N] [--tolerance MM] [--layer 0\|1\|2] [--budget S] [--route auto\|parametric\|surface_body\|mesh_body] [--units auto\|mm\|cm\|m\|in] [--scale K]` | A mesh or scan (any format `form formats` lists; a zip of meshes makes one design with a part each) as a new design, by the route its triage chooses: parametric CAD (the exact solid, analytic faces (beta) and a feature recipe (beta), each compared with the mesh), a surface body for a smooth sculpt, or a mesh body for a scan. `--route` forces one; `--units` says what the file's numbers are (a size that makes no sense in millimetres is asked about). Several files of one product: one design with one part per mesh |
 | `form analyze-reference <project> <mesh> [--tolerance MM] [--levels JSON]` | An imported mesh read like an engineer: dimensioned sections (pictures and outlines), features with sizes, symmetry, walls |
 | `form analyze-assembly <project> FIXED OTHER... [--fixed P] [--near MM]` | How imported meshes go together and move: mating surfaces, clearances, slide and turn ranges, couplings |
+| `form mass <project> [--part P] [--pose JSON] [--material M] [--frame as_built\|assembled] [--rev N] [--library]` | Mass, centre of mass, inertia tensor and principal axes from the B-rep, per part or assembled at a pose; `--library` lists the materials |
+| `form materials [ID]` | The materials library, each density and property with its source |
+| `form motion <project> [--drivers JSON] [--duration S] [--frames N] [--traces JSON] [--hold JSON] [--no-clearance] [--no-torque] [--assume M] [--video] [--budget S]` | A motion study of an assembly: loops and couplings solved over the cycle, traced points, the clearance along it and the holding torque; `--video` writes an MP4 (needs ffmpeg) |
+| `form urdf <project>` / `form mjcf <project>` `[--collision auto\|coacd\|hull\|box] [--assume M] [--limits JSON] [--samples N]` | Robot files (URDF, SRDF and MJCF) with inertia from the B-rep, checked and parsed back; each prints its own file's path first |
+| `form sequence <project> [--budget S]` | A feasible assembly order and the insertion direction of each part; the explode and the instructions follow it |
 | `form compare-reference <project> <mesh> [--part P] [--tolerance MM] [--rev N] [--png FILE]` | The design, or one part, against an imported mesh: Hausdorff, worst regions by place, per-feature differences |
 
 ## Print
@@ -248,9 +254,10 @@ Every command prints JSON.
 
 `form chat` asks the agent's questions in the terminal, and takes `--attach FILE` for files.
 
-## Recipes
+## Recipes (for agents and developers)
 
 Recipes are internal building blocks that agents may start a design from; they are not offered to people as a library.
+`form new <name> <recipe>` and `form recipe <recipe>` (under Designs) start from one and describe one.
 Installing one never runs it: the code runs only when a design is created from it.
 
 | Command | Does |
@@ -263,4 +270,4 @@ Installing one never runs it: the code runs only when a design is created from i
 | `form recipes import FILE.formrecipe [--sha256 HEX]` | Shows the code's checksum; with `--sha256`, installs it |
 | `form recipes derive PROJECT [--title T] [--summary S] [--range key=min:max ...] [--install --sha256 HEX]` | Turn a design into a recipe whose defaults are the design's values |
 
-Release approval has no command. It is a deliberate action in the app's Release stage.
+Release approval has no command. It is a deliberate action in the app's Make mode.

@@ -170,7 +170,8 @@ def measure(data: Path) -> str:
     if not p:
         return "There is no design to measure for yet."
     head = next(r for r in p["revisions"] if r["n"] == p["head"])
-    param = "device_thickness" if "device_thickness" in head["values"] else next(iter(head["values"]))
+    # the phone's thickness: the dock's device_thickness, the ribbon stand's slot allowance, else the first value
+    param = next((k for k in ("device_thickness", "slot") if k in head["values"]), next(iter(head["values"])))
     value = head["values"][param]
     q = ask.measure_question("How thick is your phone with its case?", p["id"], param,
                              where="Across the thickest part, near the bottom edge, case on", tolerance_mm=0.1,

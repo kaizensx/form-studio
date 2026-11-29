@@ -26,23 +26,32 @@ Three tests for any screen:
 |---|---|---|
 | Opening | Under a second while the engine starts | The mark drawn on its origin, the name, one status line |
 | First run | Three choices, then only what was chosen is downloaded | Rail of steps, the step, the log |
-| Home | Start a design; find the ones you made | The question and composer, concepts waiting for a pick, designs (one card per family), conversations |
-| Workspace | One design | The part, edge to edge. Over it, as panes of glass: title, stages and tools (top), the tool dock (left), the size line and views (bottom left), the Program, which is the stage's panel (right), the pipeline (bottom right), the conversation bar (bottom centre, opening upward into the transcript, with a strip of its designs when it made several) |
+| Home | Start a design; find the ones you made | One centred stage: the question and composer, concepts waiting for a pick above it, then the designs standing on the floor (one per family, arrows to page, All N designs), then conversations; the conversation history at the left |
+| Workspace | One design | The part, edge to edge. Over it, as panes of glass: the top row (the design and its document tabs, the four modes, search, the Bench and Settings), the tool ribbon across the window under it, then on one line the conversation's column with the project rail (left), the stage, the view cube and the pane, the Bench's chapter for the mode (right). The size line sits bottom left and the legend strip under the part while a result is drawn on it |
 | Designing | A design being made, or a conversation with none yet | The empty studio floor, what the agent is doing, then the cue and the program so far as stages arrive; or "No design yet" and Continue the conversation |
 | Sheets | One task that needs the whole attention | Title, body, actions with the primary one last |
 
-**The stages** are the flow of making something, left to right: **Describe** (what it is for, what is known),
-**Design** (features and parameters), **Fit** (clearances; only for a design made for printing), **Review** (the
-checks and their evidence), **Make** (approve, then the files). The engine, the CLI, MCP and the code keep the ids
-`brief`, `shape`, `fit`, `prove`, `release`; the old words still find each stage in the command palette.
+**The modes** are the flow of making something, left to right: **Design** (features and parameters), **Check**
+(every check and study with its evidence; Fit is a study here for a design made for printing), **Make** (the release
+gate, approval and the files, and the routes to make the part) and **Document** (what can be handed on: drawings,
+lists, instructions, reports). What a design is for and what is known lives in the **Overview** (the design's name,
+Ctrl/⌘ I), which was the Describe stage. The engine, the CLI, MCP and the code keep the ids `brief`, `shape`, `fit`,
+`prove`, `release` and `document`; the old words still find each place in the command palette.
+
+**The Bench** is the one grammar for results: every study, route and document of a design is a row with a state
+mark, a name, a number and the word that says how the number is known. The pane is the Bench's chapter for the mode;
+Ctrl/⌘ B shows all four chapters on one sheet. A result is drawn on the part only while it describes the revision on
+screen.
 
 **Design families.** A design and everything that came from it (copies, saved variants, the concept that was picked)
 share `lineage.root`. Home shows one card per family: the member changed last is its face, a count opens the family
 under its row, the first design first. Conversations are grouped the same way by `thread`.
 
-**Top bar.** Three capsules: the mark, the design's name, revision and release state; the stages; search and
-settings. It never labels a design as "not for printing". The printer chip (`PrinterChip.qml`) sits in the right
-capsule for a design made for printing, in every stage.
+**Top row.** Three capsules on one centre line: the design (the mark goes Home), its revision and release state and
+its document tabs; the four modes; search, the Bench and Settings. It never labels a design as "not for printing".
+The printer chip (`PrinterChip.qml`) sits in the right capsule for a design made for printing. **The ribbon** under
+it holds the mode's tools in captioned groups between four that never move (Select, Measure, Section, Annotate);
+Hide folds it into a capsule at the right end of its own row.
 
 **Conversations and designs.** Opening a conversation lands on its design within a second; with several, a strip
 under its title lists them; with none, Designing says "No design yet". Once the person has worked on the open design
@@ -51,7 +60,7 @@ jumped to.
 
 **The ground.** Every design stands on a neutral studio floor: matte, fading to the horizon, a faint origin cross and a
 scale cue (a round length at the part's distance). The viewport's `stageMode` is `studio` by default and `plate` only
-in Fit, Review and Make of a design made for printing, or on **Show build plate**: then the printer's plate, its 10 mm
+in Check and Make of a design made for printing, or on **Show build plate**: then the printer's plate, its 10 mm
 grid and its outline ease in, and leave on the way back. Home, cards and Designing are always studio.
 
 ## Appearance
@@ -65,7 +74,9 @@ right in both; a hard-coded colour is a bug.
 | Bench (`plate`) | near-black `#0b0b0c` | paper `#eeece8` |
 | Panels, cards, raised (`plate1…3`) | each step lighter | each step whiter |
 | Inputs (`well`) | darkest | white |
-| Ink (`ink…ink4`) | `#f4f3f1` to `#4c4b48` | `#161616` to `#a5a39e` |
+| Ink (`ink…ink4`) | `#f4f3f1` to `#4d4c4a` | `#161616` to `#b3b1ac` |
+| The room (`room`: top, upper wall, lit floor, foot) | `#0a0a0b`, `#131314`, `#1b1b1c`, `#0d0d0e` | `#e6e3de`, `#efede9`, `#f6f5f2`, `#e4e1dc` |
+| The key light (`key`) and the pool under the part (`benchPool`) | cool blue `#cfe5ff`, `#1c242a` | white `#ffffff`, `#fdfcfa` |
 | Edges and washes | white at 5 to 20 % | near-black at 5 to 26 % |
 | Datum (the one accent) | electric cyan `#3ee6ff` | deep cyan `#06708d` (4.8:1 on paper) |
 | Pass, review, fail (state only) | `#7bd88f`, `#f2c36b`, `#ff6f51` | `#1a7a3a`, `#a86a00`, `#c8452b` |
@@ -80,9 +91,12 @@ assumed or simulated, signal is a failure, blueprint is a draft or a comparison.
 
 ## Type
 
-Instrument Sans for words, Geist Mono for numbers, lucide for icons. The scale steps by about 1.2 from 13 px:
+Geist for words, Geist Mono for numbers and lettering, lucide for icons. The scale steps by about 1.2 from 13 px, and
+nothing on any screen is smaller than 11 px:
 
-`tCap 10 · tFine 11 · tBody 13 · tLead 15 · tH3 18 · tH2 22 · tH1 30 · tHero 44 · tDisplay 52`
+`tCap 11 · tFine 11 · tBody 13 · tLead 15 · tH3 18 · tH2 22 · tH1 30 · tHero 44 · tCue 54 · tDisplay 68`
+
+An evidence word (COMPUTED, SIMULATED, ASSUMED...) is always Geist Mono capitals at 11 px (`tEv`).
 
 Hierarchy comes from weight and tone before size: a value is 620 and full ink, a label 520 and second ink, a note 420
 and third ink. Large type is set tighter, small capitals wider. `tDisplay` is used once in the app, for Home's
@@ -92,8 +106,8 @@ question.
 
 A 4 px base: `s1 4 · s2 8 · s3 12 · s4 16 · s5 20 · s6 24 · s8 32 · s10 40 · s12 48 · s16 64`. Inside a control 8;
 between related rows 12; card padding 16; between groups 24; between the bands of a page 48 to 64. Radii
-`4 · 6 · 9 · 14 · 18`, concentric when nested. Control heights `24 · 28 · 34`. Sheets come in four widths
-(`480 · 640 · 840 · 1080`); do not invent a fifth.
+`6 · 9 · 12 · 18 · 26` (`rXs` to `rXl`, sheets 26), concentric when nested. Control heights `26 · 30 · 38`. Sheets come
+in five widths (`480 · 640 · 840 · 1080`, and `1200` for a room of its own such as Settings); do not invent a sixth.
 
 ## Motion
 
@@ -114,18 +128,34 @@ Things used all day (the palette, keyboard actions, tabs switched from the keybo
 asks for reduced motion, movement and scale are dropped and only opacity and colour change (`Theme.move`,
 `Theme.shift`, `Theme.from`).
 
-**The opening screen** is the one authored moment. The mark is a coordinate frame, so the app opens on its origin: two
-construction lines meet there, the mark is built on them, the name sets beside it. When the engine is ready the lockup
-travels to the top bar and lands on the logo that stays, while the plate fades to Home behind it. No cut, no flash,
-and no longer than the engine needs (at least 0.8 s, so the mark is always finished).
+**The opening screen** is the one authored moment. The mark, the Matriz, is a datum and a machined plate, so the
+app opens the way a part is made: two construction lines come in from the window's edges and meet where the datum
+lands, then the plate is machined from square stock, the chamfers first and the F pocket after, and the name sets
+beside it as the lockup (brand/build.py's timeline, 0.86 s, the same as the website's animated lockup). When the
+engine is ready the lockup travels to the top bar and lands on the logo that stays, while the plate fades to Home
+behind it. No cut, no flash, and no longer than the engine needs, so the mark is always finished.
 
-The lockup is complete within 0.45 s and centred in the window, with the bar and one status line centred under it.
+The lockup is centred in the window, with the bar and one status line centred under it.
 That line is bound to what has really happened (`Store.bootStatus`, fed by `/api/boot` and `/api/studio`): the
 engine answering, the CAD kernel answering, the designs and setup being read. The bar is indeterminate; nothing
 feeds it a fraction, so it never shows one. While the lockup travels the top bar holds its own logo back, so there
 are never two.
 
 ## What this pass changed
+
+1.2:
+
+- Four modes (Design, Check, Make, Document) replace the five stages; the Overview holds what Describe held; the
+  Bench gives every study, route and document one row grammar, and its results are drawn on the part.
+- A two-row frame: the top row's three capsules, then the ribbon across the window; the conversation's column, the
+  stage, the cube and the pane start on one line under it, and the project rail sits inside the column.
+- The studio light is cool blue in the dark appearance (the key, the room and the pool under the part).
+- Home is one centred stage: the composer in the middle, the designs standing on the floor, the history at the left.
+- Geist replaces Instrument Sans; the smallest type is 11 px.
+- The mark is the Matriz: a chamfered plate with the F cut out and the datum square (`#3ee6ff` on the room,
+  `#06708d` on paper); the opening screen machines it.
+
+Before 1.2:
 
 - Creation-first shell: no printer or purpose in the top bar; the studio floor instead of a build plate everywhere
   but Fit, Review and Make of a print; conversations open their designs, with a strip for several and "No design yet"
