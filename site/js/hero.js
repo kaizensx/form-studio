@@ -126,6 +126,7 @@ export async function initHero(slug = "planetary-gearbox") {
     box.makeEmpty(); for (const P of parts.values()) { bb.setFromObject(P.group); box.union(bb); }
     turn.rotation.z = yaw; turn.updateMatrixWorld(true);
     fit(camera, box, dir, W, H, r, 0.9);
+    camera.updateMatrixWorld();          // project() reads the world matrix, which render() alone refreshes
     // centre what is drawn, not the box: project the model's own vertices and move the view by what is left over
     sbox.x0 = sbox.y0 = 1e9; sbox.x1 = sbox.y1 = -1e9;
     for (const q of samples) {

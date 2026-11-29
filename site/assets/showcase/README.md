@@ -10,6 +10,9 @@ Nothing is typed by hand. `site/tools/check_site.py` validates the folder agains
 | `planetary-gearbox` | the hero (feature stack), the drawing (its output carrier and shaft), the gearbox demo (couplings and a section plane), the kernel and assembly pictures |
 | `pan-tilt-head` | the joint demo (pan and tilt), the parameter demo (yoke inside width), the feature and check pictures |
 | `precision-vise` | the vise demo (the jaw's slide driven by the lead screw) |
+| `desk-lamp`, `headphones` | the Designs gallery |
+
+Every design with the `showcase` role is also a specimen on the Showcase page (`site/showcase/`, `js/specimens.js`).
 
 Only showcase designs go here. Never a built-in recipe.
 
@@ -17,14 +20,17 @@ Only showcase designs go here. Never a built-in recipe.
 
 Export it (below). `export_showcase.py` then runs `site/tools/showcase_index.py`, which lists every exported design in
 `index.json`; a new one gets the `gallery` role and appears in the Designs gallery as a card that turns and comes apart
-on hover (on a phone, when it is in the middle of the screen). Nothing on the page names a design. Roles:
-`hero` (exactly one; `check_site.py` budgets its file), `gallery`, `demo`. Change them with
+on hover (on a phone, when it is in the middle of the screen), and the `showcase` role, which makes it a specimen on
+the Showcase page. Nothing on the page names a design. Roles: `hero` (exactly one; `check_site.py` budgets its
+file), `gallery`, `demo`, `showcase`. Change them with
 `python site/tools/showcase_index.py --role SLUG=hero,gallery --order a,b,c`.
 
 ## index.json (schema 1)
 
 `designs[]` in page order: `slug`, `name`, `summary`, `rev`, `json`, `glb`, `glb_bytes`, `parts`, `features`, `joints`,
-`build_s`, `checks_pass`, `checks`, `provisional`, `roles`. Everything but `roles` is read from the design's export.
+`build_s`, `checks_pass`, `checks`, `provisional`, `source_url`, `step_url`, `roles`. Everything but `roles` is read
+from the design's export. `source_url` and `step_url` link the design's `design.py` and STEP file on GitHub's
+`showcase` branch, and are empty until those files are pushed there (`git ls-tree origin/showcase`).
 
 ## Refreshing
 

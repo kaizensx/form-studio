@@ -4,7 +4,9 @@
 import * as THREE from "three";
 import { loadGLB } from "./data.js";
 
-export const SHOW = "assets/showcase/";
+export let SHOW = "assets/showcase/";
+// a page below the site root reads the same folder through its own prefix (showcase/ uses "../assets/showcase/")
+export function setShowBase(b) { SHOW = b; }
 const cache = new Map();
 export function loadDesign(slug) {
   if (!cache.has(slug)) {

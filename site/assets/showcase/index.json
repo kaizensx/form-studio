@@ -19,8 +19,11 @@
    "roles": [
     "hero",
     "gallery",
-    "demo"
-   ]
+    "demo",
+    "showcase"
+   ],
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/planetary-gearbox/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/planetary-gearbox/planetary-gearbox.step"
   },
   {
    "slug": "pan-tilt-head",
@@ -39,8 +42,11 @@
    "provisional": false,
    "roles": [
     "gallery",
-    "demo"
-   ]
+    "demo",
+    "showcase"
+   ],
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/pan-tilt-head/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/pan-tilt-head/pan-tilt-head.step"
   },
   {
    "slug": "precision-vise",
@@ -59,8 +65,11 @@
    "provisional": false,
    "roles": [
     "gallery",
-    "demo"
-   ]
+    "demo",
+    "showcase"
+   ],
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/precision-vise/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/precision-vise/precision-vise.step"
   },
   {
    "slug": "desk-lamp",
@@ -78,8 +87,33 @@
    "checks": 18,
    "provisional": false,
    "roles": [
-    "gallery"
-   ]
+    "gallery",
+    "showcase"
+   ],
+   "source_url": "",
+   "step_url": ""
+  },
+  {
+   "slug": "headphones",
+   "name": "Over-ear headphones",
+   "summary": "Wireless over-ear headphones: sculpted cups with inlaid caps, pillow cushions, a driver on a baffle in each cup, tilting yokes on sliders, fold hinges and a lofted headband with a pad.",
+   "rev": 1,
+   "json": "headphones.json",
+   "glb": "headphones.glb",
+   "glb_bytes": 1458676,
+   "parts": 19,
+   "features": 15,
+   "joints": 7,
+   "build_s": 65.34,
+   "checks_pass": 24,
+   "checks": 26,
+   "provisional": false,
+   "roles": [
+    "gallery",
+    "showcase"
+   ],
+   "source_url": "",
+   "step_url": ""
   }
  ]
 }

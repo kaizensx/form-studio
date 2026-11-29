@@ -33,7 +33,7 @@ BUDGET_APP = 1_850_000
 APP_VIEW = [f for f in ["js/hero.js", "js/showcase.js", "vendor/three.module.js", f"assets/showcase/{HERO}.json",
                         f"assets/showcase/{HERO}.glb"] if (SITE / f).exists()]
 BUDGET_GLB = {f"{HERO}.glb": 1_000_000}           # every other showcase file loads when its section is near
-BUDGET_GLB_OTHER = 1_100_000
+BUDGET_GLB_OTHER = 1_500_000          # curved skins (headphones) tessellate finer; each loads only when its section is near
 
 
 def showcase_errors() -> list[str]:
@@ -132,7 +132,7 @@ def main() -> int:
     errors: list[str] = []
     pages = sorted(SITE.glob("*.html")) + sorted((SITE / "docs").glob("*.html"))
     pages += sorted((SITE / "compat").glob("*.html")) + sorted((SITE / "bench").glob("*.html")) + sorted((SITE / "measure").glob("*.html"))
-    pages += sorted((SITE / "status").glob("*.html"))
+    pages += sorted((SITE / "status").glob("*.html")) + sorted((SITE / "showcase").glob("*.html"))
     # the Status page's data, when the build has it: a status.json the page's readers understand (schema 1, add-only)
     st = SITE / "status" / "status.json"
     if st.exists():

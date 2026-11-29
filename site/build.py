@@ -269,7 +269,7 @@ def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    urls = ["", "docs/", "measure/", "benchmarks.html", "status/"]
+    urls = ["", "showcase/", "docs/", "measure/", "benchmarks.html", "status/"]
     index_rows = []                     # the docs search: each page's title and its headings, as the pages have them
     for slug, source, title, desc in PAGES:
         text = (ROOT / source).read_text(encoding="utf-8")
