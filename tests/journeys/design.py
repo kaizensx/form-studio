@@ -23,7 +23,9 @@ def run(ui):
     wait_job(ui, pid)
     ui.idle(300)
     st = ui.api("/projects/" + pid)["status"]
-    ui.check(all(v["state"] == "current" for v in st.values()), f"the pipeline ran to completion: {st}")
+    # a slice the machine's own slicer cannot make (a preset it lacks) is reported, not failed: what wait_job accepts
+    ui.check(all(v["state"] == "current" or (k == "slice" and v.get("unavailable")) for k, v in st.items()),
+             f"the pipeline ran to completion: {st}")
     ui.settle(800)
     ui.shot("design-created")
 

@@ -157,6 +157,10 @@ def run(name: str) -> dict:
     during_vs_grab = [grab_vs_before(grab, c, box, scale) for c in sorted(out.glob("screen-during-*.png"))] if (grab and box) else []
     for c in sorted(out.glob("screen-during-*.png"), key=lambda f: int(f.stem.rsplit("-", 1)[1]))[2:]:
         c.unlink()                                   # the first two are kept for looking at; the numbers stay
+    if os.environ.get("INVISIBLE_KEEP_SHOTS") != "1":    # a journey's screenshots are megabytes each: keep the proof
+        for g in grabs:                                  # grab and a failure's picture only
+            if g != grab and not g.name.startswith("fail-"):
+                g.unlink()
     policy_names = {0: "regular", 1: "accessory", 2: "prohibited"}
     r = {"journey": short, "rc": rc, "seconds": round(wall, 1), "samples": samples,
          "front_before": str(front0.localizedName()) if front0 else None, "fronts_seen": fronts,
