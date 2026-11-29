@@ -239,9 +239,11 @@ def coast(ui):
         a = ui._pt("viewport", 0.5, 0.55)
         ui.T.mouseMove(ui.win, a)
         ui.T.mousePress(ui.win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, a)
+        # 40 px a move: Windows can still deliver the moves a frame apart (372 ms at 380 ms a frame), and the hand's
+        # speed is read from when they arrive; 20 px a move read as 22 degrees a second there, a slow drag
         for i in range(1, 9):
-            ui.T.mouseMove(ui.win, QPoint(a.x() + 20 * i, a.y()))
-        ui.T.mouseRelease(ui.win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(a.x() + 160, a.y()))
+            ui.T.mouseMove(ui.win, QPoint(a.x() + 40 * i, a.y()))
+        ui.T.mouseRelease(ui.win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(a.x() + 320, a.y()))
         ui._pump(20)
     flick()
     a1 = ui.js("Store.viewer.az")

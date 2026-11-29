@@ -658,12 +658,25 @@ Item {
     // the free area or the part changed: a whole part (not a view the person panned or zoomed) is framed again when
     // it would reach past the free area, and comes back to its own framing when the area frees up again. The camera
     // glides there with the insets, so the part never slides under the bar first.
-    function _keepFit() {
-        var back = _fitIn; _fitIn = false
+    // A pull-back (the part would reach under a panel) is made at once; a move closer waits two and a half frames
+    // (150 ms at least): the bar that changes from a short talk to its suggestions is shorter for a moment between
+    // the two, and where a frame takes long (software rendering) the camera went closer, then back out.
+    Timer { id: _fitCloser; onTriggered: vp._keepFit(true) }
+    function _keepFit(settled) {
+        var back = _fitIn || settled === true; _fitIn = false
         if (!interactive || lite || !model || _moved || revealing || ma.pressed || pinch.active || faceDrag.active || spin) return
         // (against where the camera is going, not where it is mid-glide: the bar glides, and so do the insets)
         var d = homeDist(), cur = _homeDist > 0 ? _homeDist : dist
-        if (d > cur * 1.01 || (back && Math.abs(d - cur) > 0.01 * cur)) {
+        if (d > cur * 1.01) {
+            _fitCloser.stop()
+            tween = true; target = center(bounds); dist = d; _homeDist = d
+        } else if (back && Math.abs(d - cur) > 0.01 * cur) {
+            if (settled !== true) {
+                var ft = (view.renderStats && view.renderStats.frameTime) || 0
+                _fitCloser.interval = Math.min(1500, Math.max(150, 2.5 * ft))
+                _fitCloser.restart()
+                return
+            }
             tween = true; target = center(bounds); dist = d; _homeDist = d
         }
     }
