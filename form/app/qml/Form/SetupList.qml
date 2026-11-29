@@ -46,6 +46,8 @@ Rectangle {
         if (id === "game.coacd") return "gamepad_2"
         if (id === "robot.mujoco") return "bot"
         if (id === "exemplars.cadevolve") return "library"
+        if (id === "exemplars.library") return "library"
+        if (id === "exemplars.library.study") return "book_open"
         if (id === "blender") return "image"
         if (id === "freecad") return "box"
         if (id === "openscad") return "code"

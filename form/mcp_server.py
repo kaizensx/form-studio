@@ -510,6 +510,10 @@ def build() -> MCPServer:
             out = dg.topic(topic, pur)
         except KeyError:
             raise ToolError(f"Unknown topic “{topic}”. Topics: {', '.join(dg.TOPICS)}.")
+        from .exemplars import library as lib
+        seen = await _run(lib.seen_in_library, out["topic"]) if out["topic"] in lib.SEEN else []
+        if seen:
+            out["seen_in_library"] = seen
         if out["topic"] == "core":
             out["built_in_recipes"] = ", ".join(studio().recipes.builtins()) + " (use create_project for these)"
         return out
@@ -598,7 +602,8 @@ def build() -> MCPServer:
                         "per step. Defer a feature after 2 retries and list the deferred ones at the end."}
 
     @mcp.tool(annotations=RO)
-    async def design_examples(query: str = "", name: str = "", technique: str = "", category: str = "") -> dict:
+    async def design_examples(query: str = "", name: str = "", technique: str = "", category: str = "",
+                              pattern: str = "", licence: str = "ship") -> dict:
         """Search example designs and their code. Complete, high-quality example designs (build123d + form.craft) to learn construction from, over 40 of
         them: mechanical parts (linear slide, shaft coupler, pillow block, cam follower, gearbox), consumer products
         (mouse, earbud case, bottle and cap, game controller), organic forms (horn, handle), textured parts
@@ -607,8 +612,19 @@ def build() -> MCPServer:
         query: words to search (ranked); name: one exemplar with its full source; technique: just the code block that
         does one thing ("hollow a lofted shell", "snap-fit lid", "two-view opening"); category: mechanical, consumer,
         organic, textured, assembly, helmet or enclosure. They are references for you, never projects, and never
-        shown to the person as designs."""
+        shown to the person as designs.
+        When a local CAD study library is installed, query hits end with up to 3 of its models (tier "library"), and
+        pattern: words searches the library alone (assemblies when the words name a mechanism). Each carries its
+        licence and status; licence "ship" (default) keeps only models whose licence allows copying, "any" adds
+        study_only and copyleft ones as a pattern and notes, without code."""
         from . import exemplars
+        from .exemplars import library as lib
+        ship = (licence or "ship").strip().lower() != "any"
+        nxt = ("design_examples(name=...) returns the full source and the lessons; technique=... returns just the "
+               "block that does one thing.")
+        lib_next = (" Library hits are study references: learn the construction, then write it with the Form API "
+                    "(form.craft). Only a hit with may_copy true may be adapted, with its attribution; never paste "
+                    "study_only or copyleft code into a project.")
         if name:
             try:
                 return exemplars.get(name)
@@ -617,13 +633,24 @@ def build() -> MCPServer:
         if technique:
             return {"snippets": exemplars.snippets(technique, 4),
                     "next": "design_examples(name=...) returns the whole design a snippet comes from."}
+        if pattern:
+            if not lib.enabled():
+                return {"library": [], "installed": False,
+                        "next": f"No study library on this computer ({lib.library_dir()}); use query=... instead."}
+            kind = "assembly" if lib.is_mechanism(pattern) else None
+            got = await _run(lib.hits, pattern, 5, ship, kind)
+            if not got and kind:
+                got = await _run(lib.hits, pattern, 5, ship, None)
+            return {"library": got, "licence": "ship" if ship else "any", "next": lib_next.strip()}
         if query:
-            hits = exemplars.search(query, 5, category or None)
+            hits = await _run(exemplars.search, query, 5, category or None, 2, 3, ship)
         else:
             keep = ("name", "title", "category", "summary", "tags", "snippets")
             hits = [{k: e.get(k) for k in keep} for e in exemplars.retrievable() if not category or e["category"] == category]
-        return {"examples": hits, "next": "design_examples(name=...) returns the full source and the lessons; "
-                                          "technique=... returns just the block that does one thing."}
+        out = {"examples": hits, "next": nxt}
+        if any(h.get("tier") == "library" for h in hits):
+            out["next"] += lib_next
+        return out
 
     @mcp.tool(annotations=RW, structured_output=False)
     async def critique(project: str, notes: str = "", reads_as: str = "", product_class: str = "",

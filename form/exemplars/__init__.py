@@ -53,7 +53,7 @@ _SNIP = re.compile(r"^([ \t]*)# --- snippet:\s*(.+?)\s*$(.*?)^[ \t]*# --- end sn
 _CACHE: dict = {}
 
 
-NOT_EXEMPLARS = {"corpus"}                    # modules in this folder that are not designs
+NOT_EXEMPLARS = {"corpus", "library"}                    # modules in this folder that are not designs
 
 
 def _files() -> list[Path]:
@@ -266,13 +266,16 @@ def routed(query: str, cat: list[dict] | None = None) -> list[str]:
     return out
 
 
-def search(query: str, limit: int = 5, category: str | None = None, reference: int = 2) -> list[dict]:
+def search(query: str, limit: int = 5, category: str | None = None, reference: int = 2, library: int = 0,
+           ship_only: bool = True) -> list[dict]:
     """Exemplars ranked for the query (BM25 over name, tags, title, category, snippet titles, techniques, craft calls,
     summary and lessons); a query routed to an exemplar (routed()) puts it first. Each hit carries the technique
     snippets that match the query best (up to 2) and its decomposed steps.
 
     Then, only when the opt-in CADEvolve corpus is installed and no category is asked for, up to `reference` corpus
-    hits follow the Form hits (reference_hits()): lower tier, labelled "reference CadQuery, not the Form API"."""
+    hits follow the Form hits (reference_hits()): lower tier, labelled "reference CadQuery, not the Form API". Last, only when asked
+    (library > 0) and the local study library is installed (form/exemplars/library.py), up to `library` hits from it:
+    tier "library", each with its licence; with ship_only (default) only models whose licence allows copying."""
     cat = [e for e in retrievable() if not category or e.get("category") == category]
     ranked = [e for _, e in _rank(query, [(e, _doc(e)) for e in cat])]
     first = routed(query, cat)
@@ -285,6 +288,9 @@ def search(query: str, limit: int = 5, category: str | None = None, reference: i
             h["matching_snippets"] = snips
     if reference > 0 and not category:
         hits += reference_hits(query, reference)     # always after every Form hit: a corpus hit never outranks one
+    if library > 0 and not category:
+        from . import library as lib
+        hits += lib.hits(query, library, ship_only=ship_only)     # the lowest tier, after everything else
     return hits
 
 

@@ -194,6 +194,90 @@ def _m_corpus(platform, ctx) -> list[Method]:
                              "check its size and SHA-256 against the lock, then keep it with its licence"])]
 
 
+# ---- the study library (form/exemplars/library_pack.py): the form-library release, into FORM_LIBRARY or ~/FORM-library
+
+def _library_dir() -> Path:
+    from ..exemplars import library
+    return library.library_dir()
+
+
+def _d_library(cfg, ctx) -> Found:
+    from ..exemplars import library, library_pack
+    folder = _library_dir()
+    if not library.installed(folder):
+        return Found("missing", "Optional. Not installed. Design examples work fully without it.", path=str(folder))
+    st = library_pack.status(folder)
+    rows = f"{st['rows']:,} rows" if st["rows"] else "installed"
+    if not st["ours"]:
+        return Found("ok", f"A library built on this computer ({rows}), in {folder}", path=str(folder))
+    new = library_pack.cached_latest().get("version", "")
+    if library_pack.newer(new, st["version"]):
+        return Found("warn", f"Version {st['version']} installed; {new} is available. Update downloads it.",
+                     version=st["version"], path=str(folder))
+    return Found("ok", f"Version {st['version']}, {rows}, in {folder}", version=st["version"], path=str(folder))
+
+
+def _library_action(cfg: dict):
+    def run(io) -> str:
+        from ..exemplars import library_pack
+        dest = _library_dir()
+        if os.environ.get("FORM_INSTALL_MOCK_DOWNLOADS"):
+            io.say("FORM_INSTALL_MOCK_DOWNLOADS is set: a small local stand-in is used, nothing is downloaded.")
+            msg = library_pack.install(dest, io, tag="v1.0.0", opener=library_pack.mock_opener(library_pack.mock_release()))
+        else:
+            msg = library_pack.install(dest, io)
+        from .. import config_edit
+        config_edit.set_values(cfg, {"use.library": True})
+        return msg
+    return run
+
+
+def _m_library(platform, ctx) -> list[Method]:
+    from ..exemplars import library_pack
+    cfg = ctx.get("cfg") or _cfg_default()
+    note = ("Downloads the study library from github.com/" + library_pack.REPO + " (about 1.2 GB). Each archive's "
+            "SHA-256 is checked before anything is unpacked, and every file against the manifest. " + library_pack.LICENCE_NOTE)
+    return [Method("download", "Download in the app", kind="action", streams=True, action=_library_action(cfg), note=note,
+                   commands=[f"fetch the newest release of {library_pack.REPO} (SHA256SUMS, manifest.json, archives)",
+                             "check every SHA-256, then unpack into " + str(_library_dir()).replace(str(Path.home()), "~", 1)])]
+
+
+def _d_library_study(cfg, ctx) -> Found:
+    from ..exemplars import library
+    folder = _library_dir()
+    if library.installed(folder) and (folder / "study.json").is_file():
+        return Found("ok", "Study-only and copyleft sets fetched from their publishers", path=str(folder))
+    return Found("missing", "Optional. Not fetched.", path=str(folder))
+
+
+def _library_study_action(cfg: dict):
+    def run(io) -> str:
+        folder = _library_dir()
+        script = folder / "fetch_study.py"
+        if os.environ.get("FORM_INSTALL_MOCK_DOWNLOADS"):
+            io.say("FORM_INSTALL_MOCK_DOWNLOADS is set: nothing is downloaded.")
+            (folder / "study.json").write_text(json.dumps({"sets": [], "stand_in": True}), encoding="utf-8")
+            return "Stand-in: no study sets fetched"
+        if not script.is_file():
+            raise RuntimeError("Install the study library first: it carries the fetch script.")
+        py = shutil.which("python3") or shutil.which("python")
+        if not py:
+            raise RuntimeError("Fetching the study sets needs Python 3 on this computer (python3 on the PATH).")
+        io.run([py, "-I", str(script), "--library", str(folder), "--accept-licence"])
+        from ..exemplars import library
+        library.reset()
+        return f"Fetched the study sets into {folder} and rebuilt its index"
+    return run
+
+
+def _m_library_study(platform, ctx) -> list[Method]:
+    from ..exemplars import library_pack
+    cfg = ctx.get("cfg") or _cfg_default()
+    return [Method("fetch", "Fetch from the original sources", kind="action", streams=True,
+                   action=_library_study_action(cfg), note=library_pack.STUDY_NOTE,
+                   commands=["python3 -I <library>/fetch_study.py --library <library> --accept-licence"])]
+
+
 # ---- CADFit (form/recon/cadfit): on in Settings, its libraries in its own environment in the packaged app -----------
 
 def _cfg_default() -> dict:
@@ -368,7 +452,8 @@ def _m_mujoco(platform, ctx) -> list[Method]:
 # (<data>/.engines/<id>), CAD-Recode's weights, the CADEvolve corpus. Software installed by another installer (a
 # slicer, Blender, an agent app, libraries in Form Studio's own Python) is never removed here. A folder named by an
 # environment variable (FORM_CADRECODE_DIR, FORM_EXEMPLAR_CORPUS_DIR) belongs to whoever set it and is left alone.
-REMOVABLE = ("recon.learned", "recon.cadfit", "game.coacd", "fea", "robot.mujoco", "exemplars.cadevolve")
+REMOVABLE = ("recon.learned", "recon.cadfit", "game.coacd", "fea", "robot.mujoco", "exemplars.cadevolve",
+             "exemplars.library")
 
 
 def removable_paths(sid: str, cfg: dict) -> list[Path]:
@@ -379,6 +464,10 @@ def removable_paths(sid: str, cfg: dict) -> list[Path]:
             return [p.resolve() for p in apps.removable(sid, cfg)] if apps._lock_app(sid) else []
         except OSError:
             return []
+    if sid == "exemplars.library":                     # its own folder, only when Form Studio installed it
+        from ..exemplars import library_pack
+        d = _library_dir()
+        return [d.resolve()] if library_pack.ours(d) else []
     from .. import engines
     out: list[Path] = []
     if sid in ("recon.learned", "recon.cadfit", "game.coacd", "fea", "robot.mujoco"):
@@ -430,6 +519,12 @@ def remove(sid: str, cfg: dict) -> dict:
         if p.exists():
             freed += _folder_bytes(p)
             fsutil.rmtree(p)
+    if sid == "exemplars.library":
+        from .. import config_edit
+        from ..exemplars import library
+        library.reset()
+        shutil.rmtree(paths[0].parent / f".{paths[0].name}.download", ignore_errors=True)
+        config_edit.set_values(cfg, {"use.library": False})
     if sid == "recon.cadfit" and _cadfit_on(cfg):
         from .. import config_edit
         config_edit.set_values(cfg, {"recon.cadfit": False})

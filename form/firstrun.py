@@ -56,7 +56,18 @@ def state(cfg: dict) -> dict:
         except ValueError:
             pass
     rec["samples"] = [{k: v for k, v in s.items() if k not in ("recipe", "maker")} for s in SAMPLES]
+    rec["suggest_library"] = _suggest_library()
     return rec
+
+
+def _suggest_library() -> bool:
+    """The optional Study library is mentioned once on the last card while it is not installed. Never installed
+    from here: the line opens Settings › Modules, where Install is the person's choice."""
+    try:
+        from .exemplars import library
+        return not library.installed()
+    except Exception:                                   # noqa: BLE001
+        return False
 
 
 def _save(cfg: dict, rec: dict) -> dict:

@@ -135,7 +135,14 @@ Item {
                             Spinner { visible: sc.mine; size: 12; anchors.verticalCenter: parent.verticalCenter }
                             Txt { kind: "fine"; color: sc.mine ? Theme.datum : Theme.ink3; anchors.verticalCenter: parent.verticalCenter; text: sc.mine ? "Building…" : "Build it" } }
                         MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; enabled: !fr.building; onClicked: fr.build(sc.modelData.id) } } }
-                Txt { kind: "fine"; width: parent.width; text: "Built on this computer in the CAD kernel. It is yours to change or delete like any design." } }
+                Txt { kind: "fine"; width: parent.width; text: "Built on this computer in the CAD kernel. It is yours to change or delete like any design." }
+                // optional, never installed from here: the Study library is offered in Settings › Modules
+                Rectangle { objectName: "firstRunLibrary"; visible: !!(fr.st && fr.st.suggest_library); width: parent.width; height: 48; radius: 24
+                    color: Theme.glass; border.color: Theme.dark ? Theme.glassEdge : Theme.rule
+                    Txt { x: 18; width: parent.width - 36 - lb.width; anchors.verticalCenter: parent.verticalCenter; kind: "fine"; tone: 2; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                        text: "Optional: a study library of real CAD models for the agent (1.2 GB)" }
+                    Btn { id: lb; objectName: "firstRunLibraryOpen"; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; small: true
+                        icon: "library"; text: "See it in Settings"; onClicked: Store.openSettings("software") } } }
         }
         Item { id: foot; anchors.bottom: parent.bottom; width: parent.width; height: 72
             Rectangle { x: 32; width: parent.width - 64; height: 1; color: Theme.rule }
