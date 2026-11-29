@@ -31,7 +31,7 @@ Item {
     function footY(cx) { var dx = cx - width / 2; var k = Math.max(0, 1 - (dx * dx) / (rx * rx)); return baseY + ry - ry * Math.sqrt(k) }
     onFamiliesChanged: if (page > pages - 1) page = Math.max(0, pages - 1)
     readonly property real endFoot: footY(60 + (inner - per * slot) / 2 + slot / 2)
-    implicitHeight: endFoot + 18 + 50 + 44
+    implicitHeight: endFoot + partH * 0.3 + 18 + 50 + 44
     function go(d) { var p = Math.max(0, Math.min(pages - 1, page + d)); if (p !== page) { page = p; fadeIn.restart() } }
     Keys.onLeftPressed: go(-1)
     Keys.onRightPressed: go(1)
@@ -41,6 +41,17 @@ Item {
         id: floor; x: ps.stageLeft - ps.stageX; width: ps.stageW - ps.stageLeft; height: ps.baseY + ps.ry + 40; clip: true
         readonly property real cx: ps.stageX - ps.stageLeft + ps.width / 2
         readonly property real cy: ps.baseY + ps.ry
+        // the floor below the edge: dark glass, a breath of cool light just under the horizon that dies away toward you
+        Shape {
+            anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
+            ShapePath { strokeWidth: -1
+                fillGradient: LinearGradient { x1: 0; y1: floor.cy - ps.ry; x2: 0; y2: floor.cy - ps.ry + 220
+                    GradientStop { position: 0; color: Theme.alpha("#8fd8ff", Theme.dark ? 0.06 : 0.05) }
+                    GradientStop { position: 0.35; color: Theme.alpha("#5fb8e0", Theme.dark ? 0.025 : 0.02) }
+                    GradientStop { position: 1; color: Theme.alpha("#5fb8e0", 0) } }
+                startX: floor.cx - ps.rx; startY: floor.cy
+                PathArc { x: floor.cx + ps.rx; y: floor.cy; radiusX: ps.rx; radiusY: ps.ry }
+                PathArc { x: floor.cx - ps.rx; y: floor.cy; radiusX: ps.rx; radiusY: ps.ry } } }
         Shape {
             anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
             // the edge: a glow of cyan, blurred, with a faint brighter core inside it
@@ -71,7 +82,7 @@ Item {
                 readonly property real foot: ps.footY(row.x + cx)
                 objectName: "homePedestal"
                 property string title: p ? p.name : ""
-                width: ps.slot; height: ps.partH + 64
+                width: ps.slot; height: ps.partH * 1.1 + 52
                 x: cx - width / 2
                 y: foot - ps.partH * 0.8
                 // the pool of cyan light it stands in: a flat ellipse of light, blurred so it fades to nothing on every side
@@ -83,12 +94,36 @@ Item {
                     layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64; blurMultiplier: 0.6 }
                     Ellipse { anchors.centerIn: parent; width: ps.slot * 0.58; height: 30; fill: Theme.alpha(Theme.datum, Theme.dark ? 0.7 : 0.45) }
                     Ellipse { anchors.centerIn: parent; width: ps.slot * 0.3; height: 12; fill: Theme.alpha(Theme.datumHi, Theme.dark ? 0.95 : 0.6) } }
+                // its reflection in the glass floor: the live part, upside down about its foot, fading out and a little soft
+                Item {
+                    id: refl; width: mv.width; height: ps.partH; anchors.horizontalCenter: parent.horizontalCenter
+                    y: 2 * ps.partH * 0.8 - ps.partH; opacity: pd.hot ? 0.34 : 0.24
+                    Behavior on opacity { NumberAnimation { duration: Theme.base } }
+                    layer.enabled: true
+                    layer.effect: MultiEffect { maskEnabled: true; maskSource: reflMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0; blurEnabled: true; blur: 0.25; blurMax: 12 }
+                    ShaderEffectSource { anchors.fill: parent; sourceItem: mv; hideSource: false; live: true; textureMirroring: ShaderEffectSource.NoMirroring } }
+                Item { id: reflMask; width: refl.width; height: refl.height; visible: false; layer.enabled: true
+                    Rectangle { anchors.fill: parent
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "white" }
+                            GradientStop { position: 0.22; color: "white" }
+                            GradientStop { position: 0.46; color: Qt.rgba(1, 1, 1, 0) } } } }
+                // it rises into place when the page shows, one after another
+                opacity: 0
+                property real rise: 26
+                transform: Translate { y: pd.rise }
+                Component.onCompleted: arrive.start()
+                SequentialAnimation { id: arrive
+                    PauseAnimation { duration: 120 + pd.index * 70 }
+                    ParallelAnimation {
+                        NumberAnimation { target: pd; property: "opacity"; to: 1; duration: 700; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0, 1, 1, 1] }
+                        NumberAnimation { target: pd; property: "rise"; to: 0; duration: 900; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0, 1, 1, 1] } } }
                 MiniView {
                     id: mv; width: Math.min(pd.width - 8, ps.partH * 1.15); height: ps.partH; anchors.horizontalCenter: parent.horizontalCenter
                     projectId: pd.p ? pd.p.id : ""; turning: pd.hot; cutout: true
                     transform: Translate { y: pd.hot ? -Theme.shift(6) : 0; Behavior on y { Glide { duration: Theme.base } } } }
                 Column {
-                    y: ps.partH + 4; width: parent.width - 12; x: 6; spacing: 5
+                    y: ps.partH * 1.1; width: parent.width - 12; x: 6; spacing: 5
                     Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 6; width: Math.min(implicitWidth, parent.width)
                         Txt { id: nm; text: pd.title; font.pixelSize: 14; font.weight: Theme.wMedium; wrapMode: Text.NoWrap; elide: Text.ElideRight
                             width: Math.min(implicitWidth, pd.width - 12 - (fam.visible ? fam.width + 6 : 0)); color: Theme.ink }
@@ -137,7 +172,7 @@ Item {
     Arrow { dir: 1; x: ps.width - width - 6 }
     // where you are among the pages, and the whole shelf
     Row {
-        anchors.horizontalCenter: parent.horizontalCenter; y: ps.endFoot + 18 + 52; spacing: 14; height: 28
+        anchors.horizontalCenter: parent.horizontalCenter; y: ps.endFoot + ps.partH * 0.3 + 18 + 52; spacing: 14; height: 28
         Row { visible: ps.pages > 1; spacing: 6; anchors.verticalCenter: parent.verticalCenter
             Repeater { model: ps.pages
                 Rectangle { required property int index; width: index === ps.page ? 16 : 6; height: 6; radius: 3

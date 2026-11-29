@@ -1078,10 +1078,10 @@ Item {
             horizontalMagnification: 1 / Math.max(1e-6, vp.mmPerPx); verticalMagnification: horizontalMagnification }
         // key from the upper left front (casts the shadow), a warm fill, a cool rim from behind that draws the
         // far silhouette, and a little light from straight above so top faces separate from walls
-        DirectionalLight { eulerRotation: Qt.vector3d(-50, -34, 0); brightness: 2.0 * vp.lightK; color: "#fffaf2"
+        DirectionalLight { eulerRotation: Qt.vector3d(-50, -34, 0); brightness: 2.0 * vp.lightK; color: Theme.dark ? "#f6f9ff" : "#fffaf2"
             castsShadow: !vp.lite; shadowFactor: 92; shadowMapQuality: Light.ShadowMapQualityVeryHigh; softShadowQuality: Light.PCF32; pcfFactor: 7; shadowMapFar: cam.shadowFar; csmNumSplits: 1
             lockShadowmapTexels: true }       // the shadow map's texels stay put while the camera moves: no shimmering edges
-        DirectionalLight { eulerRotation: Qt.vector3d(-16, 112, 0); brightness: 0.62 * vp.lightK; color: "#ffeedd" }
+        DirectionalLight { eulerRotation: Qt.vector3d(-16, 112, 0); brightness: 0.62 * vp.lightK; color: Theme.dark ? "#e4ecf8" : "#ffeedd" }      // the fill: cool in the dark studio (owner: no brown)
         // the back light; on Home's stage (cutout) it is the stage's cyan rim from behind
         DirectionalLight { eulerRotation: Qt.vector3d(vp.cutout ? -28 : -24, vp.cutout ? 196 : 164, 0); brightness: (vp.cutout ? 3.4 : 0.9) * vp.lightK; color: vp.cutout ? Theme.datum : "#c4dcff" }
         DirectionalLight { eulerRotation: Qt.vector3d(-90, 0, 0); brightness: 0.22 * vp.lightK }

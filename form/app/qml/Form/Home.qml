@@ -242,11 +242,33 @@ Item {
     }
 
     // the stage's air: a cool wash over the room, deepest at the floor, so Home reads as the app's own blue-black studio
-    Rectangle { anchors.fill: parent; visible: home.stage && Theme.dark
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(0.01, 0.035, 0.05, 0.35) }
-            GradientStop { position: 0.6; color: Qt.rgba(0.0, 0.05, 0.07, 0.45) }
-            GradientStop { position: 1; color: Qt.rgba(0.0, 0.03, 0.045, 0.6) } } }
+    Item { id: air; anchors.fill: parent; visible: home.stage && Theme.dark
+        Rectangle { anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(0.008, 0.016, 0.03, 0) }
+                GradientStop { position: 0.12; color: Qt.rgba(0.008, 0.016, 0.03, 0.5) }
+                GradientStop { position: 0.55; color: Qt.rgba(0.004, 0.02, 0.032, 0.5) }
+                GradientStop { position: 1; color: Qt.rgba(0.0, 0.012, 0.02, 0.75) } } }
+        // two blooms of coloured light far behind everything: cyan low on the horizon, indigo high on the left
+        Bloom { cx: air.width * 0.5; cy: air.height * 0.86; r: Math.max(air.width * 0.55, 600); tint: Theme.datum; k: 0.075 }
+        Bloom { cx: air.width * 0.22; cy: air.height * 0.3; r: Math.max(air.width * 0.42, 460); tint: "#3b4bff"; k: 0.05 }
+        Bloom { cx: air.width * 0.86; cy: air.height * 0.3; r: Math.max(air.width * 0.3, 360); tint: "#1fa3c9"; k: 0.035 } }
+    component Bloom: Shape {
+        id: bl
+        property real cx: 0
+        property real cy: 0
+        property real r: 400
+        property color tint: "white"
+        property real k: 0.06
+        x: cx - r; y: cy - r; width: 2 * r; height: 2 * r
+        ShapePath { strokeWidth: -1
+            fillGradient: RadialGradient { centerX: bl.r; centerY: bl.r; focalX: bl.r; focalY: bl.r; centerRadius: bl.r
+                GradientStop { position: 0; color: Theme.alpha(bl.tint, bl.k) }
+                GradientStop { position: 0.45; color: Theme.alpha(bl.tint, bl.k * 0.4) }
+                GradientStop { position: 1; color: Theme.alpha(bl.tint, 0) } }
+            startX: 0; startY: bl.r
+            PathArc { x: 2 * bl.r; y: bl.r; radiusX: bl.r; radiusY: bl.r }
+            PathArc { x: 0; y: bl.r; radiusX: bl.r; radiusY: bl.r } } }
 
     Flickable {
         id: flick
@@ -278,6 +300,14 @@ Item {
                         Arrive { item: ask; lift: askLift; beat: 0 }
                         // owner-fix-1: one focal point, the composer. The question is a quiet heading over it (no
                         // greeting, no display size); the first day it is a little larger, beside the turning build.
+                        Item { id: eyebrow; visible: home.stage && !home.chatting; width: parent.width; height: visible ? 42 : 0
+                            Rectangle { id: ebPill; anchors.horizontalCenter: parent.horizontalCenter; height: 26; radius: 13; width: ebRow.width + 24
+                                color: Theme.alpha(Theme.datum, 0.07); border.width: 1; border.color: Theme.alpha(Theme.datum, 0.22)
+                                Row { id: ebRow; anchors.centerIn: parent; spacing: 8
+                                    Rectangle { width: 6; height: 6; radius: 3; color: Theme.datum; anchors.verticalCenter: parent.verticalCenter
+                                        Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: "transparent"; border.width: 1; border.color: Theme.alpha(Theme.datum, 0.35) } }
+                                    Txt { mono: true; font.pixelSize: 11; font.letterSpacing: 1.4; color: Theme.ink2; wrapMode: Text.NoWrap; anchors.verticalCenter: parent.verticalCenter
+                                        text: ("Studio · " + F.plural(home.everything.length, "design") + (home.talks.length ? " · " + F.plural(Math.max(home.talks.length, history.threads.length), "conversation") : "")).toUpperCase() } } } }
                         Item { width: parent.width; height: title.height
                             Txt { id: title; objectName: "homeTitle"
                                 readonly property bool oneLine: hero.big && !home.split
@@ -378,7 +408,7 @@ Item {
                     readonly property string pid: made.length ? made[made.length - 1].project : ""
                     readonly property bool shown: home.stage && !home.chatting && (concepts || !!talk)
                     visible: shown
-                    width: heroCol.width; height: 64; x: heroCol.x; y: heroCol.y + title.height + 26
+                    width: heroCol.width; height: 64; x: heroCol.x; y: heroCol.y + eyebrow.height + title.height + 26
                     opacity: 0; transform: Translate { id: noticeLift }
                     Arrive { item: notice; lift: noticeLift; beat: 0 }
                     Glass { anchors.fill: parent; radius: Theme.rPane; flat: true }
