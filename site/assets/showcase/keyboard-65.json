@@ -13,7 +13,7 @@
   1
  ],
  "glb": "keyboard-65.glb",
- "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
+ "kernel": "CAD kernel",
  "faces": 5013,
  "triangles": 202654,
  "volume_mm3": 731091.3,
@@ -8021,7 +8021,7 @@
    "label": "153 valid parts",
    "status": "PASS",
    "value": "153 solids",
-   "detail": "OCCT validity check on the boundary representation.",
+   "detail": "CAD kernel validity check on the boundary representation.",
    "evidence": "computed"
   },
   {
@@ -9893,7 +9893,7 @@
    "label": "Re-imported in FreeCAD",
    "status": "PASS",
    "value": "valid · Δ 0.019% volume",
-   "detail": "FreeCAD 1.1.4: isValid() = True, 153 solid(s), volume 731.228 cm³ (Form Studio 731.091 cm³), bounding box within 0.0000 mm. Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 153 solid(s), volume 731.228 cm³ (Form Studio 731.091 cm³), bounding box within 0.0000 mm. Integration validation: FreeCAD and the CAD kernel come from the same kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
    "evidence": "computed"
   }
  ],
@@ -9930,7 +9930,7 @@
   ],
   "units": "mm",
   "source": "recipe src:282e08b0d5b10ec3@0f041b665e191128",
-  "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
+  "kernel": "CAD kernel",
   "geometry_key": "81fa4cf50ff4abf0",
   "closure": {
    "closed": true,

@@ -65,9 +65,10 @@ def main() -> int:
         {"tool": "get_design_source", "args": {"feature": "edges"}, "s": st[7]["s"],
          "result": [f"{m.group(1)} characters: one feature, not the file" if m else "one feature's source"]},
     ]
-    OUT.write_text(json.dumps({"schema": 1, "script": "scripts/proof_demo.py", "transport": "MCP stdio",
-                               "date": time.strftime("%Y-%m-%d"), "wall_s": wall, "steps": steps},
-                              indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    from export_more import neutral       # the site names modules, not the projects behind them
+    OUT.write_text(neutral(json.dumps({"schema": 1, "script": "scripts/proof_demo.py", "transport": "MCP stdio",
+                                       "date": time.strftime("%Y-%m-%d"), "wall_s": wall, "steps": steps},
+                                      indent=1, ensure_ascii=False)) + "\n", encoding="utf-8")
     print(OUT, len(steps), "steps,", wall, "s")
     return 0
 

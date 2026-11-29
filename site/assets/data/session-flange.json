@@ -13,7 +13,7 @@
   1
  ],
  "glb": "bolted-flange.glb",
- "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
+ "kernel": "CAD kernel",
  "faces": 10,
  "triangles": 1924,
  "volume_mm3": 27516.0,

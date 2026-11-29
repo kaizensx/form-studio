@@ -64,7 +64,7 @@ function fillCard(S) {
   const kinds = new Set(m.features.map((f) => f.role));
   $(".sc-built", c).textContent = `${m.features.length} named features on ${m.parts.length} parts` +
     (m.joints?.length ? `, ${m.joints.length} joint${m.joints.length > 1 ? "s" : ""}` : "") +
-    `: ${[...kinds].join(", ")}. Built by ${m.kernel.split(" / ")[0]}; ${m.triangles.toLocaleString("en-GB")} triangles in the mesh.`;
+    `: ${[...kinds].join(", ")}. Built by the CAD kernel; ${m.triangles.toLocaleString("en-GB")} triangles in the mesh.`;
   $(".sc-p", c).innerHTML = m.params.slice(0, 4).map((p) =>
     `<li><span>${esc(p.label)}</span><b>${num(p.value)}${p.unit ? " " + esc(p.unit) : ""}</b></li>`).join("");
   const st = (s) => m.checks.filter((x) => x.status === s).length;

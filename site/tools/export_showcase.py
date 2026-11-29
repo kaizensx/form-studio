@@ -30,6 +30,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from export_more import neutral  # noqa: E402
 from export_site_data import GLB, weld  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -240,7 +241,7 @@ def main() -> int:
             (OUT / f"{a.slug}-drawing.svg").write_text(svg + "\n", encoding="utf-8")
             plabel = next((pt["label"] for pt in asm.get("parts", []) if pt["id"] == a.drawing), a.drawing)
             dmeta = {"schema": 1, "part": plabel, "design": rec.title, "rev": 1, "svg": f"{a.slug}-drawing.svg", **dmeta}
-            (OUT / f"{a.slug}-drawing.json").write_text(json.dumps(dmeta, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            (OUT / f"{a.slug}-drawing.json").write_text(neutral(json.dumps(dmeta, indent=1, ensure_ascii=False)) + "\n", encoding="utf-8")
             out["drawing"] = f"{a.slug}-drawing.json"
         if a.variants:
             # on the drawn part's own design (one solid, so each value's geometry is that part, nothing else)
@@ -289,7 +290,7 @@ def main() -> int:
                               "detail": c.get("detail"), "evidence": c.get("evidence")}
                              for c in (st.get("checks") or {}).get("checks") or []]
             out["exports"] = st.get("exports")
-        (OUT / f"{a.slug}.json").write_text(json.dumps(out, indent=1, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
+        (OUT / f"{a.slug}.json").write_text(neutral(json.dumps(out, indent=1, ensure_ascii=False, default=str)) + "\n", encoding="utf-8")
         print(a.slug, "glb", meta["bytes"], "bytes;", len(out["parts"]), "parts;", len(feats), "features")
         import showcase_index                         # the page's list of designs: a new one joins the gallery
         showcase_index.main([])

@@ -30,7 +30,10 @@ OUT = ROOT / "site" / "assets" / "data" / "more.json"
 NAME = "Motor mount"
 BRIEF = "A NEMA 17 motor mount for a 2020 rail, machined from 6061-T6."
 # the site names modules, not the projects behind them (tests/test_neutral_names.py)
-NEUTRAL = [(re.compile(r"\s*\(bd_warehouse[^)]*\)"), ""), (re.compile(r"build123d|OCCT"), "the CAD kernel")]
+NEUTRAL = [(re.compile(r"build123d [\d.]+ / OCP [\d.]+"), "CAD kernel"),         # a kernel id: as site.json says it
+           (re.compile(r"\bOCCT validity"), "CAD kernel validity"),
+           (re.compile(r"both use the (OpenCascade|Open CASCADE) kernel family"), "come from the same kernel family"),
+           (re.compile(r"\s*\(bd_warehouse[^)]*\)"), ""), (re.compile(r"build123d|OCCT|OpenCascade|Open CASCADE"), "the CAD kernel")]
 
 
 def neutral(s: str) -> str:
