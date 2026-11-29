@@ -123,9 +123,9 @@ Base `origin/dev` at `ff68b20d` (2026-11-29). 2 merged, 0 superseded, 2 to read 
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `b5f6cca1` 2026-11-29 `Compatibility matrix 24c366ce42` | its own history (349 commits, no common ancestor with the base): not meant to merge |
+| `ci-assets` | separate | `660ae09b` 2026-11-29 `Benchmark suites for ff68b20db1` | its own history (351 commits, no common ancestor with the base): not meant to merge |
 | `ci-green` | conflicts | `c039ca27` 2026-11-29 `Windows file locks, a quadratic face attribution, and journeys that...` | **7 commits not in the base (7 without a patch twin); would conflict in `tests/journeys/stage_space.py`; 139 of 1559 added lines stand in the base** |
 | `dev` | merged | `ff68b20d` 2026-11-29 `Status: pane-collapse merged` | merged into dev at `ff68b20d` on 2026-11-29 |
-| `home-variants` | ahead | `be479a87` 2026-11-29 `Home is one centred stage: the conversation you were in above the q...` | **3 commits not in the base (3 without a patch twin); would change `form/app/qml/Form/Home.qml`, `form/app/qml/Form/HomeHistory.qml`, `form/app/qml/Form/HomePedestals.qml`, `form/app/qml/Form/MiniView.qml`, `form/app/qml/Form/Store.qml`, `form/app/qml/Form/Viewport.qml` and 10 more; 15 of 459 added lines stand in the base** |
+| `home-variants` | ahead | `835942f0` 2026-11-29 `Home centres in the room right of the opened history and glides bac...` | **8 commits not in the base (8 without a patch twin); would change `docs/STATUS.md`, `form/app/qml/Form/Home.qml`, `form/app/qml/Form/HomeHistory.qml`, `form/app/qml/Form/HomePedestals.qml`, `form/app/qml/Form/MiniView.qml`, `form/app/qml/Form/Store.qml` and 12 more; 15 of 582 added lines stand in the base** |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
 <!-- branches:end -->
