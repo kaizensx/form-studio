@@ -13,10 +13,11 @@ REPO = "https://github.com/kaizensx/form-studio"
 
 # key, label, path from the site root; a list instead of a path is a group (a menu in the bar, a section in the sheet)
 LINKS = [
-    ("tour", "The app", "#tour"),
-    ("make", "What it makes", "#make"),
-    ("how", "How it works", "#how"),
-    ("agent", "Your agent", "#agent"),
+    ("drawing", "Drawing", "#drawing"),
+    ("showcase", "Showcase", "showcase/"),
+    ("demos", "See it work", "#demos"),
+    ("capabilities", "Capabilities", "#capabilities"),
+    ("agent", "Agents", "#agent"),
     ("docs", "Docs", "docs/"),
 ]
 
@@ -50,7 +51,19 @@ def _href(prefix: str, path: str) -> str:
     return f"{prefix}{path}"
 
 
-def nav(prefix: str, current: str = "") -> str:
+def lockup(prefix: str, animated: bool = False) -> str:
+    """The Matriz lockup (brand/lockup*.svg, brand/ROLLOUT.md), dark and light. On the home page the nav plays the
+    reveal (brand/animated-lockup*.svg); where motion is reduced, and on every other page, it is the still lockup."""
+    def one(cls, name, alt):
+        still = f'<img class="{cls}" src="{prefix}assets/{name}.svg" alt="{alt}" width="115" height="24">'
+        if not animated:
+            return still
+        return (f'<picture class="{cls}"><source media="(prefers-reduced-motion: reduce)" srcset="{prefix}assets/{name}.svg">'
+                f'<img src="{prefix}assets/animated-{name}.svg" alt="{alt}" width="115" height="24"></picture>')
+    return one("lk-d", "lockup", "Form Studio") + one("lk-l", "lockup-light", "")
+
+
+def nav(prefix: str, current: str = "", animated: bool = False) -> str:
     """The top bar. prefix leads from the page to the site root ("" at the root, "../" one level down)."""
     cur = ' aria-current="page"'
 
@@ -75,7 +88,7 @@ def nav(prefix: str, current: str = "") -> str:
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap">
-    <a class="brand" href="{home}"><img class="lk-d" src="{prefix}assets/lockup.svg" alt="Form Studio" width="143" height="22"><img class="lk-l" src="{prefix}assets/lockup-light.svg" alt="" width="143" height="22"></a>
+    <a class="brand" href="{home}">{lockup(prefix, animated)}</a>
     <nav class="nav-links" aria-label="Site"><ul>{items}</ul></nav>
     <div class="end">
       <button class="theme" type="button" id="theme" aria-label="Switch between light and dark"><svg class="ic sun" aria-hidden="true"><use href="#ic-sun"/></svg><svg class="ic moon" aria-hidden="true"><use href="#ic-moon"/></svg></button>
@@ -100,10 +113,10 @@ def foot(prefix: str) -> str:
   <div class="wrap">
     <div class="foot-top">
       <div class="foot-brand">
-        <a class="brand" href="{home}"><img class="lk-d" src="{prefix}assets/lockup.svg" alt="Form Studio" width="143" height="22"><img class="lk-l" src="{prefix}assets/lockup-light.svg" alt="" width="143" height="22"></a>
-        <p>Describe anything. The open-source AI CAD studio, MIT licence.</p>
+        <a class="brand" href="{home}">{lockup(prefix)}</a>
+        <p>Describe a part, get editable CAD. Open source, MIT licence.</p>
       </div>
-      <nav aria-label="Product"><span class="cap">Product</span><a href="{home}#tour">The app</a><a href="{home}#make">What it makes</a><a href="{home}#how">How it works</a><a href="{home}#agent">Your agent</a><a href="{home}#compare">Compared</a><a href="{home}#download">Download</a><a href="{home}#faq">Questions</a></nav>
+      <nav aria-label="Product"><span class="cap">Product</span><a href="{home}#top">Overview</a><a href="{home}#drawing">Drawing</a><a href="{prefix}showcase/">Showcase</a><a href="{home}#designs">Designs</a><a href="{home}#demos">See it work</a><a href="{home}#capabilities">Capabilities</a><a href="{home}#agent">Agents</a><a href="{home}#download">Download</a><a href="{home}#faq">Questions</a></nav>
       <nav aria-label="Measured"><span class="cap">Measured</span><a href="{prefix}measure/">How we measure</a><a href="{prefix}benchmarks.html">Benchmarks</a><a href="{prefix}bench/">Build timings</a><a href="{prefix}compat/">Compatibility</a><a href="{prefix}status/">Status</a></nav>
       <nav aria-label="Docs"><span class="cap">Docs</span><a href="{prefix}docs/features.html">Features</a><a href="{prefix}docs/app.html">The app</a><a href="{prefix}docs/cli.html">Command line</a><a href="{prefix}docs/mcp.html">MCP tools</a><a href="{prefix}docs/changelog.html">Changelog</a></nav>
       <nav aria-label="Community"><span class="cap">Community</span><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="{REPO}/discussions">Discussions</a><a href="{REPO}/issues/new/choose">Report an issue</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contributing</a></nav>
@@ -118,6 +131,7 @@ def foot(prefix: str) -> str:
 # hand-written pages: path from site/, prefix to the root, current nav key
 STAMPED = [
     ("index.html", "", ""),
+    ("showcase/index.html", "../", "showcase"),
     ("compat/index.html", "../", "compat"),
     ("status/index.html", "../", "status"),
     ("bench/index.html", "../", "bench"),
@@ -130,8 +144,20 @@ STAMPED = [
 def expected(rel: str) -> tuple[str, str] | None:
     for path, prefix, cur in STAMPED:
         if path == rel:
-            return nav(prefix, cur), foot(prefix)
+            return nav(prefix, cur, path == "index.html"), foot(prefix)
     return None
+
+
+def page_assets(text: str, prefix: str) -> str:
+    """Every page but the home page carries the shared page language: css/pages.css after its own sheets and
+    js/page.js (the nav, and the quiet motion)."""
+    css = f'<link rel="stylesheet" href="{prefix}css/pages.css">'
+    js = f'<script type="module" src="{prefix}js/page.js"></script>'
+    if css not in text:
+        text = text.replace("</head>", f"{css}\n</head>", 1)
+    if js not in text:
+        text = text.replace("</head>", f"{js}\n</head>", 1)
+    return text
 
 
 def stamp(site: Path) -> list[str]:
@@ -140,8 +166,10 @@ def stamp(site: Path) -> list[str]:
     for path, prefix, cur in STAMPED:
         f = site / path
         text = f.read_text(encoding="utf-8")
-        new = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda _m: nav(prefix, cur), text, count=1, flags=re.S)
+        new = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda _m: nav(prefix, cur, path == "index.html"), text, count=1, flags=re.S)
         new = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda _m: foot(prefix), new, count=1, flags=re.S)
+        if path != "index.html":
+            new = page_assets(new, prefix)
         if new != text:
             f.write_text(new, encoding="utf-8")
             changed.append(path)

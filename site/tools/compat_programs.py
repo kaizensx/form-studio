@@ -120,20 +120,40 @@ def table(doc: dict | None, app: str, pins: dict, stale: bool) -> str:
                 offered = plat in pins.get(aid, {}).get("platforms", [p for p, _ in PLATFORMS])
                 tds.append(f"<td>{cell(e, v == pv, offered, stale)}</td>")
             rows.append(f'<tr><th scope="row">{_e(_label(aid, doc))} · {_e(v)}{tag}</th>{"".join(tds)}</tr>')
+    if not rows:          # nothing recorded for this version: one calm line, not an empty table (site/js/compat.js too)
+        return (f'<div class="ci-empty"><b>Nothing recorded for Form Studio {_e(app)} yet</b><span>The watch adds a row '
+                'for each module it runs with this version.</span></div>')
     head = "".join(f'<th scope="col">{_e(n)}</th>' for _p, n in PLATFORMS)
     return (f'<div class="ci-scroll" tabindex="0" role="region" aria-label="Modules with Form Studio {_e(app)}">'
             f'<table class="ci-matrix ci-programs"><thead><tr><th scope="col">Module · version</th>{head}</tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>')
 
 
-def render(doc: dict | None, lock: dict, now: dt.datetime | None = None) -> str:
+def published_stable(site: Path) -> str:
+    """The newest stable release as published: the release record the deploy writes (status/status.json, from the
+    GitHub releases), else the newest vX.Y.Z tag. Never this checkout's own version, which may be one not yet out."""
+    try:
+        v = json.loads((site / "status" / "status.json").read_text(encoding="utf-8"))["versions"]["stable"]["version"]
+        if v:
+            return str(v)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    try:
+        import subprocess
+        tags = subprocess.run(["git", "tag", "-l", "v*"], cwd=ROOT, capture_output=True, text=True, timeout=10).stdout.split()
+        rel = [t[1:] for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+        return max(rel, key=_vt) if rel else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def render(doc: dict | None, lock: dict, now: dt.datetime | None = None, published: str = "") -> str:
     now = now or dt.datetime.now(dt.timezone.utc)
     pins = _pinned_from_lock(lock)
     fs = (doc or {}).get("form_studio") or {}
     here = dev_version()
-    release = bool(here) and "-" not in here
-    dev = fs.get("dev") or ("" if release else here)
-    stable = fs.get("stable") or (here if release else "")
+    stable = fs.get("stable") or published
+    dev = fs.get("dev") or (here if here and here != stable else "")
     gen = _parse((doc or {}).get("generated", ""))
     stale = bool(gen and (now - gen).days >= STALE_DAYS)
     out = ['<div class="ci-versions">'
@@ -179,7 +199,7 @@ def stamp(site: Path, now: dt.datetime | None = None) -> bool:
     page = site / "compat" / "index.html"
     text = page.read_text(encoding="utf-8")
     lock = json.loads((ROOT / "form" / "modules" / "lock.json").read_text(encoding="utf-8"))
-    body = render(load(site), lock, now)
+    body = render(load(site), lock, now, published_stable(site))
     new = re.sub(r"<!--programs-->.*?<!--/programs-->", lambda _m: f"<!--programs-->\n{body}\n<!--/programs-->", text,
                  count=1, flags=re.S)
     if new != text:

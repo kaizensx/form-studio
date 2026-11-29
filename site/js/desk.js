@@ -42,7 +42,7 @@ const P = {
   hide: "M3 3l18 18M10.6 6.1A9.9 9.9 0 0112 6c5 0 9 6 9 6a17 17 0 01-2.6 3.3M6.6 6.6C4.3 8.2 3 12 3 12s4 6 9 6a9 9 0 004.4-1.1",
 };
 const I = (n, s = 18, w = 1.6, cls = "") => `<svg class="ic ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
-const MARK = `<svg class="mark" viewBox="8 8 48 48" aria-hidden="true"><path class="f" d="M26 8H52V20H26Z M12 22H24V28H44V40H24V56H12Z" fill="#d8d3c8"/><path class="o" d="M12 8H24V20H12Z" fill="#3ee6ff"/></svg>`;
+const MARK = `<svg class="mark" viewBox="0 0 98 98" aria-hidden="true"><path class="f" fill-rule="evenodd" d="M46 0H84L98 14V98H14L0 84V46Z M30 23H76V39H47V47H66V62H47V77H30Z" fill="#d8d3c8"/><path class="o" d="M0 0H18V18H0Z" fill="#3ee6ff"/></svg>`;   // the Matriz (brand/ROLLOUT.md)
 // the ribbon of the Design mode (form/app/qml/Form/ToolSet.js): the four common tools, then captioned groups
 const RIBBON = [["Create", [["sketch", "Sketch"], ["extrude", "Extrude"], ["cut", "Cut"], ["revolve", "Revolve"]]],
   ["Modify", [["fillet", "Fillet"], ["chamfer", "Chamfer"], ["hole", "Hole"], ["pattern", "Pattern"], ["shell", "Shell"]]], ["Insert", [["part", "Part here"], ["text", "Text"]]]];

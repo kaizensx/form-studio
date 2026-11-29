@@ -1,0 +1,179 @@
+{
+ "schema": 1,
+ "script": "scripts/proof_demo.py",
+ "transport": "MCP stdio",
+ "date": "2026-11-29",
+ "wall_s": 5.8,
+ "steps": [
+  {
+   "tool": "design_brief",
+   "args": {
+    "goal": "A flange Ø68 with a Ø20 bore, 4 x Ø5.2 on a 60 mm bolt circle and 2.4 mm walls, 8 mm thick."
+   },
+   "s": 0.13,
+   "result": [
+    "Conflict: between a hole and the Ø68 edge there is 1.40 mm ((68 - 60 - 5.2) / 2); the brief asks for walls of at least 2.4 mm, which needs an outside diameter of at least 70 mm."
+   ],
+   "tone": "warn"
+  },
+  {
+   "tool": "create_design",
+   "args": {
+    "name": "Bolted flange"
+   },
+   "s": 0.0,
+   "error": true,
+   "result": [
+    "Brief b-3355455b has numbers that cannot all hold, so there is nothing to build to yet."
+   ],
+   "tone": "warn"
+  },
+  {
+   "tool": "design_brief",
+   "args": {
+    "goal": "A flange Ø70 with a Ø20 bore, 4 x Ø5.2 on a 60 mm bolt circle and 2.4 mm walls, 8 mm thick."
+   },
+   "s": 0.01,
+   "result": [
+    "audit: nothing to settle"
+   ],
+   "tone": "ok"
+  },
+  {
+   "tool": "plan_design",
+   "args": {
+    "features": "disc, bore, holes, edges",
+    "risks": "holes too close to the edge"
+   },
+   "s": 0.06,
+   "error": false,
+   "result": []
+  },
+  {
+   "tool": "create_design",
+   "args": {
+    "name": "Bolted flange",
+    "hole_d": 5.0
+   },
+   "s": 3.04,
+   "result": [
+    "3 of 4 requirements proved, 1 failed (r01)"
+   ],
+   "rows": [
+    {
+     "requirement": "Ø70 mm boss",
+     "measured": "Ø70 mm (nearest)",
+     "tolerance": "±0.1 mm",
+     "evidence": "computed",
+     "status": "PASS",
+     "feature": "disc"
+    },
+    {
+     "requirement": "Ø20 mm bore",
+     "measured": "Ø20 mm (nearest)",
+     "tolerance": "±0.1 mm",
+     "evidence": "computed",
+     "status": "PASS",
+     "feature": "bore"
+    },
+    {
+     "requirement": "4 x Ø5.2 mm on a Ø60 mm bolt circle",
+     "measured": "0 hole(s) Ø5.2 (round holes found: Ø5, Ø20)",
+     "tolerance": "±0.1 mm",
+     "evidence": "computed",
+     "status": "FAIL",
+     "feature": "holes"
+    },
+    {
+     "requirement": "walls at least 2.4 mm",
+     "measured": "2.5 mm thinnest of 10 samples",
+     "tolerance": "±0.1 mm",
+     "evidence": "computed",
+     "status": "PASS",
+     "feature": "edges"
+    }
+   ],
+   "build": [
+    "disc",
+    "bore",
+    "holes",
+    "edges"
+   ],
+   "tone": "warn"
+  },
+  {
+   "tool": "edit_design",
+   "args": {
+    "op": "set_param hole_d = 5.2"
+   },
+   "s": 0.15,
+   "result": [
+    "rebuilt: holes, edges · reused: 2",
+    "4 of 4 requirements proved (r02)"
+   ],
+   "rows": [
+    {
+     "requirement": "Ø70 mm boss",
+     "measured": "Ø70 mm (nearest)",
+     "tolerance": "±0.1 mm",
+     "evidence": "computed",
+     "status": "PASS",
+     "feature": "disc"
+    },
+    {
+     "requirement": "Ø20 mm bore",
+     "measured": "Ø20 mm (nearest)",
+     "tolerance": "±0.1 mm",
+     "evidence": "computed",
+     "status": "PASS",
+     "feature": "bore"
+    },
+    {
+     "requirement": "4 x Ø5.2 mm on a Ø60 mm bolt circle",
+     "measured": "4 x Ø5.2 on Ø60",
+     "tolerance": "±0.1 mm",
+     "evidence": "computed",
+     "status": "PASS",
+     "feature": "holes"
+    },
+    {
+     "requirement": "walls at least 2.4 mm",
+     "measured": "2.4 mm thinnest of 10 samples",
+     "tolerance": "±0.1 mm",
+     "evidence": "computed",
+     "status": "PASS",
+     "feature": "edges"
+    }
+   ],
+   "build": [
+    "holes",
+    "edges"
+   ],
+   "tone": "ok"
+  },
+  {
+   "tool": "edit_design",
+   "args": {
+    "op": "set_param edge = 1.0"
+   },
+   "s": 0.08,
+   "result": [
+    "rebuilt: edges (0.003 s) · reused: 3"
+   ],
+   "build": [
+    "edges"
+   ],
+   "tone": "ok"
+  },
+  {
+   "tool": "get_design_source",
+   "args": {
+    "feature": "edges"
+   },
+   "s": 0.01,
+   "result": [
+    "243 characters: one feature, not the file"
+   ]
+  }
+ ]
+}

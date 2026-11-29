@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Status · Form Studio</title>
 <meta name="description" content="Form Studio's released versions, last night's full tests of dev on macOS, Windows and Linux, the compatibility watch and the modules mirror's health, each with the date it was checked.">
-<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1c1d20" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#eeece8" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://kaizensx.github.io/form-studio/status/">
 <meta property="og:type" content="website">
@@ -23,6 +23,8 @@
 <link rel="stylesheet" href="../css/ci.css">
 <script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <script type="module" src="../js/status.js"></script>
+<link rel="stylesheet" href="../css/pages.css">
+<script type="module" src="../js/page.js"></script>
 </head>
 <body>
 <!--nav-->
@@ -36,8 +38,8 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap">
-    <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg" alt="Form Studio" width="143" height="22"><img class="lk-l" src="../assets/lockup-light.svg" alt="" width="143" height="22"></a>
-    <nav class="nav-links" aria-label="Site"><ul><li><a href="../#tour">The app</a></li><li><a href="../#make">What it makes</a></li><li><a href="../#how">How it works</a></li><li><a href="../#agent">Your agent</a></li><li><a href="../docs/">Docs</a></li></ul></nav>
+    <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg" alt="Form Studio" width="115" height="24"><img class="lk-l" src="../assets/lockup-light.svg" alt="" width="115" height="24"></a>
+    <nav class="nav-links" aria-label="Site"><ul><li><a href="../#drawing">Drawing</a></li><li><a href="../showcase/">Showcase</a></li><li><a href="../#demos">See it work</a></li><li><a href="../#capabilities">Capabilities</a></li><li><a href="../#agent">Agents</a></li><li><a href="../docs/">Docs</a></li></ul></nav>
     <div class="end">
       <button class="theme" type="button" id="theme" aria-label="Switch between light and dark"><svg class="ic sun" aria-hidden="true"><use href="#ic-sun"/></svg><svg class="ic moon" aria-hidden="true"><use href="#ic-moon"/></svg></button>
       <a class="gh" href="https://discord.gg/b6ZgyndkmS"><svg class="ic" aria-hidden="true"><use href="#ic-dc"/></svg><span>Discord</span></a>
@@ -47,7 +49,7 @@
     </div>
   </div>
   <div class="menu" id="menu" hidden>
-    <ul><li><a href="../#tour">The app</a></li><li><a href="../#make">What it makes</a></li><li><a href="../#how">How it works</a></li><li><a href="../#agent">Your agent</a></li><li><a href="../docs/">Docs</a></li><li><a href="https://discord.gg/b6ZgyndkmS">Discord</a></li><li><a href="https://github.com/kaizensx/form-studio">GitHub</a></li></ul>
+    <ul><li><a href="../#drawing">Drawing</a></li><li><a href="../showcase/">Showcase</a></li><li><a href="../#demos">See it work</a></li><li><a href="../#capabilities">Capabilities</a></li><li><a href="../#agent">Agents</a></li><li><a href="../docs/">Docs</a></li><li><a href="https://discord.gg/b6ZgyndkmS">Discord</a></li><li><a href="https://github.com/kaizensx/form-studio">GitHub</a></li></ul>
   </div>
   <span class="scrolled-bar" id="scroll-bar" aria-hidden="true"></span>
 </header>
@@ -61,15 +63,11 @@
   <section class="ci-modules" aria-label="Status" aria-live="polite">
     <div id="status">
 <!--status-->
-<p class="ci-stamp" id="st-generated">No status data was published with this build.</p>
-<h2 class="ci-sub" id="versions">Versions</h2>
-<div class="ci-versions" id="st-versions"><span>Stable <b>—</b></span><span>Preview <b>—</b></span><span>Dev <b>—</b> · no dev build published yet</span></div>
-<h2 class="ci-sub" id="nightly">Nightly tests of dev</h2>
-<p class="ci-stamp" id="st-nightly-stamp">The nightly run has not run yet. It tests dev on Linux, macOS and Windows every night once it is part of a release.</p>
-<h2 class="ci-sub" id="compat">Compatibility</h2>
-<p class="ci-stamp" id="st-compat-stamp">The compatibility watch has not published results yet. <a href="../compat/">Compatibility</a> shows the pinned versions.</p>
-<h2 class="ci-sub" id="mirror">Modules mirror</h2>
-<p class="ci-stamp" id="st-mirror-stamp">The weekly mirror check has not run yet. It runs once it is part of a release.</p>
+<p class="ci-stamp" id="st-generated">Published data as of 2026-11-29.</p>
+<section class="st-card" aria-labelledby="versions"><h2 class="ci-sub" id="versions">Versions</h2><div class="ci-versions" id="st-versions"><div><span class="k">Stable</span><b><a href="https://github.com/kaizensx/form-studio/releases/tag/v1.1.0">1.1.0</a></b><span class="d">Released 2026-11-27</span></div><div class="none"><span class="k">Preview</span><b>None</b><span class="d">No preview newer than stable</span></div><div><span class="k">Dev</span><b>1.2.0</b><span class="d">Next version; no dev build published yet</span></div></div></section>
+<section class="st-card empty" aria-labelledby="nightly"><h2 class="ci-sub" id="nightly">Nightly tests of dev</h2><p class="ci-stamp" id="st-nightly-stamp">The nightly run has not run yet. It tests dev on Linux, macOS and Windows every night once it is part of a release.</p></section>
+<section class="st-card empty" aria-labelledby="compat"><h2 class="ci-sub" id="compat">Compatibility</h2><p class="ci-stamp" id="st-compat-stamp">The compatibility watch has not published results yet. <a href="../compat/">Compatibility</a> shows the pinned versions.</p></section>
+<section class="st-card" aria-labelledby="mirror"><h2 class="ci-sub" id="mirror">Modules mirror</h2><p class="ci-stamp" id="st-mirror-stamp">The weekly mirror check has not run yet. It runs once it is part of a release.</p></section>
 <!--/status-->
     </div>
   </section>
@@ -90,10 +88,10 @@
   <div class="wrap">
     <div class="foot-top">
       <div class="foot-brand">
-        <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg" alt="Form Studio" width="143" height="22"><img class="lk-l" src="../assets/lockup-light.svg" alt="" width="143" height="22"></a>
-        <p>Describe anything. The open-source AI CAD studio, MIT licence.</p>
+        <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg" alt="Form Studio" width="115" height="24"><img class="lk-l" src="../assets/lockup-light.svg" alt="" width="115" height="24"></a>
+        <p>Describe a part, get editable CAD. Open source, MIT licence.</p>
       </div>
-      <nav aria-label="Product"><span class="cap">Product</span><a href="../#tour">The app</a><a href="../#make">What it makes</a><a href="../#how">How it works</a><a href="../#agent">Your agent</a><a href="../#compare">Compared</a><a href="../#download">Download</a><a href="../#faq">Questions</a></nav>
+      <nav aria-label="Product"><span class="cap">Product</span><a href="../#top">Overview</a><a href="../#drawing">Drawing</a><a href="../showcase/">Showcase</a><a href="../#designs">Designs</a><a href="../#demos">See it work</a><a href="../#capabilities">Capabilities</a><a href="../#agent">Agents</a><a href="../#download">Download</a><a href="../#faq">Questions</a></nav>
       <nav aria-label="Measured"><span class="cap">Measured</span><a href="../measure/">How we measure</a><a href="../benchmarks.html">Benchmarks</a><a href="../bench/">Build timings</a><a href="../compat/">Compatibility</a><a href="../status/">Status</a></nav>
       <nav aria-label="Docs"><span class="cap">Docs</span><a href="../docs/features.html">Features</a><a href="../docs/app.html">The app</a><a href="../docs/cli.html">Command line</a><a href="../docs/mcp.html">MCP tools</a><a href="../docs/changelog.html">Changelog</a></nav>
       <nav aria-label="Community"><span class="cap">Community</span><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="https://github.com/kaizensx/form-studio/discussions">Discussions</a><a href="https://github.com/kaizensx/form-studio/issues/new/choose">Report an issue</a><a href="https://github.com/kaizensx/form-studio/blob/main/CONTRIBUTING.md">Contributing</a></nav>

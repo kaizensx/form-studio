@@ -263,7 +263,7 @@ def page() -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Benchmarks · Form Studio</title>
 <meta name="description" content="{html.escape(desc)}">
-<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1c1d20" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#eeece8" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://kaizensx.github.io/form-studio/benchmarks.html">
 <meta property="og:type" content="website">

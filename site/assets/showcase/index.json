@@ -1,0 +1,119 @@
+{
+ "schema": 1,
+ "designs": [
+  {
+   "slug": "planetary-gearbox",
+   "name": "Two-stage planetary gearbox",
+   "summary": "25:1 two-stage planetary head: involute ring gears cut in the housing sections, caged carriers on pressed dowels, 6000 / 6201 / 6001 bearings, keyed Ø12 output, flange with a 100 mm bolt circle and an O-ring sealed input cover.",
+   "rev": 1,
+   "json": "planetary-gearbox.json",
+   "glb": "planetary-gearbox.glb",
+   "glb_bytes": 963360,
+   "parts": 25,
+   "features": 36,
+   "joints": 9,
+   "build_s": 17.29,
+   "checks_pass": 48,
+   "checks": 49,
+   "provisional": false,
+   "roles": [
+    "hero",
+    "gallery",
+    "demo",
+    "showcase"
+   ],
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/planetary-gearbox/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/planetary-gearbox/planetary-gearbox.step"
+  },
+  {
+   "slug": "pan-tilt-head",
+   "name": "Pan-tilt head",
+   "summary": "Two-axis pan-tilt head on NEMA 17 steppers: beam couplings, 608 bearings on both axes, ribbed yoke arms, a DIN 705 collar on the pan spindle and cable channels through the base, yoke and arms.",
+   "rev": 1,
+   "json": "pan-tilt-head.json",
+   "glb": "pan-tilt-head.glb",
+   "glb_bytes": 551816,
+   "parts": 13,
+   "features": 34,
+   "joints": 2,
+   "build_s": 6.01,
+   "checks_pass": 18,
+   "checks": 19,
+   "provisional": false,
+   "roles": [
+    "gallery",
+    "demo",
+    "showcase"
+   ],
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/pan-tilt-head/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/pan-tilt-head/pan-tilt-head.step"
+  },
+  {
+   "slug": "precision-vise",
+   "name": "Precision bench vise",
+   "summary": "90 mm precision vise: Tr16x4 lead screw on a 6002 with a DIN 705 collar, replaceable bronze-style nut, moving jaw guided in a T-slot and held down by the nut's flange, replaceable jaw plates on M6 countersunk screws, crank handle.",
+   "rev": 1,
+   "json": "precision-vise.json",
+   "glb": "precision-vise.glb",
+   "glb_bytes": 643256,
+   "parts": 9,
+   "features": 24,
+   "joints": 2,
+   "build_s": 7.74,
+   "checks_pass": 15,
+   "checks": 16,
+   "provisional": false,
+   "roles": [
+    "gallery",
+    "demo",
+    "showcase"
+   ],
+   "source_url": "https://github.com/kaizensx/form-studio/blob/showcase/showcase/precision-vise/design.py",
+   "step_url": "https://github.com/kaizensx/form-studio/raw/showcase/showcase/precision-vise/precision-vise.step"
+  },
+  {
+   "slug": "desk-lamp",
+   "name": "Articulated desk lamp",
+   "summary": "Desk lamp with a weighted turned base, a swivelling turret, two tapering lofted arms on forked pivots with torsion springs and knurled knobs, and a sculpted head with an LED board and a recessed diffuser.",
+   "rev": 1,
+   "json": "desk-lamp.json",
+   "glb": "desk-lamp.glb",
+   "glb_bytes": 1070440,
+   "parts": 14,
+   "features": 23,
+   "joints": 4,
+   "build_s": 7.53,
+   "checks_pass": 16,
+   "checks": 18,
+   "provisional": false,
+   "roles": [
+    "gallery",
+    "showcase"
+   ],
+   "source_url": "",
+   "step_url": ""
+  },
+  {
+   "slug": "headphones",
+   "name": "Over-ear headphones",
+   "summary": "Wireless over-ear headphones: sculpted cups with inlaid caps, pillow cushions, a driver on a baffle in each cup, tilting yokes on sliders, fold hinges and a lofted headband with a pad.",
+   "rev": 1,
+   "json": "headphones.json",
+   "glb": "headphones.glb",
+   "glb_bytes": 1458676,
+   "parts": 19,
+   "features": 15,
+   "joints": 7,
+   "build_s": 65.34,
+   "checks_pass": 24,
+   "checks": 26,
+   "provisional": false,
+   "roles": [
+    "gallery",
+    "showcase"
+   ],
+   "source_url": "",
+   "step_url": ""
+  }
+ ]
+}

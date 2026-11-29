@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import os
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -24,12 +25,86 @@ SITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chrome  # noqa: E402  the shared nav and footer, and what counts as moving media
 BUDGET_FIRST_VIEW = 1_200_000        # bytes, uncompressed: page, CSS, fonts, scripts and the drawn app in the hero
-FIRST_VIEW = ["index.html", "css/site.css", "css/desk.css", "css/tour.css", "fonts/Geist.woff2", "fonts/GeistMono.woff2", "fonts/lucide-form.woff2",
-              "assets/lockup.svg", "js/main.js", "js/nav.js", "js/theme.js", "js/motion.js", "js/data.js", "js/desk.js",
-              "vendor/three.module.js", "assets/data/case.json", "assets/data/case.glb"]
-# the drawn app loads when it comes near: three.js and the sensor case, one mesh per feature
-BUDGET_APP = 1_200_000
-APP_VIEW = [f for f in ["js/desk.js", "vendor/three.module.js", "assets/data/case.json", "assets/data/case.glb"] if (SITE / f).exists()]
+FIRST_VIEW = ["index.html", "css/site.css", "css/home.css", "fonts/Geist.woff2", "fonts/GeistMono.woff2", "fonts/lucide-form.woff2",
+              "assets/lockup.svg", "js/home.js", "js/nav.js", "js/theme.js", "js/motion.js", "js/data.js"]
+# the hero's model loads after the page: three.js and the showcase gearbox, one mesh per (part, feature). Its gear
+# teeth are most of the bytes (involute flanks on two rings and six planets), so the budget is the model's, stated here
+HERO = "planetary-gearbox"
+BUDGET_APP = 1_850_000
+APP_VIEW = [f for f in ["js/hero.js", "js/showcase.js", "vendor/three.module.js", f"assets/showcase/{HERO}.json",
+                        f"assets/showcase/{HERO}.glb"] if (SITE / f).exists()]
+BUDGET_GLB = {f"{HERO}.glb": 1_000_000}           # every other showcase file loads when its section is near
+BUDGET_GLB_OTHER = 1_500_000          # curved skins (headphones) tessellate finer; each loads only when its section is near
+
+
+def showcase_errors() -> list[str]:
+    """site/assets/showcase against its contract (site/assets/showcase/README.md)."""
+    import struct
+    errs, d = [], SITE / "assets" / "showcase"
+    designs = [f for f in sorted(d.glob("*.json")) if f.name != "index.json" and not f.stem.endswith(("-drawing", "-variants"))]
+    if not (d / f"{HERO}.json").exists():
+        errs.append(f"assets/showcase: the hero's design {HERO}.json is missing")
+    # the page's list of designs (site/tools/showcase_index.py): every export listed, one hero, the one budgeted here
+    try:
+        idx = json.loads((d / "index.json").read_text(encoding="utf-8"))
+        listed = {x["slug"] for x in idx["designs"]}
+        for f in designs:
+            if f.stem not in listed:
+                errs.append(f"assets/showcase/index.json: {f.stem} is exported but not listed (run site/tools/showcase_index.py)")
+        for x in idx["designs"]:
+            if not (d / x["json"]).exists():
+                errs.append(f"assets/showcase/index.json: {x['slug']} is listed but {x['json']} is missing")
+        heroes = [x["slug"] for x in idx["designs"] if "hero" in x.get("roles", [])]
+        if heroes != [HERO]:
+            errs.append(f"assets/showcase/index.json: the hero is {heroes}, check_site.py budgets {HERO}")
+    except (OSError, ValueError, KeyError) as e:
+        errs.append(f"assets/showcase/index.json: {e}")
+    for f in designs:
+        rel = f"assets/showcase/{f.name}"
+        try:
+            m = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError as e:
+            errs.append(f"{rel}: {e}"); continue
+        if m.get("schema") != 1:
+            errs.append(f"{rel}: schema must be 1")
+        for k in ("name", "rev", "glb", "parts", "features", "params"):
+            if k not in m:
+                errs.append(f"{rel}: no '{k}'")
+        if any(k not in m for k in ("glb", "parts", "features")):
+            continue
+        glb = (d / m["glb"]).read_bytes() if (d / m["glb"]).exists() else b""
+        if glb[:4] != b"glTF":
+            errs.append(f"{rel}: {m['glb']} is missing or not a binary glTF file"); continue
+        cap = BUDGET_GLB.get(m["glb"], BUDGET_GLB_OTHER)
+        if len(glb) > cap:
+            errs.append(f"assets/showcase/{m['glb']}: {len(glb):,} bytes, over the {cap:,} budget")
+        jl = struct.unpack("<I", glb[12:16])[0]
+        nodes = {n.get("name") for n in json.loads(glb[20:20 + jl])["nodes"]}
+        parts = {p["id"] for p in m["parts"]}
+        for p in m["parts"]:
+            if len(p.get("explode", [])) != 3:
+                errs.append(f"{rel}: part {p['id']} has no explode [x, y, z]")
+        for i, ft in enumerate(m["features"]):
+            if ft.get("n") != i + 1:
+                errs.append(f"{rel}: feature {ft.get('id')}: n is {ft.get('n')}, expected {i + 1} (build order)")
+            for n in ft.get("nodes", []):
+                if n not in nodes:
+                    errs.append(f"{rel}: feature {ft.get('id')}: node {n} is not in {m['glb']}")
+                elif parts and n.split("/")[0] not in parts:
+                    errs.append(f"{rel}: node {n} names a part the design does not have")
+            if ft.get("labelled") and not (ft.get("text") and ft.get("values")):
+                errs.append(f"{rel}: feature {ft.get('id')} is labelled but its text has no values")
+        for key in ("drawing", "variants"):
+            if m.get(key) and not (d / m[key]).exists():
+                errs.append(f"{rel}: {key} file {m[key]} is missing")
+        if m.get("drawing"):
+            dw = json.loads((d / m["drawing"]).read_text(encoding="utf-8"))
+            for k in ("schema", "size_mm", "views", "projection", "part", "rev", "svg"):
+                if k not in dw:
+                    errs.append(f"assets/showcase/{m['drawing']}: no '{k}'")
+            if not (d / dw.get("svg", "")).is_file():
+                errs.append(f"assets/showcase/{m['drawing']}: its svg is missing")
+    return errs
 
 
 class Page(HTMLParser):
@@ -58,7 +133,7 @@ def main() -> int:
     errors: list[str] = []
     pages = sorted(SITE.glob("*.html")) + sorted((SITE / "docs").glob("*.html"))
     pages += sorted((SITE / "compat").glob("*.html")) + sorted((SITE / "bench").glob("*.html")) + sorted((SITE / "measure").glob("*.html"))
-    pages += sorted((SITE / "status").glob("*.html"))
+    pages += sorted((SITE / "status").glob("*.html")) + sorted((SITE / "showcase").glob("*.html"))
     # the Status page's data, when the build has it: a status.json the page's readers understand (schema 1, add-only)
     st = SITE / "status" / "status.json"
     if st.exists():
@@ -150,12 +225,25 @@ def main() -> int:
             if part not in text:
                 errors.append(f"{rel}: the shared {name} is missing or out of date: run python site/build.py")
 
+    errors += showcase_errors()
     weight = sum((SITE / f).stat().st_size for f in FIRST_VIEW)
     if weight > BUDGET_FIRST_VIEW:
         errors.append(f"first view is {weight:,} bytes, over the {BUDGET_FIRST_VIEW:,} budget")
     app = sum((SITE / f).stat().st_size for f in APP_VIEW)
     if app > BUDGET_APP:
         errors.append(f"the drawn app is {app:,} bytes, over the {BUDGET_APP:,} budget")
+
+    # what a reader sees: every page in a headless browser at 1440 and 390 (site/tools/browser_audit.py): nothing
+    # clipped, nothing wider than the screen, no text left invisible, no broken image. CI installs Playwright for it.
+    if os.environ.get("SITE_AUDIT", "1") != "0":
+        try:
+            import browser_audit
+            import playwright  # noqa: F401
+        except ImportError:
+            print("browser audit skipped: Playwright is not installed (pip install playwright && "
+                  "python -m playwright install chromium-headless-shell)")
+        else:
+            errors += browser_audit.run()
 
     for e in errors:
         print("FAIL", e)

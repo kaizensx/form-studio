@@ -1,7 +1,10 @@
 /* The docs pages (site/build.py): the menu by section on the left, the page in the middle, On this page on the
    right; code blocks with their language and a copy button. Read mode: the same bench, quieter. */
 
-.docs { grid-template-columns: 14.5rem minmax(0, 1fr) 13rem; gap: clamp(28px, 4vw, 64px); padding-top: 40px; }
+.docs { grid-template-columns: 14.5rem minmax(0, 1fr) 13rem; gap: clamp(28px, 3vw, 48px); padding-top: 40px; }
+/* the docs get a wider frame than the other pages: the menu, a reading column of about 800 px, On this page */
+.wrap.docs { max-width: calc(1360px + 2 * var(--gutter)); }
+.docs .prose, .docs .pager { max-width: 50rem; }
 .docs-nav { top: calc(var(--nav-h) + 24px); max-height: calc(100vh - var(--nav-h) - 48px); overflow-y: auto; scrollbar-width: none; padding-bottom: 24px; }
 .docs-nav::-webkit-scrollbar { display: none; }
 .dn > summary { list-style: none; display: none; }

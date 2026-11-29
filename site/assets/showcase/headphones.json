@@ -1,0 +1,2036 @@
+{
+ "schema": 1,
+ "slug": "headphones",
+ "name": "Over-ear headphones",
+ "summary": "Wireless over-ear headphones: sculpted cups with inlaid caps, pillow cushions, a driver on a baffle in each cup, tilting yokes on sliders, fold hinges and a lofted headband with a pad.",
+ "rev": 1,
+ "project": "headphones",
+ "source": "showcase/headphones/design.py",
+ "units": "mm",
+ "up": [
+  0,
+  0,
+  1
+ ],
+ "glb": "headphones.glb",
+ "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
+ "faces": 324,
+ "triangles": 140866,
+ "volume_mm3": 376327.2,
+ "bbox": [
+  [
+   -123.80089148610296,
+   -46.00034681379675,
+   -46.77847371896104
+  ],
+  [
+   123.80089148610296,
+   46.00034681379675,
+   188.0001201326307
+  ]
+ ],
+ "glb_bbox": [
+  [
+   -124.8,
+   -47.0,
+   -47.77
+  ],
+  [
+   124.8,
+   47.0,
+   189.0
+  ]
+ ],
+ "build_s": 65.34,
+ "parts": [
+  {
+   "id": "headband",
+   "label": "Headband",
+   "explode": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 63960.1,
+   "bbox": [
+    [
+     -111.0000001,
+     -15.000454499240023,
+     97.9999999
+    ],
+    [
+     111.0000001,
+     15.001463814459477,
+     188.0001201326307
+    ]
+   ]
+  },
+  {
+   "id": "band_pad",
+   "label": "Headband pad",
+   "explode": [
+    0.0,
+    0.0,
+    -30.0
+   ],
+   "parent": "headband",
+   "joint": "",
+   "attach": "headband",
+   "material": "",
+   "volume_mm3": 45038.6,
+   "bbox": [
+    [
+     -88.87808613105443,
+     -13.554955457829912,
+     131.85936833677076
+    ],
+    [
+     88.87808613105206,
+     13.556918336574963,
+     179.4000000999995
+    ]
+   ]
+  },
+  {
+   "id": "hinge_r",
+   "label": "Hinge block, R",
+   "explode": [
+    30.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "fold_r",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 6367.8,
+   "bbox": [
+    [
+     98.9996948069054,
+     -13.000662516174252,
+     81.99999989999996
+    ],
+    [
+     111.0030531296368,
+     13.000662516349061,
+     110.0000001
+    ]
+   ]
+  },
+  {
+   "id": "slider_r",
+   "label": "Slider, R",
+   "explode": [
+    30.0,
+    0.0,
+    -25.0
+   ],
+   "parent": "hinge_r",
+   "joint": "slide_r",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 967.3,
+   "bbox": [
+    [
+     101.0,
+     -1.5000000000000002,
+     54.0
+    ],
+    [
+     109.0,
+     1.5000000000000002,
+     95.8
+    ]
+   ]
+  },
+  {
+   "id": "yoke_r",
+   "label": "Yoke, R",
+   "explode": [
+    30.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "slider_r",
+   "joint": "",
+   "attach": "slider_r",
+   "material": "",
+   "volume_mm3": 7937.6,
+   "bbox": [
+    [
+     98.99999989918558,
+     -46.00034681379675,
+     -5.5000001
+    ],
+    [
+     111.0000066881167,
+     46.00034681379675,
+     59.0000001
+    ]
+   ]
+  },
+  {
+   "id": "cup_r",
+   "label": "Ear cup, R",
+   "explode": [
+    70.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "yoke_r",
+   "joint": "tilt_r",
+   "attach": "",
+   "material": "PC",
+   "volume_mm3": 22525.1,
+   "bbox": [
+    [
+     91.99999989999966,
+     -38.01195083875058,
+     -46.015683327795735
+    ],
+    [
+     120.0000001,
+     38.011950838750614,
+     46.014466783750684
+    ]
+   ]
+  },
+  {
+   "id": "cap_r",
+   "label": "Cap, R",
+   "explode": [
+    105.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "cup_r",
+   "joint": "",
+   "attach": "cup_r",
+   "material": "AL-6061",
+   "volume_mm3": 9367.4,
+   "bbox": [
+    [
+     119.9999998999999,
+     -25.233833250274948,
+     -30.714557237996946
+    ],
+    [
+     123.80089148610296,
+     25.233833250274643,
+     30.713833250214208
+    ]
+   ]
+  },
+  {
+   "id": "baffle_r",
+   "label": "Baffle, R",
+   "explode": [
+    30.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "cup_r",
+   "joint": "",
+   "attach": "cup_r",
+   "material": "",
+   "volume_mm3": 8481.3,
+   "bbox": [
+    [
+     92.79999989999995,
+     -35.5000001000013,
+     -43.50000010000071
+    ],
+    [
+     94.80000010000003,
+     35.500000100001095,
+     43.501134050440555
+    ]
+   ]
+  },
+  {
+   "id": "driver_r",
+   "label": "Driver, R",
+   "explode": [
+    0.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "cup_r",
+   "joint": "",
+   "attach": "cup_r",
+   "material": "",
+   "volume_mm3": 12231.5,
+   "bbox": [
+    [
+     88.89999990000001,
+     -20.0000001,
+     -20.0
+    ],
+    [
+     107.0,
+     20.0000001,
+     20.0
+    ]
+   ]
+  },
+  {
+   "id": "cushion_r",
+   "label": "Cushion, R",
+   "explode": [
+    -35.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "cup_r",
+   "joint": "",
+   "attach": "cup_r",
+   "material": "",
+   "volume_mm3": 65719.4,
+   "bbox": [
+    [
+     69.97907786102255,
+     -38.77726193404115,
+     -46.77847371896104
+    ],
+    [
+     92.00000010000001,
+     38.7772619340412,
+     46.77726193404124
+    ]
+   ]
+  },
+  {
+   "id": "hinge_l",
+   "label": "Hinge block, L",
+   "explode": [
+    -30.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "fold_l",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 6367.8,
+   "bbox": [
+    [
+     -111.0030531296368,
+     -13.000662516174252,
+     81.99999989999996
+    ],
+    [
+     -98.9996948069054,
+     13.000662516349061,
+     110.0000001
+    ]
+   ]
+  },
+  {
+   "id": "slider_l",
+   "label": "Slider, L",
+   "explode": [
+    -30.0,
+    0.0,
+    -25.0
+   ],
+   "parent": "hinge_l",
+   "joint": "slide_l",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 967.3,
+   "bbox": [
+    [
+     -109.0,
+     -1.5000000000000002,
+     54.0
+    ],
+    [
+     -101.0,
+     1.5000000000000002,
+     95.8
+    ]
+   ]
+  },
+  {
+   "id": "yoke_l",
+   "label": "Yoke, L",
+   "explode": [
+    -30.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "slider_l",
+   "joint": "",
+   "attach": "slider_l",
+   "material": "",
+   "volume_mm3": 7937.6,
+   "bbox": [
+    [
+     -111.0000066881167,
+     -46.00034681379675,
+     -5.5000001
+    ],
+    [
+     -98.99999989918558,
+     46.00034681379675,
+     59.0000001
+    ]
+   ]
+  },
+  {
+   "id": "cup_l",
+   "label": "Ear cup, L",
+   "explode": [
+    -70.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "yoke_l",
+   "joint": "tilt_l",
+   "attach": "",
+   "material": "PC",
+   "volume_mm3": 22581.4,
+   "bbox": [
+    [
+     -120.0000001,
+     -38.01195083875058,
+     -46.015683327795735
+    ],
+    [
+     -91.99999989999937,
+     38.011950838750614,
+     46.014466783750684
+    ]
+   ]
+  },
+  {
+   "id": "cap_l",
+   "label": "Cap, L",
+   "explode": [
+    -105.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "cup_l",
+   "joint": "",
+   "attach": "cup_l",
+   "material": "AL-6061",
+   "volume_mm3": 9367.4,
+   "bbox": [
+    [
+     -123.80089148610296,
+     -25.23383325027507,
+     -30.71455723799693
+    ],
+    [
+     -119.99999989999668,
+     25.2338332502745,
+     30.713833250214535
+    ]
+   ]
+  },
+  {
+   "id": "baffle_l",
+   "label": "Baffle, L",
+   "explode": [
+    -30.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "cup_l",
+   "joint": "",
+   "attach": "cup_l",
+   "material": "",
+   "volume_mm3": 8481.3,
+   "bbox": [
+    [
+     -94.80000010000005,
+     -35.500000100001216,
+     -43.50000010000033
+    ],
+    [
+     -92.79999989999995,
+     35.50000010000139,
+     43.501134050440555
+    ]
+   ]
+  },
+  {
+   "id": "driver_l",
+   "label": "Driver, L",
+   "explode": [
+    0.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "cup_l",
+   "joint": "",
+   "attach": "cup_l",
+   "material": "",
+   "volume_mm3": 12231.5,
+   "bbox": [
+    [
+     -107.0,
+     -20.0000001,
+     -20.0
+    ],
+    [
+     -88.89999990000001,
+     20.0000001,
+     20.0
+    ]
+   ]
+  },
+  {
+   "id": "cushion_l",
+   "label": "Cushion, L",
+   "explode": [
+    35.0,
+    0.0,
+    -50.0
+   ],
+   "parent": "cup_l",
+   "joint": "",
+   "attach": "cup_l",
+   "material": "",
+   "volume_mm3": 65719.4,
+   "bbox": [
+    [
+     -92.00000010000001,
+     -38.77726193404115,
+     -46.77847371896104
+    ],
+    [
+     -69.97907786102255,
+     38.7772619340412,
+     46.77726193404124
+    ]
+   ]
+  },
+  {
+   "id": "button",
+   "label": "Power button",
+   "explode": [
+    70.0,
+    20.0,
+    -50.0
+   ],
+   "parent": "cup_r",
+   "joint": "press",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 77.4,
+   "bbox": [
+    [
+     100.19999990000001,
+     33.1999999,
+     -15.4000001
+    ],
+    [
+     107.80118447967298,
+     37.6000001,
+     -12.5999999
+    ]
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "fold_r",
+   "label": "Fold, R",
+   "part": "hinge_r",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    105.0,
+    0.0,
+    104.0
+   ],
+   "range": [
+    0.0,
+    80.0
+   ],
+   "samples": 13,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "hinge_r",
+    "slider_r",
+    "yoke_r",
+    "cup_r",
+    "cap_r",
+    "baffle_r",
+    "driver_r",
+    "cushion_r",
+    "button"
+   ]
+  },
+  {
+   "id": "slide_r",
+   "label": "Size slider, R",
+   "part": "slider_r",
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    10.0
+   ],
+   "samples": 11,
+   "parent": "hinge_r",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "slider_r",
+    "yoke_r",
+    "cup_r",
+    "cap_r",
+    "baffle_r",
+    "driver_r",
+    "cushion_r",
+    "button"
+   ]
+  },
+  {
+   "id": "tilt_r",
+   "label": "Cup tilt, R",
+   "part": "cup_r",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    105.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -8.0,
+    8.0
+   ],
+   "samples": 9,
+   "parent": "yoke_r",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "cup_r",
+    "cap_r",
+    "baffle_r",
+    "driver_r",
+    "cushion_r",
+    "button"
+   ]
+  },
+  {
+   "id": "fold_l",
+   "label": "Fold, L",
+   "part": "hinge_l",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "origin": [
+    -105.0,
+    0.0,
+    104.0
+   ],
+   "range": [
+    0.0,
+    80.0
+   ],
+   "samples": 13,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "hinge_l",
+    "slider_l",
+    "yoke_l",
+    "cup_l",
+    "cap_l",
+    "baffle_l",
+    "driver_l",
+    "cushion_l"
+   ]
+  },
+  {
+   "id": "slide_l",
+   "label": "Size slider, L",
+   "part": "slider_l",
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    10.0
+   ],
+   "samples": 11,
+   "parent": "hinge_l",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "slider_l",
+    "yoke_l",
+    "cup_l",
+    "cap_l",
+    "baffle_l",
+    "driver_l",
+    "cushion_l"
+   ]
+  },
+  {
+   "id": "tilt_l",
+   "label": "Cup tilt, L",
+   "part": "cup_l",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    -105.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -8.0,
+    8.0
+   ],
+   "samples": 9,
+   "parent": "yoke_l",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "cup_l",
+    "cap_l",
+    "baffle_l",
+    "driver_l",
+    "cushion_l"
+   ]
+  },
+  {
+   "id": "press",
+   "label": "Button press",
+   "part": "button",
+   "kind": "slide",
+   "axis": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.6
+   ],
+   "samples": 5,
+   "parent": "cup_r",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "button"
+   ]
+  }
+ ],
+ "couplings": [],
+ "mates": [
+  {
+   "a": "yoke_r",
+   "b": "slider_r",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Slider in the yoke's socket",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "cap_r",
+   "b": "cup_r",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Cap on the cup",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "baffle_r",
+   "b": "cup_r",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Baffle on its ledge",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "driver_r",
+   "b": "baffle_r",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Driver on the baffle",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "cushion_r",
+   "b": "cup_r",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Cushion on the cup's rim",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "yoke_l",
+   "b": "slider_l",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Slider in the yoke's socket",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "cap_l",
+   "b": "cup_l",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Cap on the cup",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "baffle_l",
+   "b": "cup_l",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Baffle on its ledge",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "driver_l",
+   "b": "baffle_l",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Driver on the baffle",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "cushion_l",
+   "b": "cup_l",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Cushion on the cup's rim",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "hardware": [],
+ "bbox_exploded": [
+  [
+   -228.80089148610296,
+   -46.00034681379675,
+   -96.77847371896104
+  ],
+  [
+   228.80089148610296,
+   57.6000001,
+   188.0001201326307
+  ]
+ ],
+ "features": [
+  {
+   "n": 1,
+   "id": "cup",
+   "label": "Ear cup shell",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "cup_r/cup",
+    "cup_l/cup",
+    "cap_r/cup",
+    "cap_l/cup",
+    "yoke_r/cup",
+    "yoke_l/cup"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.354,
+   "dvol_mm3": 43352.425
+  },
+  {
+   "n": 2,
+   "id": "ledge",
+   "label": "Baffle ledge",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cup_r/ledge",
+    "cup_l/ledge",
+    "baffle_r/ledge",
+    "baffle_l/ledge"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 1.282,
+   "dvol_mm3": 1940.287
+  },
+  {
+   "n": 3,
+   "id": "pivot_holes",
+   "label": "Yoke pivot holes",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cup_r/pivot_holes",
+    "cup_l/pivot_holes",
+    "yoke_r/pivot_holes",
+    "yoke_l/pivot_holes"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 1.054,
+   "dvol_mm3": -28.335
+  },
+  {
+   "n": 4,
+   "id": "cap",
+   "label": "Cap",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "cap_r/cap",
+    "cap_l/cap"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.192,
+   "dvol_mm3": 18790.776
+  },
+  {
+   "n": 5,
+   "id": "baffle",
+   "label": "Baffle",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "baffle_r/baffle",
+    "baffle_l/baffle",
+    "driver_r/baffle",
+    "driver_l/baffle"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.2,
+   "dvol_mm3": 16975.229
+  },
+  {
+   "n": 6,
+   "id": "driver",
+   "label": "Driver",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "driver_r/driver",
+    "driver_l/driver"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.181,
+   "dvol_mm3": 24489.468
+  },
+  {
+   "n": 7,
+   "id": "cushion",
+   "label": "Cushion",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "cushion_r/cushion",
+    "cushion_l/cushion"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.551,
+   "dvol_mm3": 131438.856
+  },
+  {
+   "n": 8,
+   "id": "controls",
+   "label": "Power button and port",
+   "role": "access",
+   "kind": "cut",
+   "nodes": [
+    "cup_r/controls"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 1.884,
+   "dvol_mm3": -73.186
+  },
+  {
+   "n": 9,
+   "id": "button",
+   "label": "Power button",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "button/button"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.264,
+   "dvol_mm3": 77.379
+  },
+  {
+   "n": 10,
+   "id": "yoke",
+   "label": "Yoke",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "yoke_r/yoke",
+    "yoke_l/yoke",
+    "slider_r/yoke",
+    "slider_l/yoke"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 1.069,
+   "dvol_mm3": 15893.018
+  },
+  {
+   "n": 11,
+   "id": "slider",
+   "label": "Slider",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "slider_r/slider",
+    "slider_l/slider"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.432,
+   "dvol_mm3": 1934.637
+  },
+  {
+   "n": 12,
+   "id": "hinge",
+   "label": "Hinge block",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "hinge_r/hinge",
+    "hinge_l/hinge"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 2.324,
+   "dvol_mm3": 12734.678
+  },
+  {
+   "n": 13,
+   "id": "headband",
+   "label": "Headband",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "headband/headband"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 2.233,
+   "dvol_mm3": 63960.136
+  },
+  {
+   "n": 14,
+   "id": "band_pad",
+   "label": "Headband pad",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "band_pad/band_pad"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.753,
+   "dvol_mm3": 45038.647
+  },
+  {
+   "n": 15,
+   "id": "edge_rounds",
+   "label": "Edge rounds",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "yoke_r/edge_rounds",
+    "yoke_l/edge_rounds"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 52.571,
+   "dvol_mm3": -196.784
+  }
+ ],
+ "params": [
+  {
+   "key": "cup_h",
+   "label": "Cup height",
+   "value": 92,
+   "unit": "mm",
+   "min": 80,
+   "max": 110,
+   "group": "brief",
+   "feature": "cup",
+   "source": "assumed"
+  },
+  {
+   "key": "cup_w",
+   "label": "Cup width",
+   "value": 76,
+   "unit": "mm",
+   "min": 64,
+   "max": 90,
+   "group": "brief",
+   "feature": "cup",
+   "source": "assumed"
+  },
+  {
+   "key": "cup_d",
+   "label": "Cup depth",
+   "value": 28,
+   "unit": "mm",
+   "min": 20,
+   "max": 40,
+   "group": "form",
+   "feature": "cup",
+   "source": "assumed"
+  },
+  {
+   "key": "cup_n",
+   "label": "Cup plan roundness (superellipse n)",
+   "value": 2.6,
+   "unit": "",
+   "min": 2,
+   "max": 4,
+   "group": "form",
+   "feature": "cup",
+   "source": "assumed"
+  },
+  {
+   "key": "wall",
+   "label": "Cup wall",
+   "value": 2.2,
+   "unit": "mm",
+   "min": 1.6,
+   "max": 3.5,
+   "group": "form",
+   "feature": "cup",
+   "source": "assumed"
+  },
+  {
+   "key": "gap",
+   "label": "Cushion faces apart",
+   "value": 140,
+   "unit": "mm",
+   "min": 120,
+   "max": 170,
+   "group": "brief",
+   "feature": "cushion",
+   "source": "assumed"
+  },
+  {
+   "key": "cushion_t",
+   "label": "Cushion thickness",
+   "value": 22,
+   "unit": "mm",
+   "min": 14,
+   "max": 30,
+   "group": "form",
+   "feature": "cushion",
+   "source": "assumed"
+  },
+  {
+   "key": "ear_h",
+   "label": "Ear opening height",
+   "value": 62,
+   "unit": "mm",
+   "min": 50,
+   "max": 70,
+   "group": "brief",
+   "feature": "cushion",
+   "source": "assumed"
+  },
+  {
+   "key": "ear_w",
+   "label": "Ear opening width",
+   "value": 46,
+   "unit": "mm",
+   "min": 38,
+   "max": 56,
+   "group": "brief",
+   "feature": "cushion",
+   "source": "assumed"
+  },
+  {
+   "key": "cap_gap",
+   "label": "Cap shadow gap",
+   "value": 0.8,
+   "unit": "mm",
+   "min": 0.4,
+   "max": 1.5,
+   "group": "form",
+   "feature": "cap",
+   "source": "assumed"
+  },
+  {
+   "key": "band_rx",
+   "label": "Headband half-span",
+   "value": 105,
+   "unit": "mm",
+   "min": 95,
+   "max": 125,
+   "group": "brief",
+   "feature": "headband",
+   "source": "assumed"
+  },
+  {
+   "key": "band_rz",
+   "label": "Headband rise above the hinge",
+   "value": 80,
+   "unit": "mm",
+   "min": 60,
+   "max": 100,
+   "group": "brief",
+   "feature": "headband",
+   "source": "assumed"
+  },
+  {
+   "key": "band_w",
+   "label": "Headband width",
+   "value": 30,
+   "unit": "mm",
+   "min": 22,
+   "max": 40,
+   "group": "form",
+   "feature": "headband",
+   "source": "assumed"
+  },
+  {
+   "key": "band_t",
+   "label": "Headband thickness",
+   "value": 8,
+   "unit": "mm",
+   "min": 5,
+   "max": 12,
+   "group": "form",
+   "feature": "headband",
+   "source": "assumed"
+  },
+  {
+   "key": "hinge_z",
+   "label": "Fold hinge height",
+   "value": 104,
+   "unit": "mm",
+   "min": 90,
+   "max": 120,
+   "group": "form",
+   "feature": "hinge",
+   "source": "assumed"
+  },
+  {
+   "key": "yoke_rise",
+   "label": "Yoke rise over the cup centre",
+   "value": 52,
+   "unit": "mm",
+   "min": 48,
+   "max": 60,
+   "group": "form",
+   "feature": "yoke",
+   "source": "assumed"
+  },
+  {
+   "key": "slide_max",
+   "label": "Slider travel",
+   "value": 10,
+   "unit": "mm",
+   "min": 4,
+   "max": 12,
+   "group": "brief",
+   "feature": "slider",
+   "source": "assumed"
+  },
+  {
+   "key": "fold_max",
+   "label": "Fold angle",
+   "value": 80,
+   "unit": "deg",
+   "min": 45,
+   "max": 95,
+   "group": "brief",
+   "feature": "hinge",
+   "source": "assumed"
+  },
+  {
+   "key": "tilt",
+   "label": "Cup tilt each way",
+   "value": 8,
+   "unit": "deg",
+   "min": 3,
+   "max": 15,
+   "group": "brief",
+   "feature": "cup",
+   "source": "assumed"
+  }
+ ],
+ "checks": [
+  {
+   "id": "solid",
+   "label": "19 valid parts",
+   "status": "PASS",
+   "value": "19 solids",
+   "detail": "OCCT validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "2,171,778 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.030% volume",
+   "detail": "CAD 376.33 cm³, mesh 376.44 cm³. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "247.6 × 92.0 × 234.8 mm",
+   "detail": "Bounding box of the solid as modelled (X × Y × Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "N/A",
+   "value": "0.80 mm",
+   "detail": "Smallest opposing-wall distance over 354,852 surface samples. No manufacturing process is stated for this model, so there is no minimum to compare it with. Name one in the design's purpose to check it.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm³",
+   "detail": "No overlap between any pair of parts (161 pairs) in the assembled state: compared on the mesh (±0.10 mm), touching or overlapping pairs by boolean intersection of the solids. 10 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.05 mm",
+   "detail": "Closest approach: Yoke, R / Ear cup, R, 0.050 mm (B-rep distance). Resting contact (0 mm): Headband / Headband pad.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_yoke_r_slider_r",
+   "label": "Slider in the yoke's socket: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Yoke, R / Slider, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_cap_r_cup_r",
+   "label": "Cap on the cup: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Cap, R / Ear cup, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_baffle_r_cup_r",
+   "label": "Baffle on its ledge: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Baffle, R / Ear cup, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_driver_r_baffle_r",
+   "label": "Driver on the baffle: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Driver, R / Baffle, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_cushion_r_cup_r",
+   "label": "Cushion on the cup's rim: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Cushion, R / Ear cup, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_yoke_l_slider_l",
+   "label": "Slider in the yoke's socket: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Yoke, L / Slider, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_cap_l_cup_l",
+   "label": "Cap on the cup: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Cap, L / Ear cup, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_baffle_l_cup_l",
+   "label": "Baffle on its ledge: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Baffle, L / Ear cup, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_driver_l_baffle_l",
+   "label": "Driver on the baffle: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Driver, L / Baffle, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_cushion_l_cup_l",
+   "label": "Cushion on the cup's rim: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Cushion, L / Ear cup, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_fold_r",
+   "label": "Fold, R moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 97 positions",
+   "detail": "No overlap at any checked position; closest approach 0.20 mm at 20° (Hinge block, R / Headband). Hinge block, R (carrying Slider, R, Yoke, R, Ear cup, R, Cap, R, Baffle, R, Driver, R, Cushion, R, Power button) swept 0–80° about its axis: free over the whole range: at 97 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_slide_r",
+   "label": "Size slider, R moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 81 positions",
+   "detail": "No overlap at any checked position; closest approach 0.20 mm at 0.125 mm (Slider, R / Hinge block, R). Slider, R (carrying Yoke, R, Ear cup, R, Cap, R, Baffle, R, Driver, R, Cushion, R, Power button) swept 0–10 mm along its slide direction: free over the whole range: at 81 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_tilt_r",
+   "label": "Cup tilt, R moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 9 positions",
+   "detail": "No overlap at any checked position; closest approach 0.05 mm at -4° (Ear cup, R / Yoke, R). Ear cup, R (carrying Cap, R, Baffle, R, Driver, R, Cushion, R, Power button) swept -8–8° about its axis: 9 positions; between -8–8° the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there).",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_fold_l",
+   "label": "Fold, L moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 97 positions",
+   "detail": "No overlap at any checked position; closest approach 0.20 mm at 70° (Hinge block, L / Headband). Hinge block, L (carrying Slider, L, Yoke, L, Ear cup, L, Cap, L, Baffle, L, Driver, L, Cushion, L) swept 0–80° about its axis: free over the whole range: at 97 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_slide_l",
+   "label": "Size slider, L moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 81 positions",
+   "detail": "No overlap at any checked position; closest approach 0.20 mm at 0.125 mm (Slider, L / Hinge block, L). Slider, L (carrying Yoke, L, Ear cup, L, Cap, L, Baffle, L, Driver, L, Cushion, L) swept 0–10 mm along its slide direction: free over the whole range: at 81 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_tilt_l",
+   "label": "Cup tilt, L moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 9 positions",
+   "detail": "No overlap at any checked position; closest approach 0.05 mm at 4° (Ear cup, L / Yoke, L). Ear cup, L (carrying Cap, L, Baffle, L, Driver, L, Cushion, L) swept -8–8° about its axis: 9 positions; between -8–8° the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there).",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_press",
+   "label": "Button press moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 6 positions",
+   "detail": "No overlap at any checked position; closest approach 0.17 mm at 0.6 mm (Power button / Ear cup, R). Power button swept 0–0.6 mm along its slide direction: free over the whole range: at 6 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "30.4 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 1.36 s, rest 5.37 s, fits 1.32 s, joint fold_r 4.85 s, joint slide_r 5.29 s, joint tilt_r 0.8 s, joint fold_l 4.65 s, joint slide_l 5.7 s, joint tilt_l 0.86 s, joint press 0.18 s, access 0 s.",
+   "evidence": "computed"
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "WARN",
+   "value": "valid · Δ 0.189% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 19 solid(s), volume 377.039 cm³ (Form Studio 376.327 cm³), bounding box within 0.0000 mm. Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ],
+ "exports": {
+  "rev": 1,
+  "files": {
+   "step": {
+    "name": "headphones_r01.step",
+    "bytes": 18804427,
+    "sha256": "f85b8f904a4addcf59f868125fcc4e9fc56e9ed1a60c689fdf003c69a8823984"
+   },
+   "stl": {
+    "name": "headphones_r01.stl",
+    "bytes": 108588984,
+    "sha256": "e9578149975deb661adee46c00bb435cd2a83a8f16992741a4e47655be49fad5"
+   },
+   "obj": {
+    "name": "headphones_r01.obj",
+    "bytes": 78669276,
+    "sha256": "c970a12ffefc193173c364fded0a6c8b66b27ef15f5a4082ab319d8f17032e90"
+   },
+   "glb": {
+    "name": "headphones_r01.glb",
+    "bytes": 52123756,
+    "sha256": "096aa12e1ace6d77aa2d9b5f24dca0c9563b2c10aee842c83ab49d9788c238a8"
+   }
+  },
+  "orientation": "as_modelled",
+  "stl_tolerance_mm": 0.01,
+  "print_bbox": [
+   247.6017829722059,
+   92.0006936275935,
+   234.77859385159172
+  ],
+  "units": "mm",
+  "source": "recipe src:d82d0680fac2eca1@0d489cec71dbf86f",
+  "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
+  "geometry_key": "b1757be8bf83d5a9",
+  "closure": {
+   "closed": true,
+   "solids": 19,
+   "rung": "welded",
+   "deviation_mm": 0.01,
+   "seconds": 34.13,
+   "per_solid": [
+    {
+     "solid": 0,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 192944,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 8.22
+      }
+     ]
+    },
+    {
+     "solid": 1,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 184132,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 8.66
+      }
+     ]
+    },
+    {
+     "solid": 2,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 66372,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 8.8
+      }
+     ]
+    },
+    {
+     "solid": 3,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 65822,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 8.93
+      }
+     ]
+    },
+    {
+     "solid": 4,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 342714,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 9.83
+      }
+     ]
+    },
+    {
+     "solid": 5,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 337840,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 10.71
+      }
+     ]
+    },
+    {
+     "solid": 6,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 76958,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 10.86
+      }
+     ]
+    },
+    {
+     "solid": 7,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 76896,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 11.01
+      }
+     ]
+    },
+    {
+     "solid": 8,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 59170,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 11.13
+      }
+     ]
+    },
+    {
+     "solid": 9,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 59140,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 11.25
+      }
+     ]
+    },
+    {
+     "solid": 10,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 5802,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 11.26
+      }
+     ]
+    },
+    {
+     "solid": 11,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 93882,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 11.44
+      }
+     ]
+    },
+    {
+     "solid": 12,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 93842,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 11.62
+      }
+     ]
+    },
+    {
+     "solid": 13,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 524,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 11.62
+      }
+     ]
+    },
+    {
+     "solid": 14,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 524,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 11.63
+      }
+     ]
+    },
+    {
+     "solid": 15,
+     "closed": true,
+     "rung": "welded",
+     "deviation_mm": 0.003846,
+     "triangles": 129360,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 187,
+       "at_s": 11.66,
+       "note": {
+        "faces_without_triangles": 1
+       }
+      },
+      {
+       "rung": "finer",
+       "open_edges": 188,
+       "at_s": 13.65,
+       "note": {
+        "tolerance": 0.005,
+        "faces_without_triangles": 1
+       }
+      },
+      {
+       "rung": "finer",
+       "open_edges": 109,
+       "at_s": 15.23,
+       "note": {
+        "tolerance": 0.01,
+        "faces_without_triangles": 1
+       }
+      },
+      {
+       "rung": "finer",
+       "open_edges": 15,
+       "at_s": 17.32,
+       "note": {
+        "tolerance": 0.0025
+       }
+      },
+      {
+       "rung": "finer",
+       "open_edges": 10,
+       "at_s": 19.93,
+       "note": {
+        "tolerance": 0.001
+       }
+      },
+      {
+       "rung": "sewn",
+       "open_edges": 185,
+       "at_s": 21.72,
+       "note": {
+        "sewing_mm": 0.001,
+        "faces_without_triangles": 1
+       }
+      },
+      {
+       "rung": "welded",
+       "open_edges": 0,
+       "at_s": 22.42,
+       "note": {
+        "weld_mm": 0.0001,
+        "stitch_mm": 0.0025,
+        "t_junctions_split": 8
+       }
+      }
+     ],
+     "weld_mm": 0.0001,
+     "stitch_mm": 0.0025,
+     "t_junctions_split": 8
+    },
+    {
+     "solid": 16,
+     "closed": true,
+     "rung": "welded",
+     "deviation_mm": 0.003846,
+     "triangles": 129100,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 187,
+       "at_s": 22.46,
+       "note": {
+        "faces_without_triangles": 1
+       }
+      },
+      {
+       "rung": "finer",
+       "open_edges": 188,
+       "at_s": 24.53,
+       "note": {
+        "tolerance": 0.005,
+        "faces_without_triangles": 1
+       }
+      },
+      {
+       "rung": "finer",
+       "open_edges": 109,
+       "at_s": 26.31,
+       "note": {
+        "tolerance": 0.01,
+        "faces_without_triangles": 1
+       }
+      },
+      {
+       "rung": "finer",
+       "open_edges": 15,
+       "at_s": 28.48,
+       "note": {
+        "tolerance": 0.0025
+       }
+      },
+      {
+       "rung": "finer",
+       "open_edges": 10,
+       "at_s": 31.21,
+       "note": {
+        "tolerance": 0.001
+       }
+      },
+      {
+       "rung": "sewn",
+       "open_edges": 185,
+       "at_s": 33.04,
+       "note": {
+        "sewing_mm": 0.001,
+        "faces_without_triangles": 1
+       }
+      },
+      {
+       "rung": "welded",
+       "open_edges": 0,
+       "at_s": 33.65,
+       "note": {
+        "weld_mm": 0.0001,
+        "stitch_mm": 0.0025,
+        "t_junctions_split": 8
+       }
+      }
+     ],
+     "weld_mm": 0.0001,
+     "stitch_mm": 0.0025,
+     "t_junctions_split": 8
+    },
+    {
+     "solid": 17,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 110502,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 33.85
+      }
+     ]
+    },
+    {
+     "solid": 18,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 146254,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 34.13
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

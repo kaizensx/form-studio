@@ -24,7 +24,8 @@ export const when = (iso) => {
 };
 
 export function tile(value, unit, label, delta) {
-  return `<div class="ci-tile"><span class="v">${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ""}</span>` +
+  if (value === "—") { value = "Not timed"; unit = ""; }        // a step this run did not measure says so, without a unit
+  return `<div class="ci-tile${value === "Not timed" ? " none" : ""}"><span class="v">${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ""}</span>` +
     `<span class="k">${esc(label)}</span>${delta || ""}</div>`;
 }
 

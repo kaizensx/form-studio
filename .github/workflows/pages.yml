@@ -81,7 +81,11 @@ jobs:
           else
             echo "No ci-assets branch yet; /compat/ and /bench/ show their empty state."
           fi
-      - name: Check links, images and page weight
+      - name: A headless browser for the page audit (nothing clipped, too wide, invisible or broken)
+        run: |
+          python -m pip install --disable-pip-version-check "playwright>=1.49,<2"
+          python -m playwright install --with-deps chromium-headless-shell
+      - name: Check links, images, page weight and every page in the browser at 1440 and 390
         run: python site/tools/check_site.py
       - name: Leave the tools out of the published site
         run: |

@@ -1,0 +1,1857 @@
+{
+ "schema": 1,
+ "slug": "pan-tilt-head",
+ "name": "Pan-tilt head",
+ "summary": "Two-axis pan-tilt head on NEMA 17 steppers: beam couplings, 608 bearings on both axes, ribbed yoke arms, a DIN 705 collar on the pan spindle and cable channels through the base, yoke and arms.",
+ "rev": 1,
+ "project": "pan-tilt-head",
+ "source": "showcase/pan-tilt-head/design.py",
+ "units": "mm",
+ "up": [
+  0,
+  0,
+  1
+ ],
+ "glb": "pan-tilt-head.glb",
+ "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
+ "faces": 555,
+ "triangles": 30214,
+ "volume_mm3": 654682.7,
+ "bbox": [
+  [
+   -80.0,
+   -55.0000001,
+   -4.604671964794048e-16
+  ],
+  [
+   155.0,
+   55.0000001,
+   248.5000001
+  ]
+ ],
+ "glb_bbox": [
+  [
+   -81.0,
+   -55.99,
+   -1.0
+  ],
+  [
+   156.0,
+   55.99,
+   249.5
+  ]
+ ],
+ "build_s": 6.01,
+ "parts": [
+  {
+   "id": "base",
+   "label": "Base housing",
+   "explode": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "AL-6061",
+   "volume_mm3": 163566.8,
+   "bbox": [
+    [
+     -55.0000001,
+     -55.0000001,
+     4.9999999
+    ],
+    [
+     55.0000001,
+     55.0000001,
+     117.0
+    ]
+   ]
+  },
+  {
+   "id": "pan_motor",
+   "label": "Pan motor (NEMA 17)",
+   "explode": [
+    0.0,
+    0.0,
+    -95.0
+   ],
+   "parent": "base",
+   "joint": "",
+   "attach": "base",
+   "material": "",
+   "volume_mm3": 71586.3,
+   "bbox": [
+    [
+     -21.0,
+     -21.000000000000007,
+     9.0
+    ],
+    [
+     21.0,
+     21.0,
+     75.0
+    ]
+   ]
+  },
+  {
+   "id": "cover",
+   "label": "Bottom cover",
+   "explode": [
+    0.0,
+    0.0,
+    -150.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "AL-6061",
+   "volume_mm3": 46547.8,
+   "bbox": [
+    [
+     -55.0,
+     -55.0,
+     -4.604671964794048e-16
+    ],
+    [
+     55.0,
+     55.0,
+     5.0
+    ]
+   ]
+  },
+  {
+   "id": "pan_bearing_lo",
+   "label": "Lower spindle bearing 608-2Z",
+   "explode": [
+    0.0,
+    0.0,
+    -26.0
+   ],
+   "parent": "base",
+   "joint": "",
+   "attach": "base",
+   "material": "",
+   "volume_mm3": 2229.9,
+   "bbox": [
+    [
+     -11.0,
+     -11.0,
+     98.0
+    ],
+    [
+     11.0,
+     11.0,
+     105.0
+    ]
+   ]
+  },
+  {
+   "id": "pan_bearing_hi",
+   "label": "Upper spindle bearing 608-2Z",
+   "explode": [
+    0.0,
+    0.0,
+    40.0
+   ],
+   "parent": "base",
+   "joint": "",
+   "attach": "base",
+   "material": "",
+   "volume_mm3": 2229.9,
+   "bbox": [
+    [
+     -11.0,
+     -11.0,
+     110.0
+    ],
+    [
+     11.0,
+     11.0,
+     117.0
+    ]
+   ]
+  },
+  {
+   "id": "yoke",
+   "label": "Yoke",
+   "explode": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "parent": "",
+   "joint": "pan",
+   "attach": "",
+   "material": "AL-6061",
+   "volume_mm3": 193068.8,
+   "bbox": [
+    [
+     -80.0,
+     -28.0000001,
+     76.0
+    ],
+    [
+     115.00000010000001,
+     28.0000001,
+     248.5000001
+    ]
+   ]
+  },
+  {
+   "id": "collar",
+   "label": "Spindle collar DIN 705 8",
+   "explode": [
+    0.0,
+    0.0,
+    20.0
+   ],
+   "parent": "yoke",
+   "joint": "",
+   "attach": "yoke",
+   "material": "",
+   "volume_mm3": 1170.5,
+   "bbox": [
+    [
+     -8.0000001,
+     -8.0000001,
+     90.0
+    ],
+    [
+     8.0000001,
+     8.0000001,
+     98.00000019999999
+    ]
+   ]
+  },
+  {
+   "id": "pan_coupling",
+   "label": "Pan coupling",
+   "explode": [
+    0.0,
+    0.0,
+    -10.0
+   ],
+   "parent": "yoke",
+   "joint": "",
+   "attach": "yoke",
+   "material": "",
+   "volume_mm3": 5181.9,
+   "bbox": [
+    [
+     -9.0,
+     -9.0,
+     63.0
+    ],
+    [
+     9.0,
+     9.0,
+     88.0
+    ]
+   ]
+  },
+  {
+   "id": "tilt_bearing_l",
+   "label": "Left trunnion bearing 608-2Z",
+   "explode": [
+    -30.0,
+    0.0,
+    70.0
+   ],
+   "parent": "yoke",
+   "joint": "",
+   "attach": "yoke",
+   "material": "",
+   "volume_mm3": 2229.9,
+   "bbox": [
+    [
+     -73.0,
+     -11.0,
+     216.5
+    ],
+    [
+     -66.0,
+     11.0,
+     238.5
+    ]
+   ]
+  },
+  {
+   "id": "tilt_bearing_r",
+   "label": "Right trunnion bearing 608-2Z",
+   "explode": [
+    30.0,
+    0.0,
+    70.0
+   ],
+   "parent": "yoke",
+   "joint": "",
+   "attach": "yoke",
+   "material": "",
+   "volume_mm3": 2229.9,
+   "bbox": [
+    [
+     66.0,
+     -11.0,
+     216.5
+    ],
+    [
+     73.0,
+     11.0,
+     238.5
+    ]
+   ]
+  },
+  {
+   "id": "tilt_motor",
+   "label": "Tilt motor (NEMA 17)",
+   "explode": [
+    90.0,
+    0.0,
+    70.0
+   ],
+   "parent": "yoke",
+   "joint": "",
+   "attach": "yoke",
+   "material": "",
+   "volume_mm3": 71586.3,
+   "bbox": [
+    [
+     89.0,
+     -21.0,
+     206.5
+    ],
+    [
+     155.0,
+     21.0,
+     248.5
+    ]
+   ]
+  },
+  {
+   "id": "cradle",
+   "label": "Cradle",
+   "explode": [
+    0.0,
+    0.0,
+    125.0
+   ],
+   "parent": "yoke",
+   "joint": "tilt",
+   "attach": "",
+   "material": "AL-6061",
+   "volume_mm3": 87872.8,
+   "bbox": [
+    [
+     -73.0,
+     -35.0,
+     167.5
+    ],
+    [
+     88.0,
+     35.0,
+     245.5
+    ]
+   ]
+  },
+  {
+   "id": "tilt_coupling",
+   "label": "Tilt coupling",
+   "explode": [
+    60.0,
+    0.0,
+    125.0
+   ],
+   "parent": "cradle",
+   "joint": "",
+   "attach": "cradle",
+   "material": "",
+   "volume_mm3": 5181.9,
+   "bbox": [
+    [
+     76.0,
+     -9.0,
+     218.5
+    ],
+    [
+     101.0,
+     9.0,
+     236.5
+    ]
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "pan",
+   "label": "Pan",
+   "part": "yoke",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -180.0,
+    180.0
+   ],
+   "samples": 25,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "yoke",
+    "collar",
+    "pan_coupling",
+    "tilt_bearing_l",
+    "tilt_bearing_r",
+    "tilt_motor",
+    "cradle",
+    "tilt_coupling"
+   ]
+  },
+  {
+   "id": "tilt",
+   "label": "Tilt",
+   "part": "cradle",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    227.5
+   ],
+   "range": [
+    -90.0,
+    90.0
+   ],
+   "samples": 19,
+   "parent": "yoke",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "cradle",
+    "tilt_coupling"
+   ]
+  }
+ ],
+ "couplings": [],
+ "mates": [
+  {
+   "a": "pan_bearing_lo",
+   "b": "yoke",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Spindle in the lower 608",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pan_bearing_hi",
+   "b": "yoke",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Spindle in the upper 608, yoke on its inner ring",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pan_bearing_lo",
+   "b": "collar",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Collar under the lower 608",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pan_coupling",
+   "b": "pan_motor",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Coupling on the pan motor shaft",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pan_motor",
+   "b": "base",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Pan motor pilot in the deck",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "tilt_bearing_l",
+   "b": "cradle",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Left trunnion in its 608",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "tilt_bearing_r",
+   "b": "cradle",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Right trunnion in its 608",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "tilt_coupling",
+   "b": "tilt_motor",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Coupling on the tilt motor shaft",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "hardware": [
+  {
+   "name": "M3 x 8 socket screw",
+   "size": "M3 x 8",
+   "qty": 4,
+   "source": "ISO 4762",
+   "note": "Pan motor screws (into the motor's M3 threads).",
+   "after": "pan_motor",
+   "access": [],
+   "url": "",
+   "grams": 0.833,
+   "material": "mild_steel"
+  },
+  {
+   "name": "M3 x 8 socket screw",
+   "size": "M3 x 8",
+   "qty": 4,
+   "source": "ISO 4762",
+   "note": "Tilt motor screws.",
+   "after": "tilt_motor",
+   "access": [],
+   "url": "",
+   "grams": 0.833,
+   "material": "mild_steel"
+  },
+  {
+   "name": "M4 x 8 socket screw",
+   "size": "M4 x 8",
+   "qty": 4,
+   "source": "ISO 4762",
+   "note": "Bottom cover screws.",
+   "after": "cover",
+   "access": [],
+   "url": "",
+   "grams": 1.668,
+   "material": "mild_steel"
+  }
+ ],
+ "bbox_exploded": [
+  [
+   -103.0,
+   -55.0000001,
+   -150.0
+  ],
+  [
+   245.0,
+   55.0000001,
+   370.5
+  ]
+ ],
+ "features": [
+  {
+   "n": 1,
+   "id": "base",
+   "label": "Base housing",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "base/base",
+    "pan_motor/base"
+   ],
+   "labelled": true,
+   "text": "Ø110, wall 4",
+   "values": [
+    {
+     "param": "base_d",
+     "value": 110,
+     "unit": "mm"
+    },
+    {
+     "param": "wall",
+     "value": 4,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.008,
+   "dvol_mm3": 115629.459
+  },
+  {
+   "n": 2,
+   "id": "column",
+   "label": "Spindle column",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "base/column"
+   ],
+   "labelled": true,
+   "text": "Ø34, bore Ø24",
+   "values": [
+    {
+     "param": "boss_d",
+     "value": 34,
+     "unit": "mm"
+    },
+    {
+     "param": "cav_d",
+     "value": 24,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.006,
+   "dvol_mm3": 56291.057
+  },
+  {
+   "n": 3,
+   "id": "gussets",
+   "label": "Column gussets",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "base/gussets"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.033,
+   "dvol_mm3": 7598.087
+  },
+  {
+   "n": 4,
+   "id": "pan_mount",
+   "label": "Pan motor mount (NEMA 17)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "base/pan_mount"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.023,
+   "dvol_mm3": -1223.405
+  },
+  {
+   "n": 5,
+   "id": "column_bore",
+   "label": "Coupling bore",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "base/column_bore"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.008,
+   "dvol_mm3": -21017.883
+  },
+  {
+   "n": 6,
+   "id": "column_seats",
+   "label": "Spindle bearing seats (2 x 608)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "base/column_seats",
+    "pan_bearing_lo/column_seats",
+    "pan_bearing_hi/column_seats"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.015,
+   "dvol_mm3": -6327.168
+  },
+  {
+   "n": 7,
+   "id": "base_bosses",
+   "label": "Cover screw bosses",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "base/base_bosses"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.038,
+   "dvol_mm3": 15290.223
+  },
+  {
+   "n": 8,
+   "id": "base_taps",
+   "label": "Cover screw threads (M4)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "base/base_taps"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.021,
+   "dvol_mm3": -384.845
+  },
+  {
+   "n": 9,
+   "id": "base_cable",
+   "label": "Cable passages",
+   "role": "access",
+   "kind": "cut",
+   "nodes": [
+    "base/base_cable"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.025,
+   "dvol_mm3": -923.133
+  },
+  {
+   "n": 10,
+   "id": "cover",
+   "label": "Bottom cover",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "cover/cover"
+   ],
+   "labelled": true,
+   "text": "5 thick",
+   "values": [
+    {
+     "param": "cover_t",
+     "value": 5,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.007,
+   "dvol_mm3": 47516.589
+  },
+  {
+   "n": 11,
+   "id": "cover_holes",
+   "label": "Cover screw counterbores",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cover/cover_holes"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.107,
+   "dvol_mm3": -797.059
+  },
+  {
+   "n": 12,
+   "id": "pan_motor",
+   "label": "Pan motor (NEMA 17)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "pan_motor/pan_motor",
+    "pan_coupling/pan_motor"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.047,
+   "dvol_mm3": 71586.288
+  },
+  {
+   "n": 13,
+   "id": "pan_bearings",
+   "label": "Pan bearings (608-2Z)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "pan_bearing_lo/pan_bearings",
+    "pan_bearing_hi/pan_bearings",
+    "yoke/pan_bearings"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.043,
+   "dvol_mm3": 4459.805
+  },
+  {
+   "n": 14,
+   "id": "yoke",
+   "label": "Yoke plate and spindle",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "yoke/yoke",
+    "collar/yoke",
+    "pan_coupling/yoke"
+   ],
+   "labelled": true,
+   "text": "132 inside, plate 10",
+   "values": [
+    {
+     "param": "plate_t",
+     "value": 10,
+     "unit": "mm"
+    },
+    {
+     "param": "span",
+     "value": 132,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.026,
+   "dvol_mm3": 83761.327
+  },
+  {
+   "n": 15,
+   "id": "arms",
+   "label": "Arms",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "yoke/arms"
+   ],
+   "labelled": true,
+   "text": "8 thick, axis 100 up",
+   "values": [
+    {
+     "param": "arm_t",
+     "value": 8,
+     "unit": "mm"
+    },
+    {
+     "param": "axis_h",
+     "value": 100,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.066,
+   "dvol_mm3": 86851.495
+  },
+  {
+   "n": 16,
+   "id": "arm_ribs",
+   "label": "Arm ribs",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "yoke/arm_ribs"
+   ],
+   "labelled": true,
+   "text": "6 deep",
+   "values": [
+    {
+     "param": "rib_h",
+     "value": 6,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.063,
+   "dvol_mm3": 5486.4
+  },
+  {
+   "n": 17,
+   "id": "arm_gussets",
+   "label": "Arm root gussets",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "yoke/arm_gussets"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.117,
+   "dvol_mm3": 3104.64
+  },
+  {
+   "n": 18,
+   "id": "tilt_housing",
+   "label": "Tilt drive housing",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "yoke/tilt_housing",
+    "tilt_motor/tilt_housing"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.125,
+   "dvol_mm3": 42278.803
+  },
+  {
+   "n": 19,
+   "id": "tilt_mount",
+   "label": "Tilt motor mount (NEMA 17)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "yoke/tilt_mount"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.079,
+   "dvol_mm3": -1223.405
+  },
+  {
+   "n": 20,
+   "id": "tilt_bore",
+   "label": "Tilt coupling bore",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "yoke/tilt_bore"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.03,
+   "dvol_mm3": -17398.768
+  },
+  {
+   "n": 21,
+   "id": "arm_seats",
+   "label": "Trunnion bearing seats (2 x 608)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "yoke/arm_seats",
+    "tilt_bearing_r/arm_seats",
+    "tilt_bearing_l/arm_seats"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.08,
+   "dvol_mm3": -5723.982
+  },
+  {
+   "n": 22,
+   "id": "arm_channels",
+   "label": "Arm cable channels",
+   "role": "access",
+   "kind": "cut",
+   "nodes": [
+    "yoke/arm_channels"
+   ],
+   "labelled": true,
+   "text": "6 wide",
+   "values": [
+    {
+     "param": "chan_w",
+     "value": 6,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.081,
+   "dvol_mm3": -3482.6
+  },
+  {
+   "n": 23,
+   "id": "collar",
+   "label": "Spindle collar (DIN 705 8)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "collar/collar"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.081,
+   "dvol_mm3": 1170.498
+  },
+  {
+   "n": 24,
+   "id": "pan_coupling",
+   "label": "Pan coupling (beam, 5-8)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "pan_coupling/pan_coupling"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.038,
+   "dvol_mm3": 5181.926
+  },
+  {
+   "n": 25,
+   "id": "tilt_bearings",
+   "label": "Tilt bearings (608-2Z)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "tilt_bearing_r/tilt_bearings",
+    "tilt_bearing_l/tilt_bearings",
+    "cradle/tilt_bearings"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.035,
+   "dvol_mm3": 4459.805
+  },
+  {
+   "n": 26,
+   "id": "cradle",
+   "label": "Cradle",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "cradle/cradle"
+   ],
+   "labelled": true,
+   "text": "drop 60, depth 70",
+   "values": [
+    {
+     "param": "cradle_d",
+     "value": 70,
+     "unit": "mm"
+    },
+    {
+     "param": "drop",
+     "value": 60,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.048,
+   "dvol_mm3": 110335.008
+  },
+  {
+   "n": 27,
+   "id": "trunnions",
+   "label": "Trunnions",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cradle/trunnions",
+    "tilt_coupling/trunnions"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.057,
+   "dvol_mm3": 1742.799
+  },
+  {
+   "n": 28,
+   "id": "cradle_slot",
+   "label": "Camera slot and pockets",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cradle/cradle_slot"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.055,
+   "dvol_mm3": -23593.465
+  },
+  {
+   "n": 29,
+   "id": "tilt_coupling",
+   "label": "Tilt coupling (beam, 5-8)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "tilt_coupling/tilt_coupling"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.043,
+   "dvol_mm3": 5181.926
+  },
+  {
+   "n": 30,
+   "id": "tilt_motor",
+   "label": "Tilt motor (NEMA 17)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "tilt_motor/tilt_motor"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.042,
+   "dvol_mm3": 71586.288
+  },
+  {
+   "n": 31,
+   "id": "edges",
+   "label": "Base edge breaks",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "base/edges",
+    "cover/edges"
+   ],
+   "labelled": true,
+   "text": "1",
+   "values": [
+    {
+     "param": "edge",
+     "value": 1,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.047,
+   "dvol_mm3": -1537.329
+  },
+  {
+   "n": 32,
+   "id": "arm_rounds",
+   "label": "Arm edge rounds",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "yoke/arm_rounds"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.118,
+   "dvol_mm3": -374.153
+  },
+  {
+   "n": 33,
+   "id": "cradle_rounds",
+   "label": "Cradle corner rounds",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "cradle/cradle_rounds"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.051,
+   "dvol_mm3": -247.221
+  },
+  {
+   "n": 34,
+   "id": "edge_breaks",
+   "label": "Machined edge breaks",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "yoke/edge_breaks",
+    "cradle/edge_breaks"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 4.348,
+   "dvol_mm3": -575.259
+  }
+ ],
+ "params": [
+  {
+   "key": "base_d",
+   "label": "Base diameter",
+   "value": 110,
+   "unit": "mm",
+   "min": 90,
+   "max": 160,
+   "group": "form",
+   "feature": "base",
+   "source": "assumed"
+  },
+  {
+   "key": "wall",
+   "label": "Base wall",
+   "value": 4,
+   "unit": "mm",
+   "min": 3,
+   "max": 8,
+   "group": "form",
+   "feature": "base",
+   "source": "assumed"
+  },
+  {
+   "key": "cover_t",
+   "label": "Bottom cover thickness",
+   "value": 5,
+   "unit": "mm",
+   "min": 3,
+   "max": 10,
+   "group": "form",
+   "feature": "cover",
+   "source": "assumed"
+  },
+  {
+   "key": "bay_h",
+   "label": "Motor bay height",
+   "value": 44,
+   "unit": "mm",
+   "min": 42,
+   "max": 70,
+   "group": "form",
+   "feature": "base",
+   "source": "assumed"
+  },
+  {
+   "key": "deck_t",
+   "label": "Deck thickness",
+   "value": 6,
+   "unit": "mm",
+   "min": 5,
+   "max": 12,
+   "group": "form",
+   "feature": "base",
+   "source": "assumed"
+  },
+  {
+   "key": "boss_d",
+   "label": "Spindle column diameter",
+   "value": 34,
+   "unit": "mm",
+   "min": 30,
+   "max": 50,
+   "group": "form",
+   "feature": "column",
+   "source": "assumed"
+  },
+  {
+   "key": "cav_d",
+   "label": "Coupling bore",
+   "value": 24,
+   "unit": "mm",
+   "min": 22,
+   "max": 30,
+   "group": "interface",
+   "feature": "column",
+   "source": "assumed"
+  },
+  {
+   "key": "span",
+   "label": "Yoke inside width",
+   "value": 132,
+   "unit": "mm",
+   "min": 110,
+   "max": 200,
+   "group": "brief",
+   "feature": "yoke",
+   "source": "assumed"
+  },
+  {
+   "key": "arm_t",
+   "label": "Arm thickness",
+   "value": 8,
+   "unit": "mm",
+   "min": 6,
+   "max": 14,
+   "group": "form",
+   "feature": "arms",
+   "source": "assumed"
+  },
+  {
+   "key": "plate_t",
+   "label": "Yoke plate thickness",
+   "value": 10,
+   "unit": "mm",
+   "min": 6,
+   "max": 16,
+   "group": "form",
+   "feature": "yoke",
+   "source": "assumed"
+  },
+  {
+   "key": "plate_w",
+   "label": "Yoke plate width",
+   "value": 56,
+   "unit": "mm",
+   "min": 40,
+   "max": 90,
+   "group": "form",
+   "feature": "yoke",
+   "source": "assumed"
+  },
+  {
+   "key": "axis_h",
+   "label": "Tilt axis above the yoke plate",
+   "value": 100,
+   "unit": "mm",
+   "min": 80,
+   "max": 160,
+   "group": "brief",
+   "feature": "arms",
+   "source": "assumed"
+  },
+  {
+   "key": "arm_top_w",
+   "label": "Arm width at the axis",
+   "value": 40,
+   "unit": "mm",
+   "min": 34,
+   "max": 60,
+   "group": "form",
+   "feature": "arms",
+   "source": "assumed"
+  },
+  {
+   "key": "cheek_t",
+   "label": "Cradle cheek thickness",
+   "value": 8,
+   "unit": "mm",
+   "min": 6,
+   "max": 12,
+   "group": "form",
+   "feature": "cradle",
+   "source": "assumed"
+  },
+  {
+   "key": "side_gap",
+   "label": "Cheek to arm gap",
+   "value": 1.5,
+   "unit": "mm",
+   "min": 0.8,
+   "max": 4,
+   "group": "interface",
+   "feature": "cradle",
+   "source": "assumed"
+  },
+  {
+   "key": "drop",
+   "label": "Cradle plate below the axis",
+   "value": 60,
+   "unit": "mm",
+   "min": 40,
+   "max": 90,
+   "group": "brief",
+   "feature": "cradle",
+   "source": "assumed"
+  },
+  {
+   "key": "cradle_d",
+   "label": "Cradle plate depth",
+   "value": 70,
+   "unit": "mm",
+   "min": 50,
+   "max": 100,
+   "group": "form",
+   "feature": "cradle",
+   "source": "assumed"
+  },
+  {
+   "key": "cradle_t",
+   "label": "Cradle plate thickness",
+   "value": 8,
+   "unit": "mm",
+   "min": 5,
+   "max": 12,
+   "group": "form",
+   "feature": "cradle",
+   "source": "assumed"
+  },
+  {
+   "key": "rib_h",
+   "label": "Arm rib depth",
+   "value": 6,
+   "unit": "mm",
+   "min": 3,
+   "max": 10,
+   "group": "form",
+   "feature": "arm_ribs",
+   "source": "assumed"
+  },
+  {
+   "key": "chan_w",
+   "label": "Cable channel width",
+   "value": 6,
+   "unit": "mm",
+   "min": 4,
+   "max": 10,
+   "group": "access",
+   "feature": "arm_channels",
+   "source": "assumed"
+  },
+  {
+   "key": "tilt_lo",
+   "label": "Tilt range down",
+   "value": -90,
+   "unit": "deg",
+   "min": -120,
+   "max": 0,
+   "group": "brief",
+   "feature": "cradle",
+   "source": "assumed"
+  },
+  {
+   "key": "tilt_hi",
+   "label": "Tilt range up",
+   "value": 90,
+   "unit": "deg",
+   "min": 0,
+   "max": 120,
+   "group": "brief",
+   "feature": "cradle",
+   "source": "assumed"
+  },
+  {
+   "key": "edge",
+   "label": "Edge break",
+   "value": 1,
+   "unit": "mm",
+   "min": 0.3,
+   "max": 2.5,
+   "group": "form",
+   "feature": "edges",
+   "source": "assumed"
+  }
+ ],
+ "drawing": "pan-tilt-head-drawing.json",
+ "variants": "pan-tilt-head-variants.json",
+ "checks": [
+  {
+   "id": "solid",
+   "label": "13 valid parts",
+   "status": "PASS",
+   "value": "13 solids",
+   "detail": "OCCT validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "97,830 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.005% volume",
+   "detail": "CAD 654.68 cm³, mesh 654.65 cm³. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "235.0 × 110.0 × 248.5 mm",
+   "detail": "Bounding box of the solid as modelled (X × Y × Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "N/A",
+   "value": "0.80 mm",
+   "detail": "Smallest opposing-wall distance over 322,183 surface samples. No manufacturing process is stated for this model, so there is no minimum to compare it with. Name one in the design's purpose to check it.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm³",
+   "detail": "No overlap between any pair of parts (70 pairs) in the assembled state: compared on the mesh (±0.10 mm), touching or overlapping pairs by boolean intersection of the solids. 8 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.50 mm",
+   "detail": "Closest approach: Base housing / Yoke, 0.500 mm (mesh distance, ±0.10 mm). Resting contact (0 mm): Base housing / Bottom cover, Base housing / Lower spindle bearing 608-2Z, Base housing / Upper spindle bearing 608-2Z, Yoke / Spindle collar DIN 705 8, Yoke / Pan coupling, Yoke / Left trunnion bearing 608-2Z, Yoke / Right trunnion bearing 608-2Z, Yoke / Tilt motor (NEMA 17), Cradle / Tilt coupling.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pan_bearing_lo_yoke",
+   "label": "Spindle in the lower 608: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Lower spindle bearing 608-2Z / Yoke are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pan_bearing_hi_yoke",
+   "label": "Spindle in the upper 608, yoke on its inner ring: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Upper spindle bearing 608-2Z / Yoke are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pan_bearing_lo_collar",
+   "label": "Collar under the lower 608: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Lower spindle bearing 608-2Z / Spindle collar DIN 705 8 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pan_coupling_pan_motor",
+   "label": "Coupling on the pan motor shaft: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Pan coupling / Pan motor (NEMA 17) are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pan_motor_base",
+   "label": "Pan motor pilot in the deck: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Pan motor (NEMA 17) / Base housing are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_tilt_bearing_l_cradle",
+   "label": "Left trunnion in its 608: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Left trunnion bearing 608-2Z / Cradle are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_tilt_bearing_r_cradle",
+   "label": "Right trunnion in its 608: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Right trunnion bearing 608-2Z / Cradle are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_tilt_coupling_tilt_motor",
+   "label": "Coupling on the tilt motor shaft: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Tilt coupling / Tilt motor (NEMA 17) are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_pan",
+   "label": "Pan moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 160 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at -180° (Yoke / Base housing). Yoke (carrying Spindle collar DIN 705 8, Pan coupling, Left trunnion bearing 608-2Z, Right trunnion bearing 608-2Z, Tilt motor (NEMA 17), Cradle, Tilt coupling) swept -180–180° about its axis: 160 positions (25 declared, 135 added where it matters); between -180–180° the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there). Not compared (joined by design): Yoke / Lower spindle bearing 608-2Z, Yoke / Upper spindle bearing 608-2Z, Spindle collar DIN 705 8 / Lower spindle bearing 608-2Z, Pan coupling / Pan motor (NEMA 17).",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_tilt",
+   "label": "Tilt moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 121 positions",
+   "detail": "No overlap at any checked position; closest approach 1.00 mm at -90° (Cradle / Tilt motor (NEMA 17)). Cradle (carrying Tilt coupling) swept -90–90° about its axis: free over the whole range: at 121 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Cradle / Left trunnion bearing 608-2Z, Cradle / Right trunnion bearing 608-2Z, Tilt coupling / Tilt motor (NEMA 17).",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "76.5 s of 300 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 0.27 s, rest 1.46 s, fits 0.58 s, joint pan 41.26 s, joint tilt 32.93 s, access 0 s.",
+   "evidence": "computed"
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "PASS",
+   "value": "valid · Δ 0.003% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 13 solid(s), volume 654.700 cm³ (Form Studio 654.683 cm³), bounding box within 0.0000 mm. Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ],
+ "exports": {
+  "rev": 1,
+  "files": {
+   "step": {
+    "name": "pan-tilt-head_r01.step",
+    "bytes": 2150172,
+    "sha256": "005c46538bc9edb568475fd3460e898687559b29e6ab7aeaca93f4b23dfe553a"
+   },
+   "stl": {
+    "name": "pan-tilt-head_r01.stl",
+    "bytes": 4891584,
+    "sha256": "673c40cc7fb9a47acfea03add3c2ba99aafce3b060cdd40fa3689d797e3c006e"
+   },
+   "obj": {
+    "name": "pan-tilt-head_r01.obj",
+    "bytes": 3035385,
+    "sha256": "9bfc6e5b911655aef66d1b2e17a437c1beecd401ea60a746f82ee6da63039e54"
+   },
+   "glb": {
+    "name": "pan-tilt-head_r01.glb",
+    "bytes": 2308816,
+    "sha256": "4061f8335bc5e06fce7afdc4352258622d6f4221bbe56d73a544acfdd2a048ff"
+   }
+  },
+  "orientation": "as_modelled",
+  "stl_tolerance_mm": 0.01,
+  "print_bbox": [
+   235.0,
+   110.0000002,
+   248.5000001
+  ],
+  "units": "mm",
+  "source": "recipe src:8fa033a4ec887516@d06ae79c171e29ae",
+  "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
+  "geometry_key": "62643c4644e6012e",
+  "closure": {
+   "closed": true,
+   "solids": 13,
+   "rung": "mesh",
+   "deviation_mm": 0.01,
+   "seconds": 1.92,
+   "per_solid": [
+    {
+     "solid": 0,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 13242,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.78
+      }
+     ]
+    },
+    {
+     "solid": 1,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 5438,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.79
+      }
+     ]
+    },
+    {
+     "solid": 2,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3036,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.8
+      }
+     ]
+    },
+    {
+     "solid": 3,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3024,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.8
+      }
+     ]
+    },
+    {
+     "solid": 4,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3024,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.81
+      }
+     ]
+    },
+    {
+     "solid": 5,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 41736,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.88
+      }
+     ]
+    },
+    {
+     "solid": 6,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1804,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.88
+      }
+     ]
+    },
+    {
+     "solid": 7,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 4032,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.89
+      }
+     ]
+    },
+    {
+     "solid": 8,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3024,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.89
+      }
+     ]
+    },
+    {
+     "solid": 9,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3024,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.9
+      }
+     ]
+    },
+    {
+     "solid": 10,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 9378,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.91
+      }
+     ]
+    },
+    {
+     "solid": 11,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 4032,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.92
+      }
+     ]
+    },
+    {
+     "solid": 12,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3036,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.92
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

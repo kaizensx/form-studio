@@ -40,7 +40,7 @@ async function main() {
   }
   if (!hist.length) {
     $("#stamp").textContent = "";
-    $("#charts").innerHTML = '<div class="ci-empty">The first benchmark run has not been published yet.</div>';
+    $("#charts").innerHTML = '<div class="ci-empty"><b>No timed runs yet</b><span>The workflow times every change to dev on the same kind of runner; the charts appear after its first run.</span></div>';
     return;
   }
   const last = hist.at(-1);

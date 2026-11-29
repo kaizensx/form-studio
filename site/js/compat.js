@@ -76,6 +76,8 @@ function progTable(doc, app, pins, stale, names) {
       rows.push(`<tr><th scope="row">${esc(label(aid))} · ${esc(v)}${v === pv ? '<span class="tag">Pinned</span>' : ""}</th>${tds}</tr>`);
     }
   }
+  if (!rows.length)        // nothing recorded for this version: one calm line, not an empty table (compat_programs.py too)
+    return `<div class="ci-empty"><b>Nothing recorded for Form Studio ${esc(app)} yet</b><span>The watch adds a row for each module it runs with this version.</span></div>`;
   return `<div class="ci-scroll" tabindex="0" role="region" aria-label="Modules with Form Studio ${esc(app)}"><table class="ci-matrix ci-programs">` +
     `<thead><tr><th scope="col">Module · version</th>${PLATS.map(([, n]) => `<th scope="col">${esc(n)}</th>`).join("")}</tr></thead>` +
     `<tbody>${rows.join("")}</tbody></table></div>`;
@@ -124,7 +126,7 @@ async function main() {
     d = await loadJSON("data.json");
   } catch (e) {
     $("#stamp").textContent = "";
-    $("#matrix").outerHTML = '<div class="ci-empty">The first nightly run has not been published yet.</div>';
+    $("#matrix").outerHTML = '<div class="ci-empty"><b>No nightly matrix yet</b><span>Each night every slicer module is run on macOS, Windows and Linux; the matrix appears after the first night.</span></div>';
     return;
   }
   const t = d.totals || {};

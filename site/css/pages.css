@@ -1,0 +1,145 @@
+/* Every page that is not the home page (docs, How we measure, Benchmarks, Build timings, Compatibility, Status,
+   404) in the home page's language: the app's tokens and glass (site.css), the same type scale, an eyebrow above
+   the title, headings that rise a word at a time, panels of glass with a quiet edge. Loaded after the page's own
+   sheet; site/tools/chrome.py stamps it into every page's head with js/page.js. */
+
+/* ---------- type: the home page's scale ---------- */
+.prose h1, .gallery-head h1, .ci-page h1, main > h1, .nf h1 {
+  font-size: clamp(2.4rem, 4.6vw, 3.7rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 600; color: var(--ink); text-wrap: balance; }
+.prose h1 + p, .prose .lede, .gallery-head p, .ci-page .lede { font-size: 18px; line-height: 1.6; color: var(--ink2); max-width: 44rem; }
+.prose h2 { font-size: clamp(1.5rem, 2.4vw, 1.9rem); letter-spacing: -.03em; line-height: 1.15; font-weight: 600; border-top: 0; padding-top: 0; margin-top: 64px; }
+.prose h3 { font-size: 1.15rem; letter-spacing: -.012em; font-weight: 600; }
+.prose { color: var(--ink2); }
+.pg-eye { display: inline-flex; gap: 12px; align-items: baseline; margin: 0 0 18px; font-family: var(--mono); font-size: 12px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--ink2); }
+.gallery-head .pg-eye, .prose .pg-eye, .ci-page .pg-eye { font-size: 12px; line-height: 1.4; max-width: none; color: var(--ink2); }
+.pg-eye span { color: var(--datum); }
+.pg-eye::after { content: ""; display: inline-block; width: 56px; height: 1px; margin-left: 4px; background: var(--rule3); transform-origin: left; vertical-align: middle;
+  transform: scaleX(0); transition: transform 1100ms var(--ease-expo, cubic-bezier(.16,1,.3,1)) 200ms; }
+.pg-eye.in::after, html:not(.js) .pg-eye::after { transform: scaleX(1); }
+
+/* the title rises a word at a time; the page's blocks fade up as they arrive (js/page.js) */
+.pg-title .w { display: inline-block; overflow: hidden; vertical-align: bottom; padding: .14em .04em .24em; margin: -.14em -.04em -.24em; }
+.pg-title.done .w, .reduce .pg-title .w { overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .pg-title .w { overflow: visible; } }
+@media print { .pg-title .w { overflow: visible; } .pg-title .w > span { transform: none !important; } }
+.pg-title .w > span { display: inline-block; transform: translateY(105%); transition: transform 900ms var(--ease-expo, cubic-bezier(.16,1,.3,1)); transition-delay: calc(var(--i) * 55ms); }
+.pg-title.in .w > span { transform: none; }
+@media (prefers-reduced-motion: reduce) { .pg-title .w > span, .js .pg-rise { transform: none !important; opacity: 1 !important; transition: none !important; } .pg-eye::after { transform: none; } }
+.reduce .pg-title .w > span, .reduce .pg-rise { transform: none !important; opacity: 1 !important; transition: none !important; }
+
+/* ---------- glass: every panel is the app's glass, a hover changes only the edge ---------- */
+.prose .tablewrap, .ci-scroll, .ci-tile, .ci-chart, .ci-card, .docs-start a, .pager a, .prose blockquote, .st-mirror > *, .ci-empty,
+.docs-search, .contribute, .alt > div, .search {
+  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid var(--edge); }
+.docs-start a:hover, .pager a:hover { border-color: var(--rule3); background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); }
+.prose th, .ci-matrix thead th, .ci-matrix tbody th { background: color-mix(in srgb, var(--plate2) 70%, transparent); }
+.prose tbody tr:hover td { background: var(--wash-hover); }
+
+/* code: a dark well inside glass, its language, a copy button */
+.code, .prose pre { background: color-mix(in srgb, var(--well) 88%, transparent); border: 1px solid var(--edge); }
+.code-h { background: color-mix(in srgb, var(--plate2) 60%, transparent); }
+.prose .code pre { background: transparent; border: 0; }
+.prose pre, .prose .code pre { font-size: 13.5px; line-height: 1.7; color: var(--ink); }
+.prose :not(pre) > code { background: color-mix(in srgb, var(--plate3) 70%, transparent); border: 1px solid var(--rule); color: var(--ink); white-space: nowrap; }
+/* a chip longer than a short line (js/page.js marks it) never breaks: where the column is narrower it scrolls within itself */
+.prose :not(pre) > code.long { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: bottom; scrollbar-width: none; }
+/* a code chip in a table stays whole (a file name never breaks per character); a table too wide for its column
+   scrolls sideways inside its own box, the rest of the page does not move */
+.prose td code, .prose th code { white-space: nowrap; overflow-wrap: normal; }
+.prose .tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.prose td { min-width: 8rem; }
+.prose td:first-child { min-width: 9rem; }
+.prose, .ci-page, .gallery { min-width: 0; overflow-wrap: break-word; }
+
+/* ---------- docs: a readable column, the menu and On this page beside it ---------- */
+.docs { padding-top: 32px; }
+.docs-nav a { color: var(--ink2); }
+.docs-nav a[aria-current="page"] { background: color-mix(in srgb, var(--plate3) 60%, transparent); box-shadow: inset 0 0 0 1px var(--edge); }
+.docs-nav .grp, .toc .cap, .crumbs, .crumbs a, .toc a, .toc .src, .toc .src a { color: var(--ink2); }
+.prose { max-width: 46rem; font-size: 16.5px; line-height: 1.75; }
+.docs .prose { max-width: 50rem; }
+.prose p, .prose li { color: var(--ink2); }
+.prose strong { color: var(--ink); }
+
+@media (max-width: 860px) { .dn { background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); border: 1px solid var(--edge); } }
+@media (min-width: 860.02px) { .dn { border: 0; background: none; } }
+
+/* search: the docs' titles and headings (docs/search.json, written by site/build.py) */
+.docs-search { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 12px; border-radius: var(--r-md); margin: 0 0 6px; }
+.docs-search svg { width: 15px; height: 15px; fill: none; stroke: var(--ink2); stroke-width: 1.8; }
+.docs-search input { min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: 400 14px var(--sans); }
+.docs-search input::placeholder { color: var(--ink2); }
+.docs-search kbd { font: 500 11px var(--mono); color: var(--ink2); border: 1px solid var(--rule2); border-radius: 6px; padding: 1px 6px; }
+.docs-search:focus-within { border-color: color-mix(in srgb, var(--datum) 55%, var(--edge)); }
+.docs-results { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; gap: 2px; max-height: 60vh; overflow-y: auto; }
+.docs-results[hidden] { display: none; }
+.docs-results a { display: grid; gap: 1px; padding: 8px 10px; margin: 0; border-radius: var(--r-sm); text-decoration: none; color: var(--ink); font-size: 14px; }
+.docs-results a span { font-size: 12px; color: var(--ink2); }
+.docs-results a:hover, .docs-results a.on { background: var(--wash-hover); }
+.docs-results .none { padding: 8px 10px; font-size: 13.5px; color: var(--ink2); }
+
+/* ---------- the data pages and How we measure: the same frame ---------- */
+.measure, .ci-page, .gallery { padding-top: 56px; }
+.ci-tile .k, .ci-tile .d, .ci-stamp, .ci-legend, .ci-cell span, .ci-history span, .ci-card h3 span { color: var(--ink2); }
+
+/* ---------- 404 ---------- */
+.lost { padding-top: 10vh; padding-bottom: 12vh; }
+.lost h1 { font-size: clamp(2.4rem, 4.6vw, 3.7rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 600; }
+
+/* ---------- Status: one card of glass per part, the versions as three tiles, an empty part as one calm line ---------- */
+#status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+#status > #st-generated { grid-column: 1 / -1; margin: 0 0 4px; font: 400 13px var(--sans); color: var(--ink2); }
+.st-card { min-width: 0; padding: 22px 24px 24px; border-radius: var(--r-xl); border: 1px solid var(--edge);
+  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); }
+.st-card:first-of-type { grid-column: 1 / -1; }
+.st-card .ci-sub { margin: 0 0 14px; font-size: 1.05rem; letter-spacing: -.01em; }
+.st-card .ci-stamp { font: 400 14px/1.6 var(--sans); color: var(--ink2); margin: 0 0 12px; }
+.st-card.empty .ci-stamp { margin: 0; }
+.st-card.empty .ci-sub::after { content: "Not run yet"; margin-left: 10px; vertical-align: 2px; font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink2); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--rule2); }
+.st-card .ci-scroll { margin: 0; }
+#st-versions.ci-versions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0; border-radius: var(--r-md); overflow: hidden;
+  border: 1px solid var(--rule); background: var(--rule); }
+#st-versions > div { display: grid; gap: 4px; padding: 16px 18px; background: color-mix(in srgb, var(--plate1) 72%, transparent); min-width: 0; }
+#st-versions .k { font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+#st-versions b { font: 600 26px/1.15 var(--sans); letter-spacing: -.03em; color: var(--ink); }
+#st-versions b a { color: var(--ink); text-decoration: none; } #st-versions b a:hover { color: var(--datum); }
+#st-versions .none b { color: var(--ink2); font-weight: 500; }
+#st-versions .d { font-size: 13px; color: var(--ink2); }
+@media (max-width: 760px) { #status { grid-template-columns: minmax(0, 1fr); } #st-versions.ci-versions { grid-template-columns: minmax(0, 1fr); } .st-card { padding: 18px; } }
+
+/* ---------- Build timings and Compatibility: a section with nothing in it is not drawn; empty notes are calm text ---------- */
+.ci-trend:has(table:empty), .ci-trend:has(tbody:empty) { display: none; }
+.ci-page .ci-stamp { font: 400 14px/1.6 var(--sans); }
+.ci-empty { padding: 28px; border-radius: var(--r-xl); text-align: left; color: var(--ink2); font-size: 15px; }
+.ci-empty b { display: block; color: var(--ink); font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+.ci-empty span { display: block; }
+.ci-tile.none .v { color: var(--ink2); font-size: 20px; font-weight: 500; }
+.prose .code pre.more, .prose .tablewrap.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+.docs .prose .code pre { font-size: 13px; }
+
+/* a table on a phone: one card per row, each value under its column's name (data-label, site/build.py) */
+@media (max-width: 600px) {
+  .prose .tablewrap { overflow: visible; border: 0; background: none; -webkit-mask-image: none; mask-image: none; }
+  .prose table, .prose tbody, .prose tr, .prose td { display: block; width: auto; }
+  .prose thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .prose tr { margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: var(--r-md);
+    background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); }
+  .prose td { min-width: 0; padding: 4px 0; border: 0; }
+  .prose td[data-label]::before { content: attr(data-label); display: block; font: 500 10px var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink2); margin-bottom: 2px; }
+  .prose td[data-label=""]::before { content: none; }
+  .prose td:first-child { min-width: 0; font-weight: 560; }
+  .prose tbody tr:hover td { background: none; }
+}
+
+/* one gap from a title to the paragraph under it on every page (about 18 px between the glyphs at 1440) */
+.prose h1.pg-title { margin-bottom: 30px; }
+.gallery-head h1.pg-title { margin-bottom: 14px; }
+.sc-head h1.pg-title { margin-bottom: 34px; }
+.lost h1.pg-title { margin-bottom: 22px; }
+@media (max-width: 760px) { .prose h1.pg-title { margin-bottom: 24px; } .gallery-head h1.pg-title { margin-bottom: 10px; } .sc-head h1.pg-title { margin-bottom: 26px; } }

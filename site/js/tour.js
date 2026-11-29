@@ -46,7 +46,7 @@ const P = {
   board: "M4 4h16v16H4zM9 9h6v6H9zM9 4v5M15 4v5M4 12h5M15 12h5",
 };
 const I = (n, s = 18, w = 1.6) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
-const MARK = `<svg class="mark" viewBox="8 8 48 48" aria-hidden="true"><path class="f" d="M26 8H52V20H26Z M12 22H24V28H44V40H24V56H12Z"/><path class="o" d="M12 8H24V20H12Z"/></svg>`;
+const MARK = `<svg class="mark" viewBox="0 0 98 98" aria-hidden="true"><path class="f" fill-rule="evenodd" d="M46 0H84L98 14V98H14L0 84V46Z M30 23H76V39H47V47H66V62H47V77H30Z"/><path class="o" d="M0 0H18V18H0Z"/></svg>`;   // the Matriz (brand/ROLLOUT.md)
 
 // ---------------------------------------------------------------- the part: a motor mount, in millimetres ----------
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
