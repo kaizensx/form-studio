@@ -137,6 +137,7 @@ BUILD_TIMEOUT = float(os.environ.get("FORM_BUILD_TIMEOUT") or 180)   # seconds f
 # Kernel call deadlines (Studio.deadline): from the predicted build cost, since a call may have to build the solid.
 # The prior is above every build_s in the owner's 97 geometry records (at most 0.8 s per feature, 6.1 s for 8).
 DEADLINE_MIN, DEADLINE_MAX = 60.0, 1200.0
+EXPORT_MIN_S = 180.0    # an export is not interactive: STEP, then an STL ladder with its own 35 s budget (form/meshclose.py)
 DEADLINE_FACTOR, DEADLINE_PAD = 3.0, 45.0
 DEADLINE_PRIOR_S, DEADLINE_PER_FEATURE = 2.0, 1.0
 DRAFT_KEEP = 40                     # draft files (the live stages of an attempt) kept; older ones go
@@ -1778,8 +1779,11 @@ class Studio:
         out = self.apath(p, "exports", keys["exports"])
         tmp = out.with_name(out.name + ".tmp")
         shutil.rmtree(tmp, ignore_errors=True)
-        r = self._k("export", key=keys["geometry"], recipe_id=self.rid(p), values=rev["values"], out_dir=str(tmp),
-                    name=name, orientation=p["orientation"], tol=STL_TOL, p=p)
+        # STEP, then an STL at STL_TOL (its ladder keeps its own 35 s budget): a large part (a 48-tooth internal gear,
+        # 300,000 triangles) takes 25 s on a fast Mac and over a minute on a CI runner; the call is not interactive
+        limit = max(EXPORT_MIN_S, self.deadline("export", p, self.rid(p)))
+        r = self._k("export", timeout=limit, key=keys["geometry"], recipe_id=self.rid(p), values=rev["values"],
+                    out_dir=str(tmp), name=name, orientation=p["orientation"], tol=STL_TOL, p=p)
         files = {}
         for kind in ("step", "stl"):
             if not r.get(kind):
