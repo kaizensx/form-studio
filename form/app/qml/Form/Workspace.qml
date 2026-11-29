@@ -112,7 +112,7 @@ Item {
     readonly property bool ribbonFolded: !wsMem.ribbon
     function setRibbon(on) { wsMem.ribbon = on }
     // where the stage's head begins: under the ribbon when it shows (40 + 8, the frame grid's line and gap)
-    readonly property real headY: Theme.paneTop + (ribbonOn ? Theme.lineH + Theme.gridGap : 0)
+    readonly property real headY: ribbonOn ? Theme.colTop : Theme.paneTop
     // the folded project rail stands on the stage's left edge (the conversation folded, the rail not opened; Main.qml)
     readonly property bool railOnStage: !col && !Frame.railOpen && !Store.focusView
     // the folded rail's column on the stage's left edge (it stands centred vertically there, Main.qml): the ribbon,

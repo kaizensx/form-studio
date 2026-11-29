@@ -88,8 +88,10 @@ Item {
                     Behavior on border.color { Tint {} }
                     Row { id: tagRow; anchors.centerIn: parent; spacing: 6
                         Txt { id: nm; text: pd.title; font.pixelSize: 12; font.weight: 550; wrapMode: Text.NoWrap; elide: Text.ElideRight
-                            width: Math.min(implicitWidth, pd.width - 30 - role.width - 6 - (fam.visible ? fam.width + 6 : 0)) }
+                            width: Math.min(implicitWidth, pd.width - 30 - (role.visible ? role.width + 6 : 0) - (fam.visible ? fam.width + 6 : 0)) }
+                        // (the name comes first: in a narrow slot the second word gives way to it)
                         Txt { id: role; kind: "fine"; wrapMode: Text.NoWrap; anchors.verticalCenter: nm.verticalCenter
+                            visible: nm.implicitWidth + implicitWidth + 6 + (fam.visible ? fam.width + 6 : 0) <= pd.width - 30
                             text: pd.p ? (pd.released ? "released" : F.pad(pd.p.head)) : ""; color: pd.released ? Theme.pass : Theme.ink3 }
                         Rectangle { id: fam; visible: pd.modelData.count > 1; anchors.verticalCenter: nm.verticalCenter; height: 16; radius: 8
                             width: famT.implicitWidth + 10; color: Theme.glass2

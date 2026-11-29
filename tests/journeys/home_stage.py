@@ -48,10 +48,17 @@ def run(ui):
     # the stage: the composer centred on the window, the conversation you were in above it, the pedestals under it
     home = ui.item("homeView", timeout=20)
     comp = ui.item("homeTitle", timeout=20)
-    free = home.property("freeCx")
-    ui.check(abs(centre_x(ui, comp) - free) < 40, f"the question is centred in the room right of the history: {centre_x(ui, comp)} for {free}")
+    # Home stays centred on the window whether the history is open or folded; its content narrows instead
+    win_cx = home.mapToItem(None, 0, 0).x() + home.width() / 2
+    ui.check(abs(centre_x(ui, comp) - win_cx) < 2, f"the question is centred on the window: {centre_x(ui, comp)} for {win_cx}")
     pane = ui.item("homeHistoryPane")
-    ui.check(comp.mapToItem(None, 0, 0).x() > pane.mapToItem(None, 0, 0).x() + pane.width(), "nothing under the opened history")
+    hist = ui.item("homeHistory")
+    ui.check(comp.mapToItem(None, 0, 0).x() > hist.mapToItem(None, 0, 0).x() + hist.width(), "nothing under the opened history")
+    at =hist.mapToItem(None, 0, 0)
+    edge, col_top = ui.js("Theme.edge"), ui.js("Theme.colTop")
+    win_h = home.mapToItem(None, 0, home.height()).y()
+    ui.check(abs(at.x() - edge) < 1 and abs(at.y() - col_top) < 1 and abs(at.y() + hist.height() - (win_h - edge)) < 1,
+             f"the history stands in the workspace column's frame: {at.x()}, {at.y()}, {hist.height()}")
     notice = ui.item("homeNotice", timeout=10)
     ui.check(ui.sees(TALKS[-1], notice), "the conversation changed last is offered above the question")
     peds = ui.wait_until(lambda: ui.find_all(name="homePedestal") or None, 15, "the pedestals")
@@ -87,9 +94,11 @@ def run(ui):
     # the history folds to the rail and opens again
     ui.click(ui.item("historyFold"))
     ui.settle(900)
-    ui.check(ui.exists("homeHistoryRail") and not ui.exists("homeHistoryPane"), "folded: the rail's capsule")
+    ui.check(ui.exists("homeHistoryRail") and not ui.exists("homeHistoryPane"), "folded: the rail alone")
     ui.settle(700)
-    ui.check(abs(centre_x(ui, comp) - home.property("freeCx")) < 40, "folded: the question moves back to the middle")
+    ui.check(abs(centre_x(ui, comp) - win_cx) < 2, "folded: the question has not moved, still on the window's centre")
+    ui.check(abs(hist.mapToItem(None, 0, 0).y() - col_top) < 1 and abs(hist.width() - 44) < 1,
+             "folded: the rail stands where the workspace's rail does, as wide")
     ui.settle(1500)
     ui.shot("home-stage-folded")
     ui.click(ui.item("historyUnfold"))

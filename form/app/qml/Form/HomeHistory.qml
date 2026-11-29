@@ -3,18 +3,22 @@ import QtQuick.Controls
 import FormNative
 import "F.js" as F
 
-// Home's conversation history, at the left. Opened (Store.homeHistory, remembered) it is a pane of glass the height of
-// the window: search, then every conversation by when it last changed (Today, This week, Earlier), each with the part
-// it made. Folded it is the rail's capsule (the same look as ProjectRail): open, a new conversation, the latest
-// conversations as discs, and Trash and Settings.
+// Home's conversation history, at the left: the workspace's conversation column, in its frame (Home.qml places it on
+// Theme.colTop, an edge from the window's side and foot) and its glass, with the same rail at its left (32 px buttons
+// 34 apart, a hairline between the rail and the column). Folded (Store.homeHistory, remembered) only the rail stays:
+// open, a new conversation, the latest conversations as discs, and Trash and Settings. Opened the glass widens to
+// the column's width over Theme.base with the app's easing, and the conversations fade in beside the rail: search,
+// then every conversation by when it last changed (Today, This week, Earlier), each with the part it made.
 Item {
     id: hh
     objectName: "homeHistory"
-    property real fullH: 600                   // the room under the top row
-    property Item backdrop: null               // what its glass blurs: Home's stage, as the workspace's panes blur the 3D view
+    property real fullH: 600                   // from the line under the ribbon to an edge above the window's foot
+    property Item backdrop: null               // what its glass blurs: the room behind Home, as the workspace's panes blur the 3D view
     readonly property bool open: Store.homeHistory
-    readonly property real openW: 300
-    width: open ? openW : 44
+    property real openW: 324                   // the workspace column's glass: its rail's room and the column
+    property real w: open ? openW : 44
+    Behavior on w { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    width: w; height: fullH
     property string query: ""
     // one row per conversation thread (its newest branch), with something said in it
     readonly property var threads: {
@@ -40,21 +44,41 @@ Item {
     function newConv() { Store.newChat(); Store.talkOpen = true }
     Component.onCompleted: Store.loadConvs()
 
-    // ── opened ──
+    // ── the column's glass: the rail always, the conversations beside it while opened ──
     Glass {
-        id: pane; objectName: "homeHistoryPane"; source: hh.backdrop; visible: hh.open; width: hh.openW; height: hh.fullH; radius: Theme.rPane
-        Item { id: head; x: 16; y: 12; width: parent.width - 28; height: 32
+        id: frame; source: hh.backdrop; width: hh.w; height: hh.fullH; radius: Theme.rPane
+        Column { id: rcol; objectName: "homeHistoryRail"; x: 6; y: 5; spacing: 2
+            RailBtn { objectName: hh.open ? "historyRailFold" : "historyUnfold"; icon: hh.open ? "panel_left_close" : "panel_left_open"
+                tip: hh.open ? "Fold the history to the rail" : "Open the conversation history"; onClicked: Store.homeHistory = !hh.open }
+            RailBtn { icon: "message_square_plus"; tip: "A new conversation"; keys: "Ctrl+Shift+O"; onClicked: hh.newConv() }
+            Item { width: 32; height: 9; visible: hh.threads.length > 0; Rectangle { x: 8; y: 4; width: 16; height: 1; color: Theme.rule } }
+            Repeater { model: hh.threads.slice(0, Math.max(0, Math.min(6, Math.floor((hh.fullH - 220) / 34))))
+                RailBtn { required property var modelData
+                    letter: (modelData.title || "?").replace(/^[^A-Za-z0-9]+/, "").charAt(0).toUpperCase() || "?"
+                    lit: Store.convId === modelData.id && Store.talkOpen; busy: modelData.state === "running"
+                    tip: (modelData.title || "Untitled") + " · " + F.ago(modelData.updated)
+                    onClicked: hh.openConv(modelData) } }
+            Item { width: 32; height: 9; Rectangle { x: 8; y: 4; width: 16; height: 1; color: Theme.rule } }
+            RailBtn { icon: "trash_2"; tip: "Recently deleted designs you can put back"; onClicked: Store.openSettings("backups") }
+            RailBtn { icon: "sliders_horizontal"; tip: "Settings"; keys: "Ctrl+,"; onClicked: Store.openSettings("general") } }
+        // the hairline between the rail and the column, as in a workspace
+        Rectangle { x: 49; y: 10; width: 1; height: parent.height - 20; color: Theme.rule; opacity: pane.opacity; visible: opacity > 0.01 }
+    Item {
+        id: pane; objectName: "homeHistoryPane"; x: 56; width: hh.openW - 56; height: hh.fullH; clip: true
+        opacity: hh.open ? 1 : 0; visible: opacity > 0.01
+        Behavior on opacity { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Item { id: head; x: 4; y: 8; width: parent.width - 12; height: 32
             Row { anchors.verticalCenter: parent.verticalCenter; spacing: 8
                 Txt { text: "Conversations"; font.pixelSize: 15; font.weight: Theme.wSemi; wrapMode: Text.NoWrap; anchors.verticalCenter: parent.verticalCenter }
                 Txt { mono: true; tone: 3; font.pixelSize: 11; text: String(hh.threads.length); anchors.verticalCenter: parent.verticalCenter; visible: hh.threads.length > 0 } }
             Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                 Btn { objectName: "historyNew"; kind: "quiet"; small: true; icon: "message_square_plus"; tip: "A new conversation"; keys: "Ctrl+Shift+O"; onClicked: hh.newConv() }
                 Btn { objectName: "historyFold"; kind: "quiet"; small: true; icon: "panel_left_close"; tip: "Fold the history to the rail"; onClicked: Store.homeHistory = false } } }
-        Field { id: search; objectName: "historySearch"; x: 12; y: head.y + head.height + 8; width: parent.width - 24; placeholder: "Search conversations"
+        Field { id: search; objectName: "historySearch"; x: 0; y: head.y + head.height + 8; width: parent.width - 10; placeholder: "Search conversations"
             onEdited: function (t) { hh.query = t } }
         ListView {
             id: list; objectName: "historyList"
-            x: 8; y: search.y + search.height + 8; width: parent.width - 16; height: foot.y - y - 6; clip: true
+            x: -4; y: search.y + search.height + 8; width: parent.width - 2; height: foot.y - y - 6; clip: true
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { width: 6 }
             model: hh.threads
@@ -90,16 +114,15 @@ Item {
         }
         Txt { visible: hh.threads.length === 0; x: 20; y: list.y + 12; width: parent.width - 40; tone: 3; wrapMode: Text.WordWrap
             text: hh.query ? "No conversation matches “" + hh.query + "”." : "Your conversations with the agent appear here, each with the design it made." }
-        Item { id: foot; x: 8; y: parent.height - height - 8; width: parent.width - 16; height: 34
+        Item { id: foot; x: -4; y: parent.height - height - 8; width: parent.width - 4; height: 34
             Rectangle { width: parent.width; height: 1; color: Theme.rule; y: -4 }
             Row { anchors.verticalCenter: parent.verticalCenter; spacing: 2
                 Btn { kind: "quiet"; small: true; icon: "import"; text: "Import…"; tip: "A .formstudio project, a .formproj, or a conversation"; onClicked: Store.openSheet("import") }
-                Btn { kind: "quiet"; small: true; icon: "folder_open"; tip: "Open the projects folder: " + Bridge.dataDirShort; onClicked: Bridge.openDataFolder() } }
-            Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                Btn { kind: "quiet"; small: true; icon: "trash_2"; tip: "Recently deleted designs you can put back"; onClicked: Store.openSettings("backups") } } }
+                Btn { kind: "quiet"; small: true; icon: "folder_open"; tip: "Open the projects folder: " + Bridge.dataDirShort; onClicked: Bridge.openDataFolder() } } }
+    }
     }
 
-    // ── folded: the rail's capsule ──
+    // one button of the rail (the workspace's rail buttons: 32 px, a round wash under the pointer)
     component RailBtn: Item {
         id: rb
         property string icon: ""
@@ -119,22 +142,5 @@ Item {
         Rectangle { visible: rb.busy; width: 6; height: 6; radius: 3; color: Theme.datum; x: parent.width - 8; y: 3 }
         MouseArea { id: rbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rb.clicked() }
         Tip { show: rbm.containsMouse; text: rb.tip; keys: rb.keys }
-    }
-    Glass {
-        id: rail; objectName: "homeHistoryRail"; source: hh.backdrop; visible: !hh.open; width: 44; radius: 22
-        height: rcol.implicitHeight + 12; y: Math.round((hh.fullH - height) / 2)
-        Column { id: rcol; x: 6; y: 6; spacing: 2
-            RailBtn { objectName: "historyUnfold"; icon: "panel_left_open"; tip: "Open the conversation history"; onClicked: Store.homeHistory = true }
-            RailBtn { icon: "message_square_plus"; tip: "A new conversation"; keys: "Ctrl+Shift+O"; onClicked: hh.newConv() }
-            Item { width: 32; height: 9; visible: hh.threads.length > 0; Rectangle { x: 8; y: 4; width: 16; height: 1; color: Theme.rule } }
-            Repeater { model: hh.threads.slice(0, Math.max(0, Math.min(6, Math.floor((hh.fullH - 220) / 34))))
-                RailBtn { required property var modelData
-                    letter: (modelData.title || "?").replace(/^[^A-Za-z0-9]+/, "").charAt(0).toUpperCase() || "?"
-                    lit: Store.convId === modelData.id && Store.talkOpen; busy: modelData.state === "running"
-                    tip: (modelData.title || "Untitled") + " · " + F.ago(modelData.updated)
-                    onClicked: hh.openConv(modelData) } }
-            Item { width: 32; height: 9; Rectangle { x: 8; y: 4; width: 16; height: 1; color: Theme.rule } }
-            RailBtn { icon: "trash_2"; tip: "Recently deleted designs you can put back"; onClicked: Store.openSettings("backups") }
-            RailBtn { icon: "sliders_horizontal"; tip: "Settings"; keys: "Ctrl+,"; onClicked: Store.openSettings("general") } }
     }
 }

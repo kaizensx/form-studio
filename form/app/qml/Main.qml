@@ -77,6 +77,7 @@ Window {
     // the project rail of a workspace (ProjectRail.qml): folded, the conversation's column gives it its 52 px, so the
     // stage keeps its width; opened, the column and the stage move right of it
     readonly property bool railOn: Store.screen === "work" && !Store.focusView
+    readonly property int homeColW: talk.colW          // Home's history is the workspace's column: the same width
     readonly property real railRoom: railOn ? (Frame.railOpen ? 220 + Theme.gap : 44 + Theme.gap) : 0
     ProjectRail {
         id: rail; z: 7; source: Store.backdrop
@@ -232,7 +233,9 @@ Window {
         ParallelAnimation { id: arrive; property Item target: null
             NumberAnimation { target: arrive.target; property: "opacity"; from: 0; to: 1; duration: Theme.screen * 0.7; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
             NumberAnimation { id: arriveScale; target: arrive.target; property: "scale"; to: 1; duration: Theme.move(Theme.screen); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        Loader { id: homeLd; anchors.fill: parent; active: Store.screen === "home"; onLoaded: stage.enter(item); sourceComponent: Home {} }
+        Loader { id: homeLd; anchors.fill: parent; active: Store.screen === "home"; sourceComponent: Home {}
+            // where Home starts in the window, and the workspace column's width: its history stands in that frame
+            onLoaded: { item.winTop = Qt.binding(function () { return stage.y }); item.colW = Qt.binding(function () { return win.homeColW }); stage.enter(item) } }
         Loader { anchors.fill: parent; active: Store.screen === "work"; onLoaded: stage.enter(item); sourceComponent: Workspace {} }
         Loader { anchors.fill: parent
             active: Store.screen === "designing"; onLoaded: stage.enter(item); sourceComponent: Designing {} }

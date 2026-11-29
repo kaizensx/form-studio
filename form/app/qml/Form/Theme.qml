@@ -62,6 +62,9 @@ QtObject {
     readonly property int capGap: 8         // between the design capsule and its tabs
     readonly property int lineH: 40         // a line of glass on the stage: the ribbon, the options capsule
     readonly property int gridGap: 8        // between a line of glass and what stands under it
+    // where a workspace's conversation column, its rail and its panes begin: under the ribbon's line. Home's history
+    // stands on the same line, so it is the same panel in the same place (Workspace headY, HomeHistory)
+    readonly property int colTop: paneTop + lineH + gridGap
     readonly property int paneW: 332        // the right pane: the Bench, docked
     readonly property int rPane: 22         // panes; capsules are fully round
     // ink

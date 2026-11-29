@@ -130,6 +130,9 @@ class Journeys(unittest.TestCase):
     def test_home_stage(self):              # Home: centred stage, pedestals with arrows, history opened and folded, the shelf
         self.journey("home_stage.py", size="1600x1000")
 
+    def test_home_stage_narrow(self):       # the same in a 1280 x 800 window: centred on the window, narrower beside the history
+        self.journey("home_stage.py", size="1280x800")
+
     def test_design(self):
         self.journey("design.py")
 

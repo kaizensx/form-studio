@@ -28,13 +28,18 @@ Item {
     property bool shelf: false
     onShelfChanged: { showAll = shelf; flick.contentY = 0 }
     readonly property bool stage: !shelf && !fresh
-    // the conversation history at the left (HomeHistory.qml): opened it takes 300 px, folded it is the rail's capsule
+    // the conversation history at the left (HomeHistory.qml): opened it is the workspace's conversation column (its
+    // frame, width and glass), folded it is that column's rail
     readonly property bool historyShown: !chatting && !split && width >= 900
-    readonly property real leftRoom: historyShown ? (Store.homeHistory ? Theme.edge + 300 + 28 : Theme.edge + 44 + 24) : (width < 1000 ? 24 : 48)
+    property real winTop: 0                    // where Home starts in the window (Main: under the top bar)
+    property real colW: 320                    // the workspace's column width (Main: talk.colW)
+    readonly property real historyR: historyShown ? Theme.edge + (Store.homeHistory ? colW : 44) : 0
+    // Home stays centred on the window whatever the history does (owner: nothing slides sideways). Its content narrows
+    // to stay clear of the history instead: the same margin on both sides of the centre line.
+    readonly property real leftRoom: historyShown ? historyR + 28 : (width < 1000 ? 24 : 48)
     readonly property real topPad: 72          // under the top row (logo, search)
-    // the open room right of the history: what Home centres in (owner: opening the history moves everything to the middle of what is left)
-    readonly property real freeL: historyShown ? leftRoom : 0
-    readonly property real freeCx: freeL + (width - freeL) / 2
+    readonly property real freeL: 0
+    readonly property real freeCx: width / 2
     property string order: "recent"           // recent | name
     property string renaming: ""
     property string renameDraft: ""      // what has been typed so far: kept here so a list refresh that rebuilds the card does not wipe it
@@ -71,7 +76,7 @@ Item {
     // one card per conversation thread (its newest branch): a fork is not a second conversation
     readonly property var talks: { var seen = {}; return Store.convs.filter(function (c) {
         var t = c.thread || c.id; if (c.messages <= 0 || seen[t]) return false; seen[t] = true; return true }).slice(0, home.width > 1500 ? 4 : 3) }
-    readonly property real cw: Math.max(320, Math.min(historyShown ? width - leftRoom - 40 : width - 2 * leftRoom, stage ? 1080 : 1200))          // content width: centred on the window, clear of the history
+    readonly property real cw: Math.max(320, Math.min(width - 2 * leftRoom, stage ? 1080 : 1200))          // content width: centred on the window, clear of the history on both sides
     readonly property real heroH: hero.height
     property bool showAll: false              // the shelf shows every row (off: the first row, and "All N designs")
     // "More ways to start" under the composer is open (the purpose, the agent and model, the makers' generators).
@@ -259,8 +264,8 @@ Item {
             anchors.fill: parent; contentHeight: col.implicitHeight + 72; clip: true; boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { width: 6 }
             Column {
+                // (centred on the window: opening or folding the history narrows or widens it about the same centre)
                 id: col; x: Math.max(home.leftRoom, Math.round(home.freeCx - width / 2)); width: home.cw; spacing: 0
-                Behavior on x { enabled: home.entered; NumberAnimation { duration: Theme.move(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.32, 0.72, 0, 1, 1, 1] } }
                 Item { visible: home.shelf; width: 1; height: home.topPad }
 
                 // ════ the question and the bar ════
@@ -619,7 +624,9 @@ Item {
     }
 
     // ── the conversation history, at the left ──
-    HomeHistory { id: history; backdrop: Store.backdrop; visible: home.historyShown; z: 4; x: Theme.edge; y: home.topPad; fullH: home.height - home.topPad - Theme.edge }
+    // the workspace's column frame: from the line under the ribbon (Theme.colTop, in the window) to one edge above the foot
+    HomeHistory { id: history; backdrop: Store.backdrop; visible: home.historyShown; z: 4; x: Theme.edge; y: Theme.colTop - home.winTop
+        openW: 44 + Theme.gap + home.colW - 52; fullH: home.height + home.winTop - Theme.colTop - Theme.edge }
 
     // ── drop anything, anywhere on Home: photos, parts, drawings; a dropped link is a link ──
     DropArea {
