@@ -561,7 +561,10 @@ def assess_drawing(path: Path) -> dict:
             "cannot": ["The depth or height: a drawing is flat. Ask for it, or read it from a dimension in the drawing."],
             "steps": ["create_design: the profile from the drawing (build123d import_svg for SVG; for DXF the outlines "
                       "with the sizes above), extruded, revolved or cut to the depth the person gives",
-                      "ask_measurement for the depth when the drawing does not state it"]}
+                      "ask_measurement for the depth when the drawing does not state it"]
+                     + (["constrain_sketch(path=...): the DXF read as a sketch, repaired (gaps, duplicates, collinear "
+                         "segments) and fully constrained, for add_feature extrude, cut or revolve"]
+                        if path.suffix.lower() == ".dxf" else [])}
 
 
 def assess_archive(path: Path, tolerance: float = 0.02) -> dict:

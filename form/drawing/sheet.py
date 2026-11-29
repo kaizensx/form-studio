@@ -242,7 +242,10 @@ def _draw_linear(d: Dim, horiz: bool, sign: float):
         t = S.text((off - 1.0, d.text_center), d.text, TH, "middle", "baseline", 90, lay)
         d.line_boxes.append([off - 0.3, a, off + 0.3, b])
     nodes.append(t)
-    d.text_boxes.append(S.text_box(t, 0.4))
+    # replaced, not appended: margins() lays each side out once with the view at the sheet origin, and a box left
+    # from that pass sits at the model's own coordinates; for a part not centred on the origin those stale boxes
+    # collided with each other and the scale search fell through to the smallest scale (1:200)
+    d.text_boxes = [S.text_box(t, 0.4)]
     d.nodes = nodes
     # every drawn line (extensions, the line under text set outside) keeps frames and symbols away
     d.line_boxes = [S.bbox(n) for n in nodes if n["kind"] == "line"]

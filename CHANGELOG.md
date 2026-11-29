@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- **Sketch repair and auto-constrain.** `repair_sketch` closes small gaps, removes zero-length and duplicate edges,
+  merges collinear segments and reports self-intersections. `constrain_sketch` infers coincident, horizontal,
+  vertical, concentric, tangent, parallel, perpendicular, equal, symmetric and fix constraints within tolerances,
+  then round-valued dimensions until the sketch is fully constrained. Both report degrees of freedom before and
+  after and every moved point. DXF profiles from triage go through both in one call.
+
+### Fixed
+
+- **Drawings of parts away from the origin.** A part not centred on the origin (an L-bracket with its corner there)
+  was laid out at 1:200; a dimension kept stale text boxes from the margin pass, which collided. It now gets the
+  same scale as the centred part.
+
 ### Changed
 
 - **Hiding the tools folds them to the side.** The eye at the ribbon's right end now narrows it, in one smooth glide,

@@ -841,6 +841,12 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
   vertical, dimensions solved live by form.sketch2d with the degrees of freedom left, each dimension a parameter of
   the design. The sketch is data inside its feature's method, so `get_sketch` and `edit_sketch` (MCP) and `form
   sketch` read and change exactly what the editor shows.
+- **Sketch repair and auto-constrain.** `repair_sketch` closes gaps up to a tolerance, removes zero-length and
+  duplicate edges, merges collinear segments and reports self-intersections; `constrain_sketch` adds the coincident,
+  horizontal, vertical, concentric, tangent, parallel, perpendicular, equal, symmetric (about the origin's axes) and
+  fix constraints the geometry shows, then dimensions at round values until no degree of freedom is left. Both
+  report the degrees of freedom before and after and every point that moved, with any beyond the tolerance listed
+  apart. A DXF profile is read, repaired and constrained in one call (`constrain_sketch(path=...)`).
 - **End conditions on extrude, cut and revolve.** Blind, through all, up to next, up to a picked face, up to a
   vertex, offset from a face, mid-plane; a second direction with its own condition; reverse; a draft angle; a thin
   wall (one side, centred, or two thicknesses). A revolve turns by an angle, two angles, centred, or up to a face
@@ -1007,7 +1013,7 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 | OpenSCAD | Builds `.scad` designs; Customizer ranges become parameters |
 | Blender | Photoreal renders; its 3D-Print Toolbox checks when the add-on is installed |
 | Your slicer | Slices, and opens the 3MF or G-code in it |
-| Any MCP client | The full engine over 174 tools ([MCP reference](MCP.md)) |
+| Any MCP client | The full engine over 176 tools ([MCP reference](MCP.md)) |
 
 When a program's version outside the supported range is why something failed, the error names the supported versions
 and what to do.

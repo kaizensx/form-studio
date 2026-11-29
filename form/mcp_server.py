@@ -1879,6 +1879,57 @@ def build() -> MCPServer:
         out["pipeline"] = job_digest(await _wait_job(st, jid, 45))
         return await _with_views(st, project, out)
 
+    async def _sketch_fix(kind, project, feature, sketch, path, tol, angle_tol, save, expect_head, ctx):
+        st = studio()
+
+        def go():
+            from . import modelling, sketchfix
+            if path:
+                if kind == "constrain":
+                    return {"saved": False, **sketchfix.import_profile(path, tol, angle_tol)}
+                raw = sketchfix.from_dxf(path)
+                skipped = raw.pop("skipped", {})
+                return {"saved": False, **sketchfix.repair(raw, tol, angle_tol), "skipped_entities": skipped}
+            p = st.load(project) if project else None
+            data = sketch if sketch is not None else modelling.get_sketch(st, p, feature)["sketch"] if p else None
+            if data is None:
+                raise ValueError("Give a project and feature, a sketch, or the path of a DXF profile.")
+            fn = sketchfix.constrain if kind == "constrain" else sketchfix.repair
+            rep = fn(data, tol, angle_tol)
+            if not (save and p and feature):
+                return {"saved": False, **rep}
+            eops, _new = modelling.sketch_edit_ops(st, p, feature, None, rep["sketch"])
+            r = modelling.commit(st, p, eops, expect_head, _origin(ctx),
+                                 note=f"{'Constrained' if kind == 'constrain' else 'Repaired'} the sketch of {feature}")
+            return {"saved": True, "head": r["head"], "summary": r["said"], **rep}
+        try:
+            return await _run(go)
+        except Exception as e:                      # noqa: BLE001 - every refusal comes back with its reason
+            return {"ok": False, "error": str(e), "hint": getattr(e, "hint", "") or "Nothing was changed."}
+
+    @mcp.tool(annotations=RW)
+    async def constrain_sketch(project: str = "", feature: str = "", sketch: dict | None = None, path: str = "",
+                               tol: float = 0.05, angle_tol: float = 1.0, save: bool = False,
+                               expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Auto-constrain a sketch (a feature's, a sketch object, or a DXF profile at path, repaired first): adds
+        coincident, horizontal/vertical, concentric, tangent, parallel/perpendicular, equal, symmetric (about the
+        origin's axes) and fix constraints the geometry shows within tol (mm) and angle_tol (degrees), then dimensions
+        at round values until fully constrained. Each is kept only if the sketch solves and the degrees of freedom
+        drop. Returns dof before and after, what was added and why, and every point the solve moved (moved_beyond_tol
+        lists those beyond tol). save=True writes it to the feature as one revision (named dimensions become
+        parameters); otherwise nothing is saved."""
+        return await _sketch_fix("constrain", project, feature, sketch, path, tol, angle_tol, save, expect_head, ctx)
+
+    @mcp.tool(annotations=RW)
+    async def repair_sketch(project: str = "", feature: str = "", sketch: dict | None = None, path: str = "",
+                            tol: float = 0.05, angle_tol: float = 1.0, save: bool = False,
+                            expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Repair a sketch (a feature's, a sketch object, or a DXF profile at path): closes gaps up to tol (mm), removes
+        zero-length and duplicate edges, merges collinear segments (within angle_tol degrees) and reports
+        self-intersections. No point moves more than tol; every moved point is listed. Returns dof before and after
+        and whether the profile is closed. save=True writes it to the feature as one revision."""
+        return await _sketch_fix("repair", project, feature, sketch, path, tol, angle_tol, save, expect_head, ctx)
+
     @mcp.tool(annotations=RW)
     async def standard_part(action: str = "search", query: str = "", spec: dict | None = None, project: str = "",
                             at: list[float] | None = None, normal: list[float] | None = None, depth: float | None = None,
