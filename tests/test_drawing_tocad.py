@@ -4,6 +4,7 @@ DXF and PDF, so the ground truth is the solid they were drawn from. Each is read
 compared. Failure paths: unreadable files, a conflicting dimension, a disagreeing scale, missing views, no
 dimensions. Each must ask or report, never build silently."""
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -112,7 +113,8 @@ class Fixtures(unittest.TestCase):
         self.assertGreaterEqual(ov["rebuilt_lines_matched"], 0.99, (name, fmt, ov))
         self.assertEqual(dm["fail"], 0, (name, fmt, dm["rows"]))
         self.assertEqual(dm["pass"], dm["read"], (name, fmt, dm["rows"]))
-        self.assertGreater(dm["read"], 5)
+        # the drawing no longer writes an overall size beside an equal diameter ("55" beside "Ø55"): the shaft has 5
+        self.assertGreaterEqual(dm["read"], 5)
         truth, _ = PARTS[name]()
         self.assertAlmostEqual(shape.volume, truth.volume, delta=0.002 * truth.volume)
         self.assertEqual(conv["facts"]["projection"], projection)
@@ -145,7 +147,9 @@ class Fixtures(unittest.TestCase):
             self.assertEqual(conv["model"]["axis"], "x")
             self.assertEqual(len(conv["model"]["steps"]), 3)
             self.assertEqual(sum(c["kind"] == "chamfer" for c in conv["model"]["corners"]), 2)
-            self.assertEqual(conv["facts"]["scale"], "1:2")
+            # the scale the sheet states (the scale search stops one ISO step below the views: 1:1 for the shaft)
+            shape, vals = PARTS["shaft"]()
+            self.assertEqual(conv["facts"]["scale"], "%d:%d" % tuple(_made(shape, vals)["scale"]))
 
     def test_l_bracket_with_fillets_and_holes_on_two_axes(self):
         for fmt in ("svg", "dxf", "pdf"):
@@ -205,7 +209,9 @@ class FailurePaths(unittest.TestCase):
         self.assertNotIn("source", out)
 
     def test_scale_that_disagrees_asks(self):
-        f = fixture("lbracket", "svg", edit=lambda t: t.replace(">1:1</text>", ">1:2</text>"))
+        # whatever scale the sheet states (the L-bracket draws at 2:1 since off-origin parts keep their scale), a
+        # different one written in its place
+        f = fixture("lbracket", "svg", edit=lambda t: re.sub(r">\d+:\d+</text>", ">1:5</text>", t, count=1))
         out = tocad.convert(f)
         self.assertEqual(out["status"], "ask")
         self.assertTrue(any("scale" in q["question"] for q in out["questions"]), out["questions"])
