@@ -119,13 +119,14 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `190fc1f9` (2026-11-29). 2 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
+Base `origin/dev` at `ff68b20d` (2026-11-29). 2 merged, 0 superseded, 3 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `b5f6cca1` 2026-11-29 `Compatibility matrix 24c366ce42` | its own history (349 commits, no common ancestor with the base): not meant to merge |
-| `ci-green` | ahead | `c039ca27` 2026-11-29 `Windows file locks, a quadratic face attribution, and journeys that...` | **7 commits not in the base (7 without a patch twin); would change `.github/workflows/ui.yml`, `form/__main__.py`, `form/app/main.py`, `form/app/qml/Form/Results.qml`, `form/app/qml/Form/Viewport.qml`, `form/app/qml/Form/Workspace.qml` and 34 more; 139 of 1559 added lines stand in the base** |
-| `dev` | merged | `190fc1f9` 2026-11-29 `A front search not run yet is an empty front: the chart and the car...` | merged into dev at `190fc1f9` on 2026-11-29 |
+| `ci-assets` | separate | `660ae09b` 2026-11-29 `Benchmark suites for ff68b20db1` | its own history (351 commits, no common ancestor with the base): not meant to merge |
+| `ci-green` | conflicts | `c039ca27` 2026-11-29 `Windows file locks, a quadratic face attribution, and journeys that...` | **7 commits not in the base (7 without a patch twin); would conflict in `tests/journeys/stage_space.py`; 139 of 1559 added lines stand in the base** |
+| `dev` | merged | `ff68b20d` 2026-11-29 `Status: pane-collapse merged` | merged into dev at `ff68b20d` on 2026-11-29 |
+| `home-variants` | ahead | `0a2cb2b2` 2026-11-29 `start journey: a waiting concept group is offered on Home above the...` | **11 commits not in the base (11 without a patch twin); would change `docs/STATUS.md`, `form/app/qml/Form/Glass.qml`, `form/app/qml/Form/Home.qml`, `form/app/qml/Form/HomeHistory.qml`, `form/app/qml/Form/HomePedestals.qml`, `form/app/qml/Form/MiniView.qml` and 14 more; 291 of 866 added lines stand in the base** |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `pane-collapse` | ahead | `dad1db79` 2026-11-29 `The pane steps back like the conversation: a click on the empty sta...` | **1 commits not in the base (1 without a patch twin); would change `form/app/qml/Form/Store.qml`, `form/app/qml/Form/Viewport.qml`, `form/app/qml/Form/Workspace.qml`, `tests/journeys/stage_space.py`; 6 of 76 added lines stand in the base** |
+| `ribbon-fold` | ahead | `86c3d0f3` 2026-11-29 `Hiding the tools folds the ribbon to a capsule at its row's right end` | **1 commits not in the base (1 without a patch twin); would change `CHANGELOG.md`, `docs/design/directions/i/IA.md`, `form/app/qml/Form/ToolRibbon.qml`, `form/app/qml/Form/Tour.qml`, `form/app/qml/Form/Workspace.qml`, `tests/journeys/dock_modes.py` and 4 more; 7 of 313 added lines stand in the base** |
 <!-- branches:end -->

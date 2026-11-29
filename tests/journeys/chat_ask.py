@@ -129,7 +129,7 @@ def run(ui):
     # ── opening a conversation opens its design ──
     ui.run_js("Store.home()")
     ui.wait_until(lambda: ui.store.get("screen") == "home" and ui.store.get("pid") == "", 10, "Home")
-    rows = lambda: [r for r in ui.find_all(name="homeConversation") if r.property("modelData")["id"] == conv]
+    rows = lambda: [r for r in ui.find_all(name="historyRow") if r.property("modelData")["id"] == conv]
     ui.wait_until(rows, 10, "the conversation on Home")
     ui.settle(1500)                                  # Home lays itself out (its cards arrive one by one)
     ui.click(rows()[0])

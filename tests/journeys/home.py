@@ -56,10 +56,25 @@ def run(ui):
     # a conversation about the design that will be deleted
     conv = ui.api("/conversations", {"project": ids["Zebra hook"], "agent": "fake"})
     ui.run_js("Store.reloadStudio()")
-    # the shelf shows its first row: the designs that fit, then "All 7 designs" for the rest
-    more = ui.item("designsMore", timeout=20)
-    ui.check(ui.sees("All 7 designs", more), "the last place on the shelf counts every design")
-    ui.check(0 < len(ui.find_all(name="projectCard")) < 7, "the first row shows only what fits")
+    # Home's stage: one page of pedestals under the composer, arrows for the rest, and "All 7 designs" for the shelf
+    ui.wait_until(lambda: ui.find_all(name="homePedestal") or None, 20, "the pedestals")
+    ui.check(0 < len(ui.find_all(name="homePedestal")) < 7, "one page of designs, not all of them")
+    ui.check(ui.exists("homePedNext"), "an arrow to the next designs")
+    more = ui.item("homeAllDesigns", timeout=20)
+    ui.check(ui.sees("All 7 designs", more), "the shelf link counts every design")
+    # Home at rest draws nothing: no clock, no shimmer, no breathing light while the window is not touched. (The
+    # pointer first goes where nothing answers to it: a pedestal under it turns its part, as it should while hovered.)
+    # The keyboard leaves the composer too: its caret blinks twice a second by design (Caret.qml), which is a field
+    # waiting for words, not Home redrawing.
+    ui.hover("homeTitle")
+    ui.run_js("win.contentItem.forceActiveFocus()")
+    ui.settle(1500)
+    n = frames(ui, 2000)
+    print(f"HOME IDLE: {n} frames in 2 s", flush=True)
+    ui.check(n <= 2, f"Home redraws at rest: {n} frames in 2 s")
+    ui.shot("home-stage")
+    ui.click(more)
+    ui.wait_until(lambda: len(ui.find_all(name="projectCard")) == 7, 20, "seven cards")
     # nothing is in the trash yet, so the shelf has no Trash link; a card's second line says what the design is,
     # and the one whose checks ran and pass says nothing more
     ui.check(not ui.exists("homeTrash"), "no Trash link while the trash is empty")
@@ -77,20 +92,6 @@ def run(ui):
         ui.check("check" not in line and ui.find(name="cardCheckDot", within=echo) is None, f"all passing: the line says what the design is: {line}")
     ui.settle(900)
     ui.shot("home-shelf")
-    # Home at rest draws nothing: no clock, no shimmer, no breathing light while the window is not touched. (The
-    # pointer first goes where nothing answers to it: a card under it turns its part, as it should while hovered.)
-    # The keyboard leaves the composer too: its caret blinks twice a second by design (Caret.qml), which is a field
-    # waiting for words, not Home redrawing.
-    ui.hover("homeTitle")
-    ui.run_js("win.contentItem.forceActiveFocus()")
-    ui.settle(1500)
-    n = frames(ui, 2000)
-    print(f"HOME IDLE: {n} frames in 2 s", flush=True)
-    ui.check(n <= 2, f"Home redraws at rest: {n} frames in 2 s")
-    ui.click(more)
-    ui.wait_until(lambda: len(ui.find_all(name="projectCard")) == 7, 20, "seven cards")
-    ui.settle(900)
-    ui.shot("home-grid")
 
     # ── filter ──
     ui.click_text("Released")
