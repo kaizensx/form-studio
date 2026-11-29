@@ -99,6 +99,9 @@ def markdown(res: dict) -> str:
               "- The repair mutations are synthetic. Real failures written by an agent are more varied; the rewrites "
               "cover fillet, chamfer, boolean, loft and shell failures only.",
               "- Ergonomics is not scored: there is no sourced table of grip sizes or button forces in Form Studio yet.",
+              "- The safe fixes are applied by `design_rules(apply=True)` as their own revision, undoable rule by rule; "
+              "they do not go through the background refinement job, whose operators add geometry features rather "
+              "than change parameter values. Folding them in needs a parameter-patch kind of refine operator.",
               ""]
     return "\n".join(lines)
 
