@@ -117,7 +117,7 @@ instead.
 
 ## Tools at a glance
 
-174 tools. Read-only tools never change a project.
+176 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -169,6 +169,8 @@ instead.
 | [`add_feature`](#add_feature) | changes | Add a feature to a Python design as a new revision, built in the kernel; returns the head, build_log and a six-view sheet and a section: look. |
 | [`get_sketch`](#get_sketch) | read-only | Get the sketch of a feature made from one (extrude, cut, revolve): its plane, points, entities (line, circle, arc) and constraints, solved by form.sketch2d: point positions, the profile, degrees of freedom left, and the named dimensions with their values (each is a parameter "<feature>_<name>"). |
 | [`edit_sketch`](#edit_sketch) | changes | Edit a feature's sketch with ops (or send the whole sketch), as one revision. |
+| [`constrain_sketch`](#constrain_sketch) | changes | Auto-constrain a sketch (a feature's, a sketch object, or a DXF profile at path, repaired first): adds coincident, horizontal/vertical, concentric, tangent, parallel/perpendicular, equal, symmetric (about the origin's axes) and fix constraints the geometry shows within tol (mm) and angle_tol (degrees), then dimensions at round values until fully constrained. |
+| [`repair_sketch`](#repair_sketch) | changes | Repair a sketch (a feature's, a sketch object, or a DXF profile at path): closes gaps up to tol (mm), removes zero-length and duplicate edges, merges collinear segments (within angle_tol degrees) and reports self-intersections. |
 | [`standard_part`](#standard_part) | changes | Standard parts to buy (screws, nuts, washers, inserts, bearings, dowels, collars, shafts, LM bushings, GT2 pulleys and belts, NEMA motors, V-Slot extrusion and T-nuts, magnets, O-rings), generated from published tables: every dimension names its standard and table, or the maker's datasheet. |
 | [`bom`](#bom) | changes | The parts list a buyer orders from: purchased items grouped by standard designation (e.g. "ISO 4762 M5×12 A2-70") with quantity, material and mass (the maker's catalogue value, else the modelled volume on the B-rep times the sourced density, else none), the made parts with their mass (mass_properties), and supplier numbers. |
 | [`board_import`](#board_import) | changes | Bring a circuit board in and get an enclosure that is checked against it. |
@@ -1312,6 +1314,45 @@ is saved then. preview=True builds and reports. The checks run again on the save
 | `sketch` | object \| null |  |
 | `expect_head` | integer \| null |  |
 | `preview` | boolean |  |
+
+### `constrain_sketch`
+
+Auto-constrain a sketch (a feature's, a sketch object, or a DXF profile at path, repaired first): adds
+coincident, horizontal/vertical, concentric, tangent, parallel/perpendicular, equal, symmetric (about the
+origin's axes) and fix constraints the geometry shows within tol (mm) and angle_tol (degrees), then dimensions
+at round values until fully constrained. Each is kept only if the sketch solves and the degrees of freedom
+drop. Returns dof before and after, what was added and why, and every point the solve moved (moved_beyond_tol
+lists those beyond tol). save=True writes it to the feature as one revision (named dimensions become
+parameters); otherwise nothing is saved.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string |  |
+| `feature` | string |  |
+| `sketch` | object \| null |  |
+| `path` | string |  |
+| `tol` | number |  |
+| `angle_tol` | number |  |
+| `save` | boolean |  |
+| `expect_head` | integer \| null |  |
+
+### `repair_sketch`
+
+Repair a sketch (a feature's, a sketch object, or a DXF profile at path): closes gaps up to tol (mm), removes
+zero-length and duplicate edges, merges collinear segments (within angle_tol degrees) and reports
+self-intersections. No point moves more than tol; every moved point is listed. Returns dof before and after
+and whether the profile is closed. save=True writes it to the feature as one revision.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string |  |
+| `feature` | string |  |
+| `sketch` | object \| null |  |
+| `path` | string |  |
+| `tol` | number |  |
+| `angle_tol` | number |  |
+| `save` | boolean |  |
+| `expect_head` | integer \| null |  |
 
 ### `standard_part`
 
