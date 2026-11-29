@@ -125,10 +125,10 @@
   .sc-p li:nth-child(n+3) { display: none; }
   .sc-card .sc-built { display: none; }
 }
-@media (max-width: 1100px) { .sc-card { width: min(360px, 40vw); } .sc-apart input { width: 110px; } }
+@media (max-width: 1100px) { .sc-card { width: min(360px, 36vw); } .sc-apart input { width: 110px; } }
 
-/* phone: the model in the top half, the card under it scrolling by */
-@media (max-width: 760px) {
+/* phone and tablet: the model in the top half, the card under it scrolling by */
+@media (max-width: 900px) {
   .sc-head { padding-top: 32px; }
   .sc-strip { top: 66px; padding: 0 12px; }
   .sc-spec { min-height: 170vh; padding: 62vh 16px 30vh; }
@@ -142,6 +142,6 @@
   .sc-drawer[hidden] { transform: translateY(24px); }
   .sc-n dd { font-size: 15px; }
 }
-@media (max-width: 760px) { .sc-stage.hold > :not(canvas) { display: none; } }
+@media (max-width: 900px) { .sc-stage.hold > :not(canvas) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sc-card, .sc-stage canvas, .sc-drawer { transition: none; } .sc-load::after { animation: none; } }
 .reduce .sc-card, .reduce .sc-stage canvas { transition: none; }

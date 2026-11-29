@@ -143,3 +143,10 @@
 .sc-head h1.pg-title { margin-bottom: 34px; }
 .lost h1.pg-title { margin-bottom: 22px; }
 @media (max-width: 760px) { .prose h1.pg-title { margin-bottom: 24px; } .gallery-head h1.pg-title { margin-bottom: 10px; } .sc-head h1.pg-title { margin-bottom: 26px; } }
+
+/* sponsoring: quiet, in the app's language (the heart takes the datum colour, nothing else asks for attention) */
+.foot .sponsor, .toc .src.sponsor a, .docs-sponsor { display: inline-flex; align-items: center; gap: 6px; }
+.foot .sponsor .ic, .toc .src.sponsor .ic, .docs-sponsor .ic, .h-sponsor .ic { width: 14px; height: 14px; fill: none; stroke: var(--datum); stroke-width: 1.8; }
+.toc .src.sponsor { margin-top: 8px; }
+.docs-sponsor { margin: 28px 0 0; font-size: 14px; color: var(--ink2); }
+.docs-sponsor a { margin-left: 4px; }

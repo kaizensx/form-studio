@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 REPO = "https://github.com/kaizensx/form-studio"
+SPONSOR = "https://github.com/sponsors/kaizensx"
 
 # key, label, path from the site root; a list instead of a path is a group (a menu in the bar, a section in the sheet)
 LINKS = [
@@ -26,6 +27,7 @@ ICONS = """<svg width="0" height="0" style="position:absolute" aria-hidden="true
 <symbol id="ic-chev" viewBox="0 0 24 24"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></symbol>
 <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z"/></symbol>
 <symbol id="ic-gh" viewBox="0 0 24 24"><path d="M9 19c-4 1.3-4-2-6-2.5m12 4.5v-3.4a3 3 0 00-.8-2.3c2.7-.3 5.5-1.3 5.5-6a4.6 4.6 0 00-1.3-3.2 4.3 4.3 0 00-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 00-6 0C6.5 2.6 5.5 2.9 5.5 2.9a4.3 4.3 0 00-.1 3.2A4.6 4.6 0 004 9.3c0 4.6 2.8 5.6 5.5 6a3 3 0 00-.8 2.3V21"/></symbol>
+<symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.3C1.7 7.6 3.8 4.5 7 4.5c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3.2 0 5.3 3.1 4.2 6.2C19.5 15.4 12 20 12 20z"/></symbol>
 <symbol id="ic-dc" viewBox="0 0 24 24"><path d="M8.5 7.5a12 12 0 017 0M7 17c3 1.3 7 1.3 10 0M8.6 4.8A16 16 0 004.5 6.5C2.8 9.4 2 12.5 2.3 16.2a15.6 15.6 0 004.8 2.3l1.1-1.9M15.4 4.8a16 16 0 014.1 1.7c1.7 2.9 2.5 6 2.2 9.7a15.6 15.6 0 01-4.8 2.3l-1.1-1.9"/><circle cx="9" cy="12.5" r="1.2"/><circle cx="15" cy="12.5" r="1.2"/></symbol>
 </defs></svg>"""
 
@@ -99,7 +101,7 @@ def nav(prefix: str, current: str = "", animated: bool = False) -> str:
     </div>
   </div>
   <div class="menu" id="menu" hidden>
-    <ul>{sheet}<li><a href="https://discord.gg/b6ZgyndkmS">Discord</a></li><li><a href="{REPO}">GitHub</a></li></ul>
+    <ul>{sheet}<li><a href="https://discord.gg/b6ZgyndkmS">Discord</a></li><li><a href="{REPO}">GitHub</a></li><li><a href="{SPONSOR}">Sponsor</a></li></ul>
   </div>
   <span class="scrolled-bar" id="scroll-bar" aria-hidden="true"></span>
 </header>
@@ -119,7 +121,7 @@ def foot(prefix: str) -> str:
       <nav aria-label="Product"><span class="cap">Product</span><a href="{home}#top">Overview</a><a href="{home}#drawing">Drawing</a><a href="{prefix}showcase/">Showcase</a><a href="{home}#designs">Designs</a><a href="{home}#demos">See it work</a><a href="{home}#capabilities">Capabilities</a><a href="{home}#agent">Agents</a><a href="{home}#download">Download</a><a href="{home}#faq">Questions</a></nav>
       <nav aria-label="Measured"><span class="cap">Measured</span><a href="{prefix}measure/">How we measure</a><a href="{prefix}benchmarks.html">Benchmarks</a><a href="{prefix}bench/">Build timings</a><a href="{prefix}compat/">Compatibility</a><a href="{prefix}status/">Status</a></nav>
       <nav aria-label="Docs"><span class="cap">Docs</span><a href="{prefix}docs/features.html">Features</a><a href="{prefix}docs/app.html">The app</a><a href="{prefix}docs/cli.html">Command line</a><a href="{prefix}docs/mcp.html">MCP tools</a><a href="{prefix}docs/changelog.html">Changelog</a></nav>
-      <nav aria-label="Community"><span class="cap">Community</span><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="{REPO}/discussions">Discussions</a><a href="{REPO}/issues/new/choose">Report an issue</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contributing</a></nav>
+      <nav aria-label="Community"><span class="cap">Community</span><a class="sponsor" href="{SPONSOR}"><svg class="ic" aria-hidden="true"><use href="#ic-heart"/></svg>Sponsor</a><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="{REPO}/discussions">Discussions</a><a href="{REPO}/issues/new/choose">Report an issue</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contributing</a></nav>
     </div>
     <p class="foot-note">No cookies, trackers or third-party requests. Form Studio runs on your computer and never uploads your files or sends them to a machine on its own.</p>
     <p class="foot-note"><a href="{REPO}/blob/main/THIRD_PARTY_NOTICES.md">Open-source licences</a></p>

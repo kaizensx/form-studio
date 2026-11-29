@@ -14,7 +14,7 @@ const BASE = "../assets/showcase/";
 const $ = (s, r = document) => r.querySelector(s);
 const PALETTE = [0x5fb3c9, 0xd9a35b, 0x8fb57a, 0xc97a6b, 0x9a8fd0, 0xc9c27a, 0x6fa0d8, 0xd08fb4, 0x7ac9b0, 0xb0a08f, 0x8aa1b5, 0xd8b98a];
 const ROLE_C = { structure: "#8a929b", interface: "#3ee6ff", access: "#d9a35b", finish: "#8fb57a" };
-const phone = () => innerWidth <= 760;
+const phone = () => innerWidth <= 900;
 const num = (v) => (typeof v === "number" ? (Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(2)).toLocaleString("en-GB") : esc(v));
 
 const stage = $("#sc-stage"), canvas = $("#sc-canvas"), list = $("#sc-list"), strip = $("#sc-strip");
@@ -131,7 +131,8 @@ function applyModes(S) {
 // the free room the model may fill: right of the card on a desk, the top of the screen on a phone
 // (below the strip: while the page's heading is on screen the room is lower and smaller, and it grows as it goes)
 function room(W, H) {
-  const below = strip.getBoundingClientRect().bottom - stage.getBoundingClientRect().top;
+  // the strip only pushes the room down while the stage is pinned at the top; at the page's end the stage scrolls away
+  const st = stage.getBoundingClientRect().top, below = st < 0 ? 0 : strip.getBoundingClientRect().bottom - st;
   if (phone()) {
     const y = Math.max(126, below + 40), bottom = H * 0.56;
     stage.classList.toggle("hold", y > bottom - 160);       // the page's heading is still up: the bar waits below it
