@@ -18,6 +18,11 @@
   reads the dimensions, recognises the features and writes a design with every size a parameter, specified where
   the drawing states it and assumed where it does not. It then draws the part again and reports how closely the
   lines and every dimension match. Missing views or conflicting dimensions are asked about, never guessed.
+- **A local HTTP API.** `form serve-api [--port]` serves every MCP tool as `POST /v1/tools/{name}`, generated from
+  the same tool layer, with an OpenAPI 3.1 document at `/openapi.json`, docs at `/docs` (no CDN), resource routes for
+  projects, revisions, render and export, background jobs polled or streamed as server-sent events, and export
+  downloads. It listens on 127.0.0.1 only unless `--allow-remote` is given, needs a bearer token made on first run
+  (kept with 0600 permissions), has CORS off and a body limit, and cannot approve a release. See docs/HTTP_API.md.
 
 ### Fixed
 

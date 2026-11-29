@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Form Studio HTTP API</title>
+<style>
+:root { --bg:#f7f7f5; --fg:#1b1b1a; --mute:#6b6b66; --line:#deded8; --card:#fff; --acc:#2f5bd3; }
+@media (prefers-color-scheme: dark) { :root { --bg:#151514; --fg:#ecece8; --mute:#9a9a93; --line:#2c2c2a; --card:#1d1d1c; --acc:#8aa6ff; } }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+main { max-width:980px; margin:0 auto; padding:32px 16px 64px; }
+h1 { font-size:26px; margin:0 0 4px; } p.lead { color:var(--mute); margin:0 0 24px; }
+input { width:100%; box-sizing:border-box; padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font:inherit; margin-bottom:16px; }
+details { background:var(--card); border:1px solid var(--line); border-radius:10px; margin:8px 0; }
+summary { cursor:pointer; padding:10px 14px; display:flex; gap:10px; align-items:baseline; }
+.m { font:600 12px ui-monospace, Menlo, monospace; padding:2px 6px; border-radius:5px; background:var(--acc); color:var(--bg); }
+.p { font-family:ui-monospace, Menlo, monospace; font-size:13.5px; } .s { color:var(--mute); font-size:13.5px; }
+.body { padding:0 14px 14px; } pre { white-space:pre-wrap; overflow-x:auto; font:12.5px/1.45 ui-monospace, Menlo, monospace; background:var(--bg); padding:10px; border-radius:8px; }
+code { font-family:ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+<h1>Form Studio HTTP API</h1>
+<p class="lead">Every MCP tool as a local endpoint. Send <code>Authorization: Bearer &lt;token&gt;</code> (the token is in <code>&lt;data folder&gt;/http_api_token</code>). The machine-readable spec is <a href="/openapi.json">/openapi.json</a>.</p>
+<input id="q" type="search" placeholder="Filter operations" aria-label="Filter operations">
+<div id="ops">Loading /openapi.json…</div>
+</main>
+<script>
+(async () => {
+  const el = document.getElementById("ops"), q = document.getElementById("q");
+  let spec;
+  try { spec = await (await fetch("/openapi.json")).json(); } catch (e) { el.textContent = "Could not load /openapi.json: " + e; return; }
+  const rows = [];
+  for (const [path, ops] of Object.entries(spec.paths))
+    for (const [method, op] of Object.entries(ops)) rows.push({ path, method, op });
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function draw() {
+    const f = q.value.toLowerCase();
+    el.innerHTML = rows.filter(r => !f || (r.path + " " + (r.op.summary || "")).toLowerCase().includes(f)).map(r => {
+      const schema = r.op.requestBody?.content?.["application/json"]?.schema;
+      return `<details><summary><span class="m">${r.method.toUpperCase()}</span><span class="p">${esc(r.path)}</span><span class="s">${esc(r.op.summary)}</span></summary>
+        <div class="body"><pre>${esc(r.op.description || "")}</pre>${schema ? `<pre>${esc(JSON.stringify(schema, null, 2))}</pre>` : ""}</div></details>`;
+    }).join("");
+  }
+  q.addEventListener("input", draw);
+  document.querySelector(".lead").insertAdjacentHTML("beforeend", ` ${spec["x-tool-count"]} tools, API ${esc(spec.info.version)}.`);
+  draw();
+})();
+</script>
+</body>
+</html>

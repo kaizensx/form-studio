@@ -389,6 +389,9 @@ def main(argv=None):
     if argv[:1] == ["backup"]:                     # backups of designs and conversations, recently deleted (form/backup.py)
         from .backup import main as backup_main
         return backup_main(argv[1:])
+    if argv[:1] == ["serve-api"]:                  # the local HTTP API over the same tools (form/http_api.py)
+        from .http_api import main as api_main
+        return api_main(argv[1:])
     if argv[:1] == ["tool"]:                       # any MCP tool, headless, with the same arguments and rules
         return _tool(argv[1:])
     if argv[:1] == ["capabilities"]:
@@ -414,6 +417,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("app", help="open the desktop app (needs the [app] extra)")
     sub.add_parser("serve", help="start the bench on loopback")
+    sub.add_parser("serve-api", help="the local HTTP API: every MCP tool as an endpoint (--port, docs/HTTP_API.md)")
     m = sub.add_parser("mcp", help="MCP server over stdio")
     m.add_argument("--no-bench", action="store_true")
     sub.add_parser("setup", help="find what is missing and fix what you choose (--check, --yes, --dry-run)")
