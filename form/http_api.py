@@ -159,6 +159,8 @@ class Tools:
             raise map_error(name, e) from e
 
     def close(self):
+        if self.loop.is_closed():           # closed already: nothing to stop (close is safe to call twice)
+            return
         self.loop.call_soon_threadsafe(self.loop.stop)
         for _ in range(100):
             if not self.loop.is_running():
