@@ -546,11 +546,11 @@ scene("intel", [380, 110, 1040, 780], () => {
       <p class="fine">${(r.fixes || []).length ? `${r.fixes.length} fixes ranked as edits.` : "No safe fix to apply here."} Each deduction names its cause and source. Not a verdict.</p></div>`;
   const e = M.intent, ch = (e.changes || []).filter((c) => c.to !== c.from);
   const lbl = (k) => (pr(k) || {}).label || k;
-  const kept = [...new Set((e.kept || []).map((k) => k.param).filter((k) => pr(k)))].map(lbl);
+  const kept = [...new Set((e.kept || []).map((k) => k.param).filter((k) => pr(k) && !pr(k).label.includes(":")))].map(lbl);
   return `${top("Check")}${ribbon("Check")}${pane("Check", card, null, "card").replace(/<header>[\s\S]*?<\/ul>/, "<header><b>Check</b></header>")}${cube()}${rail(true)}
     <section class="tw-col d-glass"><header><i class="dot pass"></i><b>${esc(D.design.name)}</b></header>
       <p class="you">${esc(e.text)}</p><p class="tool">${I("spark", 14)}intent_edit<span class="mono">keeps ratios</span></p>
-      <ul class="tw-chg">${ch.map((c) => `<li><b>${esc(lbl(c.param))}</b><span class="mono">${num(c.from)} → <em>${num(c.to)}</em> mm</span><span class="why">${esc(c.why)}</span></li>`).join("")}</ul>
+      <div class="tw-chg">${ch.map((c) => `<div class="c"><b>${esc(lbl(c.param))}</b><span class="mono">${num(c.from)} → <em>${num(c.to)}</em> mm</span><small>${esc(c.why)}</small></div>`).join("")}</div>
       <p class="say">Kept as they are: ${kept.map((k) => `<b>${esc(k)}</b>`).join(", ")}. How the part meets another stays.</p>
       ${bar("Apply it as one revision", true).replace("tw-bar", "tw-bar in")}</section>
     ${stagePart("studio", { box: BOX, col: true }).html}`;

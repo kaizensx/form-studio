@@ -356,10 +356,9 @@ html:not(.js) .tour-copy { display: grid; gap: 40px; margin-top: 40px; }
 .tw-score .bars .mono { text-align: right; color: var(--d-ink); font-size: 12px; }
 .tw-score .ded li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; font-size: 12.5px; line-height: 1.4; color: var(--d-ink2); } .tw-score .ded .mono { color: var(--d-warn); }
 .tw-score .br { height: 32px; font-size: 13px; }
-.tw-chg { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; flex: none; align-content: start; }
-.tw-score .br:nth-child(3), .tw-cat .br:nth-child(3) { background: none; } .tw-cat .br:nth-child(3).on { background: var(--d-glass2); } .tw-col .say { flex: none; }
-.tw-chg li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--d-line); font-size: 13px; }
-.tw-chg b { font-weight: 560; } .tw-chg .mono { font-size: 12px; } .tw-chg em { font-style: normal; color: var(--d-accent); } .tw-chg .why { grid-column: 1 / -1; font-size: 12px; color: var(--d-ink3); }
+.tw-chg { display: block; flex: none; } .tw-pane.card .tw-score .br:nth-child(3), .tw-pane.card .tw-cat .br:nth-child(3) { background: none; } .tw-col .say { flex: none; }
+.tw-chg .c { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; padding: 9px 12px; margin-bottom: 6px; border-radius: 12px; border: 1px solid var(--d-line); font-size: 13px; }
+.tw-chg b { font-weight: 560; } .tw-chg .mono { font-size: 12px; } .tw-chg em { font-style: normal; color: var(--d-accent); } .tw-chg small { flex-basis: 100%; font-size: 12px; color: var(--d-ink3); }
 .tw-cat .verdict { font-size: 13.5px; } .tw-cat .br { height: 32px; font-size: 13px; grid-template-columns: minmax(0, 1fr) auto auto; }
 .tw-set { left: 84px; right: 84px; flex-direction: row; padding: 0; }
 .tw-set nav { width: 220px; padding: 22px 14px; display: grid; align-content: start; gap: 2px; border-right: 1px solid var(--d-line); font-size: 14px; color: var(--d-ink2); }
