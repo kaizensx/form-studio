@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- **A local HTTP API.** `form serve-api [--port]` serves every MCP tool as `POST /v1/tools/{name}`, generated from
+  the same tool layer, with an OpenAPI 3.1 document at `/openapi.json`, docs at `/docs` (no CDN), resource routes for
+  projects, revisions, render and export, background jobs polled or streamed as server-sent events, and export
+  downloads. It listens on 127.0.0.1 only unless `--allow-remote` is given, needs a bearer token made on first run
+  (kept with 0600 permissions), has CORS off and a body limit, and cannot approve a release. See docs/HTTP_API.md.
+
 ### Changed
 
 - **Hiding the tools folds them to the side.** The eye at the ribbon's right end now narrows it, in one smooth glide,
