@@ -42,13 +42,18 @@ export async function initGallery() {
       root.position.copy(mid); inner.position.copy(mid).negate();
       // one frame for the whole motion: the box over assembled and apart, across the yaw it swings through, so the
       // design never changes size or direction on screen while it moves
-      const frameBox = new THREE.Box3(), bb2 = new THREE.Box3();
-      for (const t of [0, 1]) for (const yaw of [-YAW, 0, YAW]) {
-        for (const P of parts.values()) P.group.position.set(...P.info.explode).multiplyScalar(t * APART);
-        root.rotation.z = yaw; root.updateMatrixWorld(true);
-        for (const P of parts.values()) { bb2.setFromObject(P.group); frameBox.union(bb2); }
-      }
-      Object.assign(card, { scene, root, parts, edgeMat, frameBox, camera: new THREE.PerspectiveCamera(22, 1, 1, 10000), ready: true, dirty: true });
+      // two frames, each over the whole yaw swing: assembled, and 60% apart; the camera eases from one to the other as
+      // the design comes apart, so it fills the card at rest and nothing clips when it opens
+      const boxes = [0, 1].map((t) => {
+        const b = new THREE.Box3(), bb2 = new THREE.Box3();
+        for (const yaw of [-YAW, 0, YAW]) {
+          for (const P of parts.values()) P.group.position.set(...P.info.explode).multiplyScalar(t * APART);
+          root.rotation.z = yaw; root.updateMatrixWorld(true);
+          for (const P of parts.values()) { bb2.setFromObject(P.group); b.union(bb2); }
+        }
+        return b;
+      });
+      Object.assign(card, { scene, root, parts, edgeMat, boxes, frameBox: new THREE.Box3(), camera: new THREE.PerspectiveCamera(22, 1, 1, 10000), ready: true, dirty: true });
       card.camera.up.set(0, 0, 1);
       kick();
     }).catch(console.error);
@@ -76,7 +81,9 @@ export async function initGallery() {
     const dpr = Math.min(devicePixelRatio, 2);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     renderer.setClearColor(0x000000, 0);
-    fit(card.camera, card.frameBox, dir, w, h, { cx: w / 2, cy: h / 2, w, h }, 1.0);
+    const [b0, b1] = card.boxes;
+    card.frameBox.min.lerpVectors(b0.min, b1.min, a); card.frameBox.max.lerpVectors(b0.max, b1.max, a);
+    fit(card.camera, card.frameBox, dir, w, h, { cx: w / 2, cy: h / 2, w, h }, 0.92);
     renderer.render(card.scene, card.camera);
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext("2d"); ctx.clearRect(0, 0, c.width, c.height); ctx.drawImage(off, 0, 0, c.width, c.height);
