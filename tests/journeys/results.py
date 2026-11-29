@@ -399,18 +399,28 @@ class Frames:
     def orbit(self, secs=2.0):
         """Turn the view a degree on every swapped frame for `secs`: frames per second, and the render thread's mean
         and 95th-percentile milliseconds a frame."""
+        from PySide6.QtCore import QObject, Qt, Slot
         self.ui.settle(300)
         self._clear()
-        on = [True]
+        ui = self.ui
 
-        def step():
-            if on[0]:
-                self.ui.run_js("Store.viewer.tween = false; Store.viewer.az += 1")
-        self.ui.win.frameSwapped.connect(step)               # queued: the GUI thread turns the view after each frame
-        self.ui.run_js("Store.viewer.tween = false; Store.viewer.az += 1")
-        self.ui.wait(int(secs * 1000))
-        on[0] = False
-        self.ui.win.frameSwapped.disconnect(step)
+        class Turn(QObject):
+            on = True
+
+            @Slot()
+            def step(self):
+                # only the property: no event loop is run here. A nested pump delivered the next frame's signal inside
+                # this one (Linux: a recursion to the stack's end), and a step run on the render thread stopped it
+                # drawing (Windows: 0 frames for every row after the first)
+                if self.on:
+                    ui._expr("Store.viewer.tween = false; Store.viewer.az += 1")
+        turn = Turn()                                        # lives on the GUI thread: the queued call lands there
+        ui.win.frameSwapped.connect(turn.step, Qt.QueuedConnection)
+        ui.run_js("Store.viewer.tween = false; Store.viewer.az += 1")
+        ui.wait(int(secs * 1000))
+        turn.on = False
+        ui.win.frameSwapped.disconnect(turn.step)
+        ui.wait(50)                                          # a step still queued runs (and does nothing) now
         n = min(len(self.rb), len(self.ra))
         d = sorted(1000 * (self.ra[i] - self.rb[i]) for i in range(n)) or [0.0]
         return len(self.t) / secs, sum(d) / len(d), d[int(len(d) * 0.95)]

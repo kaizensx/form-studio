@@ -115,7 +115,12 @@ def journey_space_shows_the_committed_state(ui):
     ui._activate()
     ui.T.keyPress(ui.win, Qt.Key.Key_Space)
     ui.wait_until(lambda: ui.js("!!Store.peek && Store.peek.on && Store.peek.head === true"), 20, "the committed state while Space is down")
-    ui.settle(500)
+    # the cross-fade runs on frames: where one takes a quarter of a second (a runner drawing in software) it is
+    # still on its way after a fixed settle, so its end is waited for
+    try:
+        ui.wait_until(lambda: float(vp(ui).property("_altMix")) > 0.99, 5, "the cross-fade to the head")
+    except Exception:                                  # noqa: BLE001 - the check below says it
+        pass
     ui.check(float(vp(ui).property("_altMix")) > 0.99, "the head is drawn over the draft")
     ui.shot("before-space-held")
     ui.T.keyRelease(ui.win, Qt.Key.Key_Space)

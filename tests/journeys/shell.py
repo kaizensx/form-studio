@@ -485,8 +485,17 @@ def journey_every_listed_shortcut(ui):
         ui.wait(200)
         ui.eq(tool(ui), "assembly" if ui.store.get("assembly") else "select", "E opens Assembly only for a design with several parts")
 
-    def do_esc():
+    def pick_feature():
+        # a click on the empty stage (click_stage, to put the keyboard there) folds the pane to its button: a person
+        # brings it back with that button before picking a row of the Program
+        if ui.js("Store.paneCalm || Store.paneFolded"):
+            ui.click("panesButton")
+            ui.wait_until(lambda: not ui.js("Store.paneCalm || Store.paneFolded"), 3, "the pane back")
+            ui.settle(300)
         ui.click("feature-" + fid)
+
+    def do_esc():
+        pick_feature()
         ui.wait_until(lambda: ui.store.get("feature") == fid, 3, "a selection")
         ui.key("Escape")
         ui.wait_until(lambda: ui.store.get("feature") == "", 3, "Esc to clear the selection")
@@ -507,7 +516,7 @@ def journey_every_listed_shortcut(ui):
         ui.wait_until(lambda: ui.store.get("viewName") == "iso", 3, ". to reset the view")
 
     def do_h():
-        ui.click("feature-" + fid)
+        pick_feature()
         ui.wait_until(lambda: ui.store.get("feature") == fid, 3, "a selection")
         ui.key("H")
         ui.wait_until(lambda: ui.store.get("hidden") == [fid], 3, "H to hide the selected feature")

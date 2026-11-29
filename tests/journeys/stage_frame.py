@@ -89,6 +89,13 @@ def run(ui):
     ui.run_js("Store.open(%r)" % made["vase"]); ui.settle(1200)
     _bar(ui, False)
     ui.check(not ui.exists("talkSuggestion"), "a talk in the bar: no suggestions")
+    # at rest first: where frames are slow the glide from the open is still on its way, and a distance read then is
+    # not the framing the bar's growth starts from
+    try:
+        ui.wait_until(lambda: abs(ui.js("Store.viewer.dist") - ui.js("Store.viewer.homeDist()")) < 0.002 * ui.js("Store.viewer.homeDist()"),
+                      6, "the vase framed for the one-line bar")
+    except Exception:                                  # noqa: BLE001 - the checks below say what is wrong
+        pass
     d0 = _inside(ui, "the vase over a one-line bar")["dist"]
     ui.run_js("Store.chatItems = []; Store.chatFocus++")
     ui.wait(_half_glide(ui))

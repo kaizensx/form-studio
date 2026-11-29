@@ -39,7 +39,7 @@ job:Store.job||'',running:run,states:JSON.stringify(ent),said:JSON.stringify(Sto
 draft:Store.hasDraft,selecting:Store.selecting,measuring:Store.measuring,feature:Store.feature||'',hidden:Store.hidden.length,
 companions:!!Store.companions,view:Store.viewName,cam:v?[Math.round(v.az),Math.round(v.el),Math.round(v.dist)].join(','):'',
 seed:Store.startSeed,welcome:Store.welcome,firstRun:Store.firstRunOn,rail:Frame.railOpen,ctx:!!Store.ctxMenu,
-compose:(Store.chatRecall||'').length+':'+(cmp?cmp.text.length:0),scrub:!!Store.scrub,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false})})()"""
+compose:(Store.chatRecall||'').length+':'+(cmp?cmp.text.length:0),scrub:!!Store.scrub,slicing:Store.slicerOpenBusy,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false})})()"""
 
 # two points on the part, on faces that face different ways, as fractions of the viewport (for a click)
 SPOTS = """(function(){var v=Store.viewer,out=[],ns=[];for(var j=3;j<18&&out.length<2;j++)for(var i=3;i<18&&out.length<2;i++){
@@ -64,7 +64,7 @@ def diff(a, b):
     for k in sb:
         if k in NOISE or sa.get(k) == sb.get(k):
             continue
-        if k == "job" and not sb.get(k):                 # a job that ended is not this press
+        if k in ("job", "slicing") and not sb.get(k):    # a job (or a slice for the slicer) that ended is not this press
             continue
         if k == "toast":
             out.append(f"toast “{sb.get('toastText', '')}”")
