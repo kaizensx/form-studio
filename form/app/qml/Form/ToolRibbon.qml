@@ -4,7 +4,9 @@ import QtQuick
 // (docs/design/directions/i/IA.md, "Built so far": the pro frame). Each group has a caption lettered like a
 // drawing's; each tool an icon and its label. Nothing ever wraps: when the stage is narrow the groups give up their
 // labels one by one from the right (icons only, the label in the tooltip), the tools used least move into More, the
-// captions go, and only then does the first group lose its labels (see `plan`). The band ends with Hide, which folds it back into the icon dock (remembered).
+// captions go, and only then does the first group lose its labels (see `plan`). The band ends with Hide, which folds it
+// toward its own right end (remembered): a small capsule on the same row, its right edge on the capsules' above, with
+// the four universal tools, More (every tool of the mode, by group) and Show; the glass narrows to it and widens back.
 //
 // Its width (owner-fix-1): one width in every mode, the widest mode's natural width with up to `spreadMax` more at each
 // rule, never wider than its band, and centred in the band. Inside it every mode's groups are distributed evenly: the
@@ -28,6 +30,14 @@ Glass {
     property string modeKey: ""                // the mode: the tools cross-fade when it changes
     property var pinned: []                    // Bench rows starred (Store.benchStarredEntries): listed in More, after the tools
     signal hideAsked()
+    signal showAsked()
+    // Folded (Workspace: the eye, remembered): the band narrows toward its right end, to `foldW`, on the same row.
+    // `_f` is the state drawn; it follows `folded` in onFoldedChanged so the block's own glide stays off for a fold
+    // (the glass's width is what moves), and so a plan and its block width always change together.
+    property bool folded: false
+    property bool _f: false
+    property bool _flip: false
+    onFoldedChanged: { _flip = true; _glide = settled && !Theme.reduced; _f = folded; _flip = false; if (!foldGlide.running) _glide = false; if (settled && !Theme.reduced) fadeIn.restart() }
     height: 40; radius: 20
 
     // ── how much fits: labels, then captions, then More ──
@@ -84,6 +94,19 @@ Glass {
         var nat = Math.min(room, rb._width(gs, compact, caps, shown, more.length > 0 || rb.pinned.length > 0))
         return { compact: compact, caps: caps, shown: shown, more: more, rules: r, natural: nat }
     }
+    // Folded: the four universal tools (icons), More with every other tool of the mode by group (and the starred
+    // rows), Show. Nothing else; its width is what that draws.
+    readonly property var foldPlan: {
+        var gs = groups || [], n = gs.length, f0 = n && gs[0].fixed ? 1 : 0, more = []
+        var shown = gs.map(function (g, i) { return i < f0 ? g.tools.slice() : [] })
+        for (var i = f0; i < n; i++) for (var j = 0; j < gs[i].tools.length; j++) more.push({ group: gs[i].caption, gi: i, ti: j, tool: gs[i].tools[j] })
+        var compact = gs.map(function () { return true }), hasMore = more.length > 0 || rb.pinned.length > 0
+        var w = rb._width(gs, compact, false, shown, hasMore)
+        return { compact: compact, caps: false, shown: shown, more: more, rules: Math.max(0, f0 - 1) + (hasMore ? 1 : 0) + 1, natural: w }
+    }
+    readonly property int foldW: Math.round(Math.min(maxWidth, foldPlan.natural))
+    // the plan drawn now: the band's, or the folded capsule's
+    readonly property var cur: _f ? foldPlan : plan
     // the ribbon is one width in every mode (the widest mode's, each rule grown by up to spreadMax), so it stands in one
     // place and the four tools of every mode never move when the mode changes
     property var peers: []                    // every mode's groups (Workspace.ribbonPeers); [] = this mode alone
@@ -93,13 +116,21 @@ Glass {
         return Math.min(maxWidth, Math.max(s, plan.natural))
     }
     readonly property real natural: plan.natural
-    readonly property int rules: plan.rules
+    readonly property int rules: cur.rules
     // The glass spans its whole band (the window's gutters, owner-fix-1: the second row of the frame); the tools stand
     // in a block of `slot` width centred in it, one width in every mode, so the four never move.
-    property int blockW: Math.round(slot)
-    readonly property int blockX: Math.round((width - blockW) / 2)
-    width: Math.round(maxWidth)
-    x: Math.round(bandL)
+    property int blockW: Math.round(_f ? foldW : slot)
+    // the band: centred in the glass; folded: at its right end, where Hide was, so it never moves while the glass
+    // narrows to it
+    readonly property int blockX: _f ? width - blockW : Math.round((width - blockW) / 2)
+    // the glass: the whole row, or the folded capsule at the row's right end (x follows: the right edge never moves).
+    // It glides between the two with the drawer's easing; the tools fade in as it lands (ribbonFold journey).
+    width: Math.round(_f ? foldW : maxWidth)
+    x: Math.round(bandR - width)
+    // (only for a fold: a window resized moves the band at once, as before)
+    property bool _glide: false
+    Behavior on width { enabled: rb._glide; NumberAnimation { id: foldGlide; duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeDrawer
+        onRunningChanged: if (!running) rb._glide = false } }
     // The room this mode leaves in the block, shared evenly by its rules (the first rules take the odd pixels). It is
     // measured on what is drawn (each group's caption and tools, More), not on the plan's estimate, so a label a pixel
     // wider than its estimate never piles up before Hide.
@@ -121,14 +152,19 @@ Glass {
         return rules > 0 ? Math.floor(free / rules) + (k < free % rules ? 1 : 0) : sepBase
     }
     readonly property int spread: rules ? Math.floor(extra / rules) : 0
-    Behavior on blockW { enabled: rb.settled; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on blockW { enabled: rb.settled && !rb._flip; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     property bool settled: false
-    Component.onCompleted: Qt.callLater(function () { rb.settled = true })
+    Component.onCompleted: { _f = folded; Qt.callLater(function () { rb.settled = true }) }
 
     // the mode changed: the new tools fade in where the old ones stood (180 ms, as the dock)
     onModeKeyChanged: if (settled && !Theme.reduced) fadeIn.restart()
     NumberAnimation { id: fadeIn; target: body; property: "opacity"; from: 0; to: 1; duration: Theme.base; easing.type: Easing.OutCubic }
 
+    // While the glass widens, the full band's tools stand in it as they will at rest; they are cut at the glass's ends
+    // and come in over the last part of the glide, so no tool shows outside the capsule.
+    Item {
+        id: clipper; objectName: "ribbonClip"; anchors.fill: parent; clip: rb.width < rb.maxWidth - 0.5
+        opacity: rb._f || rb.maxWidth - rb.foldW < 1 ? 1 : Math.max(0, Math.min(1, ((rb.width - rb.foldW) / (rb.maxWidth - rb.foldW) - 0.55) / 0.45))
     Item {
         id: body; objectName: "ribbonBody"; x: rb.blockX; width: rb.blockW; height: parent.height; clip: true
         Row {
@@ -142,16 +178,16 @@ Glass {
                     readonly property real bodyW: (capItem.visible ? capItem.width : 0) + toolRow.width
                     required property var modelData
                     required property int index
-                    readonly property var tools: rb.plan.shown[index] || []
+                    readonly property var tools: rb.cur.shown[index] || []
                     // how many shown groups stand before this one: its rule is that one (the first has none)
-                    readonly property int before: { var n = 0; for (var i = 0; i < index; i++) if ((rb.plan.shown[i] || []).length) n++; return n }
+                    readonly property int before: { var n = 0; for (var i = 0; i < index; i++) if ((rb.cur.shown[i] || []).length) n++; return n }
                     readonly property bool first: before === 0
                     objectName: "ribbonGroup-" + modelData.id
                     visible: tools.length > 0
                     height: parent.height; spacing: 0
                     Item { objectName: "ribbonRule-" + grp.modelData.id; visible: !grp.first; width: rb.sepAt(grp.before - 1); height: parent.height
                         Rectangle { x: Math.floor(parent.width / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
-                    Item { id: capItem; visible: rb.plan.caps && !!grp.modelData.caption; width: rb._capW(grp.modelData); height: parent.height
+                    Item { id: capItem; visible: rb.cur.caps && !!grp.modelData.caption; width: rb._capW(grp.modelData); height: parent.height
                         Txt { objectName: "ribbonCaption-" + grp.modelData.id; kind: "cap"; text: grp.modelData.caption; x: 6
                             // the middle of its capitals on the band's centre line, where the icons' middles are
                             readonly property real capMid: baselineOffset - rb.capMidCap
@@ -166,7 +202,7 @@ Glass {
                                 objectName: "ribbon-" + modelData.id
                                 icon: modelData.icon; label: st.label || modelData.label; keys: modelData.keys || ""
                                 hint: st.hint !== undefined ? st.hint : (modelData.hint || "")
-                                compact: !!rb.plan.compact[grp.index]
+                                compact: !!rb.cur.compact[grp.index]
                                 active: !!st.active; marked: !!st.marked; toggle: !!st.toggle; can: st.enabled !== false
                                 onRefused: Store.toast(label + " is not available now", hint || "")
                                 onClicked: if (rb.host) rb.host.toolRun(modelData.id)
@@ -176,19 +212,19 @@ Glass {
                 }
             }
             // More: the tools that did not fit, by group
-            Item { objectName: "ribbonRule-more"; visible: rb.plan.more.length > 0 || rb.pinned.length > 0; width: rb.sepAt(rb.rules - 2); height: parent.height
+            Item { objectName: "ribbonRule-more"; visible: rb.cur.more.length > 0 || rb.pinned.length > 0; width: rb.sepAt(rb.rules - 2); height: parent.height
                 Rectangle { x: Math.floor(parent.width / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
             RibbonBtn {
-                id: moreBtn; objectName: "ribbonMore"; tipTo: rb; visible: rb.plan.more.length > 0 || rb.pinned.length > 0; anchors.verticalCenter: parent.verticalCenter
-                icon: "ellipsis"; label: "More"; compact: true; hint: rb.plan.more.map(function (m) { return m.tool.label }).concat(rb.pinned.map(function (e) { return e.label })).join(", ")
+                id: moreBtn; objectName: "ribbonMore"; tipTo: rb; visible: rb.cur.more.length > 0 || rb.pinned.length > 0; anchors.verticalCenter: parent.verticalCenter
+                icon: "ellipsis"; label: "More"; compact: true; hint: rb.cur.more.map(function (m) { return m.tool.label }).concat(rb.pinned.map(function (e) { return e.label })).join(", ")
                 active: moreMenu.opened
-                marked: { if (!rb.host) return false; for (var i = 0; i < rb.plan.more.length; i++) if (rb.host.toolState(rb.plan.more[i].tool.id).active) return true; return false }
+                marked: { if (!rb.host) return false; for (var i = 0; i < rb.cur.more.length; i++) if (rb.host.toolState(rb.cur.more[i].tool.id).active) return true; return false }
                 onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
                 PopMenu { id: moreMenu; y: parent.height + 10; x: Math.min(0, rb.width - moreBtn.mapToItem(rb, 0, 0).x - width); width: 240
                     model: {
                         var out = [], last = ""
-                        for (var i = 0; i < rb.plan.more.length; i++) {
-                            var m = rb.plan.more[i], s = rb.host ? rb.host.toolState(m.tool.id) : ({})
+                        for (var i = 0; i < rb.cur.more.length; i++) {
+                            var m = rb.cur.more[i], s = rb.host ? rb.host.toolState(m.tool.id) : ({})
                             if (last && m.group !== last) out.push({ sep: true })
                             last = m.group
                             out.push({ name: "ribbonMore-" + m.tool.id, icon: m.tool.icon, text: s.label || m.tool.label, keys: m.tool.keys || "",
@@ -211,13 +247,15 @@ Glass {
         // other rule, give or take a pixel of the labels' rounding)
         Item { objectName: "ribbonRule-hide"; x: row.x + row.width; width: Math.max(0, hideBtn.x - x); height: parent.height
             Rectangle { x: Math.floor(parent.width / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
-        // Hide: the band folds back into the icon dock
+        // Hide: the band folds toward its right end; folded, the same button unfolds it
         RibbonBtn {
             id: hideBtn; objectName: "ribbonHide"; tipTo: rb; anchors.right: parent.right; anchors.rightMargin: rb.pad; anchors.verticalCenter: parent.verticalCenter
-            icon: "eye_off"; label: "Hide tools"; compact: true
-            hint: "Fold the tools into the dock at the stage’s edge. The stage gains the band’s height."
-            onClicked: rb.hideAsked()
+            icon: rb._f ? "eye" : "eye_off"; label: rb._f ? "Show tools" : "Hide tools"; compact: true
+            hint: rb._f ? "Unfold the tools across the row: every tool of the mode, labelled and grouped."
+                        : "Fold the tools into a small capsule at this row’s right end: the four tools, and the rest under More."
+            onClicked: rb._f ? rb.showAsked() : rb.hideAsked()
         }
+    }
     }
 
     // ── the tooltip of the tool under the pointer: under the band, its key beside the name ──

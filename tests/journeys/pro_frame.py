@@ -4,8 +4,8 @@
   with their labels in captioned groups; there is no dock while it shows. A tool whose feature kind the engine does
   not list is not shown, and appears when it is listed. Keys are in the tooltips. Nothing wraps: in a narrow window
   groups lose their labels, then the captions go, then tools move into More. The options capsule of a tool stands at
-  the ribbon's right end when the line has room, else under its left end. Hide folds it into the dock (remembered: a
-  design opened again still has it hidden); the stage gives up the ribbon's 40 px line and its 8 px gap, no more.
+  the ribbon's right end when the line has room, else under its left end. Hide folds it to a small capsule at its row's
+  right end (remembered: a design opened again still has it folded); the row and the stage's head stay where they are.
 - The tabs: the model is always there; a result opened anywhere is a tab; tabs switch with ⌘1..9 (Alt elsewhere),
   close and reorder, and come back when the design is opened again.
 - The rail: Home, the Bench, recent designs with their conversation counts, Trash and Settings. Folded it is 44 px
@@ -201,26 +201,29 @@ def journey_ribbon(ui):
     print(f"RIBBON IDLE: {n} frames in 2 s", flush=True)
     ui.check(n <= 2, f"idle redraws with the ribbon: {n} frames in 2 s")
 
-    # ── Hide: the dock takes the tools back; remembered when the design opens again ──
+    # ── Hide: the ribbon folds to a capsule at its row's right end; the stage keeps its head; remembered ──
     ui.click("stage-shape")
     ui.settle(300)
     on = free(ui)
     ui.hover("ribbonHide")
     ui.settle(200)
     ui.click("ribbonHide")
-    ui.wait_until(lambda: not ui.exists("toolRibbon") or not ui._shown(ui.item("toolRibbon")), 3, "the ribbon to fold away")
+    ui.wait_until(lambda: ui.item("ribbonHide").property("label") == "Show tools", 3, "the ribbon to fold")
     ui.settle(900)
     off = free(ui)
-    ui.eq(on[2] - off[2], 48, "the stage gains back exactly the ribbon's line and gap, 48 px")
-    ui.check(ui._shown(ui.item("railSelect")), "the dock is back, with the four")
-    ui.check(ui._shown(ui.item("railSketch")) and ui._shown(ui.item("railRibbon")), "the dock has the mode's tools again, and a way back")
-    crop(ui, ["toolDock"], "dock-hidden")
+    ui.eq(off[2], on[2], "the stage's head stays where it was: the row is still there")
+    r = rect(ui, "toolRibbon")
+    ui.check(r[0] > ui.win.width() / 2 and abs(r[0] + r[2] - (ui.win.width() - 20)) <= 1, f"folded at the row's right end: {r}")
+    ui.check(not ui.exists("toolDock"), "no dock at the stage's left edge")
+    ui.check(ui._shown(ui.item("ribbon-select")) and ui._shown(ui.item("ribbonMore")), "folded: the four and More, and a way back")
+    crop(ui, ["toolRibbon"], "ribbon-folded")
     ui.run_js("Store.home()")
     ui.wait_until(lambda: ui.store.get("screen") == "home", 10, "Home")
     open_project(ui, S["pid"])
-    ui.check(not ui.exists("toolRibbon") or not ui._shown(ui.item("toolRibbon")), "hidden is remembered")
-    ui.click("railRibbon")
-    ui.wait_until(lambda: ui.exists("toolRibbon") and ui._shown(ui.item("toolRibbon")), 3, "the ribbon back")
+    ui.wait_until(lambda: ui.exists("ribbonHide"), 10, "the ribbon")
+    ui.eq(ui.item("ribbonHide").property("label"), "Show tools", "folded is remembered")
+    ui.click("ribbonHide")
+    ui.wait_until(lambda: ui._shown(ui.item("ribbon-sketch")), 3, "the ribbon unfolded")
     ui.settle(600)
 
 

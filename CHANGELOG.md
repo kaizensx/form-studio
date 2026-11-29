@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- **Hiding the tools folds them to the side.** The eye at the ribbon's right end now narrows it, in one smooth glide,
+  to a small capsule at the right end of its own row: the four tools, More with every tool of the mode, and Show. It
+  stays on the ribbon's row, its right edge under the capsules above, and nothing under it moves; the tools no longer
+  drop into a column at the stage's left edge. Clicking the eye again widens it back. Remembered per window.
+
 ## 1.2.0 (2026-11-29)
 
 Form Studio 1.2 turns the studio into a full engineering workspace. A design has four modes (Design, Check, Make,

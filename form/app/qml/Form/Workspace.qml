@@ -79,7 +79,7 @@ Item {
     // (the project rail opened takes 220 px at the left: with the conversation folded the stage starts right of it)
     property real shift: col ? Store.talkCol + Theme.gap - Theme.edge : (Frame.railOpen && !Store.focusView ? 220 + Theme.gap : 0)
     // the folded rail stands under the dock, above the size line (ProjectRail.qml, placed by Main.qml)
-    Binding { target: Frame; property: "dockFoot"; value: rail.visible ? rail.y + rail.height : ws.headY - 12 }
+    Binding { target: Frame; property: "dockFoot"; value: ws.headY - 12 }
     Binding { target: Frame; property: "footTop"; value: status.y - 48 }
     Behavior on shift { enabled: insp.settled && !Store.talkDragging; NumberAnimation { duration: Motion.camera; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.out } }
     // a design that declares how its parts go together: assembled / exploded / as printed. Separate bodies
@@ -104,9 +104,12 @@ Item {
     readonly property bool mapBlocked: !!Store.analysisMap && (Store.hasDraft || !!Store.compare)
 
     // ── the ribbon: the mode's tools, labelled and grouped at the head of the stage (ToolRibbon.qml, ToolSet.js) ──
-    // Hidden (its own Hide, remembered between runs) the tools are icons in the dock again, as before.
+    // Its eye folds it (remembered between runs): the glass narrows toward the row's right end, to a small capsule
+    // with the four tools, More and Show. The row stays where it is, so nothing under it moves and nothing goes to
+    // the stage's left edge; the stage's head is the same folded or not.
     Settings { id: wsMem; category: "workspace"; property bool ribbon: true }
-    readonly property bool ribbonOn: wsMem.ribbon && !!Store.view
+    readonly property bool ribbonOn: !!Store.view
+    readonly property bool ribbonFolded: !wsMem.ribbon
     function setRibbon(on) { wsMem.ribbon = on }
     // where the stage's head begins: under the ribbon when it shows (40 + 8, the frame grid's line and gap)
     readonly property real headY: Theme.paneTop + (ribbonOn ? Theme.lineH + Theme.gridGap : 0)
@@ -527,7 +530,7 @@ Item {
             capX: ws.lineX; capY: ws.headY
             capMax: ws.lineW; capFill: ws.ribbonOn
             midX: ws.col ? (lay.freeL + lay.freeR) / 2 : lay.mid
-            footL: rail.visible && rail.y + rail.height + 8 > footY - 44 ? capX : Theme.edge + ws.shift; footR: ws.paneX - Theme.gap
+            footL: Theme.edge + ws.shift; footR: ws.paneX - Theme.gap
             footY: Math.min(centre.height - Theme.edge, status.y - 36, ws.col ? 1e9 : Store.barY - Theme.gap)      // above the scale cue, the size line and the bar
             onBusyHereChanged: { if (!busyHere && ["sketch", "extrude", "cut", "revolve"].indexOf(Ws.want) >= 0) Ws.want = ""; if (on && ["sketch", "extrude", "cut", "revolve"].indexOf(Ws.want) < 0) { if (Ws.tool !== "select") ws.setTool("select"); Ws.want = "sketch" } }
             onOnChanged: if (on && ["sketch", "extrude", "cut", "revolve"].indexOf(Ws.want) < 0) Ws.want = "sketch"
@@ -632,108 +635,6 @@ Item {
             width: vt.implicitWidth + 20; height: 26; radius: 13; color: Theme.glassSolid; border.color: Theme.rule2
             Txt { id: vt; anchors.centerIn: parent; mono: true; font.pixelSize: 12; text: vchip.say; wrapMode: Text.NoWrap } }
 
-        // ── the tool dock: four tools that are always there, then the tools of the mode you are in ──
-        // (docs/design/directions/i/IA.md, decision 8). The four never move. The mode's group cross-fades in 180 ms and
-        // the capsule's foot glides with it; nothing else on the stage is laid out from the dock's height.
-        Glass {
-            id: rail; objectName: "toolDock"
-            source: studio; arrive: 3
-            x: Theme.edge + ws.shift + ws.railStrip; y: ws.headY; z: 6; width: 48; height: railCol.height + 12; radius: 24
-            // with the ribbon showing, its first group holds the four: no dock, and the stage keeps its column
-            visible: !!Store.view && !ws.ribbonOn
-            readonly property string mode: Store.mode
-            // while a build plays the tools step back: the part and its cue have the room
-            // (as one picture while it is dimmed, so the filled disc and its icon fade together and not one through the other)
-            Item { anchors.fill: parent; opacity: ws.cueOn ? 0.45 : 1; layer.enabled: opacity < 0.999; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
-            Column {
-                id: railCol; x: 6; y: 6; spacing: 2
-                RailBtn { objectName: "railSelect"; icon: "mouse_pointer_2"; label: "Select"; keys: "V"; hint: "Click a feature to edit it. Drag to orbit, shift-drag to pan."
-                    active: ws.tool === "select" && !ws.sim && !sketch.busyHere && !Ws.want; onClicked: ws.setTool("select") }
-                RailBtn { objectName: "railMeasure"; icon: "pencil_ruler"; label: "Measure"; keys: "M"; hint: "Distances, faces and hole diameters, computed from the part’s surface."
-                    active: ws.tool === "measure" && !ws.sim; marked: Store.measures.length > 0; onClicked: ws.setTool("measure") }
-                RailBtn { objectName: "railSection"; icon: "scissors"; label: "Section"; keys: "X"; hint: "Cut the part open along X, Y or Z."
-                    active: ws.tool === "section" && !ws.sim; marked: !!Store.sectionNow(); onClicked: ws.setTool("section") }
-                RailBtn { objectName: "railAnnotate"; icon: "map_pin"; label: "Annotate"; keys: "N"; hint: "Pick faces, edges and points or paint a region; see what the solid says there, keep it with a note, ask the agent about it."
-                    active: ws.tool === "annotate" && !ws.sim && !Ws.want; marked: Store.annotations.length > 0 || Store.selItems.length > 0; onClicked: ws.setTool("annotate") }
-                // with the ribbon at the head of the stage the dock keeps the four; the mode's tools are in the ribbon
-                Item { visible: !ws.ribbonOn; width: 36; height: 9; Rectangle { objectName: "railSep"; x: 8; y: 4; width: 20; height: 1; color: Theme.rule } }
-                Item {
-                    id: modeBox; objectName: "railModeBox"; width: 36; clip: true; visible: !ws.ribbonOn
-                    readonly property Item cur: rail.mode === "prove" ? gCheck : rail.mode === "release" ? gMake : rail.mode === "document" ? gDoc : gDesign
-                    height: cur.implicitHeight
-                    Behavior on height { NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.out } }
-                    // Design: modelling by hand (form/modelling.py): each becomes a feature in the design's code
-                    RailGroup { id: gDesign; objectName: "railGroup-shape"; on: modeBox.cur === gDesign
-                        RailBtn { objectName: "railSketch"; icon: "pen_tool"; label: "Sketch"; keys: "S"; hint: "Pick a flat face or a plane and draw a profile on it; then extrude, cut or revolve it."
-                            enabled: !ws.sim && !Store.hasDraft; active: sketch.busyHere && Ws.want === "sketch"; onClicked: ws.setTool("sketch", "sketch") }
-                        RailBtn { objectName: "railExtrude"; icon: "arrow_up"; label: "Extrude"; keys: "Shift+E"; hint: "A profile drawn on a face or a plane, pulled out of it."
-                            enabled: !ws.sim && !Store.hasDraft; active: sketch.busyHere && Ws.want === "extrude"; onClicked: ws.setTool("sketch", "extrude") }
-                        RailBtn { objectName: "railCut"; icon: "arrow_down_to_line"; label: "Cut"; keys: "Shift+X"; hint: "A profile drawn on a face, cut into the part: a pocket, a slot, a hole of any shape."
-                            enabled: !ws.sim && !Store.hasDraft; active: sketch.busyHere && Ws.want === "cut"; onClicked: ws.setTool("sketch", "cut") }
-                        RailBtn { objectName: "railRevolve"; icon: "rotate_3d"; label: "Revolve"; keys: "Shift+R"; hint: "A profile turned about one of its lines."
-                            enabled: !ws.sim && !Store.hasDraft; active: sketch.busyHere && Ws.want === "revolve"; onClicked: ws.setTool("sketch", "revolve") }
-                        Item { width: 36; height: 9; Rectangle { x: 8; y: 4; width: 20; height: 1; color: Theme.rule } }
-                        RailBtn { objectName: "railRound"; icon: "radius"; label: "Fillet"; keys: "Shift+F"; hint: "Pick the edges to round."
-                            enabled: !ws.sim; active: ws.tool === "annotate" && Ws.want === "fillet"; onClicked: ws.setTool("annotate", "fillet") }
-                        RailBtn { objectName: "railChamfer"; icon: "triangle"; label: "Chamfer"; keys: "Shift+C"; hint: "Pick the edges to bevel."
-                            enabled: !ws.sim; active: ws.tool === "annotate" && Ws.want === "chamfer"; onClicked: ws.setTool("annotate", "chamfer") }
-                        RailBtn { objectName: "railHole"; icon: "circle_dot"; label: "Hole"; keys: "Shift+H"; hint: "Pick a flat face: a hole there, to a standard size."
-                            enabled: !ws.sim; active: ws.tool === "annotate" && Ws.want === "hole"; onClicked: ws.setTool("annotate", "hole") }
-                        RailBtn { objectName: "railPattern"; icon: "layout_grid"; label: "Pattern"; keys: "Shift+P"; hint: "Repeat a feature along a line or about an axis. Select the feature first, on the part or in the tree."
-                            enabled: !ws.sim; active: Ws.want === "pattern"; onClicked: ws.setTool("select", "pattern") }
-                        RailBtn { objectName: "railShell"; icon: "box"; label: "Shell"; keys: "Shift+S"; hint: "Pick a flat face: the part hollowed out and open there."
-                            enabled: !ws.sim; active: ws.tool === "annotate" && Ws.want === "shell"; onClicked: ws.setTool("annotate", "shell") }
-                        RailBtn { objectName: "railPart"; icon: "wrench"; label: "Part here…"; keys: "Shift+B"; hint: "Pick a hole or a face: a screw, insert, bearing or other bought part on it, its hole cut and its fit checked."
-                            enabled: !ws.sim; active: ws.tool === "annotate" && Ws.want === "part"; onClicked: ws.setTool("annotate", "part") }
-                    }
-                    // Check: what the solid says
-                    RailGroup { id: gCheck; objectName: "railGroup-prove"; on: modeBox.cur === gCheck
-                        RailBtn { objectName: "railAnalyze"; icon: "scan_line"; label: "Analyze"; keys: "A"; hint: "Colour the part by wall thickness, overhang, section area or small features."
-                            active: ws.tool === "analyze" && !ws.sim; marked: !!Store.analysisMap; onClicked: ws.setTool("analyze") }
-                        RailBtn { objectName: "railMass"; icon: "weight"; toggle: true; label: Store.massOn ? "Hide the centre of mass" : "Centre of mass"; keys: "C"
-                            hint: "The centre of mass and the principal axes, with the mass and inertia (computed on the B-rep)."
-                            active: Store.massOn; enabled: !ws.sim; onClicked: Store.massOn = !Store.massOn }
-                        RailBtn { objectName: "railAssembly"; icon: "boxes"; label: "Assembly"; keys: "E"; hint: "Assembled, exploded or as printed. Move the joints."
-                            visible: !!Store.assembly
-                            active: ws.tool === "assembly" && !ws.sim; marked: Store.asmMode !== "print"; onClicked: ws.setTool("assembly") }
-                        RailBtn { objectName: "railHistory"; icon: "history"; label: "History"; keys: "T"; hint: "Scrub through the revisions. Looking changes nothing."
-                            active: ws.tool === "history" && !ws.sim; marked: !!Store.scrub; onClicked: ws.setTool("history") }
-                        RailBtn { icon: "box"; toggle: true; label: Store.companions ? "Hide what the part holds" : "Show what the part holds"; hint: "The object or reference part, drawn in blueprint."
-                            visible: !!(Store.shown && Store.shown.companions && Store.shown.companions.length)
-                            active: vp.showCompanions; enabled: !ws.sim; onClicked: Store.toggleCompanions() }
-                    }
-                    // Make: the routes that have something to show on the stage
-                    RailGroup { id: gMake; objectName: "railGroup-release"; on: modeBox.cur === gMake
-                        RailBtn { objectName: "railSimulate"; icon: "layers"; label: "Simulate the print"; hint: ws.d && ws.d.slice ? "Play the slicer’s toolpaths. Simulated, not a print." : "Needs a current slice of this revision."
-                            enabled: !!ws.d && !!ws.d.slice; active: ws.sim
-                            onClicked: { if (ws.sim) Store.showLayers(false); else Store.simulate({ at: 0, play: true }) } }
-                        RailBtn { objectName: "railPlates"; icon: "grid_3x3"; label: "Print layout"; hint: "The parts as they lie on the plates."
-                            visible: !!Store.assembly && Store.printUi
-                            active: Store.asmMode === "print" && ws.tool === "assembly"; onClicked: { if (ws.tool !== "assembly") ws.setTool("assembly"); Store.setAsmMode("print") } }
-                        RailBtn { objectName: "railGame"; icon: "gamepad_2"; label: "Game asset"; hint: Store.hasDraft ? "Commit or discard the draft first." : "LODs at triangle budgets, UVs, baked maps and collision, for Godot, Unity or Unreal (built in Blender)."
-                            visible: Store.gameDesign; enabled: !Store.hasDraft; onClicked: Store.openSheet("game") }
-                        RailBtn { icon: "camera"; label: "Photo render"; hint: Store.hasDraft ? "Commit or discard the draft first." : "Render the current revision in Blender (an illustration)."
-                            enabled: !Store.hasDraft; onClicked: Store.openSheet("render") }
-                    }
-                    // Document: how the part is looked at and dimensioned
-                    RailGroup { id: gDoc; objectName: "railGroup-document"; on: modeBox.cur === gDoc
-                        RailBtn { objectName: "railViews"; icon: "cuboid"; label: "Views"; keys: "W"; hint: "Front, side, top or the three-quarter view."
-                            active: ws.tool === "views" && !ws.sim; enabled: !ws.sim; onClicked: ws.setTool("views") }
-                        RailBtn { objectName: "railDims"; icon: "ruler"; toggle: true; label: Store.dims ? "Hide overall dimensions" : "Show overall dimensions"; active: Store.dims; enabled: !ws.sim; onClicked: Store.toggleDims() }
-                        RailBtn { icon: "maximize_2"; label: Store.feature ? "Frame the selection" : "Frame the part"; keys: "F"; enabled: !ws.sim
-                            onClicked: Store.frameSelection() }
-                        RailBtn { icon: "camera"; label: "Photo render"; hint: Store.hasDraft ? "Commit or discard the draft first." : "Render the current revision in Blender (an illustration)."
-                            enabled: !Store.hasDraft; onClicked: Store.openSheet("render") }
-                    }
-                }
-                // the ribbon folded away: one button brings it back
-                Item { visible: !ws.ribbonOn; width: 36; height: 9; Rectangle { x: 8; y: 4; width: 20; height: 1; color: Theme.rule } }
-                RailBtn { objectName: "railRibbon"; visible: !ws.ribbonOn; icon: "panel_top"; label: "Show the tools"
-                    hint: "The mode’s tools, labelled and grouped, at the head of the stage."; onClicked: ws.setRibbon(true) }
-            }
-            }
-        }
-
         // ── the ribbon: the mode's tools with their labels, in groups, at the head of the stage ──
         // Centred in its band: from the conversation's column (or the folded rail) to the view cube (frame-fit).
         ToolRibbon {
@@ -744,7 +645,9 @@ Item {
             bandL: Theme.edge
             bandR: ws.width - Theme.edge
             groups: ws.ribbonGroups; peers: ws.ribbonPeers; host: ws; modeKey: Store.mode; pinned: Store.benchStarredEntries
+            folded: ws.ribbonFolded
             onHideAsked: ws.setRibbon(false)
+            onShowAsked: ws.setRibbon(true)
             // under a window sheet the ribbon steps back: its lit tool would show at the sheet's round corner
             opacity: Store.sheet ? 0 : ws.cueOn ? 0.45 : 1; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
         }
@@ -972,7 +875,7 @@ Item {
             // above the view buttons; in a narrow window the bar reaches over here, so it stands above the bar instead
             // (there it starts right of the tool dock, which reaches down that far, not under it)
             readonly property bool overBar: !ws.col && ws.compact && width + Theme.edge + 14 + 8 > Store.barX
-            x: overBar && Store.barY - 10 - height < rail.y + rail.height + 8 ? lay.freeL + 4 : Theme.edge + 14 + ws.shift + ws.railStrip
+            x: Theme.edge + 14 + ws.shift + ws.railStrip
             y: Math.round(Math.min(status.foot, overBar ? Store.barY - 10 : centre.height) - height); z: 4;
             readonly property real foot: centre.height - Theme.edge - 6      // the foot of the stage: the size line stands on it
             // where it stands once no build plays (the bar is then taller): the camera frames a build over this
@@ -1044,7 +947,7 @@ Item {
         MassReadout {
             visible: Store.massOn && Store.massShown && !ws.sim; source: studio; z: 4
             y: status.y - height - 40                        // over the floor scale, which stands just above the size line
-            x: y < rail.y + rail.height + 8 ? rail.x + rail.width + 12 : status.x
+            x: status.x
         }
 
         // ── top centre, under the stages: the revisions, while History is the tool ──
