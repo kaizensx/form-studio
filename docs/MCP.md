@@ -1739,7 +1739,9 @@ when the parts list would push the views below the scale that suits the assembly
 one dimensioned sheet per made item (its parameters bound by the faces their features made), none for bought
 parts; kind="assembly_only": sheet 1 alone. Freeform parts are projected on their mesh (seconds, not
 minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
-sheets with scale and dropped).
+sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
+it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
+written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1750,6 +1752,7 @@ sheets with scale and dropped).
 | `spec` | object \| null |  |
 | `prove` | boolean |  |
 | `kind` | string |  |
+| `dwg` | boolean |  |
 
 ### `export_pmi`
 

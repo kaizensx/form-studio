@@ -2313,7 +2313,7 @@ def build() -> MCPServer:
     # -- engineering drawings, PMI and drawing checks (form/drawing) ------------------------------------------
     @mcp.tool(annotations=RW)
     async def drawing(project: str, sheet: str = "A3", projection: str = "first", rev: int | None = None,
-                      spec: dict | None = None, prove: bool = True, kind: str = "part") -> dict:
+                      spec: dict | None = None, prove: bool = True, kind: str = "part", dwg: bool = False) -> dict:
         """Make the engineering drawing. A shop drawing made from the solid: views by OCCT hidden-line removal (first or third angle, a
         section through the bores, a detail of small features, an isometric), the largest ISO scale that fits the sheet
         (A4-A0, ANSI A-E), dimensions measured on the B-rep and placed without overlaps, an ISO 7200 title block. Each
@@ -2334,7 +2334,9 @@ def build() -> MCPServer:
         one dimensioned sheet per made item (its parameters bound by the faces their features made), none for bought
         parts; kind="assembly_only": sheet 1 alone. Freeform parts are projected on their mesh (seconds, not
         minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
-        sheets with scale and dropped)."""
+        sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
+        it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
+        written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG."""
         st = studio()
         def go():
             from . import drawing as D
@@ -2346,7 +2348,11 @@ def build() -> MCPServer:
                     raise D.DrawingError("kind must be part, assembly or assembly_only")
                 if spec:
                     D.set_spec(st, p["id"], spec)
-                return D.build(st, p, rev, sheet=sheet, projection=projection, prove=prove)
+                res = D.build(st, p, rev, sheet=sheet, projection=projection, prove=prove)
+                if dwg:
+                    from . import dwg as dwg_mod
+                    res = {**res, "dwg": dwg_mod.convert(res["paths"].get("dxf") or "")}
+                return res
             except D.DrawingError as e:
                 raise StudioError(str(e), e.hint)
         out = await _run(go)
