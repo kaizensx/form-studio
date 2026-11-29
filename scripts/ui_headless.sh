@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 SRC=${SRC:-$PWD}
 OUT="$PWD/.dev/ui-headless"
 mkdir -p "$OUT/shots"
-IMG=form-studio-ui:$(cat pyproject.toml requirements.lock | shasum | cut -c1-12)
+IMG=form-studio-ui:$(cat pyproject.toml requirements.lock scripts/headless/Dockerfile | shasum | cut -c1-12)
 if ! docker image inspect "$IMG" >/dev/null 2>&1; then
   CTX=$(mktemp -d)                 # only what the image needs, not the whole checkout
   cp pyproject.toml requirements.lock scripts/headless/Dockerfile "$CTX"/
