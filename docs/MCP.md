@@ -135,7 +135,7 @@ instead.
 
 ## Tools at a glance
 
-178 tools. Read-only tools never change a project.
+179 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
