@@ -230,6 +230,12 @@ def do_strength_setup(ui, name, pid):
         rec(f"{name} · setup", "click on the part (load)", ["a load listed"], None)
         ui.fill("strengthForce", "250")
         ui.settle(150)
+        # a design with no material of its own: the setup asks for one before Save (PETG, from the library)
+        if ui.item("strengthSetup").property("needMaterial"):
+            ui.click("strengthMaterial")
+            ui.wait_until(lambda: ui.exists(text="PETG", exact=False), 4, "the materials")
+            ui.click_text("PETG", exact=False)
+            ui.settle(200)
         picture(ui, f"strength-setup-{eid}-{name.replace(' ', '-')}")         # the setup in its card, and the part
         press(ui, f"{name} · setup", "Save the study", lambda: ui.click("strengthSave"), timeout=10)
         defs = ui.api("/projects/" + pid)["project"].get("strength") or {}

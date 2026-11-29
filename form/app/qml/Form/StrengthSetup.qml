@@ -22,7 +22,9 @@ Column {
     property string picking: ""                // "held" | "load" while the next click on the part is taken
     property string said: ""                   // what the engine answered, in place
     property bool saving: false
-    readonly property bool ready: held.length > 0 && loads.length > 0
+    // a design with no material of its own needs one picked here: the solver assumes none
+    readonly property bool needMaterial: !(Store.project && Store.project.material)
+    readonly property bool ready: held.length > 0 && loads.length > 0 && (!needMaterial || material !== "")
     spacing: 8
     readonly property var dirs: ({ "-z": [0, 0, -1], "+z": [0, 0, 1], "-x": [-1, 0, 0], "+x": [1, 0, 0], "-y": [0, -1, 0], "+y": [0, 1, 0] })
     function pt(a) { return a ? a.map(function (v) { return F.fmt(v, 1) }).join(", ") : "" }
@@ -93,7 +95,7 @@ Column {
     // material (and the orientation, as printed)
     Txt { kind: "cap"; text: ss.layers ? "Material and orientation" : "Material"; height: 18; verticalAlignment: Text.AlignVCenter }
     Pick { objectName: "strengthMaterial"; width: Math.min(ss.width, 240); height: 28; value: ss.material
-        model: [{ value: "", text: "The design’s material" }].concat((Store.materialCat ? Store.materialCat.materials : []).map(function (m) { return { value: m.id, text: m.label } }))
+        model: (ss.needMaterial ? [{ value: "", text: "Pick a material" }] : [{ value: "", text: "The design’s material" }]).concat((Store.materialCat ? Store.materialCat.materials : []).map(function (m) { return { value: m.id, text: m.label } }))
         onPicked: function (v) { ss.material = v } }
     Txt { visible: ss.layers; width: parent.width; kind: "fine"; tone: 3
         text: "Solved as the print setup lies on the plate, and in the other orientations to compare; the orientation is changed in Make › Print orient." }
@@ -101,6 +103,6 @@ Column {
     Txt { objectName: "strengthSetupError"; visible: text !== ""; width: parent.width; kind: "fine"; color: Theme.signal; text: ss.said }
     Row { spacing: 8
         Btn { objectName: "strengthSave"; small: true; kind: "primary"; enabled: ss.ready && !ss.saving; busy: ss.saving
-            text: "Save the study"; tip: ss.ready ? "" : "A study needs at least one held face and one load."; onClicked: ss.save() }
+            text: "Save the study"; tip: ss.ready ? "" : ss.needMaterial && ss.material === "" && ss.held.length && ss.loads.length ? "This design has no material: pick the one it is made of." : "A study needs at least one held face and one load."; onClicked: ss.save() }
         Btn { objectName: "strengthCancel"; small: true; kind: "quiet"; text: "Cancel"; onClicked: { if (ss.picking) Store.endPick(); Store.strengthSetup = null } } }
 }
