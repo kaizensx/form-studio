@@ -56,7 +56,9 @@ Item {
         // the mark alone, opened the lockup; on a Mac the window buttons stand left of it, where they always do.
         Item { id: cell; objectName: "historyHead"; width: frame.width; height: hh.headH; clip: true
             Logo { id: lockup; objectName: "historyLogo"; size: 18; word: hh.open; opacity: Frame.logoHeld ? 0 : 1
-                x: hh.open ? Math.max(14, hh.btnInset - 6) : Math.round((44 - width) / 2); y: Math.round((Theme.capH - height) / 2) }
+                // opened: on the column's text line (the conversations' left edge), or 12 px after a Mac's window buttons
+                // when they reach further
+                x: hh.open ? Math.max(pane.x + 4, hh.btnInset - 16) : Math.round((44 - width) / 2); y: Math.round((Theme.capH - height) / 2) }
             Rectangle { x: 10; width: parent.width - 20; y: parent.height - 1; height: 1; color: Theme.rule } }
         Column { id: rcol; objectName: "homeHistoryRail"; x: 6; y: hh.headH + 5; spacing: 2
             RailBtn { objectName: hh.open ? "historyRailFold" : "historyUnfold"; icon: hh.open ? "panel_left_close" : "panel_left_open"
