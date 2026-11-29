@@ -470,6 +470,52 @@ _breps: dict = {}       # content key -> B-rep model (no tessellation)
 STATS = {"built": 0, "disk": 0, "memory": 0, "waited": 0, "build_s": 0.0}
 
 
+# A worker's caches are kept by count, and one model can be gigabytes (an octet lattice of 2,000 struts: 3.7 GB): a
+# worker over this many MB after a call drops its caches and hands the memory back, so four workers that each built
+# something large do not hold it all at once (a 16 GB CI runner ran out of memory and shut down). The B-rep store on
+# disk (form/brepstore.py) brings a model back quickly. FORM_KERNEL_WORKER_MB sets it; 0 turns it off.
+WORKER_MB = 3072
+
+
+def _rss_mb() -> float | None:
+    """This process's resident memory now, in MB (None where it cannot be read)."""
+    try:
+        import psutil
+        return psutil.Process().memory_info().rss / 2 ** 20
+    except Exception:                                    # noqa: BLE001 - psutil is optional
+        pass
+    try:
+        import os
+        with open("/proc/self/statm", encoding="ascii") as fh:
+            return int(fh.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2 ** 20
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def trim_if_large() -> dict | None:
+    """After a call: over the budget, drop the caches and return the memory to the system (see WORKER_MB)."""
+    import os
+    try:
+        budget = float(os.environ.get("FORM_KERNEL_WORKER_MB") or WORKER_MB)
+    except ValueError:
+        budget = float(WORKER_MB)
+    if budget <= 0:
+        return None
+    before = _rss_mb()
+    if before is None or before <= budget:
+        return None
+    _cache.clear()
+    _breps.clear()
+    import gc
+    gc.collect()
+    try:                                                 # glibc keeps freed pages until asked
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+    return {"rss_before_mb": round(before), "rss_after_mb": round(_rss_mb() or 0), "budget_mb": budget}
+
+
 def _cache_put(k, m) -> None:
     _cache.pop(k, None)
     _cache[k] = m

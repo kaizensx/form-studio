@@ -48,6 +48,10 @@ def _serve(conn, crash_file=None):
             from . import featureprog                     # feature budgets stretch with the call's timeout under load
             featureprog.STRETCH = float(kwargs.pop("_stretch", 1.0) or 1.0)
             conn.send(("ok", kernel.OPS[op](**kwargs)))
+            try:
+                kernel.trim_if_large()                   # a large model is not kept by an idle worker (WORKER_MB)
+            except Exception:                            # noqa: BLE001 - housekeeping after the reply, never a second one
+                pass
         except RecipeError as e:
             conn.send(("recipe_error", e.public()))
         except Exception as e:  # report, keep serving
