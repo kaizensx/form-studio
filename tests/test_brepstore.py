@@ -185,6 +185,8 @@ class Deadlines(unittest.TestCase):
         self.assertEqual(f.deadline("view"), S.DEADLINE_MIN)            # unknown and small: the floor
         f._build_cost["src:big"] = 160.0                                  # a build measured at 160 s
         self.assertEqual(f.deadline("summary", None, "src:big"), 3.0 * 160 + 45)
+        f._build_cost["src:mid"] = 60.0                                   # the checks get ANALYSE_FACTOR more time
+        self.assertEqual(f.deadline("analyse", None, "src:mid"), 3.0 * S.ANALYSE_FACTOR * 60 + 45)
         f._build_cost["src:huge"] = 4000.0
         self.assertEqual(f.deadline("summary", None, "src:huge"), S.DEADLINE_MAX)
 

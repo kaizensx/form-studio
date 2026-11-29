@@ -1,5 +1,5 @@
 {
- "rev": 40,
+ "rev": 41,
  "checks": [
   {
    "id": "solid",
@@ -38,7 +38,7 @@
    "label": "Thinnest feature",
    "status": "PASS",
    "value": "0.80 mm",
-   "detail": "Smallest opposing-wall distance over 350,524 surface samples. CNC machining usually needs at least 0.8 mm. Thin walls chatter and deflect under the cutter; about 0.8 mm in metal, more in plastics.",
+   "detail": "Smallest opposing-wall distance over 350,545 surface samples. CNC machining usually needs at least 0.8 mm. Thin walls chatter and deflect under the cutter; about 0.8 mm in metal, more in plastics.",
    "evidence": "heuristic",
    "feature": "cap_holes",
    "at": [
@@ -1841,7 +1841,7 @@
      "pair": "Stage 1 ring housing / Input pinion shaft",
      "overlap_mm3": 0.0,
      "clearance_mm": null,
-     "clearance_at_least_mm": 13.349,
+     "clearance_at_least_mm": 13.348,
      "state": "far",
      "method": "mesh"
     },
@@ -2226,12 +2226,12 @@
    "at": [
     62.0,
     -18.758725313276027,
-    20.091064779660524
+    20.09106477966052
    ],
    "to": [
     61.5,
     -18.758725313276027,
-    20.091064779660524
+    20.09106477966052
    ]
   },
   {
@@ -2404,12 +2404,12 @@
    "frame": "assembled",
    "pose": {},
    "at": [
-    25.360170291203502,
-    2.0988104306689097,
+    18.204978713599576,
+    2.098810430668912,
     -24.746805829430276
    ],
    "to": [
-    25.360170291203502,
+    18.204978713599576,
     2.0672643562563535,
     -24.73528086682097
    ]
@@ -2445,7 +2445,7 @@
    "pose": {},
    "at": [
     52.806326441885545,
-    2.6198934634281894,
+    2.6198934634281903,
     -30.928864786936323
    ],
    "to": [
@@ -2564,12 +2564,12 @@
    "frame": "assembled",
    "pose": {},
    "at": [
-    22.625,
-    22.480767726141895,
+    20.75,
+    22.4807677261419,
     10.555779764028102
    ],
    "to": [
-    22.625,
+    20.75,
     22.4550137785383,
     10.577336984554393
    ]
@@ -2604,12 +2604,12 @@
    "frame": "assembled",
    "pose": {},
    "at": [
-    49.5,
+    50.25,
     28.09512934741492,
-    13.195538098930548
+    13.19553809893055
    ],
    "to": [
-    49.5,
+    50.25,
     28.07058525184776,
     13.216075216337691
    ]
@@ -2724,12 +2724,12 @@
    "frame": "assembled",
    "pose": {},
    "at": [
-    27.0,
+    18.875,
     -20.381957295472986,
-    14.191026065402157
+    14.19102606540216
    ],
    "to": [
-    27.0,
+    18.875,
     -20.387749422281935,
     14.157943882266585
    ]
@@ -2764,12 +2764,12 @@
    "frame": "assembled",
    "pose": {},
    "at": [
-    44.25,
+    47.25,
     -25.47523588398672,
     17.73332668800577
    ],
    "to": [
-    44.25,
+    47.25,
     -25.480749501598225,
     17.701802319028136
    ]
@@ -3851,14 +3851,14 @@
     ]
    ],
    "unproven": [],
-   "seconds": 17.25
+   "seconds": 23.28
   },
   {
    "id": "asm_motion_carrier1",
    "label": "Stage 1 carrier moves freely",
    "status": "PASS",
-   "value": "0 mm\u00b3 at 77 positions",
-   "detail": "No overlap at any checked position; closest approach 0.50 mm at 41.25\u00b0 (Stage 1 carrier with stage 2 sun / Input cover). Stage 1 carrier with stage 2 sun (carrying Stage 1 dowel 1, Stage 1 planet 1, Stage 1 dowel 2, Stage 1 planet 2, Stage 1 dowel 3, Stage 1 planet 3) swept 0\u2013360\u00b0 about its axis: 77 positions (13 declared, 64 added where it matters); between 0\u2013360\u00b0 the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there). Not compared (joined by design): Stage 1 carrier with stage 2 sun / Stage 2 planet 1, Stage 1 carrier with stage 2 sun / Stage 2 planet 2, Stage 1 carrier with stage 2 sun / Stage 2 planet 3, Stage 1 planet 1 / Stage 1 ring housing, Stage 1 planet 1 / Input pinion shaft, Stage 1 planet 2 / Stage 1 ring housing, Stage 1 planet 2 / Input pinion shaft, Stage 1 planet 3 / Stage 1 ring housing, Stage 1 planet 3 / Input pinion shaft.",
+   "value": "0 mm\u00b3 at 59 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 41.25\u00b0 (Stage 1 carrier with stage 2 sun / Input cover). Stage 1 carrier with stage 2 sun (carrying Stage 1 dowel 1, Stage 1 planet 1, Stage 1 dowel 2, Stage 1 planet 2, Stage 1 dowel 3, Stage 1 planet 3) swept 0\u2013360\u00b0 about its axis: 59 positions (13 declared, 46 added where it matters); between 0\u2013360\u00b0 the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there). Not compared (joined by design): Stage 1 carrier with stage 2 sun / Stage 2 planet 1, Stage 1 carrier with stage 2 sun / Stage 2 planet 2, Stage 1 carrier with stage 2 sun / Stage 2 planet 3, Stage 1 planet 1 / Stage 1 ring housing, Stage 1 planet 1 / Input pinion shaft, Stage 1 planet 2 / Stage 1 ring housing, Stage 1 planet 2 / Input pinion shaft, Stage 1 planet 3 / Stage 1 ring housing, Stage 1 planet 3 / Input pinion shaft.",
    "evidence": "computed",
    "frame": "assembled",
    "samples": [
@@ -4073,27 +4073,7 @@
      "refined": true
     },
     {
-     "value": 78.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 82.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 86.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4113,27 +4093,7 @@
      "refined": false
     },
     {
-     "value": 93.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 97.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 101.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4153,27 +4113,7 @@
      "refined": true
     },
     {
-     "value": 108.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 112.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 116.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4193,27 +4133,7 @@
      "refined": false
     },
     {
-     "value": 123.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 127.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 131.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4233,27 +4153,7 @@
      "refined": true
     },
     {
-     "value": 138.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 142.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 146.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4273,27 +4173,7 @@
      "refined": false
     },
     {
-     "value": 153.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 157.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 161.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4313,27 +4193,7 @@
      "refined": true
     },
     {
-     "value": 168.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 172.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 176.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4353,27 +4213,7 @@
      "refined": false
     },
     {
-     "value": 183.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 187.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 191.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4393,27 +4233,7 @@
      "refined": true
     },
     {
-     "value": 198.75,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
      "value": 202.5,
-     "state": "clear",
-     "overlap_mm3": 0.0,
-     "depth_mm": null,
-     "clearance_mm": 0.5,
-     "clearance_at_least_mm": null,
-     "with": "Input cover",
-     "refined": true
-    },
-    {
-     "value": 206.25,
      "state": "clear",
      "overlap_mm3": 0.0,
      "depth_mm": null,
@@ -4656,7 +4476,7 @@
      360.0
     ]
    ],
-   "seconds": 71.91
+   "seconds": 70.75
   },
   {
    "id": "asm_motion_output",
@@ -4823,7 +4643,7 @@
      360.0
     ]
    ],
-   "seconds": 5.65
+   "seconds": 7.8
   },
   {
    "id": "asm_motion_planet1_1",
@@ -6142,7 +5962,7 @@
     ]
    ],
    "unproven": [],
-   "seconds": 15.69
+   "seconds": 18.8
   },
   {
    "id": "asm_motion_planet1_2",
@@ -7461,7 +7281,7 @@
     ]
    ],
    "unproven": [],
-   "seconds": 15.16
+   "seconds": 18.42
   },
   {
    "id": "asm_motion_planet1_3",
@@ -8780,7 +8600,7 @@
     ]
    ],
    "unproven": [],
-   "seconds": 15.2
+   "seconds": 18.12
   },
   {
    "id": "asm_motion_planet2_1",
@@ -10099,7 +9919,7 @@
     ]
    ],
    "unproven": [],
-   "seconds": 18.08
+   "seconds": 22.11
   },
   {
    "id": "asm_motion_planet2_2",
@@ -11418,7 +11238,7 @@
     ]
    ],
    "unproven": [],
-   "seconds": 18.09
+   "seconds": 22.64
   },
   {
    "id": "asm_motion_planet2_3",
@@ -12737,29 +12557,29 @@
     ]
    ],
    "unproven": [],
-   "seconds": 18.27
+   "seconds": 23.01
   },
   {
    "id": "asm_budget",
    "label": "Assembly checks finished in their time budget",
    "status": "PASS",
-   "value": "202.9 s of 600 s",
-   "detail": "Every check above ran to the end. Time per stage: mesh 0.78 s, rest 3.2 s, fits 3.62 s, joint input 17.25 s, joint carrier1 71.92 s, joint output 5.65 s, joint planet1_1 15.69 s, joint planet1_2 15.16 s, joint planet1_3 15.2 s, joint planet2_1 18.08 s, joint planet2_2 18.09 s, joint planet2_3 18.27 s, access 0 s.",
+   "value": "236.1 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 1.12 s, rest 5.09 s, fits 4.97 s, joint input 23.28 s, joint carrier1 70.76 s, joint output 7.81 s, joint planet1_1 18.8 s, joint planet1_2 18.43 s, joint planet1_3 18.12 s, joint planet2_1 22.11 s, joint planet2_2 22.64 s, joint planet2_3 23.01 s, access 0 s.",
    "evidence": "computed",
    "frame": null,
    "seconds": {
-    "mesh": 0.78,
-    "rest": 3.2,
-    "fits": 3.62,
-    "joint input": 17.25,
-    "joint carrier1": 71.92,
-    "joint output": 5.65,
-    "joint planet1_1": 15.69,
-    "joint planet1_2": 15.16,
-    "joint planet1_3": 15.2,
-    "joint planet2_1": 18.08,
-    "joint planet2_2": 18.09,
-    "joint planet2_3": 18.27,
+    "mesh": 1.12,
+    "rest": 5.09,
+    "fits": 4.97,
+    "joint input": 23.28,
+    "joint carrier1": 70.76,
+    "joint output": 7.81,
+    "joint planet1_1": 18.8,
+    "joint planet1_2": 18.43,
+    "joint planet1_3": 18.12,
+    "joint planet2_1": 22.11,
+    "joint planet2_2": 22.64,
+    "joint planet2_3": 23.01,
     "access": 0.0
    },
    "budget_s": 600.0,

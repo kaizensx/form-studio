@@ -1,5 +1,5 @@
 {
- "rev": 36,
+ "rev": 37,
  "checks": [
   {
    "id": "solid",
@@ -2436,7 +2436,7 @@
      180.0
     ]
    ],
-   "seconds": 41.81
+   "seconds": 61.94
   },
   {
    "id": "asm_motion_tilt",
@@ -3656,22 +3656,22 @@
     ]
    ],
    "unproven": [],
-   "seconds": 26.0
+   "seconds": 51.76
   },
   {
    "id": "asm_budget",
    "label": "Assembly checks finished in their time budget",
    "status": "PASS",
-   "value": "69.8 s of 300 s",
-   "detail": "Every check above ran to the end. Time per stage: mesh 0.25 s, rest 1.14 s, fits 0.55 s, joint pan 41.81 s, joint tilt 26 s, access 0 s.",
+   "value": "116.1 s of 300 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 0.3 s, rest 1.44 s, fits 0.69 s, joint pan 61.95 s, joint tilt 51.76 s, access 0 s.",
    "evidence": "computed",
    "frame": null,
    "seconds": {
-    "mesh": 0.25,
-    "rest": 1.14,
-    "fits": 0.55,
-    "joint pan": 41.81,
-    "joint tilt": 26.0,
+    "mesh": 0.3,
+    "rest": 1.44,
+    "fits": 0.69,
+    "joint pan": 61.95,
+    "joint tilt": 51.76,
     "access": 0.0
    },
    "budget_s": 300.0,

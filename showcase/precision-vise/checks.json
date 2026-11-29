@@ -1,5 +1,5 @@
 {
- "rev": 29,
+ "rev": 30,
  "checks": [
   {
    "id": "solid",
@@ -1427,7 +1427,7 @@
     ]
    ],
    "unproven": [],
-   "seconds": 4.74
+   "seconds": 7.81
   },
   {
    "id": "asm_motion_jaw",
@@ -1788,22 +1788,22 @@
     ]
    ],
    "unproven": [],
-   "seconds": 3.08
+   "seconds": 4.53
   },
   {
    "id": "asm_budget",
    "label": "Assembly checks finished in their time budget",
    "status": "PASS",
-   "value": "26.1 s of 300 s",
-   "detail": "Every check above ran to the end. Time per stage: mesh 0.3 s, rest 9.95 s, fits 8.02 s, joint screw 4.74 s, joint jaw 3.08 s, access 0 s.",
+   "value": "35.6 s of 300 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 0.37 s, rest 12.25 s, fits 10.62 s, joint screw 7.81 s, joint jaw 4.53 s, access 0 s.",
    "evidence": "computed",
    "frame": null,
    "seconds": {
-    "mesh": 0.3,
-    "rest": 9.95,
-    "fits": 8.02,
-    "joint screw": 4.74,
-    "joint jaw": 3.08,
+    "mesh": 0.37,
+    "rest": 12.25,
+    "fits": 10.62,
+    "joint screw": 7.81,
+    "joint jaw": 4.53,
     "access": 0.0
    },
    "budget_s": 300.0,

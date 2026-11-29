@@ -138,6 +138,7 @@ BUILD_TIMEOUT = float(os.environ.get("FORM_BUILD_TIMEOUT") or 180)   # seconds f
 # The prior is above every build_s in the owner's 97 geometry records (at most 0.8 s per feature, 6.1 s for 8).
 DEADLINE_MIN, DEADLINE_MAX = 60.0, 1200.0
 DEADLINE_FACTOR, DEADLINE_PAD = 3.0, 45.0
+ANALYSE_FACTOR = 3.0
 DEADLINE_PRIOR_S, DEADLINE_PER_FEATURE = 2.0, 1.0
 DRAFT_KEEP = 40                     # draft files (the live stages of an attempt) kept; older ones go
 DRAFT_AGE_S = 6 * 3600              # and none older than this
@@ -1368,7 +1369,10 @@ class Studio:
         DEADLINE_FACTOR times the prediction plus DEADLINE_PAD, within [DEADLINE_MIN, DEADLINE_MAX]. A call that
         finds the solid built (the kernel's B-rep store) finishes far inside it."""
         est = self.predicted_build_s(p, rid)
-        return float(min(DEADLINE_MAX, max(DEADLINE_MIN, DEADLINE_FACTOR * est + DEADLINE_PAD)))
+        # the checks mesh, sample and measure the whole solid: on a design of many curved parts (a keyboard's 68
+        # keycaps) they take several times its build, so they get ANALYSE_FACTOR more time
+        f = DEADLINE_FACTOR * (ANALYSE_FACTOR if op == "analyse" else 1.0)
+        return float(min(DEADLINE_MAX, max(DEADLINE_MIN, f * est + DEADLINE_PAD)))
 
     def _note_cost(self, p, rid, out) -> None:
         t = (out.get("timing") or {}).get("build_s") if isinstance(out, dict) else None

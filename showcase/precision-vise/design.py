@@ -475,7 +475,7 @@ class Design(FeatureDesign):
         return [{"features": ["body_", "tslot", "fixed_jaw", "fixed_rake", "screw_seat", "lugs", "lug_slots",
                               "fixed_taps", "moving_jaw", "moving_rake", "moving_taps", "jaw_screws", "edges",
                               "edge_breaks"],
-                 "finish": "satin", "color": "#33536b"},
+                 "finish": "matte", "color": "#33536b"},
                 {"features": ["nut", "nut_thread"], "finish": "metal", "color": "#b5874a"},
                 {"features": ["plate_fixed", "plate_moving"], "finish": "metal", "color": "#5d6166"},
                 {"features": ["screw", "screw_thread", "screw_bearing", "collar", "handle"], "finish": "metal", "color": "#c9ccd0"}]

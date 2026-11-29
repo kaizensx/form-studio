@@ -629,11 +629,11 @@ class Design(FeatureDesign):
 
     def appearance(self, v):
         return [{"features": ["base", "column", "gussets", "pan_mount", "column_bore", "column_seats", "base_bosses",
-                              "base_taps", "base_cable", "edges"], "finish": "satin", "color": "#2d3136"},
-                {"features": ["cover", "cover_holes"], "finish": "satin", "color": "#55595e"},
+                              "base_taps", "base_cable", "edges"], "finish": "matte", "color": "#2d3136"},
+                {"features": ["cover", "cover_holes"], "finish": "matte", "color": "#55595e"},
                 {"features": ["yoke", "arms", "arm_ribs", "arm_gussets", "tilt_housing", "tilt_mount", "tilt_bore",
-                              "arm_seats", "arm_channels"], "finish": "satin", "color": "#c4542c"},
-                {"features": ["cradle", "trunnions", "cradle_slot"], "finish": "satin", "color": "#2d3136"},
+                              "arm_seats", "arm_channels"], "finish": "matte", "color": "#c4542c"},
+                {"features": ["cradle", "trunnions", "cradle_slot"], "finish": "matte", "color": "#2d3136"},
                 {"features": ["pan_motor", "tilt_motor"], "finish": "matte", "color": "#1d1f22"},
                 {"features": ["pan_bearings", "tilt_bearings", "collar", "pan_coupling", "tilt_coupling"],
                  "finish": "metal", "color": "#c9ccd0"}]

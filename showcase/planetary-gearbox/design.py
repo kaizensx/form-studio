@@ -609,7 +609,7 @@ class Design(FeatureDesign):
     def appearance(self, v):
         return [{"features": ["cover", "cover_seat", "oring_groove", "cover_holes", "ring1", "ring1_holes", "ring2",
                               "flange", "flange_holes", "out_seats", "ring2_taps", "nose_taps", "cap", "cap_holes",
-                              "edges"], "finish": "satin", "color": "#3a3f45"},
+                              "edges"], "finish": "matte", "color": "#3a3f45"},
                 {"features": ["input_shaft", "input_flat", "planets1", "carrier1", "carrier1_holes", "sun2", "planets2",
                               "carrier2", "carrier2_holes", "output_shaft", "keyway", "centre_hole", "shaft_edges"],
                  "finish": "metal", "color": "#b9bdc2"},
