@@ -60,7 +60,7 @@ Item {
                 Icon { objectName: "backChevron"; visible: bar.work; x: 5; anchors.verticalCenter: parent.verticalCenter; name: "chevron_left"; size: 14
                     color: hm.containsMouse ? Theme.ink : Theme.ink3; Behavior on color { Tint {} }
                     transform: Translate { x: hm.containsMouse && !hm.pressed ? -Theme.shift(2) : 0; Behavior on x { Glide { duration: Theme.fast } } } }
-                Logo { id: mark; anchors.verticalCenter: parent.verticalCenter; x: parent.width - width - 8; size: 18; word: !bar.work; opacity: bar.logoHeld ? 0 : 1 }
+                Logo { id: mark; anchors.verticalCenter: parent.verticalCenter; x: parent.width - width - 8; size: bar.work ? 18 : 24; word: !bar.work; opacity: bar.logoHeld ? 0 : 1 }
                 MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.home() }
                 Tip { show: hm.containsMouse && bar.work; below: true; clearTo: Frame.topClear; rest: 600; text: "Back to all designs"; keys: "Ctrl+[" } }
             Txt { id: pname; objectName: "designName"; visible: bar.work && !!Store.project; text: Store.project ? Store.project.name : ""; font.weight: Theme.wSemi; font.pixelSize: 14; font.letterSpacing: -0.15

@@ -232,7 +232,7 @@ Column {
                 text: sp.cfgRow && sp.cfgRow.value === "dev" ? "The least tested builds, when they are published." : sp.cfgRow && sp.cfgRow.value === "preview" ? "Pre-releases, at most weekly." : "Releases every few weeks." } }
         Rectangle { objectName: "settingsVersion"; width: parent.width; height: 72; radius: 16; color: Theme.glass
             Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 38; height: 38; radius: Theme.rMd; color: Theme.glass2
-                Logo { word: false; size: 17; anchors.centerIn: parent; anchors.horizontalCenterOffset: 1 } }
+                Logo { word: false; size: 20; anchors.centerIn: parent } }
             Column { x: 70; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 70 - ub.width - 36; spacing: 3
                 Row { spacing: 8
                     Txt { text: "Form Studio"; font.weight: Theme.wSemi }

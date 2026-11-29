@@ -1,117 +1,146 @@
 # Form Studio brand
 
-The mark is the letter F drawn as a coordinate frame. The top arm is X, the stem is Y, and the square where they
-meet is the origin, in the accent: electric cyan. Every part Form Studio builds is measured from that origin. The mark sits
-next to the wordmark "Form Studio": "Form" is set heavier and "Studio" lighter.
+The mark is the **Matriz**: a plate of stock with its corners chamfered and the letter F cut out of it as a pocket,
+and beside it the datum square, in the accent, electric cyan. Every part Form Studio makes is measured from a datum
+and cut from stock; the mark is both. It evolves the earlier mark (an F drawn as a coordinate frame with a cyan
+origin): the datum stays, and the F is now the negative space of a machined plate.
 
-This direction (option 1, "Frame") was chosen from six. The other five, with their sheets, are kept in
-[`options/`](options/) for reference ([`options/overview.png`](options/overview.png)). Those sheets keep the graphite
-and mint the directions were first drawn in; the brand's colours are now Lightdesk's and are set in `build.py`.
+The mark and its lockup are the owner's drawings, kept as they were delivered in [`masters/`](masters/). Nothing here
+redraws them: `build.py` reads the masters, checks that the geometry it draws is exactly theirs, and stops if a
+master changes shape. Any change of shape goes to the owner first.
+
+The earlier directions (option 1, "Frame", was the mark before the Matriz) are kept in [`options/`](options/) as the
+record of the choice.
 
 ## Files
 
 | File | Use |
 |---|---|
-| `lockup.svg` | Mark + wordmark, for near-black and other dark backgrounds. **The primary logo.** |
-| `lockup-light.svg` | The same for paper, white and other light backgrounds |
-| `lockup-mono.svg` | One colour (ink), for print, engraving, embossing, single-colour stickers |
-| `mark.svg` | The mark alone, 24 px and up |
-| `mark-32.svg` | The mark tuned for 32 px and below: no hairline cut, and the origin one shade deeper |
-| `mark-mono.svg` | The mark in one colour; the hairline cut keeps the origin readable without colour |
+| `masters/` | The owner's four SVGs and their preview, unchanged. The source of every other file. |
+| `lockup.svg` | Mark + wordmark on the room (near-black and other dark grounds). **The primary logo.** |
+| `lockup-light.svg` | The same on paper, white and other light grounds |
+| `lockup-mono.svg` | One colour (ink `#161616`), for print, engraving, embossing, single-colour stickers |
+| `mark.svg`, `mark-light.svg` | The mark alone, 32 px and up, on dark and on light |
+| `mark-16.svg`, `mark-24.svg`, `mark-32.svg` (and `-light`) | The mark for exactly 16, 24 and 32 px: the same shape with every corner on a whole pixel |
+| `mark-mono.svg` | The mark in one colour; the datum stays a separate square, so it reads without colour |
 | `wordmark.svg`, `wordmark-light.svg` | "Form Studio" alone, when the mark is already on screen |
 | `icon.svg` | The app icon (macOS grid: 824 px body in a 1024 px canvas) |
-| `build.py` | Builds all of the above, plus the app icons, the web icons, `og.png` and the outlines the app draws |
-| `og-part.png` | A real build (the planetary gear stage, rendered by scripts/media/showcase), used on the right of `site/assets/og.png` |
+| `animated-mark.svg`, `animated-lockup.svg` (and `-light`) | The reveal, in SVG and CSS (below) |
+| `animated-mark-static.svg` (and `-light`) | The reveal's last frame, for reduced motion or where nothing should move |
+| `web/` | Favicons, touch and manifest icons, the 1200 × 630 social card |
+| `readme/` | The README's header lockups (dark and light) and banner |
+| `upload/` | What the owner uploads by hand: GitHub, Discord ([`OWNER_STEPS.md`](OWNER_STEPS.md)) |
+| `previews/` | Sheets to look at: the mark at 16 to 256 px, the app icon at Dock sizes, the reveal frame by frame |
+| `og-part.png` | A real build (the planetary gear stage, rendered by scripts/media/showcase), on the right of the social card |
+| `build.py` | Builds all of the above, the app's icons and the outlines `Logo.qml` draws |
 
-Rebuild everything with `.venv/bin/python brand/build.py` (it needs `skia-pathops` and `fonttools` in the dev
-environment, and macOS for `iconutil`). Never edit an output by hand: change `build.py` or `options/build.py`
-(where the geometry lives) and rebuild.
+Where each surface takes its files from: [`ROLLOUT.md`](ROLLOUT.md).
 
-Outputs outside `brand/`: `form/app/assets/icon.{svg,png,icns,ico}` and `icon-{16…512}.png`,
-`form/app/qml/Form/LogoPaths.js` (drawn by `Logo.qml`), `site/assets/{lockup.svg,lockup-light.svg,favicon.svg,
-favicon.png,apple-touch-icon.png,icon-192.png,icon-512.png,og.png}`, `site/favicon.ico` and `docs/readme/banner.png`.
+Rebuild everything with `QT_QPA_PLATFORM=offscreen .venv/bin/python brand/build.py` (PySide6, Pillow and fonttools
+from the dev environment; macOS for `iconutil`). `--site` also copies the web files into `site/`. Never edit an
+output by hand: change `build.py` and rebuild.
 
 ## Geometry
 
-The mark is drawn on a 64-unit grid, where 4 units equal 1 px at 16 px. The F spans 40 × 48 units. The stroke is
-12 units. The origin is a 12 × 12 square. The middle arm is 20 units long. A 2-unit hairline separates the origin
-from the rest of the F. It is dropped below 24 px, where it would only blur.
+The mark is drawn in a 98-unit square (`masters/form-studio-matriz.svg`, viewBox `-5 -5 108 108`):
 
-In the lockup, the mark is 1.5 × the wordmark's cap height and is centred on the cap height. The gap between mark
-and wordmark is 0.42 × the mark's height.
+- **The plate** is the square with three chamfers: a large one at the top left, from (0, 46) to (46, 0), and two of
+  14 units at the top right and the bottom left. The bottom right corner is square.
+- **The F pocket** is cut through the plate: stem 17 units wide from y 23 to 77, top arm 16 units tall to x 76,
+  middle arm 15 units tall to x 66.
+- **The datum** is an 18-unit square at (0, 0), in the space the large chamfer leaves. It never touches the plate.
+
+In the lockup (`masters/form-studio-matriz-assinatura.svg`), the wordmark starts 139 units from the mark's left edge
+(a gap of 41 units, 0.42 × the mark) and 24 units down; its cap height is 48.2 units, about half the mark, centred
+on it.
+
+**Pixel snapping.** At 16, 24 and 32 px the corners of the plate, the pocket and the datum are moved to the nearest
+whole pixel (`mark-16/24/32.svg`, the favicons, the app icon below 64 px). In the app, `Logo.qml` does the same at any
+size, on the device's own pixels. This is the only change made to the shape, and it is at most half a pixel.
 
 ## Clear space and minimum size
 
-- **Clear space:** keep the height of the origin square (¼ of the mark's height) empty on every side of the mark
-  or the lockup. Nothing else enters that space: text, edges, other logos.
-- **Minimum size:** the lockup is 18 px tall on screen and 6 mm in print. The mark alone is 16 px, using
-  `mark-32.svg` below 32 px. Below 16 px, use the app icon or nothing.
-- **In the app:** `Logo { size: 18 }` in the top bar, `24` on first run and in About, `36` on the start screen.
-  A multiple of 12 puts every edge on a whole pixel at 1×. A multiple of 6 does the same at 2×.
+- **Clear space:** keep the height of the datum square (18 units, about a fifth of the mark) empty on every side of
+  the mark or the lockup. Nothing else enters that space: text, edges, other logos.
+- **Minimum size:** the mark alone is 16 px on screen (use `mark-16.svg`) and 5 mm in print. The lockup is 18 px tall
+  on screen and 6 mm in print; below that, use the mark alone. Below 16 px, use the app icon or nothing.
+- **In the app:** `Logo { size: 18 }` beside a design's name in the top bar, `24` for the lockup on Home, `28` to `32`
+  in About, Settings and on first run, `98` on the opening screen (one pixel per unit).
 
 ## Colours
 
-The palette is Lightdesk's, the look of the app and the website (`docs/design/directions/h`): a near-black room,
-warm paper, and one accent, electric cyan.
+The colours are the app's own tokens (`form/app/qml/Form/Theme.qml`), the same values as the owner's masters.
 
-| Role | On near-black | On paper or white |
-|---|---|---|
-| Background | Room `#0b0b0c` | Paper `#eeece8`, or white `#ffffff` |
-| The F (the part) | Clay `#d8d3c8` | Ink `#161616` |
-| The origin | Cyan `#3ee6ff` | Deep cyan `#0a8fb3` |
-| "Form" | Ink `#f4f3f1` | Ink `#161616` |
-| "Studio" | Ink 2 `#a9a8a5` | `#5d5c59` |
-| One colour | Ink `#161616`, or white on a dark photo | |
+| Role | Token | On the room (dark) | On paper (light) |
+|---|---|---|---|
+| Ground | `Theme.plate` | Room `#0b0b0c` | Paper `#eeece8`, or white |
+| The plate | `Theme.markPart` | Clay `#d8d3c8` | Ink `#161616` |
+| The datum | `Theme.markOrigin` | Cyan `#3ee6ff` | Cyan `#3ee6ff` |
+| "Form" | `Theme.markInk` | `#f4f3f1` | `#161616` |
+| "Studio" | `Theme.markInk2` | `#a9a8a5` | `#5d5c59` |
+| One colour | | Ink `#161616`, or white on a dark photo | |
 
-Cyan is the only accent. It marks the origin and nothing else in the logo.
+Cyan is the only accent. In the logo it is the datum and nothing else. On paper the datum stays the full cyan, as the
+owner drew it: it is a solid square beside a dark plate, not text, so it does not need the contrast words do. Words
+and controls on paper use the deeper `Theme.datum` (`#06708d`, 4.8:1 on paper).
 
-Three more shades serve the small, the lit and the written cases, and are used nowhere else:
+The app icon lights the plate from above (`#e7e2d8` to `#cbc5b8`) and the datum (`#7df0ff` to `#22d2f4`), on a tile
+that runs `#2b2b2e` to `#0b0b0c`. Those shades are the icon's only.
 
-- **Small sizes** (`mark-32.svg`, the favicon, the app icon below 64 px): the origin is `#1fcff2`. Cyan and clay are
-  equally light, so at 16 px, where the origin is nine pixels, the deeper shade keeps it a separate square.
-- **The app icon** at 64 px and up: the origin is lit from above, `#7df0ff` at the top to `#22d2f4` at its foot, on
-  a tile that runs `#2b2b2e` to `#0b0b0c`.
-- **Text and controls on paper** (links, labels, buttons on the website and in the app's light appearance): cyan is
-  `#06708d`, which reads at 4.8:1 on paper and 5.7:1 on white. `#0a8fb3` is 3.2:1 on paper: right for the origin
-  square, too light for words.
+## The reveal
 
-Green is not a brand colour, and it is kept well away from cyan. In the app and on the website it means one thing,
-a check that passed (`#7bd88f` on near-black, `#1a7a3a` on paper), beside amber for review and red for a failure.
+A short reveal for the website and the app's opening screen, 0.86 s, all with the app's `Theme.easeOut`
+(`cubic-bezier(0.23, 1, 0.32, 1)`):
+
+| ms | What happens |
+|---|---|
+| 0–240 | The datum lands: it comes down 14 units and settles, over square stock that fades in (0–120). |
+| 160–440 | The plate is machined: the large chamfer is cut from the top-left corner, then the two small ones. |
+| 400–760 | The F pocket is cut: the stem plunges top to bottom, then the top and middle arms are fed out. |
+| 600–860 | The name sets beside it (lockup only). |
+
+The timeline is `TIMELINE` in `build.py`; `Splash.qml` carries the same numbers, and the frames in
+`previews/reveal-frames.png` are drawn from it. In the SVG the cuts are a mask on a rectangle of stock, so the last
+frame is exactly the master. With *reduce motion* (`prefers-reduced-motion`, or the app's own setting) nothing moves:
+the finished mark is shown at once. `animated-mark-static.svg` is that frame as its own file. It plays once and does
+not loop, except the Discord icon, which holds the finished mark three seconds between plays.
 
 ## Type
 
-The wordmark is **Instrument Sans**: "Form" at weight 640 and "Studio" at weight 420. It uses the font's own
-kerning and no added tracking. The letters are converted to outlines (shaped by Qt, with overlaps merged by
-skia-pathops), so the files need no font and render the same everywhere. Instrument Sans is also the interface
-typeface.
+The wordmark is **Instrument Sans**, "Form" heavier and "Studio" lighter, as outlines (no font needed). It is not
+Geist: the outlines in the owner's lockup are byte for byte the Instrument Sans outlines the app already drew
+(`form/app/qml/Form/LogoPaths.js`, made by the earlier `build.py` from `form/app/assets/fonts/InstrumentSans.ttf`).
+`build.py` checks this.
 
 The licence is the **SIL Open Font License 1.1**, © 2022 The Instrument Sans Project Authors
 (`form/app/assets/fonts/InstrumentSans-LICENSE.txt`). The OFL allows the font to be used, embedded and
-redistributed in any project, open source or commercial. It may not be sold on its own. Logo artwork made from it
-is not covered by the OFL and is MIT, like the rest of this repository. Geist Mono, used by option 5 in
-`options/`, is also under the OFL.
+redistributed in any project, open source or commercial; it may not be sold on its own. Logo artwork made from it is
+not covered by the OFL and is MIT, like the rest of this repository. Geist and Geist Mono, used for the lines on the
+social card and in the interface, are also OFL 1.1 (`form/app/assets/fonts/Geist-LICENSE.txt`,
+`GeistMono-LICENSE.txt`).
 
 ## Do
 
-- Use `lockup.svg` on near-black wherever there is room. Use the mark alone where the name is already visible
+- Use `lockup.svg` on the room wherever there is room for it. Use the mark alone where the name is already visible
   (title bar, app icon, favicon, avatar).
-- Keep the two-tone F: clay part, cyan origin. In one colour, use the `-mono` files, which keep the hairline cut.
+- Keep the two-tone mark: the plate in clay or ink, the datum in cyan. In one colour, use the `-mono` files.
+- Use the size-specific files at 16, 24 and 32 px.
 - Write the name "Form Studio" in text, in sentence case, as two words.
 
 ## Don't
 
-- Don't stretch, rotate, outline, add shadows to or put a gradient on the lockup or the mark. The app icon's soft
-  light is part of the icon only.
-- Don't recolour the origin with anything other than cyan (or its deep shade on paper and white), and don't
-  colour any other part of the F cyan.
+- Don't redraw, stretch, rotate, outline, add shadows to or put a gradient on the mark or the lockup. The app icon's
+  soft light is part of the icon only.
+- Don't fill the F pocket, move the datum onto the plate, or change a chamfer.
+- Don't colour any part of the plate cyan, or the datum anything but cyan (or the one colour of a mono file).
 - Don't re-typeset the wordmark in another font or weight, and don't set it in capitals ("FORM STUDIO") or as one
   word.
-- Don't put the mark inside another shape, except the app icon squircle and the favicon tile.
-- Don't place the light lockup on near-black or the dark lockup on paper or white.
+- Don't put the mark inside another shape, except the app icon squircle and the square tiles of the favicon, touch
+  icons and avatars.
+- Don't place the light lockup on the room or the dark lockup on paper or white.
 
 ## What keeps the old name
 
 The command `form`, the Python package, `FORM_*` environment variables, the data folder `~/FORM`, the release
-assets (`FORM-macos-arm64.zip` …) and the bundle and executable names (`FORM.app`, `FORM.exe`) stay as they are, so
-updates, CI and existing installs keep working. The macOS bundle shows "Form Studio" through `CFBundleName` and
-`CFBundleDisplayName` in `packaging/form.spec`.
+assets (`FORM-macos-arm64.zip` …) and the executable name (`FORM`) stay as they are, so updates, CI and existing
+installs keep working. The macOS bundle is "Form Studio.app" (`packaging/form.spec`).
