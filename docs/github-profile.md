@@ -9,7 +9,7 @@ automatically.
 At most 350 characters; GitHub shows the first line in search results and link previews.
 
 ```text
-The open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real, editable B-rep CAD. Parametric, checked on the solid, released with hashes. STEP for CAD and CNC, meshes for renders, your slicer if you print. Desktop app and MCP server for macOS, Windows and Linux.
+An open-source CAD studio for AI agents: describe a part or a product, an agent writes it as parametric B-rep CAD, and every requirement is measured on the solid. Released with hashes. STEP for CAD and CNC, meshes for renders, your slicer if you print. Desktop app and MCP server for macOS, Windows and Linux.
 ```
 
 ## Website
@@ -53,7 +53,7 @@ With the GitHub CLI, from a checkout, by a maintainer:
 
 ```bash
 gh repo edit kaizensx/form-studio \
-  --description "The open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real, editable B-rep CAD. Parametric, checked on the solid, released with hashes. STEP for CAD and CNC, meshes for renders, your slicer if you print. Desktop app and MCP server for macOS, Windows and Linux." \
+  --description "An open-source CAD studio for AI agents: describe a part or a product, an agent writes it as parametric B-rep CAD, and every requirement is measured on the solid. Released with hashes. STEP for CAD and CNC, meshes for renders, your slicer if you print. Desktop app and MCP server for macOS, Windows and Linux." \
   --homepage https://kaizensx.github.io/form-studio/
 gh api -X PUT repos/kaizensx/form-studio/topics \
   -f "names[]=ai-cad" -f "names[]=text-to-cad" -f "names[]=parametric" -f "names[]=cad" \

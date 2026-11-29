@@ -578,9 +578,77 @@ def merged_outline(tris3: np.ndarray, xy: np.ndarray) -> str:
     return "".join(out)
 
 
+def _visible_edges(cam: Camera, edges: np.ndarray, zb: np.ndarray, ink: str, width: float = .8, join: float = 0.0) -> str:
+    """The parts of 3D segments not hidden by the depth buffer, as one stroked path. With `join` (pixels), runs
+    that meet end to end become one polyline, simplified to within `join` (far smaller files for curved parts)."""
+    exy, ez = cam.project(edges)
+    out = []
+    sc = 2.0
+    for (p0, p1), (z0, z1) in zip(exy, ez):
+        L = np.linalg.norm(p1 - p0)
+        n = max(2, int(L / 1.5))
+        ts = np.linspace(0, 1, n)
+        pts = p0[None] + (p1 - p0)[None] * ts[:, None]
+        zz = z0 + (z1 - z0) * ts
+        px = np.clip((pts * sc).astype(int), 0, [zb.shape[1] - 1, zb.shape[0] - 1])
+        best = zb[px[:, 1], px[:, 0]]
+        # neighbours too: an edge lies on the border of its faces
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = np.clip(px + [dx, dy], 0, [zb.shape[1] - 1, zb.shape[0] - 1])
+            best = np.maximum(best, np.where(np.isinf(zb[q[:, 1], q[:, 0]]), best, zb[q[:, 1], q[:, 0]]))
+        vis = zz <= best * 1.004 + 0.6
+        run = None
+        for k in range(n):
+            if vis[k] and run is None:
+                run = k
+            if (not vis[k] or k == n - 1) and run is not None:
+                e_ = k if vis[k] else k - 1
+                if e_ > run:
+                    out.append(rel_path([pts[run], pts[e_]], close=False) if not join else (pts[run], pts[e_]))
+                run = None
+    if join and out:
+        out = [rel_path(rdp(np.array(pl), join), close=False) for pl in join_runs(out)]
+    if not out:
+        return ""
+    return '<path d="%s" stroke="%s" stroke-width="%s" stroke-linecap="round" fill="none"/>' % ("".join(out), ink, f1(width))
+
+
+def join_runs(runs: list, q: float = 0.25) -> list:
+    """Segments [(p0, p1)] as polylines: each end point (rounded to q pixels) is joined to one other segment's end."""
+    key = lambda p: (round(p[0] / q), round(p[1] / q))
+    ends: dict = {}
+    for i, (a, b) in enumerate(runs):
+        ends.setdefault(key(a), []).append((i, 0))
+        ends.setdefault(key(b), []).append((i, 1))
+    used = [False] * len(runs)
+    out = []
+    for i in range(len(runs)):
+        if used[i]:
+            continue
+        used[i] = True
+        line = [runs[i][0], runs[i][1]]
+        for side in (1, 0):                                  # grow from the end, then from the start
+            while True:
+                tip = line[-1] if side else line[0]
+                nxt = next(((j, e) for j, e in ends.get(key(tip), []) if not used[j]), None)
+                if nxt is None:
+                    break
+                j, e = nxt
+                used[j] = True
+                far = runs[j][1 - e]
+                if side:
+                    line.append(far)
+                else:
+                    line.insert(0, far)
+        out.append(line)
+    return out
+
+
 def draw_solid(cam: Camera, tris: np.ndarray, W: float, H: float, edges: np.ndarray | None = None,
-               colors: list | None = None, edge_ink: str = "rgba(28,30,30,.55)", base: str | None = None) -> tuple[str, str]:
-    """Visible triangles as merged flat-shaded paths (painter's order), and the visible B-rep edges as one path."""
+               colors: list | None = None, edge_ink: str = "rgba(28,30,30,.55)", base: str | None = None,
+               edge_groups: list | None = None, edge_w: float = .8, edge_join: float = 0.0) -> tuple[str, str]:
+    """Visible triangles as merged flat-shaded paths (painter's order), and the visible B-rep edges as one path
+    (or, with edge_groups [(edges, ink)], one path per ink: each part's edges in its own colour)."""
     tris = np.asarray(tris, float)
     nrm = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     ln = np.linalg.norm(nrm, axis=1)
@@ -666,35 +734,8 @@ def draw_solid(cam: Camera, tris: np.ndarray, W: float, H: float, edges: np.ndar
     for c, batch in batches:
         d = merged_outline(tris[batch], xy[batch])
         paths.append('<path d="%s" fill="%s" stroke="%s" stroke-width=".6" stroke-linejoin="round"/>' % (d, c, c))
-    epath = ""
-    if edges is not None and len(edges):
-        exy, ez = cam.project(edges)
-        out = []
-        sc = 2.0
-        for (p0, p1), (z0, z1) in zip(exy, ez):
-            L = np.linalg.norm(p1 - p0)
-            n = max(2, int(L / 1.5))
-            ts = np.linspace(0, 1, n)
-            pts = p0[None] + (p1 - p0)[None] * ts[:, None]
-            zz = z0 + (z1 - z0) * ts
-            px = np.clip((pts * sc).astype(int), 0, [zb.shape[1] - 1, zb.shape[0] - 1])
-            best = zb[px[:, 1], px[:, 0]]
-            # neighbours too: an edge lies on the border of its faces
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                q = np.clip(px + [dx, dy], 0, [zb.shape[1] - 1, zb.shape[0] - 1])
-                best = np.maximum(best, np.where(np.isinf(zb[q[:, 1], q[:, 0]]), best, zb[q[:, 1], q[:, 0]]))
-            vis = zz <= best * 1.004 + 0.6
-            run = None
-            for k in range(n):
-                if vis[k] and run is None:
-                    run = k
-                if (not vis[k] or k == n - 1) and run is not None:
-                    e_ = k if vis[k] else k - 1
-                    if e_ > run:
-                        out.append(rel_path([pts[run], pts[e_]], close=False))
-                    run = None
-        if out:
-            epath = '<path d="%s" stroke="%s" stroke-width=".8" stroke-linecap="round" fill="none"/>' % ("".join(out), edge_ink)
+    groups = edge_groups if edge_groups is not None else ([(edges, edge_ink)] if edges is not None and len(edges) else [])
+    epath = "".join(_visible_edges(cam, np.asarray(e, float), zb, ink, edge_w, edge_join) for e, ink in groups if len(e))
     return "".join(paths), epath
 
 

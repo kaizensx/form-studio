@@ -92,7 +92,7 @@ Rules that keep the record honest:
    a real machining run or a measurement of the part. A results report is a pass only when every required test was
    measured; say its verdict as it is.
 5. **Name evidence classes correctly.** A slice is a simulation. A CNC program is "simulated, not proven on a machine" until the person records what it did on one. Fit yield is a statistical model. Checks are labelled computed, heuristic or model. Say which one you are reporting.
-6. **You cannot approve a release.** The user approves in the app's Release stage, after reviewing the checks and acknowledging the warnings.
+6. **You cannot approve a release.** The user approves in the app's Make mode, after reviewing the checks and acknowledging the warnings.
 7. **No printing, no uploads.** Form Studio never sends files to a printer or a service, and you must not either unless the user explicitly asks.
 
 ## Recipes (internal building blocks)
@@ -155,6 +155,7 @@ scripts/ui_headless.sh -j 2 [journey ...]           # interface journeys in the 
 .venv/bin/python scripts/acceptance.py              # writes docs/ACCEPTANCE_RUN.md
 .venv/bin/python scripts/make_media.py              # regenerates docs/assets from real builds
 .venv/bin/python scripts/readme_art.py              # the README's pictures (docs/readme/*.svg), drawn from a real engine and slicer run
+.venv/bin/python scripts/readme_showcase.py         # the README's showcase: each design in showcase/ drawn exploding, and its section of the README
 .venv/bin/python scripts/make_app_media.py          # app animations, recorded from the real app window (the website draws the app in code)
 .venv/bin/python site/tools/export_proof.py         # the home page's proof sheet, stamped from a real run of scripts/proof_demo.py
 .venv/bin/python site/tools/export_case.py          # the home page's hero: the sensor case, one mesh per feature, with its checks (case.glb, case.json)
