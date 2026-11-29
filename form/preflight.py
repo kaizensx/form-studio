@@ -43,8 +43,8 @@ import threading
 import time
 from pathlib import Path
 
-RULES = ("syntax", "contract", "constraints", "api", "params", "names", "winding", "index_selector", "finish_order",
-         "threads", "parts", "assembly", "dry_run")
+RULES = ("syntax", "contract", "constraints", "api", "params", "param_ranges", "names", "winding", "degenerate",
+         "fillet_size", "index_selector", "finish_order", "threads", "parts", "assembly", "dry_run")
 API_FILE = Path(__file__).with_name("preflight_api.json")
 LINE_BUDGET = 400_000          # lines of the design the dry run may execute
 GHOST_BUDGET = 200_000         # ghost values it may make
@@ -250,6 +250,41 @@ def _check_params(cls, out: list) -> None:
                                     + "Declare it in params or use a declared key.", x.lineno))
 
 
+def _check_param_ranges(cls, out: list) -> None:
+    """A Param whose literal range cannot hold its own default: min over max, the default outside min..max, a step of
+    zero or less. A default outside the range is refused when the design is built (Recipe.validate), so those are
+    errors; a step of zero is a warning (sliders and intent edits cannot step it)."""
+    for n in cls.body:
+        if not (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "params" for t in n.targets)
+                and isinstance(n.value, (ast.List, ast.Tuple))):
+            continue
+        for e in n.value.elts:
+            if not isinstance(e, ast.Call):
+                continue
+            f = dict(zip(("key", "label", "default", "min", "max", "step"), e.args))
+            f.update({k.arg: k.value for k in e.keywords if k.arg})
+            vals = {}
+            for k in ("key", "default", "min", "max", "step"):
+                x = f.get(k)
+                if isinstance(x, ast.UnaryOp) and isinstance(x.op, ast.USub) and isinstance(x.operand, ast.Constant):
+                    vals[k] = -x.operand.value
+                elif isinstance(x, ast.Constant):
+                    vals[k] = x.value
+            key = vals.get("key")
+            d, lo, hi, st = (vals.get(k) for k in ("default", "min", "max", "step"))
+            if not isinstance(key, str) or not all(isinstance(x, (int, float)) for x in (d, lo, hi)):
+                continue
+            if lo > hi:
+                out.append(_finding("param_ranges", "error", f"Param {key!r} has min {lo:g} over max {hi:g}",
+                                    "Swap them: Param(key, label, default, min, max, step, ...).", e.lineno))
+            elif not lo - 1e-9 <= d <= hi + 1e-9:
+                out.append(_finding("param_ranges", "error", f"Param {key!r} defaults to {d:g}, outside its range "
+                                    f"{lo:g}–{hi:g}", "Move the default inside the range, or widen the range.", e.lineno))
+            if isinstance(st, (int, float)) and st <= 0:
+                out.append(_finding("param_ranges", "warn", f"Param {key!r} has a step of {st:g}",
+                                    "Give a positive step (0.1 for most lengths).", e.lineno))
+
+
 def _is_feature(fn) -> bool:
     for d in fn.decorator_list:
         t = d.func if isinstance(d, ast.Call) else d
@@ -397,6 +432,7 @@ def _static(source: str, out: list):
                             "per feature (a FeatureDesign), or features = [Feature(...)] with Stages.", cls.lineno))
     _check_api(tree, out)
     _check_params(cls, out)
+    _check_param_ranges(cls, out)
     _check_selectors(tree, out)
     _check_finish_order(cls, out)
     _check_parts(cls, out)
@@ -433,6 +469,9 @@ class _Run:
         self.deadline = time.monotonic() + TIME_BUDGET
         self.polygons: list = []
         self.threads: list = []
+        self.degenerate: list = []
+        self.finish: list = []
+        self.smallest: dict = {}                       # design method -> (smallest primitive size, what made it)
         self.findings: list = []
         self.star = False
 
@@ -440,6 +479,15 @@ class _Run:
         self.ghosts += 1
         if self.ghosts > GHOST_BUDGET or (self.ghosts % 512 == 0 and time.monotonic() > self.deadline):
             raise _Abort("budget")
+
+    def method(self) -> str:
+        """The innermost function of the design's own file on the stack."""
+        f = sys._getframe(1)
+        while f is not None:
+            if f.f_code.co_filename == self.filename:
+                return f.f_code.co_name
+            f = f.f_back
+        return ""
 
     def where(self) -> list:
         """The design's own lines on the stack, innermost first."""
@@ -580,6 +628,52 @@ def _area(pts: list) -> float:
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) / 2.0
 
 
+# primitive -> the sizes it takes: (name, positional index, keyword, how it counts toward the smallest size)
+PRIMITIVE_SIZES = {
+    "Box": (("length", 0, "length", 1.0), ("width", 1, "width", 1.0), ("height", 2, "height", 1.0)),
+    "Cylinder": (("radius", 0, "radius", 2.0), ("height", 1, "height", 1.0)),
+    "Sphere": (("radius", 0, "radius", 2.0),),
+    "Cone": (("height", 2, "height", 1.0),),
+    "Torus": (("minor_radius", 1, "minor_radius", 2.0),),
+}
+FINISH_SIZES = {("build123d", "fillet"): (1, "radius"), ("build123d", "chamfer"): (1, "length")}
+
+
+def _sizes(run, mod: str, name: str, a: tuple, kw: dict) -> None:
+    """Record degenerate primitive sizes, the smallest primitive per design method, and fillets against it."""
+    def arg(i, k):
+        return a[i] if len(a) > i else kw.get(k)
+    if mod == "build123d" and name in PRIMITIVE_SIZES:
+        fn = run.method()
+        for what, i, k, scale in PRIMITIVE_SIZES[name]:
+            x = arg(i, k)
+            if not _num(x):
+                continue
+            if x <= 0:
+                run.degenerate.append({"call": name, "what": what, "value": float(x), "lines": run.where()})
+            elif fn:
+                cur = run.smallest.get(fn)
+                if cur is None or x * scale < cur[0]:
+                    run.smallest[fn] = (float(x * scale), f"{name} {what} {x:g}" + (" (diameter)" if scale == 2.0 else ""))
+    elif mod == "build123d" and name == "extrude":
+        x = arg(1, "amount")
+        if _num(x) and abs(x) < 1e-9 and not kw.get("until"):
+            run.degenerate.append({"call": name, "what": "amount", "value": float(x), "lines": run.where()})
+    elif (mod, name) in FINISH_SIZES:
+        i, k = FINISH_SIZES[(mod, name)]
+        x = arg(i, k)
+        if not _num(x):
+            return
+        if x <= 0:
+            run.degenerate.append({"call": name, "what": k, "value": float(x), "lines": run.where()})
+            return
+        fn = run.method()
+        cur = run.smallest.get(fn)
+        if cur is not None and x >= cur[0] / 2:
+            run.finish.append({"call": name, "size": float(x), "smallest": cur[0], "by": cur[1], "fn": fn,
+                               "lines": run.where()})
+
+
 class _Fn:
     """A callable name of a ghost module (Box, extrude, craft.shell, parts.thread); also an enum (Align.MIN)."""
 
@@ -611,6 +705,7 @@ class _Fn:
         mod, name = self._module, self._name
         if run is None:
             return Ghost("shape")
+        _sizes(run, mod, name, a, kw)
         if mod == "build123d" and name == "Polygon":
             pts = _flat_points(a)
             if pts is not None:
@@ -871,6 +966,7 @@ def _dry(source: str, values: dict | None, out: list, strict: bool = True) -> di
         sys.settrace(old)
         _RUNS.stack.pop()
     _report_polygons(run, out)
+    _report_sizes(run, out)
     return info
 
 
@@ -891,6 +987,34 @@ def _dry_error(e: BaseException, where: str, filename: str, out: list) -> None:
         out.append(_finding("dry_run", "note", f"the dry run could not follow {where}() past line {line}: "
                             f"{type(e).__name__}: {e}"[:300], "Nothing is concluded from it; the build decides.",
                             line, "dry-run"))
+
+
+def _report_sizes(run: _Run, out: list) -> None:
+    """Degenerate sizes (a Box side, a radius or an extrude of zero) and a fillet or chamfer at least half the
+    smallest primitive made earlier in the same method (the kernel's own rule: a fillet cannot be wider than the
+    faces it joins; the smallest primitive is a proxy for the shortest edge, so this is a warning)."""
+    seen = set()
+    for d in run.degenerate:
+        k = (d["call"], tuple(d["lines"]))
+        if k in seen:
+            continue
+        seen.add(k)
+        at = d["lines"][-1] if d["lines"] else None
+        out.append(_finding("degenerate", "error", f"{d['call']}() at line {at} gets {d['what']} = {d['value']:g}: "
+                            "the kernel makes no solid from a zero or negative size",
+                            "Give it a positive size; check the arithmetic that computes it from the parameters.",
+                            at, "dry-run", lines=d["lines"]))
+    for f in run.finish:
+        k = ("fillet_size", tuple(f["lines"]))
+        if k in seen:
+            continue
+        seen.add(k)
+        at = f["lines"][-1] if f["lines"] else None
+        out.append(_finding("fillet_size", "warn", f"{f['call']}() at line {at} uses {f['size']:g} mm, at least half "
+                            f"the smallest size made before it in {f['fn']}() ({f['smallest']:g} mm, {f['by']})",
+                            f"A {f['call']} cannot be wider than the faces it joins: use under {f['smallest'] / 2:.3g} mm "
+                            f"there, or craft.safe_{'fillet' if 'fillet' in f['call'] else 'chamfer'}, which steps it down.",
+                            at, "dry-run", lines=f["lines"]))
 
 
 def _report_polygons(run: _Run, out: list) -> None:

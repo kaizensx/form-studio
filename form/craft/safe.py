@@ -252,7 +252,7 @@ def safe_shell(solid, thickness: float, openings: Iterable | None = None, inward
     (noted with the wall it used)."""
     from .surfaces import shell
     t = num(thickness, "thickness", positive=True)
-    op = list(openings or [])
+    op = [openings] if hasattr(openings, "wrapped") else list(openings or [])   # one face, as offset() takes it
     last = None
     for f in (1.0, 0.75, min_fraction):
         try:
