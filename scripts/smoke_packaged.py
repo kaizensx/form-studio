@@ -247,10 +247,15 @@ def main(argv: list[str]) -> int:
     print(f"Form Studio smoke test · {exe} · data in {tmp}")
 
     t = time.time()
-    subprocess.run([str(exe), "--check", "--wait", "15000"], env=env, capture_output=True, timeout=300)
-    out = (tmp / "check.txt").read_text(encoding="utf-8") if (tmp / "check.txt").exists() else ""
-    ok = "ok:" in out and "kernel: build123d" in out
-    step("window opens and the CAD kernel starts", "PASS" if ok else "FAIL", " ".join(out.split())[:120] or "no output")
+    if os.name == "nt" and os.environ.get("FORM_UI_HOST") != "1":
+        # the check opens the app's window, and this desk is someone's (form/app/main.py refuses it on Windows; a
+        # Mac draws it invisibly): CI runners, which set FORM_UI_HOST=1, open it on every platform
+        step("window opens and the CAD kernel starts", "SKIP", "no window on a developer's desktop (FORM_UI_HOST=1 on CI)")
+    else:
+        subprocess.run([str(exe), "--check", "--wait", "15000"], env=env, capture_output=True, timeout=300)
+        out = (tmp / "check.txt").read_text(encoding="utf-8") if (tmp / "check.txt").exists() else ""
+        ok = "ok:" in out and "kernel: build123d" in out
+        step("window opens and the CAD kernel starts", "PASS" if ok else "FAIL", " ".join(out.split())[:120] or "no output")
 
     r = cli(exe, env, "new", "Phone stand", "device_stand", "--purpose", "print")     # a design from a recipe
     step("new design from a recipe", "PASS" if r.returncode == 0 else "FAIL", r.stderr.strip()[-160:])

@@ -188,12 +188,18 @@ Item {
                                "An ergonomic handle shaped to the palm, with a soft taper",
                                "A knob like the one in my photo, with a 6 mm D-shaft"]
                         text: lines[n % lines.length]
-                        // The examples take turns. The change is stepped, not animated: a fade at sixty frames a second
-                        // redrew the whole window some forty times for every example (ten redraws a second on a Home
-                        // nobody touches, measured); seven steps do the same for the eye. Not while the window is in the
-                        // background.
-                        Timer { interval: 6000; repeat: true; running: ph.visible && ph.lines.length > 1 && !ta.activeFocus && ph.front
-                            onTriggered: phSwap.start() }
+                        // The examples take turns: the next one each time Home is shown again or the window comes back to
+                        // the front, never on a clock, so a Home nobody touches draws nothing (tests/journeys/home.py; a
+                        // turn every 6 s redrew the window seven times each). The change is stepped, not animated: a fade
+                        // at sixty frames a second redrew the whole window some forty times for every example.
+                        property bool _seen: false                       // the first look shows the first line
+                        function turn() {
+                            if (!visible || !front) return
+                            if (!_seen) { _seen = true; return }
+                            if (lines.length > 1 && !ta.activeFocus) phSwap.start()
+                        }
+                        onVisibleChanged: turn()
+                        onFrontChanged: turn()
                         SequentialAnimation { id: phSwap
                             PropertyAction { target: ph; property: "opacity"; value: 0.6 } PauseAnimation { duration: 70 }
                             PropertyAction { target: ph; property: "opacity"; value: 0.25 } PauseAnimation { duration: 70 }

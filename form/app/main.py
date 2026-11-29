@@ -62,12 +62,28 @@ def _reduced_motion() -> bool:
 
 
 def _ghost(win) -> None:
-    """Keep a development window out of the way: fully transparent, above the others (so the system keeps drawing
-    it), deaf to the real pointer and keyboard. Synthetic events from a journey still reach it."""
+    """Show a development window that nobody sees: fully transparent, deaf to the real pointer and keyboard, never
+    focused, never the active app. Everything is set while the window is still hidden, then it is shown once; on a
+    Mac its NSWindow is set up too (form/app/macghost.py). Synthetic events from a journey still reach it."""
     from PySide6.QtCore import Qt
     win.setOpacity(0.0)
-    win.setFlags(win.flags() | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowTransparentForInput
-                 | Qt.WindowType.WindowDoesNotAcceptFocus)
+    win.setFlags(win.flags() | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus
+                 | (Qt.WindowType.WindowStaysOnTopHint if sys.platform != "darwin" else Qt.WindowType.Widget))
+    if sys.platform == "darwin":
+        from . import macghost
+        # on the main display, where scripts/check_invisible.py's screen captures can see that nothing shows
+        from PySide6.QtGui import QGuiApplication
+        main_screen = QGuiApplication.primaryScreen()
+        if main_screen is not None:
+            g = main_screen.availableGeometry()
+            win.setScreen(main_screen)
+            win.setPosition(g.x() + 40, g.y() + 40)
+        win.create()
+        macghost.prepare(win)
+        win.setVisible(True)
+        macghost.order_in(win)
+    else:
+        win.setVisible(True)
     win.setOpacity(0.0)
 
 
@@ -111,6 +127,18 @@ def main(argv=None) -> int:
     ap.add_argument("--uitest", metavar="SCRIPT", help="drive the window with real input events from a journey "
                     "script (file.py or file.py::function), then quit; see form/app/uitest.py")
     args = ap.parse_args(argv)
+    dev = bool(args.shot or args.check or args.tree or args.uitest)
+    # A screenshot, a check or a journey is development work at a desk someone is working at. On a Mac its window is
+    # invisible by default (ghost mode, form/app/macghost.py: drawn by the GPU, never seen, never the active app);
+    # FORM_WINDOW_SHOW=1 shows it. On Windows there is no invisible window yet: there it runs in the Linux container
+    # (scripts/ui_headless.sh) unless FORM_UI_HOST=1, which CI runners set (their desktop is nobody's). Qt's offscreen
+    # platform shows no window at all (the unit tests that load a screen use it).
+    offscreen = os.environ.get("QT_QPA_PLATFORM") in ("offscreen", "minimal")
+    if dev and os.name == "nt" and os.environ.get("FORM_UI_HOST") != "1" and not offscreen:
+        print("form app: --shot, --check, --tree and --uitest never open a window on this desktop. Run journeys in "
+              "the Linux container: scripts/ui_headless.sh <journey> (screenshots: scripts/ui_headless.sh --shots "
+              "<journey>). FORM_UI_HOST=1 allows a window here (CI runners only).", file=sys.stderr)
+        return 3
 
     try:
         from PySide6.QtCore import QCoreApplication, Qt, QTimer, QUrl
@@ -135,12 +163,21 @@ def main(argv=None) -> int:
         uitest.prepare(cfg)          # its own window settings; a stand-in agent when $FORM_UITEST_AGENT is set
     QCoreApplication.setApplicationVersion(__version__)
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
-    # FORM_WINDOW_GHOST=1 (development: screenshots and journeys on a desk someone is working at): the real window,
-    # rendered by the real GPU path, but never seen and never given the keyboard or the pointer. See _ghost().
-    ghost = os.environ.get("FORM_WINDOW_GHOST") == "1" and bool(args.shot or args.check or args.tree or args.uitest)
+    # Ghost mode (development: screenshots, checks and journeys on a desk someone is working at): the real window,
+    # rendered by the real GPU path, but never seen and never given the keyboard, the pointer or the front. The
+    # default on a Mac; FORM_WINDOW_GHOST=1 elsewhere; FORM_WINDOW_SHOW=1 always shows the window. See _ghost().
+    ghost = dev and os.environ.get("FORM_WINDOW_SHOW") != "1" and not offscreen \
+        and (sys.platform == "darwin" or os.environ.get("FORM_WINDOW_GHOST") == "1")
     if ghost:
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"      # no Dock icon, never the active app
+        os.environ["FORM_WINDOW_GHOST"] = "1"                                     # the journey driver reads it (uitest.py)
+    else:
+        os.environ.pop("FORM_WINDOW_GHOST", None)
     app = QGuiApplication(sys.argv[:1])
+    if ghost and sys.platform == "darwin":
+        from . import macghost
+        macghost.background_only()
+        QTimer.singleShot(0, macghost.background_only)     # again once launched: Qt may set the policy then
     # Qt's own cursor flash is off: every field draws its cursor with Caret.qml, which blinks two steps a cycle and
     # only in the active window. Qt's flash timer kept running under that delegate and redrew the window on each of
     # its own toggles too (twice the frames of the caret alone, tests/journeys/stage_idle.py).
@@ -174,6 +211,8 @@ def main(argv=None) -> int:
                "headless": bool(args.shot or args.check or args.tree), "width": w, "height": h}
     if ghost:
         initial["opacity"] = 0.0
+        initial["visible"] = False          # set up while hidden, then shown once (a flag change on a shown window
+                                            # makes a new native window, which is what flashed)
     engine.setInitialProperties(initial)
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
     code = {"rc": 0}

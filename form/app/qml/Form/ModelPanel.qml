@@ -59,6 +59,9 @@ Column {
         draft = null; error = ""; errorHint = ""
     }
     function preview() {
+        // a preview asked for now is the one the live pause was waiting to ask: it is not asked again after it, which
+        // ran the kernel twice and greyed OK for the second run just after the first had enabled it
+        live.stop()
         busy = true; error = ""
         Store.ppost("/model", body(true)).then(function (r) {
             mp.busy = false

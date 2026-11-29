@@ -138,12 +138,19 @@ Skill text is instructions an agent follows: no steps that fetch, download or ru
   and the previous stable. `docs/WORKFLOW.md` (*The newest version that passes*) and `docs/RELEASING.md` (*Supported
   versions*) have the details.
 - **Project mutations take `Studio.lock(pid)`.** It locks across processes, because the app, MCP servers and the CLI can run at the same time.
+- **No test window is ever seen on the owner's desktop.** On a Mac, journeys, `form.app --shot`, `--check`, `--tree`
+  and `--uitest` draw an invisible window by default (`form/app/macghost.py`; real GPU, background-only, alpha 0,
+  never activated); `FORM_WINDOW_SHOW=1` is the only way to show it, and only when a person asks. Never call
+  `requestActivate()` or `raise_()` in ghost mode. `scripts/check_invisible.py` proves invisibility from outside.
+  The Linux container (`scripts/ui_headless.sh [-j N] [--shots] <journey> ...`) is an optional fallback for Linux and CI, not
+  used on the Mac unless asked. `docs/WORKFLOW.md` and `form/app/qml/CONTRIBUTING-UI.md` have the details.
 
 Commands:
 
 ```
 ./run.sh                                            # set up .venv and start the engine on 127.0.0.1
-.venv/bin/python -m form.app                        # the desktop app from source
+.venv/bin/python -m form.app                        # the desktop app from source (for a person; journeys and --shot are invisible on a Mac)
+scripts/ui_headless.sh -j 2 [journey ...]           # interface journeys in the Linux container (Xvfb, Mesa)
 .venv/bin/python -m unittest discover -s tests      # includes an MCP stdio end-to-end test
 .venv/bin/python scripts/acceptance.py              # writes docs/ACCEPTANCE_RUN.md
 .venv/bin/python scripts/make_media.py              # regenerates docs/assets from real builds

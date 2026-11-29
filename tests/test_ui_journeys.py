@@ -22,6 +22,17 @@ ROOT = HERE.parent
 JOURNEYS = HERE / "journeys"
 
 
+HOST_REFUSAL = ("interface journeys never open a window on this desktop: run them in the Linux container with "
+                "scripts/ui_headless.sh (for example: scripts/ui_headless.sh home). FORM_UI_HOST=1 allows a window here; "
+                "only CI runners, whose desktop is nobody's, set it.")
+
+
+def _desktop_refused() -> bool:
+    """A developer's PC: a journey's window would appear on a desk someone is working at (docs/WORKFLOW.md). A Mac
+    runs it in an invisible window (form/app/macghost.py), unless FORM_WINDOW_SHOW=1 asks to see it."""
+    return os.name == "nt" and os.environ.get("FORM_UI_HOST") != "1"
+
+
 def _why_not() -> str:
     if os.environ.get("FORM_SKIP_UI") == "1":
         return "FORM_SKIP_UI=1"
@@ -53,6 +64,8 @@ def _speed() -> float:
 
 def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = None, timeout: int = 900):
     """Run one journey file (or file::function) in its own app process. Returns (returncode, output)."""
+    if _desktop_refused():
+        raise RuntimeError(HOST_REFUSAL)
     path = JOURNEYS / script.partition("::")[0]
     mode = "fresh"
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -94,7 +107,17 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
 
 @unittest.skipIf(_why_not(), _why_not())
 class Journeys(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if _desktop_refused():
+            raise unittest.SkipTest(HOST_REFUSAL) if os.environ.get("FORM_UI_TESTS") != "1" else RuntimeError(HOST_REFUSAL)
+
     def journey(self, script, **kw):
+        if os.environ.get("FORM_UI_SHOTS") and os.environ.get("FORM_UI_SHOTS_PER_TEST") == "1":
+            # scripts/ui_headless.sh: each test's screenshots in a folder of its own (variants share a script)
+            out = Path(os.environ["FORM_UI_SHOTS"]) / self._testMethodName
+            out.mkdir(parents=True, exist_ok=True)
+            kw["env_extra"] = {"FORM_UITEST_OUT": str(out), **(kw.get("env_extra") or {})}
         rc, out = run_journey(script, **kw)
         self.assertEqual(rc, 0, f"\n{script} failed:\n{out}")
 

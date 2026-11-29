@@ -61,7 +61,20 @@ STATUS.md cite, so pick it once.
 - `tests/test_neutral_names.py` (the neutral-names rule, below);
 - the sys.path rule for test modules the branch adds or changes (below);
 - the unit-test smoke set: `test_studio test_mcp test_brepstore test_packaging_data test_status`, run from `tests/`;
-- the journeys you name, each `FORM_UI_TESTS=1 python -m unittest tests.test_ui_journeys.Journeys.test_<name>`.
+- the journeys you name: on a Mac natively, in the invisible window; elsewhere (or with `UI_CONTAINER=1`) in the
+  Linux container (`scripts/ui_headless.sh`, `UI_JOBS` containers at once).
+
+**No test window is ever seen on the owner's desktop.** The owner works at this Mac while agents test. On a Mac every
+journey, `--shot`, `--check` and `--tree` draws its window invisibly by default (`form/app/macghost.py`): the real
+app on the real GPU, but a background-only process (no Dock icon, not in Cmd-Tab, never the front app), a window at
+alpha 0 that ignores the mouse and stays out of Mission Control, never raised or activated. Journey screenshots
+(`ui.shot`) are the real app. `scripts/check_invisible.py <journey> ...` proves it from outside (front app, window
+list, screen captures); run it after touching `macghost.py`, `_ghost` in `form/app/main.py` or the focus code in
+`form/app/uitest.py`. `FORM_WINDOW_SHOW=1` is the only way to see the window, for a person who asks for it. On
+Windows the app refuses these modes unless `FORM_UI_HOST=1` (CI runners). The Linux container
+(`scripts/ui_headless.sh [-j N] [--shots] <journey> ...`, screenshots in `.dev/ui-headless/shots/<test>/`) runs the
+same journeys with Mesa's software OpenGL: an optional fallback for Linux and CI, not used on the Mac unless asked. Details:
+`form/app/qml/CONTRIBUTING-UI.md`.
 
 `test_status` fails when a remote branch is missing from STATUS.md: run `python scripts/status.py` (after `git
 fetch origin --prune`). A worktree has no `.venv` of its own; `premerge.sh` uses the main checkout's and puts the

@@ -23,7 +23,9 @@ def run(ui):
     wait_job(ui, pid)
     ui.idle(300)
     st = ui.api("/projects/" + pid)["status"]
-    ui.check(all(v["state"] == "current" for v in st.values()), f"the pipeline ran to completion: {st}")
+    # a slice the machine's own slicer cannot make (a preset it lacks) is reported, not failed: what wait_job accepts
+    ui.check(all(v["state"] == "current" or (k == "slice" and v.get("unavailable")) for k, v in st.items()),
+             f"the pipeline ran to completion: {st}")
     ui.settle(800)
     ui.shot("design-created")
 
@@ -35,6 +37,12 @@ def run(ui):
 
     # ── select a feature by clicking the model ──
     ui.eq(ui.store.get("feature"), "")
+    # the case has two parts: one click picks the part under the pointer, the next the feature that made the face
+    # there (tests/journeys/pick_independent.py)
+    ui.click("viewport", 0.5, 0.5)
+    ui.wait_until(lambda: ui.js("Store.parts.length") == 1, 5, "the part under the pointer picked by the first click")
+    ui.eq(ui.js("Store.feature"), "", "no feature is selected by the first click")
+    ui.settle(450)                         # apart from the first, so the two are not a double-click
     ui.click("viewport", 0.5, 0.5)
     got = ui.wait_until(lambda: ui.store.get("feature"), 5, "a feature to be selected by clicking the model")
     ui.check(got in [f["id"] for f in ui.js("Store.recipe.features")], f"{got} is a feature of the recipe")

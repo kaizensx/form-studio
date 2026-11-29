@@ -134,6 +134,9 @@ def add_from_panel(ui, what):
     ui.click(ui.item("modelPreview"))
     ui.wait_until(lambda: ui.item("modelImpact").property("text"), 90, f"the {what} previewed")
     h0 = head(ui)
+    # OK takes a click once the preview it writes is done (a value typed a moment ago can still be previewing,
+    # and the impact line can be the one before it): a click on it while it is greyed does nothing
+    ui.wait_until(lambda: ui.item("modelAdd").property("enabled") is True, 90, f"OK for the {what}")
     ui.click(ui.item("modelAdd"))
     ui.wait_until(lambda: head(ui) == h0 + 1, 120, f"the {what} saved")
     ui.wait_until(lambda: ui.js("Store.project.head") == h0 + 1, 60, "the window on the new revision")

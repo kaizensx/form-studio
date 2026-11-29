@@ -22,6 +22,10 @@ concurrency:
   group: release-smoke-${{ inputs.channel || 'stable' }}
   cancel-in-progress: true
 
+env:
+  # a CI runner's desktop is nobody's: the app may open its window here (tests/test_ui_journeys.py, form/app/main.py)
+  FORM_UI_HOST: "1"
+
 jobs:
   smoke:
     name: ${{ matrix.name }}

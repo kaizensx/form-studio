@@ -18,6 +18,10 @@ concurrency:
   group: ui-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # a CI runner's desktop is nobody's: the app may open its window here (tests/test_ui_journeys.py, form/app/main.py)
+  FORM_UI_HOST: "1"
+
 jobs:
   # The journeys run in four shards per system (every fourth one, by name, so a journey and its small-window and
   # light variants land in different shards): all of them in one job had grown past its 45 minutes. The waits
