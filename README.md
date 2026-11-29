@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/lockup.svg">
-    <img src="brand/lockup-light.svg" width="360" alt="Form Studio">
+    <source media="(prefers-color-scheme: dark)" srcset="brand/readme/lockup-dark.svg">
+    <img src="brand/readme/lockup-light.svg" alt="Form Studio" height="48">
   </picture>
 </p>
 

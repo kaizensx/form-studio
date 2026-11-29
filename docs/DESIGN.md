@@ -128,12 +128,14 @@ Things used all day (the palette, keyboard actions, tabs switched from the keybo
 asks for reduced motion, movement and scale are dropped and only opacity and colour change (`Theme.move`,
 `Theme.shift`, `Theme.from`).
 
-**The opening screen** is the one authored moment. The mark is a coordinate frame, so the app opens on its origin: two
-construction lines meet there, the mark is built on them, the name sets beside it. When the engine is ready the lockup
-travels to the top bar and lands on the logo that stays, while the plate fades to Home behind it. No cut, no flash,
-and no longer than the engine needs (at least 0.8 s, so the mark is always finished).
+**The opening screen** is the one authored moment. The mark, the Matriz, is a datum and a machined plate, so the
+app opens the way a part is made: two construction lines come in from the window's edges and meet where the datum
+lands, then the plate is machined from square stock, the chamfers first and the F pocket after, and the name sets
+beside it as the lockup (brand/build.py's timeline, 0.86 s, the same as the website's animated lockup). When the
+engine is ready the lockup travels to the top bar and lands on the logo that stays, while the plate fades to Home
+behind it. No cut, no flash, and no longer than the engine needs, so the mark is always finished.
 
-The lockup is complete within 0.45 s and centred in the window, with the bar and one status line centred under it.
+The lockup is centred in the window, with the bar and one status line centred under it.
 That line is bound to what has really happened (`Store.bootStatus`, fed by `/api/boot` and `/api/studio`): the
 engine answering, the CAD kernel answering, the designs and setup being read. The bar is indeterminate; nothing
 feeds it a fraction, so it never shows one. While the lockup travels the top bar holds its own logo back, so there
@@ -150,6 +152,8 @@ are never two.
 - The studio light is cool blue in the dark appearance (the key, the room and the pool under the part).
 - Home is one centred stage: the composer in the middle, the designs standing on the floor, the history at the left.
 - Geist replaces Instrument Sans; the smallest type is 11 px.
+- The mark is the Matriz: a chamfered plate with the F cut out and the datum square (`#3ee6ff` on the room,
+  `#06708d` on paper); the opening screen machines it.
 
 Before 1.2:
 
