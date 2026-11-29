@@ -1,0 +1,192 @@
+{
+ "schema": 1,
+ "slug": "bolted-flange",
+ "name": "Bolted flange",
+ "summary": "A round flange with a centre bore and a bolt circle.",
+ "rev": 1,
+ "project": "bolted-flange",
+ "source": "showcase/bolted-flange/design.py",
+ "units": "mm",
+ "up": [
+  0,
+  0,
+  1
+ ],
+ "glb": "bolted-flange.glb",
+ "kernel": "build123d 0.13.0 / OCP 8.0.1.1",
+ "faces": 10,
+ "triangles": 1924,
+ "volume_mm3": 27516.0,
+ "bbox": [
+  [
+   -35.0,
+   -35.0,
+   0.0
+  ],
+  [
+   35.0,
+   35.0,
+   8.0
+  ]
+ ],
+ "glb_bbox": [
+  [
+   -36.0,
+   -36.0,
+   -1.0
+  ],
+  [
+   36.0,
+   36.0,
+   9.0
+  ]
+ ],
+ "build_s": 0,
+ "parts": [],
+ "joints": [],
+ "couplings": [],
+ "mates": [],
+ "hardware": [],
+ "bbox_exploded": null,
+ "features": [
+  {
+   "n": 1,
+   "id": "disc",
+   "label": "Disc",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "/disc"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": null,
+   "dvol_mm3": null
+  },
+  {
+   "n": 2,
+   "id": "bore",
+   "label": "Centre bore",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "/bore"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": null,
+   "dvol_mm3": null
+  },
+  {
+   "n": 3,
+   "id": "holes",
+   "label": "Bolt holes",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "/holes"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": null,
+   "dvol_mm3": null
+  },
+  {
+   "n": 4,
+   "id": "edges",
+   "label": "Edge chamfer",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "/edges"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": null,
+   "dvol_mm3": null
+  }
+ ],
+ "params": [
+  {
+   "key": "outer_d",
+   "label": "Outside diameter",
+   "value": 70,
+   "unit": "mm",
+   "min": 40,
+   "max": 120,
+   "group": "brief",
+   "feature": "disc",
+   "source": "assumed"
+  },
+  {
+   "key": "t",
+   "label": "Thickness",
+   "value": 8,
+   "unit": "mm",
+   "min": 3,
+   "max": 20,
+   "group": "form",
+   "feature": "disc",
+   "source": "assumed"
+  },
+  {
+   "key": "bore_d",
+   "label": "Centre bore",
+   "value": 20,
+   "unit": "mm",
+   "min": 5,
+   "max": 40,
+   "group": "interface",
+   "feature": "bore",
+   "source": "assumed"
+  },
+  {
+   "key": "circle_d",
+   "label": "Bolt circle",
+   "value": 60,
+   "unit": "mm",
+   "min": 20,
+   "max": 110,
+   "group": "interface",
+   "feature": "holes",
+   "source": "assumed"
+  },
+  {
+   "key": "hole_d",
+   "label": "Bolt hole",
+   "value": 5.2,
+   "unit": "mm",
+   "min": 2,
+   "max": 10,
+   "group": "interface",
+   "feature": "holes",
+   "source": "assumed"
+  },
+  {
+   "key": "n",
+   "label": "Bolt holes",
+   "value": 4,
+   "unit": "",
+   "min": 2,
+   "max": 12,
+   "group": "interface",
+   "feature": "holes",
+   "source": "assumed"
+  },
+  {
+   "key": "edge",
+   "label": "Edge chamfer",
+   "value": 0.6,
+   "unit": "mm",
+   "min": 0.2,
+   "max": 2,
+   "group": "form",
+   "feature": "edges",
+   "source": "assumed"
+  }
+ ]
+}

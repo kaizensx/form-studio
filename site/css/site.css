@@ -7,15 +7,15 @@
 @font-face { font-family: "lucide"; src: url("../fonts/lucide-form.woff2") format("woff2"); font-display: block; }
 
 :root, .island {
-  color-scheme: dark; --nav-bg: rgba(11,11,12,.82); --shadow: 0 30px 80px -30px rgba(0,0,0,.7);
+  color-scheme: dark; --nav-bg: rgba(22,24,28,.84); --shadow: 0 30px 80px -30px rgba(0,0,0,.7);
   /* surfaces, lowest to highest */
-  --well: #070708; --plate: #0b0b0c; --plate1: #121213; --plate2: #19191a; --plate3: #232324; --plate4: #2f2f31;
+  --well: #111316; --plate: #16181c; --plate1: #1c1f23; --plate2: #23262b; --plate3: #2c3036; --plate4: #383c43;
   /* ink */
   --ink: #f4f3f1; --ink2: #a9a8a5; --ink3: #8b8a86; --ink3-app: #74736f; --ink4: #4c4b48;
   --rule: rgba(255,255,255,.07); --rule2: rgba(255,255,255,.12); --rule3: rgba(255,255,255,.2);
   --wash-hover: rgba(255,255,255,.055); --wash-press: rgba(255,255,255,.1); --wash-on: rgba(255,255,255,.085);
   /* meaning */
-  --datum: #3ee6ff; --datum-ink: #0b0b0c; --datum-hi: #7ff0ff; --blueprint: #3ee6ff; --amber: #f2c36b;
+  --datum: #3ee6ff; --datum-ink: #101215; --datum-hi: #7ff0ff; --blueprint: #3ee6ff; --amber: #f2c36b;
   --signal: #ff6f51; --pass: #7bd88f; --clay: #d8d3c8; --focus: rgba(62,230,255,.6);
   --key: 255,233,207; --glass: rgba(255,255,255,.07); --glass2: rgba(255,255,255,.14); --edge: rgba(255,255,255,.11); --send: #f4f3f1; --send-ink: #0b0b0c;
   --lift: 0 24px 60px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.3);
@@ -636,13 +636,13 @@ figure { margin: 0; }
 .fx-copy > p:not(.eyebrow) { color: var(--ink2); font-size: 16.5px; max-width: 32rem; margin: 0; }
 .fx .readout { margin: 6px 0 4px; }
 /* mesh to CAD: one drawn part, a line through it (site/js/recon.js). Dark in both themes, like the app */
-.wipe { margin: 0; padding: 12px; border-radius: var(--r-xl); background: #121213; border: 1px solid var(--rule); }
-.wipe-frame { position: relative; aspect-ratio: 16 / 8.2; max-height: 72vh; border-radius: var(--r-sm); overflow: hidden; background: #0f0f10; --p: 50%; }
+.wipe { margin: 0; padding: 12px; border-radius: var(--r-xl); background: #1c1f23; border: 1px solid var(--rule); }
+.wipe-frame { position: relative; aspect-ratio: 16 / 8.2; max-height: 72vh; border-radius: var(--r-sm); overflow: hidden; background: #191c20; --p: 50%; }
 .wipe-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--slow) var(--ease-out); }
 .wipe-frame.ready canvas { opacity: 1; }
 .wipe-frame .ba-line { opacity: 0; transition: opacity var(--slow) var(--ease-out); }
 .wipe-frame.ready .ba-line { opacity: 1; }
-.wipe-frame .ba-line::after { width: 30px; height: 30px; margin: -15px; background: #0f0f10; border: 2px solid var(--datum); box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+.wipe-frame .ba-line::after { width: 30px; height: 30px; margin: -15px; background: #191c20; border: 2px solid var(--datum); box-shadow: 0 4px 18px rgba(0,0,0,.5); }
 .wipe-frame .ba-line::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 8px; margin: -4px -5px; z-index: 1;
   background: linear-gradient(90deg, var(--datum) 0 2px, transparent 2px 4px, var(--datum) 4px 6px, transparent 6px 8px, var(--datum) 8px 10px); }
 .wipe-frame .tag { position: absolute; top: 14px; background: rgba(7,7,8,.72); z-index: 1; }

@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "part": "Output carrier and shaft",
+ "design": "Two-stage planetary gearbox",
+ "rev": 1,
+ "svg": "planetary-gearbox-drawing.svg",
+ "size_mm": [
+  184.42,
+  240.0
+ ],
+ "scale": [
+  1,
+  2
+ ],
+ "projection": "first",
+ "sheet": "A3",
+ "views": [
+  {
+   "id": "view_front",
+   "role": "view",
+   "box": [
+    96.25,
+    39.5,
+    27.5,
+    42.75
+   ]
+  },
+  {
+   "id": "view_top",
+   "role": "view",
+   "box": [
+    94.25,
+    123.15,
+    31.88,
+    31.5
+   ]
+  },
+  {
+   "id": "view_right",
+   "role": "view",
+   "box": [
+    4.13,
+    39.5,
+    27.5,
+    42.75
+   ]
+  },
+  {
+   "id": "view_iso",
+   "role": "view",
+   "box": [
+    4.0,
+    122.87,
+    27.5,
+    41.13
+   ]
+  },
+  {
+   "id": "view_section_A",
+   "role": "section",
+   "box": [
+    4.0,
+    170.25,
+    27.5,
+    49.75
+   ]
+  },
+  {
+   "id": "view_detail_B",
+   "role": "detail",
+   "box": [
+    40.0,
+    177.0,
+    50.0,
+    59.0
+   ]
+  }
+ ],
+ "dimensions": 12,
+ "dimensions_on_sheet": 23,
+ "params": [
+  "key_b",
+  "spigot_h",
+  "t1",
+  "t2"
+ ]
+}

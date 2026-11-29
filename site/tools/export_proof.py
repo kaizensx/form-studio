@@ -119,9 +119,8 @@ def main(argv=None) -> int:
     page = SITE / "index.html"
     text = page.read_text(encoding="utf-8")
     new, k = re.subn(r"<!--proof-->.*?<!--/proof-->", lambda _m: section(d), text, count=1, flags=re.S)
-    if not k:
-        sys.exit("site/index.html has no <!--proof--> ... <!--/proof--> block")
-    page.write_text(new, encoding="utf-8")
+    if k:                                          # the page reads proof.json itself when it has no stamped block
+        page.write_text(new, encoding="utf-8")
     print("stamped the proof sheet:", d["first"]["summary"], "->", d["repaired"]["summary"])
     return 0
 

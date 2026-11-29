@@ -36,8 +36,14 @@ def _bbox(groups) -> list[float]:
     return [min(xs), min(ys), max(xs), max(ys)]
 
 
-def convert(sheet: dict, keep=ROLES, pad: float = 4.0) -> tuple[str, dict]:
-    groups = [g for g in sheet["children"] if g.get("kind") == "group" and g.get("role") in keep]
+def convert(sheet: dict, keep=ROLES, pad: float = 4.0, drop_params=None, drop_kinds=()) -> tuple[str, dict]:
+    """drop_params: leave out the dimensions bound to these parameters (the numbers lifted from a design's code, which
+    the engine dimensions too); drop_kinds: leave out dimensions of these kinds (for example "location", the chains that
+    place holes); every dimension kept is the engine's own, unchanged."""
+    drop = set(drop_params or ())
+    groups = [g for g in sheet["children"] if g.get("kind") == "group" and g.get("role") in keep
+              and (g.get("role") != "dimension" or (((g.get("meta") or {}).get("param") not in drop or not drop)
+                                                    and (g.get("meta") or {}).get("kind") not in drop_kinds))]
     if not groups:
         raise ValueError("the sheet has none of the groups asked for")
     x0, y0, x1, y1 = _bbox(groups)
@@ -100,7 +106,9 @@ def convert(sheet: dict, keep=ROLES, pad: float = 4.0) -> tuple[str, dict]:
                       round(g["bbox"][3] - g["bbox"][1], 2)]} for g in groups if g["role"] in ("view", "section", "detail")]
     meta = {"size_mm": [round(W, 2), round(H, 2)], "scale": sheet.get("scale"), "projection": sheet.get("projection"),
             "sheet": sheet.get("name"), "views": views,
-            "dimensions": sum(1 for g in groups if g["role"] == "dimension")}
+            "dimensions": sum(1 for g in groups if g["role"] == "dimension"),
+            "dimensions_on_sheet": sum(1 for g in sheet["children"] if g.get("kind") == "group" and g.get("role") == "dimension"),
+            "params": sorted({(g.get("meta") or {}).get("param") for g in groups if g["role"] == "dimension"} - {None})}
     return "\n".join(out), meta
 
 

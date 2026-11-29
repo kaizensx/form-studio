@@ -1,89 +1,68 @@
-# The home page's showcase design
+# The home page's showcase designs
 
-The home page draws one engineered assembly twice: in the hero, as a feature stack that comes apart as the page
-scrolls (`site/js/home.js`, three.js), and in the drawing section, as the engine's own four-view drawing. Both read
-the four files in this folder and nothing else, so putting a new design on the page is a file copy:
+Every 3D picture on the home page is drawn from the files in this folder, and every file here is written by
+`site/tools/export_showcase.py` from Form Studio's own engine: the showcase design's source (branch `showcase`,
+`showcase/<name>/design.py`) is created in a scratch data folder, built by the kernel, checked, drawn and exported.
+Nothing is typed by hand. `site/tools/check_site.py` validates the folder against this contract.
 
-| File | What it is | Written by |
-|---|---|---|
-| `hero.json` | The manifest: parts, explode vectors, features with their parameter values | the showcase export |
-| `hero.glb` | One mesh per feature, assembled pose | the showcase export |
-| `drawing.svg` | The drawing's views and dimensions, inked by the page's stylesheet | `site/tools/drawing_svg.py` |
-| `drawing.json` | The drawing's title-block facts and view boxes | `site/tools/drawing_svg.py`, plus three keys |
+| Design | Where the page uses it |
+|---|---|
+| `planetary-gearbox` | the hero (feature stack), the drawing (its output carrier and shaft), the gearbox demo (couplings and a section plane), the kernel and assembly pictures |
+| `pan-tilt-head` | the joint demo (pan and tilt), the parameter demo (yoke inside width), the feature and check pictures |
+| `precision-vise` | the vise demo (the jaw's slide driven by the lead screw) |
 
-`site/tools/check_site.py` validates all four against this contract and fails the build on any mismatch.
+Only showcase designs go here. Never a built-in recipe.
 
-Only showcase designs go here (branch `showcase`, outputs in `showcase/<name>/`). Never a built-in recipe.
-
-## hero.json (schema 1)
-
-```json
-{
-  "schema": 1,
-  "name": "Bench vice",
-  "brief": "The person's words the design was made from.",
-  "rev": 7,
-  "source": "showcase/bench-vice @ <commit>",
-  "units": "mm",
-  "up": [0, 0, 1],
-  "glb": "hero.glb",
-  "drawing": "drawing.svg",
-  "view": {"azimuth": -38, "elevation": 24},
-  "parts": [
-    {"id": "jaw", "label": "Moving jaw", "explode": [0, 0, 60], "parent": "body", "joint": {"kind": "prismatic"}}
-  ],
-  "features": [
-    {"n": 1, "id": "holes", "part": "jaw", "label": "Bolt holes", "kind": "cut", "node": "jaw/holes",
-     "text": "4 × Ø5.2 on Ø60",
-     "values": [{"param": "hole_d", "label": "Bolt hole", "value": 5.2, "unit": "mm"}],
-     "lift": [0, 0, 18]}
-  ],
-  "proof": {"rev": 7, "proved": 9, "total": 9}
-}
-```
-
-- `schema` is 1. Keys are only ever added.
-- `name`, `rev`, `brief`, `source`: shown in the hero's caption and the drawing's title block. `source` says where the
-  export came from (the showcase design and commit).
-- `units` is `mm`; `up` is the model's up axis (Form Studio designs are Z up).
-- `view` (optional): the camera's azimuth and elevation in degrees. Default -38 and 24.
-- `parts[]`: every part once. `explode` is the part's offset in mm when the assembly is fully apart, in world axes
-  (the engine's explode vectors; a part's offset is already resolved through its parents). `parent` and `joint` are
-  shown as text only (`kind`: `fixed`, `revolute`, `prismatic`, `cylindrical`, `ball`).
-- `features[]`: in build order, `n` from 1. `id` is the feature id in the design's source; `part` names a part;
-  `kind` is `add` (material the feature adds) or `cut` (material it removes, drawn as a translucent ghost that rises
-  out of the part). `node` is the GLB node holding its mesh. `lift` is the feature's offset in mm within its part
-  when the stack is fully spread.
-- `text` is the label after the feature's name. It is composed from `values` by the exporter, never typed by hand;
-  `values[]` are the parameters the feature reads, with the value of revision `rev`.
-- `proof` (optional): the proof sheet's count at `rev`.
-- `provisional: true` marks a stand-in. The page then says so under the hero and the drawing. A real export leaves
-  the key out.
-
-## hero.glb
-
-Binary glTF 2.0, as `site/tools/export_site_data.py`'s `GLB` class writes it: one node per feature named
-`<part>/<feature>` (the manifest's `node`), `extras` `{"part", "feature", "kind"}`, positions in mm in the assembled
-pose, int16 normalised with `KHR_mesh_quantization` and the node's translation and scale undoing it, triangles as
-`uint16` or `uint32` indices. No normals, materials or textures: the page shades it.
-
-A feature's mesh is what that feature changed: for `add`, the material it added that is still in the final solid;
-for `cut`, the material it removed. Keep the file under 600 kB (the page's budget, checked).
-
-## drawing.svg and drawing.json
-
-Run the engine's drawing of the same design (`form drawing <project> --sheet A3`) and convert its sheet scene:
+## Refreshing
 
 ```
-python site/tools/drawing_svg.py <drawing folder>/sheet.json site/assets/showcase/drawing.svg
+FORM_DATA=.dev/web/sc-g FORM_CONFIG=/nonexistent PYTHONPATH=. .venv/bin/python site/tools/export_showcase.py \
+    planetary-gearbox <showcase>/planetary-gearbox/design.py --drawing carrier2 --run --tol 0.3
+FORM_DATA=.dev/web/sc-p FORM_CONFIG=/nonexistent PYTHONPATH=. .venv/bin/python site/tools/export_showcase.py \
+    pan-tilt-head <showcase>/pan-tilt-head/design.py --drawing yoke --edges --run --tol 0.08 --variants span=110,132,155,178,200
+FORM_DATA=.dev/web/sc-v FORM_CONFIG=/nonexistent PYTHONPATH=. .venv/bin/python site/tools/export_showcase.py \
+    precision-vise <showcase>/precision-vise/design.py --edges --run --tol 0.1
 ```
 
-`drawing_svg.py` writes both files. Then add to `drawing.json`: `"schema": 1`, `"part"` (the name in the title
-block) and `"rev"`. Its own keys are `size_mm`, `scale`, `projection` (`first` or `third`), `sheet`, `views[]`
-(`id`, `role`, `box` in mm from the top left) and `dimensions` (a count). The page draws the sheet as it is: views
-in the projection's arrangement, unlabelled as on the engine's sheet, and a section with its own label.
+Use a fresh FORM_DATA folder when the design's source changed: an existing project of the same name is reused.
 
-## The stand-in in this folder now
+## `<slug>.json` (schema 1)
 
-`provisional: true`. The flange is the proof-sheet design of `scripts/proof_demo.py` (holes at Ø5.2); the shaft was
-written only to test the motion. Neither is a built-in recipe. Replace all four files with a showcase export.
+- `schema` 1 (keys are only ever added); `slug`, `name`, `summary`, `rev`, `project`, `source`, `units` (mm), `up`.
+- `glb`: the mesh file. `kernel`, `faces`, `triangles`, `volume_mm3`, `bbox`, `build_s` (sum of the feature build times).
+- `parts[]`: `id`, `label`, `explode` (mm, assembled frame, resolved through parents), `parent`, `joint`, `attach`,
+  `material` (empty for a bought part), `volume_mm3`, `bbox`.
+- `joints[]`, `couplings[]`, `mates[]`, `hardware[]`: as the engine's assembly returns them (axis, origin, range,
+  parent, the parts each joint moves; follower = ratio × driver + offset).
+- `features[]` in build order: `n`, `id`, `label`, `role` (`structure`, `interface`, `access`, `finish`), `kind`
+  (`add` for structure, `cut` otherwise), `nodes` (the GLB nodes holding the faces it made, `<part>/<feature>`),
+  `labelled`, `text` (the hero's label, composed by the exporter from `values`), `values[]` (`param`, `value`,
+  `unit` at revision `rev`), `build_s`, `dvol_mm3`.
+- `params[]`: the parameters the design declares (lifted numbers left out): `key`, `label`, `value`, `unit`, `min`,
+  `max`, `group`, `feature`, `source` (measured, specified or assumed).
+- with `--run`: `checks[]` (`id`, `label`, `status`, `value`, `detail`, `evidence`) and `exports` (files with bytes
+  and SHA-256) of the head revision.
+- `drawing` and `variants`: the names of the files below, when made. `provisional: true` marks a design still being
+  written; the page says so.
+
+## `<slug>.glb`
+
+Binary glTF 2.0 as `site/tools/export_site_data.py`'s `GLB` writes it: one node per (part, feature) named
+`<part>/<feature>` with `extras` `{part, feature}`, the faces that feature made on that part, in the assembled pose
+(each part's placement applied), int16 with `KHR_mesh_quantization`; with `--edges`, one line node per part,
+`<part>/#edges`, its B-rep edges. No normals or materials: the page shades it. Budget: 1.0 MB for the hero's file (the gear
+teeth are most of it), 1.1 MB for the others (they load when their section is near).
+
+## `<slug>-drawing.json` / `.svg`
+
+The engine draws one solid, so the drawing is of one part (`--drawing <part>`): the same source with every other
+part left out of the result. `drawing_svg.py` converts the sheet scene; dimensions bound to numbers lifted from the
+code are left out (`dimensions` shown of `dimensions_on_sheet` placed). Keys: `schema`, `part`, `design`, `rev`,
+`svg`, `size_mm`, `scale`, `projection`, `sheet`, `views[]` (`id`, `role`, `box` in mm from the top left),
+`dimensions`, `dimensions_on_sheet`, `params`.
+
+## `<slug>-variants.json` / `.glb`
+
+`--variants KEY=a,b,c` commits each value as a revision of the drawn part's own design and builds it. The GLB has one
+node per value; the JSON has `param` (`key`, `label`, `unit`, `min`, `max`), `base`, and per value `rev`,
+`volume_mm3`, `faces` and `size` as the engine measured them.

@@ -25,61 +25,69 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chrome  # noqa: E402  the shared nav and footer, and what counts as moving media
 BUDGET_FIRST_VIEW = 1_200_000        # bytes, uncompressed: page, CSS, fonts, scripts and the drawn app in the hero
 FIRST_VIEW = ["index.html", "css/site.css", "css/home.css", "fonts/Geist.woff2", "fonts/GeistMono.woff2", "fonts/lucide-form.woff2",
-              "assets/lockup.svg", "js/home.js", "js/nav.js", "js/theme.js", "js/motion.js", "js/data.js",
-              "vendor/three.module.js", "assets/showcase/hero.json", "assets/showcase/hero.glb"]
-# the hero's model: three.js and the showcase design, one mesh per feature (site/assets/showcase/README.md)
-BUDGET_APP = 1_200_000
-APP_VIEW = [f for f in ["vendor/three.module.js", "assets/showcase/hero.json", "assets/showcase/hero.glb"] if (SITE / f).exists()]
-BUDGET_HERO_GLB = 600_000
+              "assets/lockup.svg", "js/home.js", "js/nav.js", "js/theme.js", "js/motion.js", "js/data.js"]
+# the hero's model loads after the page: three.js and the showcase gearbox, one mesh per (part, feature). Its gear
+# teeth are most of the bytes (involute flanks on two rings and six planets), so the budget is the model's, stated here
+HERO = "planetary-gearbox"
+BUDGET_APP = 1_850_000
+APP_VIEW = [f for f in ["js/hero.js", "js/showcase.js", "vendor/three.module.js", f"assets/showcase/{HERO}.json",
+                        f"assets/showcase/{HERO}.glb"] if (SITE / f).exists()]
+BUDGET_GLB = {f"{HERO}.glb": 1_000_000}           # every other showcase file loads when its section is near
+BUDGET_GLB_OTHER = 1_100_000
 
 
 def showcase_errors() -> list[str]:
     """site/assets/showcase against its contract (site/assets/showcase/README.md)."""
     import struct
     errs, d = [], SITE / "assets" / "showcase"
-    try:
-        m = json.loads((d / "hero.json").read_text(encoding="utf-8"))
-        dw = json.loads((d / "drawing.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        return [f"assets/showcase: {e}"]
-    if m.get("schema") != 1 or dw.get("schema") != 1:
-        errs.append("assets/showcase: hero.json and drawing.json must be schema 1")
-    for k in ("name", "rev", "glb", "parts", "features"):
-        if k not in m:
-            errs.append(f"assets/showcase/hero.json: no '{k}'")
-    if errs:
-        return errs
-    glb = (d / m["glb"]).read_bytes()
-    if glb[:4] != b"glTF":
-        return [f"assets/showcase/{m['glb']}: not a binary glTF file"]
-    if len(glb) > BUDGET_HERO_GLB:
-        errs.append(f"assets/showcase/{m['glb']}: {len(glb):,} bytes, over the {BUDGET_HERO_GLB:,} budget")
-    jl = struct.unpack("<I", glb[12:16])[0]
-    nodes = {n.get("name") for n in json.loads(glb[20:20 + jl])["nodes"]}
-    parts = {p["id"] for p in m["parts"]}
-    for p in m["parts"]:
-        if len(p.get("explode", [])) != 3:
-            errs.append(f"assets/showcase/hero.json: part {p['id']} has no explode [x, y, z]")
-    for i, f in enumerate(m["features"]):
-        where = f"assets/showcase/hero.json: feature {f.get('id')}"
-        if f.get("n") != i + 1:
-            errs.append(f"{where}: n is {f.get('n')}, expected {i + 1} (build order)")
-        if f.get("part") not in parts:
-            errs.append(f"{where}: part {f.get('part')} is not in parts")
-        if f.get("kind") not in ("add", "cut"):
-            errs.append(f"{where}: kind must be add or cut")
-        if f.get("node") not in nodes:
-            errs.append(f"{where}: node {f.get('node')} is not in {m['glb']}")
-        if len(f.get("lift", [0, 0, 0])) != 3:
-            errs.append(f"{where}: lift must be [x, y, z]")
-        if not f.get("text") or not f.get("values"):
-            errs.append(f"{where}: a label needs text and the values it is composed from")
-    svg = (d / dw.get("svg", "drawing.svg"))
-    if not svg.exists() or b"<svg" not in svg.read_bytes()[:400]:
-        errs.append("assets/showcase: drawing.svg is missing or not an SVG")
-    for k in ("size_mm", "views", "projection", "part", "rev"):
-        if k not in dw:
-            errs.append(f"assets/showcase/drawing.json: no '{k}'")
+    designs = [f for f in sorted(d.glob("*.json")) if not f.stem.endswith(("-drawing", "-variants"))]
+    if not (d / f"{HERO}.json").exists():
+        errs.append(f"assets/showcase: the hero's design {HERO}.json is missing")
+    for f in designs:
+        rel = f"assets/showcase/{f.name}"
+        try:
+            m = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError as e:
+            errs.append(f"{rel}: {e}"); continue
+        if m.get("schema") != 1:
+            errs.append(f"{rel}: schema must be 1")
+        for k in ("name", "rev", "glb", "parts", "features", "params"):
+            if k not in m:
+                errs.append(f"{rel}: no '{k}'")
+        if any(k not in m for k in ("glb", "parts", "features")):
+            continue
+        glb = (d / m["glb"]).read_bytes() if (d / m["glb"]).exists() else b""
+        if glb[:4] != b"glTF":
+            errs.append(f"{rel}: {m['glb']} is missing or not a binary glTF file"); continue
+        cap = BUDGET_GLB.get(m["glb"], BUDGET_GLB_OTHER)
+        if len(glb) > cap:
+            errs.append(f"assets/showcase/{m['glb']}: {len(glb):,} bytes, over the {cap:,} budget")
+        jl = struct.unpack("<I", glb[12:16])[0]
+        nodes = {n.get("name") for n in json.loads(glb[20:20 + jl])["nodes"]}
+        parts = {p["id"] for p in m["parts"]}
+        for p in m["parts"]:
+            if len(p.get("explode", [])) != 3:
+                errs.append(f"{rel}: part {p['id']} has no explode [x, y, z]")
+        for i, ft in enumerate(m["features"]):
+            if ft.get("n") != i + 1:
+                errs.append(f"{rel}: feature {ft.get('id')}: n is {ft.get('n')}, expected {i + 1} (build order)")
+            for n in ft.get("nodes", []):
+                if n not in nodes:
+                    errs.append(f"{rel}: feature {ft.get('id')}: node {n} is not in {m['glb']}")
+                elif parts and n.split("/")[0] not in parts:
+                    errs.append(f"{rel}: node {n} names a part the design does not have")
+            if ft.get("labelled") and not (ft.get("text") and ft.get("values")):
+                errs.append(f"{rel}: feature {ft.get('id')} is labelled but its text has no values")
+        for key in ("drawing", "variants"):
+            if m.get(key) and not (d / m[key]).exists():
+                errs.append(f"{rel}: {key} file {m[key]} is missing")
+        if m.get("drawing"):
+            dw = json.loads((d / m["drawing"]).read_text(encoding="utf-8"))
+            for k in ("schema", "size_mm", "views", "projection", "part", "rev", "svg"):
+                if k not in dw:
+                    errs.append(f"assets/showcase/{m['drawing']}: no '{k}'")
+            if not (d / dw.get("svg", "")).is_file():
+                errs.append(f"assets/showcase/{m['drawing']}: its svg is missing")
     return errs
 
 
