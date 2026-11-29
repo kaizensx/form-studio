@@ -329,7 +329,9 @@ class Journeys(unittest.TestCase):
         self.journey("fronts.py", timeout=1200)
 
     def test_lattice(self):                 # a lattice drawn inside its region, with its relative density in the strip
-        self.journey("lattice.py", timeout=1200)
+        # each kernel worker gives back its caches after a call over 1.5 GB, not 3 GB: the two lattice designs leave
+        # 2 to 3 GB of models in each worker, and a 16 GB Linux runner was shut down here with two workers holding them
+        self.journey("lattice.py", timeout=1200, env_extra={"FORM_KERNEL_WORKER_MB": "1536"})
 
     def test_texture(self):                 # a knurl as a feature: one revision, the textured stage, the audit in the Bench
         self.journey("texture.py", timeout=1200)

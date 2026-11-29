@@ -6,6 +6,7 @@ a timeout or crash kills the worker and the next call starts a fresh one.
 from __future__ import annotations
 
 import multiprocessing as mp
+import sys
 import threading
 import time
 import traceback
@@ -47,7 +48,9 @@ def _serve(conn, crash_file=None):
             kernel.PROGRESS_MESH = prog is True
             from . import featureprog                     # feature budgets stretch with the call's timeout under load
             featureprog.STRETCH = float(kwargs.pop("_stretch", 1.0) or 1.0)
+            _trace(op, "start", kwargs)
             conn.send(("ok", kernel.OPS[op](**kwargs)))
+            _trace(op, "end", kwargs)
             try:
                 kernel.trim_if_large()                   # a large model is not kept by an idle worker (WORKER_MB)
             except Exception:                            # noqa: BLE001 - housekeeping after the reply, never a second one
@@ -56,6 +59,27 @@ def _serve(conn, crash_file=None):
             conn.send(("recipe_error", e.public()))
         except Exception as e:  # report, keep serving
             conn.send(("error", {"message": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-1500:]}))
+
+
+def _trace(op: str, what: str, kwargs: dict) -> None:
+    """FORM_KERNEL_TRACE=<file>: one line per op start and end with the worker's memory (diagnostics, off by
+    default; the Linux interface jobs print its last lines when the runner is short of memory)."""
+    import os
+    path = os.environ.get("FORM_KERNEL_TRACE")
+    if not path:
+        return
+    try:
+        rss = 0
+        with open("/proc/self/statm") as fh:
+            rss = int(fh.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") // (1 << 20)
+    except Exception:                                    # noqa: BLE001 - not Linux: no figure
+        pass
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%H:%M:%S')} pid {os.getpid()} {op} {what} {rss} MB "
+                     f"{str(kwargs.get('recipe_id') or '')[:40]} tol={kwargs.get('tol')}\n")
+    except OSError:
+        pass
 
 
 FEATURE_GRACE = 10.0       # a feature still running this long past its budget is a hang in C++: stop the kernel
@@ -156,6 +180,11 @@ class Kernel:
             except OSError:
                 pass
         self._crash_file = os.path.join(tempfile.gettempdir(), f"form-kernel-{uuid.uuid4().hex[:12]}.crash")
+        if sys.platform.startswith("linux"):
+            # glibc gives each thread that allocates its own heap (OCCT meshes faces on every core): what one call
+            # frees is then kept per heap, and a worker meshing a lattice's facets grew past 14 GB on a 16 GB runner.
+            # Two heaps keep what is freed reusable. Read once at start, so set before the worker exists.
+            os.environ.setdefault("MALLOC_ARENA_MAX", "2")
         self._proc = self._ctx.Process(target=_serve, args=(child, self._crash_file), daemon=True, name="form-kernel")
         self._proc.start()
         child.close()

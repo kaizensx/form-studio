@@ -93,7 +93,19 @@ jobs:
           if [ "$SHARD" = long ]; then TESTS=$("$PY" scripts/ci/ui_shards.py --long | tr -d '\r')
           else TESTS=$("$PY" scripts/ci/ui_shards.py --shards 8 --index "$SHARD" | tr -d '\r'); fi
           echo "$TESTS" | tr ' ' '\n'
-          eval "$RUN" '"$PY" -m unittest -v $TESTS'
+          # Linux: say what holds the memory when the runner is close to running out (a runner shut down mid-journey
+          # leaves no other trace)
+          MEM=""
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export FORM_KERNEL_TRACE="$RUNNER_TEMP/kernel-trace.log"
+            ( while sleep 10; do a=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+                if [ "$a" -lt 4000 ]; then echo "[memory] $a MB available"; ps -eo rss,etimes,args --sort=-rss | head -5 | cut -c1-150
+                  tail -n 6 "$FORM_KERNEL_TRACE" 2>/dev/null; fi; done ) &
+            MEM=$!
+          fi
+          rc=0; eval "$RUN" '"$PY" -m unittest -v $TESTS' || rc=$?
+          [ -n "$MEM" ] && kill "$MEM" 2>/dev/null
+          exit $rc
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
