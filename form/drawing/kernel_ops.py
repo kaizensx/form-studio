@@ -67,8 +67,25 @@ def op_drawing_assembly(key, recipe_id, values, details=True):
         raise ValueError("This design is one part: it has no assembly drawing. Make the drawing instead.")
     if a.get("error"):
         raise ValueError(f"The design's assembly cannot be used: {a['error']}")
-    parts = [{"id": pt.id, "label": pt.label, "material": pt.material, "shape": placed, "own": own}
-             for pt, own, placed in zip(a["spec"].parts, a["printed"], a["placed"])]
+    # what the design says about each part: its name, material and note from assembly(), a declared standard, and
+    # the label of the feature that made most of its faces (bought parts carry their designation there:
+    # "Output bearing 6201-2Z", "Dowels ISO 8734 5 x 20")
+    base = _model(key, recipe_id, values)
+    shape = base["shape"]
+    ff = list(base.get("face_features") or [])
+    feat_of = {hash(f): ff[i] for i, f in enumerate(shape.faces()) if i < len(ff)}
+    flabel = {getattr(f, "id", ""): getattr(f, "label", "") or "" for f in getattr(model["recipe"], "features", None) or []}
+    parts = []
+    for pt, own, placed in zip(a["spec"].parts, a["printed"], a["placed"]):
+        counts = {}
+        feats = [feat_of.get(hash(f)) for f in own.faces()]
+        for k in feats:
+            if k:
+                counts[k] = counts.get(k, 0) + 1
+        top = max(counts, key=counts.get) if counts else ""
+        parts.append({"id": pt.id, "label": pt.label, "material": pt.material, "shape": placed, "own": own,
+                      "note": pt.note, "standard": getattr(pt, "standard", "") or "", "feature": top,
+                      "feature_label": flabel.get(top, ""), "face_features": feats})
     return A.collect(parts, details=details)
 
 

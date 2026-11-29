@@ -23,6 +23,37 @@
   with its views collapsed: it carried 88 dimensions, and their tiers take the same room at any scale, so no scale
   fitted. Now the views fix the scale and the search goes at most one ISO step below it. If the sheet still crowds,
   the least important dimensions are left out and listed in the report (`dropped`). The gearbox now draws at 1:2.
+- **Assembly drawings, second pass.** The parts list carries the part names, materials and bought-part designations
+  the design declares (6201-2Z ISO 15, ISO 8734 5×20, DIN 6885 4×4×18, DIN 705 collars, NEMA 17 motors), with a
+  Standard column; equal bought parts with different names are one item, and bought parts get no detail sheet.
+  Shafts, pins, keys and bolts the section runs along are drawn whole and unhatched (ISO 128-50). Balloon leaders
+  no longer cross. When the parts list would push the views below the scale that suits the assembly, its sheet goes
+  up to two sizes (the gearbox: A2 at 1:1 instead of A3 at 1:5). The engine route takes `kind` like the tool.
+- **A dimension is bound to its parameter by the faces its feature made, never by an equal number.** On the gearbox
+  the output carrier's Ø12 was bound to the planets' face width `t2` (also 12). A nudge that moves no equal size,
+  or an equal size made by another feature, now leaves the parameter unbound and says why; on a model with no
+  feature record, a value that equals two kinds of size stays unbound. Part sheets of an assembly bind this way.
+- **Part sheets keep their dimensions.** The gearbox's output carrier kept only Ø12 and dropped 17 dimensions with
+  half the sheet empty: the key width's text met the section's letter A, and the search left out that dimension and
+  every less important one with it. Tier placement now keeps clear of every text already on the sheet, the
+  dimensions that still do not fit are added back one at a time, a view's dimensions may move to its other side,
+  and leaders get less reserved room when the sheet is tight. The carrier now carries 16 dimensions at 1:1 with
+  none left out, and no gearbox or headphones part sheet leaves any out. An overall size that equals a round
+  part's diameter is no longer drawn twice ("55" beside "Ø55").
+- **Sizes are written to the drawing's precision.** Dimensions are rounded half up to 0.01 mm under ISO 2768-f/m
+  (0.1 mm under c/v; fitted sizes keep 0.001 mm), so 43.738 is written 43.74; the report keeps the measured size
+  (`value`) beside what the sheet writes (`text`, `decimals`). The carrier's 43.738 and 11.262 were real geometry
+  (holes on an 18.75 mm circle at 120°), not floating-point noise, which is cleaned before rounding anyway.
+- **A view's title stands clear of detail marks.** The section title "A–A" sat on the detail mark B and its circle;
+  the title now goes above any detail circle on its view, the mark's letter keeps off titles, and the overlap check
+  covers detail circles.
+- **Assembly sheets carry only overall and declared interface sizes.** When the design declares interface
+  parameters, the assembly sheet dimensions those (bound by their features) and nothing else; the gearbox's Ø3.5
+  tapped holes for the bearing cap screws are gone.
+- **Drawings of freeform parts in seconds.** The headphones' drawing set took over 500 s: the exact hidden-line
+  removal spent minutes per view on B-spline faces. Parts with freeform faces are now projected on their mesh
+  (63 s for all 20 sheets); dimensions are still measured on the B-rep. An HLR edge that strays far outside the part
+  (2 m off on the pan-tilt head's isometric) is dropped.
 
 ### Changed
 

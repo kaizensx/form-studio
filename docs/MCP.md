@@ -1705,10 +1705,15 @@ size parameter is bound to the dimension it is (proved by a nudged rebuild when 
 "cylinder": true, "d": mm}, {"param": key} or {"face": i}. GD&T is drawn only where declared. Returns the PDF,
 SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and the report; report.dropped lists
 the dimensions left out when the sheet crowds (the scale never goes more than one ISO step below the one the
-views fit at). kind="assembly" (a design with several parts): sheet 1 with views, a section, item balloons
-(ISO 6433), the parts list (ISO 7573: item, qty, part name, material) and only overall and interface sizes,
-then one dimensioned sheet per item; kind="assembly_only": sheet 1 alone. Returns SVG, PDF and PNG per sheet,
-one PDF of every sheet, the BOM and the report (balloons, sheets with scale and dropped).
+views fit at). kind="assembly" (a design with several parts): sheet 1 with views, a section (shafts, pins,
+keys and bolts cut lengthwise drawn whole, ISO 128-50), item balloons whose leaders never cross (ISO 6433),
+the parts list (ISO 7573: item, qty, the assembly()'s part name, material, bought-part designation such as
+6201-2Z ISO 15 or ISO 8734 5×20) and only overall and interface sizes; sheet 1 goes up to two sheet sizes
+when the parts list would push the views below the scale that suits the assembly (report.sheet_note); then
+one dimensioned sheet per made item (its parameters bound by the faces their features made), none for bought
+parts; kind="assembly_only": sheet 1 alone. Freeform parts are projected on their mesh (seconds, not
+minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
+sheets with scale and dropped).
 
 | Argument | Type | Required |
 |---|---|---|

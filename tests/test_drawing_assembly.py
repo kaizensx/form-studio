@@ -94,8 +94,10 @@ class AssemblySheets(unittest.TestCase):
         names = {r["name"]: r for r in bom}
         self.assertEqual(names["Pin"]["qty"], 3)
         self.assertEqual(sorted(names["Pin"]["parts"]), ["pin1", "pin2", "pin3"])
-        self.assertEqual(names["Shaft"]["material"], "C45")
-        self.assertEqual(names["Flange"]["material"], "AL-6061")
+        from form.drawing import assembly as A
+        self.assertEqual(names["Shaft"]["material"], A.material_label("C45"))           # as the library names it
+        self.assertEqual(names["Flange"]["material"], A.material_label("AL-6061"))
+        self.assertEqual(names["Flange"]["material"], "Aluminium 6061-T6")
         self.assertEqual([r["item"] for r in bom], list(range(1, len(bom) + 1)))
         table = next(g for g in self.made["sheets"][0]["scene"]["children"] if g.get("role") == "parts_list")
         self.assertEqual([r["item"] for r in table["meta"]["rows"]], [r["item"] for r in bom])
