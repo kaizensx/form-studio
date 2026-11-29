@@ -22,6 +22,16 @@ Item {
     objectName: "homeView"
     clip: true
     property string filter: "all"             // all | released | open
+    // Home is one centred screen (owner, Home Y): the conversation's question and composer in the middle, what you were
+    // talking about just above it, and your designs on pedestals in an arc under it. "All N designs" opens the shelf:
+    // every design with filters and families, and the conversations.
+    property bool shelf: false
+    onShelfChanged: { showAll = shelf; flick.contentY = 0 }
+    readonly property bool stage: !shelf && !fresh
+    // the conversation history at the left (HomeHistory.qml): opened it takes 300 px, folded it is the rail's capsule
+    readonly property bool historyShown: !chatting && !split && width >= 900
+    readonly property real leftRoom: historyShown ? (Store.homeHistory ? Theme.edge + 300 + 28 : Theme.edge + 44 + 24) : (width < 1000 ? 24 : 48)
+    readonly property real topPad: 72          // under the top row (logo, search)
     property string order: "recent"           // recent | name
     property string renaming: ""
     property string renameDraft: ""      // what has been typed so far: kept here so a list refresh that rebuilds the card does not wipe it
@@ -58,7 +68,7 @@ Item {
     // one card per conversation thread (its newest branch): a fork is not a second conversation
     readonly property var talks: { var seen = {}; return Store.convs.filter(function (c) {
         var t = c.thread || c.id; if (c.messages <= 0 || seen[t]) return false; seen[t] = true; return true }).slice(0, home.width > 1500 ? 4 : 3) }
-    readonly property real cw: Math.min(width - (width < 1000 ? 48 : 96), 1200)          // content width
+    readonly property real cw: Math.max(320, Math.min(width - 2 * leftRoom, stage ? 1080 : 1200))          // content width: centred on the window, clear of the history
     readonly property real heroH: hero.height
     property bool showAll: false              // the shelf shows every row (off: the first row, and "All N designs")
     // "More ways to start" under the composer is open (the purpose, the agent and model, the makers' generators).
@@ -235,18 +245,25 @@ Item {
         anchors.fill: parent; contentHeight: col.implicitHeight + 72; clip: true; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { width: 6 }
         Column {
-            id: col; x: Math.round((parent.width - width) / 2); width: home.cw; spacing: 0
+            id: col; x: Math.max(home.leftRoom, Math.round((parent.width - width) / 2)); width: home.cw; spacing: 0
+            Item { visible: home.shelf; width: 1; height: home.topPad }
 
             // ════ the question and the bar ════
             Item {
                 id: hero; width: parent.width
-                height: home.fresh ? home.height : heroCol.y + heroCol.height + Math.round(Math.max(28, Math.min(44, home.height * 0.05)))      // the shelf follows the quiet line closely (owner-fix-1; frame-fit: 95 px was an empty band)
+                visible: !home.shelf
+                // the stage: one centred stack, the notice above, the question, the composer and its line, the pedestals
+                readonly property real slotH: notice.shown ? notice.height + 18 : 0
+                readonly property real pedsH: peds.visible ? 34 + peds.implicitHeight : 0
+                readonly property real stackH: slotH + heroCol.height + pedsH
+                readonly property real stackTop: Math.max(home.topPad, Math.round((home.height - stackH) * 0.5))
+                height: home.shelf ? 0 : home.fresh ? home.height : Math.max(home.height, stackTop + stackH + 24)
                 readonly property real colW: home.split ? Math.min(Math.round(parent.width * 0.6), 720) : Math.min(parent.width, 760)
                 readonly property bool big: home.width >= 900
                 Column {
                     id: heroCol
                     width: hero.colW; x: home.split ? 0 : Math.round((parent.width - width) / 2)
-                    y: home.fresh ? Math.max(40, Math.round((hero.height - height) * 0.42)) : Math.round(Math.max(28, Math.min(48, home.height * 0.055)))
+                    y: home.fresh ? Math.max(40, Math.round((hero.height - height) * 0.42)) : hero.stackTop + hero.slotH
                     spacing: 0
                     Column { id: ask; width: parent.width; spacing: 0
                         opacity: 0; transform: Translate { id: askLift }
@@ -258,8 +275,8 @@ Item {
                                 readonly property bool oneLine: hero.big && !home.split
                                 width: oneLine ? implicitWidth : parent.width; x: oneLine ? Math.round((parent.width - width) / 2) : 0
                                 wrapMode: oneLine ? Text.NoWrap : Text.WordWrap; horizontalAlignment: home.split ? Text.AlignLeft : Text.AlignHCenter
-                                font.pixelSize: home.fresh ? (hero.big ? 40 : 32) : (hero.big ? Theme.tH1 : 26); font.weight: Theme.wSemi
-                                font.letterSpacing: home.fresh ? -1.2 : -0.6; lineHeight: 1.0
+                                font.pixelSize: hero.big ? 40 : 30; font.weight: Theme.wSemi
+                                font.letterSpacing: hero.big ? -1.2 : -0.8; lineHeight: 1.0
                                 text: "What do you want to make?" } }
                         // the sentence under the question is for a first visit, or says where the conversation went; once there
                         // are designs the composer's own words are enough
@@ -271,7 +288,7 @@ Item {
                                 : Store.newPurpose === "game" ? "Describe it. Form Studio models it as real CAD, then makes it a game asset: levels of detail, UVs, baked textures and collision for your engine."
                                 : Store.printOn && Store.newPurposeEffective === "print" ? "Describe it. Form Studio engineers it: real, editable CAD, checked and sliced for your printer. Drop a photo, a part or a sketch too."
                                                              : "Describe it. Form Studio engineers it: real, editable CAD you can check, render and export. Drop a photo, a part or a sketch too." }
-                        Item { width: 1; height: home.fresh ? 24 : 20 }
+                        Item { width: 1; height: home.fresh ? 24 : 26 }
                     }
                     Row { objectName: "homeChatting"; visible: home.chatting; spacing: 8; anchors.horizontalCenter: parent.horizontalCenter
                         Btn { objectName: "homeNewDesign"; kind: "primary"; icon: "plus"; text: "New design"; keys: "Ctrl+N"; onClicked: Store.startNew() }
@@ -343,6 +360,45 @@ Item {
                             MakersRow { id: makers; x: opts.inset; width: parent.width - opts.inset - 4 } } }
                     Note { visible: !!Store.fatal; width: parent.width; kind: "red"; title: Store.fatal ? Store.fatal.message : ""; text: Store.fatal ? (Store.fatal.hint || "") : "" }
                 }
+                // ── above the question: concepts waiting for a pick, or else the conversation you were in ──
+                Item {
+                    id: notice; objectName: "homeNotice"
+                    readonly property bool concepts: Store.concepts.length > 0
+                    readonly property var talk: home.talks.length ? home.talks[0] : null
+                    readonly property var made: talk ? Store.convDesigns(talk).filter(function (d) { return d.live }) : []
+                    readonly property string pid: made.length ? made[made.length - 1].project : ""
+                    readonly property bool shown: home.stage && !home.chatting && (concepts || !!talk)
+                    visible: shown
+                    width: Math.min(heroCol.width, 640); height: 58; x: Math.round((parent.width - width) / 2); y: hero.stackTop
+                    opacity: 0; transform: Translate { id: noticeLift }
+                    Arrive { item: notice; lift: noticeLift; beat: 0 }
+                    Glass { anchors.fill: parent; radius: 29; flat: true }
+                    Rectangle { anchors.fill: parent; radius: 29; color: ntm.pressed ? Theme.washPress : ntm.containsMouse ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
+                    Rectangle { id: nth; x: 11; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: 18; color: Theme.plate; border.color: Theme.rule2; clip: true
+                        MiniView { anchors.fill: parent; anchors.margins: 1; visible: !notice.concepts && notice.pid !== ""; projectId: notice.concepts ? "" : notice.pid }
+                        Icon { anchors.centerIn: parent; visible: notice.concepts || notice.pid === ""; name: notice.concepts ? "sparkles" : "message_square"; size: 15; color: notice.concepts ? Theme.datum : Theme.ink3 } }
+                    Column { x: nth.x + nth.width + 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - ntGo.width - 26; spacing: 3
+                        Txt { width: parent.width; kind: "cap"; tone: 3; font.letterSpacing: 0.8; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            color: notice.concepts ? Theme.datum : Theme.ink3
+                            text: notice.concepts ? F.plural(Store.concepts[0].members.length, "concept").toUpperCase() + " · WAITING FOR YOUR PICK"
+                                                  : "CONTINUE · " + (notice.talk ? F.ago(notice.talk.updated).toUpperCase() : "") }
+                        Txt { width: parent.width; font.weight: Theme.wMedium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            text: notice.concepts ? Store.concepts[0].name : notice.talk ? notice.talk.title : "" } }
+                    Row { id: ntGo; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        Txt { text: notice.concepts ? "Pick" : "Resume"; tone: 2; font.weight: Theme.wMedium; anchors.verticalCenter: parent.verticalCenter }
+                        Icon { name: "chevron_right"; size: 14; color: Theme.ink3; anchors.verticalCenter: parent.verticalCenter } }
+                    MouseArea { id: ntm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { if (notice.concepts) Store.openSheet("concepts", { group: Store.concepts[0].id }); else if (notice.talk) { Store.talkOpen = true; Store.openConv(notice.talk.id) } } }
+                }
+                // ── your designs, on pedestals in an arc under the composer ──
+                HomePedestals {
+                    id: peds; visible: home.stage && !home.chatting && home.families.length > 0
+                    width: Math.min(parent.width, 1080); x: Math.round((parent.width - width) / 2)
+                    y: heroCol.y + heroCol.height + 34
+                    host: home; families: home.families; total: home.everything.length
+                    opacity: 0; transform: Translate { id: pedLift }
+                    Arrive { item: peds; lift: pedLift; beat: 3 }
+                }
                 // first day: what is turning on the bench, said honestly (kernel geometry, an example, not one of yours)
                 Row { id: pieceCap; objectName: "showpieceCaption"; visible: home.split; spacing: Theme.s2
                     x: Math.round(hero.colW + (hero.width - hero.colW) / 2 - width / 2 + 28); y: Math.round(hero.height * 0.8)
@@ -365,7 +421,7 @@ Item {
             // ════ concepts waiting for a pick ════
             Repeater {
                 model: Store.concepts
-                Item { id: cg; required property var modelData; required property int index; width: col.width; height: cgc.height + 18
+                Item { id: cg; required property var modelData; required property int index; visible: home.shelf; width: col.width; height: visible ? cgc.height + 18 : 0
                     Rectangle {
                         id: cgc; objectName: "conceptGroup"; width: parent.width; height: 132; radius: Theme.rPane
                         color: cgm.containsMouse ? Theme.glass2 : Theme.glass; border.color: cgm.containsMouse ? Theme.alpha(Theme.datum, 0.5) : Theme.alpha(Theme.datum, 0.28)
@@ -397,10 +453,12 @@ Item {
             }
 
             // ════ the shelf: the designs ════
-            Item { id: shelfHead; width: parent.width; height: 34; visible: home.everything.length > 0
+            Item { id: shelfHead; width: parent.width; height: 34; visible: home.shelf && home.everything.length > 0
                 opacity: 0; transform: Translate { id: shelfLift }
                 Arrive { item: shelfHead; lift: shelfLift; beat: 3 }
                 Row { spacing: 14; anchors.verticalCenter: parent.verticalCenter
+                    Btn { objectName: "shelfBack"; kind: "quiet"; small: true; icon: "arrow_left"; text: "Home"; tip: "Back to the composer and your latest designs"; anchors.verticalCenter: parent.verticalCenter
+                        onClicked: home.shelf = false }
                     Txt { text: "Designs"; font.pixelSize: 20; font.weight: Theme.wSemi; font.letterSpacing: -0.4; lineHeight: 1.0 }
                     Txt { mono: true; count: true; tone: 3; font.pixelSize: 12; text: home.everything.length + (home.grouped > 0 ? " · " + home.families.length + (home.families.length === 1 ? " family" : " families") : "") + (home.released ? " · " + home.released + " released" : ""); anchors.baseline: parent.children[0].baseline } }
                 Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 2
@@ -415,11 +473,11 @@ Item {
                         tip: "Recently deleted: " + F.plural(home.trashed, "design") + " you can put back"; anchors.verticalCenter: parent.verticalCenter
                         onClicked: Store.openSettings("backups") }
                     Btn { kind: "quiet"; icon: "folder_open"; tip: "Open the projects folder: " + Bridge.dataDirShort; anchors.verticalCenter: parent.verticalCenter; onClicked: Bridge.openDataFolder() } } }
-            Item { visible: home.everything.length > 0; width: 1; height: 8 }
+            Item { visible: home.shelf && home.everything.length > 0; width: 1; height: 8 }
             // rows of families; the family opened by its count sits under its own row, across the full width. Until
             // "All N designs" is picked only the first row shows, and its last place says how many more there are.
             Column {
-                id: grid; objectName: "designGrid"; width: parent.width; visible: home.everything.length > 0; spacing: 12
+                id: grid; objectName: "designGrid"; width: parent.width; visible: home.shelf && home.everything.length > 0; spacing: 12
                 readonly property int gap: 20
                 readonly property int columns: Math.max(2, Math.floor((width + gap) / 285))
                 readonly property real cw: Math.floor((width - (columns - 1) * gap) / columns)
@@ -495,19 +553,19 @@ Item {
                     }
                 }
             }
-            Btn { objectName: "designsFewer"; visible: home.showAll && home.families.length > grid.columns; anchors.horizontalCenter: parent.horizontalCenter
+            Btn { objectName: "designsFewer"; visible: home.shelf && !home.showAll && false; anchors.horizontalCenter: parent.horizontalCenter
                 kind: "quiet"; small: true; icon: "chevron_up"; text: "Show fewer"; onClicked: { home.showAll = false; flick.contentY = 0 } }
-            Txt { visible: home.everything.length > 0 && home.families.length === 0; tone: 3; text: home.filter === "released" ? "Nothing is released yet. A design is released from Make, its last stage." : "Every design here is released." }
+            Txt { visible: home.shelf && home.everything.length > 0 && home.families.length === 0; tone: 3; text: home.filter === "released" ? "Nothing is released yet. A design is released from Make, its last stage." : "Every design here is released." }
 
             // ════ recent conversations ════
-            Item { visible: home.talks.length > 0; width: 1; height: home.everything.length > 0 ? Theme.s12 : 8 }
-            Item { visible: home.talks.length > 0; width: parent.width; height: 30
+            Item { visible: home.shelf && home.talks.length > 0; width: 1; height: home.everything.length > 0 ? Theme.s12 : 8 }
+            Item { visible: home.shelf && home.talks.length > 0; width: parent.width; height: 30
                 Txt { text: "Conversations"; font.pixelSize: 20; font.weight: Theme.wSemi; font.letterSpacing: -0.4; lineHeight: 1.0; anchors.verticalCenter: parent.verticalCenter }
                 Btn { small: true; kind: "quiet"; icon: "history"; text: "All"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                     onClicked: { Store.talkOpen = true; if (home.talks.length) Store.openConv(home.talks[0].id) } } }
-            Item { visible: home.talks.length > 0; width: 1; height: 12 }
+            Item { visible: home.shelf && home.talks.length > 0; width: 1; height: 12 }
             Row {
-                visible: home.talks.length > 0; width: parent.width; spacing: 12
+                visible: home.shelf && home.talks.length > 0; width: parent.width; spacing: 12
                 readonly property real tw: Math.floor((width - (home.talks.length - 1) * spacing) / Math.max(1, home.talks.length))
                 Repeater { model: home.talks
                     Rectangle { id: tc; objectName: "homeConversation"; required property var modelData; required property int index
@@ -536,6 +594,9 @@ Item {
                         MouseArea { id: tcm; anchors.fill: parent; hoverEnabled: true; onClicked: { Store.talkOpen = true; Store.openConv(tc.modelData.id) } } } } }
         }
     }
+
+    // ── the conversation history, at the left ──
+    HomeHistory { id: history; visible: home.historyShown; z: 4; x: Theme.edge; y: home.topPad; fullH: home.height - home.topPad - Theme.edge }
 
     // ── drop anything, anywhere on Home: photos, parts, drawings; a dropped link is a link ──
     DropArea {

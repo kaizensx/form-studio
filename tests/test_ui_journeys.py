@@ -127,6 +127,9 @@ class Journeys(unittest.TestCase):
     def test_sources(self):                 # Sources from the tool log, the plan card, the live line, the hand-edit note, a saved prompt
         self.journey("sources.py")
 
+    def test_home_stage(self):              # Home: centred stage, pedestals with arrows, history opened and folded, the shelf
+        self.journey("home_stage.py", size="1600x1000")
+
     def test_design(self):
         self.journey("design.py")
 

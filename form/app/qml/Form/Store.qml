@@ -71,6 +71,7 @@ QtObject {
     // bring the column back. Focus (Ctrl+.) hides both side columns.
     property bool talkCalm: false
     property bool focusView: false
+    property bool homeHistory: true    // Home's conversation history opened at the left (off: folded to the rail's capsule); remembered
     property bool paneFolded: false    // the pane on the right folded to its button by hand (its tab), until it is asked back
     // Calm for the pane too: a click on the empty stage folds the pane on the right to its button, as the conversation's
     // column folds, and the part is framed in the wider stage; a click on the part (a solid, a feature, a face) brings

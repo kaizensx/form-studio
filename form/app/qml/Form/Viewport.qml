@@ -81,6 +81,7 @@ Item {
     // by day the frame is toned with a linear curve (the floor stays paper white), so the lights are turned down to match
     readonly property real lightK: Theme.dark ? 1 : 0.48
     property bool floorGrid: !lite           // the 10 mm drafting grid on the studio floor (off for thumbnails)
+    property bool cutout: false              // no floor and no backdrop: the part alone over what is behind the view (Home's pedestals)
     property bool lite: false                // thumbnails: no shadow map, no AO, lighter MSAA (many on screen at once)
     // the part is dithered by this many 8-bit steps before it is written (clay.frag, game.frag): a smooth face lit
     // across a few steps otherwise shows as bands. Fixed to the pixels: a still view is not redrawn for it.
@@ -1010,7 +1011,7 @@ Item {
         anchors.fill: parent
         camera: vp.sketching ? ocam : cam
         environment: SceneEnvironment {
-            clearColor: Theme.plate; backgroundMode: SceneEnvironment.Color
+            clearColor: vp.cutout ? "transparent" : Theme.plate; backgroundMode: vp.cutout ? SceneEnvironment.Transparent : SceneEnvironment.Color
             antialiasingMode: SceneEnvironment.MSAA; antialiasingQuality: vp.lite ? SceneEnvironment.Medium : SceneEnvironment.VeryHigh
             aoEnabled: !vp.lite; aoStrength: 55; aoDistance: 6; aoSoftness: 30; aoSampleRate: 3
             tonemapMode: Theme.dark ? SceneEnvironment.TonemapModeFilmic : SceneEnvironment.TonemapModeLinear
@@ -1093,7 +1094,7 @@ Item {
             // the studio floor: matte, catches the part's shadow, runs to the horizon and fades into the background
             // From below it is a translucent ground (ground.frag) instead of being culled away: blending is only switched on
             // while the camera is under it, so from above it stays an opaque floor that the AO and shadows see.
-            Model { objectName: "floor"; source: "#Rectangle"; scale: Qt.vector3d(60, 60, 1); z: -1.8 * cam.floorGap; receivesShadows: true; castsShadows: false; pickable: false
+            Model { objectName: "floor"; visible: !vp.cutout; source: "#Rectangle"; scale: Qt.vector3d(60, 60, 1); z: -1.8 * cam.floorGap; receivesShadows: true; castsShadows: false; pickable: false
                 materials: CustomMaterial { shadingMode: CustomMaterial.Shaded; fragmentShader: "shaders/ground.frag"; cullMode: Material.NoCulling
                     sourceBlend: cam.under ? CustomMaterial.SrcAlpha : CustomMaterial.NoBlend
                     destinationBlend: cam.under ? CustomMaterial.OneMinusSrcAlpha : CustomMaterial.NoBlend

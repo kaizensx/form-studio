@@ -22,7 +22,7 @@ def journey_archive_round_trip(ui):
     wait_job(ui, pid)
     conv = ui.api("/conversations", {"project": pid, "agent": "fake", "title": "About the desk hook"})
     ui.run_js("Store.reloadStudio()")
-    card = ui.wait_until(lambda: next((c for c in ui.find_all(name="projectCard") if c.property("title") == "Desk hook"), None), 10, "the card")
+    card = ui.wait_until(lambda: next((c for c in ui.find_all(name="homePedestal") if c.property("title") == "Desk hook"), None), 10, "the card")
     ui.settle(800)
     ui.right_click(card, 0.5, 0.4)
     ui.settle(250)

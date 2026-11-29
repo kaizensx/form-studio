@@ -32,7 +32,7 @@ def open_from_home(ui, cid):
     ui.run_js("Store.home()")
     ui.wait_until(lambda: ui.store.get("screen") == "home", 10, "Home")
     ui.run_js("Store.loadConvs()")
-    card = ui.wait_until(lambda: next((c for c in ui.find_all(name="homeConversation") if c.property("convId") == cid), None),
+    card = ui.wait_until(lambda: next((c for c in ui.find_all(name="historyRow") if c.property("convId") == cid), None),
                          15, "the conversation's card on Home")
     ui.settle(300)
     # the hand first: in a low window the card is below Home's fold and the harness scrolls to it, which is not the
@@ -53,8 +53,7 @@ def journey_conversation_with_three_designs(ui):
     S["none"] = conv(ui, "Ideas for a lamp", [], None)
     ui.run_js("Store.reloadStudio(); Store.loadConvs()")
     ui.settle(600)
-    ui.wait_until(lambda: len(ui.find_all(name="homeConversation")) >= 2, 10, "the conversations on Home")
-    ui.wait_until(lambda: ui.find(name="conversationDesigns") is not None, 10, "a conversation card with its designs")
+    ui.wait_until(lambda: len(ui.find_all(name="historyRow")) >= 2, 10, "the conversations in Home's history")
     ui.shot("open-conv-home")
     t0 = open_from_home(ui, S["three"])
     ui.wait_until(lambda: ui.store.get("screen") == "work" and ui.store.get("pid") == S["c"], 5, "the conversation's design")

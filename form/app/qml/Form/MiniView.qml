@@ -5,6 +5,7 @@ Item {
     id: mv
     property string projectId: ""
     property bool turning: false
+    property bool cutout: false               // the part alone, no floor or backdrop (Home's pedestals)
     property bool loaded: false
     property bool failed: false
     onProjectIdChanged: load()
@@ -31,6 +32,7 @@ Item {
                 NumberAnimation { from: -band.width; to: wait.width; duration: 1300; easing.type: Easing.InOutSine }
                 PauseAnimation { duration: 260 } } }
         Icon { anchors.centerIn: parent; name: "circle_alert"; size: 22; color: Theme.ink4; visible: mv.failed } }
-    Viewport { id: vp; anchors.fill: parent; lite: true; interactive: false; showDims: false; showCompanions: false; spin: mv.turning
+    // a set of parts is always shown put together: never its print layout, never pulled apart
+    Viewport { id: vp; anchors.fill: parent; lite: true; interactive: false; asmMode: "assembled"; cutout: mv.cutout; showDims: false; showCompanions: false; spin: mv.turning
         opacity: mv.loaded ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.cross; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } } }
 }

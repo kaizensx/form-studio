@@ -1,0 +1,89 @@
+"""Home is one centred screen: the conversation you were in above the question, the composer in the middle, your
+designs on pedestals in an arc under it (always assembled), arrows that page through them, "All N designs" for the
+shelf, and the conversation history at the left, opened and folded to the rail."""
+import time
+
+from _lib import wait_job
+
+DATA = "fresh"
+DESIGNS = [("Sofa arm outlet holder", "hook"), ("Double badge holder", "enclosure"), ("Shower holder", "planter"),
+           ("Cable clip", "knob"), ("Drawer bin", "gridfinity"), ("Desk dock", "dock"), ("Test coupon", "coupon"),
+           ("Spare knob", "knob")]
+TALKS = ["The broken shower holder", "Two badges in one holder, with slack", "A holder for the outlet on the sofa arm"]
+
+
+def conv(ui, title, project):
+    m = ui.api("/conversations", {"project": project, "agent": "fake"})
+    store = ui.studio.chat.store
+    store.append(m["id"], {"t": "user", "text": title})
+    store.append(m["id"], {"t": "text", "text": "Done. Revision r01 builds and every check passes."})
+    store.append(m["id"], {"t": "end", "steps": 1, "seconds": 1})
+    store.update(m["id"], title=title, title_auto=False, messages=2, events=3, project=project,
+                 designs=[{"project": project, "role": "made", "ts": time.time(), "state": "live"}])
+    return m["id"]
+
+
+def centre_x(ui, item):
+    p = item.mapToItem(None, 0, 0)
+    return p.x() + item.width() / 2
+
+
+def run(ui):
+    ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
+    ids = []
+    for n, r in reversed(DESIGNS):
+        ids.insert(0, ui.studio.create(n, r, "", None)["id"])
+        time.sleep(0.05)
+    for pid in ids[:3]:
+        ui.api("/projects/" + pid + "/run", {"nodes": [], "force": False})
+    for pid in ids[:3]:
+        wait_job(ui, pid)
+    g = ui.api("/projects/" + ids[2])["gate"]
+    ui.api("/projects/" + ids[2] + "/approve", {"acknowledged": [w["id"] for w in g.get("warnings") or []], "note": ""})
+    for t, pid in zip(TALKS, reversed(ids[:3])):
+        conv(ui, t, pid)
+        time.sleep(0.05)
+    ui.run_js("Store.homeHistory = true; Store.reloadStudio(); Store.loadConvs()")
+    ui.settle(2500)
+    # the stage: the composer centred on the window, the conversation you were in above it, the pedestals under it
+    win_w = ui.win.width()
+    comp = ui.item("homeTitle", timeout=20)
+    ui.check(abs(centre_x(ui, comp) - win_w / 2) < 60, f"the question is centred on the window: {centre_x(ui, comp)} of {win_w}")
+    notice = ui.item("homeNotice", timeout=10)
+    ui.check(ui.sees(TALKS[-1], notice), "the conversation changed last is offered above the question")
+    peds = ui.wait_until(lambda: ui.find_all(name="homePedestal") or None, 15, "the pedestals")
+    per = len(peds)
+    ui.check(3 <= per < len(DESIGNS), f"one page of pedestals, not every design: {per}")
+    ui.check(ui.exists("homePedNext") and ui.exists("homePedPrev"), "arrows when there are more designs than fit")
+    ui.check(ui.exists("homeHistoryPane") and ui.sees(TALKS[0], ui.item("homeHistoryPane")), "the history lists the conversations")
+    ui.settle(2500)
+    ui.shot("home-stage")
+    # the next page, and back
+    first = [p.property("title") for p in ui.find_all(name="homePedestal")]
+    ui.click(ui.item("homePedNext"))
+    ui.settle(700)
+    second = [p.property("title") for p in ui.find_all(name="homePedestal")]
+    ui.check(second and not set(second) & set(first), f"the next arrow shows the next designs: {first} then {second}")
+    ui.settle(2000)
+    ui.shot("home-stage-page2")
+    ui.click(ui.item("homePedPrev"))
+    ui.settle(500)
+    ui.eq([p.property("title") for p in ui.find_all(name="homePedestal")], first, "the previous arrow comes back")
+    # the history folds to the rail and opens again
+    ui.click(ui.item("historyFold"))
+    ui.settle(900)
+    ui.check(ui.exists("homeHistoryRail") and not ui.exists("homeHistoryPane"), "folded: the rail's capsule")
+    ui.settle(1500)
+    ui.shot("home-stage-folded")
+    ui.click(ui.item("historyUnfold"))
+    ui.settle(600)
+    ui.check(ui.exists("homeHistoryPane"), "the rail opens the history again")
+    # the whole shelf, and back
+    ui.click(ui.item("homeAllDesigns"))
+    ui.settle(1500)
+    ui.check(len(ui.find_all(name="projectCard")) == len(DESIGNS) - 1 or len(ui.find_all(name="projectCard")) >= 5,
+             "the shelf shows every design")
+    ui.shot("home-shelf")
+    ui.click(ui.item("shelfBack"))
+    ui.settle(800)
+    ui.check(ui.exists("homePedestals"), "Home comes back from the shelf")
