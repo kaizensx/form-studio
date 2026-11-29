@@ -222,8 +222,7 @@ def is_moving(f: Path) -> bool:
 
 # screenshots that still show the old app (the five-stage window, or the old F mark before the Matriz): the site leaves
 # them out until docs/images has them retaken in the current window (site/assets/README.md lists them)
-OLD_UI = {"app-fit.webp", "app-measure.webp", "release.webp", "print-sim.webp",          # the five-stage window
-          "app-overhang.webp", "app-thickness.webp"}                                      # the old mark
+OLD_UI = {"app-fit.webp", "app-measure.webp", "release.webp", "print-sim.webp"}         # the five-stage window
 
 
 def label_cells(m: re.Match) -> str:
