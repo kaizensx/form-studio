@@ -1012,7 +1012,11 @@ Item {
         environment: SceneEnvironment {
             clearColor: Theme.plate; backgroundMode: SceneEnvironment.Color
             antialiasingMode: SceneEnvironment.MSAA; antialiasingQuality: vp.lite ? SceneEnvironment.Medium : SceneEnvironment.VeryHigh
-            aoEnabled: !vp.lite; aoStrength: 55; aoDistance: 6; aoSoftness: 30; aoSampleRate: 3
+            // ambient occlusion reaches 6 mm: once that is under a few pixels (zoomed far out) it reads depth noise, not
+            // creases, and the part's light jumps from one angle to the next (Windows' rasterizer, at 3000 mm). It fades
+            // out between 3 and 1 px of reach, smoothly, so a zoom never steps
+            readonly property real aoPx: 6 / Math.max(1e-6, vp.mmPerPx)
+            aoEnabled: !vp.lite && aoPx > 1; aoStrength: 55 * Math.max(0, Math.min(1, (aoPx - 1) / 2)); aoDistance: 6; aoSoftness: 30; aoSampleRate: 3
             tonemapMode: Theme.dark ? SceneEnvironment.TonemapModeFilmic : SceneEnvironment.TonemapModeLinear
         }
         PerspectiveCamera {
