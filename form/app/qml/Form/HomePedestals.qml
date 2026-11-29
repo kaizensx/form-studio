@@ -62,6 +62,7 @@ Item {
                 readonly property bool released: !!p && p.approved_rev === p.head
                 objectName: "homePedestal"
                 property string title: p ? p.name : ""
+                readonly property bool partShown: mv.loaded || mv.failed      // its part has arrived (or said it cannot be read)
                 width: ps.slot; height: row.height
                 x: Math.round((row.width - k * ps.slot) / 2 + index * ps.slot)
                 // it arrives when the page shows, one after another: a fade and a short rise, the app's own easing
