@@ -43,9 +43,9 @@ QtObject {
     readonly property color send: dark ? "#f4f3f1" : "#161616"       // the one filled button: send, Design it, the active tool
     readonly property color sendInk: dark ? "#0b0b0c" : "#ffffff"
     readonly property color sendHi: dark ? "#ffffff" : "#2c2c2c"
-    readonly property color key: dark ? "#ffe9cf" : "#ffffff"        // the key light, warm
+    readonly property color key: dark ? "#cfe7ff" : "#ffffff"        // the key light: cool blue in the dark studio (owner: blue, like the app)
     // the room behind everything: top, upper wall, the lit floor, the foot
-    readonly property var room: dark ? ["#0a0a0b", "#131314", "#1b1b1c", "#0d0d0e"] : ["#e6e3de", "#efede9", "#f6f5f2", "#e4e1dc"]
+    readonly property var room: dark ? ["#08090b", "#101317", "#151a1f", "#0a0c0f"] : ["#e6e3de", "#efede9", "#f6f5f2", "#e4e1dc"]
     readonly property color vignette: dark ? Qt.rgba(0, 0, 0, 0.78) : Qt.rgba(0.47, 0.41, 0.35, 0.16)
     readonly property int edge: 20          // panes sit this far from the window's edge (direction I: edge 20, gap 12)
     readonly property int paneTop: 72       // where the side panes begin, under the top row (capsules 16..60), one gap below it
@@ -95,7 +95,7 @@ QtObject {
     readonly property color focus: alpha(datum, 0.6)                            // keyboard focus ring (datum)
     // the 3D bench (Viewport.qml): the ground to the horizon, the build plate on it, its 10 mm grid and its outline
     readonly property color benchGround: dark ? "#070708" : "#e9e6e1"
-    readonly property color benchPool: dark ? "#2a231c" : "#fdfcfa"   // the floor where the key light falls, under the part: warm
+    readonly property color benchPool: dark ? "#16232c" : "#fdfcfa"   // the floor where the key light falls, under the part: cool blue (owner)
     readonly property color benchLine: alpha(lineBase, dark ? 0.07 : 0.14)   // the floor's 10 mm grid, when it is asked for
     readonly property color benchPlate: dark ? "#232324" : "#cfcbc5"
     readonly property color benchGrid: dark ? "#2f2f31" : "#bfbab3"

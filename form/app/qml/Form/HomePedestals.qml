@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Effects
 import "F.js" as F
 
 // Home's designs, under the composer, standing on a stage: the edge of a wide elliptic floor drawn as one line of cool
@@ -23,7 +24,7 @@ Item {
     readonly property real slot: Math.floor(inner / per)
     readonly property real partH: Math.round(Math.max(130, Math.min(200, slot * 0.92)))
     readonly property real lift: 26              // how much higher the floor's edge is at the ends of the row than in the middle
-    readonly property real baseY: lift + partH - 18           // where the middle part stands (its foot)
+    readonly property real baseY: lift + partH * 0.8           // where the middle part stands (its foot)
     // the floor's edge: an ellipse across the window whose top passes through every part's foot
     readonly property real rx: Math.max(stageW * 0.95, inner * 1.1)
     readonly property real ry: { var dx = inner / 2; var k = 1 - (dx * dx) / (rx * rx); return lift / Math.max(0.02, 1 - Math.sqrt(Math.max(0, k))) }
@@ -73,28 +74,22 @@ Item {
                 property string title: p ? p.name : ""
                 width: ps.slot; height: ps.partH + 64
                 x: cx - width / 2
-                y: foot - ps.partH + 18
-                // the pool of cyan light it stands in
-                Shape {
-                    id: pool; width: ps.slot * 0.78; height: 34; anchors.horizontalCenter: parent.horizontalCenter; y: ps.partH - 18 - height / 2
+                y: foot - ps.partH * 0.8
+                // the pool of cyan light it stands in: a flat ellipse of light, blurred so it fades to nothing on every side
+                Item {
+                    id: pool; width: ps.slot * 1.1; height: 130; anchors.horizontalCenter: parent.horizontalCenter
+                    y: ps.partH * 0.8 - height / 2
                     opacity: pd.hot ? 1 : 0.85; Behavior on opacity { NumberAnimation { duration: Theme.base } }
-                    ShapePath {
-                        strokeWidth: -1
-                        fillGradient: RadialGradient {
-                            centerX: pool.width / 2; centerY: pool.height / 2; focalX: centerX; focalY: centerY
-                            centerRadius: pool.width / 2
-                            GradientStop { position: 0; color: Theme.alpha(Theme.datum, Theme.dark ? 0.75 : 0.5) }
-                            GradientStop { position: 0.35; color: Theme.alpha(Theme.datum, Theme.dark ? 0.3 : 0.2) }
-                            GradientStop { position: 1; color: Theme.alpha(Theme.datum, 0) } }
-                        startX: 0; startY: pool.height / 2
-                        PathArc { x: pool.width; y: pool.height / 2; radiusX: pool.width / 2; radiusY: pool.height / 2 }
-                        PathArc { x: 0; y: pool.height / 2; radiusX: pool.width / 2; radiusY: pool.height / 2 } } }
+                    layer.enabled: true
+                    layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 36 }
+                    Ellipse { anchors.centerIn: parent; width: ps.slot * 0.58; height: 30; fill: Theme.alpha(Theme.datum, Theme.dark ? 0.7 : 0.45) }
+                    Ellipse { anchors.centerIn: parent; width: ps.slot * 0.3; height: 12; fill: Theme.alpha(Theme.datumHi, Theme.dark ? 0.95 : 0.6) } }
                 MiniView {
                     id: mv; width: Math.min(pd.width - 8, ps.partH * 1.15); height: ps.partH; anchors.horizontalCenter: parent.horizontalCenter
                     projectId: pd.p ? pd.p.id : ""; turning: pd.hot; cutout: true
                     transform: Translate { y: pd.hot ? -Theme.shift(6) : 0; Behavior on y { Glide { duration: Theme.base } } } }
                 Column {
-                    y: ps.partH + 14; width: parent.width - 12; x: 6; spacing: 5
+                    y: ps.partH + 4; width: parent.width - 12; x: 6; spacing: 5
                     Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 6; width: Math.min(implicitWidth, parent.width)
                         Txt { id: nm; text: pd.title; font.pixelSize: 14; font.weight: Theme.wMedium; wrapMode: Text.NoWrap; elide: Text.ElideRight
                             width: Math.min(implicitWidth, pd.width - 12 - (fam.visible ? fam.width + 6 : 0)); color: Theme.ink }
@@ -113,6 +108,16 @@ Item {
                 Tip { show: pm.containsMouse && !pm.pressed; text: pd.p ? "Open " + pd.p.name + (pd.modelData.count > 1 ? " · " + F.plural(pd.modelData.count, "design") + " in its family" : "") : "" }
             }
         }
+    }
+    // a filled ellipse (the pools are drawn as ellipses and blurred, so they fall off softly on every side)
+    component Ellipse: Shape {
+        id: el
+        property color fill: "white"
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath { strokeWidth: -1; fillColor: el.fill
+            startX: 0; startY: el.height / 2
+            PathArc { x: el.width; y: el.height / 2; radiusX: el.width / 2; radiusY: el.height / 2 }
+            PathArc { x: 0; y: el.height / 2; radiusX: el.width / 2; radiusY: el.height / 2 } }
     }
     // paging: an arrow at each end of the row, only when there is somewhere to go
     component Arrow: Item {
