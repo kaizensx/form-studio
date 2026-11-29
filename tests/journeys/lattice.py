@@ -78,10 +78,7 @@ def one(ui, name, **spec):
 
 def run(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
-    # a 10 mm cell: some 1,000 struts. At 8 mm (some 2,000) the kernel workers held 3.7 GB each while building and
-    # reading it, and twice a Linux runner (16 GB, three workers) was shut down in this journey; what is drawn and
-    # checked here is the same at either size
-    _pid, d = one(ui, "Octet block", kind="octet", cell=10, strut_d=1.2, skin=1.5)
+    _pid, d = one(ui, "Octet block", kind="octet", cell=8, strut_d=1.2, skin=1.5)
     lim = R.limits(ui)
     ui.check(("Mesh body" if d["output"] == "mesh" else "B-rep") in lim, f"the strip says what was built ({d['output']}): {lim[:80]}")
     ui.check(ui.find(name="latticeValue") is not None and ui.item("latticeValue").isVisible(), "a uniform lattice is one value on the scale")

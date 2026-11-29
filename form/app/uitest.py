@@ -802,6 +802,10 @@ class UI:
     def no_warnings(self):
         # a sheet closed while a view was still creating its delegates (slow software rendering): teardown, nothing shown
         teardown = ("Object or context destroyed during incubation", "Cannot create delegate")
+        # Qt Quick 3D on Windows' software rasterizer, as a part's models are replaced (lighter_replace): said for each
+        # CustomMaterial of the models being rebuilt, with every one of them drawn right after; not seen elsewhere
+        if sys.platform == "win32":
+            teardown += ("QML CustomMaterial: Cannot find member data",)
         bad = [w for w in self.warnings if "Binding loop" not in w and not any(t in w for t in teardown)]
         if bad:
             raise UIError("QML warnings:\n  " + "\n  ".join(bad))

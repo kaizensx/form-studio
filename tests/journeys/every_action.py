@@ -61,6 +61,12 @@ NOISE = ("running", "states", "ctx")      # (ctx: the menu closing is the menu, 
 def diff(a, b):
     (sa, oa), (sb, ob) = a, b
     out = []
+    # a row that starts running is its button's doing (the row shows it): a study that ends by itself is noise
+    try:
+        was, now = json.loads(sa.get("states") or "{}"), json.loads(sb.get("states") or "{}")
+        out += [f"{i} started" for i, st in now.items() if st == "running" and was.get(i) != "running"]
+    except ValueError:
+        pass
     for k in sb:
         if k in NOISE or sa.get(k) == sb.get(k):
             continue
