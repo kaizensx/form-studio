@@ -1,0 +1,96 @@
+{
+ "name": "Two-stage planetary gearbox",
+ "purpose": "model",
+ "goal": "A two-stage planetary gearbox, 25:1, machined aluminium housing and steel gears: input pinion shaft on a 6000 bearing in an O-ring sealed input cover, two planetary stages with three planets each, caged carriers on pressed dowels, keyed Ø12 output shaft on a 6201 and a 6001 bearing, and a mounting flange with 4 x Ø6.6 on a 100 mm bolt circle.",
+ "requirements": [
+  "Stage 1: module 1, sun 12, planets 18, ring 48 teeth; stage 2: module 1.25, sun 12, planets 18, ring 48 teeth; (Zs + Zr) divisible by 3 in both stages",
+  "Overall reduction 25:1 with the rings fixed",
+  "Mounting flange: 4 x Ø6.6 holes on a 100 mm bolt circle (M6, ISO 273 normal series)",
+  "Output shaft Ø12 with a DIN 6885 A 4 x 4 x 18 parallel key and an M4 centre hole",
+  "Output shaft on a 6201 (12 x 32 x 10) and a 6001 (12 x 28 x 8); input shaft on a 6000 (10 x 26 x 8)",
+  "Input cover sealed by an ISO 3601 036 O-ring in a static axial gland",
+  "25 separate parts in an assembly with joints for the input, both carriers and every planet; no interference"
+ ],
+ "dimensions": {
+  "housing_d": {
+   "value": 90,
+   "unit": "mm",
+   "source": "assumed"
+  },
+  "flange_pcd": {
+   "value": 100,
+   "unit": "mm",
+   "source": "assumed"
+  },
+  "flange_hole": {
+   "value": 6.6,
+   "unit": "mm",
+   "source": "specified"
+  },
+  "shaft_d": {
+   "value": 12,
+   "unit": "mm",
+   "source": "specified"
+  },
+  "bearing_6201": {
+   "value": 32,
+   "unit": "mm",
+   "source": "specified"
+  },
+  "bearing_6001": {
+   "value": 28,
+   "unit": "mm",
+   "source": "specified"
+  }
+ },
+ "constraints": [
+  "Purpose: a 3D model for CAD exchange and rendering; machined parts (CNC turning and milling)",
+  "Gear profiles from the involute generator, not drawn by hand",
+  "Stated assumption: the input is a plain Ø10 shaft with a flat; the motor adapter is not part of this design",
+  "Stated assumption: lubrication and the shaft lip seals are not modelled"
+ ],
+ "assertions": [
+  {
+   "kind": "bolt_circle",
+   "count": 4,
+   "hole_d": 6.6,
+   "circle_d": 100,
+   "feature": "flange_holes"
+  },
+  {
+   "kind": "part_count",
+   "count": 25
+  },
+  {
+   "kind": "cylinder",
+   "d": 12,
+   "of": "boss",
+   "feature": "output_shaft"
+  },
+  {
+   "kind": "cylinder",
+   "d": 32,
+   "of": "bore",
+   "feature": "out_seats"
+  },
+  {
+   "kind": "cylinder",
+   "d": 28,
+   "of": "bore",
+   "feature": "out_seats"
+  },
+  {
+   "kind": "cylinder",
+   "d": 26,
+   "of": "bore",
+   "feature": "cover_seat"
+  },
+  {
+   "kind": "cylinder",
+   "d": 116,
+   "of": "boss",
+   "feature": "flange"
+  }
+ ],
+ "style": "Industrial servo gearhead: dark anodised housing, bright steel shafts, chamfered edges"
+}

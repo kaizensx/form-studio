@@ -1,0 +1,230 @@
+{
+ "features": [
+  {
+   "id": "base",
+   "label": "Base housing",
+   "how": "build123d algebra: Base housing"
+  },
+  {
+   "id": "column",
+   "label": "Spindle column",
+   "how": "build123d algebra: Spindle column"
+  },
+  {
+   "id": "gussets",
+   "label": "Column gussets",
+   "how": "build123d algebra: Column gussets"
+  },
+  {
+   "id": "pan_mount",
+   "label": "Pan motor mount (NEMA 17)",
+   "how": "build123d algebra: Pan motor mount (NEMA 17)"
+  },
+  {
+   "id": "column_bore",
+   "label": "Coupling bore",
+   "how": "build123d algebra: Coupling bore"
+  },
+  {
+   "id": "column_seats",
+   "label": "Spindle bearing seats (2 x 608)",
+   "how": "build123d algebra: Spindle bearing seats (2 x 608)"
+  },
+  {
+   "id": "base_bosses",
+   "label": "Cover screw bosses",
+   "how": "build123d algebra: Cover screw bosses"
+  },
+  {
+   "id": "base_taps",
+   "label": "Cover screw threads (M4)",
+   "how": "build123d algebra: Cover screw threads (M4)"
+  },
+  {
+   "id": "base_cable",
+   "label": "Cable passages",
+   "how": "build123d algebra: Cable passages"
+  },
+  {
+   "id": "cover",
+   "label": "Bottom cover",
+   "how": "build123d algebra: Bottom cover"
+  },
+  {
+   "id": "cover_holes",
+   "label": "Cover screw counterbores",
+   "how": "build123d algebra: Cover screw counterbores"
+  },
+  {
+   "id": "pan_motor",
+   "label": "Pan motor (NEMA 17)",
+   "how": "build123d algebra: Pan motor (NEMA 17)"
+  },
+  {
+   "id": "pan_bearings",
+   "label": "Pan bearings (608-2Z)",
+   "how": "build123d algebra: Pan bearings (608-2Z)"
+  },
+  {
+   "id": "yoke",
+   "label": "Yoke plate and spindle",
+   "how": "build123d algebra: Yoke plate and spindle"
+  },
+  {
+   "id": "arms",
+   "label": "Arms",
+   "how": "build123d algebra: Arms"
+  },
+  {
+   "id": "arm_ribs",
+   "label": "Arm ribs",
+   "how": "build123d algebra: Arm ribs"
+  },
+  {
+   "id": "arm_gussets",
+   "label": "Arm root gussets",
+   "how": "build123d algebra: Arm root gussets"
+  },
+  {
+   "id": "tilt_housing",
+   "label": "Tilt drive housing",
+   "how": "build123d algebra: Tilt drive housing"
+  },
+  {
+   "id": "tilt_mount",
+   "label": "Tilt motor mount (NEMA 17)",
+   "how": "build123d algebra: Tilt motor mount (NEMA 17)"
+  },
+  {
+   "id": "tilt_bore",
+   "label": "Tilt coupling bore",
+   "how": "build123d algebra: Tilt coupling bore"
+  },
+  {
+   "id": "arm_seats",
+   "label": "Trunnion bearing seats (2 x 608)",
+   "how": "build123d algebra: Trunnion bearing seats (2 x 608)"
+  },
+  {
+   "id": "arm_channels",
+   "label": "Arm cable channels",
+   "how": "build123d algebra: Arm cable channels"
+  },
+  {
+   "id": "collar",
+   "label": "Spindle collar (DIN 705 8)",
+   "how": "build123d algebra: Spindle collar (DIN 705 8)"
+  },
+  {
+   "id": "pan_coupling",
+   "label": "Pan coupling (beam, 5-8)",
+   "how": "build123d algebra: Pan coupling (beam, 5-8)"
+  },
+  {
+   "id": "tilt_bearings",
+   "label": "Tilt bearings (608-2Z)",
+   "how": "build123d algebra: Tilt bearings (608-2Z)"
+  },
+  {
+   "id": "cradle",
+   "label": "Cradle",
+   "how": "build123d algebra: Cradle"
+  },
+  {
+   "id": "trunnions",
+   "label": "Trunnions",
+   "how": "build123d algebra: Trunnions"
+  },
+  {
+   "id": "cradle_slot",
+   "label": "Camera slot and pockets",
+   "how": "build123d algebra: Camera slot and pockets"
+  },
+  {
+   "id": "tilt_coupling",
+   "label": "Tilt coupling (beam, 5-8)",
+   "how": "build123d algebra: Tilt coupling (beam, 5-8)"
+  },
+  {
+   "id": "tilt_motor",
+   "label": "Tilt motor (NEMA 17)",
+   "how": "build123d algebra: Tilt motor (NEMA 17)"
+  },
+  {
+   "id": "edges",
+   "label": "Edge breaks",
+   "how": "build123d algebra: Edge breaks"
+  }
+ ],
+ "parts": [
+  {
+   "id": "base",
+   "label": "base"
+  },
+  {
+   "id": "cover",
+   "label": "cover"
+  },
+  {
+   "id": "pan_motor",
+   "label": "pan_motor"
+  },
+  {
+   "id": "pan_bearing_lo",
+   "label": "pan_bearing_lo"
+  },
+  {
+   "id": "pan_bearing_hi",
+   "label": "pan_bearing_hi"
+  },
+  {
+   "id": "yoke",
+   "label": "yoke"
+  },
+  {
+   "id": "collar",
+   "label": "collar"
+  },
+  {
+   "id": "pan_coupling",
+   "label": "pan_coupling"
+  },
+  {
+   "id": "tilt_bearing_r",
+   "label": "tilt_bearing_r"
+  },
+  {
+   "id": "tilt_bearing_l",
+   "label": "tilt_bearing_l"
+  },
+  {
+   "id": "cradle",
+   "label": "cradle"
+  },
+  {
+   "id": "tilt_coupling",
+   "label": "tilt_coupling"
+  },
+  {
+   "id": "tilt_motor",
+   "label": "tilt_motor"
+  }
+ ],
+ "key_dimensions": {
+  "span": 132,
+  "axis_h": 100,
+  "base_d": 110
+ },
+ "mechanisms": [
+  "Pan hinge about Z on two 608s, collar for axial location",
+  "Tilt hinge about X on two 608s, cradle 1.5 mm from each arm"
+ ],
+ "clearances": {
+  "cradle/arm": 1.5,
+  "yoke/column": 0.5
+ },
+ "risks": [
+  "Cradle swing against the yoke plate and arm gussets: swing radius in derived(), joint sweep checks it",
+  "Coupling and motor shaft alignment: modelled coaxial"
+ ]
+}

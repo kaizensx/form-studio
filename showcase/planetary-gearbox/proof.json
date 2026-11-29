@@ -1,0 +1,88 @@
+{
+ "summary": "9 of 9 requirements proved (r40)",
+ "green": true,
+ "rows": [
+  {
+   "id": "c1",
+   "requirement": "4 x \u00d86.6 mm on a \u00d8100 mm bolt circle",
+   "measured": "4 x \u00d86.6 on \u00d8100",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "flange_holes"
+  },
+  {
+   "id": "c2",
+   "requirement": "25 separate part(s)",
+   "measured": "25 solid(s)",
+   "tolerance": "exact",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "shaft_edges"
+  },
+  {
+   "id": "c3",
+   "requirement": "\u00d812 mm boss",
+   "measured": "\u00d812 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "output_shaft"
+  },
+  {
+   "id": "c4",
+   "requirement": "\u00d832 mm bore",
+   "measured": "\u00d832 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "out_seats"
+  },
+  {
+   "id": "c5",
+   "requirement": "\u00d828 mm bore",
+   "measured": "\u00d828 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "out_seats"
+  },
+  {
+   "id": "c6",
+   "requirement": "\u00d826 mm bore",
+   "measured": "\u00d826 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "cover_seat"
+  },
+  {
+   "id": "c7",
+   "requirement": "\u00d8116 mm boss",
+   "measured": "\u00d8116 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "flange"
+  },
+  {
+   "id": "c8",
+   "requirement": "\u00d812 mm cylinder",
+   "measured": "\u00d812 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "flange"
+  },
+  {
+   "id": "c9",
+   "requirement": "\u00d810 mm boss",
+   "measured": "\u00d810 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "flange"
+  }
+ ],
+ "note": "PASS and FAIL are measured on the kernel's solid of this revision; UNPROVEN was not measured and is never a pass. Nothing here is a physical result."
+}

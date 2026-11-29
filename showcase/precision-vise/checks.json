@@ -1,0 +1,1821 @@
+{
+ "rev": 29,
+ "checks": [
+  {
+   "id": "solid",
+   "label": "9 valid parts",
+   "status": "PASS",
+   "value": "9 solids",
+   "detail": "OCCT validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "121,834 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.001% volume",
+   "detail": "CAD 1045.86 cm\u00b3, mesh 1045.85 cm\u00b3. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "311.5 \u00d7 122.0 \u00d7 94.0 mm",
+   "detail": "Bounding box of the solid as modelled (X \u00d7 Y \u00d7 Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "PASS",
+   "value": "0.90 mm",
+   "detail": "Smallest opposing-wall distance over 245,003 surface samples. CNC machining usually needs at least 0.8 mm. Thin walls chatter and deflect under the cutter; about 0.8 mm in metal, more in plastics.",
+   "evidence": "heuristic",
+   "feature": "nut",
+   "at": [
+    111.9375,
+    -14.0,
+    27.925
+   ],
+   "to": [
+    111.9375,
+    -13.0991,
+    27.925
+   ]
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm\u00b3",
+   "detail": "No overlap between any pair of parts (32 pairs) in the assembled state: compared on the mesh (\u00b10.10 mm), touching or overlapping pairs by boolean intersection of the solids. 4 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pairs": [
+    {
+     "pair": "Vise body / Fixed jaw plate",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Vise body / Screw bearing 6002-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Vise body / Moving jaw plate",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 1.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Vise body / Lead screw Tr16x4",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 1.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Vise body / Thrust collar DIN 705 15",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Vise body / Crank handle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 14.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Fixed jaw plate / Screw bearing 6002-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 162.25,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Fixed jaw plate / Moving jaw",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 48.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Fixed jaw plate / Lead-screw nut",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 51.01,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Fixed jaw plate / Moving jaw plate",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 40.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Fixed jaw plate / Lead screw Tr16x4",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 17.258,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Fixed jaw plate / Thrust collar DIN 705 15",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 187.916,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Fixed jaw plate / Crank handle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 201.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Screw bearing 6002-2Z / Moving jaw",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 64.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Screw bearing 6002-2Z / Lead-screw nut",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 66.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Screw bearing 6002-2Z / Moving jaw plate",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 114.355,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Screw bearing 6002-2Z / Thrust collar DIN 705 15",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 16.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Screw bearing 6002-2Z / Crank handle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 30.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Moving jaw / Lead-screw nut",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Moving jaw / Moving jaw plate",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Moving jaw / Lead screw Tr16x4",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 5.675,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Moving jaw / Thrust collar DIN 705 15",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 89.532,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Moving jaw / Crank handle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 103.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lead-screw nut / Moving jaw plate",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 10.296,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lead-screw nut / Thrust collar DIN 705 15",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 91.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lead-screw nut / Crank handle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 105.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Moving jaw plate / Lead screw Tr16x4",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 15.775,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Moving jaw plate / Thrust collar DIN 705 15",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 140.059,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Moving jaw plate / Crank handle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 153.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lead screw Tr16x4 / Thrust collar DIN 705 15",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Lead screw Tr16x4 / Crank handle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.05,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh + B-rep boolean + B-rep distance"
+    },
+    {
+     "pair": "Thrust collar DIN 705 15 / Crank handle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "state": "far",
+     "method": "mesh"
+    }
+   ]
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.05 mm",
+   "detail": "Closest approach: Lead screw Tr16x4 / Crank handle, 0.050 mm (B-rep distance). Resting contact (0 mm): Vise body / Fixed jaw plate, Vise body / Screw bearing 6002-2Z, Moving jaw / Lead-screw nut, Moving jaw / Moving jaw plate, Lead screw Tr16x4 / Thrust collar DIN 705 15.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "at": [
+    260.5,
+    0.0,
+    10.917096231345244
+   ],
+   "to": [
+    260.5,
+    0.025000000000000102,
+    10.873794961156023
+   ]
+  },
+  {
+   "id": "asm_fit_screw_nut",
+   "label": "Tr16x4 in the nut: thread fit",
+   "status": "PASS",
+   "value": "0.02 mm",
+   "detail": "Lead screw Tr16x4 / Lead-screw nut are joined by design (thread), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). The modelled threads cross as placed; a thread's phase is arbitrary in the model, so the part was turned about the thread axis through a revolution in 10\u00b0 steps: the best phase is 180\u00b0. Smallest gap 0.023 mm.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    119.55212052327349,
+    4.401515767305376,
+    12.93317862663921
+   ],
+   "to": [
+    119.53001841046476,
+    4.40650389629631,
+    12.929462331535307
+   ]
+  },
+  {
+   "id": "fn_thread_screw_nut",
+   "label": "Tr16x4 in the nut: thread engages",
+   "status": "PASS",
+   "value": "3017.2 mm\u00b3 engaged, 3.18 mm deep over 46.0 mm",
+   "detail": "Measured on the solids as assembled: the threaded part's material inside the screw's major diameter (\u00d818.50 mm) over the 46.00 mm they share is 3017.15 mm\u00b3 (B-rep boolean); the screw's crest reaches 3.18 mm past the hole's minor radius (tessellation \u00b10.02 mm).",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {}
+  },
+  {
+   "id": "asm_fit_screw_screw_bearing",
+   "label": "Screw journal in the 6002: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Lead screw Tr16x4 / Screw bearing 6002-2Z are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    196.9,
+    -9.243828847424714,
+    9.749999999999998
+   ],
+   "to": [
+    209.625,
+    9.243828847424714,
+    28.225323623887853
+   ]
+  },
+  {
+   "id": "asm_fit_moving_jaw_body",
+   "label": "Moving jaw on the ways: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Moving jaw / Vise body are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    86.0,
+    -45.0,
+    40.0
+   ],
+   "to": [
+    136.0,
+    45.0,
+    42.16762738335838
+   ]
+  },
+  {
+   "id": "asm_fit_nut_body",
+   "label": "Nut flange under the ways: slip fit",
+   "status": "PASS",
+   "value": "0.10 mm",
+   "detail": "Lead-screw nut / Vise body are joined by design (slip), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). Smallest gap 0.100 mm. Declared clearance 0.1 mm per side.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    89.4375,
+    -21.5,
+    33.9
+   ],
+   "to": [
+    89.4375,
+    -21.5,
+    34.0
+   ]
+  },
+  {
+   "id": "asm_motion_screw",
+   "label": "Lead screw turn moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 97 positions",
+   "detail": "No overlap at any checked position; closest approach 0.88 mm at 45\u00b0 (Thrust collar DIN 705 15 / Vise body). Lead screw Tr16x4 (carrying Thrust collar DIN 705 15, Crank handle) swept 0\u2013360\u00b0 about its axis: free over the whole range: at 97 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Lead screw Tr16x4 / Screw bearing 6002-2Z, Lead screw Tr16x4 / Lead-screw nut.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 11.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 18.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 33.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 41.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 45.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 48.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 52.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 56.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 60.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 63.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 67.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 71.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 75.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 78.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 82.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 86.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 90.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 93.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 97.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 101.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 105.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 108.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 112.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 116.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 120.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 123.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 127.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 131.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 135.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 138.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 142.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 146.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 150.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 153.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 157.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 161.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 165.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 168.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 172.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 176.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 180.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 183.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 187.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 191.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 195.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 198.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 202.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 206.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 210.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 213.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 217.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 221.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 225.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 228.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 232.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 236.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 240.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 243.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 247.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 251.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 255.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 258.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 262.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 266.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 270.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 273.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 277.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 281.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 285.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 288.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 292.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 296.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 300.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 303.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 307.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 311.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 315.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 318.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 322.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 326.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 330.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 333.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 337.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 341.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 345.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 348.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 352.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 356.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 360.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.8814,
+     "clearance_at_least_mm": null,
+     "with": "Vise body",
+     "refined": false
+    }
+   ],
+   "joint": "screw",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "screw",
+    "collar",
+    "handle"
+   ],
+   "partial": false,
+   "checked": [
+    0.0,
+    360.0
+   ],
+   "proven": [
+    [
+     0.0,
+     360.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 4.74
+  },
+  {
+   "id": "asm_motion_jaw",
+   "label": "Jaw travel moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 33 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at -39.5 mm (Moving jaw plate / Fixed jaw plate). Moving jaw (carrying Lead-screw nut, Moving jaw plate) swept -39.5\u201340 mm along its slide direction: free over the whole range: at 33 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Moving jaw / Vise body, Lead-screw nut / Vise body, Lead-screw nut / Lead screw Tr16x4.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -39.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Fixed jaw plate",
+     "refined": false
+    },
+    {
+     "value": -37.016,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": -34.531,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": -32.047,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": -29.562,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": -27.078,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": -24.594,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": -22.109,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": -19.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": -17.141,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": -14.656,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": -12.172,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": -9.688,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": -7.203,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": -4.719,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": -2.234,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 0.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 2.734,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 5.219,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 7.703,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 10.188,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 12.672,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 15.156,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 17.641,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 20.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 22.609,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 25.094,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 27.578,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 30.062,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 32.547,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 35.031,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    },
+    {
+     "value": 37.516,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": true
+    },
+    {
+     "value": 40.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "with": "Vise body",
+     "refined": false
+    }
+   ],
+   "joint": "jaw",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "moving_jaw",
+    "nut",
+    "plate_moving"
+   ],
+   "partial": false,
+   "checked": [
+    -39.5,
+    40.0
+   ],
+   "proven": [
+    [
+     -39.5,
+     40.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 3.08
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "26.1 s of 300 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 0.3 s, rest 9.95 s, fits 8.02 s, joint screw 4.74 s, joint jaw 3.08 s, access 0 s.",
+   "evidence": "computed",
+   "frame": null,
+   "seconds": {
+    "mesh": 0.3,
+    "rest": 9.95,
+    "fits": 8.02,
+    "joint screw": 4.74,
+    "joint jaw": 3.08,
+    "access": 0.0
+   },
+   "budget_s": 300.0,
+   "partial": false
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "PASS",
+   "value": "valid \u00b7 \u0394 0.000% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 9 solid(s), volume 1045.860 cm\u00b3 (Form Studio 1045.860 cm\u00b3), bounding box within 0.0000 mm. Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ]
+}

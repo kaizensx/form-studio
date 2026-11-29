@@ -1,0 +1,3172 @@
+{
+ "project": "precision-bench-vise",
+ "head": 29,
+ "parameters": {
+  "jaw_w": "90 mm (assumed)",
+  "way_z": "40 mm (assumed)",
+  "jaw_h": "40 mm (assumed)",
+  "opening": "40 mm (assumed)",
+  "max_open": "80 mm (assumed)",
+  "slot_w": "30 mm (assumed)",
+  "under_w": "44 mm (assumed)",
+  "rail_t": "6 mm (assumed)",
+  "guide_gap": "0.1 mm (assumed)",
+  "screw_z": "19 mm (assumed)",
+  "thread_play": "0.15 mm (assumed)",
+  "plate_t": "8 mm (assumed)",
+  "block_l": "50 mm (assumed)",
+  "end_x": "200 mm (assumed)",
+  "end_t": "25 mm (assumed)",
+  "edge": "1 mm (assumed)",
+  "setup_value_offset": "10 mm (assumed)",
+  "setup_value_offset_2": "30 mm (assumed)",
+  "setup_value_offset_3": "10 mm (assumed)",
+  "setup_value_offset_4": "3 mm (assumed)",
+  "setup_value_offset_5": "0.5 mm (assumed)",
+  "setup_value_offset_6": "1 mm (assumed)",
+  "setup_value_offset_7": "22 mm (assumed)",
+  "setup_value_offset_8": "12 mm (assumed)",
+  "fixed_rake_extrude_amount_offset": "2 mm (assumed)",
+  "fixed_rake_rot_x_angle": "90 deg (assumed)",
+  "fixed_rake_pos_y_offset": "1 mm (assumed)",
+  "screw_seat_rot_y_angle": "-90 deg (assumed)",
+  "lugs_safe_fillet_arg3": "10 mm (assumed)",
+  "lugs_safe_chamfer_arg3": "1.5 mm (assumed)",
+  "lugs_pos_x": "8 mm (assumed)",
+  "lugs_box_height": "12 mm (assumed)",
+  "lugs_pos_y_offset": "16 mm (assumed)",
+  "lugs_box_length_offset": "16 mm (assumed)",
+  "lugs_box_width_offset": "32 mm (assumed)",
+  "lug_slots_value": "40 mm (assumed)",
+  "lug_slots_value_offset": "40 mm (assumed)",
+  "lug_slots_value_2": "-1 mm (assumed)",
+  "lug_slots_value_3": "1 mm (assumed)",
+  "lug_slots_pos_z": "-1 mm (assumed)",
+  "lug_slots_box_length": "14 mm (assumed)",
+  "lug_slots_box_width": "16 mm (assumed)",
+  "lug_slots_box_height": "14 mm (assumed)",
+  "lug_slots_pos_z_2": "-1 mm (assumed)",
+  "lug_slots_cylinder_radius": "7 mm (assumed)",
+  "lug_slots_cylinder_height": "14 mm (assumed)",
+  "lug_slots_pos_y_offset": "12 mm (assumed)",
+  "lug_slots_pos_y_offset_2": "4 mm (assumed)",
+  "fixed_taps_value_offset": "18 mm (assumed)",
+  "fixed_taps_value_offset_2": "18 mm (assumed)",
+  "fixed_taps_rot_y_angle": "90 deg (assumed)",
+  "moving_rake_extrude_amount_offset": "2 mm (assumed)",
+  "moving_rake_rot_x_angle": "90 deg (assumed)",
+  "moving_rake_pos_y_offset": "1 mm (assumed)",
+  "moving_taps_value_offset": "18 mm (assumed)",
+  "moving_taps_value_offset_2": "18 mm (assumed)",
+  "moving_taps_rot_y_angle": "-90 deg (assumed)",
+  "nut_value_offset": "1 mm (assumed)",
+  "nut_value_offset_2": "0.5 mm (assumed)",
+  "jaw_screws_value_offset": "8 mm (assumed)",
+  "jaw_screws_value_offset_2": "24 mm (assumed)",
+  "jaw_screws_value": "-11 mm (assumed)",
+  "jaw_screws_value_2": "11 mm (assumed)",
+  "nut_thread_rot_y_angle": "-90 deg (assumed)",
+  "screw_safe_chamfer_arg3": "1 mm (assumed)",
+  "screw_regularpolygon_radius": "7 mm (assumed)",
+  "screw_regularpolygon_side_count": "6  (assumed)",
+  "screw_extrude_amount_offset": "0.1 mm (assumed)",
+  "screw_pos_x_offset": "0.1 mm (assumed)",
+  "screw_bearing_pos_z": "-9 mm (assumed)",
+  "screw_bearing_rot_y_angle": "-90 deg (assumed)",
+  "handle_box_length": "10 mm (assumed)",
+  "handle_box_width": "12 mm (assumed)",
+  "handle_box_height": "62 mm (assumed)",
+  "handle_pos_x_offset": "2 mm (assumed)",
+  "handle_pos_z_offset": "8 mm (assumed)",
+  "handle_sphere_radius": "9 mm (assumed)",
+  "handle_regularpolygon_radius": "7.05 mm (assumed)",
+  "handle_regularpolygon_side_count": "6  (assumed)",
+  "handle_pos_x_offset_2": "42 mm (assumed)",
+  "handle_pos_z_offset_2": "66 mm (assumed)",
+  "handle_pos_x_offset_3": "0.5 mm (assumed)",
+  "edges_safe_chamfer_arg3": "0.5 mm (assumed)",
+  "edge_breaks_hw_offset": "0.5 mm (assumed)",
+  "edge_breaks_safe_chamfer_arg3": "0.6 mm (assumed)",
+  "edge_breaks_safe_chamfer_arg3_2": "0.6 mm (assumed)"
+ },
+ "values": {
+  "jaw_w": 90.0,
+  "way_z": 40.0,
+  "jaw_h": 40.0,
+  "opening": 40.0,
+  "max_open": 80.0,
+  "slot_w": 30.0,
+  "under_w": 44.0,
+  "rail_t": 6.0,
+  "guide_gap": 0.1,
+  "screw_z": 19.0,
+  "thread_play": 0.15,
+  "plate_t": 8.0,
+  "block_l": 50.0,
+  "end_x": 200.0,
+  "end_t": 25.0,
+  "edge": 1.0,
+  "setup_value_offset": 10.0,
+  "setup_value_offset_2": 30.0,
+  "setup_value_offset_3": 10.0,
+  "setup_value_offset_4": 3.0,
+  "setup_value_offset_5": 0.5,
+  "setup_value_offset_6": 1.0,
+  "setup_value_offset_7": 22.0,
+  "setup_value_offset_8": 12.0,
+  "fixed_rake_extrude_amount_offset": 2.0,
+  "fixed_rake_rot_x_angle": 90.0,
+  "fixed_rake_pos_y_offset": 1.0,
+  "screw_seat_rot_y_angle": -90.0,
+  "lugs_safe_fillet_arg3": 10.0,
+  "lugs_safe_chamfer_arg3": 1.5,
+  "lugs_pos_x": 8.0,
+  "lugs_box_height": 12.0,
+  "lugs_pos_y_offset": 16.0,
+  "lugs_box_length_offset": 16.0,
+  "lugs_box_width_offset": 32.0,
+  "lug_slots_value": 40.0,
+  "lug_slots_value_offset": 40.0,
+  "lug_slots_value_2": -1.0,
+  "lug_slots_value_3": 1.0,
+  "lug_slots_pos_z": -1.0,
+  "lug_slots_box_length": 14.0,
+  "lug_slots_box_width": 16.0,
+  "lug_slots_box_height": 14.0,
+  "lug_slots_pos_z_2": -1.0,
+  "lug_slots_cylinder_radius": 7.0,
+  "lug_slots_cylinder_height": 14.0,
+  "lug_slots_pos_y_offset": 12.0,
+  "lug_slots_pos_y_offset_2": 4.0,
+  "fixed_taps_value_offset": 18.0,
+  "fixed_taps_value_offset_2": 18.0,
+  "fixed_taps_rot_y_angle": 90.0,
+  "moving_rake_extrude_amount_offset": 2.0,
+  "moving_rake_rot_x_angle": 90.0,
+  "moving_rake_pos_y_offset": 1.0,
+  "moving_taps_value_offset": 18.0,
+  "moving_taps_value_offset_2": 18.0,
+  "moving_taps_rot_y_angle": -90.0,
+  "nut_value_offset": 1.0,
+  "nut_value_offset_2": 0.5,
+  "jaw_screws_value_offset": 8.0,
+  "jaw_screws_value_offset_2": 24.0,
+  "jaw_screws_value": -11.0,
+  "jaw_screws_value_2": 11.0,
+  "nut_thread_rot_y_angle": -90.0,
+  "screw_safe_chamfer_arg3": 1.0,
+  "screw_regularpolygon_radius": 7.0,
+  "screw_regularpolygon_side_count": 6.0,
+  "screw_extrude_amount_offset": 0.1,
+  "screw_pos_x_offset": 0.1,
+  "screw_bearing_pos_z": -9.0,
+  "screw_bearing_rot_y_angle": -90.0,
+  "handle_box_length": 10.0,
+  "handle_box_width": 12.0,
+  "handle_box_height": 62.0,
+  "handle_pos_x_offset": 2.0,
+  "handle_pos_z_offset": 8.0,
+  "handle_sphere_radius": 9.0,
+  "handle_regularpolygon_radius": 7.05,
+  "handle_regularpolygon_side_count": 6.0,
+  "handle_pos_x_offset_2": 42.0,
+  "handle_pos_z_offset_2": 66.0,
+  "handle_pos_x_offset_3": 0.5,
+  "edges_safe_chamfer_arg3": 0.5,
+  "edge_breaks_hw_offset": 0.5,
+  "edge_breaks_safe_chamfer_arg3": 0.6,
+  "edge_breaks_safe_chamfer_arg3_2": 0.6
+ },
+ "tree": [
+  {
+   "id": "body_",
+   "label": "Body",
+   "suppressed": false,
+   "after": null,
+   "reads": {
+    "params": [
+     "end_t",
+     "end_x",
+     "jaw_w",
+     "way_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "tslot",
+   "label": "T-slot and screw channel",
+   "suppressed": false,
+   "after": "body_",
+   "reads": {
+    "params": [
+     "end_x",
+     "slot_w",
+     "under_w",
+     "way_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "fixed_jaw",
+   "label": "Fixed jaw",
+   "suppressed": false,
+   "after": "tslot",
+   "reads": {
+    "params": [
+     "jaw_w",
+     "way_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "fixed_rake",
+   "label": "Fixed jaw back rake",
+   "suppressed": false,
+   "after": "fixed_jaw",
+   "reads": {
+    "params": [
+     "fixed_rake_extrude_amount_offset",
+     "fixed_rake_pos_y_offset",
+     "fixed_rake_rot_x_angle",
+     "jaw_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "screw_seat",
+   "label": "Screw bearing seat (6002)",
+   "suppressed": false,
+   "after": "fixed_rake",
+   "reads": {
+    "params": [
+     "end_t",
+     "end_x",
+     "screw_seat_rot_y_angle",
+     "screw_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "lugs",
+   "label": "Base flange",
+   "suppressed": false,
+   "after": "screw_seat",
+   "reads": {
+    "params": [
+     "end_t",
+     "end_x",
+     "jaw_w",
+     "lugs_box_height",
+     "lugs_box_length_offset",
+     "lugs_box_width_offset",
+     "lugs_pos_x",
+     "lugs_pos_y_offset",
+     "lugs_safe_chamfer_arg3",
+     "lugs_safe_fillet_arg3"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "lug_slots",
+   "label": "Clamp slots",
+   "suppressed": false,
+   "after": "lugs",
+   "reads": {
+    "params": [
+     "end_t",
+     "end_x",
+     "jaw_w",
+     "lug_slots_box_height",
+     "lug_slots_box_length",
+     "lug_slots_box_width",
+     "lug_slots_cylinder_height",
+     "lug_slots_cylinder_radius",
+     "lug_slots_pos_y_offset",
+     "lug_slots_pos_y_offset_2",
+     "lug_slots_pos_z",
+     "lug_slots_pos_z_2",
+     "lug_slots_value",
+     "lug_slots_value_2",
+     "lug_slots_value_3",
+     "lug_slots_value_offset"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "fixed_taps",
+   "label": "Fixed jaw plate screws (M6)",
+   "suppressed": false,
+   "after": "lug_slots",
+   "reads": {
+    "params": [
+     "fixed_taps_rot_y_angle",
+     "fixed_taps_value_offset",
+     "fixed_taps_value_offset_2",
+     "jaw_h",
+     "jaw_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "moving_jaw",
+   "label": "Moving jaw",
+   "suppressed": false,
+   "after": "fixed_taps",
+   "reads": {
+    "params": [
+     "guide_gap",
+     "jaw_w",
+     "slot_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "moving_rake",
+    "moving_taps",
+    "jaw_screws",
+    "edges",
+    "edge_breaks"
+   ]
+  },
+  {
+   "id": "moving_rake",
+   "label": "Moving jaw back rake",
+   "suppressed": false,
+   "after": "moving_jaw",
+   "reads": {
+    "params": [
+     "jaw_w",
+     "moving_rake_extrude_amount_offset",
+     "moving_rake_pos_y_offset",
+     "moving_rake_rot_x_angle"
+    ],
+    "features": [
+     "moving_jaw"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "moving_taps",
+   "label": "Moving jaw plate screws (M6)",
+   "suppressed": false,
+   "after": "moving_rake",
+   "reads": {
+    "params": [
+     "jaw_h",
+     "jaw_w",
+     "moving_taps_rot_y_angle",
+     "moving_taps_value_offset",
+     "moving_taps_value_offset_2"
+    ],
+    "features": [
+     "moving_jaw"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "nut",
+   "label": "Lead-screw nut with hold-down flange",
+   "suppressed": false,
+   "after": "moving_taps",
+   "reads": {
+    "params": [
+     "nut_value_offset",
+     "nut_value_offset_2",
+     "slot_w",
+     "under_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "jaw_screws",
+    "nut_thread",
+    "nut_sinks"
+   ]
+  },
+  {
+   "id": "jaw_screws",
+   "label": "Jaw screws (4 x M5)",
+   "suppressed": false,
+   "after": "nut",
+   "reads": {
+    "params": [
+     "jaw_screws_value",
+     "jaw_screws_value_2",
+     "jaw_screws_value_offset",
+     "jaw_screws_value_offset_2"
+    ],
+    "features": [
+     "moving_jaw",
+     "nut"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "nut_thread",
+   "label": "Nut thread (Tr16x4)",
+   "suppressed": false,
+   "after": "jaw_screws",
+   "reads": {
+    "params": [
+     "nut_thread_rot_y_angle",
+     "screw_z",
+     "thread_play"
+    ],
+    "features": [
+     "nut"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "nut_sinks",
+   "label": "Thread relief counterbores",
+   "suppressed": false,
+   "after": "nut_thread",
+   "reads": {
+    "params": [
+     "screw_z"
+    ],
+    "features": [
+     "nut"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "plate_fixed",
+   "label": "Fixed jaw plate",
+   "suppressed": false,
+   "after": "nut_sinks",
+   "reads": {
+    "params": [
+     "plate_t"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_plate",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edges"
+   ]
+  },
+  {
+   "id": "plate_moving",
+   "label": "Moving jaw plate",
+   "suppressed": false,
+   "after": "plate_fixed",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_plate",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edges"
+   ]
+  },
+  {
+   "id": "screw",
+   "label": "Lead screw",
+   "suppressed": false,
+   "after": "plate_moving",
+   "reads": {
+    "params": [
+     "end_x",
+     "screw_extrude_amount_offset",
+     "screw_pos_x_offset",
+     "screw_regularpolygon_radius",
+     "screw_regularpolygon_side_count",
+     "screw_safe_chamfer_arg3",
+     "screw_z",
+     "thread_play"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "screw_thread"
+   ]
+  },
+  {
+   "id": "screw_thread",
+   "label": "Lead-screw thread (Tr16x4)",
+   "suppressed": false,
+   "after": "screw",
+   "reads": {
+    "params": [
+     "screw_z",
+     "thread_play"
+    ],
+    "features": [
+     "screw"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "screw_bearing",
+   "label": "Screw bearing 6002-2Z",
+   "suppressed": false,
+   "after": "screw_thread",
+   "reads": {
+    "params": [
+     "end_x",
+     "screw_bearing_pos_z",
+     "screw_bearing_rot_y_angle",
+     "screw_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_bearing",
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "collar",
+   "label": "Thrust collar (DIN 705 15)",
+   "suppressed": false,
+   "after": "screw_bearing",
+   "reads": {
+    "params": [
+     "screw_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "handle",
+   "label": "Crank handle",
+   "suppressed": false,
+   "after": "collar",
+   "reads": {
+    "params": [
+     "handle_box_height",
+     "handle_box_length",
+     "handle_box_width",
+     "handle_pos_x_offset",
+     "handle_pos_x_offset_2",
+     "handle_pos_x_offset_3",
+     "handle_pos_z_offset",
+     "handle_pos_z_offset_2",
+     "handle_regularpolygon_radius",
+     "handle_regularpolygon_side_count",
+     "handle_sphere_radius",
+     "screw_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "edges",
+   "label": "Edge chamfers",
+   "suppressed": false,
+   "after": "handle",
+   "reads": {
+    "params": [
+     "edge",
+     "edges_safe_chamfer_arg3",
+     "jaw_h",
+     "jaw_w"
+    ],
+    "features": [
+     "moving_jaw",
+     "plate_fixed",
+     "plate_moving"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "edge_breaks",
+   "label": "Machined edge breaks",
+   "suppressed": false,
+   "after": "edges",
+   "reads": {
+    "params": [
+     "edge_breaks_hw_offset",
+     "edge_breaks_safe_chamfer_arg3",
+     "edge_breaks_safe_chamfer_arg3_2",
+     "under_w"
+    ],
+    "features": [
+     "moving_jaw"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  }
+ ],
+ "parts": [
+  {
+   "id": "body",
+   "label": "Vise body",
+   "triangles": 2272
+  },
+  {
+   "id": "moving_jaw",
+   "label": "Moving jaw",
+   "triangles": 2180
+  },
+  {
+   "id": "nut",
+   "label": "Lead-screw nut",
+   "triangles": 8538
+  },
+  {
+   "id": "plate_fixed",
+   "label": "Fixed jaw plate",
+   "triangles": 1092
+  },
+  {
+   "id": "plate_moving",
+   "label": "Moving jaw plate",
+   "triangles": 1092
+  },
+  {
+   "id": "screw",
+   "label": "Lead screw Tr16x4",
+   "triangles": 31650
+  },
+  {
+   "id": "screw_bearing",
+   "label": "Screw bearing 6002-2Z",
+   "triangles": 1496
+  },
+  {
+   "id": "collar",
+   "label": "Thrust collar DIN 705 15",
+   "triangles": 764
+  },
+  {
+   "id": "handle",
+   "label": "Crank handle",
+   "triangles": 2004
+  }
+ ],
+ "derived": [
+  {
+   "key": "lead",
+   "label": "Jaw travel per turn",
+   "value": 4.0,
+   "unit": "mm",
+   "formula": "pitch x starts (Tr16x4)",
+   "feature": "screw"
+  },
+  {
+   "key": "turns",
+   "label": "Turns from closed to the largest opening",
+   "value": 20.0,
+   "unit": "",
+   "formula": "largest opening / lead",
+   "feature": "screw"
+  },
+  {
+   "key": "helix",
+   "label": "Thread lead angle",
+   "value": 5.196508218148935,
+   "unit": "deg",
+   "formula": "atan(lead / (pi d2)), d2 = d - P/2",
+   "feature": "screw"
+  },
+  {
+   "key": "self_lock",
+   "label": "Self-locking margin (friction angle - lead angle, mu 0.15 assumed)",
+   "value": 3.630529842116518,
+   "unit": "deg",
+   "formula": "atan(mu / cos 15 deg) - lead angle; > 0 holds under load",
+   "feature": "screw"
+  },
+  {
+   "key": "pitch_d",
+   "label": "Thread pitch diameter d2",
+   "value": 14.0,
+   "unit": "mm",
+   "formula": "ISO 2904: d - P/2",
+   "feature": "screw"
+  }
+ ],
+ "hardware": [
+  {
+   "name": "M6 x 16 countersunk screw",
+   "size": "M6 x 16",
+   "qty": 4,
+   "source": "ISO 10642",
+   "after": "plate_moving"
+  },
+  {
+   "name": "M5 x 50 socket screw",
+   "size": "M5 x 50",
+   "qty": 4,
+   "source": "ISO 4762",
+   "after": "nut"
+  }
+ ],
+ "drawing_report": {
+  "completeness": {
+   "size_params": 77,
+   "dimensioned": 67,
+   "proved": 0,
+   "twice": 0,
+   "not_shown": [
+    {
+     "param": "screw_z",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "thread_play",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "lug_slots_value_2",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "lug_slots_pos_z",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "lug_slots_pos_z_2",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "jaw_screws_value",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "jaw_screws_value_2",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "screw_bearing_pos_z",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "handle_regularpolygon_radius",
+     "why": "no size of its own",
+     "drives": []
+    },
+    {
+     "param": "edge_breaks_safe_chamfer_arg3_2",
+     "why": "its size is the one edge_breaks_safe_chamfer_arg3 is dimensioned on",
+     "drives": []
+    }
+   ],
+   "text": "67 of 77 size parameters dimensioned, 0 twice"
+  },
+  "bindings": [
+   {
+    "param": "jaw_w",
+    "label": "Jaw width",
+    "feature": "",
+    "value": 90.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_13_21",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 90.0,
+    "alternatives": 1
+   },
+   {
+    "param": "way_z",
+    "label": "Ways height",
+    "feature": "",
+    "value": 40.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_z_0_11",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 40.0,
+    "alternatives": 6
+   },
+   {
+    "param": "jaw_h",
+    "label": "Jaw height above the ways",
+    "feature": "fixed_jaw",
+    "value": 40.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_z_11_14",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 40.0,
+    "alternatives": 6
+   },
+   {
+    "param": "opening",
+    "label": "Opening as built",
+    "feature": "moving_jaw",
+    "value": 40.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_12_18",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 40.0,
+    "alternatives": 6
+   },
+   {
+    "param": "max_open",
+    "label": "Largest opening",
+    "feature": "moving_jaw",
+    "value": 80.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_z_0_14",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 80.0,
+    "alternatives": 2
+   },
+   {
+    "param": "slot_w",
+    "label": "T-slot neck width",
+    "feature": "tslot",
+    "value": 30.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_4_15",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 30.0,
+    "alternatives": 6
+   },
+   {
+    "param": "under_w",
+    "label": "T-slot undercut width",
+    "feature": "tslot",
+    "value": 44.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_2_17",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 44.0,
+    "alternatives": 3
+   },
+   {
+    "param": "rail_t",
+    "label": "Way thickness over the undercut",
+    "feature": "tslot",
+    "value": 6.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_z_6_9",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 6.0,
+    "alternatives": 4
+   },
+   {
+    "param": "guide_gap",
+    "label": "Tongue clearance per side",
+    "feature": "moving_jaw",
+    "value": 0.1,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_4_5",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.1,
+    "alternatives": 3
+   },
+   {
+    "param": "screw_z",
+    "label": "Screw axis height",
+    "feature": "screw",
+    "value": 19.0,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "thread_play",
+    "label": "Thread clearance (diametral, each part)",
+    "feature": "nut",
+    "value": 0.15,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "plate_t",
+    "label": "Jaw plate thickness",
+    "feature": "plate_fixed",
+    "value": 8.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_3_6",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 8.0,
+    "alternatives": 14
+   },
+   {
+    "param": "block_l",
+    "label": "Moving jaw length",
+    "feature": "moving_jaw",
+    "value": 50.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_12_20",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 50.0,
+    "alternatives": 1
+   },
+   {
+    "param": "end_x",
+    "label": "End block inside face",
+    "feature": "",
+    "value": 200.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_0_25",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 200.0,
+    "alternatives": 0
+   },
+   {
+    "param": "end_t",
+    "label": "End block thickness",
+    "feature": "",
+    "value": 25.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "d_x_12.5_out",
+    "kind": "diameter",
+    "factor": 1.0,
+    "measured": 25.0,
+    "alternatives": 4
+   },
+   {
+    "param": "edge",
+    "label": "Edge chamfer",
+    "feature": "edges",
+    "value": 1.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_8_9",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 1.0,
+    "alternatives": 8
+   },
+   {
+    "param": "setup_value_offset",
+    "label": "Setup: value offset",
+    "feature": "",
+    "value": 10.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "r_z_10_out",
+    "kind": "radius",
+    "factor": 1.0,
+    "measured": 10.0,
+    "alternatives": 6
+   },
+   {
+    "param": "setup_value_offset_2",
+    "label": "Setup: value offset 2",
+    "feature": "",
+    "value": 30.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_0_3",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 30.0,
+    "alternatives": 6
+   },
+   {
+    "param": "setup_value_offset_3",
+    "label": "Setup: value offset 3",
+    "feature": "",
+    "value": 10.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_38_39",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 10.0,
+    "alternatives": 6
+   },
+   {
+    "param": "setup_value_offset_4",
+    "label": "Setup: value offset 4",
+    "feature": "",
+    "value": 3.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_3_4",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 3.0,
+    "alternatives": 1
+   },
+   {
+    "param": "setup_value_offset_5",
+    "label": "Setup: value offset 5",
+    "feature": "",
+    "value": 0.5,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_24_26",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.5,
+    "alternatives": 4
+   },
+   {
+    "param": "setup_value_offset_6",
+    "label": "Setup: value offset 6",
+    "feature": "",
+    "value": 1.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_32_34",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 1.0,
+    "alternatives": 8
+   },
+   {
+    "param": "setup_value_offset_7",
+    "label": "Setup: value offset 7",
+    "feature": "",
+    "value": 22.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "pitch_d_z_2.75_in_y_-11",
+    "kind": "pitch",
+    "factor": 1.0,
+    "measured": 22.0,
+    "alternatives": 11
+   },
+   {
+    "param": "setup_value_offset_8",
+    "label": "Setup: value offset 8",
+    "feature": "",
+    "value": 12.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_31_32",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 12.0,
+    "alternatives": 6
+   },
+   {
+    "param": "fixed_rake_extrude_amount_offset",
+    "label": "Fixed rake: extrude amount offset",
+    "feature": "fixed_rake",
+    "value": 2.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_7_8",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 2.0,
+    "alternatives": 4
+   },
+   {
+    "param": "fixed_rake_rot_x_angle",
+    "label": "Fixed rake: rot x angle",
+    "feature": "fixed_rake",
+    "value": 90.0,
+    "unit": "deg",
+    "status": "not a size"
+   },
+   {
+    "param": "fixed_rake_pos_y_offset",
+    "label": "Fixed rake: pos y offset",
+    "feature": "fixed_rake",
+    "value": 1.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_34_35",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 1.0,
+    "alternatives": 8
+   },
+   {
+    "param": "screw_seat_rot_y_angle",
+    "label": "Screw seat: rot y angle",
+    "feature": "screw_seat",
+    "value": -90.0,
+    "unit": "deg",
+    "status": "not a size"
+   },
+   {
+    "param": "lugs_safe_fillet_arg3",
+    "label": "Lugs: safe fillet arg3",
+    "feature": "lugs",
+    "value": 10.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_6_9",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 10.0,
+    "alternatives": 6
+   },
+   {
+    "param": "lugs_safe_chamfer_arg3",
+    "label": "Lugs: safe chamfer arg3",
+    "feature": "lugs",
+    "value": 1.5,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_37_38",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 1.5,
+    "alternatives": 2
+   },
+   {
+    "param": "lugs_pos_x",
+    "label": "Lugs: pos x",
+    "feature": "lugs",
+    "value": 8.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_0_1",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 8.0,
+    "alternatives": 14
+   },
+   {
+    "param": "lugs_box_height",
+    "label": "Lugs: box height",
+    "feature": "lugs",
+    "value": 12.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_z_0_3",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 12.0,
+    "alternatives": 6
+   },
+   {
+    "param": "lugs_pos_y_offset",
+    "label": "Lugs: pos y offset",
+    "feature": "lugs",
+    "value": 16.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_0_1",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 16.0,
+    "alternatives": 9
+   },
+   {
+    "param": "lugs_box_length_offset",
+    "label": "Lugs: box length offset",
+    "feature": "lugs",
+    "value": 16.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_18_19",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 16.0,
+    "alternatives": 9
+   },
+   {
+    "param": "lugs_box_width_offset",
+    "label": "Lugs: box width offset",
+    "feature": "lugs",
+    "value": 32.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_z_3_12",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 32.0,
+    "alternatives": 3
+   },
+   {
+    "param": "lug_slots_value",
+    "label": "Lug slots: value",
+    "feature": "lug_slots",
+    "value": 40.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_1_9",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 40.0,
+    "alternatives": 6
+   },
+   {
+    "param": "lug_slots_value_offset",
+    "label": "Lug slots: value offset",
+    "feature": "lug_slots",
+    "value": 40.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_6_10",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 40.0,
+    "alternatives": 6
+   },
+   {
+    "param": "lug_slots_value_2",
+    "label": "Lug slots: value 2",
+    "feature": "lug_slots",
+    "value": -1.0,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "lug_slots_value_3",
+    "label": "Lug slots: value 3",
+    "feature": "lug_slots",
+    "value": 1.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_z_3_4",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 1.0,
+    "alternatives": 8
+   },
+   {
+    "param": "lug_slots_pos_z",
+    "label": "Lug slots: pos z",
+    "feature": "lug_slots",
+    "value": -1.0,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "lug_slots_box_length",
+    "label": "Lug slots: box length",
+    "feature": "lug_slots",
+    "value": 14.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_4_8",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 14.0,
+    "alternatives": 5
+   },
+   {
+    "param": "lug_slots_box_width",
+    "label": "Lug slots: box width",
+    "feature": "lug_slots",
+    "value": 16.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "d_x_16_in",
+    "kind": "diameter",
+    "factor": 2.0,
+    "measured": 32.0,
+    "alternatives": 9
+   },
+   {
+    "param": "lug_slots_box_height",
+    "label": "Lug slots: box height",
+    "feature": "lug_slots",
+    "value": 14.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_21_22",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 14.0,
+    "alternatives": 5
+   },
+   {
+    "param": "lug_slots_pos_z_2",
+    "label": "Lug slots: pos z 2",
+    "feature": "lug_slots",
+    "value": -1.0,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "lug_slots_cylinder_radius",
+    "label": "Lug slots: cylinder radius",
+    "feature": "lug_slots",
+    "value": 7.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "r_z_7_in",
+    "kind": "radius",
+    "factor": 1.0,
+    "measured": 7.0,
+    "alternatives": 7
+   },
+   {
+    "param": "lug_slots_cylinder_height",
+    "label": "Lug slots: cylinder height",
+    "feature": "lug_slots",
+    "value": 14.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_8_11",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 14.0,
+    "alternatives": 5
+   },
+   {
+    "param": "lug_slots_pos_y_offset",
+    "label": "Lug slots: pos y offset",
+    "feature": "lug_slots",
+    "value": 12.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_4_7",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 12.0,
+    "alternatives": 6
+   },
+   {
+    "param": "lug_slots_pos_y_offset_2",
+    "label": "Lug slots: pos y offset 2",
+    "feature": "lug_slots",
+    "value": 4.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_14_16",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 4.0,
+    "alternatives": 1
+   },
+   {
+    "param": "fixed_taps_value_offset",
+    "label": "Fixed taps: value offset",
+    "feature": "fixed_taps",
+    "value": 18.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "d_x_9_out",
+    "kind": "diameter",
+    "factor": 1.0,
+    "measured": 18.0,
+    "alternatives": 5
+   },
+   {
+    "param": "fixed_taps_value_offset_2",
+    "label": "Fixed taps: value offset 2",
+    "feature": "fixed_taps",
+    "value": 18.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "pitch_d_z_2.75_in_x_94",
+    "kind": "pitch",
+    "factor": 1.0,
+    "measured": 18.0,
+    "alternatives": 5
+   },
+   {
+    "param": "fixed_taps_rot_y_angle",
+    "label": "Fixed taps: rot y angle",
+    "feature": "fixed_taps",
+    "value": 90.0,
+    "unit": "deg",
+    "status": "not a size"
+   },
+   {
+    "param": "moving_rake_extrude_amount_offset",
+    "label": "Moving rake: extrude amount offset",
+    "feature": "moving_rake",
+    "value": 2.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_12_13",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 2.0,
+    "alternatives": 4
+   },
+   {
+    "param": "moving_rake_rot_x_angle",
+    "label": "Moving rake: rot x angle",
+    "feature": "moving_rake",
+    "value": 90.0,
+    "unit": "deg",
+    "status": "not a size"
+   },
+   {
+    "param": "moving_rake_pos_y_offset",
+    "label": "Moving rake: pos y offset",
+    "feature": "moving_rake",
+    "value": 1.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_4_6",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 1.0,
+    "alternatives": 8
+   },
+   {
+    "param": "moving_taps_value_offset",
+    "label": "Moving taps: value offset",
+    "feature": "moving_taps",
+    "value": 18.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "pitch_d_z_4.51_in_x_94",
+    "kind": "pitch",
+    "factor": 1.0,
+    "measured": 18.0,
+    "alternatives": 5
+   },
+   {
+    "param": "moving_taps_value_offset_2",
+    "label": "Moving taps: value offset 2",
+    "feature": "moving_taps",
+    "value": 18.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "pitch_d_z_2.1_in_x_94",
+    "kind": "pitch",
+    "factor": 1.0,
+    "measured": 18.0,
+    "alternatives": 5
+   },
+   {
+    "param": "moving_taps_rot_y_angle",
+    "label": "Moving taps: rot y angle",
+    "feature": "moving_taps",
+    "value": -90.0,
+    "unit": "deg",
+    "status": "not a size"
+   },
+   {
+    "param": "nut_value_offset",
+    "label": "Nut: value offset",
+    "feature": "nut",
+    "value": 1.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_13_15",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 1.0,
+    "alternatives": 8
+   },
+   {
+    "param": "nut_value_offset_2",
+    "label": "Nut: value offset 2",
+    "feature": "nut",
+    "value": 0.5,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_2_3",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.5,
+    "alternatives": 4
+   },
+   {
+    "param": "jaw_screws_value_offset",
+    "label": "Jaw screws: value offset",
+    "feature": "jaw_screws",
+    "value": 8.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_13_14",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 8.0,
+    "alternatives": 14
+   },
+   {
+    "param": "jaw_screws_value_offset_2",
+    "label": "Jaw screws: value offset 2",
+    "feature": "jaw_screws",
+    "value": 24.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_34_38",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 24.0,
+    "alternatives": 0
+   },
+   {
+    "param": "jaw_screws_value",
+    "label": "Jaw screws: value",
+    "feature": "jaw_screws",
+    "value": -11.0,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "jaw_screws_value_2",
+    "label": "Jaw screws: value 2",
+    "feature": "jaw_screws",
+    "value": 11.0,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "nut_thread_rot_y_angle",
+    "label": "Nut thread: rot y angle",
+    "feature": "nut_thread",
+    "value": -90.0,
+    "unit": "deg",
+    "status": "not a size"
+   },
+   {
+    "param": "screw_safe_chamfer_arg3",
+    "label": "Screw: safe chamfer arg3",
+    "feature": "screw",
+    "value": 1.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_8_9",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 1.0,
+    "alternatives": 8
+   },
+   {
+    "param": "screw_regularpolygon_radius",
+    "label": "Screw: regularpolygon radius",
+    "feature": "screw",
+    "value": 7.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_6_7",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 7.0,
+    "alternatives": 7
+   },
+   {
+    "param": "screw_regularpolygon_side_count",
+    "label": "Screw: regularpolygon side count",
+    "feature": "screw",
+    "value": 6.0,
+    "unit": "",
+    "status": "not a size"
+   },
+   {
+    "param": "screw_extrude_amount_offset",
+    "label": "Screw: extrude amount offset",
+    "feature": "screw",
+    "value": 0.1,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_33_34",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.1,
+    "alternatives": 3
+   },
+   {
+    "param": "screw_pos_x_offset",
+    "label": "Screw: pos x offset",
+    "feature": "screw",
+    "value": 0.1,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_14_15",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.1,
+    "alternatives": 3
+   },
+   {
+    "param": "screw_bearing_pos_z",
+    "label": "Screw bearing: pos z",
+    "feature": "screw_bearing",
+    "value": -9.0,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "screw_bearing_rot_y_angle",
+    "label": "Screw bearing: rot y angle",
+    "feature": "screw_bearing",
+    "value": -90.0,
+    "unit": "deg",
+    "status": "not a size"
+   },
+   {
+    "param": "handle_box_length",
+    "label": "Handle: box length",
+    "feature": "handle",
+    "value": 10.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_10_13",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 10.0,
+    "alternatives": 6
+   },
+   {
+    "param": "handle_box_width",
+    "label": "Handle: box width",
+    "feature": "handle",
+    "value": 12.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_9_10",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 12.0,
+    "alternatives": 6
+   },
+   {
+    "param": "handle_box_height",
+    "label": "Handle: box height",
+    "feature": "handle",
+    "value": 62.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_2_10",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 62.0,
+    "alternatives": 1
+   },
+   {
+    "param": "handle_pos_x_offset",
+    "label": "Handle: pos x offset",
+    "feature": "handle",
+    "value": 2.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_32_35",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 2.0,
+    "alternatives": 4
+   },
+   {
+    "param": "handle_pos_z_offset",
+    "label": "Handle: pos z offset",
+    "feature": "handle",
+    "value": 8.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_6_9",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 8.0,
+    "alternatives": 14
+   },
+   {
+    "param": "handle_sphere_radius",
+    "label": "Handle: sphere radius",
+    "feature": "handle",
+    "value": 9.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_4_9",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 9.0,
+    "alternatives": 4
+   },
+   {
+    "param": "handle_regularpolygon_radius",
+    "label": "Handle: regularpolygon radius",
+    "feature": "handle",
+    "value": 7.05,
+    "unit": "mm",
+    "status": "no size of its own"
+   },
+   {
+    "param": "handle_regularpolygon_side_count",
+    "label": "Handle: regularpolygon side count",
+    "feature": "handle",
+    "value": 6.0,
+    "unit": "",
+    "status": "not a size"
+   },
+   {
+    "param": "handle_pos_x_offset_2",
+    "label": "Handle: pos x offset 2",
+    "feature": "handle",
+    "value": 42.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_20_21",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 42.0,
+    "alternatives": 0
+   },
+   {
+    "param": "handle_pos_z_offset_2",
+    "label": "Handle: pos z offset 2",
+    "feature": "handle",
+    "value": 66.0,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_3_14",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 66.0,
+    "alternatives": 2
+   },
+   {
+    "param": "handle_pos_x_offset_3",
+    "label": "Handle: pos x offset 3",
+    "feature": "handle",
+    "value": 0.5,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_36_37",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.5,
+    "alternatives": 4
+   },
+   {
+    "param": "edges_safe_chamfer_arg3",
+    "label": "Edges: safe chamfer arg3",
+    "feature": "edges",
+    "value": 0.5,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_x_30_31",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.5,
+    "alternatives": 4
+   },
+   {
+    "param": "edge_breaks_hw_offset",
+    "label": "Edge breaks: hw offset",
+    "feature": "edge_breaks",
+    "value": 0.5,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_y_16_17",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.5,
+    "alternatives": 4
+   },
+   {
+    "param": "edge_breaks_safe_chamfer_arg3",
+    "label": "Edge breaks: safe chamfer arg3",
+    "feature": "edge_breaks",
+    "value": 0.6,
+    "unit": "mm",
+    "status": "matched",
+    "candidate": "lin_z_6_7",
+    "kind": "linear",
+    "factor": 1.0,
+    "measured": 0.6,
+    "alternatives": 0
+   },
+   {
+    "param": "edge_breaks_safe_chamfer_arg3_2",
+    "label": "Edge breaks: safe chamfer arg3 2",
+    "feature": "edge_breaks",
+    "value": 0.6,
+    "unit": "mm",
+    "status": "dimensioned by another",
+    "why": "its size is the one edge_breaks_safe_chamfer_arg3 is dimensioned on"
+   }
+  ],
+  "dimensions": [
+   {
+    "id": "dim_lin_x_13_21",
+    "text": "90",
+    "value": 90.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "jaw_w",
+    "binding": "matched",
+    "feature": "lug_slots",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_z_0_11",
+    "text": "40",
+    "value": 40.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "way_z",
+    "binding": "matched",
+    "feature": "body_",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_z_11_14",
+    "text": "40",
+    "value": 40.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "jaw_h",
+    "binding": "matched",
+    "feature": "body_",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_x_12_18",
+    "text": "40",
+    "value": 40.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "opening",
+    "binding": "matched",
+    "feature": "moving_jaw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_z_0_14",
+    "text": "80",
+    "value": 80.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "max_open",
+    "binding": "matched",
+    "feature": "body_",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_z_6_9",
+    "text": "6",
+    "value": 6.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "rail_t",
+    "binding": "matched",
+    "feature": "tslot",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.1,
+     "lower": -0.1
+    }
+   },
+   {
+    "id": "dim_lin_x_3_6",
+    "text": "8",
+    "value": 8.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "plate_t",
+    "binding": "matched",
+    "feature": "fixed_jaw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_12_20",
+    "text": "50",
+    "value": 50.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "block_l",
+    "binding": "matched",
+    "feature": "moving_jaw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_x_0_25",
+    "text": "200",
+    "value": 200.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "end_x",
+    "binding": "matched",
+    "feature": "fixed_jaw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.5,
+     "lower": -0.5
+    }
+   },
+   {
+    "id": "dim_d_x_12.5_out",
+    "text": "\u00d825",
+    "value": 25.0,
+    "kind": "diameter",
+    "view": "front",
+    "param": "end_t",
+    "binding": "matched",
+    "feature": "collar",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_0_3",
+    "text": "30",
+    "value": 30.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "setup_value_offset_2",
+    "binding": "matched",
+    "feature": "fixed_jaw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_38_39",
+    "text": "10",
+    "value": 10.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "setup_value_offset_3",
+    "binding": "matched",
+    "feature": "handle",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_3_4",
+    "text": "3",
+    "value": 3.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "setup_value_offset_4",
+    "binding": "matched",
+    "feature": "fixed_jaw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.1,
+     "lower": -0.1
+    }
+   },
+   {
+    "id": "dim_lin_x_31_32",
+    "text": "12",
+    "value": 12.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "setup_value_offset_8",
+    "binding": "matched",
+    "feature": "collar",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_6_9",
+    "text": "10",
+    "value": 10.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lugs_safe_fillet_arg3",
+    "binding": "matched",
+    "feature": "plate_fixed",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_0_1",
+    "text": "8",
+    "value": 8.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lugs_pos_x",
+    "binding": "matched",
+    "feature": "fixed_jaw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_z_0_3",
+    "text": "12",
+    "value": 12.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lugs_box_height",
+    "binding": "matched",
+    "feature": "body_",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_z_3_12",
+    "text": "32",
+    "value": 32.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lugs_box_width_offset",
+    "binding": "matched",
+    "feature": "lugs",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_x_1_9",
+    "text": "40",
+    "value": 40.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lug_slots_value",
+    "binding": "matched",
+    "feature": "lugs",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_x_6_10",
+    "text": "40",
+    "value": 40.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lug_slots_value_offset",
+    "binding": "matched",
+    "feature": "plate_fixed",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_x_4_8",
+    "text": "14",
+    "value": 14.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lug_slots_box_length",
+    "binding": "matched",
+    "feature": "lug_slots",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_21_22",
+    "text": "14",
+    "value": 14.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lug_slots_box_height",
+    "binding": "matched",
+    "feature": "lug_slots",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_4_7",
+    "text": "12",
+    "value": 12.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lug_slots_pos_y_offset",
+    "binding": "matched",
+    "feature": "lug_slots",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_14_16",
+    "text": "4",
+    "value": 4.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "lug_slots_pos_y_offset_2",
+    "binding": "matched",
+    "feature": "moving_taps",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.1,
+     "lower": -0.1
+    }
+   },
+   {
+    "id": "dim_d_x_9_out",
+    "text": "\u00d818",
+    "value": 18.0,
+    "kind": "diameter",
+    "view": "front",
+    "param": "fixed_taps_value_offset",
+    "binding": "matched",
+    "feature": "handle",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_13_14",
+    "text": "8",
+    "value": 8.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "jaw_screws_value_offset",
+    "binding": "matched",
+    "feature": "nut",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_34_38",
+    "text": "24",
+    "value": 24.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "jaw_screws_value_offset_2",
+    "binding": "matched",
+    "feature": "handle",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_6_7",
+    "text": "7",
+    "value": 7.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "screw_regularpolygon_radius",
+    "binding": "matched",
+    "feature": "plate_fixed",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_10_13",
+    "text": "10",
+    "value": 10.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "handle_box_length",
+    "binding": "matched",
+    "feature": "nut",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_x_2_10",
+    "text": "62",
+    "value": 62.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "handle_box_height",
+    "binding": "matched",
+    "feature": "fixed_taps",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_x_20_21",
+    "text": "42",
+    "value": 42.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "handle_pos_x_offset_2",
+    "binding": "matched",
+    "feature": "lug_slots",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_x_3_14",
+    "text": "66",
+    "value": 66.0,
+    "kind": "linear",
+    "view": "front",
+    "param": "handle_pos_z_offset_2",
+    "binding": "matched",
+    "feature": "fixed_jaw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_ext_x",
+    "text": "311.5",
+    "value": 311.5,
+    "kind": "linear",
+    "view": "front",
+    "param": null,
+    "binding": "model",
+    "feature": null,
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.5,
+     "lower": -0.5
+    }
+   },
+   {
+    "id": "dim_ext_z",
+    "text": "94",
+    "value": 94.0,
+    "kind": "linear",
+    "view": "front",
+    "param": null,
+    "binding": "model",
+    "feature": null,
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_d_x_5.975_out",
+    "text": "\u00d811.95",
+    "value": 11.95,
+    "kind": "diameter",
+    "view": "front",
+    "param": null,
+    "binding": "model",
+    "feature": "screw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_d_x_7.5_out",
+    "text": "\u00d815",
+    "value": 15.0,
+    "kind": "diameter",
+    "view": "front",
+    "param": null,
+    "binding": "model",
+    "feature": "screw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_d_x_9.25_out",
+    "text": "\u00d818.5",
+    "value": 18.5,
+    "kind": "diameter",
+    "view": "front",
+    "param": null,
+    "binding": "model",
+    "feature": "screw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_d_x_10.05_out",
+    "text": "\u00d820.1",
+    "value": 20.1,
+    "kind": "diameter",
+    "view": "front",
+    "param": null,
+    "binding": "model",
+    "feature": "screw_bearing",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_d_x_13_out",
+    "text": "\u00d826",
+    "value": 26.0,
+    "kind": "diameter",
+    "view": "front",
+    "param": null,
+    "binding": "model",
+    "feature": "handle",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_d_x_16_out",
+    "text": "\u00d832",
+    "value": 32.0,
+    "kind": "diameter",
+    "view": "front",
+    "param": null,
+    "binding": "model",
+    "feature": "screw_seat",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_lin_y_4_15",
+    "text": "30",
+    "value": 30.0,
+    "kind": "linear",
+    "view": "top",
+    "param": "slot_w",
+    "binding": "matched",
+    "feature": "tslot",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_y_2_17",
+    "text": "44",
+    "value": 44.0,
+    "kind": "linear",
+    "view": "top",
+    "param": "under_w",
+    "binding": "matched",
+    "feature": "tslot",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_r_z_10_out",
+    "text": "4\u00d7 R10",
+    "value": 10.0,
+    "kind": "radius",
+    "view": "top",
+    "param": "setup_value_offset",
+    "binding": "matched",
+    "feature": "lugs",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 1.0,
+     "lower": -1.0
+    }
+   },
+   {
+    "id": "dim_pitch_d_z_2.75_in_y_-11",
+    "text": "22",
+    "value": 22.0,
+    "kind": "pitch",
+    "view": "top",
+    "param": "setup_value_offset_7",
+    "binding": "matched",
+    "feature": "jaw_screws",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_y_0_1",
+    "text": "16",
+    "value": 16.0,
+    "kind": "linear",
+    "view": "top",
+    "param": "lugs_pos_y_offset",
+    "binding": "matched",
+    "feature": "body_",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_y_18_19",
+    "text": "16",
+    "value": 16.0,
+    "kind": "linear",
+    "view": "top",
+    "param": "lugs_box_length_offset",
+    "binding": "matched",
+    "feature": "body_",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_r_z_7_in",
+    "text": "4\u00d7 R7",
+    "value": 7.0,
+    "kind": "radius",
+    "view": "top",
+    "param": "lug_slots_cylinder_radius",
+    "binding": "matched",
+    "feature": "lug_slots",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 1.0,
+     "lower": -1.0
+    }
+   },
+   {
+    "id": "dim_lin_y_8_11",
+    "text": "14",
+    "value": 14.0,
+    "kind": "linear",
+    "view": "top",
+    "param": "lug_slots_cylinder_height",
+    "binding": "matched",
+    "feature": "screw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_pitch_d_z_2.75_in_x_94",
+    "text": "18",
+    "value": 18.0,
+    "kind": "pitch",
+    "view": "top",
+    "param": "fixed_taps_value_offset_2",
+    "binding": "matched",
+    "feature": "jaw_screws",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_pitch_d_z_4.51_in_x_94",
+    "text": "18",
+    "value": 18.0,
+    "kind": "pitch",
+    "view": "top",
+    "param": "moving_taps_value_offset",
+    "binding": "matched",
+    "feature": "jaw_screws",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_pitch_d_z_2.1_in_x_94",
+    "text": "18",
+    "value": 18.0,
+    "kind": "pitch",
+    "view": "top",
+    "param": "moving_taps_value_offset_2",
+    "binding": "matched",
+    "feature": "jaw_screws",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_y_9_10",
+    "text": "12",
+    "value": 12.0,
+    "kind": "linear",
+    "view": "top",
+    "param": "handle_box_width",
+    "binding": "matched",
+    "feature": "handle",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_y_6_9",
+    "text": "8",
+    "value": 8.0,
+    "kind": "linear",
+    "view": "top",
+    "param": "handle_pos_z_offset",
+    "binding": "matched",
+    "feature": "handle",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_lin_y_4_9",
+    "text": "9",
+    "value": 9.0,
+    "kind": "linear",
+    "view": "top",
+    "param": "handle_sphere_radius",
+    "binding": "matched",
+    "feature": "handle",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_ext_y",
+    "text": "122",
+    "value": 122.0,
+    "kind": "linear",
+    "view": "top",
+    "param": null,
+    "binding": "model",
+    "feature": null,
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.5,
+     "lower": -0.5
+    }
+   },
+   {
+    "id": "dim_d_z_2.1_in",
+    "text": "4\u00d7 \u00d84.2",
+    "value": 4.2,
+    "kind": "diameter",
+    "view": "top",
+    "param": null,
+    "binding": "model",
+    "feature": "jaw_screws",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.1,
+     "lower": -0.1
+    }
+   },
+   {
+    "id": "dim_d_z_2.52_in",
+    "text": "\u00d85.04",
+    "value": 5.04,
+    "kind": "diameter",
+    "view": "top",
+    "param": null,
+    "binding": "model",
+    "feature": "collar",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.1,
+     "lower": -0.1
+    }
+   },
+   {
+    "id": "dim_d_z_2.75_in",
+    "text": "4\u00d7 \u00d85.5",
+    "value": 5.5,
+    "kind": "diameter",
+    "view": "top",
+    "param": null,
+    "binding": "model",
+    "feature": "jaw_screws",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.1,
+     "lower": -0.1
+    }
+   },
+   {
+    "id": "dim_d_z_4.51_in",
+    "text": "4\u00d7 \u00d89.02",
+    "value": 9.02,
+    "kind": "diameter",
+    "view": "top",
+    "param": null,
+    "binding": "model",
+    "feature": "jaw_screws",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_loc_d_z_2.52_in_x_231.5",
+    "text": "231.5",
+    "value": 231.5,
+    "kind": "location",
+    "view": "top",
+    "param": null,
+    "binding": "model",
+    "feature": "collar",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.5,
+     "lower": -0.5
+    }
+   },
+   {
+    "id": "dim_d_x_16_in",
+    "text": "\u00d832",
+    "value": 32.0,
+    "kind": "diameter",
+    "view": "right",
+    "param": "lug_slots_box_width",
+    "binding": "matched",
+    "feature": "screw_seat",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_d_x_2.7_in",
+    "text": "2\u00d7 \u00d85.4",
+    "value": 5.4,
+    "kind": "diameter",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "fixed_taps",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.1,
+     "lower": -0.1
+    }
+   },
+   {
+    "id": "dim_d_x_3.3_in",
+    "text": "2\u00d7 \u00d86.6",
+    "value": 6.6,
+    "kind": "diameter",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "plate_fixed",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_r_x_5.975_out",
+    "text": "R5.975",
+    "value": 5.975,
+    "kind": "radius",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "screw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.5,
+     "lower": -0.5
+    }
+   },
+   {
+    "id": "dim_d_x_7.5_in",
+    "text": "\u00d815",
+    "value": 15.0,
+    "kind": "diameter",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "screw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_r_x_8.095_in",
+    "text": "R8.095",
+    "value": 8.095,
+    "kind": "radius",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "nut_thread",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 1.0,
+     "lower": -1.0
+    }
+   },
+   {
+    "id": "dim_d_x_8.095_in",
+    "text": "\u00d816.19",
+    "value": 16.19,
+    "kind": "diameter",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "nut_thread",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_d_x_8.75_in",
+    "text": "\u00d817.5",
+    "value": 17.5,
+    "kind": "diameter",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "nut_sinks",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_d_x_13.25_in",
+    "text": "\u00d826.5",
+    "value": 26.5,
+    "kind": "diameter",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "screw_seat",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   },
+   {
+    "id": "dim_loc_d_x_2.7_in_y_-27",
+    "text": "34",
+    "value": 34.0,
+    "kind": "location",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "fixed_taps",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_loc_d_x_2.7_in_y_27",
+    "text": "88",
+    "value": 88.0,
+    "kind": "location",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "fixed_taps",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_loc_d_x_2.7_in_z_60",
+    "text": "60",
+    "value": 60.0,
+    "kind": "location",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "fixed_taps",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.3,
+     "lower": -0.3
+    }
+   },
+   {
+    "id": "dim_loc_d_x_7.5_in_z_19",
+    "text": "19",
+    "value": 19.0,
+    "kind": "location",
+    "view": "right",
+    "param": null,
+    "binding": "model",
+    "feature": "screw",
+    "tolerance": {
+     "kind": "general",
+     "class": "m",
+     "upper": 0.2,
+     "lower": -0.2
+    }
+   }
+  ],
+  "fits": [],
+  "overlaps": [
+   [
+    "detail_mark_B",
+    "view_section_A"
+   ]
+  ],
+  "unplaced": [
+   "d_x_13.45_in"
+  ],
+  "scale": [
+   1,
+   10
+  ],
+  "sheet": "A3",
+  "projection": "first",
+  "general_tolerance": {
+   "class": "mK",
+   "stated": false,
+   "standard": "ISO 2768-1/-2"
+  },
+  "annotations": {
+   "datums": 0,
+   "gdt": 0,
+   "surface": 0
+  },
+  "fits_sheet": false,
+  "placed": 73
+ }
+}
