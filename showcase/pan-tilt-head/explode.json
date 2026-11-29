@@ -1,0 +1,258 @@
+{
+ "frame": "assembled, mm",
+ "parts": [
+  {
+   "part": "base",
+   "label": "Base housing",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "note": "Start from the base housing."
+  },
+  {
+   "part": "pan_motor",
+   "label": "Pan motor (NEMA 17)",
+   "parent": "base",
+   "explode_declared_mm": [
+    0,
+    0,
+    -95
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    -95.0
+   ],
+   "note": "Screw the pan motor under the deck (4 x M3)."
+  },
+  {
+   "part": "cover",
+   "label": "Bottom cover",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    -150
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    -150.0
+   ],
+   "note": "Close the base with the bottom cover (4 x M4)."
+  },
+  {
+   "part": "pan_bearing_lo",
+   "label": "Lower spindle bearing 608-2Z",
+   "parent": "base",
+   "explode_declared_mm": [
+    0,
+    0,
+    -26
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    -26.0
+   ],
+   "note": "Press the lower 608 in from below."
+  },
+  {
+   "part": "pan_bearing_hi",
+   "label": "Upper spindle bearing 608-2Z",
+   "parent": "base",
+   "explode_declared_mm": [
+    0,
+    0,
+    40
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    40.0
+   ],
+   "note": "Press the upper 608 in from the top."
+  },
+  {
+   "part": "yoke",
+   "label": "Yoke",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    70
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "note": "Drop the yoke's spindle through both bearings."
+  },
+  {
+   "part": "collar",
+   "label": "Spindle collar DIN 705 8",
+   "parent": "yoke",
+   "explode_declared_mm": [
+    0,
+    0,
+    -50
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    20.0
+   ],
+   "note": "Clamp the collar under the lower bearing."
+  },
+  {
+   "part": "pan_coupling",
+   "label": "Pan coupling",
+   "parent": "yoke",
+   "explode_declared_mm": [
+    0,
+    0,
+    -80
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    -10.0
+   ],
+   "note": "Clamp the coupling on the motor shaft and the spindle."
+  },
+  {
+   "part": "tilt_bearing_l",
+   "label": "Left trunnion bearing 608-2Z",
+   "parent": "yoke",
+   "explode_declared_mm": [
+    -30,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    -30.0,
+    0.0,
+    70.0
+   ],
+   "note": "Press a 608 into each arm."
+  },
+  {
+   "part": "tilt_bearing_r",
+   "label": "Right trunnion bearing 608-2Z",
+   "parent": "yoke",
+   "explode_declared_mm": [
+    30,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    30.0,
+    0.0,
+    70.0
+   ],
+   "note": "Press a 608 into each arm."
+  },
+  {
+   "part": "tilt_motor",
+   "label": "Tilt motor (NEMA 17)",
+   "parent": "yoke",
+   "explode_declared_mm": [
+    90,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    90.0,
+    0.0,
+    70.0
+   ],
+   "note": "Screw the tilt motor to the flange (4 x M3)."
+  },
+  {
+   "part": "cradle",
+   "label": "Cradle",
+   "parent": "yoke",
+   "explode_declared_mm": [
+    0,
+    0,
+    55
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    125.0
+   ],
+   "note": "Spring the arms apart a little and drop the cradle's trunnions into the bearings."
+  },
+  {
+   "part": "tilt_coupling",
+   "label": "Tilt coupling",
+   "parent": "cradle",
+   "explode_declared_mm": [
+    60,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    60.0,
+    0.0,
+    125.0
+   ],
+   "note": "Clamp the tilt coupling on the trunnion and the motor shaft."
+  }
+ ],
+ "joints": [
+  {
+   "id": "pan",
+   "label": "Pan",
+   "part": "yoke",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -180.0,
+    180.0
+   ],
+   "parent": ""
+  },
+  {
+   "id": "tilt",
+   "label": "Tilt",
+   "part": "cradle",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    227.5
+   ],
+   "range": [
+    -90.0,
+    90.0
+   ],
+   "parent": "yoke"
+  }
+ ],
+ "couplings": []
+}

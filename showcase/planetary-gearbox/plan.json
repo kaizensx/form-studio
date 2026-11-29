@@ -1,0 +1,342 @@
+{
+ "features": [
+  {
+   "id": "cover",
+   "label": "Input cover",
+   "how": "Cylinder plate plus a \u00d856 locating spigot",
+   "part": "cover"
+  },
+  {
+   "id": "cover_seat",
+   "label": "Input bearing seat (6000)",
+   "how": "form.catalog bearing 6000 mating cut with a shoulder lip",
+   "part": "cover"
+  },
+  {
+   "id": "oring_groove",
+   "label": "O-ring groove",
+   "how": "form.catalog ISO 3601 036 static axial gland cut",
+   "part": "cover"
+  },
+  {
+   "id": "cover_holes",
+   "label": "Tie-screw counterbores",
+   "how": "parts.bolted_joint M4 into a tapped hole, top cut",
+   "part": "cover"
+  },
+  {
+   "id": "ring1",
+   "label": "Stage 1 ring housing",
+   "how": "craft.planetary internal ring (m1, 48 teeth) united with spigot tubes",
+   "part": "ring1"
+  },
+  {
+   "id": "ring1_holes",
+   "label": "Stage 1 tie-screw holes",
+   "how": "ISO 273 clearance holes",
+   "part": "ring1"
+  },
+  {
+   "id": "ring2",
+   "label": "Output housing with stage 2 ring",
+   "how": "craft.planetary internal ring (m1.25, 48 teeth)",
+   "part": "ring2"
+  },
+  {
+   "id": "flange",
+   "label": "Mounting flange and nose",
+   "how": "Cylinder flange and nose united, bored",
+   "part": "ring2"
+  },
+  {
+   "id": "flange_holes",
+   "label": "Mounting holes",
+   "how": "4 x \u00d86.6 on a 100 mm bolt circle",
+   "part": "ring2"
+  },
+  {
+   "id": "out_seats",
+   "label": "Output bearing seats",
+   "how": "form.catalog 6201 and 6001 seats from both ends with a shoulder between",
+   "part": "ring2"
+  },
+  {
+   "id": "ring2_taps",
+   "label": "Tie-screw threads",
+   "how": "parts.tap_hole M4 tap drill",
+   "part": "ring2"
+  },
+  {
+   "id": "nose_taps",
+   "label": "Cap screw threads",
+   "how": "parts.bolted_joint M3 bottom cut",
+   "part": "ring2"
+  },
+  {
+   "id": "input_shaft",
+   "label": "Input pinion shaft",
+   "how": "craft.planetary sun united with journal and shoulder",
+   "part": "input_shaft"
+  },
+  {
+   "id": "input_flat",
+   "label": "Input flat",
+   "how": "Box cut",
+   "part": "input_shaft"
+  },
+  {
+   "id": "planets1",
+   "label": "Stage 1 planets",
+   "how": "craft.planetary planets in mesh",
+   "part": "planet1_1"
+  },
+  {
+   "id": "carrier1",
+   "label": "Stage 1 carrier",
+   "how": "cage: rear plate, three webs between planet clearance circles, front plate",
+   "part": "carrier1"
+  },
+  {
+   "id": "carrier1_holes",
+   "label": "Stage 1 dowel holes",
+   "how": "form.catalog dowel press hole",
+   "part": "carrier1"
+  },
+  {
+   "id": "sun2",
+   "label": "Stage 2 sun on the carrier hub",
+   "how": "craft.planetary sun united with a hub",
+   "part": "carrier1"
+  },
+  {
+   "id": "pins1",
+   "label": "Stage 1 dowels",
+   "how": "form.catalog ISO 8734 5 x 20",
+   "part": "pin1_1"
+  },
+  {
+   "id": "planets2",
+   "label": "Stage 2 planets",
+   "how": "craft.planetary planets in mesh",
+   "part": "planet2_1"
+  },
+  {
+   "id": "carrier2",
+   "label": "Output carrier",
+   "how": "cage as stage 1",
+   "part": "carrier2"
+  },
+  {
+   "id": "carrier2_holes",
+   "label": "Stage 2 dowel holes",
+   "how": "form.catalog dowel press hole",
+   "part": "carrier2"
+  },
+  {
+   "id": "output_shaft",
+   "label": "Output shaft",
+   "how": "shoulder and \u00d812 journal united to the carrier",
+   "part": "carrier2"
+  },
+  {
+   "id": "keyway",
+   "label": "Keyway",
+   "how": "DIN 6885 A slot with round ends",
+   "part": "carrier2"
+  },
+  {
+   "id": "centre_hole",
+   "label": "Centre hole",
+   "how": "parts.tap_hole M4",
+   "part": "carrier2"
+  },
+  {
+   "id": "pins2",
+   "label": "Stage 2 dowels",
+   "how": "form.catalog ISO 8734 6 x 24",
+   "part": "pin2_1"
+  },
+  {
+   "id": "bearing_in",
+   "label": "Input bearing 6000-2Z",
+   "how": "form.catalog bearing envelope",
+   "part": "bearing_in"
+  },
+  {
+   "id": "bearing_a",
+   "label": "Output bearing 6201-2Z",
+   "how": "form.catalog bearing envelope",
+   "part": "bearing_a"
+  },
+  {
+   "id": "spacer",
+   "label": "Bearing spacer",
+   "how": "tube",
+   "part": "spacer"
+  },
+  {
+   "id": "bearing_b",
+   "label": "Output bearing 6001-2Z",
+   "how": "form.catalog bearing envelope",
+   "part": "bearing_b"
+  },
+  {
+   "id": "cap",
+   "label": "Bearing cap",
+   "how": "tube",
+   "part": "cap"
+  },
+  {
+   "id": "cap_holes",
+   "label": "Cap screw counterbores",
+   "how": "parts.bolted_joint M3 top cut",
+   "part": "cap"
+  },
+  {
+   "id": "key",
+   "label": "Parallel key",
+   "how": "DIN 6885 A key with round ends",
+   "part": "key"
+  },
+  {
+   "id": "oring",
+   "label": "O-ring",
+   "how": "form.catalog ISO 3601 036",
+   "part": "oring"
+  },
+  {
+   "id": "edges",
+   "label": "Housing edge chamfers",
+   "how": "craft.safe_chamfer on the outer circular edges"
+  },
+  {
+   "id": "shaft_edges",
+   "label": "Shaft end chamfers",
+   "how": "craft.safe_chamfer"
+  }
+ ],
+ "parts": [
+  {
+   "id": "cover",
+   "label": "cover"
+  },
+  {
+   "id": "ring1",
+   "label": "ring1"
+  },
+  {
+   "id": "ring2",
+   "label": "ring2"
+  },
+  {
+   "id": "input_shaft",
+   "label": "input_shaft"
+  },
+  {
+   "id": "planet1_1",
+   "label": "planet1_1"
+  },
+  {
+   "id": "planet1_2",
+   "label": "planet1_2"
+  },
+  {
+   "id": "planet1_3",
+   "label": "planet1_3"
+  },
+  {
+   "id": "carrier1",
+   "label": "carrier1"
+  },
+  {
+   "id": "pin1_1",
+   "label": "pin1_1"
+  },
+  {
+   "id": "pin1_2",
+   "label": "pin1_2"
+  },
+  {
+   "id": "pin1_3",
+   "label": "pin1_3"
+  },
+  {
+   "id": "planet2_1",
+   "label": "planet2_1"
+  },
+  {
+   "id": "planet2_2",
+   "label": "planet2_2"
+  },
+  {
+   "id": "planet2_3",
+   "label": "planet2_3"
+  },
+  {
+   "id": "carrier2",
+   "label": "carrier2"
+  },
+  {
+   "id": "pin2_1",
+   "label": "pin2_1"
+  },
+  {
+   "id": "pin2_2",
+   "label": "pin2_2"
+  },
+  {
+   "id": "pin2_3",
+   "label": "pin2_3"
+  },
+  {
+   "id": "bearing_in",
+   "label": "bearing_in"
+  },
+  {
+   "id": "bearing_a",
+   "label": "bearing_a"
+  },
+  {
+   "id": "spacer",
+   "label": "spacer"
+  },
+  {
+   "id": "bearing_b",
+   "label": "bearing_b"
+  },
+  {
+   "id": "cap",
+   "label": "cap"
+  },
+  {
+   "id": "key",
+   "label": "key"
+  },
+  {
+   "id": "oring",
+   "label": "oring"
+  }
+ ],
+ "key_dimensions": {
+  "ratio": 25,
+  "housing_d": 90,
+  "flange_pcd": 100,
+  "shaft_d": 12
+ },
+ "mechanisms": [
+  "Stage 1 planetary, backlash 0.08 mm per mesh, axial running gaps 0.5 mm",
+  "Stage 2 planetary, same",
+  "Shafts on deep-groove ball bearings"
+ ],
+ "clearances": {
+  "carrier1/ring1": 1.5,
+  "carrier2/ring2": 1.25,
+  "planet/carrier web": 1.0,
+  "carrier/planet axial": 0.5
+ },
+ "risks": [
+  "Ring gear union with the spigot tubes: check validity per stage",
+  "Carrier webs too close to the planet tips: 1 mm designed, checked by the joint sweeps",
+  "Assembly checks time budget with 25 parts: budget raised to 600 s"
+ ]
+}

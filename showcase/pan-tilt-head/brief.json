@@ -1,0 +1,45 @@
+{
+ "name": "Pan-tilt head",
+ "purpose": "model",
+ "goal": "A two-axis pan-tilt head driven by two NEMA 17 steppers (31 mm square bolt pattern, Ø22 pilot): the pan motor under the base deck drives the yoke spindle through a beam coupling, the spindle runs in two 608 bearings in a ribbed column and is held by a DIN 705 collar; the tilt cradle runs on Ø8 trunnions in a 608 in each ribbed yoke arm and is driven by the second NEMA 17 through a beam coupling. Cable channels run through the base deck, the yoke plate and up both arms.",
+ "requirements": [
+  "Both motor mounts on the NEMA 17 square pattern (31 mm square, a 43.84 mm hole circle) with a Ø22.2 pilot pocket",
+  "Pan: 360 degrees (checked -180 to 180); tilt: -90 to 90 degrees without touching the yoke",
+  "Four 608 bearing seats (Ø22 x 7)",
+  "Cable channels from the base to both arm tops",
+  "13 separate parts in an assembly with a pan and a tilt joint; no interference"
+ ],
+ "constraints": [
+  "Purpose: a 3D model; machined aluminium parts (CNC)",
+  "Motor bodies 40 mm long (NEMA 17 body length chosen, stated assumption)",
+  "Stated assumption: the couplings are modelled as Ø18 x 25 envelopes with 5 and 8 mm bores, not a vendor model"
+ ],
+ "assertions": [
+  {
+   "kind": "bolt_circle",
+   "count": 4,
+   "hole_d": 3.4,
+   "circle_d": 43.84,
+   "feature": "pan_mount"
+  },
+  {
+   "kind": "bolt_circle",
+   "count": 4,
+   "hole_d": 3.4,
+   "circle_d": 43.84,
+   "feature": "tilt_mount"
+  },
+  {
+   "kind": "cylinder",
+   "d": 22,
+   "of": "bore",
+   "count": 4,
+   "feature": "arm_seats"
+  },
+  {
+   "kind": "part_count",
+   "count": 13
+  }
+ ],
+ "style": "Studio camera head: dark anodised base and cradle, orange yoke, black motors"
+}

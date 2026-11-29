@@ -278,7 +278,10 @@ try:
         bb = s.optimalBoundingBox(False, False)
     except Exception:
         bb = s.BoundBox
-    out = {{"ok": True, "valid": bool(s.isValid()), "volume_mm3": float(s.Volume), "solids": len(s.Solids),
+    # the volume of a part list is the sum of its solids: FreeCAD 1.1's Compound.Volume of separate solids can differ
+    # from that sum by over 1 % (seen on an assembly with revolved B-spline and swept solids)
+    vol = sum(x.Volume for x in s.Solids) if s.Solids else s.Volume
+    out = {{"ok": True, "valid": bool(s.isValid()), "volume_mm3": float(vol), "solids": len(s.Solids),
            "bbox": [[bb.XMin, bb.YMin, bb.ZMin], [bb.XMax, bb.YMax, bb.ZMax]],
            "version": ".".join(str(x) for x in FreeCAD.Version()[:3])}}
 except Exception as e:

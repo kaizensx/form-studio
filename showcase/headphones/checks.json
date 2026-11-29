@@ -1,0 +1,5646 @@
+{
+ "rev": 20,
+ "checks": [
+  {
+   "id": "solid",
+   "label": "19 valid parts",
+   "status": "PASS",
+   "value": "19 solids",
+   "detail": "OCCT validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "2,171,776 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.030% volume",
+   "detail": "CAD 376.33 cm\u00b3, mesh 376.44 cm\u00b3. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "247.6 \u00d7 92.0 \u00d7 234.8 mm",
+   "detail": "Bounding box of the solid as modelled (X \u00d7 Y \u00d7 Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "PASS",
+   "value": "0.80 mm",
+   "detail": "Smallest opposing-wall distance over 354,851 surface samples. CNC machining usually needs at least 0.8 mm. Thin walls chatter and deflect under the cutter; about 0.8 mm in metal, more in plastics.",
+   "evidence": "heuristic",
+   "feature": "baffle",
+   "at": [
+    -93.0172,
+    -18.0,
+    -0.0101
+   ],
+   "to": [
+    -93.0172,
+    -18.8,
+    -0.0106
+   ]
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm\u00b3",
+   "detail": "No overlap between any pair of parts (161 pairs) in the assembled state: compared on the mesh (\u00b10.10 mm), touching or overlapping pairs by boolean intersection of the solids. 10 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pairs": [
+    {
+     "pair": "Headband / Headband pad",
+     "overlap_mm3": 0.0008,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Headband / Hinge block, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Slider, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Yoke, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 39.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Ear cup, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 51.993,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Cap, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 67.895,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Baffle, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 54.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Driver, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 78.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Cushion, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 51.231,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 39.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 51.993,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 67.895,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 54.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 78.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 51.231,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 112.087,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Hinge block, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 24.093,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Slider, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 38.046,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Yoke, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 73.561,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Ear cup, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 85.91,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Cap, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 105.838,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Baffle, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 88.447,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Driver, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 111.86,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Cushion, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 85.091,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 24.095,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 38.047,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 73.561,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 85.91,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 105.839,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 88.448,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 111.86,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 85.091,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Headband pad / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 146.23,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Slider, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Yoke, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 23.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Ear cup, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 35.993,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Cap, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 52.08,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Baffle, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 38.728,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Driver, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 62.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Cushion, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 35.92,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 197.999,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 200.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 199.331,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 194.362,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 224.927,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 195.626,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 197.864,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 172.615,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, R / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 96.733,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Ear cup, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 7.993,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Cap, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 25.763,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Baffle, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 12.194,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Driver, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 34.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Cushion, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 11.545,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 200.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 202.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 200.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 193.165,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 222.224,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 194.084,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 192.92,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 171.135,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, R / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 73.759,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Ear cup, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.05,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh + B-rep boolean + B-rep distance"
+    },
+    {
+     "pair": "Yoke, R / Cap, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 9.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Baffle, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 4.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Driver, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 16.015,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Cushion, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 7.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 199.331,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 200.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 198.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 191.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 219.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 191.8,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 187.9,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 168.982,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, R / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 7.105,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Driver, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 8.379,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 194.362,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 193.165,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 191.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 184.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 212.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 184.8,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 180.9,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 161.982,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, R / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.1816,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Baffle, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 25.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Driver, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 13.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Cushion, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 28.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 224.927,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 222.224,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 219.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 212.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 240.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 212.8,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 208.9,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 189.982,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, R / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 14.571,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Cushion, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.8,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 195.626,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 194.084,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 191.8,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 184.8,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 212.8,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 185.6,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 181.7,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 162.782,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, R / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 5.4,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Cushion, R",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 6.467,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 197.864,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 192.92,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 187.9,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 180.9,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 208.9,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 181.7,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 177.8,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 158.882,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, R / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 13.206,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Hinge block, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 172.613,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 171.132,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 168.979,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 161.979,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 189.979,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 162.779,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 158.879,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 139.961,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, R / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 8.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, L / Slider, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, L / Yoke, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 23.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, L / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 35.993,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, L / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 52.08,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, L / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 38.728,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, L / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 62.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, L / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 35.92,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Hinge block, L / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 221.445,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, L / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 7.993,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, L / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 25.763,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, L / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 12.194,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, L / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 34.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, L / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 11.545,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Slider, L / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 214.294,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, L / Ear cup, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0454,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Yoke, L / Cap, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 9.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, L / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 4.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, L / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 16.015,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, L / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 7.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke, L / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 199.327,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, L / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 8.379,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Ear cup, L / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 192.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, L / Baffle, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 25.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, L / Driver, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 13.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, L / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 28.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cap, L / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 220.344,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, L / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.8,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Baffle, L / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 193.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, L / Cushion, L",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 6.467,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Driver, L / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 189.561,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cushion, L / Power button",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 170.182,
+     "state": "far",
+     "method": "mesh"
+    }
+   ]
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.05 mm",
+   "detail": "Closest approach: Yoke, R / Ear cup, R, 0.050 mm (B-rep distance). Resting contact (0 mm): Headband / Headband pad.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "at": [
+    103.50443038763285,
+    -35.49277824058818,
+    -0.11520214652510043
+   ],
+   "to": [
+    103.45458066243091,
+    -35.49277824058818,
+    -0.11904201816963188
+   ]
+  },
+  {
+   "id": "asm_fit_yoke_r_slider_r",
+   "label": "Slider in the yoke's socket: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Yoke, R / Slider, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    100.8,
+    -1.7,
+    54.0
+   ],
+   "to": [
+    109.2,
+    1.7,
+    54.0
+   ]
+  },
+  {
+   "id": "asm_fit_cap_r_cup_r",
+   "label": "Cap on the cup: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Cap, R / Ear cup, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    119.99999999999997,
+    -24.91825861345419,
+    -30.375028377399737
+   ],
+   "to": [
+    120.06927352380247,
+    24.915093841900756,
+    30.39675425999004
+   ]
+  },
+  {
+   "id": "asm_fit_baffle_r_cup_r",
+   "label": "Baffle on its ledge: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Baffle, R / Ear cup, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    94.7673991022437,
+    -35.37330758787897,
+    -42.77415560958884
+   ],
+   "to": [
+    94.80000000000003,
+    35.372109900987546,
+    43.37413763038089
+   ]
+  },
+  {
+   "id": "asm_fit_driver_r_baffle_r",
+   "label": "Driver on the baffle: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Driver, R / Baffle, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    92.79620193825305,
+    -19.513105098196412,
+    -19.519118043594464
+   ],
+   "to": [
+    92.8,
+    19.493939049015918,
+    19.5
+   ]
+  },
+  {
+   "id": "asm_fit_cushion_r_cup_r",
+   "label": "Cushion on the cup's rim: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Cushion, R / Ear cup, R are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    92.0,
+    -37.99946902379584,
+    -45.99999999999999
+   ],
+   "to": [
+    92.0,
+    37.99998935243892,
+    45.99497171772575
+   ]
+  },
+  {
+   "id": "asm_fit_yoke_l_slider_l",
+   "label": "Slider in the yoke's socket: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Yoke, L / Slider, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -109.2,
+    -1.7,
+    54.0
+   ],
+   "to": [
+    -100.8,
+    1.7,
+    54.0
+   ]
+  },
+  {
+   "id": "asm_fit_cap_l_cup_l",
+   "label": "Cap on the cup: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Cap, L / Ear cup, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -120.06927352593034,
+    -24.91788822833103,
+    -30.395999488142483
+   ],
+   "to": [
+    -119.99999999999997,
+    24.915093711780806,
+    30.39675444745721
+   ]
+  },
+  {
+   "id": "asm_fit_baffle_l_cup_l",
+   "label": "Baffle on its ledge: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Baffle, L / Ear cup, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -94.80000000000003,
+    -35.37330758549565,
+    -42.77761149417071
+   ],
+   "to": [
+    -94.76739910224369,
+    35.372109906029316,
+    43.37413763698286
+   ]
+  },
+  {
+   "id": "asm_fit_driver_l_baffle_l",
+   "label": "Driver on the baffle: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Driver, L / Baffle, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -92.80000000000001,
+    -19.513105098196412,
+    -19.519118043594464
+   ],
+   "to": [
+    -92.79620193825306,
+    19.513105098196412,
+    19.5
+   ]
+  },
+  {
+   "id": "asm_fit_cushion_l_cup_l",
+   "label": "Cushion on the cup's rim: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Cushion, L / Ear cup, L are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -92.0,
+    -37.99946902379584,
+    -45.99999999999999
+   ],
+   "to": [
+    -92.0,
+    37.99998935243892,
+    45.99497171772575
+   ]
+  },
+  {
+   "id": "asm_motion_fold_r",
+   "label": "Fold, R moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 97 positions",
+   "detail": "No overlap at any checked position; closest approach 0.20 mm at 20\u00b0 (Hinge block, R / Headband). Hinge block, R (carrying Slider, R, Yoke, R, Ear cup, R, Cap, R, Baffle, R, Driver, R, Cushion, R, Power button) swept 0\u201380\u00b0 about its axis: free over the whole range: at 97 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 0.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 1.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 2.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 3.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 4.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 5.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 6.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 8.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 9.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 10.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 10.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 11.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 12.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 13.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 14.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 15.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 16.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 18.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 19.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 20.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 20.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 21.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 23.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 24.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 25.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 25.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 26.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 27.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 28.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 29.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 30.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 31.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 32.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 33.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 34.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 35.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 35.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 36.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 38.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 39.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 40.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 40.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 41.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 42.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 43.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 44.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 45.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 45.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 46.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 47.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 48.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 49.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 50.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 50.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 51.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 52.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 53.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 54.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 55.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 55.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 56.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 57.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 58.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 59.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 60.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 60.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 61.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 62.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 63.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 64.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 65.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 65.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 66.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 67.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 68.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 69.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 70.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 70.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 71.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 72.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 73.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 74.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 75.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 75.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 76.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 77.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 78.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 79.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 80.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    }
+   ],
+   "joint": "fold_r",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "hinge_r",
+    "slider_r",
+    "yoke_r",
+    "cup_r",
+    "cap_r",
+    "baffle_r",
+    "driver_r",
+    "cushion_r",
+    "button"
+   ],
+   "partial": false,
+   "checked": [
+    0.0,
+    80.0
+   ],
+   "proven": [
+    [
+     0.0,
+     80.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 4.59
+  },
+  {
+   "id": "asm_motion_slide_r",
+   "label": "Size slider, R moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 81 positions",
+   "detail": "No overlap at any checked position; closest approach 0.20 mm at 0.125 mm (Slider, R / Hinge block, R). Slider, R (carrying Yoke, R, Ear cup, R, Cap, R, Baffle, R, Driver, R, Cushion, R, Power button) swept 0\u201310 mm along its slide direction: free over the whole range: at 81 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 0.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 0.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 0.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 0.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 0.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 0.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 0.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 1.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 1.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 1.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 1.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 1.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 1.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 1.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 1.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 2.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 2.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 2.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 2.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 2.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 2.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 2.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 2.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 3.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 3.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 3.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 3.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 3.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 3.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 3.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 4.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 4.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 4.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 4.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 4.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 4.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 4.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 4.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 5.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 5.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 5.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 5.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 5.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 5.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 5.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 6.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 6.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 6.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 6.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 6.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 6.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 6.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 6.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 7.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 7.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 7.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 7.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 7.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 7.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 7.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 8.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 8.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 8.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 8.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 8.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 8.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 8.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 8.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 9.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    },
+    {
+     "value": 9.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 9.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 9.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 9.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 9.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 9.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 9.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": true
+    },
+    {
+     "value": 10.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, R",
+     "refined": false
+    }
+   ],
+   "joint": "slide_r",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "slider_r",
+    "yoke_r",
+    "cup_r",
+    "cap_r",
+    "baffle_r",
+    "driver_r",
+    "cushion_r",
+    "button"
+   ],
+   "partial": false,
+   "checked": [
+    0.0,
+    10.0
+   ],
+   "proven": [
+    [
+     0.0,
+     10.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 5.3
+  },
+  {
+   "id": "asm_motion_tilt_r",
+   "label": "Cup tilt, R moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 9 positions",
+   "detail": "No overlap at any checked position; closest approach 0.05 mm at -4\u00b0 (Ear cup, R / Yoke, R). Ear cup, R (carrying Cap, R, Baffle, R, Driver, R, Cushion, R, Power button) swept -8\u20138\u00b0 about its axis: 9 positions; between -8\u20138\u00b0 the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there).",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -8.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0453,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    },
+    {
+     "value": -6.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0452,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    },
+    {
+     "value": -4.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0452,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    },
+    {
+     "value": -2.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0453,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    },
+    {
+     "value": 0.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0454,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    },
+    {
+     "value": 2.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0453,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    },
+    {
+     "value": 4.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0452,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    },
+    {
+     "value": 6.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0452,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    },
+    {
+     "value": 8.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0453,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, R",
+     "refined": false
+    }
+   ],
+   "joint": "tilt_r",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "cup_r",
+    "cap_r",
+    "baffle_r",
+    "driver_r",
+    "cushion_r",
+    "button"
+   ],
+   "partial": false,
+   "checked": [
+    -8.0,
+    8.0
+   ],
+   "proven": [],
+   "unproven": [
+    [
+     -8.0,
+     8.0
+    ]
+   ],
+   "seconds": 0.76
+  },
+  {
+   "id": "asm_motion_fold_l",
+   "label": "Fold, L moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 97 positions",
+   "detail": "No overlap at any checked position; closest approach 0.20 mm at 70\u00b0 (Hinge block, L / Headband). Hinge block, L (carrying Slider, L, Yoke, L, Ear cup, L, Cap, L, Baffle, L, Driver, L, Cushion, L) swept 0\u201380\u00b0 about its axis: free over the whole range: at 97 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 0.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 1.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 2.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 3.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 4.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 5.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 6.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 8.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 9.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 10.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 10.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 11.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 12.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 13.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 14.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 15.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 16.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 18.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 19.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 20.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 20.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 21.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 23.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 24.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 25.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 25.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 26.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 27.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 28.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 29.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 30.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 31.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 32.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 33.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 34.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 35.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 35.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 36.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 38.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 39.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 40.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 40.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 41.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 42.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 43.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 44.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 45.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 45.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 46.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 47.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 48.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 49.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 50.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 50.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 51.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 52.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 53.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 54.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 55.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 55.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 56.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 57.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 58.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 59.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 60.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 60.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 61.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 62.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 63.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 64.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 65.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 65.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 66.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 67.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 68.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 69.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 70.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 70.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 71.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 72.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 73.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    },
+    {
+     "value": 74.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 75.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2228,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 75.833,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2159,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 76.667,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2102,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 77.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2057,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 78.333,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2025,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 79.167,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2006,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": true
+    },
+    {
+     "value": 80.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Headband",
+     "refined": false
+    }
+   ],
+   "joint": "fold_l",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "hinge_l",
+    "slider_l",
+    "yoke_l",
+    "cup_l",
+    "cap_l",
+    "baffle_l",
+    "driver_l",
+    "cushion_l"
+   ],
+   "partial": false,
+   "checked": [
+    0.0,
+    80.0
+   ],
+   "proven": [
+    [
+     0.0,
+     80.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 4.56
+  },
+  {
+   "id": "asm_motion_slide_l",
+   "label": "Size slider, L moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 81 positions",
+   "detail": "No overlap at any checked position; closest approach 0.20 mm at 0.125 mm (Slider, L / Hinge block, L). Slider, L (carrying Yoke, L, Ear cup, L, Cap, L, Baffle, L, Driver, L, Cushion, L) swept 0\u201310 mm along its slide direction: free over the whole range: at 81 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 0.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 0.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 0.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 0.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 0.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 0.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 0.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 1.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 1.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 1.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 1.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 1.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 1.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 1.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 1.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 2.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 2.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 2.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 2.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 2.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 2.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 2.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 2.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 3.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 3.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 3.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 3.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 3.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 3.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 3.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 4.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 4.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 4.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 4.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 4.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 4.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 4.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 4.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 5.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 5.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 5.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 5.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 5.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 5.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 5.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 6.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 6.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 6.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 6.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 6.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 6.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 6.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 6.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 7.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 7.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 7.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 7.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 7.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 7.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 7.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 8.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 8.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 8.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 8.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 8.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 8.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 8.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 8.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 9.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    },
+    {
+     "value": 9.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 9.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 9.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 9.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 9.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 9.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 9.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": true
+    },
+    {
+     "value": 10.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "with": "Hinge block, L",
+     "refined": false
+    }
+   ],
+   "joint": "slide_l",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "slider_l",
+    "yoke_l",
+    "cup_l",
+    "cap_l",
+    "baffle_l",
+    "driver_l",
+    "cushion_l"
+   ],
+   "partial": false,
+   "checked": [
+    0.0,
+    10.0
+   ],
+   "proven": [
+    [
+     0.0,
+     10.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 5.39
+  },
+  {
+   "id": "asm_motion_tilt_l",
+   "label": "Cup tilt, L moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 9 positions",
+   "detail": "No overlap at any checked position; closest approach 0.05 mm at 4\u00b0 (Ear cup, L / Yoke, L). Ear cup, L (carrying Cap, L, Baffle, L, Driver, L, Cushion, L) swept -8\u20138\u00b0 about its axis: 9 positions; between -8\u20138\u00b0 the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there).",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -8.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0453,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    },
+    {
+     "value": -6.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0452,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    },
+    {
+     "value": -4.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0452,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    },
+    {
+     "value": -2.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0453,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    },
+    {
+     "value": 0.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0454,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    },
+    {
+     "value": 2.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0453,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    },
+    {
+     "value": 4.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0452,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    },
+    {
+     "value": 6.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0452,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    },
+    {
+     "value": 8.0,
+     "state": "close",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0453,
+     "clearance_at_least_mm": null,
+     "with": "Yoke, L",
+     "refined": false
+    }
+   ],
+   "joint": "tilt_l",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "cup_l",
+    "cap_l",
+    "baffle_l",
+    "driver_l",
+    "cushion_l"
+   ],
+   "partial": false,
+   "checked": [
+    -8.0,
+    8.0
+   ],
+   "proven": [],
+   "unproven": [
+    [
+     -8.0,
+     8.0
+    ]
+   ],
+   "seconds": 0.78
+  },
+  {
+   "id": "asm_motion_press",
+   "label": "Button press moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 6 positions",
+   "detail": "No overlap at any checked position; closest approach 0.17 mm at 0.6 mm (Power button / Ear cup, R). Power button swept 0\u20130.6 mm along its slide direction: free over the whole range: at 6 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.1816,
+     "clearance_at_least_mm": null,
+     "with": "Ear cup, R",
+     "refined": false
+    },
+    {
+     "value": 0.15,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.1816,
+     "clearance_at_least_mm": null,
+     "with": "Ear cup, R",
+     "refined": false
+    },
+    {
+     "value": 0.3,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.18,
+     "clearance_at_least_mm": null,
+     "with": "Ear cup, R",
+     "refined": false
+    },
+    {
+     "value": 0.45,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.1733,
+     "clearance_at_least_mm": null,
+     "with": "Ear cup, R",
+     "refined": false
+    },
+    {
+     "value": 0.525,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.1714,
+     "clearance_at_least_mm": null,
+     "with": "Ear cup, R",
+     "refined": true
+    },
+    {
+     "value": 0.6,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.1708,
+     "clearance_at_least_mm": null,
+     "with": "Ear cup, R",
+     "refined": false
+    }
+   ],
+   "joint": "press",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "button"
+   ],
+   "partial": false,
+   "checked": [
+    0.0,
+    0.6
+   ],
+   "proven": [
+    [
+     0.0,
+     0.6
+    ]
+   ],
+   "unproven": [],
+   "seconds": 0.17
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "29.7 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 1.38 s, rest 5.42 s, fits 1.3 s, joint fold_r 4.6 s, joint slide_r 5.3 s, joint tilt_r 0.76 s, joint fold_l 4.57 s, joint slide_l 5.39 s, joint tilt_l 0.78 s, joint press 0.17 s, access 0 s.",
+   "evidence": "computed",
+   "frame": null,
+   "seconds": {
+    "mesh": 1.38,
+    "rest": 5.42,
+    "fits": 1.3,
+    "joint fold_r": 4.6,
+    "joint slide_r": 5.3,
+    "joint tilt_r": 0.76,
+    "joint fold_l": 4.57,
+    "joint slide_l": 5.39,
+    "joint tilt_l": 0.78,
+    "joint press": 0.17,
+    "access": 0.0
+   },
+   "budget_s": 600.0,
+   "partial": false
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "PASS",
+   "value": "valid \u00b7 \u0394 0.002% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 19 solid(s), volume 376.321 cm\u00b3 (Form Studio 376.327 cm\u00b3), bounding box within 0.0000 mm. Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ]
+}

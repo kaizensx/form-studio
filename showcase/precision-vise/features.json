@@ -1,0 +1,888 @@
+{
+ "project": "precision-bench-vise",
+ "head": 30,
+ "parameters": {
+  "jaw_w": "90 mm (assumed)",
+  "way_z": "40 mm (assumed)",
+  "jaw_h": "40 mm (assumed)",
+  "opening": "40 mm (assumed)",
+  "max_open": "80 mm (assumed)",
+  "slot_w": "30 mm (assumed)",
+  "under_w": "44 mm (assumed)",
+  "rail_t": "6 mm (assumed)",
+  "guide_gap": "0.1 mm (assumed)",
+  "screw_z": "19 mm (assumed)",
+  "thread_play": "0.15 mm (assumed)",
+  "plate_t": "8 mm (assumed)",
+  "block_l": "50 mm (assumed)",
+  "end_x": "200 mm (assumed)",
+  "end_t": "25 mm (assumed)",
+  "edge": "1 mm (assumed)",
+  "setup_value_offset": "10 mm (assumed)",
+  "setup_value_offset_2": "30 mm (assumed)",
+  "setup_value_offset_3": "10 mm (assumed)",
+  "setup_value_offset_4": "3 mm (assumed)",
+  "setup_value_offset_5": "0.5 mm (assumed)",
+  "setup_value_offset_6": "1 mm (assumed)",
+  "setup_value_offset_7": "22 mm (assumed)",
+  "setup_value_offset_8": "12 mm (assumed)",
+  "fixed_rake_extrude_amount_offset": "2 mm (assumed)",
+  "fixed_rake_rot_x_angle": "90 deg (assumed)",
+  "fixed_rake_pos_y_offset": "1 mm (assumed)",
+  "screw_seat_rot_y_angle": "-90 deg (assumed)",
+  "lugs_safe_fillet_arg3": "10 mm (assumed)",
+  "lugs_safe_chamfer_arg3": "1.5 mm (assumed)",
+  "lugs_pos_x": "8 mm (assumed)",
+  "lugs_box_height": "12 mm (assumed)",
+  "lugs_pos_y_offset": "16 mm (assumed)",
+  "lugs_box_length_offset": "16 mm (assumed)",
+  "lugs_box_width_offset": "32 mm (assumed)",
+  "lug_slots_value": "40 mm (assumed)",
+  "lug_slots_value_offset": "40 mm (assumed)",
+  "lug_slots_value_2": "-1 mm (assumed)",
+  "lug_slots_value_3": "1 mm (assumed)",
+  "lug_slots_pos_z": "-1 mm (assumed)",
+  "lug_slots_box_length": "14 mm (assumed)",
+  "lug_slots_box_width": "16 mm (assumed)",
+  "lug_slots_box_height": "14 mm (assumed)",
+  "lug_slots_pos_z_2": "-1 mm (assumed)",
+  "lug_slots_cylinder_radius": "7 mm (assumed)",
+  "lug_slots_cylinder_height": "14 mm (assumed)",
+  "lug_slots_pos_y_offset": "12 mm (assumed)",
+  "lug_slots_pos_y_offset_2": "4 mm (assumed)",
+  "fixed_taps_value_offset": "18 mm (assumed)",
+  "fixed_taps_value_offset_2": "18 mm (assumed)",
+  "fixed_taps_rot_y_angle": "90 deg (assumed)",
+  "moving_rake_extrude_amount_offset": "2 mm (assumed)",
+  "moving_rake_rot_x_angle": "90 deg (assumed)",
+  "moving_rake_pos_y_offset": "1 mm (assumed)",
+  "moving_taps_value_offset": "18 mm (assumed)",
+  "moving_taps_value_offset_2": "18 mm (assumed)",
+  "moving_taps_rot_y_angle": "-90 deg (assumed)",
+  "nut_value_offset": "1 mm (assumed)",
+  "nut_value_offset_2": "0.5 mm (assumed)",
+  "jaw_screws_value_offset": "8 mm (assumed)",
+  "jaw_screws_value_offset_2": "24 mm (assumed)",
+  "jaw_screws_value": "-11 mm (assumed)",
+  "jaw_screws_value_2": "11 mm (assumed)",
+  "nut_thread_rot_y_angle": "-90 deg (assumed)",
+  "screw_safe_chamfer_arg3": "1 mm (assumed)",
+  "screw_regularpolygon_radius": "7 mm (assumed)",
+  "screw_regularpolygon_side_count": "6  (assumed)",
+  "screw_extrude_amount_offset": "0.1 mm (assumed)",
+  "screw_pos_x_offset": "0.1 mm (assumed)",
+  "screw_bearing_pos_z": "-9 mm (assumed)",
+  "screw_bearing_rot_y_angle": "-90 deg (assumed)",
+  "handle_box_length": "10 mm (assumed)",
+  "handle_box_width": "12 mm (assumed)",
+  "handle_box_height": "62 mm (assumed)",
+  "handle_pos_x_offset": "2 mm (assumed)",
+  "handle_pos_z_offset": "8 mm (assumed)",
+  "handle_sphere_radius": "9 mm (assumed)",
+  "handle_regularpolygon_radius": "7.05 mm (assumed)",
+  "handle_regularpolygon_side_count": "6  (assumed)",
+  "handle_pos_x_offset_2": "42 mm (assumed)",
+  "handle_pos_z_offset_2": "66 mm (assumed)",
+  "handle_pos_x_offset_3": "0.5 mm (assumed)",
+  "edges_safe_chamfer_arg3": "0.5 mm (assumed)",
+  "edge_breaks_hw_offset": "0.5 mm (assumed)",
+  "edge_breaks_safe_chamfer_arg3": "0.6 mm (assumed)",
+  "edge_breaks_safe_chamfer_arg3_2": "0.6 mm (assumed)"
+ },
+ "values": {
+  "jaw_w": 90.0,
+  "way_z": 40.0,
+  "jaw_h": 40.0,
+  "opening": 40.0,
+  "max_open": 80.0,
+  "slot_w": 30.0,
+  "under_w": 44.0,
+  "rail_t": 6.0,
+  "guide_gap": 0.1,
+  "screw_z": 19.0,
+  "thread_play": 0.15,
+  "plate_t": 8.0,
+  "block_l": 50.0,
+  "end_x": 200.0,
+  "end_t": 25.0,
+  "edge": 1.0,
+  "setup_value_offset": 10.0,
+  "setup_value_offset_2": 30.0,
+  "setup_value_offset_3": 10.0,
+  "setup_value_offset_4": 3.0,
+  "setup_value_offset_5": 0.5,
+  "setup_value_offset_6": 1.0,
+  "setup_value_offset_7": 22.0,
+  "setup_value_offset_8": 12.0,
+  "fixed_rake_extrude_amount_offset": 2.0,
+  "fixed_rake_rot_x_angle": 90.0,
+  "fixed_rake_pos_y_offset": 1.0,
+  "screw_seat_rot_y_angle": -90.0,
+  "lugs_safe_fillet_arg3": 10.0,
+  "lugs_safe_chamfer_arg3": 1.5,
+  "lugs_pos_x": 8.0,
+  "lugs_box_height": 12.0,
+  "lugs_pos_y_offset": 16.0,
+  "lugs_box_length_offset": 16.0,
+  "lugs_box_width_offset": 32.0,
+  "lug_slots_value": 40.0,
+  "lug_slots_value_offset": 40.0,
+  "lug_slots_value_2": -1.0,
+  "lug_slots_value_3": 1.0,
+  "lug_slots_pos_z": -1.0,
+  "lug_slots_box_length": 14.0,
+  "lug_slots_box_width": 16.0,
+  "lug_slots_box_height": 14.0,
+  "lug_slots_pos_z_2": -1.0,
+  "lug_slots_cylinder_radius": 7.0,
+  "lug_slots_cylinder_height": 14.0,
+  "lug_slots_pos_y_offset": 12.0,
+  "lug_slots_pos_y_offset_2": 4.0,
+  "fixed_taps_value_offset": 18.0,
+  "fixed_taps_value_offset_2": 18.0,
+  "fixed_taps_rot_y_angle": 90.0,
+  "moving_rake_extrude_amount_offset": 2.0,
+  "moving_rake_rot_x_angle": 90.0,
+  "moving_rake_pos_y_offset": 1.0,
+  "moving_taps_value_offset": 18.0,
+  "moving_taps_value_offset_2": 18.0,
+  "moving_taps_rot_y_angle": -90.0,
+  "nut_value_offset": 1.0,
+  "nut_value_offset_2": 0.5,
+  "jaw_screws_value_offset": 8.0,
+  "jaw_screws_value_offset_2": 24.0,
+  "jaw_screws_value": -11.0,
+  "jaw_screws_value_2": 11.0,
+  "nut_thread_rot_y_angle": -90.0,
+  "screw_safe_chamfer_arg3": 1.0,
+  "screw_regularpolygon_radius": 7.0,
+  "screw_regularpolygon_side_count": 6.0,
+  "screw_extrude_amount_offset": 0.1,
+  "screw_pos_x_offset": 0.1,
+  "screw_bearing_pos_z": -9.0,
+  "screw_bearing_rot_y_angle": -90.0,
+  "handle_box_length": 10.0,
+  "handle_box_width": 12.0,
+  "handle_box_height": 62.0,
+  "handle_pos_x_offset": 2.0,
+  "handle_pos_z_offset": 8.0,
+  "handle_sphere_radius": 9.0,
+  "handle_regularpolygon_radius": 7.05,
+  "handle_regularpolygon_side_count": 6.0,
+  "handle_pos_x_offset_2": 42.0,
+  "handle_pos_z_offset_2": 66.0,
+  "handle_pos_x_offset_3": 0.5,
+  "edges_safe_chamfer_arg3": 0.5,
+  "edge_breaks_hw_offset": 0.5,
+  "edge_breaks_safe_chamfer_arg3": 0.6,
+  "edge_breaks_safe_chamfer_arg3_2": 0.6
+ },
+ "tree": [
+  {
+   "id": "body_",
+   "label": "Body",
+   "suppressed": false,
+   "after": null,
+   "reads": {
+    "params": [
+     "end_t",
+     "end_x",
+     "jaw_w",
+     "way_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "tslot",
+   "label": "T-slot and screw channel",
+   "suppressed": false,
+   "after": "body_",
+   "reads": {
+    "params": [
+     "end_x",
+     "slot_w",
+     "under_w",
+     "way_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "fixed_jaw",
+   "label": "Fixed jaw",
+   "suppressed": false,
+   "after": "tslot",
+   "reads": {
+    "params": [
+     "jaw_w",
+     "way_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "fixed_rake",
+   "label": "Fixed jaw back rake",
+   "suppressed": false,
+   "after": "fixed_jaw",
+   "reads": {
+    "params": [
+     "fixed_rake_extrude_amount_offset",
+     "fixed_rake_pos_y_offset",
+     "fixed_rake_rot_x_angle",
+     "jaw_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "screw_seat",
+   "label": "Screw bearing seat (6002)",
+   "suppressed": false,
+   "after": "fixed_rake",
+   "reads": {
+    "params": [
+     "end_t",
+     "end_x",
+     "screw_seat_rot_y_angle",
+     "screw_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "lugs",
+   "label": "Base flange",
+   "suppressed": false,
+   "after": "screw_seat",
+   "reads": {
+    "params": [
+     "end_t",
+     "end_x",
+     "jaw_w",
+     "lugs_box_height",
+     "lugs_box_length_offset",
+     "lugs_box_width_offset",
+     "lugs_pos_x",
+     "lugs_pos_y_offset",
+     "lugs_safe_chamfer_arg3",
+     "lugs_safe_fillet_arg3"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "lug_slots",
+   "label": "Clamp slots",
+   "suppressed": false,
+   "after": "lugs",
+   "reads": {
+    "params": [
+     "end_t",
+     "end_x",
+     "jaw_w",
+     "lug_slots_box_height",
+     "lug_slots_box_length",
+     "lug_slots_box_width",
+     "lug_slots_cylinder_height",
+     "lug_slots_cylinder_radius",
+     "lug_slots_pos_y_offset",
+     "lug_slots_pos_y_offset_2",
+     "lug_slots_pos_z",
+     "lug_slots_pos_z_2",
+     "lug_slots_value",
+     "lug_slots_value_2",
+     "lug_slots_value_3",
+     "lug_slots_value_offset"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "fixed_taps",
+   "label": "Fixed jaw plate screws (M6)",
+   "suppressed": false,
+   "after": "lug_slots",
+   "reads": {
+    "params": [
+     "fixed_taps_rot_y_angle",
+     "fixed_taps_value_offset",
+     "fixed_taps_value_offset_2",
+     "jaw_h",
+     "jaw_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "moving_jaw",
+   "label": "Moving jaw",
+   "suppressed": false,
+   "after": "fixed_taps",
+   "reads": {
+    "params": [
+     "guide_gap",
+     "jaw_w",
+     "slot_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "moving_rake",
+    "moving_taps",
+    "jaw_screws",
+    "edges",
+    "edge_breaks"
+   ]
+  },
+  {
+   "id": "moving_rake",
+   "label": "Moving jaw back rake",
+   "suppressed": false,
+   "after": "moving_jaw",
+   "reads": {
+    "params": [
+     "jaw_w",
+     "moving_rake_extrude_amount_offset",
+     "moving_rake_pos_y_offset",
+     "moving_rake_rot_x_angle"
+    ],
+    "features": [
+     "moving_jaw"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "moving_taps",
+   "label": "Moving jaw plate screws (M6)",
+   "suppressed": false,
+   "after": "moving_rake",
+   "reads": {
+    "params": [
+     "jaw_h",
+     "jaw_w",
+     "moving_taps_rot_y_angle",
+     "moving_taps_value_offset",
+     "moving_taps_value_offset_2"
+    ],
+    "features": [
+     "moving_jaw"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "nut",
+   "label": "Lead-screw nut with hold-down flange",
+   "suppressed": false,
+   "after": "moving_taps",
+   "reads": {
+    "params": [
+     "nut_value_offset",
+     "nut_value_offset_2",
+     "slot_w",
+     "under_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_box",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "jaw_screws",
+    "nut_thread",
+    "nut_sinks"
+   ]
+  },
+  {
+   "id": "jaw_screws",
+   "label": "Jaw screws (4 x M5)",
+   "suppressed": false,
+   "after": "nut",
+   "reads": {
+    "params": [
+     "jaw_screws_value",
+     "jaw_screws_value_2",
+     "jaw_screws_value_offset",
+     "jaw_screws_value_offset_2"
+    ],
+    "features": [
+     "moving_jaw",
+     "nut"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "nut_thread",
+   "label": "Nut thread (Tr16x4)",
+   "suppressed": false,
+   "after": "jaw_screws",
+   "reads": {
+    "params": [
+     "nut_thread_rot_y_angle",
+     "screw_z",
+     "thread_play"
+    ],
+    "features": [
+     "nut"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "nut_sinks",
+   "label": "Thread relief counterbores",
+   "suppressed": false,
+   "after": "nut_thread",
+   "reads": {
+    "params": [
+     "screw_z"
+    ],
+    "features": [
+     "nut"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "plate_fixed",
+   "label": "Fixed jaw plate",
+   "suppressed": false,
+   "after": "nut_sinks",
+   "reads": {
+    "params": [
+     "plate_t"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_plate",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edges"
+   ]
+  },
+  {
+   "id": "plate_moving",
+   "label": "Moving jaw plate",
+   "suppressed": false,
+   "after": "plate_fixed",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_plate",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edges"
+   ]
+  },
+  {
+   "id": "screw",
+   "label": "Lead screw",
+   "suppressed": false,
+   "after": "plate_moving",
+   "reads": {
+    "params": [
+     "end_x",
+     "screw_extrude_amount_offset",
+     "screw_pos_x_offset",
+     "screw_regularpolygon_radius",
+     "screw_regularpolygon_side_count",
+     "screw_safe_chamfer_arg3",
+     "screw_z",
+     "thread_play"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "screw_thread"
+   ]
+  },
+  {
+   "id": "screw_thread",
+   "label": "Lead-screw thread (Tr16x4)",
+   "suppressed": false,
+   "after": "screw",
+   "reads": {
+    "params": [
+     "screw_z",
+     "thread_play"
+    ],
+    "features": [
+     "screw"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "screw_bearing",
+   "label": "Screw bearing 6002-2Z",
+   "suppressed": false,
+   "after": "screw_thread",
+   "reads": {
+    "params": [
+     "end_x",
+     "screw_bearing_pos_z",
+     "screw_bearing_rot_y_angle",
+     "screw_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_bearing",
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "collar",
+   "label": "Thrust collar (DIN 705 15)",
+   "suppressed": false,
+   "after": "screw_bearing",
+   "reads": {
+    "params": [
+     "screw_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "handle",
+   "label": "Crank handle",
+   "suppressed": false,
+   "after": "collar",
+   "reads": {
+    "params": [
+     "handle_box_height",
+     "handle_box_length",
+     "handle_box_width",
+     "handle_pos_x_offset",
+     "handle_pos_x_offset_2",
+     "handle_pos_x_offset_3",
+     "handle_pos_z_offset",
+     "handle_pos_z_offset_2",
+     "handle_regularpolygon_radius",
+     "handle_regularpolygon_side_count",
+     "handle_sphere_radius",
+     "screw_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "edges",
+   "label": "Edge chamfers",
+   "suppressed": false,
+   "after": "handle",
+   "reads": {
+    "params": [
+     "edge",
+     "edges_safe_chamfer_arg3",
+     "jaw_h",
+     "jaw_w"
+    ],
+    "features": [
+     "moving_jaw",
+     "plate_fixed",
+     "plate_moving"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "edge_breaks",
+   "label": "Machined edge breaks",
+   "suppressed": false,
+   "after": "edges",
+   "reads": {
+    "params": [
+     "edge_breaks_hw_offset",
+     "edge_breaks_safe_chamfer_arg3",
+     "edge_breaks_safe_chamfer_arg3_2",
+     "under_w"
+    ],
+    "features": [
+     "moving_jaw"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  }
+ ],
+ "parts": [
+  {
+   "id": "body",
+   "label": "Vise body",
+   "triangles": 2272
+  },
+  {
+   "id": "moving_jaw",
+   "label": "Moving jaw",
+   "triangles": 2180
+  },
+  {
+   "id": "nut",
+   "label": "Lead-screw nut",
+   "triangles": 8538
+  },
+  {
+   "id": "plate_fixed",
+   "label": "Fixed jaw plate",
+   "triangles": 1092
+  },
+  {
+   "id": "plate_moving",
+   "label": "Moving jaw plate",
+   "triangles": 1092
+  },
+  {
+   "id": "screw",
+   "label": "Lead screw Tr16x4",
+   "triangles": 31650
+  },
+  {
+   "id": "screw_bearing",
+   "label": "Screw bearing 6002-2Z",
+   "triangles": 1496
+  },
+  {
+   "id": "collar",
+   "label": "Thrust collar DIN 705 15",
+   "triangles": 764
+  },
+  {
+   "id": "handle",
+   "label": "Crank handle",
+   "triangles": 2004
+  }
+ ],
+ "derived": [
+  {
+   "key": "lead",
+   "label": "Jaw travel per turn",
+   "value": 4.0,
+   "unit": "mm",
+   "formula": "pitch x starts (Tr16x4)",
+   "feature": "screw"
+  },
+  {
+   "key": "turns",
+   "label": "Turns from closed to the largest opening",
+   "value": 20.0,
+   "unit": "",
+   "formula": "largest opening / lead",
+   "feature": "screw"
+  },
+  {
+   "key": "helix",
+   "label": "Thread lead angle",
+   "value": 5.196508218148935,
+   "unit": "deg",
+   "formula": "atan(lead / (pi d2)), d2 = d - P/2",
+   "feature": "screw"
+  },
+  {
+   "key": "self_lock",
+   "label": "Self-locking margin (friction angle - lead angle, mu 0.15 assumed)",
+   "value": 3.630529842116518,
+   "unit": "deg",
+   "formula": "atan(mu / cos 15 deg) - lead angle; > 0 holds under load",
+   "feature": "screw"
+  },
+  {
+   "key": "pitch_d",
+   "label": "Thread pitch diameter d2",
+   "value": 14.0,
+   "unit": "mm",
+   "formula": "ISO 2904: d - P/2",
+   "feature": "screw"
+  }
+ ],
+ "hardware": [
+  {
+   "name": "M6 x 16 countersunk screw",
+   "size": "M6 x 16",
+   "qty": 4,
+   "source": "ISO 10642",
+   "after": "plate_moving"
+  },
+  {
+   "name": "M5 x 50 socket screw",
+   "size": "M5 x 50",
+   "qty": 4,
+   "source": "ISO 4762",
+   "after": "nut"
+  }
+ ],
+ "drawing_report": null
+}

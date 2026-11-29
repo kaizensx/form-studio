@@ -1,0 +1,35 @@
+{
+ "name": "Precision bench vise",
+ "purpose": "model",
+ "goal": "A precision bench vise with 90 mm jaws and 0.5 to 80 mm opening: a Tr16x4 lead screw (ISO 2904, 4 mm lead) turns in a 6002 bearing (15 x 32 x 9) in the end block, held by a DIN 705 collar, and drives a replaceable nut under the moving jaw; the moving jaw is guided by a tongue in a T-slot and held down by the nut's flange under the ways; both jaws carry replaceable jaw plates on ISO 10642 M6 countersunk screws; a crank handle on a 14 mm hex.",
+ "requirements": [
+  "Lead screw and nut: the ISO 2904 trapezoidal thread named in the goal, modelled on both parts, each with 0.15 mm diametral clearance",
+  "Moving jaw travel from 0.5 mm to 80 mm opening without touching anything but its guides",
+  "6002 bearing seat (Ø32) in the end block",
+  "Two replaceable jaw plates, each on 2 x M6 countersunk screws",
+  "9 separate parts in an assembly with a screw turn and a jaw slide coupled by the 4 mm lead; no interference"
+ ],
+ "constraints": [
+  "Purpose: a 3D model; steel body and jaws, bronze nut (machined)",
+  "Stated assumption: friction coefficient 0.15 for the self-locking estimate"
+ ],
+ "assertions": [
+  {
+   "kind": "thread",
+   "major": 16,
+   "pitch": 4,
+   "feature": "screw"
+  },
+  {
+   "kind": "cylinder",
+   "d": 32,
+   "of": "bore",
+   "feature": "screw_seat"
+  },
+  {
+   "kind": "part_count",
+   "count": 9
+  }
+ ],
+ "style": "Machinist's vise: blue-grey body, ground steel plates and screw, bronze nut"
+}

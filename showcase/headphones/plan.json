@@ -1,0 +1,145 @@
+{
+ "features": [
+  {
+   "id": "cup",
+   "label": "Ear cup shell",
+   "how": "form.craft section lofts: Ear cup shell"
+  },
+  {
+   "id": "ledge",
+   "label": "Baffle ledge",
+   "how": "form.craft section lofts: Baffle ledge"
+  },
+  {
+   "id": "pivot_holes",
+   "label": "Yoke pivot holes",
+   "how": "form.craft section lofts: Yoke pivot holes"
+  },
+  {
+   "id": "cap",
+   "label": "Cap",
+   "how": "form.craft section lofts: Cap"
+  },
+  {
+   "id": "baffle",
+   "label": "Baffle",
+   "how": "form.craft section lofts: Baffle"
+  },
+  {
+   "id": "driver",
+   "label": "Driver",
+   "how": "form.craft section lofts: Driver"
+  },
+  {
+   "id": "cushion",
+   "label": "Cushion",
+   "how": "form.craft section lofts: Cushion"
+  },
+  {
+   "id": "controls",
+   "label": "Power button and port",
+   "how": "form.craft section lofts: Power button and port"
+  },
+  {
+   "id": "button",
+   "label": "Power button",
+   "how": "form.craft section lofts: Power button"
+  },
+  {
+   "id": "yoke",
+   "label": "Yoke",
+   "how": "form.craft section lofts: Yoke"
+  },
+  {
+   "id": "slider",
+   "label": "Slider",
+   "how": "form.craft section lofts: Slider"
+  },
+  {
+   "id": "hinge",
+   "label": "Hinge block",
+   "how": "form.craft section lofts: Hinge block"
+  },
+  {
+   "id": "headband",
+   "label": "Headband",
+   "how": "form.craft section lofts: Headband"
+  },
+  {
+   "id": "band_pad",
+   "label": "Headband pad",
+   "how": "form.craft section lofts: Headband pad"
+  }
+ ],
+ "parts": [
+  {
+   "id": "headband",
+   "label": "headband"
+  },
+  {
+   "id": "band_pad",
+   "label": "band_pad"
+  },
+  {
+   "id": "hinge",
+   "label": "hinge"
+  },
+  {
+   "id": "slider",
+   "label": "slider"
+  },
+  {
+   "id": "yoke",
+   "label": "yoke"
+  },
+  {
+   "id": "cup",
+   "label": "cup"
+  },
+  {
+   "id": "cap",
+   "label": "cap"
+  },
+  {
+   "id": "baffle",
+   "label": "baffle"
+  },
+  {
+   "id": "driver",
+   "label": "driver"
+  },
+  {
+   "id": "cushion",
+   "label": "cushion"
+  },
+  {
+   "id": "button",
+   "label": "button"
+  }
+ ],
+ "key_dimensions": {
+  "cup_h": 92,
+  "cup_w": 76,
+  "gap": 140,
+  "band_rx": 105
+ },
+ "mechanisms": [
+  "Fold hinge about Y at each headband end, 0 to 80 degrees, 0.2 mm knuckle gaps",
+  "Slider 0 to 10 mm in the hinge block, 0.2 mm per side",
+  "Cup tilt about the yoke pivots, 8 degrees each way, pins 0.05 mm in their holes",
+  "Button press 0.6 mm"
+ ],
+ "clearances": {
+  "slider/slot": 0.2,
+  "knuckles": 0.2,
+  "cup/yoke": 1.4,
+  "pin/hole": 0.05,
+  "button/hole": 0.2
+ },
+ "product_class": "",
+ "risks": [
+  "Lofted cup shell hollowed by inset sections: checked valid per stage",
+  "Fold sweep against the headband cheeks: checked by the joint sweep"
+ ],
+ "approach": "Soft superellipse section lofts for cups, cushions and caps; arcs lofted through sections with a fixed x direction for the yokes, headband and pad; the right side mirrored to the left."
+}
