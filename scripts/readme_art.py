@@ -13,6 +13,11 @@ Every part, number and check in these drawings comes from a run on this machine:
      the slicer layer is the slicer's G-code, read by form/toolpath.py; the file hashes are SHA-256 of the exported
      files; the terminal lines are what `form state` printed. The gears turn by their own tooth counts.
 
+The proof sheet is a fresh run of scripts/proof_demo.py (a brief with a trap, a failing requirement, one edit op, every
+row proved); the design-intelligence card reads the committed benchmark (docs/benchmarks/design-intel.json,
+scripts/intent_bench.py) and the rules in this build; the modules card reads the module lock this build ships
+(form/modules/lock.json).
+
 Colours are Lightdesk's (docs/design/directions/h), the mark comes from LogoPaths.js with its origin in the accent, and
 the type is Geist and Geist Mono (SIL OFL 1.1), subset and embedded in each file. GitHub shows an SVG in an <img> without scripts, so all motion is CSS keyframes and
 stroke dashes, and every drawing rests on its finished frame when the reader prefers reduced motion.
@@ -67,14 +72,14 @@ def _theme() -> dict:
 
 
 T = _theme()
-# Lightdesk, the approved direction (docs/design/directions/h/style.css): a near-black studio, warm key light, and one
+# Lightdesk, the approved direction (docs/design/directions/h/style.css): a near-black studio, a cool key light, and one
 # accent, cyan, for "this is where you are". Set here so the drawings match the website and the app's new look;
 # the mark is the brand's (brand/build.py): a clay F with its origin in the accent.
 T.update(plate="#0b0b0c", plate1="#121213", plate2="#19191a", plate3="#232324", plate4="#2f2f31", well="#070708",
          ink="#f4f3f1", ink2="#a9a8a5", ink3="#7d7c78", ink4="#4c4b48", datum="#3ee6ff", datumInk="#0b0b0c",
          blueprint="#3ee6ff", amber="#f2c36b", signal="#ff6f51", clay="#d8d3c8")
 T["pass"] = "#7bd88f"
-KEY = "#ffe9cf"
+KEY = "#cfe5ff"                                         # the key light: cool blue in the dark studio (Theme.key, 1.2)
 MARK_ORIGIN, MARK_ORIGIN_LIGHT = "#3ee6ff", "#0a8fb3"   # the mark's origin: cyan on the room, its deep shade on paper
 
 
@@ -1973,8 +1978,221 @@ def f_headless(data, light):
     return svg.render("%s: $ %s prints the design as JSON: %s." % (title, cmd, " ".join(l.strip() for _, l in shown)))
 
 
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# Design intelligence, and modules pinned from the mirror: two cards from committed records
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+def proof_run(data_dir: Path) -> dict:
+    """A fresh run of scripts/proof_demo.py: the brief and its audit, the first proof sheet, the one edit op that
+    repairs its red row, and the sheet after it, as the MCP tools returned them."""
+    out = data_dir / "proof.json"
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "proof_demo.py"), "--json", str(out)], cwd=ROOT, check=True,
+                   stdout=subprocess.DEVNULL)
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def f_proof(data, light):
+    title = "The proof sheet"
+    P_ = data["proof"]
+    first, after, op = P_["first"], P_["repaired"], P_["repair_op"]
+    loop = 11.0
+    svg, p = card(title, light, loop)
+    ink = {"PASS": p["pass_"], "FAIL": p["signal"], "UNPROVEN": p["amber"]}
+    t_edit = 5.2
+    svg.text(27, 40, "Bolted flange", 15, 620, p["ink"])
+    rev0 = re.search(r"\((r\d+)\)", first["summary"])
+    rev1 = re.search(r"\((r\d+)\)", after["summary"])
+    s0 = svg.anim([(0, {"opacity": "1"}), (t_edit + 0.4, {"opacity": "1"}), (t_edit + 0.6, {"opacity": "0"}), (loop - 0.3, {"opacity": "0"}),
+                   (loop, {"opacity": "1"})], ease="linear", rest={"opacity": "0"})
+    s1 = svg.anim([(0, {"opacity": "0"}), (t_edit + 0.5, {"opacity": "0"}), (t_edit + 0.7, {"opacity": "1"}), (loop - 0.3, {"opacity": "1"}),
+                   (loop, {"opacity": "0"})], ease="linear", rest={"opacity": "1"})
+    for cls, rv in ((s0, rev0), (s1, rev1)):
+        svg.text(387, 40, rv.group(1) if rv else "", 12.5, 450, p["ink3"], family="mono", anchor="end", cls=cls)
+    for i, (r0, r1) in enumerate(zip(first["rows"], after["rows"])):
+        y = 68 + i * 44
+        t0 = 0.5 + 0.45 * i
+        svg.text(27, y, elide(r0["requirement"], 260, 13.5, 560), 13.5, 560, p["ink"])
+        for r, cls in ((r0, s0), (r1, s1)):
+            svg.text(27, y + 19, elide("%s · %s · %s" % (r["measured"], r["tolerance"], r["evidence"]), 270, 12, 450), 12, 450,
+                     p["ink3"], cls=cls)
+        # the status: drawn when the kernel has measured the row; a row that changes flips at the edit
+        g = svg.anim([(0, {"opacity": "0"}), (t0, {"opacity": "0"}), (t0 + 0.25, {"opacity": "1"}), (loop - 0.3, {"opacity": "1"}),
+                      (loop, {"opacity": "0"})], ease="ease-out", rest={"opacity": "1"})
+        svg.g(g)
+        for r, cls in (((r0, s0), (r1, s1)) if r0["status"] != r1["status"] else ((r1, ""),)):
+            st = r["status"]
+            w = text_w(st, 10.5, 600, "mono", 0.8) + 18
+            c = ink.get(st, p["ink2"])
+            svg.add('<g%s>' % (' class="%s"' % cls if cls else ""))
+            svg.rect(387 - w, y - 13, w, 20, 10, fill=alpha(c, 0.14) if c.startswith("#") else c)
+            svg.text(387 - w / 2, y + 1, st, 10.5, 600, c, family="mono", anchor="middle", ls=0.8)
+            svg.end()
+        svg.end()
+    # the one edit op that repairs the red row
+    g = cycle(svg, t_edit - 0.6, loop - 0.3, fade=0.35, rise=6)
+    svg.g(g)
+    chip = "edit_design  %s %s = %s" % (op["op"], op["param"], f1(op.get("default", op.get("value", 0))))
+    cw = text_w(chip, 12, 500, "mono") + 28
+    svg.rect(27, 234, cw, 28, 14, fill=alpha(p["tint"], 0.14) if not light else alpha(p["datum"], 0.1))
+    svg.text(41, 252.5, chip, 12, 500, p["ink"], family="mono")
+    svg.end()
+    for cls, sm in ((s0, first["summary"]), (s1, after["summary"])):
+        svg.text(27, 286, sm, 12.5, 450, p["ink2"], cls=cls)
+    card_words(svg, p, title, "Each requirement in the brief, measured by the kernel on the solid: pass, fail or unproven, "
+               "with the tolerance and how it is known.")
+    desc = ("%s: the bolted flange's requirements measured on the solid. %s: %s. One op, %s, repairs the red row; %s: %s."
+            % (title, first["summary"], "; ".join("%s %s (%s)" % (r["requirement"], r["status"], r["measured"]) for r in first["rows"]),
+               chip.replace("edit_design  ", ""), after["summary"],
+               "; ".join("%s %s (%s)" % (r["requirement"], r["status"], r["measured"]) for r in after["rows"])))
+    return svg.render(desc)
+
+
+def intel_facts() -> dict:
+    """docs/benchmarks/design-intel.json (scripts/intent_bench.py, real kernel builds) and the rules in this build."""
+    from form.intent import rules as intent_rules
+    b = json.loads((ROOT / "docs" / "benchmarks" / "design-intel.json").read_text(encoding="utf-8"))
+    fixed = [c for c in b["critique"] if c.get("safe_fixes") and c.get("fixed_built")]
+    ex = fixed[0] if fixed else max(b["critique"], key=lambda c: c.get("before") or 0)
+    pf = b["preflight"]
+    kinds: dict = {}
+    for r in pf["rows"]:
+        k = kinds.setdefault(r["kind"], [0, 0, 0])
+        k[0] += 1
+        k[1] += bool(r["before"])
+        k[2] += bool(r["after"])
+    rep = [r for r in b["repair"] if r.get("fails_as_given") and "repaired" in r]
+    built = [c for c in b["critique"] if c.get("built")]
+    return {"rules": len(intent_rules.RULES), "example": ex, "kinds": kinds, "false_alarms": pf["false_alarms_on_exemplars"],
+            "exemplars": pf["exemplars_checked"], "repaired": sum(1 for r in rep if r["repaired"]), "failing": len(rep),
+            "critiqued": len(built), "date": b["date"]}
+
+
+def f_intel(data, light):
+    title = "Design intelligence"
+    I = intel_facts()
+    ex = I["example"]
+    loop = 10.0
+    svg, p = card(title, light, loop)
+    axes = [("manufacturability", "Manufacturability"), ("strength", "Strength"), ("aesthetics", "Aesthetics"),
+            ("editability", "Editability"), ("ergonomics", "Ergonomics")]
+    nm = ex["name"].replace("_", " ").capitalize()
+    svg.text(27, 40, nm, 15, 620, p["ink"])
+    svg.text(27 + text_w(nm, 15, 620) + 8, 40, "critique · 5 parts", 12.5, 450, p["ink3"])
+    t_fix = 4.6
+    for i, (k, lab) in enumerate(axes):
+        y = 52 + i * 26
+        a, b = ex["axes_before"].get(k), (ex.get("axes_after") or {}).get(k)
+        svg.text(27, y + 12, lab, 13, 500, p["ink2"])
+        svg.rect(160, y + 4, 170, 6, 3, fill=p["track"])
+        if a is None:
+            svg.text(387, y + 12, "n/a", 12, 450, p["ink4"], family="mono", anchor="end")
+            continue
+        b = a if b is None else b
+        t0 = 0.4 + 0.15 * i
+        fr = [(0, {"transform": "scaleX(0)"}), (t0, {"transform": "scaleX(0)"}), (t0 + 0.8, {"transform": "scaleX(%.4f)" % (a / 100)})]
+        if b != a:
+            fr += [(t_fix, {"transform": "scaleX(%.4f)" % (a / 100)}), (t_fix + 0.6, {"transform": "scaleX(%.4f)" % (b / 100)})]
+        fr += [(loop - 0.5, {"transform": "scaleX(%.4f)" % (b / 100)}), (loop, {"transform": "scaleX(0)"})]
+        cls = svg.anim(fr, origin="left center", rest={"transform": "scaleX(%.4f)" % (b / 100)})
+        svg.rect(160, y + 4, 170, 6, 3, fill=p["datum"] if b != a else p["ink2"], cls=cls)
+        if b != a:
+            counter(svg, 387, y + 12, [f1(a), f1(b)], [0.0, t_fix + 0.3], 12, 500, p["ink"], loop, once=False, anchor="end")
+        else:
+            svg.text(387, y + 12, f1(a), 12, 500, p["ink"], family="sans", anchor="end")
+    # the safe fix, applied as one revision, with the score before and after
+    chg = ", ".join("%s = %s" % (k, f1(v)) for k, v in ex["changes"].items())
+    g = cycle(svg, t_fix - 0.4, loop - 0.4, fade=0.35, rise=6)
+    svg.g(g)
+    cw = text_w("Safe fix  " + chg, 13, 500, "mono") + 28
+    svg.rect(27, 188, cw, 30, 15, fill=alpha(p["tint"], 0.14) if not light else alpha(p["datum"], 0.1))
+    svg.text(41, 208, "Safe fix", 12, 600, p["datum"])
+    svg.text(41 + text_w("Safe fix", 12, 600) + 8, 208, chg, 12.5, 500, p["ink"], family="mono")
+    svg.text(27 + cw + 12, 208, "score %s → %s · undo" % (f1(ex["before"]), f1(ex["after"])), 12.5, 450, p["ink2"])
+    svg.end()
+    # the numbers under it
+    caught = min(v[2] for v in I["kinds"].values())
+    cases = max(v[0] for v in I["kinds"].values())
+    stats = [(str(I["rules"]), "sourced rules"), ("%d/%d" % (caught, cases), "caught, per mistake"),
+             (str(I["false_alarms"]), "false alarms on %d" % I["exemplars"])]
+    for i, (n, lab) in enumerate(stats):
+        x = 27 + i * 124
+        g = cycle(svg, 1.2 + 0.2 * i, loop - 0.4, fade=0.35, rise=6)
+        svg.g(g)
+        svg.text(x, 256, n, 24, 640, p["ink"], ls=-0.6)
+        svg.text(x, 274, lab, 11.5, 450, p["ink3"])
+        svg.end()
+    card_words(svg, p, title, "Sourced rules, a critique in five parts, fixes you undo rule by rule, edits by intent and repairs.")
+    desc = ("%s: the critique of the %s exemplar in five parts (%s); the safe fix %s raises its score from %s to %s and can be undone. "
+            "%d design rules, each with its source; preflight catches %d of %d of each new mistake without the kernel, with %d false "
+            "alarms on %d exemplars (benchmark of %s)."
+            % (title, nm.lower(), ", ".join("%s %s" % (lab.lower(), "n/a" if ex["axes_before"].get(k) is None else f1((ex.get("axes_after") or ex["axes_before"])[k]))
+                                             for k, lab in axes), chg, f1(ex["before"]), f1(ex["after"]), I["rules"], caught, cases,
+               I["false_alarms"], I["exemplars"], I["date"]))
+    return svg.render(desc)
+
+
+def module_facts() -> dict:
+    """The module lock this build ships (form/modules/lock.json): every file pinned with its size and SHA-256."""
+    from form import updates
+    from form.modules import lock
+    lk = lock.load()
+    plat = "macos-arm64"
+    rows = []
+    for mid in ("recon.cadfit", "fea", "robot.mujoco", "kicad", "slicer.orca", "slicer.bambu"):
+        lab = registry.BY_ID[mid].label
+        if lock.available(mid, plat):
+            rows.append((lab, lock.size(mid, plat), lock.digest(mid, plat), len(lock.module_files(mid, plat))))
+        elif lock.app_available(mid, plat):
+            _, _, files = lock.app_platform(mid, plat)
+            rows.append((lab, lock.app_size(mid, plat), files[0]["sha256"] if files else "", len(files)))
+    return {"tag": lk["tag"], "files": len(lk.get("files") or []), "platforms": len(lk["platforms"]), "rows": rows,
+            "channels": [c.capitalize() for c in updates.CHANNELS]}
+
+
+def f_modules(data, light):
+    title = "Pinned modules"
+    Mf = module_facts()
+    loop = 10.0
+    svg, p = card(title, light, loop)
+    svg.text(27, 40, "Module mirror", 15, 620, p["ink"])
+    svg.text(27, 60, "%s · %d files · %d systems · SHA-256 each" % (Mf["tag"], Mf["files"], Mf["platforms"]), 11.5, 450, p["ink3"], family="mono")
+    for i, (lab, size, sha, n) in enumerate(Mf["rows"][:5]):
+        y = 96 + i * 30
+        g = cycle(svg, 0.3 + 0.16 * i, loop - 0.4, fade=0.35, rise=6)
+        svg.g(g)
+        svg.text(27, y, elide(lab, 168, 13.5, 500), 13.5, 500, p["ink"])
+        svg.text(262, y, "%.1f GB" % (size / 1e9) if size >= 1e9 else "%.0f MB" % (size / 1e6), 12, 450, p["ink3"], anchor="end")
+        svg.text(387, y, sha[:10] + "…", 12, 450, p["ink2"], family="mono", anchor="end")
+        svg.end()
+        draw_dash(svg, check_mark(282, y - 4.5, 0.75), p["pass_"], 1.6, 1.4 + 0.12 * i, 1.7 + 0.12 * i, loop, hold=loop - 0.4)
+    # the update channels, and the version before kept for one-click rollback
+    cy = 256
+    seg = 82
+    svg.rect(27, cy, seg * len(Mf["channels"]) + 6, 34, 17, fill=p["panel2"])
+    hl = svg.anim([(0, {"transform": "translateX(0px)"}), (3.4, {"transform": "translateX(0px)"}), (3.8, {"transform": "translateX(%dpx)" % seg}),
+                   (6.0, {"transform": "translateX(%dpx)" % seg}), (6.4, {"transform": "translateX(0px)"})], ease="cubic-bezier(.65,0,.35,1)",
+                  rest={"transform": "translateX(0px)"})
+    svg.rect(30, cy + 3, seg, 28, 14, fill=p["glass2"] if not light else "#ffffff", cls=hl)
+    for i, ch in enumerate(Mf["channels"]):
+        svg.text(30 + seg * i + seg / 2, cy + 22, ch, 13, 560, p["ink"] if i == 0 else p["ink2"], anchor="middle")
+    rb = cycle(svg, 6.6, loop - 0.4, fade=0.35, rise=6)
+    svg.g(rb)
+    rx = 27 + seg * len(Mf["channels"]) + 18
+    svg.rect(rx, cy, 387 - rx, 34, 17, stroke=p["grid"])
+    icon(svg, rx + 12, cy + 10, "rotate_ccw", 14, p["datum"])
+    svg.text(rx + 32, cy + 22, "Roll back", 13, 560, p["ink"])
+    svg.end()
+    card_words(svg, p, title, "Every module installs at the version it was tested with, from our own mirror. Updates arrive in "
+               "channels on restart, with rollback.")
+    desc = ("%s: the module mirror %s, %d files for %d systems, each with its size and SHA-256: %s. Update channels %s, applied on "
+            "restart; the version before is kept for one-click rollback."
+            % (title, Mf["tag"], Mf["files"], Mf["platforms"], "; ".join("%s %.0f MB sha256 %s…" % (lab, size / 1e6, sha[:12]) for lab, size, sha, _ in Mf["rows"][:5]),
+               ", ".join(Mf["channels"])))
+    return svg.render(desc)
+
+
 FEATURES = [("start", f_start), ("shape", f_shape), ("gears", f_gears), ("move", f_move), ("proved", f_proved),
-            ("release", f_release), ("slicer", f_slicer), ("talk", f_talk), ("headless", f_headless)]
+            ("release", f_release), ("slicer", f_slicer), ("talk", f_talk), ("headless", f_headless), ("proof", f_proof),
+            ("intel", f_intel), ("modules", f_modules)]
 
 
 def features(data, light: bool):
@@ -2026,6 +2244,11 @@ def main():
         data = pickle.loads(cache.read_bytes())
     else:
         data = engine(data_dir)
+        if a.keep:
+            cache.write_bytes(pickle.dumps(data))
+    if "proof" not in data or a.fresh:
+        print("running the proof sheet demo…", flush=True)
+        data["proof"] = proof_run(data_dir)
         if a.keep:
             cache.write_bytes(pickle.dumps(data))
     OUT.mkdir(parents=True, exist_ok=True)

@@ -15,7 +15,7 @@ Parametric B-rep CAD, every requirement proved on the solid, on your computer.</
 </p>
 
 <p align="center">
-  <sub><a href="https://github.com/kaizensx/form-studio/releases/latest"><b>Version 1.2.0</b></a>: four modes, results on the part, design intelligence &nbsp;·&nbsp; <a href="CHANGELOG.md">What is in it</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#try">Try it in your browser</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#tour">A tour of the app</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#faq">Questions</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/docs/">Docs</a> &nbsp;·&nbsp; <a href="https://discord.gg/b6ZgyndkmS">Discord</a></sub>
+  <sub><a href="https://github.com/kaizensx/form-studio/releases/latest"><b>Version 1.2.0</b></a>: the proof sheet, design intelligence, engineering engines &nbsp;·&nbsp; <a href="#new-in-12">What is new</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#try">Try it in your browser</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#tour">A tour of the app</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#faq">Questions</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/docs/">Docs</a> &nbsp;·&nbsp; <a href="https://discord.gg/b6ZgyndkmS">Discord</a></sub>
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@ Parametric B-rep CAD, every requirement proved on the solid, on your computer.</
   </picture>
 </p>
 
-<p align="center"><sub><b>New in 1.2.</b> Four modes (Design, Check, Make, Document) with a labelled tool ribbon and document tabs. Every study's result is drawn on the part. Drag a face, move it with the gizmo or type a dimension on the model; every feature has a property card, and design intelligence checks sourced rules and proposes fixes you can undo. New engines for strength, drawings with GD&T, CNC, sheet metal, cost and tolerances, and modules pinned from Form Studio's own mirror.</sub></p>
+<p align="center"><sub><b>New in 1.2.</b> Design intelligence: sourced rules, a critique, intent edits and feature repair. One feature per operation, with every value a parameter. Engines for strength, drawings with GD&T, CNC, sheet metal, cost and tolerances. Modules pinned from Form Studio's own mirror. <a href="#new-in-12">Details</a>.</sub></p>
 
 <p align="center">
   <img src="docs/readme/made-planetary.jpg" width="202" alt="A planetary gear stage: a steel sun gear, three cyan planets and a graphite ring gear.">
@@ -64,6 +64,28 @@ Parametric B-rep CAD, every requirement proved on the solid, on your computer.</
   </picture>
 </p>
 
+<a id="new-in-12"></a>
+## New in 1.2
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-proof-dark.svg">
+    <img src="docs/readme/feature-proof-light.svg" width="414" alt="The proof sheet of a bolted flange: the bore, the boss and the wall thickness pass; 4 x Ø5.2 mm on a Ø60 mm bolt circle fails, because the holes were made Ø5. One edit op, set_param hole_d = 5.2, rebuilds the holes, and all 4 requirements pass at r02.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-intel-dark.svg">
+    <img src="docs/readme/feature-intel-light.svg" width="414" alt="Design intelligence: the critique of the gusseted bracket in five parts; the safe fix root_r = 2 raises its score from 96.2 to 97.8 and can be undone. 12 design rules with their sources; preflight catches 20 of 20 of each new mistake, with 0 false alarms on 67 exemplars.">
+  </picture>
+</p>
+
+| | |
+|---|---|
+| **The proof sheet** | The brief's numbers become requirements with a tolerance and a source. An audit refuses a brief whose numbers cannot all hold, before any code. After each build the kernel measures every requirement on the solid and marks it PASS, FAIL or UNPROVEN, with the feature that must meet it. |
+| **Design intelligence** | Twelve design rules, each with its source, checked on the design's parameters. A critique in five parts (manufacturability, strength, aesthetics, editability, ergonomics) ranks fixes; a safe fix is applied as one revision and undone rule by rule. Intent edits ("taller", "stronger", "lighter") keep the ratios and leave the fits alone. A failing fillet, chamfer, boolean, loft or shell gets the known rewrites tried. Design tables make a checked family of variants, and any design can be explained in words. Preflight catches 20 of 20 of each new mistake before the kernel runs, with 0 false alarms on 67 exemplars ([benchmark](docs/benchmarks/design-intel.md)). |
+| **One feature per operation, every value a parameter** | A feature makes one operation. Preflight warns when one joins several, and one edit splits it, accepted only when the solid stays the same. Sizes, offsets, angles, counts and radii an agent writes become parameters named after the feature. |
+| **174 MCP tools** | Five new ones: `design_rules`, `intent_edit`, `repair_feature`, `design_table` and `explain_design`. |
+
+## How it works
 ## How it works
 
 <p align="center">
@@ -226,6 +248,13 @@ Also in Form Studio: makers' generators for name tags, lithophanes, Gridfinity b
 Download the app for your platform and open it. The first start installs what is missing (the standard-parts libraries, an agent and its sign-in, and a slicer only if you print), one click of consent each, in its own window.
 
 The first start asks what you want to make and installs only that: mechanical parts, an agent, photoreal renders, CAD exchange, mesh to CAD, or 3D printing. Turn any of them on later in Settings › Set up for.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-modules-dark.svg">
+    <img src="docs/readme/feature-modules-light.svg" width="414" alt="The module mirror: each module's files with their size and SHA-256, the Stable, Preview and Dev update channels and rollback.">
+  </picture>
+</p>
 
 **Modules come from Form Studio's own mirror, at the version it was tested with.** Every file a module or program uses is listed in a lock that ships with the app, with its size and SHA-256, and installs from the mirror into Form Studio's own folder, never a system folder and without administrator rights; a copy you installed yourself can run instead. A daily compatibility watch runs every new release of each program through Form Studio's adapters on macOS, Windows and Linux, and Settings › Modules says on each row whether the version that runs is known to work ([Compatibility](https://kaizensx.github.io/form-studio/compat/)). Settings › Setup & Updates measures this computer, lists what you have and what you need for what you make, sets it all up in one click, checks the health of what is installed with Repair, and takes app updates in Stable, Preview or Dev channels, applied on restart with one-click rollback ([docs/SETUP_AND_UPDATES.md](docs/SETUP_AND_UPDATES.md)).
 
