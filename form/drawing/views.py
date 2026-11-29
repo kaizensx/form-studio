@@ -142,22 +142,65 @@ def _segments(edges) -> np.ndarray:
     return np.asarray(out, float).reshape(-1, 4)
 
 
-def project(shape, view, hidden: bool = True, defl: float | None = None) -> dict:
-    """The solid seen along `view` (a name in VIEWS or a (direction, right) pair), by exact hidden-line removal."""
+POLY_FACES = 0         # freeform faces above which a view is projected on a mesh (HLRBRep_PolyAlgo), not exactly:
+                       # the exact silhouette search on one B-spline face of the headphones' cup ran past 3 minutes
+FREEFORM = ("BSPLINE", "BEZIER", "OFFSET", "REVOLUTION", "EXTRUSION", "OTHER")
+
+
+def freeform_faces(w) -> int:
+    """How many faces are freeform (B-spline, Bezier, offset, swept): the exact HLR's silhouette search
+    (Contap_Contour) on such faces is what takes minutes on an organic part."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_BezierSurface, GeomAbs_BSplineSurface, GeomAbs_OffsetSurface, \
+        GeomAbs_OtherSurface, GeomAbs_SurfaceOfExtrusion, GeomAbs_SurfaceOfRevolution
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+    free = (GeomAbs_BSplineSurface, GeomAbs_BezierSurface, GeomAbs_OffsetSurface, GeomAbs_OtherSurface,
+            GeomAbs_SurfaceOfExtrusion, GeomAbs_SurfaceOfRevolution)
+    n, ex = 0, TopExp_Explorer(w, TopAbs_FACE)
+    while ex.More():
+        if BRepAdaptor_Surface(TopoDS.Face(ex.Current())).GetType() in free:
+            n += 1
+        ex.Next()
+    return n
+
+
+def project(shape, view, hidden: bool = True, defl: float | None = None, poly: str | bool = "auto") -> dict:
+    """The solid seen along `view` (a name in VIEWS or a (direction, right) pair), by exact hidden-line removal; a
+    shape with more than POLY_FACES freeform faces (poly="auto"), or poly=True, is projected on its mesh instead
+    (HLRBRep_PolyAlgo: the same edges, outlines and hidden lines to the mesh's deflection, 0.2 % of the part), since
+    the exact silhouette search on freeform faces takes minutes per view. Dimensions are measured on the B-rep either
+    way. The result says which ("hlr")."""
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
     from OCP.HLRAlgo import HLRAlgo_Projector
-    from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
     d, x, _ = basis(view)
     w = getattr(shape, "wrapped", shape)
-    algo = HLRBRep_Algo()
-    algo.Add(w)
-    algo.Projector(HLRAlgo_Projector(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(*d), gp_Dir(*x))))
-    algo.Update()
-    algo.Hide()
-    h = HLRBRep_HLRToShape(algo)
+    bb = _bbox(w)
+    size = max(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2], 1e-6)
     if defl is None:
-        bb = _bbox(w)
-        defl = max(1e-3, 1e-3 * max(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]))
+        defl = max(1e-3, 1e-3 * size)
+    if poly == "auto":
+        poly = freeform_faces(w) > POLY_FACES
+    proj = HLRAlgo_Projector(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(*d), gp_Dir(*x)))
+    if poly:
+        from OCP.BRepMesh import BRepMesh_IncrementalMesh
+        from OCP.HLRBRep import HLRBRep_PolyAlgo, HLRBRep_PolyHLRToShape
+        BRepMesh_IncrementalMesh(w, max(0.01, 2e-3 * size), False, 0.35, True)
+        algo = HLRBRep_PolyAlgo()
+        algo.Load(w)
+        algo.Projector(proj)
+        algo.Update()
+        h = HLRBRep_PolyHLRToShape()
+        h.Update(algo)
+    else:
+        from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
+        algo = HLRBRep_Algo()
+        algo.Add(w)
+        algo.Projector(proj)
+        algo.Update()
+        algo.Hide()
+        h = HLRBRep_HLRToShape(algo)
     groups = {"visible": [h.VCompound(), h.OutLineVCompound()], "thin": [h.Rg1LineVCompound()]}
     if hidden:
         groups["hidden"] = [h.HCompound(), h.OutLineHCompound()]
@@ -169,6 +212,21 @@ def project(shape, view, hidden: bool = True, defl: float | None = None) -> dict
                 if c is not None:
                     c["layer"] = layer
                     edges.append(c)
+    if poly:
+        edges = _chain(edges)
+    # every true edge lies inside the solid's box seen along the view; HLR now and then returns a curve with a point
+    # far outside it (a B-spline sampled past its end, 2 m off on the pan-tilt head's isometric): not the part's
+    corners = [to2d((x_, y_, z_), view) for x_ in (bb[0], bb[3]) for y_ in (bb[1], bb[4]) for z_ in (bb[2], bb[5])]
+    lim = [min(c[0] for c in corners), min(c[1] for c in corners), max(c[0] for c in corners), max(c[1] for c in corners)]
+    tol_b = 0.02 * max(lim[2] - lim[0], lim[3] - lim[1], 1.0) + 0.5
+    ok_edges = []
+    for e in edges:
+        P = np.asarray(e["pts"], float) if e["kind"] == "poly" else _samples(e, 9)
+        if (P[:, 0] < lim[0] - tol_b).any() or (P[:, 0] > lim[2] + tol_b).any() or \
+                (P[:, 1] < lim[1] - tol_b).any() or (P[:, 1] > lim[3] + tol_b).any():
+            continue
+        ok_edges.append(e)
+    edges = ok_edges
     vis = [e for e in edges if e["layer"] != "hidden"]
     vseg = _segments(vis)
     tol = max(1e-3, defl * 2)
@@ -179,7 +237,46 @@ def project(shape, view, hidden: bool = True, defl: float | None = None) -> dict
         keep.append(e)
     keep = _dedupe(keep, tol)
     return {"view": view if isinstance(view, str) else "custom", "edges": [_round(e) for e in keep],
-            "box": _box2d(keep)}
+            "box": _box2d(keep), "hlr": "polygonal" if poly else "exact"}
+
+
+def _chain(edges: list) -> list:
+    """A mesh projection's short segments joined end to end into polylines, per layer (fewer, smoother strokes)."""
+    out = []
+    by = {}
+    for e in edges:
+        if e["kind"] == "line":
+            by.setdefault(e["layer"], []).append(e)
+        else:
+            out.append(e)
+    for layer, segs in by.items():
+        ends = {}
+        key = lambda p: (round(p[0], 4), round(p[1], 4))  # noqa: E731
+        for i, s in enumerate(segs):
+            for p in (s["a"], s["b"]):
+                ends.setdefault(key(p), []).append(i)
+        used = [False] * len(segs)
+        for i, s in enumerate(segs):
+            if used[i]:
+                continue
+            used[i] = True
+            pts = [list(s["a"]), list(s["b"])]
+            for forward in (True, False):
+                while True:
+                    tip = key(pts[-1] if forward else pts[0])
+                    nxt = next((j for j in ends.get(tip, []) if not used[j]), None)
+                    if nxt is None:
+                        break
+                    used[nxt] = True
+                    a, b = segs[nxt]["a"], segs[nxt]["b"]
+                    q = list(b) if key(a) == tip else list(a)
+                    if forward:
+                        pts.append(q)
+                    else:
+                        pts.insert(0, q)
+            out.append({"kind": "line", "a": pts[0], "b": pts[1], "layer": layer} if len(pts) == 2 else
+                       {"kind": "poly", "pts": pts, "layer": layer})
+    return out
 
 
 def _dedupe(edges, tol):

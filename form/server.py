@@ -964,6 +964,13 @@ def make_handler(st: Studio):
                     if action == "drawing_check":
                         from .drawing import check
                         return self._json(check.run(st, p, str(body["source"]), body.get("rows"), rev))
+                    kind = str(body.get("kind") or "part")
+                    if kind in ("assembly", "assembly_only"):    # the same call as the drawing tool's
+                        return self._json(dr.build_assembly(st, p, rev, sheet=body.get("sheet"),
+                                                            projection=body.get("projection"),
+                                                            parts=kind == "assembly"))
+                    if kind != "part":
+                        raise dr.DrawingError("kind must be part, assembly or assembly_only")
                     return self._json(dr.build(st, p, rev, sheet=body.get("sheet"), projection=body.get("projection"),
                                                prove=body.get("prove", True) is not False))
                 except dr.DrawingError as e:

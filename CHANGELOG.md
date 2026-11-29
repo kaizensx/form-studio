@@ -23,6 +23,20 @@
   with its views collapsed: it carried 88 dimensions, and their tiers take the same room at any scale, so no scale
   fitted. Now the views fix the scale and the search goes at most one ISO step below it. If the sheet still crowds,
   the least important dimensions are left out and listed in the report (`dropped`). The gearbox now draws at 1:2.
+- **Assembly drawings, second pass.** The parts list carries the part names, materials and bought-part designations
+  the design declares (6201-2Z ISO 15, ISO 8734 5×20, DIN 6885 4×4×18, DIN 705 collars, NEMA 17 motors), with a
+  Standard column; equal bought parts with different names are one item, and bought parts get no detail sheet.
+  Shafts, pins, keys and bolts the section runs along are drawn whole and unhatched (ISO 128-50). Balloon leaders
+  no longer cross. When the parts list would push the views below the scale that suits the assembly, its sheet goes
+  up to two sizes (the gearbox: A2 at 1:1 instead of A3 at 1:5). The engine route takes `kind` like the tool.
+- **A dimension is bound to its parameter by the faces its feature made, never by an equal number.** On the gearbox
+  the output carrier's Ø12 was bound to the planets' face width `t2` (also 12). A nudge that moves no equal size,
+  or an equal size made by another feature, now leaves the parameter unbound and says why; on a model with no
+  feature record, a value that equals two kinds of size stays unbound. Part sheets of an assembly bind this way.
+- **Drawings of freeform parts in seconds.** The headphones' drawing set took over 500 s: the exact hidden-line
+  removal spent minutes per view on B-spline faces. Parts with freeform faces are now projected on their mesh
+  (63 s for all 20 sheets); dimensions are still measured on the B-rep. An HLR edge that strays far outside the part
+  (2 m off on the pan-tilt head's isometric) is dropped.
 
 ### Changed
 

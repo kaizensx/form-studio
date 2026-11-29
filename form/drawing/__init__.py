@@ -484,7 +484,7 @@ def build_assembly(st, p: dict, n: int | None = None, sheet: str | None = None, 
     from ..studio import H
     r, spec, sheet, projection = _resolve(st, p, n, sheet, projection)
     gk = st.keys(p, r["n"])["geometry"]
-    key = H("drawing-assembly", VERSION, gk, sheet, projection, theme, parts, p["name"], _release_of(st, p, r["n"]),
+    key = H("drawing-assembly", VERSION, A.VERSION, gk, sheet, projection, theme, parts, p["name"], _release_of(st, p, r["n"]),
             massprops.study_key(st, p, r["n"]), sorted(formats))[:16]
     out_dir = st.dir(p["id"]) / "artifacts" / "side" / f"assembly-{key}"
     meta = out_dir / "assembly.json"
@@ -502,7 +502,8 @@ def build_assembly(st, p: dict, n: int | None = None, sheet: str | None = None, 
             x["material"] = m
     title = {k: v for k, v in _title(st, p, r, raw["assembly"]["measure"].get("volume")).items() if not k.startswith("_")}
     title.update(material="see parts list", mass="")
-    made = A.make_sheets(raw, title, sheet, projection, theme, details=parts)
+    made = A.make_sheets(raw, title, sheet, projection, theme, details=parts, params=_params(st.recipe(p, r["n"])),
+                         values=r["values"])
     files = A.write(made, out_dir, f"{p['id']}_r{r['n']:02d}_{sheet.replace(' ', '')}", formats)
     res = {"rev": r["n"], "key": key, "dir": str(out_dir), "files": files, "bom": made["bom"], "report": made["report"],
            "geometry": gk, "title": title}

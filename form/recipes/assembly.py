@@ -77,6 +77,8 @@ class Part:
     note: str = ""                              # the assembly step for this part, in the imperative ("Press the lid on.")
     material: str = ""                          # optional; the BOM otherwise uses the slicer's filament
     attach: str = ""                            # part id this one is rigidly fixed to (moves with it); "" = no rigid parent
+    standard: str = ""                          # a bought part's designation ("6201-2Z ISO 15", "ISO 8734 5x20"): the
+                                                # drawing's parts list names it
 
 
 @dataclass(frozen=True)

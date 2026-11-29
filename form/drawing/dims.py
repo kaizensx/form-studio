@@ -1,9 +1,18 @@
 """What to dimension, and which parameter each dimension is.
 
 Sizes come from the B-rep (views.measure): plane levels along each axis, cylinders (full: holes and bosses; partial:
-fillets and rounds), the axes of holes. A design parameter is bound to the size whose value it equals, preferring
-the size made by the parameter's own feature; when the drawing may build the design a second time with the parameter
-nudged, the binding is *proved* (the size moved by the nudge and nothing else claims it) rather than *matched*.
+fillets and rounds), the axes of holes. A design parameter
+is bound to a size by geometry provenance, never by an equal number alone:
+
+- *proved*: the design was built again with the parameter nudged and that size, and only that size, moved with it;
+- *matched*: the size equals the parameter and is made by the parameter's own feature (the faces it is measured
+  between carry that feature);
+- on a model with no feature record at all (an imported solid), by value only when the value names one kind of size
+  (a length along one axis, or a diameter): an equal diameter and an equal length are ambiguous, and the parameter is
+  left unbound rather than put on the wrong size.
+
+A nudge that moved no equal size, or an equal size made by another feature, leaves the parameter unbound and the
+report says why.
 
     cands = candidates(measure)
     b = bind(params, values, cands, perturbed)       # one row per parameter: bound, proved, or why not
@@ -95,16 +104,41 @@ def _factor(kind: str) -> tuple:
     return (1.0,) if kind != "diameter" else (1.0, 2.0)
 
 
+LIFTED = "Lifted from the code:"     # form.lift.MARK: a parameter the lifter made from a literal
+
+
+def lifted(p: dict) -> bool:
+    """A parameter the lifter made from a number written in the code (not one the design declared on purpose)."""
+    return str(p.get("doc") or "").startswith(LIFTED)
+
+
+def _kind_class(c: dict) -> tuple:
+    """What kind of size a candidate is, for telling an ambiguous value apart: a length along one axis (an overall
+    extent and the plane pair it is measured between are the same length), or a diameter, radius, bolt circle."""
+    k = c["kind"]
+    return ("linear" if k in ("linear", "pitch", "location") else k, c.get("axis"))
+
+
+def _fmt_hit(h) -> str:
+    c = h[0]
+    sym = {"diameter": "Ø", "pcd": "Ø", "radius": "R"}.get(c["kind"], "")
+    return f"{sym}{c['value']:g} {c['kind']}" + (f" along {c['axis']}" if c["kind"] in ("linear", "pitch") else "")
+
+
 def bind(params: list, values: dict, cands: list, perturbed: dict | None = None) -> list[dict]:
-    """Bind each size parameter to the candidate size it is. Returns one row per parameter."""
+    """Bind each size parameter to the candidate size it is, by geometry provenance (see the module docstring).
+    Returns one row per parameter."""
     perturbed = perturbed or {}
     rows = []
     taken = set()
+    known = any(c.get("features") for c in cands)          # does this model record which feature made each face?
     for p in params:
         key, v = p["key"], values.get(p["key"])
         row = {"param": key, "label": p.get("label", key), "feature": p.get("feature", ""), "value": v,
                "unit": p.get("unit", "mm"), "status": "not a size"}
-        if p.get("unit") != "mm" or v is None or not isinstance(v, (int, float)):
+        if lifted(p):
+            row["lifted"] = True
+        if p.get("unit") != "mm" or v is None or not isinstance(v, (int, float)) or isinstance(v, bool):
             rows.append(row)
             continue
         hits = []
@@ -115,7 +149,7 @@ def bind(params: list, values: dict, cands: list, perturbed: dict | None = None)
         pert = perturbed.get(key) or {}
         proof = None
         if hits and pert.get("error"):
-            row["why"] = "the nudged build failed, so the binding is by value: " + pert["error"][:160]
+            row["why"] = "the nudged build failed, so the binding is by provenance only: " + pert["error"][:160]
         if hits and pert.get("measure"):
             after = _index(candidates(pert["measure"]))
             before = _index(cands)
@@ -130,16 +164,39 @@ def bind(params: list, values: dict, cands: list, perturbed: dict | None = None)
                 hits, proof = good, True
             else:
                 proof = False
+        feat = p.get("feature") or ""
+        why_not = ""
+        if hits and proof is False:
+            # the design was built with this parameter nudged and no size equal to it moved: it is none of them
+            why_not = "nudging it moved none of the sizes equal to it"
+            hits = []
+        elif hits and proof is None:
+            if known and feat:
+                own = [h for h in hits if feat in (h[0].get("features") or [])]
+                if not own:
+                    why_not = (f"the sizes equal to it ({', '.join(sorted({_fmt_hit(h) for h in hits}))}) are made by "
+                               f"other features, not by {feat}")
+                hits = own
+            else:
+                classes = {_kind_class(h[0]) for h in hits}
+                if len(classes) > 1:
+                    why_not = (f"{len(classes)} different kinds of size equal it "
+                               f"({', '.join(sorted({_fmt_hit(h) for h in hits}))}) and the model records no feature "
+                               "that says which one it is")
+                    row["status"] = "ambiguous"
+                    hits = []
         if not hits:
-            row["status"] = "no size of its own"
+            if row["status"] != "ambiguous":
+                row["status"] = "no size of its own"
+            if why_not:
+                row["why"] = why_not
             if pert.get("measure"):
                 row["drives"] = _drives(cands, candidates(pert["measure"]))
             elif pert.get("error"):
                 row["why"] = "nudging it does not build: " + pert["error"]
             rows.append(row)
             continue
-        feat = p.get("feature") or ""
-        rank = {"diameter": 0, "radius": 0, "pitch": 1, "linear": 2}
+        rank = {"diameter": 0, "radius": 0, "pcd": 0, "pitch": 1, "linear": 2}
         hits.sort(key=lambda h: (h[0]["id"] in taken, feat not in h[0]["features"], h[0].get("overall", False) is False
                                  and h[0]["kind"] == "linear" and not h[0]["features"], rank.get(h[0]["kind"], 3),
                                  len(h[0]["features"]) != 1))
@@ -151,9 +208,8 @@ def bind(params: list, values: dict, cands: list, perturbed: dict | None = None)
             continue
         taken.add(c["id"])
         row.update(status="proved" if proof else "matched", candidate=c["id"], kind=c["kind"], factor=f,
-                   measured=c["value"], alternatives=len(hits) - 1)
-        if proof is False:
-            row["why"] = "the nudged build did not move this size alone; bound by value"
+                   measured=c["value"], alternatives=len(hits) - 1,
+                   provenance="nudged build" if proof else ("feature" if known and feat else "value (no feature record)"))
         rows.append(row)
     return rows
 
