@@ -29,6 +29,9 @@ QtObject {
     // aside, and the opening screen's lockup lands on the column's logo instead
     property Item columnLogo: null
     property bool logoHeld: false          // while the opening screen's lockup travels (Main.qml)
+    // macOS: where the window's close button starts, from the window's left edge (0: the top bar's own place,
+    // TopBar.buttonsX). Home's opened history holds the buttons in its head, inset as its other contents are.
+    property real buttonsLeft: 0
 
     // ── the tabs ──
     property var tabs: []                  // [{ key, kind, id, title, full, icon }] of the design in front; the model is not in it

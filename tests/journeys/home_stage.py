@@ -104,6 +104,11 @@ def run(ui):
     ui.check(abs(centre_x(ui, comp) - win_cx) < 2, "folded: the question has not moved, still on the window's centre")
     ui.check(abs(hist.mapToItem(None, 0, 0).y() - fold_top) < 1 and abs(hist.width() - 44) < 1,
              "folded: the rail stands where the workspace's rail does, as wide")
+    if fold_top != cap_y:
+        # on a Mac the window buttons and the mark stand in a title capsule above the rail, on the rail's left edge
+        cap = ui.item("historyTitleCap", timeout=5)
+        cp = cap.mapToItem(None, 0, 0)
+        ui.check(ui._shown(cap) and abs(cp.x() - edge) < 1 and abs(cp.y() - cap_y) < 1, f"folded: the title capsule above the rail: {cp.x()}, {cp.y()}")
     ui.settle(1500)
     ui.shot("home-stage-folded")
     ui.click(ui.item("historyUnfold"))

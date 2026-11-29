@@ -38,7 +38,10 @@ Column {
 
     Row { spacing: 8; x: -13
         Btn { objectName: "aboutLicences"; kind: "quiet"; icon: "scroll_text"; text: "Open-source licences"
-            tip: "Settings › About › Licences"; onClicked: Store.openSettings("about") } }
+            tip: "Settings › About › Licences"; onClicked: Store.openSettings("about") }
+        // Form Studio is free and open source: a quiet way to support it, always here
+        Btn { objectName: "aboutSponsor"; kind: "quiet"; icon: "heart"; text: "Sponsor"; tip: "Form Studio is free and open source. Opens github.com/sponsors/kaizensx in your browser."
+            onClicked: Store.sponsorOpen() } }
     Txt { kind: "fine"; width: parent.width
         text: "Form Studio runs on this computer. It sends nothing anywhere on its own; an agent you connect uses your own account with its provider." }
 }

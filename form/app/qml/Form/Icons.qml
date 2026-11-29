@@ -23,6 +23,7 @@ QtObject {
         "separator_vertical": "\ue1c9",
         "panel_top": "\ue435",
         "link": "\ue102",
+        "heart": "\ue0f2",
         "gamepad_2": "\ue0df",
         "triangle": "\ue192",
         "mic": "\ue118",

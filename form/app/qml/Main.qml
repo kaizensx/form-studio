@@ -49,7 +49,8 @@ Window {
     onWidthChanged: { later.restart(); buttons.restart() } onHeightChanged: { later.restart(); buttons.restart() }
     // macOS: the window buttons sit on the top row's centre line, as far in from the side as the row's capsules begin
     // below the top (TopBar.buttonsX); AppKit puts them back after a resize or full screen, so they are moved again then
-    function centerButtons() { if (mac && !full && !headless) Bridge.centerWindowButtons(win, top.capY * 2 + top.capH, top.buttonsX) }
+    function centerButtons() { if (mac && !full && !headless) Bridge.centerWindowButtons(win, top.capY * 2 + top.capH, Frame.buttonsLeft > 0 ? Frame.buttonsLeft : top.buttonsX) }
+    Connections { target: Frame; function onButtonsLeftChanged() { buttons.restart() } }
     Timer { id: buttons; interval: 0; onTriggered: win.centerButtons() }
     onVisibilityChanged: buttons.restart()
     onActiveChanged: buttons.restart()
@@ -254,7 +255,10 @@ Window {
     MorphFrame { id: morph; anchors.fill: parent; z: 85
         to: { var p = stage.mapToItem(null, 0, 0); return Qt.rect(p.x, p.y, stage.width, stage.height) } }
     Connections { target: Store; function onMorphFrom(r) { morph.play(r) } }
-    Toasts { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 18; z: 80 }
+    Toasts { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 18; z: 80
+        anchors.bottomMargin: 18 + (sponsorNote.visible ? sponsorNote.height + 8 : 0) }
+    // the one gentle note about sponsoring, in the toasts' corner (Store.sponsorNote)
+    SponsorNote { id: sponsorNote; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 18; z: 79 }
     ActivityBar { y: 0; width: parent.width; z: 70; barH: top.capY * 2 + top.capH; slotX: top.freeX; slotW: top.freeW
         capH: top.capH; modesX: top.modesX; modesW: top.modesW
         dropX: win.plates ? talk.barX + talk.barW / 2 : -1 }          // named engine work over 300 ms, with progress
