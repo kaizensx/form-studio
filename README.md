@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/readme/lockup-dark.svg">
-    <img src="brand/readme/lockup-light.svg" alt="Form Studio" height="48">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner.png">
+    <img src="docs/readme/banner-light.png" width="828" alt="Form Studio. Describe anything. The open-source AI CAD studio. MIT, macOS, Windows, Linux. Beside it, the two-stage planetary gearbox pulled apart, drawn as CAD.">
   </picture>
 </p>
 
@@ -44,7 +44,7 @@ Open source, MIT licensed, on your own computer: macOS, Windows and Linux.</p>
 
 ## Designed in Form Studio
 
-Three assemblies designed in Form Studio's own engine, the way an agent works: a brief whose numbers become requirements, a feature plan, the first feature, then one feature per edit, then the parts, joints, mates and explode offsets, then the exports and the checks. Each drawing is the kernel's own meshes, drawn as the app draws them (light-grey parts in the dark theme, each part in its design colour in the light theme), pulling apart along each part's declared explode offset. Every value below is read from the files the engine exported into [`showcase/`](showcase/); [`scripts/readme_showcase.py`](scripts/readme_showcase.py) draws the pictures and writes this section from them. They are 3D models for machining: nothing here was made or measured physically, and strength, gear tooth load and bearing life are not analysed ([what the checks do and do not show](showcase/README.md#what-these-checks-do-and-do-not-show)).
+Six multi-part designs made in Form Studio's own engine, the way an agent works: a brief whose numbers become requirements, a feature plan, the first feature, then one feature per edit, then the parts, joints, mates and explode offsets, then the exports and the checks. Three are engineering assemblies (a gearbox, a pan-tilt head, a bench vise) and three are consumer products (headphones, a mechanical keyboard, a desk lamp). Each drawing is the kernel's own meshes, drawn as the app draws them (light-grey parts in the dark theme, each part in its design colour in the light theme), pulling apart along each part's declared explode offset. Every value below is read from the files the engine exported into [`showcase/`](showcase/); [`scripts/readme_showcase.py`](scripts/readme_showcase.py) draws the pictures and writes this section from them. All six are 3D models, not prints: nothing here was made or measured physically ([what each folder holds and what the checks show](showcase/README.md)).
 
 <!-- showcase:start (scripts/readme_showcase.py writes this section) -->
 ### Two-stage planetary gearbox
@@ -52,18 +52,18 @@ Three assemblies designed in Form Studio's own engine, the way an agent works: a
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-planetary-gearbox-dark.svg">
-    <img src="docs/readme/showcase-planetary-gearbox-light.svg" width="828" alt="Two-stage planetary gearbox, drawn from the CAD kernel's meshes: 25 parts, 116.0 × 116.0 × 140.0 mm, pulling apart along each part's explode offset. Proof sheet: 9 of 9 requirements proved (r40).">
+    <img src="docs/readme/showcase-planetary-gearbox-light.svg" width="828" alt="Two-stage planetary gearbox, drawn from the CAD kernel's meshes: 25 parts, 116.0 × 116.0 × 140.0 mm, pulling apart along each part's explode offset. Proof sheet: 9 of 9 requirements proved (r41).">
   </picture>
 </p>
 
-**Proof sheet: 9 of 9 requirements proved (r40)** · checks: 49 of 49 pass · 25 parts · 116.0 × 116.0 × 140.0 mm · [`showcase/planetary-gearbox/`](showcase/planetary-gearbox/)
+**Proof sheet: 9 of 9 requirements proved (r41)** · checks: 49 of 49 pass · 25 parts · 116.0 × 116.0 × 140.0 mm · [`showcase/planetary-gearbox/`](showcase/planetary-gearbox/)
 
 <details>
 <summary>The brief, the proof sheet, the 36 features and every check</summary>
 
 **The brief.** A two-stage planetary gearbox, 25:1, machined aluminium housing and steel gears: input pinion shaft on a 6000 bearing in an O-ring sealed input cover, two planetary stages with three planets each, caged carriers on pressed dowels, keyed Ø12 output shaft on a 6201 and a 6001 bearing, and a mounting flange with 4 x Ø6.6 on a 100 mm bolt circle.
 
-**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r40, with the feature that must meet it:
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r41, with the feature that must meet it:
 
 | Requirement | Feature | Measured | Tolerance | Evidence | Status |
 |---|---|---|---|---|---|
@@ -136,7 +136,7 @@ Three assemblies designed in Form Studio's own engine, the way an agent works: a
 | Cover spigot fit H7/g6 at 56 mm, clearance max | 0.059 mm | ISO 286 |
 | Reference: H7/f7 at 5 mm, clearance max | 0.034 mm | ISO 286 |
 
-**Every check** at r40:
+**Every check** at r41:
 
 | Check | Value | Evidence | Status |
 |---|---|---|---|
@@ -179,7 +179,7 @@ Three assemblies designed in Form Studio's own engine, the way an agent works: a
 | Planet 1.3 on its dowel: contact fit | 0.01 mm | computed | PASS |
 | Planet 2.3 on its dowel: contact fit | 0.01 mm | computed | PASS |
 | Input shaft moves freely | 0 mm³ at 97 positions | computed | PASS |
-| Stage 1 carrier moves freely | 0 mm³ at 77 positions | computed | PASS |
+| Stage 1 carrier moves freely | 0 mm³ at 59 positions | computed | PASS |
 | Output shaft moves freely | 0 mm³ at 13 positions | computed | PASS |
 | Stage 1 planet 1 spin moves freely | 0 mm³ at 129 positions | computed | PASS |
 | Stage 1 planet 2 spin moves freely | 0 mm³ at 129 positions | computed | PASS |
@@ -187,10 +187,485 @@ Three assemblies designed in Form Studio's own engine, the way an agent works: a
 | Stage 2 planet 1 spin moves freely | 0 mm³ at 129 positions | computed | PASS |
 | Stage 2 planet 2 spin moves freely | 0 mm³ at 129 positions | computed | PASS |
 | Stage 2 planet 3 spin moves freely | 0 mm³ at 129 positions | computed | PASS |
-| Assembly checks finished in their time budget | 202.9 s of 600 s | computed | PASS |
+| Assembly checks finished in their time budget | 236.1 s of 600 s | computed | PASS |
 | Re-imported in FreeCAD | valid · Δ 0.000% volume | computed | PASS |
 
 Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 4762).
+
+</details>
+
+### Over-ear headphones
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-headphones-dark.svg">
+    <img src="docs/readme/showcase-headphones-light.svg" width="828" alt="Over-ear headphones, drawn from the CAD kernel's meshes: 19 parts, 247.6 × 92.0 × 234.8 mm, pulling apart along each part's explode offset. Proof sheet: 3 of 3 requirements proved (r20).">
+  </picture>
+</p>
+
+**Proof sheet: 3 of 3 requirements proved (r20)** · checks: 26 of 26 pass · 19 parts · 247.6 × 92.0 × 234.8 mm · [`showcase/headphones/`](showcase/headphones/)
+
+<details>
+<summary>The brief, the proof sheet, the 15 features and every check</summary>
+
+**The brief.** Wireless over-ear headphones of original design: sculpted ear cups lofted through soft superellipse sections with an inlaid cap and a shadow gap, pillow ear cushions, a baffle and driver inside each cup, a power button and a USB-C port in the right cup, cups that tilt in arc yokes, sliders for size, fold hinges at the headband ends, and a lofted headband with a soft pad.
+
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r20, with the feature that must meet it:
+
+| Requirement | Feature | Measured | Tolerance | Evidence | Status |
+|---|---|---|---|---|---|
+| 19 separate part(s) | Edge rounds | 19 solid(s) | exact | computed | PASS |
+| Ø40 mm boss | Driver | Ø40 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø3.1 mm bore | Yoke pivot holes | Ø3.1 mm (nearest) | ±0.1 mm | computed | PASS |
+
+**Features**, in build order, with the parameters each one reads (value and provenance):
+
+| Feature | Parameters |
+|---|---|
+| Ear cup shell | `cup_d` 28 mm (assumed), `cup_h` 92 mm (assumed), `cup_n` 2.6  (assumed), `cup_w` 76 mm (assumed), `tilt` 8 deg (assumed), `wall` 2.2 mm (assumed) |
+| Baffle ledge | `cup_h` 92 mm (assumed), `cup_n` 2.6  (assumed), `cup_w` 76 mm (assumed), `ledge_extrude_amount` 1.2 mm (assumed), `ledge_extrude_amount_2` 1.2 mm (assumed), `ledge_pos_z` 2.8 mm (assumed), `wall` 2.2 mm (assumed) |
+| Yoke pivot holes | `pivot_holes_cylinder_height_offset` 20 mm (assumed), `pivot_holes_cylinder_radius` 1.55 mm (assumed) |
+| Cap | `cap_gap` 0.8 mm (assumed), `cap_value_offset` 0.685 mm (assumed), `cap_value_offset_2` 0.685 mm (assumed), `cup_d` 28 mm (assumed), `cup_h` 92 mm (assumed), `cup_w` 76 mm (assumed) |
+| Baffle | `baffle_cylinder_height` 10 mm (assumed), `baffle_cylinder_height_2` 10 mm (assumed), `baffle_cylinder_radius` 18 mm (assumed), `baffle_cylinder_radius_2` 1.2 mm (assumed), `baffle_extrude_amount` 2 mm (assumed), `baffle_pos_x_offset` 28 mm (assumed), `baffle_pos_y_offset` 20 mm (assumed), `baffle_pos_z` 0.8 mm (assumed), `baffle_range_count` 3  (assumed), `cup_h` 92 mm (assumed), `cup_n` 2.6  (assumed), `cup_w` 76 mm (assumed), `wall` 2.2 mm (assumed) |
+| Driver | `driver_cylinder_height` 1.8 mm (assumed), `driver_cylinder_height_2` 6.4 mm (assumed), `driver_cylinder_height_3` 8 mm (assumed), `driver_cylinder_radius` 20 mm (assumed), `driver_cylinder_radius_2` 17.4 mm (assumed), `driver_cylinder_radius_3` 11 mm (assumed), `driver_pos_z` -1 mm (assumed), `driver_pos_z_2` -1 mm (assumed), `driver_pos_z_3` 0.7 mm (assumed), `driver_pos_z_4` 7 mm (assumed) |
+| Cushion | `cup_h` 92 mm (assumed), `cup_n` 2.6  (assumed), `cup_w` 76 mm (assumed), `cushion_t` 22 mm (assumed), `ear_h` 62 mm (assumed), `ear_w` 46 mm (assumed) |
+| Power button and port | `controls_cylinder_height` 12 mm (assumed), `controls_cylinder_radius` 0.75 mm (assumed), `controls_extrude_amount` 14 mm (assumed), `controls_extrude_amount_2` 12 mm (assumed), `controls_plane_origin` 30 mm (assumed), `controls_plane_origin_2` -14 mm (assumed), `controls_plane_origin_3` -50 mm (assumed), `controls_plane_x_dir` 1 mm (assumed), `controls_plane_x_dir_2` 1 mm (assumed), `controls_plane_z_dir` 1 mm (assumed), `controls_plane_z_dir_2` 1 mm (assumed), `controls_pos_x_offset` 8 mm (assumed), `controls_pos_z` -50 mm (assumed), `controls_xm_offset` 12 mm (assumed) |
+| Power button | `button_extrude_amount` 4.4 mm (assumed), `button_plane_origin` 33.2 mm (assumed), `button_plane_origin_2` -14 mm (assumed), `button_plane_x_dir` 1 mm (assumed), `button_plane_z_dir` 1 mm (assumed), `button_xm_offset` 12 mm (assumed) |
+| Yoke | `cup_n` 2.6  (assumed), `yoke_bosses` 1 mm (assumed), `yoke_bosses_2` -1 mm (assumed), `yoke_box_height` 10 mm (assumed), `yoke_box_length` 8.4 mm (assumed), `yoke_box_width` 3.4 mm (assumed), `yoke_cylinder_height` 5 mm (assumed), `yoke_cylinder_height_2` 8 mm (assumed), `yoke_cylinder_radius` 5.5 mm (assumed), `yoke_cylinder_radius_2` 1.5 mm (assumed), `yoke_e_offset` 2 mm (assumed), `yoke_extrude_amount` 8 mm (assumed), `yoke_pins` 1 mm (assumed), `yoke_pins_2` -1 mm (assumed), `yoke_pos_y_offset` 0.5 mm (assumed), `yoke_pos_y_offset_2` 4.5 mm (assumed), `yoke_pos_z_offset` 1 mm (assumed), `yoke_pos_z_offset_2` 2 mm (assumed), `yoke_range_count` 17  (assumed), `yoke_rise` 52 mm (assumed), `yoke_value_offset` 5 mm (assumed) |
+| Slider | `hinge_z` 104 mm (assumed), `slider_box_height_offset` 8.2 mm (assumed), `slider_box_height_offset_2` 2 mm (assumed), `slider_box_length` 8 mm (assumed), `slider_box_width` 3 mm (assumed), `slider_pos_z_offset` 2 mm (assumed), `slider_safe_fillet_arg3` 1 mm (assumed), `yoke_rise` 52 mm (assumed) |
+| Hinge block | `hinge_box_height` 15 mm (assumed), `hinge_box_length` 8.4 mm (assumed), `hinge_box_width` 3.4 mm (assumed), `hinge_cylinder_height` 17.6 mm (assumed), `hinge_cylinder_radius` 6 mm (assumed), `hinge_extrude_amount` 15.8 mm (assumed), `hinge_extrude_amount_2` 6.6 mm (assumed), `hinge_pos_z_offset` 22 mm (assumed), `hinge_pos_z_offset_2` 6.6 mm (assumed), `hinge_pos_z_offset_3` 23 mm (assumed), `hinge_safe_fillet_arg3` 2 mm (assumed), `hinge_z` 104 mm (assumed) |
+| Headband | `band_rx` 105 mm (assumed), `band_rz` 80 mm (assumed), `band_t` 8 mm (assumed), `band_w` 30 mm (assumed), `headband_box_height` 7 mm (assumed), `headband_box_length` 12 mm (assumed), `headband_cylinder_radius` 6 mm (assumed), `headband_pts` 1 mm (assumed), `headband_pts_2` 1 mm (assumed), `headband_safe_fillet_arg3` 3 mm (assumed), `headband_value` 1 mm (assumed), `headband_value_2` -1 mm (assumed), `headband_value_3` 1 mm (assumed), `headband_value_4` -1 mm (assumed), `headband_w_offset` 9.2 mm (assumed), `headband_yc_offset` 9 mm (assumed), `headband_yc_offset_2` 0.2 mm (assumed), `headband_yc_offset_3` 9.2 mm (assumed), `hinge_z` 104 mm (assumed) |
+| Headband pad | `band_pad_inset_offset` 0.6 mm (assumed), `band_pad_inset_offset_2` 5 mm (assumed), `band_pad_pts` 0.55 mm (assumed), `band_pad_pts_10` 0.3 mm (assumed), `band_pad_pts_2` 0.3 mm (assumed), `band_pad_pts_3` 0.88 mm (assumed), `band_pad_pts_4` 0.75 mm (assumed), `band_pad_pts_5` 1 mm (assumed), `band_pad_pts_6` 1 mm (assumed), `band_pad_pts_7` 0.88 mm (assumed), `band_pad_pts_8` 0.75 mm (assumed), `band_pad_pts_9` 0.55 mm (assumed), `band_t` 8 mm (assumed), `band_w` 30 mm (assumed) |
+| Edge rounds | `cup_d` 28 mm (assumed), `edge_rounds_value` 0.8 mm (assumed), `edge_rounds_value_2` 0.5 mm (assumed), `edge_rounds_value_3` 0.6 mm (assumed), `edge_rounds_value_4` 0.5 mm (assumed), `edge_rounds_value_5` 0.8 mm (assumed), `edge_rounds_value_6` 0.6 mm (assumed) |
+
+**Derived values**, computed from the parameters:
+
+| Value | | How |
+|---|---|---|
+| Width over the cups | 247.6 mm | 2 (gap / 2 + cushion + cup depth + cap) |
+| Ear opening area | 2436.174 mm2 | superellipse area 4ab G(1+1/n)^2 / G(1+2/n) |
+
+**Every check** at r20:
+
+| Check | Value | Evidence | Status |
+|---|---|---|---|
+| 19 valid parts | 19 solids | computed | PASS |
+| Export mesh is closed | 2,171,776 triangles | computed | PASS |
+| STL matches the CAD solid | 0.030% volume | computed | PASS |
+| Overall size | 247.6 × 92.0 × 234.8 mm | computed | PASS |
+| Thinnest feature | 0.80 mm | heuristic | PASS |
+| Parts do not overlap when assembled | 0 mm³ | computed | PASS |
+| Smallest gap between parts | 0.05 mm | computed | PASS |
+| Slider in the yoke's socket: contact fit | 0 mm | computed | PASS |
+| Cap on the cup: contact fit | 0 mm | computed | PASS |
+| Baffle on its ledge: contact fit | 0 mm | computed | PASS |
+| Driver on the baffle: contact fit | 0 mm | computed | PASS |
+| Cushion on the cup's rim: contact fit | 0 mm | computed | PASS |
+| Slider in the yoke's socket: contact fit | 0 mm | computed | PASS |
+| Cap on the cup: contact fit | 0 mm | computed | PASS |
+| Baffle on its ledge: contact fit | 0 mm | computed | PASS |
+| Driver on the baffle: contact fit | 0 mm | computed | PASS |
+| Cushion on the cup's rim: contact fit | 0 mm | computed | PASS |
+| Fold, R moves freely | 0 mm³ at 97 positions | computed | PASS |
+| Size slider, R moves freely | 0 mm³ at 81 positions | computed | PASS |
+| Cup tilt, R moves freely | 0 mm³ at 9 positions | computed | PASS |
+| Fold, L moves freely | 0 mm³ at 97 positions | computed | PASS |
+| Size slider, L moves freely | 0 mm³ at 81 positions | computed | PASS |
+| Cup tilt, L moves freely | 0 mm³ at 9 positions | computed | PASS |
+| Button press moves freely | 0 mm³ at 6 positions | computed | PASS |
+| Assembly checks finished in their time budget | 29.7 s of 600 s | computed | PASS |
+| Re-imported in FreeCAD | valid · Δ 0.002% volume | computed | PASS |
+
+</details>
+
+### 65 percent mechanical keyboard
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-keyboard-65-dark.svg">
+    <img src="docs/readme/showcase-keyboard-65-light.svg" width="828" alt="65 percent mechanical keyboard, drawn from the CAD kernel's meshes: 153 parts, 331.2 × 121.9 × 34.1 mm, pulling apart along each part's explode offset. Proof sheet: 4 of 4 requirements proved (r34).">
+  </picture>
+</p>
+
+**Proof sheet: 4 of 4 requirements proved (r34)** · checks: 235 of 235 pass · 153 parts · 331.2 × 121.9 × 34.1 mm · [`showcase/keyboard-65/`](showcase/keyboard-65/)
+
+<details>
+<summary>The brief, the proof sheet, the 24 features and every check</summary>
+
+**The brief.** A gasket-mounted 65 percent mechanical keyboard of original design: 68 keys on a 19.05 mm pitch, a split case (top half and bottom half) with a tucked underside and a crowned top frame, a floating plate on four gasket strips, MX-style switch envelopes on a PCB with a USB-C receptacle, plate stabilisers under the four long keys, sculpted keycaps on a cylindrical row profile, two flip-out feet and two front pads.
+
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r34, with the feature that must meet it:
+
+| Requirement | Feature | Measured | Tolerance | Evidence | Status |
+|---|---|---|---|---|---|
+| 153 separate part(s) | Badge | 153 solid(s) | exact | computed | PASS |
+| Ø6 mm boss | Alpha keycaps | Ø6 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø2.1 mm bore | Foot pockets | Ø2.1 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø2 mm boss | Flip-out feet | Ø2 mm (nearest) | ±0.1 mm | computed | PASS |
+
+**Features**, in build order, with the parameters each one reads (value and provenance):
+
+| Feature | Parameters |
+|---|---|
+| Bottom case | `case_bottom_extrude_amount` 30 mm (assumed), `case_bottom_extrude_amount_offset` 4 mm (assumed), `corner_r` 10 mm (assumed), `floor` 6 mm (assumed), `split_z` 16.6 mm (assumed) |
+| Gasket ledges | `gasket_w` 4 mm (assumed), `ledges_box_length_offset` 0.5 mm (assumed), `ledges_box_width_offset` 12 mm (assumed), `ledges_pos_x_offset` 0.5 mm (assumed), `ledges_value` 1 mm (assumed), `ledges_value_2` -1 mm (assumed), `ledges_z0_offset` 0.2 mm (assumed) |
+| USB-C port | `usb_port_extrude_amount` 40 mm (assumed), `usb_port_plane_origin_offset` -6 mm (assumed), `usb_port_plane_origin_offset_2` 2 mm (assumed), `usb_port_plane_origin_offset_3` 1.63 mm (assumed), `usb_port_plane_x_dir` 1 mm (assumed), `usb_port_plane_z_dir` 1 mm (assumed) |
+| Foot pockets | `foot_pockets_box_height` 5.2 mm (assumed), `foot_pockets_box_length` 34 mm (assumed), `foot_pockets_box_width` 18 mm (assumed), `foot_pockets_cylinder_height` 40 mm (assumed), `foot_pockets_cylinder_radius` 1.05 mm (assumed), `foot_pockets_pos_y_offset` 13 mm (assumed), `foot_pockets_pos_z` -1 mm (assumed), `foot_pockets_pos_z_2` 2.1 mm (assumed), `foot_pockets_value_offset` 30 mm (assumed), `foot_pockets_value_offset_2` 30 mm (assumed), `foot_pockets_yp_offset` 10.6 mm (assumed) |
+| Front pad recesses | `pad_recesses_cylinder_height` 1.1 mm (assumed), `pad_recesses_cylinder_radius` 6.25 mm (assumed), `pad_recesses_pos_y_offset` 12 mm (assumed), `pad_recesses_pos_z` -0.1 mm (assumed), `pad_recesses_value_offset` 20 mm (assumed), `pad_recesses_value_offset_2` 20 mm (assumed) |
+| Badge recess | `badge_recess_extrude_amount` 1 mm (assumed), `badge_recess_plane_origin` 9 mm (assumed), `badge_recess_plane_origin_offset` 0.2 mm (assumed), `badge_recess_plane_x_dir` 1 mm (assumed), `badge_recess_plane_z_dir` -1 mm (assumed) |
+| Top case | `corner_r` 10 mm (assumed), `crown_r` 3 mm (assumed), `split_z` 16.6 mm (assumed), `top_z` 24.2 mm (assumed) |
+| Key opening with a rounded mouth | `key_opening_value_offset` 0.85 mm (assumed), `key_opening_value_offset_2` 0.85 mm (assumed), `split_z` 16.6 mm (assumed), `top_z` 24.2 mm (assumed) |
+| Plate | `plate_rectanglerounded_radius` 3 mm (assumed), `plate_t` 1.5 mm (specified) |
+| Switch cutouts | `cutout` 14 mm (specified), `plate_t` 1.5 mm (specified), `switch_cutouts_box_height_offset` 2 mm (assumed), `switch_cutouts_pos_z_offset` 1 mm (assumed) |
+| Stabiliser cutouts | `plate_t` 1.5 mm (specified), `stab_cutouts_box_height_offset` 2 mm (assumed), `stab_cutouts_box_length` 7 mm (assumed), `stab_cutouts_box_width` 12.5 mm (assumed), `stab_cutouts_pos_y_offset` 1.9 mm (assumed), `stab_cutouts_pos_z_offset` 1 mm (assumed), `stab_cutouts_value` -1 mm (assumed), `stab_cutouts_value_2` 1 mm (assumed) |
+| PCB | `pcb_rectanglerounded_radius` 1.5 mm (assumed), `pcb_rectanglerounded_width_offset` 0.6 mm (assumed), `pcb_t` 1.6 mm (specified), `pcb_value_offset` 4.5 mm (assumed), `pcb_value_offset_2` 1.5 mm (assumed) |
+| USB-C receptacle | `receptacle_box_height` 3.26 mm (assumed), `receptacle_box_height_2` 1 mm (assumed), `receptacle_box_length` 8.94 mm (assumed), `receptacle_box_length_2` 7 mm (assumed), `receptacle_box_width` 7.35 mm (assumed), `receptacle_box_width_2` 7 mm (assumed), `receptacle_pos_x_offset` -6 mm (assumed), `receptacle_pos_x_offset_2` -2 mm (assumed), `receptacle_pos_y_offset` 1 mm (assumed), `receptacle_pos_y_offset_2` 7.35 mm (assumed), `receptacle_pos_z_offset` 0.01 mm (assumed), `receptacle_yb_offset` 4.5 mm (assumed) |
+| Bottom gaskets | `gasket_t` 2 mm (assumed), `gasket_w` 4 mm (assumed), `gaskets_bottom_rectanglerounded_height_offse` 30 mm (assumed), `gaskets_bottom_rectanglerounded_radius` 1.2 mm (assumed), `gaskets_bottom_value` 1 mm (assumed), `gaskets_bottom_value_2` -1 mm (assumed) |
+| Top gaskets | `gasket_t` 2 mm (assumed), `gasket_w` 4 mm (assumed), `gaskets_top_rectanglerounded_height_offset` 30 mm (assumed), `gaskets_top_rectanglerounded_radius` 1.2 mm (assumed), `gaskets_top_value` 1 mm (assumed), `gaskets_top_value_2` -1 mm (assumed) |
+| Switches (MX-style envelope) | `cutout` 14 mm (specified), `switches_box_height` 3.6 mm (assumed), `switches_box_height_2` 3.6 mm (assumed), `switches_box_height_offset` 4.95 mm (assumed), `switches_box_height_offset_2` 0.1 mm (assumed), `switches_box_length` 4 mm (assumed), `switches_box_length_2` 1.2 mm (assumed), `switches_box_length_offset` 0.05 mm (assumed), `switches_box_width` 1.2 mm (assumed), `switches_box_width_2` 4 mm (assumed), `switches_box_width_offset` 0.05 mm (assumed), `switches_pos_z_offset` 4.95 mm (assumed), `switches_pos_z_offset_2` 6.5 mm (assumed) |
+| Plate stabilisers | `stabilisers_box_height_offset` 0.6 mm (assumed), `stabilisers_box_height_offset_2` 3.3 mm (assumed), `stabilisers_box_height_offset_3` 3.3 mm (assumed), `stabilisers_box_height_offset_4` 3.4 mm (assumed), `stabilisers_box_height_offset_5` 3.6 mm (assumed), `stabilisers_box_height_offset_6` 3.6 mm (assumed), `stabilisers_box_length` 6.9 mm (assumed), `stabilisers_box_length_2` 4 mm (assumed), `stabilisers_box_length_3` 1.2 mm (assumed), `stabilisers_box_width` 12.4 mm (assumed), `stabilisers_box_width_2` 1.2 mm (assumed), `stabilisers_box_width_3` 4 mm (assumed), `stabilisers_cylinder_radius` 0.75 mm (assumed), `stabilisers_k` 1 mm (assumed), `stabilisers_pos_y_offset` 8 mm (assumed), `stabilisers_pos_y_offset_2` 1.9 mm (assumed), `stabilisers_pos_z_offset` 1.6 mm (assumed), `stabilisers_pos_z_offset_2` 0.6 mm (assumed), `stabilisers_pos_z_offset_3` 3.3 mm (assumed), `stabilisers_value` -1 mm (assumed), `stabilisers_value_2` 1 mm (assumed) |
+| Alpha keycaps | `cap_gap` 7 mm (assumed), `dish` 0.6 mm (assumed), `h0` 11 mm (assumed), `h1` 9.6 mm (assumed), `h2` 8.8 mm (assumed), `h3` 9.2 mm (assumed), `h4` 9.2 mm (assumed), `t0` 9 deg (assumed), `t1` 5 deg (assumed), `t2` 0 deg (assumed), `t3` -5 deg (assumed), `t4` -7 deg (assumed) |
+| Modifier keycaps | placed from the features before it |
+| Accent keycaps | placed from the features before it |
+| Spacebar | placed from the features before it |
+| Flip-out feet | `feet_cylinder_height` 32 mm (assumed), `feet_cylinder_height_2` 37.8 mm (assumed), `feet_cylinder_radius` 1.8 mm (assumed), `feet_cylinder_radius_2` 1 mm (assumed), `feet_extrude_amount` 3.6 mm (assumed), `feet_pos_x_offset` 16 mm (assumed), `feet_pos_x_offset_2` 18.9 mm (assumed), `feet_pos_y_offset` 6 mm (assumed), `feet_pos_z` 0.3 mm (assumed), `feet_pos_z_2` 2.1 mm (assumed), `feet_pos_z_3` 2.1 mm (assumed), `feet_rectanglerounded_height` 12 mm (assumed), `feet_rectanglerounded_radius` 2 mm (assumed), `feet_rectanglerounded_width` 32 mm (assumed), `feet_value_offset` 30 mm (assumed), `feet_value_offset_2` 30 mm (assumed), `feet_yp_offset` 10.6 mm (assumed) |
+| Front pads | `pads_cylinder_height` 1.6 mm (assumed), `pads_cylinder_radius` 6 mm (assumed), `pads_pos_y_offset` 12 mm (assumed), `pads_pos_z` -0.6 mm (assumed), `pads_safe_fillet_arg3` 0.5 mm (assumed), `pads_value_offset` 20 mm (assumed), `pads_value_offset_2` 20 mm (assumed) |
+| Badge | `badge_extrude_amount` 1 mm (assumed), `badge_plane_origin` 9 mm (assumed), `badge_plane_origin_offset` 0.8 mm (assumed), `badge_plane_x_dir` 1 mm (assumed), `badge_plane_z_dir` 1 mm (assumed) |
+
+**Derived values**, computed from the parameters:
+
+| Value | | How |
+|---|---|---|
+| Keys | 68  | 65 % layout, 16 u x 5 rows |
+| Case width | 331.2 mm | 16 u + 2 (plate margin + 1.6 + wall) |
+| Case depth | 121.65 mm | 5 u + 2 (plate margin + 1.6 + wall) |
+| Plate top over the PCB | 5 mm | MX-style stack |
+
+**Every check** at r34:
+
+| Check | Value | Evidence | Status |
+|---|---|---|---|
+| 153 valid parts | 153 solids | computed | PASS |
+| Export mesh is closed | 1,729,216 triangles | computed | PASS |
+| STL matches the CAD solid | 0.054% volume | computed | PASS |
+| Overall size | 331.2 × 121.9 × 34.1 mm | computed | PASS |
+| Thinnest feature | 0.85 mm | heuristic | PASS |
+| Parts do not overlap when assembled | 0 mm³ | computed | PASS |
+| Smallest gap between parts | 0.05 mm | computed | PASS |
+| Top case on the bottom case: contact fit | 0 mm | computed | PASS |
+| Bottom gasket on its ledge: contact fit | 0 mm | computed | PASS |
+| Bottom gasket on its ledge: contact fit | 0 mm | computed | PASS |
+| Plate on the bottom gasket: contact fit | 0 mm | computed | PASS |
+| Plate on the bottom gasket: contact fit | 0 mm | computed | PASS |
+| Top gasket on the plate: contact fit | 0 mm | computed | PASS |
+| Top gasket on the plate: contact fit | 0 mm | computed | PASS |
+| Top case on the top gasket: contact fit | 0 mm | computed | PASS |
+| Top case on the top gasket: contact fit | 0 mm | computed | PASS |
+| Pad in its recess: contact fit | 0 mm | computed | PASS |
+| Pad in its recess: contact fit | 0 mm | computed | PASS |
+| Badge in its recess: contact fit | 0 mm | computed | PASS |
+| Keycap Esc on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Esc in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Esc on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 1 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 1 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 1 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 2 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 2 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 2 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 3 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 3 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 3 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 4 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 4 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 4 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 5 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 5 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 5 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 6 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 6 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 6 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 7 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 7 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 7 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 8 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 8 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 8 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 9 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 9 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 9 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap 0 on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch 0 in the plate: contact fit | 0 mm | computed | PASS |
+| Switch 0 on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap - on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch - in the plate: contact fit | 0 mm | computed | PASS |
+| Switch - on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap = on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch = in the plate: contact fit | 0 mm | computed | PASS |
+| Switch = on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Backspace on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Backspace in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Backspace on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Stabiliser Backspace in the plate: contact fit | 0.05 mm | computed | PASS |
+| Stabiliser Backspace stems in the keycap: contact fit | 0.05 mm | computed | PASS |
+| Keycap Home on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Home in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Home on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Tab on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Tab in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Tab on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Q on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Q in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Q on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap W on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch W in the plate: contact fit | 0 mm | computed | PASS |
+| Switch W on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap E on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch E in the plate: contact fit | 0 mm | computed | PASS |
+| Switch E on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap R on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch R in the plate: contact fit | 0 mm | computed | PASS |
+| Switch R on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap T on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch T in the plate: contact fit | 0 mm | computed | PASS |
+| Switch T on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Y on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Y in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Y on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap U on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch U in the plate: contact fit | 0 mm | computed | PASS |
+| Switch U on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap I on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch I in the plate: contact fit | 0 mm | computed | PASS |
+| Switch I on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap O on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch O in the plate: contact fit | 0 mm | computed | PASS |
+| Switch O on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap P on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch P in the plate: contact fit | 0 mm | computed | PASS |
+| Switch P on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap [ on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch [ in the plate: contact fit | 0 mm | computed | PASS |
+| Switch [ on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap ] on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch ] in the plate: contact fit | 0 mm | computed | PASS |
+| Switch ] on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap \ on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch \ in the plate: contact fit | 0 mm | computed | PASS |
+| Switch \ on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap PgUp on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch PgUp in the plate: contact fit | 0 mm | computed | PASS |
+| Switch PgUp on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Caps on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Caps in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Caps on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap A on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch A in the plate: contact fit | 0 mm | computed | PASS |
+| Switch A on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap S on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch S in the plate: contact fit | 0 mm | computed | PASS |
+| Switch S on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap D on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch D in the plate: contact fit | 0 mm | computed | PASS |
+| Switch D on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap F on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch F in the plate: contact fit | 0 mm | computed | PASS |
+| Switch F on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap G on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch G in the plate: contact fit | 0 mm | computed | PASS |
+| Switch G on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap H on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch H in the plate: contact fit | 0 mm | computed | PASS |
+| Switch H on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap J on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch J in the plate: contact fit | 0 mm | computed | PASS |
+| Switch J on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap K on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch K in the plate: contact fit | 0 mm | computed | PASS |
+| Switch K on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap L on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch L in the plate: contact fit | 0 mm | computed | PASS |
+| Switch L on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap ; on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch ; in the plate: contact fit | 0 mm | computed | PASS |
+| Switch ; on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap ' on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch ' in the plate: contact fit | 0 mm | computed | PASS |
+| Switch ' on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Enter on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Enter in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Enter on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Stabiliser Enter in the plate: contact fit | 0.05 mm | computed | PASS |
+| Stabiliser Enter stems in the keycap: contact fit | 0.05 mm | computed | PASS |
+| Keycap PgDn on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch PgDn in the plate: contact fit | 0 mm | computed | PASS |
+| Switch PgDn on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Shift on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Shift in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Shift on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Stabiliser Shift in the plate: contact fit | 0.05 mm | computed | PASS |
+| Stabiliser Shift stems in the keycap: contact fit | 0.05 mm | computed | PASS |
+| Keycap Z on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Z in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Z on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap X on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch X in the plate: contact fit | 0 mm | computed | PASS |
+| Switch X on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap C on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch C in the plate: contact fit | 0 mm | computed | PASS |
+| Switch C on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap V on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch V in the plate: contact fit | 0 mm | computed | PASS |
+| Switch V on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap B on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch B in the plate: contact fit | 0 mm | computed | PASS |
+| Switch B on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap N on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch N in the plate: contact fit | 0 mm | computed | PASS |
+| Switch N on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap M on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch M in the plate: contact fit | 0 mm | computed | PASS |
+| Switch M on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap , on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch , in the plate: contact fit | 0 mm | computed | PASS |
+| Switch , on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap . on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch . in the plate: contact fit | 0 mm | computed | PASS |
+| Switch . on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap / on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch / in the plate: contact fit | 0 mm | computed | PASS |
+| Switch / on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Shift R on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Shift R in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Shift R on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Up on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Up in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Up on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap End on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch End in the plate: contact fit | 0 mm | computed | PASS |
+| Switch End on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Ctrl on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Ctrl in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Ctrl on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Super on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Super in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Super on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Alt on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Alt in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Alt on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Space on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Space in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Space on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Stabiliser Space in the plate: contact fit | 0.05 mm | computed | PASS |
+| Stabiliser Space stems in the keycap: contact fit | 0.05 mm | computed | PASS |
+| Keycap Alt R on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Alt R in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Alt R on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Fn on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Fn in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Fn on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Ctrl R on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Ctrl R in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Ctrl R on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Left on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Left in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Left on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Down on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Down in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Down on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Keycap Right on its stem: contact fit | 0.05 mm | computed | PASS |
+| Switch Right in the plate: contact fit | 0 mm | computed | PASS |
+| Switch Right on the PCB: contact fit | 0.05 mm | computed | PASS |
+| Left foot moves freely | 0 mm³ at 13 positions | computed | PASS |
+| Right foot moves freely | 0 mm³ at 13 positions | computed | PASS |
+| Assembly checks finished in their time budget | 9.7 s of 600 s | computed | PASS |
+| Re-imported in FreeCAD | valid · Δ 0.000% volume | computed | PASS |
+
+</details>
+
+### Articulated desk lamp
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-desk-lamp-dark.svg">
+    <img src="docs/readme/showcase-desk-lamp-light.svg" width="828" alt="Articulated desk lamp, drawn from the CAD kernel's meshes: 14 parts, 429.6 × 161.0 × 318.4 mm, pulling apart along each part's explode offset. Proof sheet: 4 of 4 requirements proved (r28).">
+  </picture>
+</p>
+
+**Proof sheet: 4 of 4 requirements proved (r28)** · checks: 18 of 18 pass · 14 parts · 429.6 × 161.0 × 318.4 mm · [`showcase/desk-lamp/`](showcase/desk-lamp/)
+
+<details>
+<summary>The brief, the proof sheet, the 23 features and every check</summary>
+
+**The brief.** An articulated LED desk lamp of original design: a weighted base turned from a tense spline profile with a steel weight and a soft pad, a turret that swivels on a spigot, a lower arm of side plates joined by spacer tubes, a single tapering upper arm, torsion springs and knurled tension knobs at the shoulder and the elbow, a knurled knob at the head, and a sculpted head lofted through superellipse sections with vent slots, an LED board on posts and a recessed diffuser; cable guides through the arm spacers, a channel under the upper arm and an exit under the base.
+
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r28, with the feature that must meet it:
+
+| Requirement | Feature | Measured | Tolerance | Evidence | Status |
+|---|---|---|---|---|---|
+| 14 separate part(s) | Elbow spring | 14 solid(s) | exact | computed | PASS |
+| Ø158 mm boss | Base pad | Ø158 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø20.2 mm bore | Weight pocket and spigot bore | Ø20.2 mm (nearest) | ±0.1 mm | computed | PASS |
+| Ø127.2 mm boss | Steel weight | Ø127.2 mm (nearest) | ±0.1 mm | computed | PASS |
+
+**Features**, in build order, with the parameters each one reads (value and provenance):
+
+| Feature | Parameters |
+|---|---|
+| Weighted base | `base_h` 32 mm (assumed), `base_prof` 30 mm (assumed), `base_prof_2` 26 mm (assumed), `base_prof_offset` 0.5 mm (assumed), `base_prof_offset_2` 0.12 mm (assumed), `base_prof_offset_3` 3 mm (assumed), `base_prof_offset_4` 0.38 mm (assumed), `base_prof_offset_5` 0.78 mm (assumed), `base_prof_offset_6` 0.69 mm (assumed), `base_prof_offset_7` 0.47 mm (assumed), `base_prof_offset_8` 0.91 mm (assumed), `base_prof_offset_9` 0.6 mm (assumed), `base_r` 80 mm (assumed) |
+| Weight pocket and spigot bore | `base_cavity_cylinder_height` 15 mm (assumed), `base_cavity_cylinder_height_2` 40 mm (assumed), `base_cavity_cylinder_height_3` 5 mm (assumed), `base_cavity_cylinder_radius` 64 mm (assumed), `base_cavity_cylinder_radius_2` 10.1 mm (assumed), `base_cavity_cylinder_radius_3` 26 mm (assumed), `base_cavity_pos_z` -1 mm (assumed), `base_cavity_pos_z_2` 10 mm (assumed), `base_cavity_pos_z_offset` 1 mm (assumed), `base_h` 32 mm (assumed) |
+| Cable exit | `base_r` 80 mm (assumed), `cable_exit_box_height` 7 mm (assumed), `cable_exit_box_length_offset` 60 mm (assumed), `cable_exit_box_width` 8 mm (assumed), `cable_exit_pos_x_offset` 64 mm (assumed), `cable_exit_pos_z` -1 mm (assumed) |
+| Steel weight | `weight_box_height` 40 mm (assumed), `weight_box_length` 30 mm (assumed), `weight_box_width` 9 mm (assumed), `weight_cylinder_height` 13.8 mm (assumed), `weight_cylinder_height_2` 20 mm (assumed), `weight_cylinder_radius` 63.6 mm (assumed), `weight_cylinder_radius_2` 4 mm (assumed), `weight_pos_x` -50 mm (assumed), `weight_pos_z` 0.2 mm (assumed), `weight_pos_z_2` -1 mm (assumed) |
+| Base pad | `base_r` 80 mm (assumed), `pad_cylinder_height` 2.5 mm (assumed), `pad_cylinder_radius_offset` 1 mm (assumed), `pad_pos_z` -2.5 mm (assumed), `pad_safe_chamfer_arg3` 0.8 mm (assumed) |
+| Turret | `base_h` 32 mm (assumed), `hub_r` 11 mm (assumed), `turret_box_height_offset` 0.5 mm (assumed), `turret_box_length_offset` 4 mm (assumed), `turret_box_width` 13.2 mm (assumed), `turret_pos_z_offset` 0.5 mm (assumed), `turret_top_offset` 2.5 mm (assumed) |
+| Turret cable bore | `hub_r` 11 mm (assumed), `turret_bore_cylinder_height_offset` 4 mm (assumed), `turret_bore_cylinder_height_offset_2` 10 mm (assumed), `turret_bore_cylinder_radius` 3.5 mm (assumed), `turret_bore_pos_z` 10 mm (assumed) |
+| Lower arm | `hub_r` 11 mm (assumed), `lower_arm_pos_y_offset` 10 mm (assumed), `lower_arm_tubes` 0.35 mm (assumed), `lower_arm_tubes_2` 0.7 mm (assumed), `lower_arm_value` 1 mm (assumed), `lower_arm_value_2` -1 mm (assumed), `lower_arm_value_3` 7 mm (assumed), `lower_arm_value_4` 13 mm (assumed), `lower_arm_value_5` -13 mm (assumed), `lower_arm_value_6` -7 mm (assumed), `lower_deg` 100 deg (assumed), `lower_l` 240 mm (assumed) |
+| Cable guides through the spacers | `lower_channel_value` 0.35 mm (assumed), `lower_channel_value_2` 0.7 mm (assumed), `lower_deg` 100 deg (assumed), `lower_l` 240 mm (assumed) |
+| Spring posts | placed from the features before it |
+| Upper arm | `hub_r` 11 mm (assumed) |
+| Upper arm cable channel | `hub_r` 11 mm (assumed), `upper_channel_box_height` 4 mm (assumed), `upper_channel_box_width` 3 mm (assumed), `upper_channel_l_offset` 20 mm (assumed), `upper_channel_mid_offset` 5 mm (assumed), `upper_channel_mid_offset_2` 5 mm (assumed), `upper_deg` -10 deg (assumed), `upper_l` 280 mm (assumed) |
+| Head shell | `hd_hi` 40 deg (assumed), `hd_lo` -40 deg (assumed), `head_h` 26 mm (assumed), `head_l` 140 mm (assumed), `head_top_offset` 1.6 mm (assumed), `head_w` 60 mm (assumed), `head_wall` 2 mm (assumed) |
+| Head cheeks | `head_h` 26 mm (assumed), `head_neck_extrude_amount_offset` 3 mm (assumed), `head_neck_pos_z_offset` 3 mm (assumed), `head_neck_value` 6.4 mm (assumed), `head_neck_value_2` 10.4 mm (assumed), `head_neck_value_3` -10.4 mm (assumed), `head_neck_value_4` -6.4 mm (assumed), `hub_r` 11 mm (assumed) |
+| Diffuser ledge and board posts | `head_h` 26 mm (assumed), `head_l` 140 mm (assumed), `head_ledge_cylinder_height_offset` 14.6 mm (assumed), `head_ledge_cylinder_radius` 3 mm (assumed), `head_ledge_extrude_amount` 1 mm (assumed), `head_ledge_extrude_amount_2` 1 mm (assumed), `head_ledge_pos_x_offset` 0.45 mm (assumed), `head_ledge_pos_z_offset` 3 mm (assumed), `head_ledge_pos_z_offset_2` 14.6 mm (assumed), `head_ledge_posts` 1 mm (assumed), `head_ledge_posts_2` -1 mm (assumed), `head_w` 60 mm (assumed), `head_wall` 2 mm (assumed) |
+| Vent slots | `head_h` 26 mm (assumed), `vents_extrude_amount` 12 mm (assumed), `vents_plane_origin_offset` 8 mm (assumed), `vents_plane_x_dir` 1 mm (assumed), `vents_plane_z_dir` 1 mm (assumed), `vents_tools` -8 mm (assumed), `vents_tools_2` 8 mm (assumed), `vents_tools_3` 16 mm (assumed), `vents_tools_4` 24 mm (assumed) |
+| LED board | `head_l` 140 mm (assumed), `head_w` 60 mm (assumed), `led_box_height` 0.9 mm (assumed), `led_box_length` 3 mm (assumed), `led_box_width` 3 mm (assumed), `led_extrude_amount` 1.6 mm (assumed), `led_leds` -36 mm (assumed), `led_leds_2` -18 mm (assumed), `led_leds_3` 18 mm (assumed), `led_leds_4` 36 mm (assumed), `led_leds_5` -8 mm (assumed), `led_leds_6` 8 mm (assumed), `led_pos_z_offset` 13 mm (assumed), `led_pos_z_offset_2` 12.2 mm (assumed) |
+| Diffuser | `diffuser_value_offset` 0.3 mm (assumed), `diffuser_value_offset_2` 0.3 mm (assumed), `head_l` 140 mm (assumed), `head_w` 60 mm (assumed), `head_wall` 2 mm (assumed) |
+| Shoulder knob (knurled) | placed from the features before it |
+| Elbow knob (knurled) | placed from the features before it |
+| Head knob (knurled) | placed from the features before it |
+| Shoulder spring | placed from the features before it |
+| Elbow spring | placed from the features before it |
+
+**Derived values**, computed from the parameters:
+
+| Value | | How |
+|---|---|---|
+| Reach to the head's tip | 348.871 mm | shoulder + both arms + head |
+| Diffuser height above the desk | 212.732 mm | head pivot - 20 - head height + 1 |
+| Head tip beyond the base rim | 268.871 mm | reach - base radius |
+
+**Every check** at r28:
+
+| Check | Value | Evidence | Status |
+|---|---|---|---|
+| 14 valid parts | 14 solids | computed | PASS |
+| Export mesh is closed | 994,546 triangles | computed | PASS |
+| STL matches the CAD solid | 0.037% volume | computed | PASS |
+| Overall size | 429.6 × 161.0 × 318.4 mm | computed | PASS |
+| Thinnest feature | 0.84 mm | heuristic | PASS |
+| Parts do not overlap when assembled | 0 mm³ | computed | PASS |
+| Smallest gap between parts | 0.20 mm | computed | PASS |
+| Turret on the base: contact fit | 0 mm | computed | PASS |
+| Weight in its pocket: contact fit | 0 mm | computed | PASS |
+| Pad under the base: contact fit | 0 mm | computed | PASS |
+| LED board on its posts: contact fit | 0 mm | computed | PASS |
+| Diffuser on its ledge: contact fit | 0 mm | computed | PASS |
+| Swivel moves freely | 0 mm³ at 25 positions | computed | PASS |
+| Shoulder moves freely | 0 mm³ at 33 positions | computed | PASS |
+| Elbow moves freely | 0 mm³ at 65 positions | computed | PASS |
+| Head tilt moves freely | 0 mm³ at 65 positions | computed | PASS |
+| Assembly checks finished in their time budget | 11.7 s of 600 s | computed | PASS |
+| Re-imported in FreeCAD | valid · Δ 0.002% volume | computed | PASS |
 
 </details>
 
@@ -199,18 +674,18 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-pan-tilt-head-dark.svg">
-    <img src="docs/readme/showcase-pan-tilt-head-light.svg" width="828" alt="Pan-tilt head, drawn from the CAD kernel's meshes: 13 parts, 235.0 × 110.0 × 248.5 mm, pulling apart along each part's explode offset. Proof sheet: 8 of 8 requirements proved (r36).">
+    <img src="docs/readme/showcase-pan-tilt-head-light.svg" width="828" alt="Pan-tilt head, drawn from the CAD kernel's meshes: 13 parts, 235.0 × 110.0 × 248.5 mm, pulling apart along each part's explode offset. Proof sheet: 8 of 8 requirements proved (r37).">
   </picture>
 </p>
 
-**Proof sheet: 8 of 8 requirements proved (r36)** · checks: 19 of 19 pass · 13 parts · 235.0 × 110.0 × 248.5 mm · [`showcase/pan-tilt-head/`](showcase/pan-tilt-head/)
+**Proof sheet: 8 of 8 requirements proved (r37)** · checks: 19 of 19 pass · 13 parts · 235.0 × 110.0 × 248.5 mm · [`showcase/pan-tilt-head/`](showcase/pan-tilt-head/)
 
 <details>
 <summary>The brief, the proof sheet, the 34 features and every check</summary>
 
 **The brief.** A two-axis pan-tilt head driven by two NEMA 17 steppers (31 mm square bolt pattern, Ø22 pilot): the pan motor under the base deck drives the yoke spindle through a beam coupling, the spindle runs in two 608 bearings in a ribbed column and is held by a DIN 705 collar; the tilt cradle runs on Ø8 trunnions in a 608 in each ribbed yoke arm and is driven by the second NEMA 17 through a beam coupling. Cable channels run through the base deck, the yoke plate and up both arms.
 
-**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r36, with the feature that must meet it:
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r37, with the feature that must meet it:
 
 | Requirement | Feature | Measured | Tolerance | Evidence | Status |
 |---|---|---|---|---|---|
@@ -271,7 +746,7 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 | Tilt axis height above the bench | 227.5 mm | stack of the base, column and yoke |
 | NEMA 17 hole circle | 43.841 mm | 31 mm square x sqrt 2 |
 
-**Every check** at r36:
+**Every check** at r37:
 
 | Check | Value | Evidence | Status |
 |---|---|---|---|
@@ -292,7 +767,7 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 | Coupling on the tilt motor shaft: contact fit | 0 mm | computed | PASS |
 | Pan moves freely | 0 mm³ at 160 positions | computed | PASS |
 | Tilt moves freely | 0 mm³ at 119 positions | computed | PASS |
-| Assembly checks finished in their time budget | 69.8 s of 300 s | computed | PASS |
+| Assembly checks finished in their time budget | 116.1 s of 300 s | computed | PASS |
 | Re-imported in FreeCAD | valid · Δ 0.012% volume | computed | PASS |
 
 Bought parts: 4 x M3 x 8 socket screw (ISO 4762); 4 x M3 x 8 socket screw (ISO 4762); 4 x M4 x 8 socket screw (ISO 4762).
@@ -304,18 +779,18 @@ Bought parts: 4 x M3 x 8 socket screw (ISO 4762); 4 x M3 x 8 socket screw (ISO 4
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-precision-vise-dark.svg">
-    <img src="docs/readme/showcase-precision-vise-light.svg" width="828" alt="Precision bench vise, drawn from the CAD kernel's meshes: 9 parts, 311.5 × 122.0 × 94.0 mm, pulling apart along each part's explode offset. Proof sheet: 6 of 6 requirements proved (r29).">
+    <img src="docs/readme/showcase-precision-vise-light.svg" width="828" alt="Precision bench vise, drawn from the CAD kernel's meshes: 9 parts, 311.5 × 122.0 × 94.0 mm, pulling apart along each part's explode offset. Proof sheet: 6 of 6 requirements proved (r30).">
   </picture>
 </p>
 
-**Proof sheet: 6 of 6 requirements proved (r29)** · checks: 16 of 16 pass · 9 parts · 311.5 × 122.0 × 94.0 mm · [`showcase/precision-vise/`](showcase/precision-vise/)
+**Proof sheet: 6 of 6 requirements proved (r30)** · checks: 16 of 16 pass · 9 parts · 311.5 × 122.0 × 94.0 mm · [`showcase/precision-vise/`](showcase/precision-vise/)
 
 <details>
 <summary>The brief, the proof sheet, the 24 features and every check</summary>
 
 **The brief.** A precision bench vise with 90 mm jaws and 0.5 to 80 mm opening: a Tr16x4 lead screw (ISO 2904, 4 mm lead) turns in a 6002 bearing (15 x 32 x 9) in the end block, held by a DIN 705 collar, and drives a replaceable nut under the moving jaw; the moving jaw is guided by a tongue in a T-slot and held down by the nut's flange under the ways; both jaws carry replaceable jaw plates on ISO 10642 M6 countersunk screws; a crank handle on a 14 mm hex.
 
-**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r29, with the feature that must meet it:
+**Proof sheet.** Each requirement of the brief, measured by the kernel on the solid of r30, with the feature that must meet it:
 
 | Requirement | Feature | Measured | Tolerance | Evidence | Status |
 |---|---|---|---|---|---|
@@ -365,7 +840,7 @@ Bought parts: 4 x M3 x 8 socket screw (ISO 4762); 4 x M3 x 8 socket screw (ISO 4
 | Self-locking margin (friction angle - lead angle, mu 0.15 assumed) | 3.631 deg | atan(mu / cos 15 deg) - lead angle; > 0 holds under load |
 | Thread pitch diameter d2 | 14 mm | ISO 2904: d - P/2 |
 
-**Every check** at r29:
+**Every check** at r30:
 
 | Check | Value | Evidence | Status |
 |---|---|---|---|
@@ -383,7 +858,7 @@ Bought parts: 4 x M3 x 8 socket screw (ISO 4762); 4 x M3 x 8 socket screw (ISO 4
 | Nut flange under the ways: slip fit | 0.10 mm | computed | PASS |
 | Lead screw turn moves freely | 0 mm³ at 97 positions | computed | PASS |
 | Jaw travel moves freely | 0 mm³ at 33 positions | computed | PASS |
-| Assembly checks finished in their time budget | 26.1 s of 300 s | computed | PASS |
+| Assembly checks finished in their time budget | 35.6 s of 300 s | computed | PASS |
 | Re-imported in FreeCAD | valid · Δ 0.000% volume | computed | PASS |
 
 Bought parts: 4 x M6 x 16 countersunk screw (ISO 10642); 4 x M5 x 50 socket screw (ISO 4762).

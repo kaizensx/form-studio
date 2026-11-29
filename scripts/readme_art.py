@@ -470,9 +470,10 @@ class Camera:
 
 CLAY = T["clay"]
 # How finely a drawing is written: coordinates per pixel (10: 0.1 px), outline simplification (px), the step between
-# tone bands, the shortest visible edge run kept (px) and the smallest filled shape kept (its box's longer side, px). The defaults are the README's feature cards; a script with
+# tone bands, the shortest visible edge run kept (px) and the smallest filled shape kept (its box's longer side, px) and
+# the width each fill is stroked in its own colour (it closes the seams, and the gaps a dropped shape leaves). The defaults are the README's feature cards; a script with
 # heavy assemblies (readme_showcase.py) sets coarser values for smaller files.
-DRAW = {"grid": 10, "simplify": 0.12, "band": 0.018, "min_edge": 0.0, "min_fill": 0.0}
+DRAW = {"grid": 10, "simplify": 0.12, "band": 0.018, "min_edge": 0.0, "min_fill": 0.0, "fill_w": 0.6}
 
 
 def shade(normals: np.ndarray, cam: Camera, base=CLAY) -> list:
@@ -743,7 +744,7 @@ def draw_solid(cam: Camera, tris: np.ndarray, W: float, H: float, edges: np.ndar
     paths = []
     for c, batch in batches:
         d = merged_outline(tris[batch], xy[batch])
-        paths.append('<path d="%s" fill="%s" stroke="%s" stroke-width=".6" stroke-linejoin="round"/>' % (d, c, c))
+        paths.append('<path d="%s" fill="%s" stroke="%s" stroke-width="%s" stroke-linejoin="round"/>' % (d, c, c, f1(DRAW["fill_w"])))
     groups = edge_groups if edge_groups is not None else ([(edges, edge_ink)] if edges is not None and len(edges) else [])
     epath = "".join(_visible_edges(cam, np.asarray(e, float), zb, ink, edge_w, edge_join) for e, ink in groups if len(e))
     return "".join(paths), epath
