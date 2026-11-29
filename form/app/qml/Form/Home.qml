@@ -334,7 +334,7 @@ Item {
                                     : Store.printOn && Store.newPurposeEffective === "print" ? "Describe it. Form Studio engineers it: real, editable CAD, checked and sliced for your printer. Drop a photo, a part or a sketch too."
                                                                  : "Describe it. Form Studio engineers it: real, editable CAD you can check, render and export. Drop a photo, a part or a sketch too." }
                             Item { width: 1; height: home.fresh ? 24 : 26 }
-                            Item { width: 1; height: notice.shown ? notice.height + 14 : 0 }
+                            Item { id: noticeSlot; width: 1; height: notice.shown ? notice.height + 14 : 0 }
                         }
                         Row { objectName: "homeChatting"; visible: home.chatting; spacing: 8; anchors.horizontalCenter: parent.horizontalCenter
                             Btn { objectName: "homeNewDesign"; kind: "primary"; icon: "plus"; text: "New design"; keys: "Ctrl+N"; onClicked: Store.startNew() }
@@ -413,9 +413,9 @@ Item {
                         readonly property var talk: home.talks.length ? home.talks[0] : null
                         readonly property var made: talk ? Store.convDesigns(talk).filter(function (d) { return d.live }) : []
                         readonly property string pid: made.length ? made[made.length - 1].project : ""
-                        readonly property bool shown: home.stage && !home.chatting && (concepts || !!talk)
+                        readonly property bool shown: home.stage && (concepts || (!home.chatting && !!talk))      // concepts waiting for a pick show even while a conversation is open
                         visible: shown
-                        width: heroCol.width; height: 64; x: heroCol.x; y: heroCol.y + eyebrow.height + title.height + 26
+                        width: heroCol.width; height: 64; x: heroCol.x; y: heroCol.y + noticeSlot.y
                         opacity: 0; transform: Translate { id: noticeLift }
                         Arrive { item: notice; lift: noticeLift; beat: 0 }
                         Glass { anchors.fill: parent; radius: Theme.rPane; flat: true }
