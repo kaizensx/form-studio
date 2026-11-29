@@ -24,7 +24,7 @@ Column {
         : kind === "topology" ? [String(Math.max(0, (r.history || []).length - 1)), "iterations" + (r.converged ? ", converged" : ", stopped before converging")]
         : kind === "lattice" ? [Results.fmt(r.density.measured !== null && r.density.measured !== undefined ? r.density.measured : r.density.computed, ""), "relative density, " + r.label]
         : kind === "scan" ? [F.fmt(100 * r.stats.within_tol_share, 1) + " %", "of the scan within ±" + Results.fmt(r.tolerance, "mm")]
-        : kind === "front" ? [String(r.front.length), r.app === "inverse" ? "variants on the front" : "orientations on the front"]
+        : kind === "front" && r.front ? [String(r.front.length), r.app === "inverse" ? "variants on the front" : "orientations on the front"]
         : kind === "motion" && r.clearance && r.clearance.min ? [Results.fmt(r.clearance.min.clearance_mm, ""), "mm smallest gap, at " + Results.fmt(r.clearance.min.t, "s")] : null
     spacing: 10
 
@@ -204,7 +204,7 @@ Column {
                 tip: "Write this orientation to the print setup: exports, checks and the slice follow it"; onClicked: Results.useOrientation() }
             Btn { objectName: "orientAsDesigned"; small: true; kind: "quiet"; text: "As designed"; onClicked: Results.clearPoint() } }
     }
-    Txt { visible: rc.kind === "front"; width: parent.width; kind: "fine"; tone: 3; text: rc.kind === "front" ? rc.r.open + " " + rc.r.note : "" }
+    Txt { visible: rc.kind === "front"; width: parent.width; kind: "fine"; tone: 3; text: rc.kind === "front" ? [rc.r.open, rc.r.note].filter(function (t) { return !!t }).join(" ") : "" }
 
     // ── the drawing: what is selected on the sheet ──
     Txt { visible: rc.kind === "drawing"; width: parent.width; kind: "fine"; tone: 2

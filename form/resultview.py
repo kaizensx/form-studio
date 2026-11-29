@@ -64,8 +64,11 @@ def _sentence(t: str) -> str:
 
 def _none(e: dict | None, kind: str, why: str = "") -> dict:
     e = e or {}
-    return {"kind": kind, "id": e.get("id", ""), "state": e.get("state", "never"), "title": e.get("label", ""),
-            "why": why or e.get("why") or "", "rev": e.get("rev"), "head": e.get("head")}
+    out = {"kind": kind, "id": e.get("id", ""), "state": e.get("state", "never"), "title": e.get("label", ""),
+           "why": why or e.get("why") or "", "rev": e.get("rev"), "head": e.get("head")}
+    if kind == "front":      # a search not run yet: an empty front, so the chart and the card read nothing, not undefined
+        out.update({"points": [], "front": [], "axes": [], "open": "", "note": ""})
+    return out
 
 
 def describe(st, p: dict, sid: str, opts: dict | None = None) -> dict:

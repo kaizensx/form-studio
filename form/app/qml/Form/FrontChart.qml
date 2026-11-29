@@ -8,7 +8,7 @@ Item {
     id: fc
     property var r: null
     readonly property var axes: r ? r.axes : []
-    readonly property var pts: r ? r.points : []
+    readonly property var pts: r && r.points ? r.points : []      // a search not run yet has no points
     readonly property real padL: 16
     readonly property real padB: 30
     readonly property real padT: 26                 // the second axis's name sits on one line above the plot
