@@ -119,7 +119,7 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `624708d9` (2026-11-29). 2 merged, 0 superseded, 3 to read by hand, 1 with a separate history.
+Base `origin/dev` at `624708d9` (2026-11-29). 2 merged, 0 superseded, 4 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
@@ -129,4 +129,5 @@ Base `origin/dev` at `624708d9` (2026-11-29). 2 merged, 0 superseded, 3 to read 
 | `owner-fix-1` | conflicts | `c9fa4da0` 2026-11-29 `Status: owner-fix-1 in the ledger` | **9 commits not in the base (9 without a patch twin); would conflict in `docs/STATUS.md`; 61 of 1520 added lines stand in the base** |
 | `release-docs` | ahead | `962a33f2` 2026-11-29 `Status: release-docs in the ledger` | **5 commits not in the base (5 without a patch twin); would change `CHANGELOG.md`, `README.md`, `docs/APP.md`, `docs/FEATURES.md`, `docs/STATUS.md`, `docs/releases/1.2.0.md` and 21 more; 533 of 1793 added lines stand in the base** |
 | `release-fixes` | ahead | `ab60c9b0` 2026-11-29 `Status: release-fixes in the ledger` | **7 commits not in the base (7 without a patch twin); would change `CHANGELOG.md`, `README.md`, `docs/APP.md`, `docs/FEATURES.md`, `docs/STATUS.md`, `docs/readme/building-dark.svg` and 60 more; 542 of 2260 added lines stand in the base** |
+| `ui-land` | ahead | `b8370716` 2026-11-29 `A conversation opens a design the shelf already lists at once; its ...` | **15 commits not in the base (15 without a patch twin); would change `CHANGELOG.md`, `docs/STATUS.md`, `docs/design/directions/i/IA.md`, `form/app/main.py`, `form/app/qml/Form/ActivityBar.qml`, `form/app/qml/Form/Bench.qml` and 65 more; 65 of 1660 added lines stand in the base** |
 <!-- branches:end -->
