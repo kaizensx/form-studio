@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 167.672 146.377" class="dwg" data-scale="[1, 2]" data-projection="first">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 167.672 151.253" class="dwg" data-scale="[1, 2]" data-projection="first">
 <g data-role="view" data-id="view_front">
 <line x1="59.75" y1="43.5" x2="59.75" y2="41.8" class="ly-visible" pathLength="1"/>
 <line x1="53.75" y1="41.8" x2="59.75" y2="41.8" class="ly-visible" pathLength="1"/>
@@ -300,122 +300,122 @@
 <line x1="136.172" y1="30.258" x2="136.172" y2="27.4" class="ly-visible" pathLength="1"/>
 </g>
 <g data-role="section" data-id="view_section_A">
-<line x1="154.672" y1="101.877" x2="154.672" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="157.802" y1="99.877" x2="154.672" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="157.802" y1="101.877" x2="157.802" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="157.802" y1="101.877" x2="154.672" y2="101.877" class="ly-visible" pathLength="1"/>
-<line x1="154.672" y1="99.877" x2="145.172" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="145.172" y1="101.877" x2="145.172" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="154.672" y1="101.877" x2="145.172" y2="101.877" class="ly-visible" pathLength="1"/>
-<line x1="163.672" y1="99.877" x2="160.792" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="160.792" y1="99.877" x2="157.802" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="145.172" y1="99.877" x2="144.797" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="160.792" y1="101.877" x2="157.802" y2="101.877" class="ly-visible" pathLength="1"/>
-<line x1="160.792" y1="101.877" x2="160.792" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="163.672" y1="101.877" x2="160.792" y2="101.877" class="ly-visible" pathLength="1"/>
-<line x1="145.172" y1="101.877" x2="136.172" y2="101.877" class="ly-visible" pathLength="1"/>
-<line x1="152.922" y1="65.127" x2="152.922" y2="63.427" class="ly-visible" pathLength="1"/>
-<line x1="151.672" y1="65.127" x2="152.922" y2="65.127" class="ly-visible" pathLength="1"/>
-<line x1="151.672" y1="74.127" x2="151.672" y2="65.127" class="ly-visible" pathLength="1"/>
-<line x1="151.672" y1="74.127" x2="152.922" y2="74.127" class="ly-visible" pathLength="1"/>
-<line x1="152.922" y1="89.127" x2="152.922" y2="74.127" class="ly-visible" pathLength="1"/>
-<line x1="153.797" y1="89.127" x2="152.922" y2="89.127" class="ly-visible" pathLength="1"/>
-<line x1="153.797" y1="89.877" x2="153.797" y2="89.127" class="ly-visible" pathLength="1"/>
-<line x1="157.802" y1="89.877" x2="153.797" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="157.802" y1="93.377" x2="157.802" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="157.802" y1="93.377" x2="144.797" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="144.797" y1="99.877" x2="144.797" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="136.172" y1="101.877" x2="136.172" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="146.047" y1="89.877" x2="136.172" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="146.047" y1="89.877" x2="146.047" y2="89.127" class="ly-visible" pathLength="1"/>
-<line x1="146.922" y1="89.127" x2="146.047" y2="89.127" class="ly-visible" pathLength="1"/>
-<line x1="146.922" y1="89.127" x2="146.922" y2="63.427" class="ly-visible" pathLength="1"/>
-<line x1="147.222" y1="63.127" x2="146.922" y2="63.427" class="ly-visible" pathLength="1"/>
-<line x1="149.047" y1="63.127" x2="147.222" y2="63.127" class="ly-visible" pathLength="1"/>
-<line x1="149.047" y1="68.127" x2="149.047" y2="63.127" class="ly-visible" pathLength="1"/>
-<line x1="150.797" y1="68.127" x2="149.047" y2="68.127" class="ly-visible" pathLength="1"/>
-<line x1="150.797" y1="68.127" x2="150.797" y2="63.127" class="ly-visible" pathLength="1"/>
-<line x1="152.622" y1="63.127" x2="150.797" y2="63.127" class="ly-visible" pathLength="1"/>
-<line x1="152.922" y1="63.427" x2="152.622" y2="63.127" class="ly-visible" pathLength="1"/>
-<line x1="163.672" y1="101.877" x2="163.672" y2="99.877" class="ly-visible" pathLength="1"/>
-<line x1="144.984" y1="99.877" x2="144.984" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="163.672" y1="93.377" x2="163.672" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="143.74" y1="89.877" x2="136.172" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="162.263" y1="99.877" x2="162.263" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="149.003" y1="99.877" x2="149.003" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="151.201" y1="99.877" x2="151.201" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="153.58" y1="99.877" x2="153.58" y2="93.377" class="ly-visible" pathLength="1"/>
-<polyline points="152.922,74.127 152.89,74.027 152.826,73.785 152.75,73.127" class="ly-visible" pathLength="1"/>
-<line x1="152.75" y1="73.127" x2="152.75" y2="66.127" class="ly-visible" pathLength="1"/>
-<polyline points="152.75,66.127 152.826,65.469 152.89,65.227 152.922,65.127" class="ly-visible" pathLength="1"/>
-<line x1="151.672" y1="66.127" x2="152.75" y2="66.127" class="ly-visible" pathLength="1"/>
-<line x1="151.672" y1="73.127" x2="152.75" y2="73.127" class="ly-visible" pathLength="1"/>
-<line x1="163.672" y1="89.877" x2="160.792" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="160.792" y1="89.877" x2="157.802" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="143.74" y1="89.877" x2="146.047" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="160.792" y1="93.377" x2="157.802" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="160.792" y1="93.377" x2="160.792" y2="89.877" class="ly-visible" pathLength="1"/>
-<line x1="163.672" y1="93.377" x2="160.792" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="144.984" y1="93.377" x2="146.729" y2="93.377" class="ly-visible" pathLength="1"/>
-<line x1="150.797" y1="63.127" x2="149.047" y2="63.127" class="ly-visible" pathLength="1"/>
-<line x1="163.243" y1="101.877" x2="163.672" y2="101.448" class="ly-hatch"/>
-<line x1="160.792" y1="100.793" x2="161.708" y2="99.877" class="ly-hatch"/>
-<line x1="156.172" y1="101.877" x2="157.802" y2="100.247" class="ly-hatch"/>
-<line x1="161.136" y1="93.377" x2="163.672" y2="90.841" class="ly-hatch"/>
-<line x1="157.601" y1="93.377" x2="157.802" y2="93.176" class="ly-hatch"/>
-<line x1="160.792" y1="90.186" x2="161.101" y2="89.877" class="ly-hatch"/>
-<line x1="154.065" y1="93.377" x2="157.565" y2="89.877" class="ly-hatch"/>
-<line x1="142.03" y1="101.877" x2="144.797" y2="99.11" class="ly-hatch"/>
-<line x1="150.53" y1="93.377" x2="154.03" y2="89.877" class="ly-hatch"/>
-<line x1="138.494" y1="101.877" x2="144.797" y2="95.574" class="ly-hatch"/>
-<line x1="146.994" y1="93.377" x2="152.922" y2="87.449" class="ly-hatch"/>
-<line x1="136.172" y1="100.664" x2="152.922" y2="83.914" class="ly-hatch"/>
-<line x1="136.172" y1="97.128" x2="143.423" y2="89.877" class="ly-hatch"/>
-<line x1="146.922" y1="86.378" x2="152.922" y2="80.378" class="ly-hatch"/>
-<line x1="136.172" y1="93.593" x2="139.888" y2="89.877" class="ly-hatch"/>
-<line x1="146.922" y1="82.843" x2="152.922" y2="76.843" class="ly-hatch"/>
-<line x1="136.172" y1="90.057" x2="136.352" y2="89.877" class="ly-hatch"/>
-<line x1="146.922" y1="79.307" x2="152.102" y2="74.127" class="ly-hatch"/>
-<line x1="146.922" y1="75.772" x2="151.672" y2="71.022" class="ly-hatch"/>
-<line x1="146.922" y1="72.236" x2="151.672" y2="67.486" class="ly-hatch"/>
-<line x1="146.922" y1="68.701" x2="149.047" y2="66.576" class="ly-hatch"/>
-<line x1="150.797" y1="64.826" x2="152.496" y2="63.127" class="ly-hatch"/>
-<line x1="146.922" y1="65.165" x2="148.96" y2="63.127" class="ly-hatch"/>
-<line x1="149.922" y1="70.127" x2="149.922" y2="61.127" class="ly-center"/>
-<line x1="145.234" y1="95.377" x2="145.234" y2="87.877" class="ly-center"/>
-<line x1="159.297" y1="95.377" x2="159.297" y2="87.877" class="ly-center"/>
-<line x1="145.234" y1="95.377" x2="145.234" y2="87.877" class="ly-center"/>
-<line x1="149.922" y1="91.127" x2="149.922" y2="61.427" class="ly-center"/>
-<line x1="149.922" y1="91.877" x2="149.922" y2="87.127" class="ly-center"/>
-<line x1="149.922" y1="103.877" x2="149.922" y2="97.877" class="ly-center"/>
-<line x1="149.922" y1="103.877" x2="149.922" y2="87.877" class="ly-center"/>
+<line x1="154.672" y1="106.753" x2="154.672" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="157.802" y1="104.753" x2="154.672" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="157.802" y1="106.753" x2="157.802" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="157.802" y1="106.753" x2="154.672" y2="106.753" class="ly-visible" pathLength="1"/>
+<line x1="154.672" y1="104.753" x2="145.172" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="145.172" y1="106.753" x2="145.172" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="154.672" y1="106.753" x2="145.172" y2="106.753" class="ly-visible" pathLength="1"/>
+<line x1="163.672" y1="104.753" x2="160.792" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="160.792" y1="104.753" x2="157.802" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="145.172" y1="104.753" x2="144.797" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="160.792" y1="106.753" x2="157.802" y2="106.753" class="ly-visible" pathLength="1"/>
+<line x1="160.792" y1="106.753" x2="160.792" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="163.672" y1="106.753" x2="160.792" y2="106.753" class="ly-visible" pathLength="1"/>
+<line x1="145.172" y1="106.753" x2="136.172" y2="106.753" class="ly-visible" pathLength="1"/>
+<line x1="152.922" y1="70.003" x2="152.922" y2="68.303" class="ly-visible" pathLength="1"/>
+<line x1="151.672" y1="70.003" x2="152.922" y2="70.003" class="ly-visible" pathLength="1"/>
+<line x1="151.672" y1="79.003" x2="151.672" y2="70.003" class="ly-visible" pathLength="1"/>
+<line x1="151.672" y1="79.003" x2="152.922" y2="79.003" class="ly-visible" pathLength="1"/>
+<line x1="152.922" y1="94.003" x2="152.922" y2="79.003" class="ly-visible" pathLength="1"/>
+<line x1="153.797" y1="94.003" x2="152.922" y2="94.003" class="ly-visible" pathLength="1"/>
+<line x1="153.797" y1="94.753" x2="153.797" y2="94.003" class="ly-visible" pathLength="1"/>
+<line x1="157.802" y1="94.753" x2="153.797" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="157.802" y1="98.253" x2="157.802" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="157.802" y1="98.253" x2="144.797" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="144.797" y1="104.753" x2="144.797" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="136.172" y1="106.753" x2="136.172" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="146.047" y1="94.753" x2="136.172" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="146.047" y1="94.753" x2="146.047" y2="94.003" class="ly-visible" pathLength="1"/>
+<line x1="146.922" y1="94.003" x2="146.047" y2="94.003" class="ly-visible" pathLength="1"/>
+<line x1="146.922" y1="94.003" x2="146.922" y2="68.303" class="ly-visible" pathLength="1"/>
+<line x1="147.222" y1="68.003" x2="146.922" y2="68.303" class="ly-visible" pathLength="1"/>
+<line x1="149.047" y1="68.003" x2="147.222" y2="68.003" class="ly-visible" pathLength="1"/>
+<line x1="149.047" y1="73.003" x2="149.047" y2="68.003" class="ly-visible" pathLength="1"/>
+<line x1="150.797" y1="73.003" x2="149.047" y2="73.003" class="ly-visible" pathLength="1"/>
+<line x1="150.797" y1="73.003" x2="150.797" y2="68.003" class="ly-visible" pathLength="1"/>
+<line x1="152.622" y1="68.003" x2="150.797" y2="68.003" class="ly-visible" pathLength="1"/>
+<line x1="152.922" y1="68.303" x2="152.622" y2="68.003" class="ly-visible" pathLength="1"/>
+<line x1="163.672" y1="106.753" x2="163.672" y2="104.753" class="ly-visible" pathLength="1"/>
+<line x1="144.984" y1="104.753" x2="144.984" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="163.672" y1="98.253" x2="163.672" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="143.74" y1="94.753" x2="136.172" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="162.263" y1="104.753" x2="162.263" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="149.003" y1="104.753" x2="149.003" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="151.201" y1="104.753" x2="151.201" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="153.58" y1="104.753" x2="153.58" y2="98.253" class="ly-visible" pathLength="1"/>
+<polyline points="152.922,79.003 152.89,78.903 152.826,78.661 152.75,78.003" class="ly-visible" pathLength="1"/>
+<line x1="152.75" y1="78.003" x2="152.75" y2="71.003" class="ly-visible" pathLength="1"/>
+<polyline points="152.75,71.003 152.826,70.345 152.89,70.103 152.922,70.003" class="ly-visible" pathLength="1"/>
+<line x1="151.672" y1="71.003" x2="152.75" y2="71.003" class="ly-visible" pathLength="1"/>
+<line x1="151.672" y1="78.003" x2="152.75" y2="78.003" class="ly-visible" pathLength="1"/>
+<line x1="163.672" y1="94.753" x2="160.792" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="160.792" y1="94.753" x2="157.802" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="143.74" y1="94.753" x2="146.047" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="160.792" y1="98.253" x2="157.802" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="160.792" y1="98.253" x2="160.792" y2="94.753" class="ly-visible" pathLength="1"/>
+<line x1="163.672" y1="98.253" x2="160.792" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="144.984" y1="98.253" x2="146.729" y2="98.253" class="ly-visible" pathLength="1"/>
+<line x1="150.797" y1="68.003" x2="149.047" y2="68.003" class="ly-visible" pathLength="1"/>
+<line x1="163.243" y1="106.753" x2="163.672" y2="106.324" class="ly-hatch"/>
+<line x1="160.792" y1="105.669" x2="161.708" y2="104.753" class="ly-hatch"/>
+<line x1="156.172" y1="106.753" x2="157.802" y2="105.123" class="ly-hatch"/>
+<line x1="161.136" y1="98.253" x2="163.672" y2="95.717" class="ly-hatch"/>
+<line x1="157.601" y1="98.253" x2="157.802" y2="98.052" class="ly-hatch"/>
+<line x1="160.792" y1="95.062" x2="161.101" y2="94.753" class="ly-hatch"/>
+<line x1="154.065" y1="98.253" x2="157.565" y2="94.753" class="ly-hatch"/>
+<line x1="142.03" y1="106.753" x2="144.797" y2="103.986" class="ly-hatch"/>
+<line x1="150.53" y1="98.253" x2="154.03" y2="94.753" class="ly-hatch"/>
+<line x1="138.494" y1="106.753" x2="144.797" y2="100.45" class="ly-hatch"/>
+<line x1="146.994" y1="98.253" x2="152.922" y2="92.325" class="ly-hatch"/>
+<line x1="136.172" y1="105.54" x2="152.922" y2="88.79" class="ly-hatch"/>
+<line x1="136.172" y1="102.004" x2="143.423" y2="94.753" class="ly-hatch"/>
+<line x1="146.922" y1="91.254" x2="152.922" y2="85.254" class="ly-hatch"/>
+<line x1="136.172" y1="98.469" x2="139.888" y2="94.753" class="ly-hatch"/>
+<line x1="146.922" y1="87.719" x2="152.922" y2="81.719" class="ly-hatch"/>
+<line x1="136.172" y1="94.933" x2="136.352" y2="94.753" class="ly-hatch"/>
+<line x1="146.922" y1="84.183" x2="152.102" y2="79.003" class="ly-hatch"/>
+<line x1="146.922" y1="80.648" x2="151.672" y2="75.898" class="ly-hatch"/>
+<line x1="146.922" y1="77.112" x2="151.672" y2="72.362" class="ly-hatch"/>
+<line x1="146.922" y1="73.577" x2="149.047" y2="71.452" class="ly-hatch"/>
+<line x1="150.797" y1="69.702" x2="152.496" y2="68.003" class="ly-hatch"/>
+<line x1="146.922" y1="70.041" x2="148.96" y2="68.003" class="ly-hatch"/>
+<line x1="149.922" y1="75.003" x2="149.922" y2="66.003" class="ly-center"/>
+<line x1="145.234" y1="100.253" x2="145.234" y2="92.753" class="ly-center"/>
+<line x1="159.297" y1="100.253" x2="159.297" y2="92.753" class="ly-center"/>
+<line x1="145.234" y1="100.253" x2="145.234" y2="92.753" class="ly-center"/>
+<line x1="149.922" y1="96.003" x2="149.922" y2="66.303" class="ly-center"/>
+<line x1="149.922" y1="96.753" x2="149.922" y2="92.003" class="ly-center"/>
+<line x1="149.922" y1="108.753" x2="149.922" y2="102.753" class="ly-center"/>
+<line x1="149.922" y1="108.753" x2="149.922" y2="92.753" class="ly-center"/>
 <text x="149.922" y="59.127" font-size="6.944" text-anchor="middle" dominant-baseline="alphabetic" class="tx-text">A–A</text>
 </g>
 <g data-role="detail_mark" data-id="detail_mark_B">
-<circle cx="152.922" cy="63.277" r="1.25" class="ly-thin"/>
-<text x="155.86" y="60.34" font-size="4.861" text-anchor="start" dominant-baseline="alphabetic" class="tx-text">B</text>
+<circle cx="152.922" cy="68.153" r="1.25" class="ly-thin"/>
+<text x="155.86" y="65.216" font-size="4.861" text-anchor="start" dominant-baseline="alphabetic" class="tx-text">B</text>
 </g>
 <g data-role="detail" data-id="view_detail_B">
-<polyline points="148.672,142.377 148.672,131.377" class="ly-visible" pathLength="1"/>
-<polyline points="145.672,128.377 136.262,128.377" class="ly-visible" pathLength="1"/>
-<polyline points="148.672,131.377 145.672,128.377" class="ly-visible" pathLength="1"/>
-<line x1="147.511" y1="142.323" x2="148.672" y2="141.162" class="ly-hatch"/>
-<line x1="145.981" y1="142.084" x2="148.672" y2="139.394" class="ly-hatch"/>
-<line x1="144.601" y1="141.696" x2="148.672" y2="137.626" class="ly-hatch"/>
-<line x1="143.345" y1="141.185" x2="148.672" y2="135.858" class="ly-hatch"/>
-<line x1="142.195" y1="140.567" x2="148.672" y2="134.09" class="ly-hatch"/>
-<line x1="141.141" y1="139.853" x2="148.672" y2="132.323" class="ly-hatch"/>
-<line x1="140.178" y1="139.048" x2="148.261" y2="130.966" class="ly-hatch"/>
-<line x1="139.305" y1="138.154" x2="147.377" y2="130.082" class="ly-hatch"/>
-<line x1="138.52" y1="137.171" x2="146.493" y2="129.198" class="ly-hatch"/>
-<line x1="137.828" y1="136.095" x2="145.546" y2="128.377" class="ly-hatch"/>
-<line x1="137.235" y1="134.921" x2="143.779" y2="128.377" class="ly-hatch"/>
-<line x1="136.751" y1="133.637" x2="142.011" y2="128.377" class="ly-hatch"/>
-<line x1="136.394" y1="132.226" x2="140.243" y2="128.377" class="ly-hatch"/>
-<line x1="136.197" y1="130.656" x2="138.476" y2="128.377" class="ly-hatch"/>
-<line x1="136.213" y1="128.872" x2="136.707" y2="128.377" class="ly-hatch"/>
-<circle cx="148.672" cy="129.877" r="12.5" class="ly-thin"/>
-<text x="148.672" y="115.377" font-size="6.944" text-anchor="middle" dominant-baseline="alphabetic" class="tx-text">B (5:1)</text>
+<polyline points="148.672,147.253 148.672,136.253" class="ly-visible" pathLength="1"/>
+<polyline points="145.672,133.253 136.262,133.253" class="ly-visible" pathLength="1"/>
+<polyline points="148.672,136.253 145.672,133.253" class="ly-visible" pathLength="1"/>
+<line x1="147.511" y1="147.199" x2="148.672" y2="146.037" class="ly-hatch"/>
+<line x1="145.981" y1="146.96" x2="148.672" y2="144.269" class="ly-hatch"/>
+<line x1="144.601" y1="146.572" x2="148.672" y2="142.501" class="ly-hatch"/>
+<line x1="143.345" y1="146.061" x2="148.672" y2="140.734" class="ly-hatch"/>
+<line x1="142.195" y1="145.443" x2="148.672" y2="138.966" class="ly-hatch"/>
+<line x1="141.141" y1="144.729" x2="148.672" y2="137.198" class="ly-hatch"/>
+<line x1="140.178" y1="143.924" x2="148.261" y2="135.842" class="ly-hatch"/>
+<line x1="139.305" y1="143.03" x2="147.377" y2="134.958" class="ly-hatch"/>
+<line x1="138.52" y1="142.046" x2="146.493" y2="134.074" class="ly-hatch"/>
+<line x1="137.828" y1="140.971" x2="145.546" y2="133.253" class="ly-hatch"/>
+<line x1="137.235" y1="139.796" x2="143.779" y2="133.253" class="ly-hatch"/>
+<line x1="136.751" y1="138.513" x2="142.011" y2="133.253" class="ly-hatch"/>
+<line x1="136.394" y1="137.101" x2="140.243" y2="133.253" class="ly-hatch"/>
+<line x1="136.197" y1="135.532" x2="138.476" y2="133.253" class="ly-hatch"/>
+<line x1="136.213" y1="133.748" x2="136.707" y2="133.253" class="ly-hatch"/>
+<circle cx="148.672" cy="134.753" r="12.5" class="ly-thin"/>
+<text x="148.672" y="120.253" font-size="6.944" text-anchor="middle" dominant-baseline="alphabetic" class="tx-text">B (5:1)</text>
 </g>
 <g data-role="cutting_plane" data-id="cut_A">
 <line x1="40" y1="113.788" x2="73.5" y2="113.788" class="ly-center"/>

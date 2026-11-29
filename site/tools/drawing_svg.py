@@ -105,6 +105,38 @@ def landscape_offsets(groups, gap: float = 9.0) -> dict:
     return out
 
 
+def _text_nodes(n) -> list:
+    if n.get("kind") == "text":
+        return [n]
+    return [t for c in n.get("children", []) for t in _text_nodes(c)]
+
+
+def _text_box(t) -> list:
+    """An estimate of a text's box in sheet millimetres (mono digits are about 0.6 of the font size wide)."""
+    size = t["h"] / 0.72
+    w = len(t["s"]) * size * 0.6
+    x, y = t["at"]
+    x0 = {"start": x, "middle": x - w / 2, "end": x - w}[t.get("anchor", "middle")]
+    return [x0, y - size * 0.2, x0 + w, y + t["h"]]
+
+
+def separate_labels(groups, gap: float = 1.2) -> None:
+    """A view's title and a detail mark's letter placed in the same view must not touch: the title moves up, clear of
+    the letter (positions only; the text is the engine's)."""
+    marks = [t for g in groups if g.get("role") == "detail_mark" for t in _text_nodes(g)]
+    for g in groups:
+        if g.get("role") not in ("section", "detail", "view"):
+            continue
+        for t in _text_nodes(g):
+            if not re.fullmatch(r"[A-Z]\s*[–-]\s*[A-Z]|[A-Z]\s*\(.*\)", t["s"].strip()):
+                continue                                     # only titles: "A–A", "B (5:1)"
+            for m in marks:
+                a, b = _text_box(t), _text_box(m)
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    t["at"] = [t["at"][0], t["at"][1] + (b[3] - a[1]) + gap]
+                    g["bbox"] = [g["bbox"][0], g["bbox"][1], g["bbox"][2], max(g["bbox"][3], _text_box(t)[3])]
+
+
 def _texts(n) -> list:
     if n.get("kind") == "text":
         return [n.get("s", "")]
@@ -121,6 +153,9 @@ def convert(sheet: dict, keep=ROLES, pad: float = 4.0, drop_params=None, drop_ki
                                                     and (g.get("meta") or {}).get("kind") not in drop_kinds))]
     if not groups:
         raise ValueError("the sheet has none of the groups asked for")
+    import copy
+    groups = copy.deepcopy(groups)                              # positions may be adjusted; the sheet is left alone
+    separate_labels(groups)
     offs = landscape_offsets(groups) if landscape else {}
     T = lambda g: offs.get(id(g), (0.0, 0.0, 1.0))           # noqa: E731
     moved = [{**g, "bbox": [g["bbox"][0] * T(g)[2] + T(g)[0], g["bbox"][1] * T(g)[2] + T(g)[1],
