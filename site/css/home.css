@@ -1,0 +1,178 @@
+/* The home page: a feature stack in the hero (site/js/home.js), the engine's drawing, the proof sheet, capabilities,
+   mesh to CAD, agents, download, questions. Tokens, the nav, the footer, the proof window and the wipe are site.css's.
+   The showcase design it draws is site/assets/showcase (README there). */
+
+body.landing { padding-top: 0; }
+:root { --h-ink-model: #d4d6d8; }
+
+/* ---------- section frame ---------- */
+.h-sec { padding: clamp(96px, 15vh, 168px) 0 0; }
+.h-head { display: grid; gap: 18px; max-width: 44rem; align-content: start; }
+.h-eye { display: inline-flex; gap: 12px; align-items: baseline; margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); }
+.h-eye span { color: var(--datum); }
+.h-head h2 { font-size: clamp(2.1rem, 4.4vw, 3.6rem); line-height: 1.03; letter-spacing: -.045em; font-weight: 600; }
+.h-lede { color: var(--ink2); font-size: 17px; line-height: 1.6; max-width: 38rem; }
+.h-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 88px); align-items: center; }
+.h-more { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 520; text-decoration: none; }
+.h-more .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform var(--base) var(--ease-out); }
+.h-more:hover .ic { transform: translateX(3px); }
+.h-read { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 12px 32px; margin: 4px 0 0; }
+.h-read dt { font-size: 12px; color: var(--ink3); }
+.h-read dd { margin: 2px 0 0; font-size: clamp(1.3rem, 2vw, 1.7rem); letter-spacing: -.03em; color: var(--ink); white-space: nowrap; }
+@media (max-width: 899px) { .h-split { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .h-read { grid-template-columns: repeat(2, auto); } .h-lede { font-size: 16px; } }
+
+/* =========================================================================================================
+   Hero: the feature stack. A tall track holds a sticky stage; the scroll through the track takes the assembly
+   apart (parts along their explode vectors, then each part's features along their lifts). Labels are HTML,
+   placed each frame from the projected meshes. Without WebGL or script the labels are a plain list.
+   ========================================================================================================= */
+.hx-track { position: relative; height: 330vh; }
+.hx-stage { position: sticky; top: 0; height: 100vh; height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: clip;
+  padding-top: calc(var(--nav-h) + clamp(16px, 4vh, 44px)); }
+.hx-copy { text-align: center; display: grid; justify-items: center; gap: 12px; position: relative; z-index: 2; }
+.hx-copy h1 { font-size: clamp(2.2rem, min(4.6vw, 6.6vh), 3.9rem); line-height: 1; letter-spacing: -.05em; font-weight: 620; }
+.hx-lede { color: var(--ink2); font-size: clamp(15px, 1.2vw, 16.5px); max-width: 36rem; }
+.hx-act { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.hx-view { position: absolute; inset: 0; min-height: 0; }
+.hx-copy { will-change: opacity, transform; }
+.hx-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 700ms var(--ease-out); }
+.hx-view.ready canvas { opacity: 1; }
+.hx-lead { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.hx-lead path { fill: none; stroke: var(--ink4); stroke-width: 1; }
+.hx-lead circle { fill: var(--ink2); }
+.hx-lead text { font-family: var(--mono); font-size: 10px; fill: var(--plate); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.hx-lead .dot { fill: var(--ink); }
+.hx-labels { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; pointer-events: none; }
+.hx-labels li { position: absolute; left: 0; top: 0; display: flex; gap: 10px; align-items: baseline; white-space: nowrap; font-family: var(--mono); font-size: 13px; color: var(--ink2);
+  transform: translate(var(--x, 0px), calc(var(--y, 0px) - 50%)); will-change: transform; transition: color var(--base) var(--ease-out); }
+.hx-labels li .n { color: var(--ink4); font-size: 12px; }
+.hx-labels li b { color: var(--ink); font-weight: 500; }
+.hx-labels li .v { color: var(--ink2); }
+.hx-labels li .v::before { content: "·"; margin-right: 10px; color: var(--ink4); }
+.hx-labels li.cut b { color: var(--ink); }
+.hx-labels li .k { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--datum); }
+.hx-labels li .pt { display: none; }
+.hx-copy { grid-row: 1; }
+.hx-foot { grid-row: 3; display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding-bottom: clamp(14px, 3vh, 28px); position: relative; z-index: 2; }
+.hx-meta { font-size: 12px; color: var(--ink3); margin: 0; }
+.hx-meta .prov { color: var(--amber); }
+.hx-meter { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--ink3); letter-spacing: .06em; text-transform: uppercase; }
+.hx-meter i { position: relative; width: clamp(80px, 14vw, 180px); height: 2px; background: var(--rule2); border-radius: 2px; overflow: hidden; }
+.hx-meter b { position: absolute; inset: 0; background: var(--datum); transform-origin: left; transform: scaleX(0); }
+
+/* without WebGL (or before it loads): the labels are a list in the stage */
+.hx-view.flat .hx-labels { position: static; display: grid; gap: 8px; justify-content: center; align-content: center; height: 100%; }
+.hx-view.flat .hx-labels li { position: static; transform: none; }
+
+/* phone: numbered points on the model, the list beneath it (placed above the caption by site/js/home.js) */
+@media (max-width: 719px) {
+  .hx-track { height: 280vh; }
+  .hx-stage { padding-top: calc(var(--nav-h) + 12px); }
+  .hx-copy { gap: 10px; }
+  .hx-copy h1 { font-size: clamp(2rem, 9.4vw, 2.6rem); }
+  .hx-lede { font-size: 14.5px; }
+  .hx-act .btn { --h: 36px; font-size: 14px; }
+  .hx-labels { inset: auto 0 var(--lb, 96px) 0; display: grid; gap: 3px; padding: 0 var(--gutter); }
+  .hx-labels li { position: static; transform: none; font-size: 11.5px; gap: 8px; }
+  .hx-labels li .n { min-width: 2ch; }
+  .hx-labels li .v::before { margin-right: 8px; }
+  .hx-labels li .k { display: none; }
+  .hx-meter i { width: 64px; }
+}
+
+/* =========================================================================================================
+   The drawing: the engine's sheet on paper, in both themes, like a print on the bench. Lines are inked by layer
+   (ISO 128) and the visible outlines draw themselves in when the sheet arrives.
+   ========================================================================================================= */
+.dw-sheet { margin: clamp(36px, 6vw, 64px) 0 0; }
+.dw-paper { --paper: #f3f1ec; --pink: #1a1a19; --pink2: #555451; --pdim: #0a6f8b;
+  position: relative; background: var(--paper); border-radius: var(--r-md) var(--r-md) 0 0; padding: clamp(16px, 3.4vw, 44px);
+  background-image: linear-gradient(rgba(20,20,20,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(20,20,20,.045) 1px, transparent 1px);
+  background-size: 24px 24px; box-shadow: 0 0 0 1px var(--rule); }
+.dw-svg { position: relative; margin: 0 auto; }
+.dw-svg svg { width: 100%; height: auto; overflow: visible; }
+/* widths and dashes in screen pixels: --k is the drawing's pixels per millimetre, set by site/js/home.js */
+.dw-svg svg { --k: 4; }
+.dw-svg [class^="ly-"] { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dw-svg .ly-visible, .dw-svg .ly-section { stroke: var(--pink); stroke-width: calc(1.5 / var(--k)); }
+.dw-svg .ly-hidden { stroke: var(--pink2); stroke-width: calc(.8 / var(--k)); stroke-dasharray: calc(4 / var(--k)) calc(3 / var(--k)); }
+.dw-svg .ly-center { stroke: var(--pink2); stroke-width: calc(.7 / var(--k)); stroke-dasharray: calc(12 / var(--k)) calc(3 / var(--k)) calc(2 / var(--k)) calc(3 / var(--k)); }
+.dw-svg .ly-dimension, .dw-svg .ly-thin, .dw-svg .ly-text { stroke: var(--pdim); stroke-width: calc(.8 / var(--k)); }
+.dw-svg .ly-hatch { stroke: var(--pink2); stroke-width: calc(.6 / var(--k)); }
+.dw-svg .ly-cutting_plane { stroke: var(--pink); stroke-width: calc(1.1 / var(--k)); stroke-dasharray: calc(10 / var(--k)) calc(3 / var(--k)) calc(2 / var(--k)) calc(3 / var(--k)); }
+.dw-svg .ly-frame { stroke: var(--pink); stroke-width: calc(1 / var(--k)); }
+.dw-svg [class^="fill-"] { fill: var(--pdim); stroke: none; }
+.dw-svg .fill-visible { fill: var(--pink); }
+.dw-svg text { font-family: var(--mono); fill: var(--pdim); }
+.dw-svg .tx-frame { fill: var(--pink); }
+.js .dw-svg .ly-visible, .js .dw-svg .ly-section { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.js .dw-sheet.in .dw-svg .ly-visible, .js .dw-sheet.in .dw-svg .ly-section { animation: dw-draw 1500ms var(--ease-out) forwards; animation-delay: calc(200ms + var(--o, 0) * 1ms); }
+.js .dw-svg [class^="ly-"]:not(.ly-visible):not(.ly-section), .js .dw-svg text, .js .dw-svg [class^="fill-"] { opacity: 0; transition: opacity 700ms var(--ease-out); }
+.js .dw-sheet.in .dw-svg [class^="ly-"]:not(.ly-visible):not(.ly-section), .js .dw-sheet.in .dw-svg text, .js .dw-sheet.in .dw-svg [class^="fill-"] { opacity: 1; transition-delay: 1100ms; }
+@keyframes dw-draw { to { stroke-dashoffset: 0; } }
+.reduce .dw-svg .ly-visible, .reduce .dw-svg .ly-section { stroke-dashoffset: 0 !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .js .dw-svg .ly-visible, .js .dw-svg .ly-section { stroke-dashoffset: 0; animation: none !important; } }
+.dw-title { display: grid; grid-template-columns: 1.4fr 1.6fr .6fr .7fr 1fr .7fr .9fr; margin: 0; background: var(--paper, #f3f1ec); color: #1a1a19;
+  border-top: 1px solid rgba(20,20,20,.5); border-radius: 0 0 var(--r-md) var(--r-md); box-shadow: 0 0 0 1px var(--rule); overflow: hidden; --paper: #f3f1ec; }
+.dw-title > div { padding: 12px 16px; border-left: 1px solid rgba(20,20,20,.22); display: grid; gap: 2px; align-content: center; min-width: 0; }
+.dw-title > div:first-child { border-left: 0; }
+.dw-title dt { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #6a6964; }
+.dw-title dd { margin: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dw-logo img { height: 16px; width: auto; }
+.dw-sheet figcaption { margin-top: 14px; font-size: 13.5px; color: var(--ink3); max-width: 52rem; }
+.dw-sheet figcaption .prov { color: var(--amber); }
+@media (max-width: 899px) {
+  .dw-title { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dw-title > div { border-top: 1px solid rgba(20,20,20,.22); }
+  .dw-logo { grid-column: span 3; border-top: 0 !important; }
+  .dw-title > div:nth-child(2), .dw-title > div:nth-child(5) { border-left: 0; }
+  }
+
+/* ---------- proof: the window is site.css's ---------- */
+.pf .h-split { align-items: start; }
+.pf .proof-win { align-self: center; }
+
+/* ---------- capabilities ---------- */
+.cap-grid { list-style: none; margin: clamp(36px, 5vw, 56px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  border-top: 1px solid var(--rule2); }
+.cap-grid li { display: grid; grid-template-rows: auto 1fr auto; gap: 10px; padding: 26px 28px 28px 0; border-bottom: 1px solid var(--rule); }
+.cap-grid h3 { font-size: 18px; letter-spacing: -.015em; font-weight: 580; }
+.cap-grid p { color: var(--ink2); font-size: 15px; line-height: 1.55; }
+.cap-grid p b { color: var(--ink); font-weight: 560; }
+.cap-grid a { justify-self: start; font-size: 13px; color: var(--ink3); text-decoration: none; font-family: var(--mono); }
+.cap-grid a::after { content: " →"; }
+.cap-grid a:hover { color: var(--ink); }
+
+/* ---------- agents: the tools in order ---------- */
+.ag-flow { list-style: none; margin: 0; padding: 0; counter-reset: ag; border-radius: var(--r-lg); background: var(--plate1); border: 1px solid var(--rule); }
+.ag-flow li { counter-increment: ag; display: grid; grid-template-columns: 2.4em 11em minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 16px 22px; border-top: 1px solid var(--rule); }
+.ag-flow li:first-child { border-top: 0; }
+.ag-flow li::before { content: counter(ag, decimal-leading-zero); font-family: var(--mono); font-size: 12px; color: var(--ink4); }
+.ag-flow code { color: var(--datum); font-size: 14px; }
+.ag-flow span { color: var(--ink2); font-size: 15px; line-height: 1.5; }
+@media (max-width: 600px) { .ag-flow li { grid-template-columns: 2.2em minmax(0, 1fr); padding: 14px 16px; } .ag-flow span { grid-column: 2; } }
+
+/* ---------- download ---------- */
+#download .dl { margin-top: clamp(32px, 5vw, 48px); }
+#download .dl .ic { position: absolute; right: 18px; top: 22px; width: 16px; height: 16px; fill: none; stroke: var(--ink3); stroke-width: 1.8; }
+@media (max-width: 899px) { #download .dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.h-alt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.h-alt > div { padding: 18px 20px; border-radius: var(--r-lg); border: 1px solid var(--rule); background: var(--plate1); min-width: 0; }
+.h-alt b { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 560; }
+.h-alt .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.h-alt pre { margin: 10px 0 0; overflow-x: auto; font-size: 12.5px; color: var(--ink2); }
+.h-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; font-size: 14px; }
+.h-links a { color: var(--ink2); }
+@media (max-width: 720px) { .h-alt { grid-template-columns: 1fr; } }
+
+/* ---------- questions ---------- */
+#faq .h-split { align-items: start; }
+.h-faq { border-top: 1px solid var(--rule2); }
+.h-faq details { border-bottom: 1px solid var(--rule); }
+.h-faq summary { list-style: none; cursor: pointer; padding: 18px 32px 18px 0; position: relative; font-weight: 520; font-size: 16.5px; }
+.h-faq summary::-webkit-details-marker { display: none; }
+.h-faq summary::after { content: "+"; position: absolute; right: 4px; top: 16px; font-family: var(--mono); color: var(--ink3); transition: transform var(--base) var(--ease-out); }
+.h-faq details[open] summary::after { transform: rotate(45deg); }
+.h-faq details > div { padding: 0 32px 20px 0; color: var(--ink2); font-size: 15.5px; }
+#faq { padding-bottom: clamp(96px, 14vh, 160px); }

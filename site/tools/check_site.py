@@ -24,12 +24,63 @@ SITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chrome  # noqa: E402  the shared nav and footer, and what counts as moving media
 BUDGET_FIRST_VIEW = 1_200_000        # bytes, uncompressed: page, CSS, fonts, scripts and the drawn app in the hero
-FIRST_VIEW = ["index.html", "css/site.css", "css/desk.css", "css/tour.css", "fonts/Geist.woff2", "fonts/GeistMono.woff2", "fonts/lucide-form.woff2",
-              "assets/lockup.svg", "js/main.js", "js/nav.js", "js/theme.js", "js/motion.js", "js/data.js", "js/desk.js",
-              "vendor/three.module.js", "assets/data/case.json", "assets/data/case.glb"]
-# the drawn app loads when it comes near: three.js and the sensor case, one mesh per feature
+FIRST_VIEW = ["index.html", "css/site.css", "css/home.css", "fonts/Geist.woff2", "fonts/GeistMono.woff2", "fonts/lucide-form.woff2",
+              "assets/lockup.svg", "js/home.js", "js/nav.js", "js/theme.js", "js/motion.js", "js/data.js",
+              "vendor/three.module.js", "assets/showcase/hero.json", "assets/showcase/hero.glb"]
+# the hero's model: three.js and the showcase design, one mesh per feature (site/assets/showcase/README.md)
 BUDGET_APP = 1_200_000
-APP_VIEW = [f for f in ["js/desk.js", "vendor/three.module.js", "assets/data/case.json", "assets/data/case.glb"] if (SITE / f).exists()]
+APP_VIEW = [f for f in ["vendor/three.module.js", "assets/showcase/hero.json", "assets/showcase/hero.glb"] if (SITE / f).exists()]
+BUDGET_HERO_GLB = 600_000
+
+
+def showcase_errors() -> list[str]:
+    """site/assets/showcase against its contract (site/assets/showcase/README.md)."""
+    import struct
+    errs, d = [], SITE / "assets" / "showcase"
+    try:
+        m = json.loads((d / "hero.json").read_text(encoding="utf-8"))
+        dw = json.loads((d / "drawing.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [f"assets/showcase: {e}"]
+    if m.get("schema") != 1 or dw.get("schema") != 1:
+        errs.append("assets/showcase: hero.json and drawing.json must be schema 1")
+    for k in ("name", "rev", "glb", "parts", "features"):
+        if k not in m:
+            errs.append(f"assets/showcase/hero.json: no '{k}'")
+    if errs:
+        return errs
+    glb = (d / m["glb"]).read_bytes()
+    if glb[:4] != b"glTF":
+        return [f"assets/showcase/{m['glb']}: not a binary glTF file"]
+    if len(glb) > BUDGET_HERO_GLB:
+        errs.append(f"assets/showcase/{m['glb']}: {len(glb):,} bytes, over the {BUDGET_HERO_GLB:,} budget")
+    jl = struct.unpack("<I", glb[12:16])[0]
+    nodes = {n.get("name") for n in json.loads(glb[20:20 + jl])["nodes"]}
+    parts = {p["id"] for p in m["parts"]}
+    for p in m["parts"]:
+        if len(p.get("explode", [])) != 3:
+            errs.append(f"assets/showcase/hero.json: part {p['id']} has no explode [x, y, z]")
+    for i, f in enumerate(m["features"]):
+        where = f"assets/showcase/hero.json: feature {f.get('id')}"
+        if f.get("n") != i + 1:
+            errs.append(f"{where}: n is {f.get('n')}, expected {i + 1} (build order)")
+        if f.get("part") not in parts:
+            errs.append(f"{where}: part {f.get('part')} is not in parts")
+        if f.get("kind") not in ("add", "cut"):
+            errs.append(f"{where}: kind must be add or cut")
+        if f.get("node") not in nodes:
+            errs.append(f"{where}: node {f.get('node')} is not in {m['glb']}")
+        if len(f.get("lift", [0, 0, 0])) != 3:
+            errs.append(f"{where}: lift must be [x, y, z]")
+        if not f.get("text") or not f.get("values"):
+            errs.append(f"{where}: a label needs text and the values it is composed from")
+    svg = (d / dw.get("svg", "drawing.svg"))
+    if not svg.exists() or b"<svg" not in svg.read_bytes()[:400]:
+        errs.append("assets/showcase: drawing.svg is missing or not an SVG")
+    for k in ("size_mm", "views", "projection", "part", "rev"):
+        if k not in dw:
+            errs.append(f"assets/showcase/drawing.json: no '{k}'")
+    return errs
 
 
 class Page(HTMLParser):
@@ -150,6 +201,7 @@ def main() -> int:
             if part not in text:
                 errors.append(f"{rel}: the shared {name} is missing or out of date: run python site/build.py")
 
+    errors += showcase_errors()
     weight = sum((SITE / f).stat().st_size for f in FIRST_VIEW)
     if weight > BUDGET_FIRST_VIEW:
         errors.append(f"first view is {weight:,} bytes, over the {BUDGET_FIRST_VIEW:,} budget")

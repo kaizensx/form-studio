@@ -79,19 +79,19 @@ def section(d: dict) -> str:
     lead = (f'<p class="pf-edit"><code>edit_design</code><span class="mono">{t(op["op"])} {t(op["param"])} = {t(value)}</span>'
             f'<span class="pf-built">rebuilt: {t(built)} · reused: {edit["reused"]}</span></p>')
     return f"""<!--proof-->
-<section class="fx proof" id="proof" data-nav="how" aria-labelledby="proof-title">
-  <div class="wrap fx-grid">
-    <div class="fx-copy">
-      <p class="eyebrow rv">The proof sheet</p>
-      <h2 id="proof-title" class="rv">A brief is<br class="br"> a contract.</h2>
-      <p class="rv">The numbers in your brief become requirements. They are audited by arithmetic before any code is written, then measured on the kernel's solid after every build. A red row names the feature that owes it, and one edit rebuilds only what changed.</p>
-      <dl class="readout rv">
+<section class="h-sec pf" id="proof" aria-labelledby="proof-title">
+  <div class="wrap h-split">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>02</span>Proof sheet</p>
+      <h2 id="proof-title" class="rv">A brief is a contract.</h2>
+      <p class="h-lede rv">The numbers in a brief become requirements. They are audited by arithmetic before any code is written, then measured on the solid after every build. A failed row names the feature that owes it, and one edit rebuilds only what changed.</p>
+      <dl class="h-read rv">
         <div><dt>Requirements</dt><dd class="mono">{n}</dd></div>
         <div><dt>Proved at {r1}</dt><dd class="mono">{passed(first)} of {n}</dd></div>
         <div><dt>Proved at {r2}</dt><dd class="mono">{passed(fixed)} of {n}</dd></div>
       </dl>
-      <p class="rv"><a class="more" href="docs/features.html#checks-and-evidence">How a design is proved <span aria-hidden="true">→</span></a></p>
-    </div>
+      <p class="rv"><a class="h-more" href="docs/features.html#checks-and-evidence">How a design is proved<svg class="ic" aria-hidden="true"><use href="#ic-arrow"/></svg></a></p>
+    </header>
     <figure class="proof-win island rv" id="proof-win" data-at="{r2}">
       <div class="mtb"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><b class="pn">Bolted flange</b><span class="rv-chip mono" id="pf-rev" data-brief="brief" data-{r1}="{r1}" data-{r2}="{r2}">{r2}</span><span class="sp"></span><span class="tag t-datum">Proof sheet</span></div>
       <div class="pf-tabs" role="group" aria-label="The run, step by step">
@@ -104,7 +104,7 @@ def section(d: dict) -> str:
         {sheet(first, r1)}
         {sheet(fixed, r2, lead)}
       </div>
-      <figcaption>A real run of <code>scripts/proof_demo.py</code>: a script calls the same MCP tools an agent calls. Pass and fail are measured on the kernel's solid of that revision; nothing here is a physical result.</figcaption>
+      <figcaption>A real run of <code>scripts/proof_demo.py</code>: a script calls the same MCP tools an agent calls. Pass and fail are measured on the solid of that revision; nothing here is a physical result.</figcaption>
     </figure>
   </div>
 </section>
