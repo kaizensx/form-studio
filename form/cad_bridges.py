@@ -110,7 +110,8 @@ def freecad_gui_app(cfg: dict | None = None) -> str | None:
 
 def version(exe: str, timeout=15) -> str:
     try:
-        r = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        r = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
+                           cwd=tempfile.gettempdir())   # OpenSCAD aborts at start when the caller's folder is gone
         line = (r.stdout + r.stderr).strip().splitlines()
         return line[0].strip() if line else "unknown version"
     except (OSError, subprocess.SubprocessError):
@@ -435,11 +436,12 @@ def open_file(target: str, app: str = "", new_instance: bool = False) -> dict:
     else:
         raise RuntimeError("No way to open files on this system. Set [apps] in studio.toml.")
     if sys.platform == "darwin" or not app:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL, cwd=tempfile.gettempdir())
         if r.returncode != 0:
             raise RuntimeError(f"Could not open {Path(target).name}: {(r.stderr or r.stdout).strip()[:300]}")
     else:                                         # a GUI program: start it, do not wait for it to quit
-        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         cwd=tempfile.gettempdir())
     return {"opened": target, "with": app or "system default"}
 
 

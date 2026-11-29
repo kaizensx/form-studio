@@ -155,7 +155,7 @@ def _pretend_missing(sid: str) -> bool:
 def _run(cmd: list[str], timeout: float = 20) -> tuple[int, str]:
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", cwd=tempfile.gettempdir())
         return r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
         return 127, str(e)
