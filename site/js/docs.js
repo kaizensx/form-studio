@@ -83,3 +83,13 @@ for (const box of document.querySelectorAll(".code")) {
     });
   }
 }
+
+// a code block or table wider than the column scrolls inside its own box; its right edge fades while more is hidden
+// there, so a line that goes on never looks cut off
+const edges = () => document.querySelectorAll(".prose .code pre, .prose .tablewrap").forEach((el) => {
+  const more = el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
+  el.classList.toggle("more", more);
+  if (!el.dataset.edge) { el.dataset.edge = "1"; el.addEventListener("scroll", edges, { passive: true }); }
+});
+edges();
+addEventListener("resize", edges);

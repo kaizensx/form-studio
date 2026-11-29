@@ -134,6 +134,7 @@ function room(W, H) {
   const below = strip.getBoundingClientRect().bottom - stage.getBoundingClientRect().top;
   if (phone()) {
     const y = Math.max(126, below + 40), bottom = H * 0.56;
+    stage.classList.toggle("hold", y > bottom - 160);       // the page's heading is still up: the bar waits below it
     return { x: 16, y, w: W - 32, h: Math.max(120, bottom - y) };
   }
   const card = specs[0] && $(".sc-card", specs[0].sec).getBoundingClientRect();

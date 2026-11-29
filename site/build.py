@@ -218,6 +218,26 @@ def is_moving(f: Path) -> bool:
     return chrome.is_moving(f.name, f.read_bytes())
 
 
+# screenshots that still show the old five-stage window (Describe, Design, Fit, Review, Make): the site leaves them out
+# until docs/images has them retaken in the current layout
+OLD_UI = {"home.webp", "building.webp", "app-thickness.webp", "app-overhang.webp", "app-measure.webp", "release.webp",
+          "app-fit.webp", "print-sim.webp"}
+
+
+def label_cells(m: re.Match) -> str:
+    """Each cell carries its column's name (data-label), so a phone can show a table as stacked rows (pages.css)."""
+    t = m.group(0)
+    heads = [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", t.split("</thead>")[0], re.S)]
+    if not heads or "</thead>" not in t:
+        return t
+    head, rest = t.split("</thead>", 1)
+
+    def row(r: re.Match) -> str:
+        i = iter(heads)
+        return re.sub(r"<td(\s[^>]*)?>", lambda c: f'<td data-label="{html.escape(next(i, ""), quote=True)}"{c.group(1) or ""}>', r.group(0))
+    return head + "</thead>" + re.sub(r"<tr>.*?</tr>", row, rest, flags=re.S)
+
+
 def rewrite(body: str, source: str) -> str:
     """Point relative links at the generated pages or at GitHub, and copy local images next to the pages."""
     here = posixpath.dirname(source)
@@ -231,6 +251,8 @@ def rewrite(body: str, source: str) -> str:
         frag = "#" + frag if frag else ""
         if attr == "src":
             f = ROOT / target
+            if f.name in OLD_UI:
+                return 'src="" data-moving'           # an old app layout: left out until it is retaken
             if f.is_file() and is_moving(f):
                 return 'src="" data-moving'           # removed below: the website shows no animated images or video
             if f.is_file():
@@ -248,6 +270,7 @@ def rewrite(body: str, source: str) -> str:
     body = re.sub(r'\b(href|src)="([^"]+)"', link, body)
     body = re.sub(r"<(?:img|video|source)\b[^>]*\bdata-moving\b[^>]*>", "", body)
     body = re.sub(r"<p>\s*</p>", "", body)
+    body = re.sub(r"<table>.*?</table>", label_cells, body, flags=re.S)
     body = re.sub(r"<table>", '<div class="tablewrap"><table>', body)
     body = body.replace("</table>", "</table></div>")
     # code blocks: a header with the language and a copy button (site/js/docs.js turns it on)

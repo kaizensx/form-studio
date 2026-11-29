@@ -160,6 +160,8 @@ export async function initHero(slug = "planetary-gearbox") {
       return best || { x: W / 2, y: H / 2 };
     });
     let svg = "";
+    // before the labels fade in they are not laid out at all (nothing waits off screen, or at opacity 0)
+    ol.style.display = fade < 0.05 ? "none" : "";
     if (narrow) {
       ol.style.opacity = fade.toFixed(3);
       const lb = $("#hx-list"); lb.style.opacity = fade.toFixed(3); lb.style.visibility = fade < 0.05 ? "hidden" : "";

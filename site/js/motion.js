@@ -57,7 +57,8 @@ export function reveals(root = document) {
   const io = new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return;
     e.target.classList.add("in"); io.unobserve(e.target);
-  }), { rootMargin: "0px 0px -10% 0px", threshold: 0.12 });
+    setTimeout(() => e.target.classList.add("done"), 1700);       // after the rise: masks come off (home.css)
+  }), { rootMargin: "0px 0px -10% 0px", threshold: 0 });     // as soon as any of it is up: a tall block never hides what is on screen
   els.forEach((el) => {
     if (!el.style.getPropertyValue("--d")) {
       const sib = [...el.parentElement.children].filter((c) => c.classList.contains("rv"));

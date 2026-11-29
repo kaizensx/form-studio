@@ -142,5 +142,6 @@
   .sc-drawer[hidden] { transform: translateY(24px); }
   .sc-n dd { font-size: 15px; }
 }
+@media (max-width: 760px) { .sc-stage.hold > :not(canvas) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sc-card, .sc-stage canvas, .sc-drawer { transition: none; } .sc-load::after { animation: none; } }
 .reduce .sc-card, .reduce .sc-stage canvas { transition: none; }

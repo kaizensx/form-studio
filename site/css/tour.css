@@ -271,9 +271,9 @@ html:not(.js) .tour-copy { display: grid; gap: 40px; margin-top: 40px; }
 /* ---------- how it works: the window's top row and rows as the app draws them today ---------- */
 .hw-top { gap: 12px; }
 .hw-cap { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.hw-mark { width: 15px; height: 15px; flex: none; } .hw-mark .f { fill: var(--clay); } .hw-mark .o { fill: var(--datum); }
-:root[data-theme="light"] .hw-mark .f { fill: #0e1113; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hw-mark .f { fill: #0e1113; } }
+.hw-mark { width: 18px; height: 18px; flex: none; } .hw-mark .f { fill: var(--clay); } .hw-mark .o { fill: var(--datum); }
+:root[data-theme="light"] .hw-mark .f { fill: #161616; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hw-mark .f { fill: #161616; } }
 .hw-modes { display: inline-flex; gap: 2px; padding: 2px; margin-left: 8px; border-radius: 999px; background: var(--glass); border: 1px solid var(--edge); font-size: 11.5px; }
 .hw-modes i { font-style: normal; padding: 3px 10px; border-radius: 999px; color: var(--ink3); transition: background-color 240ms, color 240ms; }
 .hw-modes i.on { background: var(--glass2); color: var(--ink); font-weight: 600; }

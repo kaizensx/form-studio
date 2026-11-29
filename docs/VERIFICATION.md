@@ -14,7 +14,7 @@ every change.
 
 | Platform | Engine tests | Packaged app starts | Interface journeys | Real slices |
 |---|---|---|---|---|
-| macOS, Apple Silicon | CI | CI | Supported | Supported |
+| macOS, Apple Silicon | CI | CI | CI (nightly) | Supported |
 | macOS, Intel | CI | CI | Supported | Supported |
 | Windows 10 and 11, x64 | CI | CI | CI | CI |
 | Linux x64 (glibc 2.35+) | CI | CI | CI | CI |
@@ -23,7 +23,8 @@ every change.
 - **Packaged app starts:** the built bundle is launched; its window must load, the engine must answer and the CAD kernel
   must start.
 - **Interface journeys:** the real window driven with mouse and key events through design, slice, simulation and
-  release (`tests/journeys/`).
+  release (`tests/journeys/`). Every night all of them run on macOS (as an invisible window), Windows and Linux (in a
+  container with a virtual screen).
 - **Real slices:** the official build of each slicer is installed on the runner and a design is sliced through Form
   Studio; time, filament and layers are read back from the G-code.
 
@@ -88,6 +89,11 @@ back as images, a stale `expect_head` is refused, and no tool can approve a rele
 | [Real slicers](../.github/workflows/slicers.yml) | A real slice with each slicer's pinned official build, verified by SHA-256 | Windows, Linux |
 | [Compatibility matrix](../.github/workflows/compat.yml) | Every recipe through every slicer CI installs | Linux, nightly |
 | [Benchmarks](../.github/workflows/bench.yml) | Pipeline time per recipe and app start time | Linux, every change to `dev` |
+| [Nightly](../.github/workflows/nightly.yml) | One commit of `dev`: the whole unit suite and every interface journey, four journey shards per system. The record per night and per system feeds the release gate (`scripts/ci/release_gate.py`) and the website's Status page; a failure is reported once and tracked until a night passes again | macOS, Windows, Linux; nightly |
+| [Compatibility watch](../.github/workflows/compat-watch.yml) | Every program in the module lock against what upstream published since the pinned version: each new version installed with Form Studio's own installer and run through the adapters, for dev, the latest stable and the previous stable; results in `compat.json` on the mirror's `compat` branch | macOS arm64 and x64, Windows, Linux; daily |
+| [Mirror integrity](../.github/workflows/mirror-integrity.yml) | A random sample of every mirror tag's files downloaded and checked against the lock's SHA-256 and size; each tag's lock against the modules index; the index and `compat.json` against their own checks | Linux; weekly |
+| [Upstream radar](../.github/workflows/upstream-radar.yml) | Every pinned library and program: newer versions, their release notes, advisories and the watch's verdict, with a recommendation; a library that passes gets a lock-bump pull request | Linux; weekly, and daily for advisories |
+| [Dev builds](../.github/workflows/dev-builds.yml) | Every push to `dev` whose CI passes, built for the Dev update channel with `SHA256SUMS` | All four platforms |
 | [Release smoke test](../.github/workflows/release-smoke.yml) | The latest published release, downloaded and checked against `SHA256SUMS`, then opened and used | All four platforms, nightly |
 | [PR preview](../.github/workflows/pr-preview.yml) | Before and after pictures of the recipes and interface a pull request changes | Linux, on the pull request |
 | [CodeQL](../.github/workflows/codeql.yml) | Static analysis of the engine, the app, the website's JavaScript and the workflows | Every push and pull request |
@@ -98,7 +104,8 @@ back as images, a stale `expect_head` is refused, and no tool can approve a rele
 
 ```bash
 python -m unittest discover -s tests          # the suite; slicing tests run when a slicer is installed
-FORM_UI_TESTS=1 python -m unittest tests.test_ui_journeys   # the interface journeys in the real window
+FORM_UI_TESTS=1 python -m unittest tests.test_ui_journeys   # the interface journeys in the real window (invisible on a Mac)
+scripts/ui_headless.sh -j 2 [journey ...]     # the journeys in the Linux container with a virtual screen
 python scripts/acceptance.py                  # end to end: from the first revision to the release, recovery, rebuild latency
 ```
 

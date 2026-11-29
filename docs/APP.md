@@ -42,7 +42,7 @@ uv tool install --python 3.12 "form-studio[all] @ git+https://github.com/kaizens
 | Area | What it holds |
 |---|---|
 | **Top** (the first row) | Three capsules over the view, all 44 px on one centre line. Left: the design, its revision and release state (the mark goes Home; the arrow opens the menu), then its document tabs: the model, each result opened on the part, the drawing, the results report, a version compare and a CNC job, closed, dragged into order and switched with ⌘1 to ⌘9 (Alt elsewhere). Centre: the four modes, Design, Check, Make and Document, one word each, with a small dot when the mode's state is worth a glance (the line of state is its tooltip). Right: search (Ctrl/⌘ K), the Bench (Ctrl/⌘ B) and Settings. The design's name opens the Overview (Ctrl/⌘ I). Work that takes longer than 300 ms is named beside them with progress |
-| **Tool ribbon** (the second row) | Across the window between its gutters. Select (V), Measure (M), Section (X) and Annotate (N) at its left end, Hide at its right, and between them the mode's tools with their icons and names in captioned groups: Create, Modify, Reference and Insert in Design; Inspect, Studies and Review in Check; Print, Machine and Output in Make; Sheets, Lists and Picture in Document. The groups share the room evenly and stand together in the middle of a sparse mode; the four tools never move. A study, route or document in the ribbon opens its row of the Bench; a tool that cannot work now says why when it is clicked. In a narrow window the ribbon gives up labels, then captions, then puts the last tools under More. Hide folds it into an icon dock on the left. Keys are in the tooltips and answer in their mode only |
+| **Tool ribbon** (the second row) | Across the window between its gutters. Select (V), Measure (M), Section (X) and Annotate (N) at its left end, Hide at its right, and between them the mode's tools with their icons and names in captioned groups: Create, Modify, Reference and Insert in Design; Inspect, Studies and Review in Check; Print, Machine and Output in Make; Sheets, Lists and Picture in Document. The groups share the room evenly and stand together in the middle of a sparse mode; the four tools never move. A study, route or document in the ribbon opens its row of the Bench; a tool that cannot work now says why when it is clicked. In a narrow window the ribbon gives up labels, then captions, then puts the last tools under More. Hide (the eye at its right end) folds it in one glide into a small capsule at the right end of its own row: the four tools, More with every tool of the mode, and Show; nothing under it moves, and the choice is remembered per window. Keys are in the tooltips and answer in their mode only |
 | **Viewport** (the whole window) | The kernel's geometry, one mesh per feature, with its dimensions, in a pool of light on a studio floor with an origin cross and a scale cue. The printer's build plate appears only in Check and Make of a design made for printing, or from the shading chip in Design and Document |
 | **Under the ribbon** | One line where the conversation's column, the stage, the view cube and the pane all start. The options of the active tool (Measure, Section, Analyze, Assembly with its sliders, Annotate), the sketch's capsule, the history and the gizmo's modes stand on it, from the stage's left edge to the view cube, one line high |
 | **Project rail** (left) | Home, the Bench, the designs you worked on last with how many conversations each has, Trash and Settings. With the conversation open it is a slim strip at the left of the conversation's column, inside the same glass; with the conversation folded it is a floating capsule in the middle of the left edge. Opened, it is a 220 px pane with the names |
@@ -117,6 +117,28 @@ before (Describe, Review, Brief, Shape, Prove, Release) still find them in the c
 | Ctrl/⌘ I | The Overview of the design |
 | Ctrl/⌘ Return | Commit the draft |
 | ? | All keys |
+
+## Home
+
+Home is where a design starts and where the work you already did waits, one centred stage in the window's room.
+
+- **The question and the composer.** "What do you want to make?" over one pane that takes words, a photo, a sketch,
+  a part or a drawing, or a link (or a file dropped anywhere on Home: photos, parts, meshes, scans, drawings, zips,
+  links). Under it, the numbered ways to start (Start blank, Replace a broken part, and More ways to start), **Make
+  it for** (Anything; My printer, only when 3D printing is on; Game asset, Beta) and the makers' generators (a name
+  tag, a lithophane, a jar...), each of which makes a real, editable design.
+- **Concepts waiting for a pick.** When the agent proposed several concepts and none is picked yet, the group is
+  offered above the question, also while a conversation is open.
+- **Your designs.** Each design family (a design with its copies, variants and picked concepts, which share
+  `lineage.root`) stands assembled on the stage's floor in its own pool of light. With more than fit, arrows at the
+  ends page through them, and **All N designs** opens the whole shelf, filtered by All, In progress and Released,
+  with Import and Trash. Then your recent conversations.
+- **The conversation history** at the left: opened, a pane the height of the window with search and every
+  conversation by when it last changed (Today, This week, Earlier), each with the part it made; folded, the rail's
+  capsule with a new conversation, the latest ones and Trash and Settings. Home centres in the room to the right of
+  the opened history.
+
+Nothing on Home is pre-made: no gallery, no example projects. Every design starts from what you describe.
 
 ## Results on the part
 
@@ -195,7 +217,7 @@ printer updates the printer chip, the plate and the open design's checks without
 
 - It never starts a print and never uploads a design.
 - A slice is labelled **simulated**, a fit yield **modelled**, a strength figure a **model** with its assumptions.
-- Only a person approves a release, with a deliberate action in the Release stage.
+- Only a person approves a release, with a deliberate action in the Make mode.
 - The app, the CLI and the MCP server can work on the same project folder at the same time.
 
 ## Build from source

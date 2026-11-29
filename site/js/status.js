@@ -21,13 +21,13 @@ function cell(state, date, stale) {
 }
 
 function versions(v = {}) {
-  const one = (label, r, none) => r
-    ? `<span>${label} <b><a href="${esc(r.url)}">${esc(r.version)}</a></b> · ${esc(day(r.date))}</span>`
-    : `<span>${label} <b>${none}</b></span>`;
+  const one = (label, r, none, why) => r
+    ? `<div><span class="k">${label}</span><b><a href="${esc(r.url)}">${esc(r.version)}</a></b><span class="d">Released ${esc(day(r.date))}</span></div>`
+    : `<div class="none"><span class="k">${label}</span><b>${none}</b><span class="d">${why}</span></div>`;
   const dv = v.dev || {}, b = dv.build;
-  const dev = `<span>Dev <b>${esc(dv.version || "—")}</b>` +
-    (b ? ` · latest build <a href="${esc(b.url)}">${esc(b.version)}</a> ${esc(day(b.date))}` : " · no dev build published yet") + "</span>";
-  return `<div class="ci-versions" id="st-versions">${one("Stable", v.stable, "—")}${one("Preview", v.preview, "none newer than stable")}${dev}</div>`;
+  const dev = `<div${dv.version ? "" : ' class="none"'}><span class="k">Dev</span><b>${esc(dv.version || "Not set")}</b><span class="d">` +
+    (b ? `Latest build <a href="${esc(b.url)}">${esc(b.version)}</a>, ${esc(day(b.date))}` : "Next version; no dev build published yet") + "</span></div>";
+  return `<div class="ci-versions" id="st-versions">${one("Stable", v.stable, "Not published", "No stable release yet")}${one("Preview", v.preview, "None", "No preview newer than stable")}${dev}</div>`;
 }
 
 function nightly(n) {
@@ -81,6 +81,12 @@ function mirror(m) {
   return `<p class="ci-stamp" id="st-mirror-stamp">${txt}: <b>${esc(m.result || "—")}</b></p><div class="st-mirror">${cells}</div>`;
 }
 
+// one part of the page as one card; a part with nothing published yet says so in one line (status_page.py: the same)
+function card(key, title, body) {
+  const empty = !["<table", "st-mirror", "ci-versions"].some((m) => body.includes(m));
+  return `<section class="st-card${empty ? " empty" : ""}" aria-labelledby="${key}"><h2 class="ci-sub" id="${key}">${title}</h2>${body}</section>`;
+}
+
 async function main() {
   const box = document.getElementById("status");
   if (!box) return;
@@ -93,10 +99,10 @@ async function main() {
   if (!doc || !(Number(doc.schema) >= 1)) return;
   box.innerHTML = [
     `<p class="ci-stamp" id="st-generated">Published data as of ${esc(day(doc.generated))}.</p>`,
-    '<h2 class="ci-sub" id="versions">Versions</h2>', versions(doc.versions || {}),
-    '<h2 class="ci-sub" id="nightly">Nightly tests of dev</h2>', nightly(doc.nightly),
-    '<h2 class="ci-sub" id="compat">Compatibility</h2>', compat(doc.compat),
-    '<h2 class="ci-sub" id="mirror">Modules mirror</h2>', mirror(doc.mirror)].join("\n");
+    card("versions", "Versions", versions(doc.versions || {})),
+    card("nightly", "Nightly tests of dev", nightly(doc.nightly)),
+    card("compat", "Compatibility", compat(doc.compat)),
+    card("mirror", "Modules mirror", mirror(doc.mirror))].join("\n");
 }
 
 main();

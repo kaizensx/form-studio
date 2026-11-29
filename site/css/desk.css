@@ -71,7 +71,7 @@
 .d-cap { position: absolute; top: 16px; height: 44px; border-radius: 22px; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
 .d-cap.tl { left: 20px; } .d-cap.tr { right: 20px; padding: 0 8px 0 16px; gap: 6px; }
 .d-cap b { font-weight: 600; letter-spacing: -.01em; } .d-cap .rev { color: var(--d-ink2); font-size: 12px; } .d-cap > .ic { color: var(--d-ink3); }
-.d-cap .mark { display: block; height: 18px; width: 18px; } .d-cap .mark .f { fill: color-mix(in srgb, var(--d-ink) calc(var(--d-light) * 100%), #d8d3c8); } .d-cap .mark .o { fill: color-mix(in srgb, #0a8fb3 calc(var(--d-light) * 100%), #3ee6ff); }
+.d-cap .mark { display: block; height: 18px; width: 18px; } .d-cap .mark .f { fill: color-mix(in srgb, var(--d-ink) calc(var(--d-light) * 100%), #d8d3c8); } .d-cap .mark .o { fill: color-mix(in srgb, #06708d calc(var(--d-light) * 100%), #3ee6ff); }
 .d-tag { font: 500 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 7px; border-radius: 999px; background: var(--d-glass2); color: var(--d-ink2); }
 .d-cap .printer { display: flex; gap: 8px; align-items: center; color: var(--d-ink2); font-size: 12.5px; } .d-cap.tr > i { width: 1px; height: 18px; background: var(--d-line); margin: 0 6px 0 8px; }
 .d-cap .d-b { height: 32px; min-width: 32px; padding: 0 9px; border-radius: 16px; display: flex; align-items: center; gap: 8px; color: var(--d-ink2); }

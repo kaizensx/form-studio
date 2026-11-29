@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import os
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -231,6 +232,18 @@ def main() -> int:
     app = sum((SITE / f).stat().st_size for f in APP_VIEW)
     if app > BUDGET_APP:
         errors.append(f"the drawn app is {app:,} bytes, over the {BUDGET_APP:,} budget")
+
+    # what a reader sees: every page in a headless browser at 1440 and 390 (site/tools/browser_audit.py): nothing
+    # clipped, nothing wider than the screen, no text left invisible, no broken image. CI installs Playwright for it.
+    if os.environ.get("SITE_AUDIT", "1") != "0":
+        try:
+            import browser_audit
+            import playwright  # noqa: F401
+        except ImportError:
+            print("browser audit skipped: Playwright is not installed (pip install playwright && "
+                  "python -m playwright install chromium-headless-shell)")
+        else:
+            errors += browser_audit.run()
 
     for e in errors:
         print("FAIL", e)

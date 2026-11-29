@@ -120,6 +120,9 @@ def table(doc: dict | None, app: str, pins: dict, stale: bool) -> str:
                 offered = plat in pins.get(aid, {}).get("platforms", [p for p, _ in PLATFORMS])
                 tds.append(f"<td>{cell(e, v == pv, offered, stale)}</td>")
             rows.append(f'<tr><th scope="row">{_e(_label(aid, doc))} · {_e(v)}{tag}</th>{"".join(tds)}</tr>')
+    if not rows:          # nothing recorded for this version: one calm line, not an empty table (site/js/compat.js too)
+        return (f'<div class="ci-empty"><b>Nothing recorded for Form Studio {_e(app)} yet</b><span>The watch adds a row '
+                'for each module it runs with this version.</span></div>')
     head = "".join(f'<th scope="col">{_e(n)}</th>' for _p, n in PLATFORMS)
     return (f'<div class="ci-scroll" tabindex="0" role="region" aria-label="Modules with Form Studio {_e(app)}">'
             f'<table class="ci-matrix ci-programs"><thead><tr><th scope="col">Module · version</th>{head}</tr></thead>'

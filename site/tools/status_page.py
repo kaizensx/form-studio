@@ -61,16 +61,18 @@ def versions(v: dict | None) -> str:
     here = dev_version()
     dv["version"] = dv.get("version") or (here if "-" in here else "")
 
-    def one(label, r, none):
+    def one(label, r, none, why):
         if not r:
-            return f'<span>{label} <b>{none}</b></span>'
-        return f'<span>{label} <b><a href="{_e(r.get("url"))}">{_e(r.get("version"))}</a></b> · {_e(_day(r.get("date")))}</span>'
+            return f'<div class="none"><span class="k">{label}</span><b>{none}</b><span class="d">{why}</span></div>'
+        return (f'<div><span class="k">{label}</span><b><a href="{_e(r.get("url"))}">{_e(r.get("version"))}</a></b>'
+                f'<span class="d">Released {_e(_day(r.get("date")))}</span></div>')
     build = dv.get("build")
-    devs = f'<span>Dev <b>{_e(dv.get("version") or "—")}</b>'
-    devs += (f' · latest build <a href="{_e(build.get("url"))}">{_e(build.get("version"))}</a> {_e(_day(build.get("date")))}'
-             if build else " · no dev build published yet") + "</span>"
-    return (f'<div class="ci-versions" id="st-versions">{one("Stable", st, "—")}'
-            f'{one("Preview", pr, "none newer than stable" if known else "—")}{devs}</div>')
+    dvv = _e(dv.get("version") or "")
+    devs = (f'<div{"" if dvv else " class=\"none\""}><span class="k">Dev</span><b>{dvv or "Not set"}</b><span class="d">'
+            + (f'Latest build <a href="{_e(build.get("url"))}">{_e(build.get("version"))}</a>, {_e(_day(build.get("date")))}'
+               if build else "Next version; no dev build published yet") + "</span></div>")
+    return (f'<div class="ci-versions" id="st-versions">{one("Stable", st, "Not published", "No stable release yet")}'
+            f'{one("Preview", pr, "None", "No preview newer than stable" if known else "No preview published")}{devs}</div>')
 
 
 def nightly(n: dict | None, now: dt.datetime) -> str:
@@ -156,10 +158,18 @@ def render(doc: dict | None, now: dt.datetime | None = None) -> str:
             '<p class="ci-stamp" id="st-generated">No status data was published with this build.</p>')
     return "\n".join([
         head,
-        '<h2 class="ci-sub" id="versions">Versions</h2>', versions(doc.get("versions")),
-        '<h2 class="ci-sub" id="nightly">Nightly tests of dev</h2>', nightly(doc.get("nightly"), now),
-        '<h2 class="ci-sub" id="compat">Compatibility</h2>', compat(doc.get("compat"), now),
-        '<h2 class="ci-sub" id="mirror">Modules mirror</h2>', mirror(doc.get("mirror"), now)])
+        card("versions", "Versions", versions(doc.get("versions"))),
+        card("nightly", "Nightly tests of dev", nightly(doc.get("nightly"), now)),
+        card("compat", "Compatibility", compat(doc.get("compat"), now)),
+        card("mirror", "Modules mirror", mirror(doc.get("mirror"), now))])
+
+
+def card(key: str, title: str, body: str) -> str:
+    """One part of the page as one card; a part with nothing published yet says so in one line (site/js/status.js
+    draws the same)."""
+    empty = not any(m in body for m in ("<table", "st-mirror", "ci-versions"))
+    return (f'<section class="st-card{" empty" if empty else ""}" aria-labelledby="{key}">'
+            f'<h2 class="ci-sub" id="{key}">{title}</h2>{body}</section>')
 
 
 def load(site: Path) -> dict | None:

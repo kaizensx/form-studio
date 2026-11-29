@@ -27,13 +27,22 @@ if (title) {
   }
   title.classList.add("pg-title");
   setTimeout(() => title.classList.add("in"), 80);
+  // the mask that lets each word rise is only there while it rises; after it, nothing on the title is clipped
+  setTimeout(() => title.classList.add("done"), 80 + 900 + i * 55 + 120);
 }
 
-// blocks after the first screen fade up once as they come into view
-const blocks = [...document.querySelectorAll(".prose > h2, .prose > .tablewrap, .prose > .code, .ci-tiles, .ci-scroll, .ci-charts, .ci-modules, .docs-start, .pager")];
-const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }),
-  { rootMargin: "0px 0px -8% 0px" });
-for (const b of blocks) {
-  if (b.getBoundingClientRect().top < innerHeight) continue;          // what is already on screen stays put
-  b.classList.add("pg-rise"); io.observe(b);
-}
+// nothing else on these pages waits for motion: the docs and the data pages are for reading, so every block is
+// there from the first paint (in print, in a background tab, after an anchor jump, in a screenshot)
+
+// a code chip stays whole on its line; only one longer than a short line may wrap (pages.css)
+document.querySelectorAll(".prose :not(pre) > code").forEach((c) => { if (c.textContent.length > 36) c.classList.add("long"); });
+
+// each cell carries its column's name, so a phone can show a table as stacked rows (pages.css; the docs get this
+// from site/build.py already)
+document.querySelectorAll(".prose table").forEach((t) => {
+  const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+  if (!heads.length) return;
+  t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => {
+    if (td.tagName === "TD" && !td.hasAttribute("data-label")) td.dataset.label = heads[i] || "";
+  }));
+});
