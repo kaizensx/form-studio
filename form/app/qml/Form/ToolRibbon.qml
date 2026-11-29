@@ -94,13 +94,25 @@ Glass {
     }
     readonly property real natural: plan.natural
     readonly property int rules: plan.rules
-    // the room this mode leaves, shared evenly by its rules (the first rules take the odd pixels)
-    readonly property int extra: Math.max(0, Math.round(width) - Math.round(natural))
-    function sepAt(k) { return rules > 0 ? sepBase + Math.floor(extra / rules) + (k < extra % rules ? 1 : 0) : sepBase }
+    // The glass spans its whole band (the window's gutters, owner-fix-1: the second row of the frame); the tools stand
+    // in a block of `slot` width centred in it, one width in every mode, so the four never move.
+    property int blockW: Math.round(slot)
+    readonly property int blockX: Math.round((width - blockW) / 2)
+    width: Math.round(maxWidth)
+    x: Math.round(bandL)
+    // The room this mode leaves in the block, shared evenly by its rules (the first rules take the odd pixels). It is
+    // measured on what is drawn (each group's caption and tools, More), not on the plan's estimate, so a label a pixel
+    // wider than its estimate never piles up before Hide.
+    readonly property real bodies: {
+        var w = 0, n = groupRep.count
+        for (var i = 0; i < n; i++) { var g = groupRep.itemAt(i); if (g && g.visible) w += g.bodyW }
+        return w + (moreBtn.visible ? moreBtn.width : 0)
+    }
+    readonly property int free: Math.max(0, blockW - 2 * pad - 32 - Math.round(bodies))
+    readonly property int extra: Math.max(0, free - rules * sepBase)
+    function sepAt(k) { return rules > 0 ? Math.floor(free / rules) + (k < free % rules ? 1 : 0) : sepBase }
     readonly property int spread: rules ? Math.floor(extra / rules) : 0
-    width: Math.round(slot)
-    x: Math.round(bandL + (maxWidth - width) / 2)
-    Behavior on width { enabled: rb.settled; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on blockW { enabled: rb.settled; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     property bool settled: false
     Component.onCompleted: Qt.callLater(function () { rb.settled = true })
 
@@ -109,13 +121,16 @@ Glass {
     NumberAnimation { id: fadeIn; target: body; property: "opacity"; from: 0; to: 1; duration: Theme.base; easing.type: Easing.OutCubic }
 
     Item {
-        id: body; objectName: "ribbonBody"; anchors.fill: parent; clip: true
+        id: body; objectName: "ribbonBody"; x: rb.blockX; width: rb.blockW; height: parent.height; clip: true
         Row {
             id: row; x: rb.pad; height: parent.height; spacing: 0
             Repeater {
+                id: groupRep
                 model: rb.groups
                 Row {
                     id: grp
+                    // what it draws besides its rule: the caption and the tools
+                    readonly property real bodyW: (capItem.visible ? capItem.width : 0) + toolRow.width
                     required property var modelData
                     required property int index
                     readonly property var tools: rb.plan.shown[index] || []
@@ -127,13 +142,13 @@ Glass {
                     height: parent.height; spacing: 0
                     Item { objectName: "ribbonRule-" + grp.modelData.id; visible: !grp.first; width: rb.sepAt(grp.before - 1); height: parent.height
                         Rectangle { x: Math.floor(parent.width / 2); anchors.verticalCenter: parent.verticalCenter; width: 1; height: 20; color: Theme.rule } }
-                    Item { visible: rb.plan.caps && !!grp.modelData.caption; width: rb._capW(grp.modelData); height: parent.height
+                    Item { id: capItem; visible: rb.plan.caps && !!grp.modelData.caption; width: rb._capW(grp.modelData); height: parent.height
                         Txt { objectName: "ribbonCaption-" + grp.modelData.id; kind: "cap"; text: grp.modelData.caption; x: 6
                             // the middle of its capitals on the band's centre line, where the icons' middles are
                             readonly property real capMid: baselineOffset - rb.capMidCap
                             y: Math.round(parent.height / 2 - capMid); wrapMode: Text.NoWrap } }
                     Row {
-                        spacing: rb.sp; anchors.verticalCenter: parent.verticalCenter
+                        id: toolRow; spacing: rb.sp; anchors.verticalCenter: parent.verticalCenter
                         Repeater {
                             model: grp.tools
                             RibbonBtn { tipTo: rb
@@ -160,7 +175,7 @@ Glass {
                 active: moreMenu.opened
                 marked: { if (!rb.host) return false; for (var i = 0; i < rb.plan.more.length; i++) if (rb.host.toolState(rb.plan.more[i].tool.id).active) return true; return false }
                 onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
-                PopMenu { id: moreMenu; y: parent.height + 10; x: Math.min(0, rb.width - moreBtn.x - width); width: 240
+                PopMenu { id: moreMenu; y: parent.height + 10; x: Math.min(0, rb.width - moreBtn.mapToItem(rb, 0, 0).x - width); width: 240
                     model: {
                         var out = [], last = ""
                         for (var i = 0; i < rb.plan.more.length; i++) {

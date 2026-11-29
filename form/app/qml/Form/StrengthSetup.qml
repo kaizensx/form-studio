@@ -63,8 +63,10 @@ Column {
 
     // held
     Txt { kind: "cap"; text: "Held"; height: 18; verticalAlignment: Text.AlignVCenter }
-    Repeater { model: ss.held
-        Item { required property var modelData; required property int index; width: ss.width; height: 24
+    // (counts, not the arrays: an edit replaces the array, and a model of it would make the rows anew under the
+    // keyboard, so a force typed in would lose its field after the first key)
+    Repeater { model: ss.held.length
+        Item { required property int index; readonly property var modelData: ss.held[index] || [0, 0, 0]; width: ss.width; height: 24
             Txt { objectName: "strengthHeld"; anchors.verticalCenter: parent.verticalCenter; kind: "fine"; tone: 2; mono: true; text: "fixed · " + ss.pt(modelData) + " mm" }
             Btn { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; kind: "quiet"; icon: "x"; tip: "Remove"
                 onClicked: { var a = ss.held.slice(); a.splice(index, 1); ss.held = a } } } }
@@ -73,17 +75,17 @@ Column {
 
     // loads
     Txt { kind: "cap"; text: "Loads"; height: 18; verticalAlignment: Text.AlignVCenter }
-    Repeater { model: ss.loads
-        Column { required property var modelData; required property int index; width: ss.width; spacing: 4
+    Repeater { model: ss.loads.length
+        Column { required property int index; readonly property var modelData: ss.loads[index] || { at: [0, 0, 0], n: 0, dir: "-z" }; width: ss.width; spacing: 4
             Item { width: parent.width; height: 24
                 Txt { objectName: "strengthLoad"; anchors.verticalCenter: parent.verticalCenter; kind: "fine"; tone: 2; mono: true; text: "force · " + ss.pt(modelData.at) + " mm" }
                 Btn { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; kind: "quiet"; icon: "x"; tip: "Remove"
                     onClicked: { var a = ss.loads.slice(); a.splice(index, 1); ss.loads = a } } }
             Row { spacing: 6
-                Field { objectName: "strengthForce"; width: 96; height: 28; numeric: true; unit: "N"; text: String(modelData.n)
+                Field { objectName: "strengthForce"; width: 96; height: 28; numeric: true; unit: "N"; Component.onCompleted: text = String(modelData.n)
                     onEdited: function (t) { var v = parseFloat(t); if (!isNaN(v) && v > 0) ss.setLoad(index, "n", v) } }
-                Seg { objectName: "strengthDir"; height: 28; value: modelData.dir
-                    model: [{ value: "-z", text: "−Z" }, { value: "+z", text: "+Z" }, { value: "-x", text: "−X" }, { value: "+x", text: "+X" }, { value: "-y", text: "−Y" }, { value: "+y", text: "+Y" }]
+                Pick { objectName: "strengthDir"; width: 132; height: 28; value: modelData.dir
+                    model: [{ value: "-z", text: "Along −Z" }, { value: "+z", text: "Along +Z" }, { value: "-x", text: "Along −X" }, { value: "+x", text: "Along +X" }, { value: "-y", text: "Along −Y" }, { value: "+y", text: "Along +Y" }]
                     onPicked: function (v) { ss.setLoad(index, "dir", v) } } } } }
     Btn { objectName: "strengthPickLoad"; small: true; icon: "arrow_down_to_line"; active: ss.picking === "load"
         text: ss.picking === "load" ? "Click a face on the part…" : ss.loads.length ? "Add a load" : "Pick a loaded face"; onClicked: ss.pick("load") }
@@ -94,7 +96,7 @@ Column {
         model: [{ value: "", text: "The design’s material" }].concat((Store.materialCat ? Store.materialCat.materials : []).map(function (m) { return { value: m.id, text: m.label } }))
         onPicked: function (v) { ss.material = v } }
     Txt { visible: ss.layers; width: parent.width; kind: "fine"; tone: 3
-        text: "Printed as the print setup lies" + (Store.project && Store.project.orientation ? " (" + Store.project.orientation + ")" : "") + "; change it in Make › Print orient." }
+        text: "Solved as the print setup lies on the plate, and in the other orientations to compare; the orientation is changed in Make › Print orient." }
 
     Txt { objectName: "strengthSetupError"; visible: text !== ""; width: parent.width; kind: "fine"; color: Theme.signal; text: ss.said }
     Row { spacing: 8

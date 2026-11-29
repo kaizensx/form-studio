@@ -16,6 +16,11 @@ Glass {
     // only the opened rail is a full-height pane; folded it is a capsule sized to its rows, centred vertically
     // (Main.qml), beside the conversation's column or on the stage's left edge
     readonly property bool tall: open
+    // part of the conversation's column (owner-fix-1): no glass of its own, the column's glass is behind it, and a hairline
+    // between it and the conversation
+    property bool inColumn: false
+    bare: inColumn && !open
+    Rectangle { visible: pr.inColumn && !pr.open; x: pr.width + 5; y: 10; width: 1; height: pr.fullH - 20; color: Theme.rule }
     radius: open ? Theme.rPane : 22
     width: open ? 220 : 44
 

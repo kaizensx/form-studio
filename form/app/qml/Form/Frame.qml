@@ -17,6 +17,11 @@ QtObject {
     onRailOpenChanged: _mem.railOpen = railOpen
     // where the workspace's dock ends and its size line begins: the folded rail stands between them (Workspace sets these)
     property real dockFoot: 0
+    // the line under the ribbon where the column, the stage, the cube and the pane all start (Workspace headY;
+    // paneTop without the ribbon, and off a workspace)
+    property real underTop: Theme.paneTop
+    property real stageL: 0                // the stage's edges (Workspace stageL, stageR): what stands under the ribbon stands on them
+    property real stageR: 0
     property real footTop: 0
 
     // ── the tabs ──

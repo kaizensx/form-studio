@@ -112,16 +112,25 @@ Item {
     readonly property bool railOnStage: !col && !Frame.railOpen && !Store.focusView
     // the folded rail's column on the stage's left edge (it stands centred vertically there, Main.qml): the ribbon,
     // the dock, the size line and every sheet start right of it, so nothing on the stage meets it
-    readonly property real railCol: railOnStage ? 44 + Theme.gap : 0
-    // ── the line under the ribbon (owner-fix-1): every capsule that opens under the ribbon (the tool options, the
-    // assembly, the sketch, the history, the gizmo's modes, a note about the agent) shares the ribbon's left edge and
-    // its width, one height (lineH) and one radius (lineH / 2). Without the ribbon they stand right of the dock and
-    // are sized to what they show.
-    readonly property real lineX: ribbonOn ? ribbon.x : Theme.edge + shift + railCol + 60
-    readonly property real lineW: ribbonOn ? ribbon.width : Math.max(200, (cube.visible ? cube.x : paneX) - Theme.gap - lineX)
+    readonly property real railStrip: railOnStage ? 44 + Theme.gap : 0
+    // ── the frame (owner-fix-1): row 1 the top capsules; row 2 the ribbon, from the window's left gutter to its right
+    // one; under it, all on one line (headY), the conversation's column, the stage, the view cube and the pane.
+    // Nothing stands beside the ribbon. Without the ribbon that line is paneTop.
+    // The stage's edges: right of the column (or the folded rail on its edge), left of the view cube.
+    readonly property real stageL: Theme.edge + shift + railStrip
+    readonly property real stageR: (cube.visible ? cube.x : paneX) - Theme.gap
+    // every capsule that opens under the ribbon (the tool options, the assembly, the sketch, the history, the gizmo's
+    // modes) stands on the stage's edges: its left edge and as wide as the stage up to the view cube, one height
+    // (lineH) and one radius (lineH / 2), so it never meets the column or the pane. Without the ribbon they stand
+    // right of the dock and are sized to what they show.
+    readonly property real lineX: ribbonOn ? stageL : stageL + 60
+    readonly property real lineW: Math.max(200, stageR - lineX)
+    Binding { target: Frame; property: "underTop"; value: ws.headY }
+    Binding { target: Frame; property: "stageL"; value: ws.stageL }
+    Binding { target: Frame; property: "stageR"; value: ws.stageR }
     // where a sheet over the stage (the Overview, the Bench) begins: right of the conversation's column or the opened
     // rail, and right of the folded rail too, so the rail never stands over a sheet
-    readonly property real sheetL: Theme.edge + shift + railCol
+    readonly property real sheetL: Theme.edge + shift + railStrip
     // the feature kinds the engine builds (GET /studio, form/modelling.py KINDS): a tool waiting for one appears
     // when it is listed (sweep, loft, rib, mirror, draft, split, move face, planes)
     readonly property var kinds: Store.studio && Store.studio.feature_kinds ? Store.studio.feature_kinds
@@ -388,7 +397,7 @@ Item {
             // own box, and must stay clear of the dock.
             // With the ribbon showing there is no dock: the stage starts 16 px in, or right of the folded project rail
             // where it stands on the stage's edge (the conversation folded to the bar).
-            readonly property real freeL: Theme.edge + ws.shift + (!ws.ribbonOn ? ws.railCol + 76 : ws.railOnStage ? 44 + 16 : 16)
+            readonly property real freeL: Theme.edge + ws.shift + (!ws.ribbonOn ? ws.railStrip + 76 : ws.railOnStage ? 44 + 16 : 16)
             readonly property real freeR: ws.paneX - 12
             // The part stands on the bar's centre line (the window's) whenever the free stage has room on both sides
             // of it: at least 60 % of its width. Otherwise, a legend open or a narrow window, it stands in the middle
@@ -611,7 +620,7 @@ Item {
         Glass {
             id: rail; objectName: "toolDock"
             source: studio; arrive: 3
-            x: Theme.edge + ws.shift + ws.railCol; y: ws.headY; z: 6; width: 48; height: railCol.height + 12; radius: 24
+            x: Theme.edge + ws.shift + ws.railStrip; y: ws.headY; z: 6; width: 48; height: railCol.height + 12; radius: 24
             // with the ribbon showing, its first group holds the four: no dock, and the stage keeps its column
             visible: !!Store.view && !ws.ribbonOn
             readonly property string mode: Store.mode
@@ -713,8 +722,9 @@ Item {
             id: ribbon; source: studio; arrive: 3; z: 6
             visible: ws.ribbonOn
             y: Theme.paneTop
-            bandL: Theme.edge + ws.shift + (ws.railOnStage ? 44 + Theme.gap : 0)
-            bandR: (cube.visible ? cube.x : ws.paneX) - Theme.gap
+            // the second row of the frame: the window's width between its gutters (owner-fix-1)
+            bandL: Theme.edge
+            bandR: ws.width - Theme.edge
             groups: ws.ribbonGroups; peers: ws.ribbonPeers; host: ws; modeKey: Store.mode; pinned: Store.benchStarredEntries
             onHideAsked: ws.setRibbon(false)
             // under a window sheet the ribbon steps back: its lit tool would show at the sheet's round corner
@@ -855,7 +865,7 @@ Item {
         // ── top right of the stage: where you look from (the view cube) and what the part stands on (the chip) ──
         ViewCube { id: cube; source: studio; arrive: 4; z: 5
             visible: !ws.sim && !!Store.view && lay.freeR - lay.freeL > 300
-            x: Math.round(ws.paneX - Theme.gap - width); y: Theme.paneTop
+            x: Math.round(ws.paneX - Theme.gap - width); y: ws.headY
             opacity: ws.cueOn ? 0.45 : 1; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
             onPicked: function (name, a, e) { if (["iso", "front", "side", "top", "under"].indexOf(name) >= 0) Store.setView(name); else Store.setViewAt(name, a, e) } }
         ShadeChip { id: shade; source: studio; arrive: 4; z: 5; visible: cube.visible
@@ -914,7 +924,7 @@ Item {
             readonly property bool showRefine: !!Store.refine && !Store.scrub && (Store.refine.state === "running"
                 || (Store.refine.changes || []).length > 0 || Store.refine.state === "failed")
             readonly property bool open: (showMap || showMeasures || showSel || showRefine) && !folded
-            readonly property real room: Math.max(120, Math.round(Math.min(300, (ws.colFoot - Theme.paneTop) * 0.4)))
+            readonly property real room: Math.max(120, Math.round(Math.min(300, (ws.colFoot - ws.headY) * 0.4)))
             function flip() { var now = folded; Ws.dockTouched = true; Ws.dockCollapsed = !now }
             SelectionPanel { width: dock.width; visible: dock.showSel
                 collapsed: dock.folded || ((dock.showMap || dock.showMeasures) && ws.tool !== "annotate" && !Store.annFocus)
@@ -939,7 +949,7 @@ Item {
             // above the view buttons; in a narrow window the bar reaches over here, so it stands above the bar instead
             // (there it starts right of the tool dock, which reaches down that far, not under it)
             readonly property bool overBar: !ws.col && ws.compact && width + Theme.edge + 14 + 8 > Store.barX
-            x: overBar && Store.barY - 10 - height < rail.y + rail.height + 8 ? lay.freeL + 4 : Theme.edge + 14 + ws.shift + ws.railCol
+            x: overBar && Store.barY - 10 - height < rail.y + rail.height + 8 ? lay.freeL + 4 : Theme.edge + 14 + ws.shift + ws.railStrip
             y: Math.round(Math.min(status.foot, overBar ? Store.barY - 10 : centre.height) - height); z: 4;
             readonly property real foot: centre.height - Theme.edge - 6      // the foot of the stage: the size line stands on it
             // where it stands once no build plays (the bar is then taller): the camera frames a build over this
@@ -1031,7 +1041,7 @@ Item {
     // ── the Overview of the design, over the stage and the pane; the conversation stays ──
     Overview {
         id: overview; source: studio; z: 9; on: Store.overview && !!Store.data
-        x: ws.sheetL; y: Theme.paneTop
+        x: ws.sheetL; y: ws.headY
         width: ws.width - Theme.edge - x; height: Math.round((ws.col ? ws.height - Theme.edge : Math.min(ws.height - Theme.edge, Store.barY - Theme.gap)) - y)
     }
 
@@ -1044,7 +1054,7 @@ Item {
     // the panes folded (a narrow window with the conversation open): one button where they stood
     Glass {
         id: panesBtn; objectName: "panesButton"; source: studio; z: 7
-        visible: ws.panesOff; x: ws.width - Theme.edge - width; y: Theme.paneTop; width: 44; height: 44; radius: 22
+        visible: ws.panesOff; x: ws.width - Theme.edge - width; y: ws.headY; width: 44; height: 44; radius: 22
         Rectangle { anchors.fill: parent; anchors.margins: 4; radius: height / 2; color: pbm.pressed ? Theme.washPress : pbm.containsMouse ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
         Icon { anchors.centerIn: parent; name: "panel_right"; size: 16; color: pbm.containsMouse ? Theme.ink : Theme.ink2 }
         MouseArea { id: pbm; anchors.fill: parent; hoverEnabled: true; onClicked: { if (Store.focusView) Store.focusView = false; else if (Store.paneFolded) Store.paneFolded = false; else Store.talkOpen = false } }
@@ -1059,7 +1069,7 @@ Item {
         source: studio; arrive: 5
         width: Theme.paneW; radius: Theme.rPane; visible: !ws.panesOff && opacity > 0.01
         opacity: Store.benchOpen ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Theme.exit } }
-        x: ws.width - Theme.edge - width; y: Theme.paneTop
+        x: ws.width - Theme.edge - width; y: ws.headY
         // as tall as what it holds, down to the foot of the window or the legends' dock under it
         readonly property real room_: ws.colFoot - y - dock.reserve
         // In Design, with no feature open, that is the listing: the general parameters, colours and Explore are a scroll below it.

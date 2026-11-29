@@ -49,7 +49,10 @@ Rectangle {
     function pickSuggestion(m) { if (m.sheet) Store.openSheet(m.sheet); else if (m.review) Store.askReview(); else Store.send(m.prompt) }
     function toggle() { if (empty) { ta.forceActiveFocus(); return } Store.toggleTalk() }
     onXChanged: pane.place(); onYChanged: pane.place()
-    Glass { id: pane; source: Store.backdrop; z: -1; y: talk.leadH; width: parent.width; height: parent.height - talk.leadH; radius: talk.bar ? 26 : Theme.rPane }
+    // the folded project rail stands in this glass at its left (Main.qml, owner-fix-1): the glass reaches out to it
+    property real glassLeft: 0
+    Behavior on glassLeft { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Glass { id: pane; source: Store.backdrop; z: -1; y: talk.leadH; x: -talk.glassLeft; width: parent.width + talk.glassLeft; height: parent.height - talk.leadH; radius: talk.bar ? 26 : Theme.rPane }
     readonly property bool empty: Store.chatItems.length === 0 && !Store.chatBusy
     property var openGroups: ({})             // step group key → unfolded
     // suggestions for the open design, from its real state

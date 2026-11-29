@@ -73,6 +73,7 @@ def frame(ui, what):
     rep = os.environ.get("FORM_SPACE_REPORT") == "1"
     _layout.rail(ui, what, report=rep)
     _layout.ribbon(ui, what, report=rep)
+    _layout.rows(ui, what, report=rep)
     _layout.under(ui, what, report=rep)
 
 

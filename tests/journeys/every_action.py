@@ -17,6 +17,7 @@ import json
 import os
 
 from _lib import open_project, printing_on, tool, toasts_gone, wait_job
+from frame_fit import picture
 from assembly_chain import SOURCE as CHAIN
 from pick_independent import BADGE
 
@@ -27,17 +28,18 @@ FAIL = []
 # the state a person sees, as one object; a control did something when this changes
 SIG = r"""(function(){
 var w=null;(function f(x){if(w||!x)return;if(x.objectName==='workspace'){w=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);
-var v=Store.viewer, b=Store.bench, run=0, ent={};
+var v=Store.viewer, b=Store.bench, run=0, ent={}, cmp=null;
+(function g(x){if(cmp||!x)return;if(x.objectName==='composer'&&x.text!==undefined){cmp=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)g(k[i])})(win.contentItem);
 if(b&&b.entries)b.entries.forEach(function(e){if(e.state==='running')run++;ent[e.id]=e.state});
 return JSON.stringify({screen:Store.screen,pid:Store.pid,stage:Store.stage,sheet:Store.sheet?Store.sheet.kind+(Store.sheet.tab?':'+Store.sheet.tab:''):'',
 bench:Store.benchOpen,overview:Store.overview,palette:Store.paletteOpen,tool:Ws.tool,want:Ws.want,mass:Store.massOn,dims:Store.dims,
 section:Store.section?JSON.stringify(Store.section):'',map:Store.analysisMap,timeline:Store.timelineOpen,asm:Store.asmMode,layers:!!Store.layers,
-sel:JSON.stringify(Store.benchSel),results:Results.on+':'+Results.id,setup:Store.strengthSetup?Store.strengthSetup.entry:'',toast:Store._toastId,
+sel:JSON.stringify(Store.benchSel),results:Results.on+':'+Results.id,setup:Store.strengthSetup?Store.strengthSetup.entry:'',toast:Store._toastId,toastText:Store.toasts.length?Store.toasts[Store.toasts.length-1].msg:'',
 job:Store.job||'',running:run,states:JSON.stringify(ent),said:JSON.stringify(Store.benchSaid),focus:Store.focusView,talk:Store.talkOpen,
 draft:Store.hasDraft,selecting:Store.selecting,measuring:Store.measuring,feature:Store.feature||'',hidden:Store.hidden.length,
 companions:!!Store.companions,view:Store.viewName,cam:v?[Math.round(v.az),Math.round(v.el),Math.round(v.dist)].join(','):'',
 seed:Store.startSeed,welcome:Store.welcome,firstRun:Store.firstRunOn,rail:Frame.railOpen,ctx:!!Store.ctxMenu,
-compose:(Store.chatDraft||'').length,scrub:!!Store.scrub,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false})})()"""
+compose:(Store.chatRecall||'').length+':'+(cmp?cmp.text.length:0),scrub:!!Store.scrub,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false})})()"""
 
 # two points on the part, on faces that face different ways, as fractions of the viewport (for a click)
 SPOTS = """(function(){var v=Store.viewer,out=[],ns=[];for(var j=3;j<18&&out.length<2;j++)for(var i=3;i<18&&out.length<2;i++){
@@ -52,9 +54,24 @@ def sig(ui):
     return json.loads(ui.js(SIG)), len(getattr(ui.bridge, "outside", []) or [])
 
 
+# what changes by itself while a journey waits (a study that was started earlier ends): never counted as an effect
+NOISE = ("running", "states", "ctx")      # (ctx: the menu closing is the menu, not what its item did)
+
+
 def diff(a, b):
     (sa, oa), (sb, ob) = a, b
-    out = [f"{k}: {sa.get(k)!r} -> {sb.get(k)!r}" for k in sb if sa.get(k) != sb.get(k)]
+    out = []
+    for k in sb:
+        if k in NOISE or sa.get(k) == sb.get(k):
+            continue
+        if k == "job" and not sb.get(k):                 # a job that ended is not this press
+            continue
+        if k == "toast":
+            out.append(f"toast “{sb.get('toastText', '')}”")
+            continue
+        if k == "toastText":
+            continue
+        out.append(f"{k}: {sa.get(k)!r} -> {sb.get(k)!r}")
     if ob > oa:
         out.append(f"handed to the desktop: {ui_outside_last[0]}")
     return out
@@ -128,6 +145,10 @@ def do_ribbon(ui, name, pid):
             if ui.js("Store.mode") != mode:
                 ui.run_js("Store.setStage(%r)" % mode)
                 ui.settle(400)
+            # a tool already in hand (Select at rest): another one first, so pressing it has something to do
+            if ui.js(WS + ".toolState(%r).active" % tid) is True:
+                ui.js(WS + ".setTool('measure') || 1")
+                ui.settle(200)
             press(ui, f"{name} · ribbon {mode}", tid, lambda: tool(ui, tid))
             ui.key("Escape")
             ui.settle(150)
@@ -207,6 +228,7 @@ def do_strength_setup(ui, name, pid):
         rec(f"{name} · setup", "click on the part (load)", ["a load listed"], None)
         ui.fill("strengthForce", "250")
         ui.settle(150)
+        picture(ui, f"strength-setup-{eid}-{name.replace(' ', '-')}")         # the setup in its card, and the part
         press(ui, f"{name} · setup", "Save the study", lambda: ui.click("strengthSave"), timeout=10)
         defs = ui.api("/projects/" + pid)["project"].get("strength") or {}
         ok = any((d.get("layers") is not None) == (eid == "print.strength") for d in defs.values())
@@ -221,7 +243,8 @@ def do_strength_setup(ui, name, pid):
 LEAVES = ("home", "new", "sketch", "replace", "blank", "block", "onboard", "tour")
 SKIP = ("export.", "import", "importpart", "folder", "updates", "p.", "c.", "chat.", "agent.", "model.", "settings.use", "purpose",
         "prompt.", "concepts", "morph", "freecad")
-PREP = {"view.": "Store.setView('front')", "frame": "Store.setView('front')", "resetview": "Store.setView('front')"}
+PREP = {"view.": "Store.setView('front')", "frame": "Store.setView('front'); Store.viewer.dist *= 1.6", "resetview": "Store.setView('front')",
+        "stage.shape": "Store.setStage('prove')", "stage.": "Store.setStage('shape')", "hand.tree": "Store.setStage('prove')"}
 
 
 def palette_ids(ui):
@@ -246,11 +269,18 @@ def do_palette(ui, name, pid, first):
             continue
         if cid in LEAVES and not first:
             continue
+        if cid.startswith("bench."):                     # an install step would download a module: said, not pressed
+            e = ui.js("Store.benchEntry(%r)" % cid[6:]) or {}
+            n = e.get("next") or {}
+            if n.get("kind") == "install":
+                rec(f"{name} · palette", cid, [f"offers “{n.get('label')}” (an install: not pressed)"], None)
+                continue
         calm(ui, pid)
         for k, v in PREP.items():
             if cid.startswith(k):
                 ui.run_js(v)
                 ui.settle(500)
+                break
         if cid in ("view.front",):
             ui.run_js("Store.setView('top')")
             ui.settle(500)
@@ -269,7 +299,7 @@ def do_context(ui, name, pid):
         n = len([it for it in ui.find_all() if (it.objectName() or "").startswith("ctxItem-")])
         for i in range(n):
             calm(ui, pid)
-            ui.run_js("Store.setView('front'); Store.ctxMenu = { feature: %r, x: 420, y: 320 }" % f)
+            ui.run_js("Store.setView('front'); Store.viewer.dist *= 1.6; Store.ctxMenu = { feature: %r, x: 420, y: 320 }" % f)
             ui.wait_until(lambda: ui.exists("ctxItem-%d" % i), 4, "the menu")
             ui.settle(400)
             label = " ".join(ui.texts(ui.item("ctxItem-%d" % i)))
@@ -279,11 +309,13 @@ def do_context(ui, name, pid):
 def design(ui, name, pid, first=False):
     open_project(ui, pid)
     toasts_gone(ui)
-    do_strength_setup(ui, name, pid)
-    do_ribbon(ui, name, pid)
-    do_bench(ui, name, pid)
-    do_context(ui, name, pid)
-    do_palette(ui, name, pid, first)
+    # FORM_ACTION_PARTS picks the places to drive (a developer's shortcut; the journey drives them all)
+    parts = os.environ.get("FORM_ACTION_PARTS", "setup,ribbon,bench,context,palette").split(",")
+    for part, fn in (("setup", do_strength_setup), ("ribbon", do_ribbon), ("bench", do_bench), ("context", do_context)):
+        if part in parts:
+            fn(ui, name, pid)
+    if "palette" in parts:
+        do_palette(ui, name, pid, first)
 
 
 def run(ui):

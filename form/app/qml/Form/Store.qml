@@ -2682,6 +2682,8 @@ QtObject {
         ppost("/study", { id: id, force: !!force }).then(function (r) {
             if (r && typeof r.job === "string" && r.job) track(r.job)
             else if (r && r.cached) toast((e ? e.label : id) + " is current", "Nothing changed since it ran for " + revWord(r.entry ? r.entry.rev : null) + ".")
+            // read live (no job: Fit, a print orientation): what it says now, at once
+            else if (r && r.entry) toast((e ? e.label : id) + (r.entry.headline ? ": " + r.entry.headline : " is up to date"), r.entry.detail || "")
             loadBench()
         }, function (e2) {                       // said in place on the row (BenchCard), and as a toast
             var m = Object.assign({}, s.benchSaid); m[id] = (e2.message || "It did not start.") + (e2.hint ? " " + e2.hint : ""); s.benchSaid = m
@@ -2749,9 +2751,11 @@ QtObject {
         if (a === "servicePreflight") { openSheet("servicePreflight"); return }
         if (a === "parts") { openSheet("parts", { item: (selection && selection.items || []).filter(function (x) { return !!x.on })[0] || null }); return }
         if (a === "fit") { setStage("fit"); return }
-        if (a === "mass") { massOn = true; return }                                  // the readout and the centre of mass
+        if (a === "mass") { massOn = true; benchPick(benchChapter(e), e); return }    // the readout and the centre of mass, and its row
         if (a === "materials" || a === "tree") { if (stage !== "shape") setStage("shape"); return }   // Colour and material; the Program
         if (e.files && e.files.length) { Bridge.reveal(Bridge.fileUrl(e.files[0])); return }
+        // nothing of its own to open: its row, opened in its chapter (never nothing)
+        if (e.id) { var ch = benchChapter(e); if (stage !== benchModeOf(ch)) setStage(benchModeOf(ch)); benchPick(ch, e); return }
         if (e.stage && stage !== e.stage) setStage(e.stage)
     }
     // ── the Bench's one row grammar: what a row shows of an entry (Bench.qml, BenchCard.qml, BenchSheet.qml) ──

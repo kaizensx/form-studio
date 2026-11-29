@@ -194,6 +194,7 @@ def run(ui):
                 steady(ui)
                 _layout.rail(ui, what, report=REPORT)
                 _layout.ribbon(ui, what, report=REPORT)
+                _layout.rows(ui, what, report=REPORT)
                 screen(ui, f"work-{mode}-{'col' if col else 'folded'}")
                 if mode == "prove":
                     under_ribbon(ui, what, col)

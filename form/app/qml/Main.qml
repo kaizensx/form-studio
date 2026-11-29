@@ -76,13 +76,17 @@ Window {
     readonly property bool railOn: Store.screen === "work" && !Store.focusView
     readonly property real railRoom: railOn ? (Frame.railOpen ? 220 + Theme.gap : 44 + Theme.gap) : 0
     ProjectRail {
-        id: rail; z: 6; source: Store.backdrop
+        id: rail; z: 7; source: Store.backdrop
         col: talk.col
         visible: win.railOn && Store.screen === "work"
-        fullH: win.height - Theme.paneTop - Theme.edge
-        // folded it is a floating capsule centred on the panes' middle line (between the top row's foot and the
-        // window's foot), at every size; opened it is a pane from paneTop to the foot, as the panes on the right
-        x: Theme.edge; y: tall ? Theme.paneTop : Math.round(Theme.paneTop + (fullH - height) / 2)
+        fullH: win.height - Frame.underTop - Theme.edge
+        // (owner-fix-1) With the conversation's column open the rail is part of it: a slim strip at the column's left
+        // inside the column's own glass (Talk.glassLeft), at its head. Folded to the bar it is a floating capsule centred
+        // between the line under the ribbon and the window's foot, at every size. Opened it is a pane from that line to
+        // the foot. It glides between the two (Theme.base; at once under Reduce Motion).
+        inColumn: talk.col && !Frame.railOpen
+        x: Theme.edge; y: tall || inColumn ? Frame.underTop : Math.round(Frame.underTop + (fullH - height) / 2)
+        Behavior on y { enabled: win.restored && !Theme.reduced; NumberAnimation { duration: Theme.move(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
 
     TopBar { id: top;width: parent.width; inset: win.mac && !win.full ? top.buttonsX + 54 + 8 : 0; z: 10; logoHeld: splash.visible && splash.carrying }
@@ -163,9 +167,11 @@ Window {
         Behavior on k { enabled: win.restored && !Theme.reduced; SpringAnimation { spring: Theme.springK; damping: Theme.springDamp; mass: 0.9; epsilon: 0.001 } }
         roomAbove: win.height - 110
         width: bar ? barW : col ? colW - (win.railOn && !Frame.railOpen ? 52 : 0) : Math.max(minW, Math.min(maxW, Store.talkWidth))
-        height: bar ? Math.round(barHeight + (sheetH - barHeight) * Math.max(0, k)) : col ? win.height - Theme.paneTop - Theme.edge : win.height - top.height - Theme.gap
+        height: bar ? Math.round(barHeight + (sheetH - barHeight) * Math.max(0, k)) : col ? win.height - Frame.underTop - Theme.edge : win.height - top.height - Theme.gap
         x: bar ? barX : col ? Theme.edge + win.railRoom : shown ? Theme.gap : -width - Theme.gap - 40
-        y: bar ? win.height - Theme.edge - height : col ? Theme.paneTop : top.height
+        y: bar ? win.height - Theme.edge - height : col ? Frame.underTop : top.height
+        // the folded rail stands in the column's glass, at its left (owner-fix-1)
+        glassLeft: col && win.railOn && !Frame.railOpen ? win.railRoom : 0
         // the column and the bar are two places: one fades in where it stands, it does not fly across the part
         onColChanged: if (win.restored && Store.screen === "work") swap.restart()
         NumberAnimation { id: swap; target: talk; property: "opacity"; from: 0; to: 1; duration: Theme.base; easing.type: Easing.OutCubic }
