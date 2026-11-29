@@ -142,7 +142,7 @@ async def build(name: str) -> None:
             print(f"+ {fid}: r{r['head']}", [(x.get("feature"), x.get("status")) for x in r.get("changed", [])], flush=True)
             save()
         if not state.get("late"):
-            r = await call("update_design", {"project": pid, "expect_head": state["head"], "source": src, "run": True,
+            r = await call("update_design", {"project": pid, "expect_head": state["head"], "source": src, "run": False,
                                              "note": "Derived values, appearance and assembly"})
             state.update(head=r["head"], late=True)
             save()
@@ -281,7 +281,8 @@ async def export(name: str) -> None:
             imgs: list = []
             await call("render", {"project": pid, "view": view}, imgs)
             (d / fname).write_bytes(imgs[0])
-        dr = await call("drawing", {"project": pid, "sheet": "A3", "projection": "first", "prove": False})
+        dr = (await call("drawing", {"project": pid, "sheet": "A3", "projection": "first", "prove": False})
+              if os.environ.get("DRAWING") == "1" else None)
         return g, src, dr
     g, src, dr = await _session(go)
     files = g.get("files") or {}

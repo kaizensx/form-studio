@@ -1,0 +1,459 @@
+{
+ "frame": "assembled, mm",
+ "parts": [
+  {
+   "part": "headband",
+   "label": "Headband",
+   "parent": "",
+   "explode_declared_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "note": "Start from the headband."
+  },
+  {
+   "part": "band_pad",
+   "label": "Headband pad",
+   "parent": "headband",
+   "explode_declared_mm": [
+    0,
+    0,
+    -30
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    -30.0
+   ],
+   "note": "Clip the pad under the headband."
+  },
+  {
+   "part": "hinge_r",
+   "label": "Hinge block, R",
+   "parent": "",
+   "explode_declared_mm": [
+    30.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    30.0,
+    0.0,
+    0.0
+   ],
+   "note": "Pin the hinge blocks to the headband."
+  },
+  {
+   "part": "slider_r",
+   "label": "Slider, R",
+   "parent": "hinge_r",
+   "explode_declared_mm": [
+    0,
+    0,
+    -25
+   ],
+   "explode_resolved_mm": [
+    30.0,
+    0.0,
+    -25.0
+   ],
+   "note": "Slide the sliders into the hinge blocks."
+  },
+  {
+   "part": "yoke_r",
+   "label": "Yoke, R",
+   "parent": "slider_r",
+   "explode_declared_mm": [
+    0,
+    0,
+    -25
+   ],
+   "explode_resolved_mm": [
+    30.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Fit the yoke on the slider."
+  },
+  {
+   "part": "cup_r",
+   "label": "Ear cup, R",
+   "parent": "yoke_r",
+   "explode_declared_mm": [
+    40.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    70.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Snap the cup into the yoke's pivots."
+  },
+  {
+   "part": "cap_r",
+   "label": "Cap, R",
+   "parent": "cup_r",
+   "explode_declared_mm": [
+    35.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    105.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Bond the cap into the cup."
+  },
+  {
+   "part": "baffle_r",
+   "label": "Baffle, R",
+   "parent": "cup_r",
+   "explode_declared_mm": [
+    -40.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    30.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Seat the baffle on its ledge."
+  },
+  {
+   "part": "driver_r",
+   "label": "Driver, R",
+   "parent": "cup_r",
+   "explode_declared_mm": [
+    -70.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Mount the driver on the baffle."
+  },
+  {
+   "part": "cushion_r",
+   "label": "Cushion, R",
+   "parent": "cup_r",
+   "explode_declared_mm": [
+    -105.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    -35.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Clip the cushion on."
+  },
+  {
+   "part": "hinge_l",
+   "label": "Hinge block, L",
+   "parent": "",
+   "explode_declared_mm": [
+    -30.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    -30.0,
+    0.0,
+    0.0
+   ],
+   "note": "Pin the hinge blocks to the headband."
+  },
+  {
+   "part": "slider_l",
+   "label": "Slider, L",
+   "parent": "hinge_l",
+   "explode_declared_mm": [
+    0,
+    0,
+    -25
+   ],
+   "explode_resolved_mm": [
+    -30.0,
+    0.0,
+    -25.0
+   ],
+   "note": "Slide the sliders into the hinge blocks."
+  },
+  {
+   "part": "yoke_l",
+   "label": "Yoke, L",
+   "parent": "slider_l",
+   "explode_declared_mm": [
+    0,
+    0,
+    -25
+   ],
+   "explode_resolved_mm": [
+    -30.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Fit the yoke on the slider."
+  },
+  {
+   "part": "cup_l",
+   "label": "Ear cup, L",
+   "parent": "yoke_l",
+   "explode_declared_mm": [
+    -40.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    -70.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Snap the cup into the yoke's pivots."
+  },
+  {
+   "part": "cap_l",
+   "label": "Cap, L",
+   "parent": "cup_l",
+   "explode_declared_mm": [
+    -35.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    -105.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Bond the cap into the cup."
+  },
+  {
+   "part": "baffle_l",
+   "label": "Baffle, L",
+   "parent": "cup_l",
+   "explode_declared_mm": [
+    40.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    -30.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Seat the baffle on its ledge."
+  },
+  {
+   "part": "driver_l",
+   "label": "Driver, L",
+   "parent": "cup_l",
+   "explode_declared_mm": [
+    70.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Mount the driver on the baffle."
+  },
+  {
+   "part": "cushion_l",
+   "label": "Cushion, L",
+   "parent": "cup_l",
+   "explode_declared_mm": [
+    105.0,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    35.0,
+    0.0,
+    -50.0
+   ],
+   "note": "Clip the cushion on."
+  },
+  {
+   "part": "button",
+   "label": "Power button",
+   "parent": "cup_r",
+   "explode_declared_mm": [
+    0,
+    20,
+    0
+   ],
+   "explode_resolved_mm": [
+    70.0,
+    20.0,
+    -50.0
+   ],
+   "note": "Fit the button into the right cup."
+  }
+ ],
+ "joints": [
+  {
+   "id": "fold_r",
+   "label": "Fold, R",
+   "part": "hinge_r",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    105.0,
+    0.0,
+    104.0
+   ],
+   "range": [
+    0.0,
+    80.0
+   ],
+   "parent": ""
+  },
+  {
+   "id": "slide_r",
+   "label": "Size slider, R",
+   "part": "slider_r",
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    10.0
+   ],
+   "parent": "hinge_r"
+  },
+  {
+   "id": "tilt_r",
+   "label": "Cup tilt, R",
+   "part": "cup_r",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    105.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -8.0,
+    8.0
+   ],
+   "parent": "yoke_r"
+  },
+  {
+   "id": "fold_l",
+   "label": "Fold, L",
+   "part": "hinge_l",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "origin": [
+    -105.0,
+    0.0,
+    104.0
+   ],
+   "range": [
+    0.0,
+    80.0
+   ],
+   "parent": ""
+  },
+  {
+   "id": "slide_l",
+   "label": "Size slider, L",
+   "part": "slider_l",
+   "kind": "slide",
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    10.0
+   ],
+   "parent": "hinge_l"
+  },
+  {
+   "id": "tilt_l",
+   "label": "Cup tilt, L",
+   "part": "cup_l",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    -105.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -8.0,
+    8.0
+   ],
+   "parent": "yoke_l"
+  },
+  {
+   "id": "press",
+   "label": "Button press",
+   "part": "button",
+   "kind": "slide",
+   "axis": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    0.6
+   ],
+   "parent": "cup_r"
+  }
+ ],
+ "couplings": []
+}

@@ -1,0 +1,960 @@
+{
+ "project": "articulated-desk-lamp",
+ "head": 28,
+ "parameters": {
+  "base_r": "80 mm (assumed)",
+  "base_h": "32 mm (assumed)",
+  "shoulder_z": "70 mm (assumed)",
+  "lower_l": "240 mm (assumed)",
+  "lower_deg": "100 deg (assumed)",
+  "upper_l": "280 mm (assumed)",
+  "upper_deg": "-10 deg (assumed)",
+  "hub_r": "11 mm (assumed)",
+  "head_l": "140 mm (assumed)",
+  "head_w": "60 mm (assumed)",
+  "head_h": "26 mm (assumed)",
+  "head_wall": "2 mm (assumed)",
+  "yaw": "150 deg (assumed)",
+  "sh_lo": "-30 deg (assumed)",
+  "sh_hi": "20 deg (assumed)",
+  "el_lo": "-35 deg (assumed)",
+  "el_hi": "35 deg (assumed)",
+  "hd_lo": "-40 deg (assumed)",
+  "hd_hi": "40 deg (assumed)",
+  "setup_zb_offset": "20 mm (assumed)",
+  "base_prof": "30 mm (assumed)",
+  "base_prof_2": "26 mm (assumed)",
+  "base_prof_offset": "0.5 mm (assumed)",
+  "base_prof_offset_2": "0.12 mm (assumed)",
+  "base_prof_offset_3": "3 mm (assumed)",
+  "base_prof_offset_4": "0.38 mm (assumed)",
+  "base_prof_offset_5": "0.78 mm (assumed)",
+  "base_prof_offset_6": "0.69 mm (assumed)",
+  "base_prof_offset_7": "0.47 mm (assumed)",
+  "base_prof_offset_8": "0.91 mm (assumed)",
+  "base_prof_offset_9": "0.6 mm (assumed)",
+  "base_cavity_pos_z": "-1 mm (assumed)",
+  "base_cavity_cylinder_radius": "64 mm (assumed)",
+  "base_cavity_cylinder_height": "15 mm (assumed)",
+  "base_cavity_pos_z_2": "10 mm (assumed)",
+  "base_cavity_cylinder_radius_2": "10.1 mm (assumed)",
+  "base_cavity_cylinder_height_2": "40 mm (assumed)",
+  "base_cavity_cylinder_radius_3": "26 mm (assumed)",
+  "base_cavity_cylinder_height_3": "5 mm (assumed)",
+  "base_cavity_pos_z_offset": "1 mm (assumed)",
+  "cable_exit_pos_z": "-1 mm (assumed)",
+  "cable_exit_box_width": "8 mm (assumed)",
+  "cable_exit_box_height": "7 mm (assumed)",
+  "cable_exit_box_length_offset": "60 mm (assumed)",
+  "cable_exit_pos_x_offset": "64 mm (assumed)",
+  "weight_pos_z": "0.2 mm (assumed)",
+  "weight_cylinder_radius": "63.6 mm (assumed)",
+  "weight_cylinder_height": "13.8 mm (assumed)",
+  "weight_pos_z_2": "-1 mm (assumed)",
+  "weight_cylinder_radius_2": "4 mm (assumed)",
+  "weight_cylinder_height_2": "20 mm (assumed)",
+  "weight_pos_x": "-50 mm (assumed)",
+  "weight_box_length": "30 mm (assumed)",
+  "weight_box_width": "9 mm (assumed)",
+  "weight_box_height": "40 mm (assumed)",
+  "pad_safe_chamfer_arg3": "0.8 mm (assumed)",
+  "pad_pos_z": "-2.5 mm (assumed)",
+  "pad_cylinder_height": "2.5 mm (assumed)",
+  "pad_cylinder_radius_offset": "1 mm (assumed)",
+  "turret_top_offset": "2.5 mm (assumed)",
+  "turret_box_width": "13.2 mm (assumed)",
+  "turret_pos_z_offset": "0.5 mm (assumed)",
+  "turret_box_length_offset": "4 mm (assumed)",
+  "turret_box_height_offset": "0.5 mm (assumed)",
+  "turret_bore_pos_z": "10 mm (assumed)",
+  "turret_bore_cylinder_radius": "3.5 mm (assumed)",
+  "turret_bore_cylinder_height_offset": "4 mm (assumed)",
+  "turret_bore_cylinder_height_offset_2": "10 mm (assumed)",
+  "lower_arm_value": "1 mm (assumed)",
+  "lower_arm_value_2": "-1 mm (assumed)",
+  "lower_arm_value_3": "7 mm (assumed)",
+  "lower_arm_value_4": "13 mm (assumed)",
+  "lower_arm_value_5": "-13 mm (assumed)",
+  "lower_arm_value_6": "-7 mm (assumed)",
+  "lower_arm_tubes": "0.35 mm (assumed)",
+  "lower_arm_tubes_2": "0.7 mm (assumed)",
+  "lower_arm_pos_y_offset": "10 mm (assumed)",
+  "lower_channel_value": "0.35 mm (assumed)",
+  "lower_channel_value_2": "0.7 mm (assumed)",
+  "upper_channel_l_offset": "20 mm (assumed)",
+  "upper_channel_box_width": "3 mm (assumed)",
+  "upper_channel_box_height": "4 mm (assumed)",
+  "upper_channel_mid_offset": "5 mm (assumed)",
+  "upper_channel_mid_offset_2": "5 mm (assumed)",
+  "head_top_offset": "1.6 mm (assumed)",
+  "head_neck_value": "6.4 mm (assumed)",
+  "head_neck_value_2": "10.4 mm (assumed)",
+  "head_neck_value_3": "-10.4 mm (assumed)",
+  "head_neck_value_4": "-6.4 mm (assumed)",
+  "head_neck_pos_z_offset": "3 mm (assumed)",
+  "head_neck_extrude_amount_offset": "3 mm (assumed)",
+  "head_ledge_pos_z_offset": "3 mm (assumed)",
+  "head_ledge_extrude_amount": "1 mm (assumed)",
+  "head_ledge_extrude_amount_2": "1 mm (assumed)",
+  "head_ledge_cylinder_radius": "3 mm (assumed)",
+  "head_ledge_posts": "1 mm (assumed)",
+  "head_ledge_posts_2": "-1 mm (assumed)",
+  "head_ledge_pos_z_offset_2": "14.6 mm (assumed)",
+  "head_ledge_cylinder_height_offset": "14.6 mm (assumed)",
+  "head_ledge_pos_x_offset": "0.45 mm (assumed)",
+  "vents_extrude_amount": "12 mm (assumed)",
+  "vents_tools": "-8 mm (assumed)",
+  "vents_tools_2": "8 mm (assumed)",
+  "vents_tools_3": "16 mm (assumed)",
+  "vents_tools_4": "24 mm (assumed)",
+  "vents_plane_x_dir": "1 mm (assumed)",
+  "vents_plane_z_dir": "1 mm (assumed)",
+  "vents_plane_origin_offset": "8 mm (assumed)",
+  "led_extrude_amount": "1.6 mm (assumed)",
+  "led_pos_z_offset": "13 mm (assumed)",
+  "led_box_length": "3 mm (assumed)",
+  "led_box_width": "3 mm (assumed)",
+  "led_box_height": "0.9 mm (assumed)",
+  "led_leds": "-36 mm (assumed)",
+  "led_leds_2": "-18 mm (assumed)",
+  "led_leds_3": "18 mm (assumed)",
+  "led_leds_4": "36 mm (assumed)",
+  "led_leds_5": "-8 mm (assumed)",
+  "led_leds_6": "8 mm (assumed)",
+  "led_pos_z_offset_2": "12.2 mm (assumed)",
+  "diffuser_value_offset": "0.3 mm (assumed)",
+  "diffuser_value_offset_2": "0.3 mm (assumed)"
+ },
+ "values": {
+  "base_r": 80.0,
+  "base_h": 32.0,
+  "shoulder_z": 70.0,
+  "lower_l": 240.0,
+  "lower_deg": 100.0,
+  "upper_l": 280.0,
+  "upper_deg": -10.0,
+  "hub_r": 11.0,
+  "head_l": 140.0,
+  "head_w": 60.0,
+  "head_h": 26.0,
+  "head_wall": 2.0,
+  "yaw": 150.0,
+  "sh_lo": -30.0,
+  "sh_hi": 20.0,
+  "el_lo": -35.0,
+  "el_hi": 35.0,
+  "hd_lo": -40.0,
+  "hd_hi": 40.0,
+  "setup_zb_offset": 20.0,
+  "base_prof": 30.0,
+  "base_prof_2": 26.0,
+  "base_prof_offset": 0.5,
+  "base_prof_offset_2": 0.12,
+  "base_prof_offset_3": 3.0,
+  "base_prof_offset_4": 0.38,
+  "base_prof_offset_5": 0.78,
+  "base_prof_offset_6": 0.69,
+  "base_prof_offset_7": 0.47,
+  "base_prof_offset_8": 0.91,
+  "base_prof_offset_9": 0.6,
+  "base_cavity_pos_z": -1.0,
+  "base_cavity_cylinder_radius": 64.0,
+  "base_cavity_cylinder_height": 15.0,
+  "base_cavity_pos_z_2": 10.0,
+  "base_cavity_cylinder_radius_2": 10.1,
+  "base_cavity_cylinder_height_2": 40.0,
+  "base_cavity_cylinder_radius_3": 26.0,
+  "base_cavity_cylinder_height_3": 5.0,
+  "base_cavity_pos_z_offset": 1.0,
+  "cable_exit_pos_z": -1.0,
+  "cable_exit_box_width": 8.0,
+  "cable_exit_box_height": 7.0,
+  "cable_exit_box_length_offset": 60.0,
+  "cable_exit_pos_x_offset": 64.0,
+  "weight_pos_z": 0.2,
+  "weight_cylinder_radius": 63.6,
+  "weight_cylinder_height": 13.8,
+  "weight_pos_z_2": -1.0,
+  "weight_cylinder_radius_2": 4.0,
+  "weight_cylinder_height_2": 20.0,
+  "weight_pos_x": -50.0,
+  "weight_box_length": 30.0,
+  "weight_box_width": 9.0,
+  "weight_box_height": 40.0,
+  "pad_safe_chamfer_arg3": 0.8,
+  "pad_pos_z": -2.5,
+  "pad_cylinder_height": 2.5,
+  "pad_cylinder_radius_offset": 1.0,
+  "turret_top_offset": 2.5,
+  "turret_box_width": 13.2,
+  "turret_pos_z_offset": 0.5,
+  "turret_box_length_offset": 4.0,
+  "turret_box_height_offset": 0.5,
+  "turret_bore_pos_z": 10.0,
+  "turret_bore_cylinder_radius": 3.5,
+  "turret_bore_cylinder_height_offset": 4.0,
+  "turret_bore_cylinder_height_offset_2": 10.0,
+  "lower_arm_value": 1.0,
+  "lower_arm_value_2": -1.0,
+  "lower_arm_value_3": 7.0,
+  "lower_arm_value_4": 13.0,
+  "lower_arm_value_5": -13.0,
+  "lower_arm_value_6": -7.0,
+  "lower_arm_tubes": 0.35,
+  "lower_arm_tubes_2": 0.7,
+  "lower_arm_pos_y_offset": 10.0,
+  "lower_channel_value": 0.35,
+  "lower_channel_value_2": 0.7,
+  "upper_channel_l_offset": 20.0,
+  "upper_channel_box_width": 3.0,
+  "upper_channel_box_height": 4.0,
+  "upper_channel_mid_offset": 5.0,
+  "upper_channel_mid_offset_2": 5.0,
+  "head_top_offset": 1.6,
+  "head_neck_value": 6.4,
+  "head_neck_value_2": 10.4,
+  "head_neck_value_3": -10.4,
+  "head_neck_value_4": -6.4,
+  "head_neck_pos_z_offset": 3.0,
+  "head_neck_extrude_amount_offset": 3.0,
+  "head_ledge_pos_z_offset": 3.0,
+  "head_ledge_extrude_amount": 1.0,
+  "head_ledge_extrude_amount_2": 1.0,
+  "head_ledge_cylinder_radius": 3.0,
+  "head_ledge_posts": 1.0,
+  "head_ledge_posts_2": -1.0,
+  "head_ledge_pos_z_offset_2": 14.6,
+  "head_ledge_cylinder_height_offset": 14.6,
+  "head_ledge_pos_x_offset": 0.45,
+  "vents_extrude_amount": 12.0,
+  "vents_tools": -8.0,
+  "vents_tools_2": 8.0,
+  "vents_tools_3": 16.0,
+  "vents_tools_4": 24.0,
+  "vents_plane_x_dir": 1.0,
+  "vents_plane_z_dir": 1.0,
+  "vents_plane_origin_offset": 8.0,
+  "led_extrude_amount": 1.6,
+  "led_pos_z_offset": 13.0,
+  "led_box_length": 3.0,
+  "led_box_width": 3.0,
+  "led_box_height": 0.9,
+  "led_leds": -36.0,
+  "led_leds_2": -18.0,
+  "led_leds_3": 18.0,
+  "led_leds_4": 36.0,
+  "led_leds_5": -8.0,
+  "led_leds_6": 8.0,
+  "led_pos_z_offset_2": 12.2,
+  "diffuser_value_offset": 0.3,
+  "diffuser_value_offset_2": 0.3
+ },
+ "tree": [
+  {
+   "id": "base",
+   "label": "Weighted base",
+   "suppressed": false,
+   "after": null,
+   "reads": {
+    "params": [
+     "base_h",
+     "base_prof",
+     "base_prof_2",
+     "base_prof_offset",
+     "base_prof_offset_2",
+     "base_prof_offset_3",
+     "base_prof_offset_4",
+     "base_prof_offset_5",
+     "base_prof_offset_6",
+     "base_prof_offset_7",
+     "base_prof_offset_8",
+     "base_prof_offset_9",
+     "base_r"
+    ],
+    "features": [],
+    "helpers": [
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": [
+    "base_cavity",
+    "cable_exit"
+   ]
+  },
+  {
+   "id": "base_cavity",
+   "label": "Weight pocket and spigot bore",
+   "suppressed": false,
+   "after": "base",
+   "reads": {
+    "params": [
+     "base_cavity_cylinder_height",
+     "base_cavity_cylinder_height_2",
+     "base_cavity_cylinder_height_3",
+     "base_cavity_cylinder_radius",
+     "base_cavity_cylinder_radius_2",
+     "base_cavity_cylinder_radius_3",
+     "base_cavity_pos_z",
+     "base_cavity_pos_z_2",
+     "base_cavity_pos_z_offset",
+     "base_h"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "cable_exit",
+   "label": "Cable exit",
+   "suppressed": false,
+   "after": "base_cavity",
+   "reads": {
+    "params": [
+     "base_r",
+     "cable_exit_box_height",
+     "cable_exit_box_length_offset",
+     "cable_exit_box_width",
+     "cable_exit_pos_x_offset",
+     "cable_exit_pos_z"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "weight",
+   "label": "Steel weight",
+   "suppressed": false,
+   "after": "cable_exit",
+   "reads": {
+    "params": [
+     "weight_box_height",
+     "weight_box_length",
+     "weight_box_width",
+     "weight_cylinder_height",
+     "weight_cylinder_height_2",
+     "weight_cylinder_radius",
+     "weight_cylinder_radius_2",
+     "weight_pos_x",
+     "weight_pos_z",
+     "weight_pos_z_2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "pad",
+   "label": "Base pad",
+   "suppressed": false,
+   "after": "weight",
+   "reads": {
+    "params": [
+     "base_r",
+     "pad_cylinder_height",
+     "pad_cylinder_radius_offset",
+     "pad_pos_z",
+     "pad_safe_chamfer_arg3"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "turret",
+   "label": "Turret",
+   "suppressed": false,
+   "after": "pad",
+   "reads": {
+    "params": [
+     "base_h",
+     "hub_r",
+     "turret_box_height_offset",
+     "turret_box_length_offset",
+     "turret_box_width",
+     "turret_pos_z_offset",
+     "turret_top_offset"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_ycyl"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "turret_bore"
+   ]
+  },
+  {
+   "id": "turret_bore",
+   "label": "Turret cable bore",
+   "suppressed": false,
+   "after": "turret",
+   "reads": {
+    "params": [
+     "hub_r",
+     "turret_bore_cylinder_height_offset",
+     "turret_bore_cylinder_height_offset_2",
+     "turret_bore_cylinder_radius",
+     "turret_bore_pos_z"
+    ],
+    "features": [
+     "turret"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "lower_arm",
+   "label": "Lower arm",
+   "suppressed": false,
+   "after": "turret_bore",
+   "reads": {
+    "params": [
+     "hub_r",
+     "lower_arm_pos_y_offset",
+     "lower_arm_tubes",
+     "lower_arm_tubes_2",
+     "lower_arm_value",
+     "lower_arm_value_2",
+     "lower_arm_value_3",
+     "lower_arm_value_4",
+     "lower_arm_value_5",
+     "lower_arm_value_6",
+     "lower_deg",
+     "lower_l"
+    ],
+    "features": [],
+    "helpers": [
+     "_bar",
+     "_dir",
+     "_named",
+     "_pack",
+     "_ycyl"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "lower_channel",
+    "shoulder_post"
+   ]
+  },
+  {
+   "id": "lower_channel",
+   "label": "Cable guides through the spacers",
+   "suppressed": false,
+   "after": "lower_arm",
+   "reads": {
+    "params": [
+     "lower_channel_value",
+     "lower_channel_value_2",
+     "lower_deg",
+     "lower_l"
+    ],
+    "features": [
+     "lower_arm"
+    ],
+    "helpers": [
+     "_dir",
+     "_named",
+     "_pack",
+     "_ycyl"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "shoulder_post",
+   "label": "Spring posts",
+   "suppressed": false,
+   "after": "lower_channel",
+   "reads": {
+    "params": [],
+    "features": [
+     "lower_arm"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_ycyl"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "upper_arm",
+   "label": "Upper arm",
+   "suppressed": false,
+   "after": "shoulder_post",
+   "reads": {
+    "params": [
+     "hub_r"
+    ],
+    "features": [],
+    "helpers": [
+     "_bar",
+     "_named",
+     "_pack",
+     "_ycyl"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "upper_channel"
+   ]
+  },
+  {
+   "id": "upper_channel",
+   "label": "Upper arm cable channel",
+   "suppressed": false,
+   "after": "upper_arm",
+   "reads": {
+    "params": [
+     "hub_r",
+     "upper_channel_box_height",
+     "upper_channel_box_width",
+     "upper_channel_l_offset",
+     "upper_channel_mid_offset",
+     "upper_channel_mid_offset_2",
+     "upper_deg",
+     "upper_l"
+    ],
+    "features": [
+     "upper_arm"
+    ],
+    "helpers": [
+     "_dir",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "head",
+   "label": "Head shell",
+   "suppressed": false,
+   "after": "upper_channel",
+   "reads": {
+    "params": [
+     "hd_hi",
+     "hd_lo",
+     "head_h",
+     "head_l",
+     "head_top_offset",
+     "head_w",
+     "head_wall"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_head_sections",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "head_neck",
+    "head_ledge",
+    "vents"
+   ]
+  },
+  {
+   "id": "head_neck",
+   "label": "Head cheeks",
+   "suppressed": false,
+   "after": "head",
+   "reads": {
+    "params": [
+     "head_h",
+     "head_neck_extrude_amount_offset",
+     "head_neck_pos_z_offset",
+     "head_neck_value",
+     "head_neck_value_2",
+     "head_neck_value_3",
+     "head_neck_value_4",
+     "hub_r"
+    ],
+    "features": [
+     "head"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_ycyl"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "head_ledge",
+   "label": "Diffuser ledge and board posts",
+   "suppressed": false,
+   "after": "head_neck",
+   "reads": {
+    "params": [
+     "head_h",
+     "head_l",
+     "head_ledge_cylinder_height_offset",
+     "head_ledge_cylinder_radius",
+     "head_ledge_extrude_amount",
+     "head_ledge_extrude_amount_2",
+     "head_ledge_pos_x_offset",
+     "head_ledge_pos_z_offset",
+     "head_ledge_pos_z_offset_2",
+     "head_ledge_posts",
+     "head_ledge_posts_2",
+     "head_w",
+     "head_wall"
+    ],
+    "features": [
+     "head"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "vents",
+   "label": "Vent slots",
+   "suppressed": false,
+   "after": "head_ledge",
+   "reads": {
+    "params": [
+     "head_h",
+     "vents_extrude_amount",
+     "vents_plane_origin_offset",
+     "vents_plane_x_dir",
+     "vents_plane_z_dir",
+     "vents_tools",
+     "vents_tools_2",
+     "vents_tools_3",
+     "vents_tools_4"
+    ],
+    "features": [
+     "head"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "led",
+   "label": "LED board",
+   "suppressed": false,
+   "after": "vents",
+   "reads": {
+    "params": [
+     "head_l",
+     "head_w",
+     "led_box_height",
+     "led_box_length",
+     "led_box_width",
+     "led_extrude_amount",
+     "led_leds",
+     "led_leds_2",
+     "led_leds_3",
+     "led_leds_4",
+     "led_leds_5",
+     "led_leds_6",
+     "led_pos_z_offset",
+     "led_pos_z_offset_2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "diffuser",
+   "label": "Diffuser",
+   "suppressed": false,
+   "after": "led",
+   "reads": {
+    "params": [
+     "diffuser_value_offset",
+     "diffuser_value_offset_2",
+     "head_l",
+     "head_w",
+     "head_wall"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "knob_shoulder",
+   "label": "Shoulder knob (knurled)",
+   "suppressed": false,
+   "after": "diffuser",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_knob",
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "knob_elbow",
+   "label": "Elbow knob (knurled)",
+   "suppressed": false,
+   "after": "knob_shoulder",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_knob",
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "knob_head",
+   "label": "Head knob (knurled)",
+   "suppressed": false,
+   "after": "knob_elbow",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_knob",
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "spring_shoulder",
+   "label": "Shoulder spring",
+   "suppressed": false,
+   "after": "knob_head",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_coil",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "spring_elbow",
+   "label": "Elbow spring",
+   "suppressed": false,
+   "after": "spring_shoulder",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_coil",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  }
+ ],
+ "parts": [
+  {
+   "id": "base",
+   "label": "Weighted base",
+   "triangles": 23044
+  },
+  {
+   "id": "weight",
+   "label": "Steel weight",
+   "triangles": 784
+  },
+  {
+   "id": "pad",
+   "label": "Base pad",
+   "triangles": 966
+  },
+  {
+   "id": "turret",
+   "label": "Turret",
+   "triangles": 2248
+  },
+  {
+   "id": "lower_arm",
+   "label": "Lower arm",
+   "triangles": 75629
+  },
+  {
+   "id": "upper_arm",
+   "label": "Upper arm",
+   "triangles": 32784
+  },
+  {
+   "id": "head",
+   "label": "Head",
+   "triangles": 47442
+  },
+  {
+   "id": "led",
+   "label": "LED board",
+   "triangles": 3170
+  },
+  {
+   "id": "diffuser",
+   "label": "Diffuser",
+   "triangles": 8122
+  },
+  {
+   "id": "knob_shoulder",
+   "label": "Shoulder knob",
+   "triangles": 1372
+  },
+  {
+   "id": "knob_elbow",
+   "label": "Elbow knob",
+   "triangles": 1180
+  },
+  {
+   "id": "knob_head",
+   "label": "Head knob",
+   "triangles": 988
+  },
+  {
+   "id": "spring_shoulder",
+   "label": "Shoulder spring",
+   "triangles": 31188
+  },
+  {
+   "id": "spring_elbow",
+   "label": "Elbow spring",
+   "triangles": 32200
+  }
+ ],
+ "derived": [
+  {
+   "key": "reach",
+   "label": "Reach to the head's tip",
+   "value": 348.870608203355,
+   "unit": "mm",
+   "formula": "shoulder + both arms + head",
+   "feature": "head"
+  },
+  {
+   "key": "head_z",
+   "label": "Diffuser height above the desk",
+   "value": 212.73237097618943,
+   "unit": "mm",
+   "formula": "head pivot - 20 - head height + 1",
+   "feature": "diffuser"
+  },
+  {
+   "key": "tip",
+   "label": "Head tip beyond the base rim",
+   "value": 268.870608203355,
+   "unit": "mm",
+   "formula": "reach - base radius",
+   "feature": "base"
+  }
+ ],
+ "hardware": [],
+ "drawing_report": null
+}

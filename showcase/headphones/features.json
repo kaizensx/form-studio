@@ -1,0 +1,870 @@
+{
+ "project": "over-ear-headphones",
+ "head": 20,
+ "parameters": {
+  "cup_h": "92 mm (assumed)",
+  "cup_w": "76 mm (assumed)",
+  "cup_d": "28 mm (assumed)",
+  "cup_n": "2.6  (assumed)",
+  "wall": "2.2 mm (assumed)",
+  "gap": "140 mm (assumed)",
+  "cushion_t": "22 mm (assumed)",
+  "ear_h": "62 mm (assumed)",
+  "ear_w": "46 mm (assumed)",
+  "cap_gap": "0.8 mm (assumed)",
+  "band_rx": "105 mm (assumed)",
+  "band_rz": "80 mm (assumed)",
+  "band_w": "30 mm (assumed)",
+  "band_t": "8 mm (assumed)",
+  "hinge_z": "104 mm (assumed)",
+  "yoke_rise": "52 mm (assumed)",
+  "slide_max": "10 mm (assumed)",
+  "fold_max": "80 deg (assumed)",
+  "tilt": "8 deg (assumed)",
+  "setup_xm_offset": "13 mm (assumed)",
+  "ledge_pos_z": "2.8 mm (assumed)",
+  "ledge_extrude_amount": "1.2 mm (assumed)",
+  "ledge_extrude_amount_2": "1.2 mm (assumed)",
+  "pivot_holes_cylinder_radius": "1.55 mm (assumed)",
+  "pivot_holes_cylinder_height_offset": "20 mm (assumed)",
+  "cap_value_offset": "0.685 mm (assumed)",
+  "cap_value_offset_2": "0.685 mm (assumed)",
+  "baffle_range_count": "3  (assumed)",
+  "baffle_pos_z": "0.8 mm (assumed)",
+  "baffle_extrude_amount": "2 mm (assumed)",
+  "baffle_cylinder_radius": "18 mm (assumed)",
+  "baffle_cylinder_height": "10 mm (assumed)",
+  "baffle_cylinder_radius_2": "1.2 mm (assumed)",
+  "baffle_cylinder_height_2": "10 mm (assumed)",
+  "baffle_pos_x_offset": "28 mm (assumed)",
+  "baffle_pos_y_offset": "20 mm (assumed)",
+  "driver_pos_z": "-1 mm (assumed)",
+  "driver_cylinder_radius": "20 mm (assumed)",
+  "driver_cylinder_height": "1.8 mm (assumed)",
+  "driver_pos_z_2": "-1 mm (assumed)",
+  "driver_pos_z_3": "0.7 mm (assumed)",
+  "driver_cylinder_radius_2": "17.4 mm (assumed)",
+  "driver_cylinder_height_2": "6.4 mm (assumed)",
+  "driver_pos_z_4": "7 mm (assumed)",
+  "driver_cylinder_radius_3": "11 mm (assumed)",
+  "driver_cylinder_height_3": "8 mm (assumed)",
+  "controls_xm_offset": "12 mm (assumed)",
+  "controls_extrude_amount": "14 mm (assumed)",
+  "controls_extrude_amount_2": "12 mm (assumed)",
+  "controls_pos_z": "-50 mm (assumed)",
+  "controls_cylinder_radius": "0.75 mm (assumed)",
+  "controls_cylinder_height": "12 mm (assumed)",
+  "controls_pos_x_offset": "8 mm (assumed)",
+  "controls_plane_origin": "30 mm (assumed)",
+  "controls_plane_origin_2": "-14 mm (assumed)",
+  "controls_plane_x_dir": "1 mm (assumed)",
+  "controls_plane_z_dir": "1 mm (assumed)",
+  "controls_plane_origin_3": "-50 mm (assumed)",
+  "controls_plane_x_dir_2": "1 mm (assumed)",
+  "controls_plane_z_dir_2": "1 mm (assumed)",
+  "button_xm_offset": "12 mm (assumed)",
+  "button_extrude_amount": "4.4 mm (assumed)",
+  "button_plane_origin": "33.2 mm (assumed)",
+  "button_plane_origin_2": "-14 mm (assumed)",
+  "button_plane_x_dir": "1 mm (assumed)",
+  "button_plane_z_dir": "1 mm (assumed)",
+  "yoke_e_offset": "2 mm (assumed)",
+  "yoke_range_count": "17  (assumed)",
+  "yoke_value_offset": "5 mm (assumed)",
+  "yoke_extrude_amount": "8 mm (assumed)",
+  "yoke_cylinder_radius": "5.5 mm (assumed)",
+  "yoke_cylinder_height": "5 mm (assumed)",
+  "yoke_bosses": "1 mm (assumed)",
+  "yoke_bosses_2": "-1 mm (assumed)",
+  "yoke_cylinder_radius_2": "1.5 mm (assumed)",
+  "yoke_cylinder_height_2": "8 mm (assumed)",
+  "yoke_pins": "1 mm (assumed)",
+  "yoke_pins_2": "-1 mm (assumed)",
+  "yoke_pos_z_offset": "1 mm (assumed)",
+  "yoke_box_length": "8.4 mm (assumed)",
+  "yoke_box_width": "3.4 mm (assumed)",
+  "yoke_box_height": "10 mm (assumed)",
+  "yoke_pos_z_offset_2": "2 mm (assumed)",
+  "yoke_pos_y_offset": "0.5 mm (assumed)",
+  "yoke_pos_y_offset_2": "4.5 mm (assumed)",
+  "slider_box_length": "8 mm (assumed)",
+  "slider_box_width": "3 mm (assumed)",
+  "slider_safe_fillet_arg3": "1 mm (assumed)",
+  "slider_pos_z_offset": "2 mm (assumed)",
+  "slider_box_height_offset": "8.2 mm (assumed)",
+  "slider_box_height_offset_2": "2 mm (assumed)",
+  "hinge_safe_fillet_arg3": "2 mm (assumed)",
+  "hinge_extrude_amount": "15.8 mm (assumed)",
+  "hinge_extrude_amount_2": "6.6 mm (assumed)",
+  "hinge_cylinder_radius": "6 mm (assumed)",
+  "hinge_cylinder_height": "17.6 mm (assumed)",
+  "hinge_pos_z_offset": "22 mm (assumed)",
+  "hinge_pos_z_offset_2": "6.6 mm (assumed)",
+  "hinge_box_length": "8.4 mm (assumed)",
+  "hinge_box_width": "3.4 mm (assumed)",
+  "hinge_box_height": "15 mm (assumed)",
+  "hinge_pos_z_offset_3": "23 mm (assumed)",
+  "headband_value": "1 mm (assumed)",
+  "headband_value_2": "-1 mm (assumed)",
+  "headband_pts": "1 mm (assumed)",
+  "headband_pts_2": "1 mm (assumed)",
+  "headband_value_3": "1 mm (assumed)",
+  "headband_value_4": "-1 mm (assumed)",
+  "headband_w_offset": "9.2 mm (assumed)",
+  "headband_safe_fillet_arg3": "3 mm (assumed)",
+  "headband_box_length": "12 mm (assumed)",
+  "headband_box_height": "7 mm (assumed)",
+  "headband_yc_offset": "9 mm (assumed)",
+  "headband_yc_offset_2": "0.2 mm (assumed)",
+  "headband_cylinder_radius": "6 mm (assumed)",
+  "headband_yc_offset_3": "9.2 mm (assumed)",
+  "band_pad_inset_offset": "0.6 mm (assumed)",
+  "band_pad_inset_offset_2": "5 mm (assumed)",
+  "band_pad_pts": "0.55 mm (assumed)",
+  "band_pad_pts_2": "0.3 mm (assumed)",
+  "band_pad_pts_3": "0.88 mm (assumed)",
+  "band_pad_pts_4": "0.75 mm (assumed)",
+  "band_pad_pts_5": "1 mm (assumed)",
+  "band_pad_pts_6": "1 mm (assumed)",
+  "band_pad_pts_7": "0.88 mm (assumed)",
+  "band_pad_pts_8": "0.75 mm (assumed)",
+  "band_pad_pts_9": "0.55 mm (assumed)",
+  "band_pad_pts_10": "0.3 mm (assumed)",
+  "edge_rounds_value": "0.8 mm (assumed)",
+  "edge_rounds_value_2": "0.5 mm (assumed)",
+  "edge_rounds_value_3": "0.6 mm (assumed)",
+  "edge_rounds_value_4": "0.5 mm (assumed)",
+  "edge_rounds_value_5": "0.8 mm (assumed)",
+  "edge_rounds_value_6": "0.6 mm (assumed)"
+ },
+ "values": {
+  "cup_h": 92.0,
+  "cup_w": 76.0,
+  "cup_d": 28.0,
+  "cup_n": 2.6,
+  "wall": 2.2,
+  "gap": 140.0,
+  "cushion_t": 22.0,
+  "ear_h": 62.0,
+  "ear_w": 46.0,
+  "cap_gap": 0.8,
+  "band_rx": 105.0,
+  "band_rz": 80.0,
+  "band_w": 30.0,
+  "band_t": 8.0,
+  "hinge_z": 104.0,
+  "yoke_rise": 52.0,
+  "slide_max": 10.0,
+  "fold_max": 80.0,
+  "tilt": 8.0,
+  "setup_xm_offset": 13.0,
+  "ledge_pos_z": 2.8,
+  "ledge_extrude_amount": 1.2,
+  "ledge_extrude_amount_2": 1.2,
+  "pivot_holes_cylinder_radius": 1.55,
+  "pivot_holes_cylinder_height_offset": 20.0,
+  "cap_value_offset": 0.685,
+  "cap_value_offset_2": 0.685,
+  "baffle_range_count": 3.0,
+  "baffle_pos_z": 0.8,
+  "baffle_extrude_amount": 2.0,
+  "baffle_cylinder_radius": 18.0,
+  "baffle_cylinder_height": 10.0,
+  "baffle_cylinder_radius_2": 1.2,
+  "baffle_cylinder_height_2": 10.0,
+  "baffle_pos_x_offset": 28.0,
+  "baffle_pos_y_offset": 20.0,
+  "driver_pos_z": -1.0,
+  "driver_cylinder_radius": 20.0,
+  "driver_cylinder_height": 1.8,
+  "driver_pos_z_2": -1.0,
+  "driver_pos_z_3": 0.7,
+  "driver_cylinder_radius_2": 17.4,
+  "driver_cylinder_height_2": 6.4,
+  "driver_pos_z_4": 7.0,
+  "driver_cylinder_radius_3": 11.0,
+  "driver_cylinder_height_3": 8.0,
+  "controls_xm_offset": 12.0,
+  "controls_extrude_amount": 14.0,
+  "controls_extrude_amount_2": 12.0,
+  "controls_pos_z": -50.0,
+  "controls_cylinder_radius": 0.75,
+  "controls_cylinder_height": 12.0,
+  "controls_pos_x_offset": 8.0,
+  "controls_plane_origin": 30.0,
+  "controls_plane_origin_2": -14.0,
+  "controls_plane_x_dir": 1.0,
+  "controls_plane_z_dir": 1.0,
+  "controls_plane_origin_3": -50.0,
+  "controls_plane_x_dir_2": 1.0,
+  "controls_plane_z_dir_2": 1.0,
+  "button_xm_offset": 12.0,
+  "button_extrude_amount": 4.4,
+  "button_plane_origin": 33.2,
+  "button_plane_origin_2": -14.0,
+  "button_plane_x_dir": 1.0,
+  "button_plane_z_dir": 1.0,
+  "yoke_e_offset": 2.0,
+  "yoke_range_count": 17.0,
+  "yoke_value_offset": 5.0,
+  "yoke_extrude_amount": 8.0,
+  "yoke_cylinder_radius": 5.5,
+  "yoke_cylinder_height": 5.0,
+  "yoke_bosses": 1.0,
+  "yoke_bosses_2": -1.0,
+  "yoke_cylinder_radius_2": 1.5,
+  "yoke_cylinder_height_2": 8.0,
+  "yoke_pins": 1.0,
+  "yoke_pins_2": -1.0,
+  "yoke_pos_z_offset": 1.0,
+  "yoke_box_length": 8.4,
+  "yoke_box_width": 3.4,
+  "yoke_box_height": 10.0,
+  "yoke_pos_z_offset_2": 2.0,
+  "yoke_pos_y_offset": 0.5,
+  "yoke_pos_y_offset_2": 4.5,
+  "slider_box_length": 8.0,
+  "slider_box_width": 3.0,
+  "slider_safe_fillet_arg3": 1.0,
+  "slider_pos_z_offset": 2.0,
+  "slider_box_height_offset": 8.2,
+  "slider_box_height_offset_2": 2.0,
+  "hinge_safe_fillet_arg3": 2.0,
+  "hinge_extrude_amount": 15.8,
+  "hinge_extrude_amount_2": 6.6,
+  "hinge_cylinder_radius": 6.0,
+  "hinge_cylinder_height": 17.6,
+  "hinge_pos_z_offset": 22.0,
+  "hinge_pos_z_offset_2": 6.6,
+  "hinge_box_length": 8.4,
+  "hinge_box_width": 3.4,
+  "hinge_box_height": 15.0,
+  "hinge_pos_z_offset_3": 23.0,
+  "headband_value": 1.0,
+  "headband_value_2": -1.0,
+  "headband_pts": 1.0,
+  "headband_pts_2": 1.0,
+  "headband_value_3": 1.0,
+  "headband_value_4": -1.0,
+  "headband_w_offset": 9.2,
+  "headband_safe_fillet_arg3": 3.0,
+  "headband_box_length": 12.0,
+  "headband_box_height": 7.0,
+  "headband_yc_offset": 9.0,
+  "headband_yc_offset_2": 0.2,
+  "headband_cylinder_radius": 6.0,
+  "headband_yc_offset_3": 9.2,
+  "band_pad_inset_offset": 0.6,
+  "band_pad_inset_offset_2": 5.0,
+  "band_pad_pts": 0.55,
+  "band_pad_pts_2": 0.3,
+  "band_pad_pts_3": 0.88,
+  "band_pad_pts_4": 0.75,
+  "band_pad_pts_5": 1.0,
+  "band_pad_pts_6": 1.0,
+  "band_pad_pts_7": 0.88,
+  "band_pad_pts_8": 0.75,
+  "band_pad_pts_9": 0.55,
+  "band_pad_pts_10": 0.3,
+  "edge_rounds_value": 0.8,
+  "edge_rounds_value_2": 0.5,
+  "edge_rounds_value_3": 0.6,
+  "edge_rounds_value_4": 0.5,
+  "edge_rounds_value_5": 0.8,
+  "edge_rounds_value_6": 0.6
+ },
+ "tree": [
+  {
+   "id": "cup",
+   "label": "Ear cup shell",
+   "suppressed": false,
+   "after": null,
+   "reads": {
+    "params": [
+     "cup_d",
+     "cup_h",
+     "cup_n",
+     "cup_w",
+     "tilt",
+     "wall"
+    ],
+    "features": [],
+    "helpers": [
+     "_both",
+     "_pack"
+    ],
+    "members": [
+     "_cup_sections",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "ledge",
+    "pivot_holes",
+    "edge_rounds"
+   ]
+  },
+  {
+   "id": "ledge",
+   "label": "Baffle ledge",
+   "suppressed": false,
+   "after": "cup",
+   "reads": {
+    "params": [
+     "cup_h",
+     "cup_n",
+     "cup_w",
+     "ledge_extrude_amount",
+     "ledge_extrude_amount_2",
+     "ledge_pos_z",
+     "wall"
+    ],
+    "features": [
+     "cup"
+    ],
+    "helpers": [
+     "_both",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pivot_holes",
+   "label": "Yoke pivot holes",
+   "suppressed": false,
+   "after": "ledge",
+   "reads": {
+    "params": [
+     "pivot_holes_cylinder_height_offset",
+     "pivot_holes_cylinder_radius"
+    ],
+    "features": [
+     "cup"
+    ],
+    "helpers": [
+     "_both",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "cap",
+   "label": "Cap",
+   "suppressed": false,
+   "after": "pivot_holes",
+   "reads": {
+    "params": [
+     "cap_gap",
+     "cap_value_offset",
+     "cap_value_offset_2",
+     "cup_d",
+     "cup_h",
+     "cup_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_both",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edge_rounds"
+   ]
+  },
+  {
+   "id": "baffle",
+   "label": "Baffle",
+   "suppressed": false,
+   "after": "cap",
+   "reads": {
+    "params": [
+     "baffle_cylinder_height",
+     "baffle_cylinder_height_2",
+     "baffle_cylinder_radius",
+     "baffle_cylinder_radius_2",
+     "baffle_extrude_amount",
+     "baffle_pos_x_offset",
+     "baffle_pos_y_offset",
+     "baffle_pos_z",
+     "baffle_range_count",
+     "cup_h",
+     "cup_n",
+     "cup_w",
+     "wall"
+    ],
+    "features": [],
+    "helpers": [
+     "_both",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edge_rounds"
+   ]
+  },
+  {
+   "id": "driver",
+   "label": "Driver",
+   "suppressed": false,
+   "after": "baffle",
+   "reads": {
+    "params": [
+     "driver_cylinder_height",
+     "driver_cylinder_height_2",
+     "driver_cylinder_height_3",
+     "driver_cylinder_radius",
+     "driver_cylinder_radius_2",
+     "driver_cylinder_radius_3",
+     "driver_pos_z",
+     "driver_pos_z_2",
+     "driver_pos_z_3",
+     "driver_pos_z_4"
+    ],
+    "features": [],
+    "helpers": [
+     "_both",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edge_rounds"
+   ]
+  },
+  {
+   "id": "cushion",
+   "label": "Cushion",
+   "suppressed": false,
+   "after": "driver",
+   "reads": {
+    "params": [
+     "cup_h",
+     "cup_n",
+     "cup_w",
+     "cushion_t",
+     "ear_h",
+     "ear_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_both",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "controls",
+   "label": "Power button and port",
+   "suppressed": false,
+   "after": "cushion",
+   "reads": {
+    "params": [
+     "controls_cylinder_height",
+     "controls_cylinder_radius",
+     "controls_extrude_amount",
+     "controls_extrude_amount_2",
+     "controls_plane_origin",
+     "controls_plane_origin_2",
+     "controls_plane_origin_3",
+     "controls_plane_x_dir",
+     "controls_plane_x_dir_2",
+     "controls_plane_z_dir",
+     "controls_plane_z_dir_2",
+     "controls_pos_x_offset",
+     "controls_pos_z",
+     "controls_xm_offset"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "button",
+   "label": "Power button",
+   "suppressed": false,
+   "after": "controls",
+   "reads": {
+    "params": [
+     "button_extrude_amount",
+     "button_plane_origin",
+     "button_plane_origin_2",
+     "button_plane_x_dir",
+     "button_plane_z_dir",
+     "button_xm_offset"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "yoke",
+   "label": "Yoke",
+   "suppressed": false,
+   "after": "button",
+   "reads": {
+    "params": [
+     "cup_n",
+     "yoke_bosses",
+     "yoke_bosses_2",
+     "yoke_box_height",
+     "yoke_box_length",
+     "yoke_box_width",
+     "yoke_cylinder_height",
+     "yoke_cylinder_height_2",
+     "yoke_cylinder_radius",
+     "yoke_cylinder_radius_2",
+     "yoke_e_offset",
+     "yoke_extrude_amount",
+     "yoke_pins",
+     "yoke_pins_2",
+     "yoke_pos_y_offset",
+     "yoke_pos_y_offset_2",
+     "yoke_pos_z_offset",
+     "yoke_pos_z_offset_2",
+     "yoke_range_count",
+     "yoke_rise",
+     "yoke_value_offset"
+    ],
+    "features": [],
+    "helpers": [
+     "_both",
+     "_loft_along",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edge_rounds"
+   ]
+  },
+  {
+   "id": "slider",
+   "label": "Slider",
+   "suppressed": false,
+   "after": "yoke",
+   "reads": {
+    "params": [
+     "hinge_z",
+     "slider_box_height_offset",
+     "slider_box_height_offset_2",
+     "slider_box_length",
+     "slider_box_width",
+     "slider_pos_z_offset",
+     "slider_safe_fillet_arg3",
+     "yoke_rise"
+    ],
+    "features": [],
+    "helpers": [
+     "_both",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "hinge",
+   "label": "Hinge block",
+   "suppressed": false,
+   "after": "slider",
+   "reads": {
+    "params": [
+     "hinge_box_height",
+     "hinge_box_length",
+     "hinge_box_width",
+     "hinge_cylinder_height",
+     "hinge_cylinder_radius",
+     "hinge_extrude_amount",
+     "hinge_extrude_amount_2",
+     "hinge_pos_z_offset",
+     "hinge_pos_z_offset_2",
+     "hinge_pos_z_offset_3",
+     "hinge_safe_fillet_arg3",
+     "hinge_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_both",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "edge_rounds"
+   ]
+  },
+  {
+   "id": "headband",
+   "label": "Headband",
+   "suppressed": false,
+   "after": "hinge",
+   "reads": {
+    "params": [
+     "band_rx",
+     "band_rz",
+     "band_t",
+     "band_w",
+     "headband_box_height",
+     "headband_box_length",
+     "headband_cylinder_radius",
+     "headband_pts",
+     "headband_pts_2",
+     "headband_safe_fillet_arg3",
+     "headband_value",
+     "headband_value_2",
+     "headband_value_3",
+     "headband_value_4",
+     "headband_w_offset",
+     "headband_yc_offset",
+     "headband_yc_offset_2",
+     "headband_yc_offset_3",
+     "hinge_z"
+    ],
+    "features": [],
+    "helpers": [
+     "_loft_along",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_band_points",
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "band_pad",
+   "label": "Headband pad",
+   "suppressed": false,
+   "after": "headband",
+   "reads": {
+    "params": [
+     "band_pad_inset_offset",
+     "band_pad_inset_offset_2",
+     "band_pad_pts",
+     "band_pad_pts_10",
+     "band_pad_pts_2",
+     "band_pad_pts_3",
+     "band_pad_pts_4",
+     "band_pad_pts_5",
+     "band_pad_pts_6",
+     "band_pad_pts_7",
+     "band_pad_pts_8",
+     "band_pad_pts_9",
+     "band_t",
+     "band_w"
+    ],
+    "features": [],
+    "helpers": [
+     "_loft_along",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_band_points"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "edge_rounds",
+   "label": "Edge rounds",
+   "suppressed": false,
+   "after": "band_pad",
+   "reads": {
+    "params": [
+     "cup_d",
+     "edge_rounds_value",
+     "edge_rounds_value_2",
+     "edge_rounds_value_3",
+     "edge_rounds_value_4",
+     "edge_rounds_value_5",
+     "edge_rounds_value_6"
+    ],
+    "features": [
+     "baffle",
+     "cap",
+     "cup",
+     "driver",
+     "hinge",
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  }
+ ],
+ "parts": [
+  {
+   "id": "cup_r",
+   "label": "Ear cup, R",
+   "triangles": 35088
+  },
+  {
+   "id": "cup_l",
+   "label": "Ear cup, L",
+   "triangles": 33424
+  },
+  {
+   "id": "cap_r",
+   "label": "Cap, R",
+   "triangles": 12622
+  },
+  {
+   "id": "cap_l",
+   "label": "Cap, L",
+   "triangles": 12490
+  },
+  {
+   "id": "baffle_r",
+   "label": "Baffle, R",
+   "triangles": 28992
+  },
+  {
+   "id": "baffle_l",
+   "label": "Baffle, L",
+   "triangles": 29040
+  },
+  {
+   "id": "driver_r",
+   "label": "Driver, R",
+   "triangles": 19911
+  },
+  {
+   "id": "driver_l",
+   "label": "Driver, L",
+   "triangles": 19945
+  },
+  {
+   "id": "cushion_r",
+   "label": "Cushion, R",
+   "triangles": 17402
+  },
+  {
+   "id": "cushion_l",
+   "label": "Cushion, L",
+   "triangles": 17444
+  },
+  {
+   "id": "button",
+   "label": "Power button",
+   "triangles": 2690
+  },
+  {
+   "id": "yoke_r",
+   "label": "Yoke, R",
+   "triangles": 22430
+  },
+  {
+   "id": "yoke_l",
+   "label": "Yoke, L",
+   "triangles": 22396
+  },
+  {
+   "id": "slider_r",
+   "label": "Slider, R",
+   "triangles": 220
+  },
+  {
+   "id": "slider_l",
+   "label": "Slider, L",
+   "triangles": 220
+  },
+  {
+   "id": "hinge_r",
+   "label": "Hinge block, R",
+   "triangles": 4044
+  },
+  {
+   "id": "hinge_l",
+   "label": "Hinge block, L",
+   "triangles": 4038
+  },
+  {
+   "id": "headband",
+   "label": "Headband",
+   "triangles": 30966
+  },
+  {
+   "id": "band_pad",
+   "label": "Headband pad",
+   "triangles": 49524
+  }
+ ],
+ "derived": [
+  {
+   "key": "span",
+   "label": "Width over the cups",
+   "value": 247.6,
+   "unit": "mm",
+   "formula": "2 (gap / 2 + cushion + cup depth + cap)",
+   "feature": "cap"
+  },
+  {
+   "key": "ear_area",
+   "label": "Ear opening area",
+   "value": 2436.17389404542,
+   "unit": "mm2",
+   "formula": "superellipse area 4ab G(1+1/n)^2 / G(1+2/n)",
+   "feature": "cushion"
+  }
+ ],
+ "hardware": [],
+ "drawing_report": null
+}
