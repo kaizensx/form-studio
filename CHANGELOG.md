@@ -18,6 +18,14 @@
   install and keeps the DXF; a DXF is never renamed to DWG.
 - **Parasolid (X_T, X_B) is refused clearly.** Triage and import say no licence-compatible reader exists and ask for
   STEP from the host program.
+- **Export for Autodesk Fusion.** `fusion_script` (MCP) and `form export fusion <project>` write a script folder
+  for Autodesk Fusion (Utilities > Scripts and Add-Ins) that rebuilds the design as a parametric timeline: a user
+  parameter for every design parameter (mm, deg or unitless), and sketches, extrudes, revolves, holes, fillets,
+  chamfers, linear and circular patterns and shells whose sizes are those parameters' names. It shares the FreeCAD
+  PartDesign export's feature analysis. Features without a Fusion operation are imported from STEP inside the
+  script and reported as "not native"; steps that change no solid are "not mapped". The script uses only the public
+  adsk.core and adsk.fusion API, checked against an allowlist; it has not been run in Fusion (unverified).
+  Autodesk Fusion is a trademark of Autodesk, Inc.
 
 ## 1.2.0 (2026-11-29)
 

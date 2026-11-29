@@ -2923,6 +2923,25 @@ def build() -> MCPServer:
                              f"{len(res['non_parametric'])} non-parametric", ctx)
         return res
 
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
+                                          open_world_hint=False))
+    async def fusion_script(project: str, out: str = "", ctx: Context = None) -> dict:
+        """Export for Autodesk Fusion: a Python script (public adsk.core / adsk.fusion API only) that rebuilds the
+        design as a parametric timeline when run in Fusion (Utilities > Scripts and Add-Ins). A user parameter for
+        every design parameter (mm, deg or unitless) and sketches, extrudes, revolves, holes, fillets, chamfers,
+        linear and circular patterns and shells whose sizes are those parameters' names. It shares the FreeCAD
+        PartDesign export's feature analysis. A feature with no Fusion operation here is imported from its STEP file
+        inside the script and listed as "not native"; one that changes no solid is "not mapped"; nothing is dropped.
+        out: the folder to write the script folder in (default: the project's fusion folder). Fusion is not run
+        here: the result always says "script not run in Fusion: unverified". Autodesk Fusion is Autodesk's trademark;
+        Form Studio is not endorsed by Autodesk."""
+        st = studio()
+        from . import fusion
+        res = await _run(lambda: fusion.export(st, st.load(project), out or None))
+        act(project, "look", f"Wrote a script for Autodesk Fusion: {len(res['native'])} native feature(s), "
+                             f"{len(res['not_native'])} not native (unverified)", ctx)
+        return res
+
     # ---- analysis on the model (form/analysis.py): maps, measuring, print orientation -------------
     @mcp.tool(annotations=RO, structured_output=False)
     async def analyze(project: str, map: str = "thickness", view: str = "iso", rev: int | None = None, pull: str = "+z",

@@ -230,6 +230,7 @@ instead.
 | [`fit_params`](#fit_params) | changes | Tune the design's declared Params so it lies closer to an imported mesh: bounded least squares over those Params only (each inside its own min and max and at most max_change mm from its value), every evaluation a real build. |
 | [`freecad_macro`](#freecad_macro) | read-only | Write a FreeCAD macro (.FCMacro) next to the current STEP export. |
 | [`freecad_partdesign`](#freecad_partdesign) | changes | The design as a native FreeCAD PartDesign feature tree (.FCStd) with editable history, built and checked in FreeCAD's command line (freecadcmd). |
+| [`fusion_script`](#fusion_script) | changes | Export for Autodesk Fusion: a Python script (public adsk.core / adsk.fusion API only) that rebuilds the design as a parametric timeline when run in Fusion (Utilities > Scripts and Add-Ins). |
 | [`analyze`](#analyze) | read-only | Analyze the part as a map. An analysis map of the part, computed from the real geometry: a picture with its legend, and the statistics. |
 | [`measure`](#measure) | read-only | Measure distances and features of the part. |
 | [`mass_properties`](#mass_properties) | read-only | Mass, centre of mass, inertia tensor and principal axes, computed on the B-rep (OCCT), per part and for the whole. |
@@ -2193,6 +2194,23 @@ parity. FreeCAD's topological naming is still fragile (read the toponaming note)
 | `project` | string | yes |
 | `out` | string |  |
 | `edit` | object \| null |  |
+
+### `fusion_script`
+
+Export for Autodesk Fusion: a Python script (public adsk.core / adsk.fusion API only) that rebuilds the
+design as a parametric timeline when run in Fusion (Utilities > Scripts and Add-Ins). A user parameter for
+every design parameter (mm, deg or unitless) and sketches, extrudes, revolves, holes, fillets, chamfers,
+linear and circular patterns and shells whose sizes are those parameters' names. It shares the FreeCAD
+PartDesign export's feature analysis. A feature with no Fusion operation here is imported from its STEP file
+inside the script and listed as "not native"; one that changes no solid is "not mapped"; nothing is dropped.
+out: the folder to write the script folder in (default: the project's fusion folder). Fusion is not run
+here: the result always says "script not run in Fusion: unverified". Autodesk Fusion is Autodesk's trademark;
+Form Studio is not endorsed by Autodesk.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `out` | string |  |
 
 ### `analyze`
 
