@@ -17,6 +17,16 @@ DATA = "fresh"
 S = {}
 
 
+def more_starts(ui):
+    """Open "More ways to start" under Home's composer: what it is made for, the agent and model, the makers."""
+    def shown():
+        o = ui.find(name="startOptions")
+        return o is not None and ui._shown(o)
+    if not shown():
+        ui.click("homeMoreStarts")
+        ui.wait_until(shown, 3, "More ways to start")
+        ui.settle(300)
+
 def _tag(ui):
     return "light" if ui.js("Theme.dark") is False else "dark"
 
@@ -25,6 +35,7 @@ def journey_pick_game_asset_and_describe_it(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home" and ui.exists("startComposer"), 30, "Home and its composer")
     ui.wait_until(lambda: ui.js("Store.chatReady"), 20, "the stand-in agent")
     ui.settle(400)
+    more_starts(ui)
     seg = ui.item("startPurpose")
     ui.click_text("Game asset", within=seg)
     ui.wait_until(lambda: ui.js("Store.newPurpose") == "game", 3, "Game asset to be picked on Home")

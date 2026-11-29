@@ -4,6 +4,51 @@
 
 ### Fixed
 
+- **The part has more air.** A design is framed with its box at 74 to 75 % of the free stage's binding side (it was
+  77 %), a little above the middle, at 1440, 1280 and 1100 wide, with the conversation open or folded.
+- **A feature you pick shows its panel.** Picking a feature on the part or in the tree brings its name and parameters
+  into view in the pane, and again when a draft opens; in a long tree they were a scroll below it.
+- **A conversation's designs all stand in its column.** With three or four designs the strip's cards share the
+  column's width (each keeps its picture and its name, cut short, with the whole name in its tooltip) instead of one
+  running past the column's edge.
+- **A map's legend stands on the bar's edges** when it is over the conversation's bar, instead of starting further left.
+- **Engine work named over a sheet takes the modes' place:** the card is the top row's height and stands on the modes
+  capsule's edges, instead of a smaller card across the tabs and the modes.
+- **The Overview covers the pane.** The pane steps back under it as it does under the Bench sheet; its foot showed
+  below the Overview.
+- **Features and Print orientations from the palette** open their row when you are already in their mode; they did
+  nothing there.
+- **Every button does something.** A Bench row that cannot run yet no longer shows a Run that does nothing: its
+  button says the step it needs and takes it. Strength and Strength as printed with no study defined open a strength
+  setup on the part (pick the held faces and the loaded faces, set the force and its direction, the material, and
+  for a printed part the print orientation); a missing module offers "Install the Strength module · about 190 MB";
+  a missing slice or export offers that step; a row that cannot be helped from here says why in place. A Run the
+  engine refuses says why under the row as well as in a toast, and a study that is already current says so. A ribbon
+  tool that cannot work now, or a greyed context-menu item, says why when it is clicked. The engine refuses to run a
+  strength entry with nothing defined instead of recording an empty result.
+- **The frame has two rows, then the work.** The top row is unchanged; the ribbon is the second row, across the
+  window between its gutters; under it the conversation's column, the stage, the view cube and the pane all start on
+  one line, and nothing stands beside the ribbon. With the conversation open, the project rail is part of its column:
+  a slim strip at its left inside the same glass. Folded to the bar, the rail is a floating capsule centred
+  vertically on the left at every size, and it glides between the two.
+- **The ribbon's groups are spread evenly.** The tools stand in one block, one width in every mode, centred in the
+  ribbon; each mode's groups share the room it leaves between all the rules, the one before Hide included, measured
+  on what is drawn, so there is no empty stretch before Hide and the four universal tools never move. A sparse mode does not scatter: a
+  gap grows to 44 px at most, and the mode's groups then stand together in the middle. Captions, icons
+  and labels stand on one centre line (the middle of a word's capitals), and a tool is measured with the label it
+  shows now ("Hide dimensions").
+- **What opens under the ribbon stands on the stage's edges.** The tool options (Measure, Section, Analyze, Assembly
+  with its sliders, Annotate), the sketch's capsule, the history and the gizmo's modes take the stage's left edge
+  and its width up to the view cube, one line high (40 px, radius 20), and never cross the column or the pane.
+- **A request a tool writes names what is picked.** Sweep, Loft, Rib, Mirror, Draft, Split, Move face, Plane and Axis
+  write their request in the conversation with the names of the picked feature and faces, or ask for the picks in
+  words; never an empty slot. The conversation's composer grows to show all it holds (up to 40 % of the column, then
+  it scrolls) and is one line only while idle and empty. The top row's tooltips wait 600 ms and stand under the
+  ribbon, never over its tools.
+- **Home is calm.** The composer is the one focal point under a smaller title; one quiet line holds Start blank,
+  Replace a broken part and Continue; Make it for, the agent and model, and the makers are behind More ways to start
+  (which names a choice that is not the default); the designs follow closer.
+
 - The headless interface runner now fails when a journey fails; before, the log's pipe hid the journeys' exit code.
 - On Windows the app no longer stops at start with "'NoneType' object has no attribute 'isatty'". A windowed build has no console, so its output streams are missing; the app now gives each one the null device, and the setup checks no longer read a stream that is not there.
 

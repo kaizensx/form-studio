@@ -37,12 +37,17 @@ def journey_setup(ui):
 def _hits(ui, n=14):
     vp = ui.item("viewport")
     w, h = vp.width(), vp.height()
+    # inside the free stage only: under the ribbon stands the tool's options capsule, left the column, right the pane
+    l, t = float(vp.property("insetLeft")), float(vp.property("insetTop"))
+    fw, fh = w - l - float(vp.property("insetRight")), h - t - float(vp.property("insetBottom"))
     out = []
     for j in range(n):
         for i in range(n):
-            x, y = w * (0.1 + 0.8 * (i + 0.5) / n), h * (0.1 + 0.8 * (j + 0.5) / n)
-            r = ui.js("JSON.stringify(Store.viewer.hitAt(%f, %f))" % (x, y))
-            if r and r != "null":
+            x, y = l + fw * (0.05 + 0.9 * (i + 0.5) / n), t + fh * (0.05 + 0.9 * (j + 0.5) / n)
+            # on the part with 6 px of it all round: a point on its outline is a hit one moment and the floor the
+            # next (the click lands on a whole pixel)
+            r = ui.js("[[0,0],[6,0],[-6,0],[0,6],[0,-6]].every(function(d){return !!Store.viewer.hitAt(%f+d[0], %f+d[1])})" % (x, y))
+            if r is True:
                 out.append((x / w, y / h))
     return out
 

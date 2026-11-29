@@ -49,7 +49,10 @@ Rectangle {
     function pickSuggestion(m) { if (m.sheet) Store.openSheet(m.sheet); else if (m.review) Store.askReview(); else Store.send(m.prompt) }
     function toggle() { if (empty) { ta.forceActiveFocus(); return } Store.toggleTalk() }
     onXChanged: pane.place(); onYChanged: pane.place()
-    Glass { id: pane; source: Store.backdrop; z: -1; y: talk.leadH; width: parent.width; height: parent.height - talk.leadH; radius: talk.bar ? 26 : Theme.rPane }
+    // the folded project rail stands in this glass at its left (Main.qml, owner-fix-1): the glass reaches out to it
+    property real glassLeft: 0
+    Behavior on glassLeft { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Glass { id: pane; source: Store.backdrop; z: -1; y: talk.leadH; x: -talk.glassLeft; width: parent.width + talk.glassLeft; height: parent.height - talk.leadH; radius: talk.bar ? 26 : Theme.rPane }
     readonly property bool empty: Store.chatItems.length === 0 && !Store.chatBusy
     property var openGroups: ({})             // step group key → unfolded
     // suggestions for the open design, from its real state
@@ -283,7 +286,10 @@ Rectangle {
                 id: dsi; objectName: "designStripItem"; required property var modelData; required property int index
                 readonly property bool here: modelData.project === Store.pid
                 readonly property string title: modelData.name
-                width: Math.min(200, dl.implicitWidth + 50); height: 36; radius: Theme.rMd
+                // all of them in the column while each keeps its picture and a few letters (the name elides; its
+                // tooltip is the whole name); only more than that scroll sideways
+                width: Math.min(200, dl.implicitWidth + 50, Math.max(76, (stripList.width - (stripList.count - 1) * stripList.spacing) / Math.max(1, stripList.count)))
+                height: 36; radius: Theme.rMd
                 color: here ? Theme.plate3 : dm.pressed ? Theme.washPress : dm.containsMouse && modelData.live ? Theme.washHover : "transparent"
                 border.color: here ? Theme.alpha(Theme.datum, 0.45) : Theme.rule
                 opacity: modelData.live ? 1 : 0.55
@@ -704,8 +710,14 @@ Rectangle {
                                 Btn { small: true; kind: "quiet"; icon: "x"; anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter
                                     tip: "Remove"; onClicked: Store.dropLink(lchip.modelData.url) } } } } }
                 ScrollView {
+                    // It is one line only while idle and empty (slim). Holding words it grows to show all of them,
+                    // measured on the wrapped text at its own width (owner-fix-1: a request written into it was cut
+                    // after two lines), up to a cap, and scrolls after that.
                     id: sv; width: parent.width; clip: true
-                    height: Math.min(220, Math.max(talk.slim ? 52 : talk.bar ? 44 : 2 * 19 + 18, ta.implicitHeight))
+                    contentWidth: availableWidth
+                    readonly property real cap: Math.max(120, Math.min(260, Math.round(talk.popRoom * 0.4)))
+                    readonly property real need: Math.ceil(Math.max(ta.contentHeight, ta.font.pixelSize * 1.3) + ta.topPadding + ta.bottomPadding)
+                    height: Math.min(cap, Math.max(talk.slim ? 52 : talk.bar ? 44 : 2 * 19 + 18, need, ta.implicitHeight))
                     Behavior on height { NumberAnimation { duration: Theme.move(Theme.fast); easing.type: Easing.OutQuad } }
                     TextArea {
                         id: ta

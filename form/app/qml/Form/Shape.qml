@@ -372,7 +372,14 @@ Column {
     }
 
     // one feature
+    // A feature opened (on the part or in the listing) shows its head and first rows: its panel follows the whole
+    // listing, so without this a person who picks a feature in a long tree sees nothing change in the pane.
+    Timer { id: showFeature; interval: 60
+        onTriggered: if (root.f && featureCol.height > 0 && root.parent) Store.showInspector(root.parent.y + featureCol.y - 8, featureCol.height + 16) }
+    Connections { target: Store; function onFeatureChanged() { if (Store.feature) showFeature.restart() }
+                                 function onHasDraftChanged() { if (Store.feature) showFeature.restart() } }   // the draft's card takes the pane's foot
     Column {
+        id: featureCol; objectName: "featurePanel"
         visible: !!root.f; x: 10; width: parent.width - 20
         Item { width: parent.width; height: 34
             Btn { kind: "quiet"; small: true; icon: "x"; text: "Close"; tip: "Back to the design's general values"; x: -8; anchors.verticalCenter: parent.verticalCenter; onClicked: Store.select("") } }

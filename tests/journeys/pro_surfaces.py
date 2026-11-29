@@ -55,7 +55,7 @@ def crop(ui, item, name, clip=None):
     toasts_gone(ui)
     it = ui.item(item) if isinstance(item, str) else item
     ui._pump(120)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     p = it.mapToScene(QPointF(0, 0))
     x0, y0 = max(0, p.x() - 8), max(0, p.y() - 8)

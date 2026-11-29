@@ -488,6 +488,10 @@ def listing(st, p: dict, group: str | None = None, include_na: bool = True) -> d
             r["start"] = benchcards.starter(r, st.cfg)
         except Exception:                         # noqa: BLE001 - a card never breaks the list
             r["card"], r["start"] = None, None
+        try:                                      # what the row's button does now: never a silent no-op
+            r["next"] = benchcards.next_step(r, st.cfg)
+        except Exception:                         # noqa: BLE001
+            r["next"] = {"kind": "run"}
     if not include_na:
         rows = [r for r in rows if r["state"] != "n/a"]
     counts = {k: sum(1 for r in rows if r["state"] == k) for k in STATES}
@@ -527,6 +531,11 @@ def start(st, pid: str, sid: str, force: bool = False, wait: bool = False, **opt
     need = _ready(ctx, s)
     if need:
         raise _err(f"{s.label} cannot run yet.", need)
+    from . import benchcards
+    if s.id in benchcards.SETUPS and s.state_fn and not (s.state_fn(ctx).get("studies") or []):
+        # nothing defined: a run would record an empty result and look like it did nothing (owner-fix-1)
+        raise _err(f"{s.label} has nothing to run yet.", "Define a study first: the faces that are held and the faces "
+                   "that are loaded, with the material (the strength setup in the app, or strength_study / print_strength).")
     if s.node:
         from .studio import NODES
         nodes = NODES[:NODES.index(s.node) + 1]

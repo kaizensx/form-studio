@@ -55,10 +55,10 @@ def journey_zebra_follows_the_camera(ui):
     ui.run_js("Store.resetView()")
     ui.settle(1000)
     ui.shot("map-zebra")
-    a = ui.win.grabWindow()
+    a = ui.grab()
     ui.drag("viewport", (60, 0), fx=0.55, fy=0.5)
     ui.settle(900)
-    b = ui.win.grabWindow()
+    b = ui.grab()
     # the part's middle: the stripes moved with the camera (a fixed texture would turn with the part)
     w, h = a.width(), a.height()
     diff = 0

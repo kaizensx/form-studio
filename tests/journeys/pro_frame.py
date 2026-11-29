@@ -39,7 +39,7 @@ def crop(ui, items, name, pad=10, rest=True):
     from pathlib import Path
     from PySide6.QtCore import QRect, Qt
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     rs = [rect(ui, i) for i in items if ui.exists(i)]
     if not rs:
@@ -60,7 +60,7 @@ def whole(ui, name):
         Path(out).mkdir(parents=True, exist_ok=True)
         col = "col" if ui.js("Store.talkCol > 0") else "folded"
         ui._pump(80)
-        ui.win.grabWindow().save(str(Path(out) / f"{name}-{ui.win.width()}-{col}-{os.environ.get('FORM_APPEARANCE', 'dark')}.png"))
+        ui.grab().save(str(Path(out) / f"{name}-{ui.win.width()}-{col}-{os.environ.get('FORM_APPEARANCE', 'dark')}.png"))
 
 
 def frames(ui, ms):
@@ -100,7 +100,9 @@ def journey_ribbon(ui):
     ui.check(ui.exists("toolRibbon") and ui._shown(ui.item("toolRibbon")), "the ribbon is at the head of the stage")
     r = rect(ui, "toolRibbon")
     ui.eq(r[3], 40.0, "one slim band")
-    ui.check(r[0] + r[2] <= rect(ui, "viewCube")[0] - 4, f"clear of the view cube: {r}")
+    # the second row of the frame: across the window, and the view cube under it (owner-fix-1)
+    ui.check(abs(r[0] - 20) <= 1 and abs(r[0] + r[2] - (ui.win.width() - 20)) <= 1, f"across the window between its gutters: {r}")
+    ui.check(rect(ui, "viewCube")[1] >= r[1] + r[3], f"the view cube under it: {r}")
     # the four universal tools are the ribbon's first group, icons only; no dock on the stage
     ui.check(not ui.exists("toolDock"), "no dock while the ribbon shows")
     for t in ("select", "measure", "section", "annotate"):
@@ -173,11 +175,10 @@ def journey_ribbon(ui):
     ui.wait_until(lambda: ui.js("Ws.tool") == "annotate" and ui.js("Ws.want") == "fillet", 3, "Fillet from the ribbon picks edges")
     ui.check(ui.item("ribbon-fillet").property("active") is True, "the ribbon lights Fillet")
     c, r = rect(ui, "toolCapsule"), rect(ui, "toolRibbon")
-    # one compact line sized to what it says: at the ribbon's right end on its line, or under its left end
+    # one line under the ribbon, on the stage's edges (owner-fix-1)
     ui.check(c[3] <= 40.5, f"the capsule is one line: {c}")
-    row = abs(c[1] + c[3] / 2 - (r[1] + r[3] / 2)) < 2 and c[0] >= r[0] + r[2]
-    under = c[1] >= r[1] + r[3] and c[0] <= r[0] + 60
-    ui.check(row or under, f"the capsule at the ribbon's end or under it: {c} / {r}")
+    sl, sr = ui.js("Frame.stageL"), ui.js("Frame.stageR")
+    ui.check(c[1] >= r[1] + r[3] and abs(c[0] - sl) <= 1 and abs(c[0] + c[2] - sr) <= 1, f"the capsule under the ribbon, on the stage's edges: {c} / {sl}..{sr}")
     ui.check(c[0] + c[2] <= rect(ui, "viewCube")[0] - 4, f"the capsule clear of the view cube: {c}")
     crop(ui, ["toolRibbon", "toolCapsule"], "ribbon-fillet")
     ui.key("Escape")
@@ -234,8 +235,9 @@ def journey_fits(ui):
                 ui.settle(450)
                 r = rect(ui, "toolRibbon")
                 ui.eq(r[3], 40.0, f"{w} {mode}: one line")
-                lim = rect(ui, "viewCube")[0] if ui._shown(ui.item("viewCube")) else w
-                ui.check(r[0] + r[2] <= lim - 4, f"{w} {mode}: clear of the cube ({r}, {lim})")
+                ui.check(abs(r[0] - 20) <= 1 and abs(r[0] + r[2] - (w - 20)) <= 1, f"{w} {mode}: across the window ({r})")
+                if ui._shown(ui.item("viewCube")):
+                    ui.check(rect(ui, "viewCube")[1] >= r[1] + r[3], f"{w} {mode}: the cube under the ribbon ({r})")
                 more = ui.exists("ribbonMore") and ui._shown(ui.item("ribbonMore"))
                 print(f"FIT {w} col={col} {mode}: ribbon {r[2]:.0f} px, more={more}", flush=True)
                 if mode == "shape":
@@ -318,10 +320,17 @@ def journey_rail(ui):
             ui.eq(rr[2], 44.0, f"{w}: folded, 44 px")
             if col:
                 ui.eq(ui.js("Store.talkCol"), ui.js("Theme.edge") + max(280, min(520, w - 700, 320)), f"{w}: the conversation gives the rail its room; the stage starts where it did")
-                ui.check(rect(ui, "talk")[0] >= rr[0] + rr[2] + 4, f"{w}: the conversation stands right of the rail")
+                ui.check(rect(ui, "talk")[0] >= rr[0] + rr[2] + 4, f"{w}: the conversation's words stand right of the rail")
+                ui.check(ui.item("projectRail").property("inColumn") is True and abs(rr[1] - rect(ui, "talk")[1]) <= 1,
+                         f"{w}: the rail is part of the open column, at its head: {rr}")
             else:
-                # no dock with the ribbon: the rail stands under the ribbon at the stage's edge, and the stage starts right of it
+                # no dock with the ribbon: the rail stands at the stage's edge, centred between the ribbon and the foot
+                # (owner-fix-1), clear of the ribbon, and the stage starts right of it
                 rb = rect(ui, "toolRibbon")
+                ui.settle(300)                    # (it glides into place in 220 ms)
+                rr = rect(ui, "projectRail")
+                mid = (ui.js("Frame.underTop") + ui.win.height() - ui.js("Theme.edge")) / 2
+                ui.check(abs(rr[1] + rr[3] / 2 - mid) <= 2, f"{w}: the rail is centred vertically: {rr}, middle {mid}")
                 ui.check(rr[1] >= rb[1] + rb[3], f"{w}: under the ribbon, at the stage's edge: {rr} / {rb}")
                 ui.check(ui.js("Store.viewer.insetLeft") >= rr[0] + rr[2] + 8, f"{w}: the stage starts right of the rail")
             print(f"STAGE {w} col={col}: free {free(ui)}", flush=True)

@@ -25,10 +25,11 @@ def _viewport(ui):
 def measure(ui):
     """(viewport name, clay pixels on a 48x32 grid over its free area, clear-colour pixels in its middle 40%)"""
     from PySide6.QtCore import QPointF
+    # (the window first: grabbing it runs the event loop, and a design opening meanwhile replaces the viewport)
+    img = ui.grab()
     name, v = _viewport(ui)
     if v is None:
         return "", 0, 0
-    img = ui.win.grabWindow()
     k = img.width() / max(1, ui.win.width())
     p = v.mapToScene(QPointF(0, 0))
     l, t = p.x() + float(v.property("insetLeft")), p.y() + float(v.property("insetTop"))

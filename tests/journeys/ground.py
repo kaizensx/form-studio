@@ -8,6 +8,16 @@ DATA = "fresh"
 S = {}
 
 
+def more_starts(ui):
+    """Open "More ways to start" under Home's composer: what it is made for, the agent and model, the makers."""
+    def shown():
+        o = ui.find(name="startOptions")
+        return o is not None and ui._shown(o)
+    if not shown():
+        ui.click("homeMoreStarts")
+        ui.wait_until(shown, 3, "More ways to start")
+        ui.settle(300)
+
 def printer_name(ui):
     return ui.js("Store.printing && Store.printing.available ? Store.printing.presets.machine.name : ''") or ""
 
@@ -35,6 +45,7 @@ def journey_home_and_designing(ui):
     top_bar_is_quiet(ui, "Home")
     ui.eq(ui.js("Store.purposeInfo['default']"), "model", "a new design is a 3D model, printing on or not")
     ui.eq(ui.js("Store.newPurposeEffective"), "model", "Home starts at Anything")
+    more_starts(ui)
     ui.check(ui.sees("Anything", "startPurpose") and ui.sees("My printer", "startPurpose"), "Make it for: Anything / My printer")
     ui.check(not ui.exists("startPrinter"), "no printer under the composer until My printer is picked")
     ui.shot("ground-home")

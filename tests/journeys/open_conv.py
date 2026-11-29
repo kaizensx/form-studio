@@ -35,6 +35,10 @@ def open_from_home(ui, cid):
     card = ui.wait_until(lambda: next((c for c in ui.find_all(name="homeConversation") if c.property("convId") == cid), None),
                          15, "the conversation's card on Home")
     ui.settle(300)
+    # the hand first: in a low window the card is below Home's fold and the harness scrolls to it, which is not the
+    # app's time to land
+    ui.hover(card)
+    ui.settle(200)
     t0 = time.time()
     ui.click(card)
     return t0

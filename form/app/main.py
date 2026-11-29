@@ -240,7 +240,12 @@ def main(argv=None) -> int:
                     errors.append("--eval: " + ex.error().toString())
             def snap():
                 if args.shot:
-                    win.grabWindow().save(args.shot)
+                    from .uitest import grab_window          # between frames, on an exposed window (never a crash)
+                    img = grab_window(win)
+                    if img.isNull():
+                        errors.append("--shot: the window could not be grabbed (not exposed)")
+                    else:
+                        img.save(args.shot)
                 if args.tree:
                     try:
                         from .uitest import write_tree

@@ -53,13 +53,15 @@ Column {
             lights: Store.benchLights(e)
             // a row the design has nothing for: Start opens a design it works on (form/benchcards.py starter)
             readonly property bool starts: e.state === "n/a" && !!e.start
-            runIcon: starts ? "plus" : off || e.state === "running" ? "" : e.by === "agent" ? "sparkles" : e.by === "person" ? "arrow_right" : e.state === "current" ? "rotate_ccw" : "play"
-            runTip: starts ? "Start: " + e.start.text : e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release" : e.state === "current" ? "Run again" : "Run"
+            // a row that needs something first (a setup, a module, a setting) offers that step, never a play that does nothing
+            readonly property var step: Store.benchStep(e)
+            runIcon: starts ? "plus" : step ? Store.benchStepIcon(step) : off || e.state === "running" ? "" : e.by === "agent" ? "sparkles" : e.by === "person" ? "arrow_right" : e.state === "current" ? "rotate_ccw" : "play"
+            runTip: starts ? "Start: " + e.start.text : step ? (step.label || "") + (step.why ? ". " + step.why : "") : e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release" : e.state === "current" ? "Run again" : "Run"
             starred: Store.benchStarred(e.id); starrable: e.state !== "n/a"
             onStarClicked: Store.benchStar(e.id)
             tip: off && !root.sheet ? (e.why || "") : ""
             onClicked: { if (root.sheet) Store.benchSheetSel = e.id; else Store.benchPick(root.chapter, e, true) }
-            onRun: { if (starts) Store.benchStart(e); else Store.runStudy(e.id, e.state === "current") }
+            onRun: { if (starts) Store.benchStart(e); else Store.benchAct(e) }
         }
     }
     // what does not apply to this design: one quiet line, open on click

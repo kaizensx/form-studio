@@ -145,7 +145,7 @@ Item {
                    : e.state === "never" ? "Never run" : e.state === "unavailable" ? (e.why || "Cannot run here") : e.state === "failed" ? "Failed" : "Running"
             add("Bench", "bench." + e.id, e.group === "study" ? "list_checks" : e.group === "route" ? "external_link" : "file_text",
                 (e.state === "current" || e.state === "running" ? "" : e.by === "agent" ? "Ask for: " : e.by === "person" ? "" : "Run: ") + e.label, st,
-                function () { if (e.state === "current" && e.by === "engine") Store.openStudy(e); else if (e.state !== "running") Store.runStudy(e.id) })
+                function () { if (e.state === "current" && e.by === "engine") Store.openStudy(e); else if (e.state !== "running") Store.benchAct(e); else { Store.openStudy(e); Store.toast(e.label + " is running", "Its progress is on the activity bar.") } })
             if (e.state === "current") val(e.headline)
         })
         // messages you saved as commands (the bookmark on a message of yours): one key sends it again, with the selection

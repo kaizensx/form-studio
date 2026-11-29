@@ -37,9 +37,14 @@ def journey_select_and_views(ui):
     for name, key in (("front", "2"), ("side", "3"), ("top", "4"), ("under", "5"), ("iso", "1")):
         ui.key(key)
         ui.wait_until(lambda: ui.store.get("viewName") == name, 3, f"key {key} to show the {name} view")
-    for fx, fy, name in ((0.38, 0.62, "front"), (0.5, 0.36, "top"), (0.5, 0.94, "iso")):      # a face of the view cube; its rim is Iso
+    # a face of the view cube, then the iso corner: the cube is drawn from the camera (ViewCube.qml), so each is
+    # clicked where it is drawn now
+    for name in ("top", "iso", "front"):           # (each one drawn from where the one before leaves the camera)
         ui.wait(450)                                   # not a double click
-        ui.click("viewCube", fx, fy)
+        c = ui.item("viewCube")
+        pt = ui.js("(function(){var p=Store.viewCube.pointOf(%r);return p?[p.x,p.y]:null})()" % name)
+        ui.check(pt is not None, f"the cube shows {name} from here")
+        ui.click(c, pt[0] / c.width(), pt[1] / c.height())
         ui.wait_until(lambda: ui.store.get("viewName") == name, 3, f"the cube's {name} view")
     ui.settle(500)
     # orbit by dragging: the camera moves, nothing is selected
@@ -146,7 +151,15 @@ def journey_analyze(ui):
     ui.wait_until(lambda: tool(ui) == "analyze", 3, "A to open Analyze")
     bar = ui.item("analyzeBar")
     for label, mid in (("Thickness", "thickness"), ("Overhang", "overhang"), ("Section", "section"), ("Features", "features")):
-        ui.click_text(label, within=bar)
+        if ui.exists("mapSeg"):
+            ui.click_text(label, within=bar)
+        else:                                          # more maps than fit in one row (a print design has seven): a menu
+            ui.click("mapPick"); ui.settle(300)
+            pk = box(ui.item("mapPick"))
+            # the menu's line, under the picker (the same word may stand elsewhere in the window)
+            opts = [o for o in ui.find_all(text=label) if ui._on_screen(o) and pk[0] - 40 <= box(o)[0] <= pk[2] and box(o)[1] >= pk[1]]
+            ui.check(bool(opts), f"the map menu lists {label}")
+            ui.click(min(opts, key=lambda o: box(o)[1]))
         ui.wait_until(lambda: ui.store.get("analysisMap") == mid, 2, f"the {label} map to be asked for")
         ui.wait_until(lambda: ui.js("!!Store.analysis && Store.analysis.map === %r && !Store.analysisBusy" % mid), 120, f"the {label} map to load")
         legend = ui.item("resultStrip")

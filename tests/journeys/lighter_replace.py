@@ -35,7 +35,8 @@ def journey_lighter(ui):
     ui.wait_until(lambda: ui.store.get("lighterBusy") is True or ui.js("!!Store.lighter"), 10, "the search to start")
     r = ui.wait_until(lambda: ui.js("Store.lighter"), 900, "the lighter candidates")
     ref = ui.api("/projects/%s/lighten" % pid)
-    ui.eq([(c["id"], c["mass_g"], c["slice_g"]) for c in r["candidates"]], [(c["id"], c["mass_g"], c["slice_g"]) for c in ref["candidates"]],
+    # (.get: a candidate may come without its slicer weight)
+    ui.eq([(c["id"], c["mass_g"], c.get("slice_g")) for c in r["candidates"]], [(c["id"], c["mass_g"], c.get("slice_g")) for c in ref["candidates"]],
           "the window shows the engine's candidates")
     ui.check(len(r["candidates"]) >= 1, f"at least one lighter candidate: {r.get('none_why')} {r.get('rejected')}")
     base = r["baseline"]
@@ -43,7 +44,7 @@ def journey_lighter(ui):
         ui.check(c["mass_g"] <= base["mass_g"] + 1e-9, f"{c['id']} is not heavier ({c['mass_g']} g vs {base['mass_g']} g)")
         passed = {x["id"] for x in base["checks"] if x["status"] == "PASS"}
         ui.check(all(x["after"] == "PASS" for x in c["checks"] if x["id"] in passed), f"{c['id']} keeps every passing check")
-        if c["slice_g"] is not None and base["slice_g"] is not None:
+        if c.get("slice_g") is not None and base.get("slice_g") is not None:
             ui.check(c["slice_g"] < base["slice_g"], f"{c['id']} is lighter in the slicer too")
     ui.wait_until(lambda: len(ui.find_all(name="lighterCandidate")) == len(r["candidates"]), 10, "a row per candidate")
     ui.settle(1200)

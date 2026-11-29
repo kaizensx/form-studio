@@ -15,7 +15,12 @@ Rectangle {
     // the headline's first number stands large; the words around it say what it is
     readonly property var cut: { var m = has && e ? /^(.*?)(\d[\d.,]*(?:\s?(?:of|×|h|\/)\s?\d[\d.,]*)*)(.*)$/.exec(e.headline) : null
         return rcard.lead ? rcard.lead : m ? [m[2], (m[1] + " " + m[3]).replace(/\s+/g, " ").replace(/^[\s·]+|[\s·]+$/g, "")] : ["", has && e ? e.headline : ""] }
-    readonly property string action: !e || off || e.state === "running" ? "" : e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release"
+    // a step the entry needs before it can run (form/benchcards.py next_step): its setup, its module, a setting.
+    // The button says that step, never a Run that does nothing (owner-fix-1)
+    readonly property var step: e ? Store.benchStep(e) : null
+    readonly property bool setupOpen: !!e && !!Store.strengthSetup && Store.strengthSetup.entry === e.id
+    readonly property string action: !e || e.state === "running" || setupOpen ? "" : step ? (step.kind === "none" || step.kind === "start" ? "" : step.label || "")
+        : off ? "" : e.by === "agent" ? "Ask your agent" : e.by === "person" ? "Go to the release"
         : e.state === "current" ? (opens && !drawn ? openWord : "Run again") : e.state === "stale" ? "Run for " + Store.revWord(e.head) : "Run"
     // what a current entry opens in the window (Store.openStudy); any other with a file shows the file
     readonly property var surfaces: ["simulate", "mass", "slicerOpen", "lighter", "share", "turntable", "render", "game", "parts", "catalogue", "servicePreflight", "fit", "orient", "exportProject"]
@@ -26,7 +31,7 @@ Rectangle {
     readonly property bool opens: !!e && e.state === "current" && e.by === "engine" && (surface || filed)
     readonly property string openWord: !e ? "" : (e.app || "").indexOf("map.") === 0 ? "Show on the part" : e.app === "simulate" ? "Play it" : e.app === "mass" ? "Show the centre of mass"
         : e.app === "slicerOpen" ? "Open in the slicer" : surface ? "Open" : "Show the file"
-    function act() { if (!e) return; if (drawn && e.state === "current") Store.runStudy(e.id, true); else if (opens && surface) Store.openStudy(e); else if (opens) Bridge.reveal(Bridge.fileUrl(e.files[0])); else Store.runStudy(e.id, e.state === "current") }
+    function act() { if (!e) return; if (step) { Store.benchDo(e); return } if (drawn && e.state === "current") Store.runStudy(e.id, true); else if (opens && surface) Store.openStudy(e); else if (opens) Bridge.reveal(Bridge.fileUrl(e.files[0])); else Store.runStudy(e.id, e.state === "current") }
     // the foot of the card's buttons, in the card: a pane too short to show them keeps a copy at its own foot
     readonly property real actsFoot: col.y + acts.y + acts.height
     readonly property bool actsOn: acts.visible
@@ -54,7 +59,15 @@ Rectangle {
         // what the result says, line by line (a strength study's convergence, a check's rules, a setup's operations)
         ResultCard { id: rcard; e: card.drawn ? card.e : null; width: parent.width }
         Txt { visible: text !== ""; width: parent.width; kind: "fine"; tone: 3; text: card.e ? card.e.note || "" : "" }
-        Repeater { model: !card.e ? [] : [["You get", card.e.doc || ""], ["Needs", card.off ? card.e.why || "" : ""], ["Made of", card.has ? "" : (card.e.inputs || []).join(", ")],
+        // the strength setup, on the part, while it is open for this row
+        Loader { active: card.setupOpen; visible: active; width: parent.width
+            sourceComponent: StrengthSetup { width: col.width; e: card.e } }
+        // what stands between this row and a result, in place: the step's reason, or what the engine last answered
+        Txt { objectName: "cardStepWhy"; visible: text !== "" && !card.setupOpen; width: parent.width; kind: "fine"; color: Theme.strong(Theme.amber)
+            text: card.step && card.step.why && !card.off ? card.step.why : "" }
+        Txt { objectName: "cardSaid"; visible: text !== ""; width: parent.width; kind: "fine"; color: Theme.signal
+            text: card.e && Store.benchSaid[card.e.id] ? Store.benchSaid[card.e.id] : "" }
+        Repeater { model: !card.e || card.setupOpen ? [] : [["You get", card.e.doc || ""], ["Needs", card.off ? card.e.why || "" : ""], ["Made of", card.has ? "" : (card.e.inputs || []).join(", ")],
                                          ["File", card.e.files && card.e.files.length ? String(card.e.files[0]).replace(/^.*[\/\\]/, "") + (card.e.files.length > 1 ? " and " + (card.e.files.length - 1) + " more" : "") : ""]]
                                         .filter(function (r) { return r[1] !== "" })
             Item { required property var modelData; width: col.width; height: Math.max(16, dv.implicitHeight)
@@ -67,9 +80,12 @@ Rectangle {
             Txt { id: rq; objectName: "cardRequest"; x: 9; y: 7; width: parent.width - 18; mono: true; font.pixelSize: 11; tone: 2; wrapMode: Text.Wrap
                 readonly property string request: card.e && !card.off ? Store.benchRequest(card.e) : ""
                 text: request.replace(/([(=,])/g, "$1\u200b") } }
-        Row { id: acts; spacing: 8; visible: card.action !== "" || (!!card.e && card.e.state === "running")
+        Row { id: acts; spacing: 8; visible: card.action !== "" || (!!card.e && card.e.state === "running") || (!!card.step && !!card.step.then && !card.setupOpen)
             Btn { objectName: "cardRun"; small: true; kind: "primary"; visible: card.action !== ""; text: card.action
-                icon: card.e && card.e.by === "agent" ? "sparkles" : ""; onClicked: card.act() }
+                icon: card.step ? Store.benchStepIcon(card.step) : card.e && card.e.by === "agent" ? "sparkles" : ""; onClicked: card.act() }
+            // a setup that leaves one more step (the module it runs, not installed here): that step too
+            Btn { objectName: "cardThen"; small: true; visible: !!card.step && !!card.step.then && !card.setupOpen; text: card.step && card.step.then ? card.step.then.label : ""
+                icon: "download"; onClicked: Store.installModule(card.step.then.module, card.step.then.label) }
             Btn { objectName: "cardAgain"; small: true; visible: card.opens && !card.drawn; text: "Run again"; onClicked: Store.runStudy(card.e.id, true) }
             Btn { small: true; kind: "quiet"; visible: !!card.e && card.e.state === "running"; busy: true; text: "Running…"; enabled: false }
             Btn { objectName: "cardReveal"; small: true; kind: "quiet"; visible: card.filed && !(card.opens && !card.surface); text: "Show the file"

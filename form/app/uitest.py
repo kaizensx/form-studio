@@ -139,6 +139,49 @@ def tree(win, max_text: int = TREE_TEXT_MAX) -> dict:
     return {"window": [W, H], "root": node(root) or {}, "max_text": max_text}
 
 
+def grab_window(win, pump=None, wait_ms: int = 1500):
+    """QQuickWindow.grabWindow, made safe for a test or a --shot: only from the GUI thread, only on a window that is
+    exposed, and only right after a frame has been swapped, from the event loop, so no frame is in flight on the render
+    thread when it renders its own. Returns a null QImage (and says so on stderr) when the window cannot be grabbed."""
+    import time as _time
+    from PySide6.QtCore import QCoreApplication, QEventLoop, QThread, QTimer
+    from PySide6.QtGui import QImage
+    if QThread.currentThread() != QCoreApplication.instance().thread():
+        print("grab: not on the GUI thread; no picture", file=sys.stderr, flush=True)
+        return QImage()
+
+    def spin(ms):
+        if pump is not None:
+            pump(ms)
+            return
+        loop = QEventLoop()
+        QTimer.singleShot(max(0, int(ms)), loop.quit)
+        loop.exec()
+    t0 = _time.time()
+    while not win.isExposed() and _time.time() - t0 < wait_ms / 1000:
+        spin(25)
+    if not win.isExposed():
+        print("grab: the window is not exposed; no picture", file=sys.stderr, flush=True)
+        return QImage()
+    # the next frame swapped, then back to the event loop once: the render thread is idle until something changes
+    swapped = [False]
+
+    def done():
+        swapped[0] = True
+    win.frameSwapped.connect(done)
+    try:
+        win.update()
+        t0 = _time.time()
+        while not swapped[0] and _time.time() - t0 < wait_ms / 1000:
+            spin(10)
+    finally:
+        win.frameSwapped.disconnect(done)
+    spin(0)
+    if not win.isExposed():
+        return QImage()
+    return win.grabWindow()
+
+
 def write_tree(win, path) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -681,11 +724,20 @@ class UI:
         self.wait_until(lambda: self.win.width() == w and self.win.height() == h, 5, f"the window to be {w}x{h}")
         self.settle(350)
 
+    def grab(self):
+        """The window as an image, taken between frames: never while a frame is in flight, never from a window that
+        is not exposed. (QQuickWindow.grabWindow called while the render loop had begun a frame, or on a window with
+        no swap chain, crashed the process with SIGSEGV in QRhi::beginFrame: every_action, owner-fix-1.) A window
+        that is not exposed gives a null QImage, said on stderr, instead of a crash."""
+        return grab_window(self.win, self._pump)
+
     def shot(self, name: str) -> Path:
         self.out.mkdir(parents=True, exist_ok=True)
         p = self.out / (name if name.endswith(".png") else name + ".png")
         self._pump(60)
-        self.win.grabWindow().save(str(p))
+        img = self.grab()
+        if not img.isNull():
+            img.save(str(p))
         return p
 
     def tree(self, path=None) -> dict:
