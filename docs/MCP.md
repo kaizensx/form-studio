@@ -135,7 +135,7 @@ instead.
 
 ## Tools at a glance
 
-177 tools. Read-only tools never change a project.
+178 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -308,6 +308,7 @@ instead.
 | [`lattice_fill`](#lattice_fill) | changes | Fill a design (or a box inside it) with a lattice or TPMS, leaving a skin: one feature in the design's source, a new revision. |
 | [`linkage_synthesis`](#linkage_synthesis) | changes | Find a four-bar linkage from what it must do, check it and play it. |
 | [`photo_profile`](#photo_profile) | changes | A flat part's outline from a photo with a reference object, as a dimensioned sketch in millimetres. |
+| [`photos_to_cad`](#photos_to_cad) | changes | Several photos of one object (front, side, top) to an editable parametric design. |
 | [`catalogue_parts`](#catalogue_parts) | changes | The parts catalogue: ISO fasteners and maker hardware modelled from the maker's drawing or datasheet (NEMA 8-23 steppers, MISUMI 3030/4040 T-slot profiles, nuts and brackets, V-Slot 2020/2040, HIWIN MGN7-15 rails and blocks, LM bushings and rods, 6xx/68x bearings, GT2 pulleys and idlers, heat-set inserts, Raspberry Pi 4/5/Zero 2 W, Pico, Arduino Uno/Nano, ESP32-DevKitC, USB-C breakout, SG90/MG996R servos, 4010/5015 fans, Omron micro switches and B3F buttons, DC jacks), every dimension with its document and the date it was read (specified) or marked assumed with why. |
 | [`service_specs`](#service_specs) | changes | Read a cut service's published specs again (size per material and thickness, bending chart, K-factors), only when the person asked for it. |
 | [`texture`](#texture) | changes | Put a displacement texture on a design or a mesh. |
@@ -3750,6 +3751,36 @@ extruded by depth (assumed: a photo does not show it); its parameters are assume
 | `depth` | number |  |
 | `purpose` | string |  |
 | `full` | boolean |  |
+
+### `photos_to_cad`
+
+Several photos of one object (front, side, top) to an editable parametric design. photos: absolute paths
+of pictures the person gave, each square on to one face, the object on a plain background. views: one per
+photo, front | side (= right) | top | back | left | bottom (default: front, right, top in order, said to be
+assumed). reference: the scale object, for every photo or a list per photo: {"kind": "card"} (default, a
+bank card 85.60 x 53.98 mm), {"kind": "coin", "coin": "eur_1" | "diameter_mm": d}, {"kind": "scale",
+"points": [[x, y], [x, y]], "length_mm": L} (ruler marks), or {"kind": "none"}: that photo's scale comes
+from a view that has one, over the size both show. dimension: a length the person measured, {"axis": "x" |
+"y" | "z", "mm": L, "tolerance_mm": t} (x across the front, y the depth, z the height): scales photos
+without a reference, or gives a size no photo shows. Each photo is traced (photo_profile's silhouette,
+holes, lines and arcs), the views are combined (sizes seen twice: weighted mean, conflicts reported) and
+written as the drawing-to-CAD FeatureDesign: outlines extruded and intersected, quarter-round corners as
+fillets, round openings as through holes. Then design_brief (every dimension "assumed") and create_design
+(purpose "model"). Returns dimensions (value, sigma at k = 1 and U95, the views it came from; every one
+assumed, never measured), the parameters with their sigma, unusable photos and why, and residual: per
+photo the built design's silhouette against the photo's (IoU, mean / p95 / max contour distance in mm,
+measured). status "ask": a size no photo shows; put the question to the person. create=False returns the
+source without making a design.
+
+| Argument | Type | Required |
+|---|---|---|
+| `photos` | array | yes |
+| `views` | array \| null |  |
+| `reference` | object \| array \| null |  |
+| `dimension` | object \| null |  |
+| `name` | string |  |
+| `create` | boolean |  |
+| `part_at` | array \| null |  |
 
 ### `catalogue_parts`
 

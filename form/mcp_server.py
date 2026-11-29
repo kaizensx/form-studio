@@ -3800,6 +3800,8 @@ def build() -> MCPServer:
     linkage_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import phototrace                  # a photo with a reference to a dimensioned profile: photo_profile
     phototrace.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import multiphoto                  # several photos of one object to a parametric design: photos_to_cad
+    multiphoto.register_tools(mcp, studio, _run, RO, RW, _origin)
     from . import parts_tools                 # the parts catalogue and the cut-service specs (form/parts_tools.py)
     parts_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from .scan import tools as scan_tools     # texture, mesh_quality, scan_check (form/texturing, form/procmesh, form/scan)

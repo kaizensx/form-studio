@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (1.3.0)
+
+### Added
+
+- **Several photos of one object to an editable design (`photos_to_cad`).** Give front, side and top photos with a
+  bank card, coin or ruler in view (or one length you measured): each photo is traced as `photo_profile` does, a
+  photo without a reference takes its scale from a size it shares with one that has, the views are combined and
+  written as the drawing-to-CAD feature design (outlines extruded and intersected, rounded corners, through holes),
+  then briefed and built. Every size is assumed, with its sigma; the built design is laid on each photo and the
+  residual (IoU, contour distance in mm) is reported.
+
 ## 1.2.0 (2026-11-29)
 
 Form Studio 1.2 turns the studio into a full engineering workspace. A design has four modes (Design, Check, Make,

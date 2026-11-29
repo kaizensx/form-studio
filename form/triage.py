@@ -677,7 +677,9 @@ def triage(source, intent: str = "", tolerance: float = 0.02) -> dict:
                        "cannot": ["Fit-critical or hidden dimensions: a photo gives rough outer sizes (assumed, not "
                                   "measured) and nothing behind what it shows."],
                        "steps": ["look at the photo; scale from the reference object (bank card 85.60 x 53.98 mm)",
-                                 "ask_measurement for any dimension that decides a fit", "design_guide -> create_design"]}
+                                 "ask_measurement for any dimension that decides a fit",
+                                 "several photos of one object (front, side, top): photos_to_cad(photos, views)",
+                                 "design_guide -> create_design"]}
             elif ext in DOCUMENT + VECTOR and (views := assess_views(p)) is not None:
                 out = views
             elif ext in DOCUMENT:
