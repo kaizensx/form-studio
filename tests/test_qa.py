@@ -198,6 +198,5 @@ class DrawingSheetLook(unittest.TestCase):
 
     def test_the_unseen_window_is_for_development_runs_only(self):
         main = (ROOT / "form" / "app" / "main.py").read_text(encoding="utf-8")
-        self.assertIn('dev_run = bool(args.shot or args.check or args.tree or args.uitest)', main)
-        self.assertIn('ghost = dev_run and (os.environ.get("FORM_WINDOW_GHOST") == "1" or os.environ.get("FORM_WINDOW_SHOW") != "1")', main)
+        self.assertIn('os.environ.get("FORM_WINDOW_GHOST") == "1" and bool(args.shot or args.check or args.tree or args.uitest)', main)
 
