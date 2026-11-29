@@ -1,77 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Added
-
-- **Sketch repair and auto-constrain.** `repair_sketch` closes small gaps, removes zero-length and duplicate edges,
-  merges collinear segments and reports self-intersections. `constrain_sketch` infers coincident, horizontal,
-  vertical, concentric, tangent, parallel, perpendicular, equal, symmetric and fix constraints within tolerances,
-  then round-valued dimensions until the sketch is fully constrained. Both report degrees of freedom before and
-  after and every moved point. DXF profiles from triage go through both in one call.
-- **Assembly drawings.** `drawing(kind="assembly")` makes an assembly sheet for a design with several parts: views,
-  a section with each part hatched differently, item balloons (ISO 6433), a parts list (ISO 7573: item, qty, part
-  name, material) and only the overall and interface sizes. Then one dimensioned sheet per part follows. You get
-  SVG, PDF and PNG for each sheet and one PDF of all of them. `kind="assembly_only"` makes the first sheet alone.
-- **A 2D engineering drawing becomes editable 3D CAD.** Give a dimensioned multi-view drawing (PDF with its text
-  layer, DXF or SVG) to `drawing_to_cad`, or let triage route it: Form Studio finds the views and the projection,
-  reads the dimensions, recognises the features and writes a design with every size a parameter, specified where
-  the drawing states it and assumed where it does not. It then draws the part again and reports how closely the
-  lines and every dimension match. Missing views or conflicting dimensions are asked about, never guessed.
-- **A local HTTP API.** `form serve-api [--port]` serves every MCP tool as `POST /v1/tools/{name}`, generated from
-  the same tool layer, with an OpenAPI 3.1 document at `/openapi.json`, docs at `/docs` (no CDN), resource routes for
-  projects, revisions, render and export, background jobs polled or streamed as server-sent events, and export
-  downloads. It listens on 127.0.0.1 only unless `--allow-remote` is given, needs a bearer token made on first run
-  (kept with 0600 permissions), has CORS off and a body limit, and cannot approve a release. See docs/HTTP_API.md.
-
-### Fixed
-
-- **Drawings of parts away from the origin.** A part not centred on the origin (an L-bracket with its corner there)
-  was laid out at 1:200; a dimension kept stale text boxes from the margin pass, which collided. It now gets the
-  same scale as the centred part.
-- **Drawings of crowded parts and assemblies.** The planetary gearbox (116 × 116 × 140 mm) was laid out at 1:500
-  with its views collapsed: it carried 88 dimensions, and their tiers take the same room at any scale, so no scale
-  fitted. Now the views fix the scale and the search goes at most one ISO step below it. If the sheet still crowds,
-  the least important dimensions are left out and listed in the report (`dropped`). The gearbox now draws at 1:2.
-- **Assembly drawings, second pass.** The parts list carries the part names, materials and bought-part designations
-  the design declares (6201-2Z ISO 15, ISO 8734 5×20, DIN 6885 4×4×18, DIN 705 collars, NEMA 17 motors), with a
-  Standard column; equal bought parts with different names are one item, and bought parts get no detail sheet.
-  Shafts, pins, keys and bolts the section runs along are drawn whole and unhatched (ISO 128-50). Balloon leaders
-  no longer cross. When the parts list would push the views below the scale that suits the assembly, its sheet goes
-  up to two sizes (the gearbox: A2 at 1:1 instead of A3 at 1:5). The engine route takes `kind` like the tool.
-- **A dimension is bound to its parameter by the faces its feature made, never by an equal number.** On the gearbox
-  the output carrier's Ø12 was bound to the planets' face width `t2` (also 12). A nudge that moves no equal size,
-  or an equal size made by another feature, now leaves the parameter unbound and says why; on a model with no
-  feature record, a value that equals two kinds of size stays unbound. Part sheets of an assembly bind this way.
-- **Part sheets keep their dimensions.** The gearbox's output carrier kept only Ø12 and dropped 17 dimensions with
-  half the sheet empty: the key width's text met the section's letter A, and the search left out that dimension and
-  every less important one with it. Tier placement now keeps clear of every text already on the sheet, the
-  dimensions that still do not fit are added back one at a time, a view's dimensions may move to its other side,
-  and leaders get less reserved room when the sheet is tight. The carrier now carries 16 dimensions at 1:1 with
-  none left out, and no gearbox or headphones part sheet leaves any out. An overall size that equals a round
-  part's diameter is no longer drawn twice ("55" beside "Ø55").
-- **Sizes are written to the drawing's precision.** Dimensions are rounded half up to 0.01 mm under ISO 2768-f/m
-  (0.1 mm under c/v; fitted sizes keep 0.001 mm), so 43.738 is written 43.74; the report keeps the measured size
-  (`value`) beside what the sheet writes (`text`, `decimals`). The carrier's 43.738 and 11.262 were real geometry
-  (holes on an 18.75 mm circle at 120°), not floating-point noise, which is cleaned before rounding anyway.
-- **A view's title stands clear of detail marks.** The section title "A–A" sat on the detail mark B and its circle;
-  the title now goes above any detail circle on its view, the mark's letter keeps off titles, and the overlap check
-  covers detail circles.
-- **Assembly sheets carry only overall and declared interface sizes.** When the design declares interface
-  parameters, the assembly sheet dimensions those (bound by their features) and nothing else; the gearbox's Ø3.5
-  tapped holes for the bearing cap screws are gone.
-- **Drawings of freeform parts in seconds.** The headphones' drawing set took over 500 s: the exact hidden-line
-  removal spent minutes per view on B-spline faces. Parts with freeform faces are now projected on their mesh
-  (63 s for all 20 sheets); dimensions are still measured on the B-rep. An HLR edge that strays far outside the part
-  (2 m off on the pan-tilt head's isometric) is dropped.
-
-### Changed
-
-- **Hiding the tools folds them to the side.** The eye at the ribbon's right end now narrows it, in one smooth glide,
-  to a small capsule at the right end of its own row: the four tools, More with every tool of the mode, and Show. It
-  stays on the ribbon's row, its right edge under the capsules above, and nothing under it moves; the tools no longer
-  drop into a column at the stage's left edge. Clicking the eye again widens it back. Remembered per window.
-
 ## 1.2.0 (2026-11-29)
 
 Form Studio 1.2 turns the studio into a full engineering workspace. A design has four modes (Design, Check, Make,
@@ -132,7 +60,31 @@ Every change in 1.2.0, by kind.
 
 ### Added
 
-- **Design intelligence.** Five new MCP tools, 174 in all. `design_rules` checks twelve sourced design rules on the
+- **Sketch repair and auto-constrain.** `repair_sketch` closes small gaps, removes zero-length and duplicate edges,
+  merges collinear segments and reports self-intersections. `constrain_sketch` infers coincident, horizontal,
+  vertical, concentric, tangent, parallel, perpendicular, equal, symmetric and fix constraints within tolerances,
+  then round-valued dimensions until the sketch is fully constrained. Both report degrees of freedom before and
+  after and every moved point. DXF profiles from triage go through both in one call.
+- **Assembly drawings.** `drawing(kind="assembly")` makes an assembly sheet for a design with several parts: views,
+  a section with each part hatched differently, item balloons (ISO 6433), a parts list (ISO 7573: item, qty, part
+  name, material) and only the overall and interface sizes. Then one dimensioned sheet per part follows. You get
+  SVG, PDF and PNG for each sheet and one PDF of all of them. `kind="assembly_only"` makes the first sheet alone.
+- **A 2D engineering drawing becomes editable 3D CAD.** Give a dimensioned multi-view drawing (PDF with its text
+  layer, DXF or SVG) to `drawing_to_cad`, or let triage route it: Form Studio finds the views and the projection,
+  reads the dimensions, recognises the features and writes a design with every size a parameter, specified where
+  the drawing states it and assumed where it does not. It then draws the part again and reports how closely the
+  lines and every dimension match. Missing views or conflicting dimensions are asked about, never guessed.
+- **A local HTTP API.** `form serve-api [--port]` serves every MCP tool as `POST /v1/tools/{name}`, generated from
+  the same tool layer, with an OpenAPI 3.1 document at `/openapi.json`, docs at `/docs` (no CDN), resource routes for
+  projects, revisions, render and export, background jobs polled or streamed as server-sent events, and export
+  downloads. It listens on 127.0.0.1 only unless `--allow-remote` is given, needs a bearer token made on first run
+  (kept with 0600 permissions), has CORS off and a body limit, and cannot approve a release. See docs/HTTP_API.md.
+- **A study library for design examples.** An optional download in Settings › Modules installs a local library of
+  CAD studies that `design_examples` reads as its lowest tier, with `pattern=` and `licence=`. Every archive's SHA-256
+  is checked against the release's sums before anything is unpacked and every unpacked file against the manifest;
+  the download resumes, shows its progress, and Remove deletes only a folder Form Studio installed. Off by default;
+  study-only and copyleft entries come back as patterns and notes, never as code.
+- **Design intelligence.** Five new MCP tools. `design_rules` checks twelve sourced design rules on the
   design's parameters, scores manufacturability, strength proxies, aesthetics and editability, and ranks fixes as
   `edit_design` ops; the safe ones can be applied as one revision and undone rule by rule. `intent_edit` turns
   "taller", "stronger" or "lighter" into parameter changes that keep ratios and leave fits alone. `repair_feature`
@@ -673,6 +625,15 @@ Every change in 1.2.0, by kind.
 
 ### Changed
 
+- **The Matriz mark.** Form Studio's mark is a machined plate with the F cut out and the cyan datum square, on the
+  app, the opening screen, the website, the README, the icons and the social cards.
+- **Home stands in the workspace's room.** Home is drawn in the workspace's own light, with no horizon or glass
+  floor; its history is the workspace's conversation column, headed by the mark, and its composer picks the agent and
+  model with the conversation's own chip. Each design carries the workspace's tag and size line.
+- **Hiding the tools folds them to the side.** The eye at the ribbon's right end now narrows it, in one smooth glide,
+  to a small capsule at the right end of its own row: the four tools, More with every tool of the mode, and Show. It
+  stays on the ribbon's row, its right edge under the capsules above, and nothing under it moves; the tools no longer
+  drop into a column at the stage's left edge. Clicking the eye again widens it back. Remembered per window.
 - **The part has more air.** A design is framed with its box at 74 to 75 % of the free stage's binding side (it was
   77 %), a little above the middle, at 1440, 1280 and 1100 wide, with the conversation open or folded.
 - **A feature you pick shows its panel.** Picking a feature on the part or in the tree brings its name and parameters
@@ -1155,6 +1116,44 @@ Every change in 1.2.0, by kind.
 
 ### Fixed
 
+- **Drawings of parts away from the origin.** A part not centred on the origin (an L-bracket with its corner there)
+  was laid out at 1:200; a dimension kept stale text boxes from the margin pass, which collided. It now gets the
+  same scale as the centred part.
+- **Drawings of crowded parts and assemblies.** The planetary gearbox (116 × 116 × 140 mm) was laid out at 1:500
+  with its views collapsed: it carried 88 dimensions, and their tiers take the same room at any scale, so no scale
+  fitted. Now the views fix the scale and the search goes at most one ISO step below it. If the sheet still crowds,
+  the least important dimensions are left out and listed in the report (`dropped`). The gearbox now draws at 1:2.
+- **Assembly drawings, second pass.** The parts list carries the part names, materials and bought-part designations
+  the design declares (6201-2Z ISO 15, ISO 8734 5×20, DIN 6885 4×4×18, DIN 705 collars, NEMA 17 motors), with a
+  Standard column; equal bought parts with different names are one item, and bought parts get no detail sheet.
+  Shafts, pins, keys and bolts the section runs along are drawn whole and unhatched (ISO 128-50). Balloon leaders
+  no longer cross. When the parts list would push the views below the scale that suits the assembly, its sheet goes
+  up to two sizes (the gearbox: A2 at 1:1 instead of A3 at 1:5). The engine route takes `kind` like the tool.
+- **A dimension is bound to its parameter by the faces its feature made, never by an equal number.** On the gearbox
+  the output carrier's Ø12 was bound to the planets' face width `t2` (also 12). A nudge that moves no equal size,
+  or an equal size made by another feature, now leaves the parameter unbound and says why; on a model with no
+  feature record, a value that equals two kinds of size stays unbound. Part sheets of an assembly bind this way.
+- **Part sheets keep their dimensions.** The gearbox's output carrier kept only Ø12 and dropped 17 dimensions with
+  half the sheet empty: the key width's text met the section's letter A, and the search left out that dimension and
+  every less important one with it. Tier placement now keeps clear of every text already on the sheet, the
+  dimensions that still do not fit are added back one at a time, a view's dimensions may move to its other side,
+  and leaders get less reserved room when the sheet is tight. The carrier now carries 16 dimensions at 1:1 with
+  none left out, and no gearbox or headphones part sheet leaves any out. An overall size that equals a round
+  part's diameter is no longer drawn twice ("55" beside "Ø55").
+- **Sizes are written to the drawing's precision.** Dimensions are rounded half up to 0.01 mm under ISO 2768-f/m
+  (0.1 mm under c/v; fitted sizes keep 0.001 mm), so 43.738 is written 43.74; the report keeps the measured size
+  (`value`) beside what the sheet writes (`text`, `decimals`). The carrier's 43.738 and 11.262 were real geometry
+  (holes on an 18.75 mm circle at 120°), not floating-point noise, which is cleaned before rounding anyway.
+- **A view's title stands clear of detail marks.** The section title "A–A" sat on the detail mark B and its circle;
+  the title now goes above any detail circle on its view, the mark's letter keeps off titles, and the overlap check
+  covers detail circles.
+- **Assembly sheets carry only overall and declared interface sizes.** When the design declares interface
+  parameters, the assembly sheet dimensions those (bound by their features) and nothing else; the gearbox's Ø3.5
+  tapped holes for the bearing cap screws are gone.
+- **Drawings of freeform parts in seconds.** The headphones' drawing set took over 500 s: the exact hidden-line
+  removal spent minutes per view on B-spline faces. Parts with freeform faces are now projected on their mesh
+  (63 s for all 20 sheets); dimensions are still measured on the B-rep. An HLR edge that strays far outside the part
+  (2 m off on the pan-tilt head's isometric) is dropped.
 - **A dimension typed on the model changes the parameter that sets it.** Typing a height picked a helper value (an
   offset lifted from the code) that moves the same faces, and a width or depth could find nothing when many such values
   came first. The lookup now tries the parameters named for that size first and helpers last, and keeps the one whose

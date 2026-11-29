@@ -94,7 +94,7 @@ Weights: 400 to read, 500 for labels, 600 for names, titles and buttons.
 
 ## Colour
 
-One accent, electric cyan (`datum`: `#3ee6ff` on the dark room, `#06708d` on paper, 4.8:1; the mark's origin square is `#1fcff2` / `#0a8fb3`). It has one meaning: **this is where
+One accent, electric cyan (`datum`: `#3ee6ff` on the dark room, `#06708d` on paper, 4.8:1; the Matriz mark's datum square uses the same two). It has one meaning: **this is where
 you are**: the stage you are in, the line being built, the prompt, a selection, focus, the dimension lines on the
 part. It is the complement of the warm key light. Green (`pass`: `#7bd88f` / `#1a7a3a`) only means pass, released, built: a status, never a control. Amber only
 means review. Red (`signal`) only means fail. The one filled button is ink on the room (`send`, `sendInk`): send,
