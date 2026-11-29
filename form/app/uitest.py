@@ -771,6 +771,27 @@ class UI:
 
     FRAMES_SEEN = 6           # a transition drawn in this many steps or more is judged as on a machine with a GPU
 
+    def behaviour_runs(self, item) -> list:
+        """The animations of the Behaviors declared on item itself (not on its children), each wrapped to count its
+        starts: [(animation, starts list)]. A property set behind a Behavior animates; a cut is a plain assignment
+        with no Behavior, and starts nothing. disconnect with stop_watching()."""
+        out = []
+        for ch in item.children():
+            if ch.metaObject().className() != "QQuickBehavior":
+                continue
+            for anim in ch.children():
+                if "Animation" in anim.metaObject().className() and hasattr(anim, "started"):
+                    starts: list = []
+                    fn = (lambda st=starts: st.append(1))
+                    anim.started.connect(fn)
+                    out.append((anim, starts, fn))
+        return out
+
+    @staticmethod
+    def stop_watching(watch: list) -> None:
+        for anim, _starts, fn in watch:
+            anim.started.disconnect(fn)
+
     def faded(self, values, lo: float = 0.0, hi: float = 1.0) -> bool:
         """Did a change between lo and hi fade (not cut)? A cut writes the two ends only; a fade passes between them.
         Drawn in FRAMES_SEEN steps or more (a 180 ms fade at 60 frames a second is 11), one value well inside, 2 % to
