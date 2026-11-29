@@ -119,15 +119,13 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `624708d9` (2026-11-29). 2 merged, 0 superseded, 4 to read by hand, 1 with a separate history.
+Base `origin/dev` at `190fc1f9` (2026-11-29). 2 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `b2548d95` 2026-11-29 `Interface baselines from dev 624708d92d` | its own history (345 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `624708d9` 2026-11-29 `STATUS: design-intel is merged` | merged into dev at `624708d9` on 2026-11-29 |
+| `ci-assets` | separate | `b5f6cca1` 2026-11-29 `Compatibility matrix 24c366ce42` | its own history (349 commits, no common ancestor with the base): not meant to merge |
+| `ci-green` | ahead | `c039ca27` 2026-11-29 `Windows file locks, a quadratic face attribution, and journeys that...` | **7 commits not in the base (7 without a patch twin); would change `.github/workflows/ui.yml`, `form/__main__.py`, `form/app/main.py`, `form/app/qml/Form/Results.qml`, `form/app/qml/Form/Viewport.qml`, `form/app/qml/Form/Workspace.qml` and 34 more; 139 of 1559 added lines stand in the base** |
+| `dev` | merged | `190fc1f9` 2026-11-29 `A front search not run yet is an empty front: the chart and the car...` | merged into dev at `190fc1f9` on 2026-11-29 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `owner-fix-1` | conflicts | `c9fa4da0` 2026-11-29 `Status: owner-fix-1 in the ledger` | **9 commits not in the base (9 without a patch twin); would conflict in `docs/STATUS.md`; 61 of 1520 added lines stand in the base** |
-| `release-docs` | ahead | `962a33f2` 2026-11-29 `Status: release-docs in the ledger` | **5 commits not in the base (5 without a patch twin); would change `CHANGELOG.md`, `README.md`, `docs/APP.md`, `docs/FEATURES.md`, `docs/STATUS.md`, `docs/releases/1.2.0.md` and 21 more; 533 of 1793 added lines stand in the base** |
-| `release-fixes` | ahead | `ab60c9b0` 2026-11-29 `Status: release-fixes in the ledger` | **7 commits not in the base (7 without a patch twin); would change `CHANGELOG.md`, `README.md`, `docs/APP.md`, `docs/FEATURES.md`, `docs/STATUS.md`, `docs/readme/building-dark.svg` and 60 more; 542 of 2260 added lines stand in the base** |
-| `ui-land` | ahead | `503d45da` 2026-11-29 `Status: ui-land on origin` | **16 commits not in the base (16 without a patch twin); would change `CHANGELOG.md`, `docs/STATUS.md`, `docs/design/directions/i/IA.md`, `form/app/main.py`, `form/app/qml/Form/ActivityBar.qml`, `form/app/qml/Form/Bench.qml` and 65 more; 65 of 1661 added lines stand in the base** |
+| `pane-collapse` | ahead | `dad1db79` 2026-11-29 `The pane steps back like the conversation: a click on the empty sta...` | **1 commits not in the base (1 without a patch twin); would change `form/app/qml/Form/Store.qml`, `form/app/qml/Form/Viewport.qml`, `form/app/qml/Form/Workspace.qml`, `tests/journeys/stage_space.py`; 6 of 76 added lines stand in the base** |
 <!-- branches:end -->
