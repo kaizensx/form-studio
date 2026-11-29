@@ -1454,6 +1454,8 @@ from .sculpt import KERNEL_OPS as _SCULPT_OPS  # noqa: E402  (a sculpted mesh as
 OPS.update(_SCULPT_OPS)
 from .critique import KERNEL_OPS as _CRITIQUE_OPS  # noqa: E402  (design critique metrics and section views)
 OPS.update(_CRITIQUE_OPS)
+from .intent.score import KERNEL_OPS as _INTENT_OPS  # noqa: E402  (design rules: the mid-height section's modulus)
+OPS.update(_INTENT_OPS)
 from .appearance import KERNEL_OPS as _APPEARANCE_OPS  # noqa: E402  (material zones for photos)
 OPS.update(_APPEARANCE_OPS)
 from .candidates import KERNEL_OPS as _CANDIDATE_OPS  # noqa: E402  (several candidates built and scored)
