@@ -671,12 +671,95 @@ def close(shape, tol: float = 0.01, ang: float = 0.1, budget_s: float = 35.0) ->
     """Mesh every solid of `shape` closed: ([triangles (n, 3, 3) per solid], report). Never raises for a mesh that
     stays open: the report says which solid, which rung was reached and why."""
     t0 = time.time()
+    exact = _mesh_body(shape, tol, t0)
+    if exact is not None:
+        return exact
     deadline = t0 + budget_s
     M = _Mesher(shape)
     try:
         return _close(M, shape, tol, ang, budget_s, t0, deadline)
     finally:
         M.close()
+
+
+MESH_BODY_FACES = 200           # from this many faces a shape is looked at as a possible mesh body
+
+
+def _face_triangle(f, occ):
+    """The three corners of a planar face bounded by one wire of three straight edges, in the face's outward winding;
+    None for any other face."""
+    w = f.wrapped
+    if occ["surf"](w, False).GetType() != occ["plane"]:
+        return None
+    ex = occ["explorer"](w, occ["wire"])
+    n = 0
+    while ex.More():
+        n += 1
+        ex.Next()
+    if n != 1:
+        return None
+    we = occ["wire_explorer"](occ["outer"](w), w)
+    pts = []
+    while we.More():
+        if occ["curve"](we.Current()).GetType() != occ["line"] or len(pts) == 3:
+            return None
+        p = occ["pnt"](we.CurrentVertex())
+        pts.append((p.X(), p.Y(), p.Z()))
+        we.Next()
+    if len(pts) != 3:
+        return None
+    if w.Orientation() == occ["reversed"]:
+        pts.reverse()
+    return pts
+
+
+def _occ() -> dict:
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from OCP.BRepTools import BRepTools, BRepTools_WireExplorer
+    from OCP.GeomAbs import GeomAbs_Line, GeomAbs_Plane
+    from OCP.TopAbs import TopAbs_REVERSED, TopAbs_WIRE
+    from OCP.TopExp import TopExp_Explorer
+    return {"surf": BRepAdaptor_Surface, "plane": GeomAbs_Plane, "explorer": TopExp_Explorer, "wire": TopAbs_WIRE,
+            "wire_explorer": BRepTools_WireExplorer, "outer": BRepTools.OuterWire_s, "curve": BRepAdaptor_Curve,
+            "line": GeomAbs_Line, "pnt": BRep_Tool.Pnt_s, "reversed": TopAbs_REVERSED}
+
+
+def _mesh_body(shape, tol: float, t0: float):
+    """A mesh body (form/recipes/meshsolid.py: every face one planar triangle, as a lithophane or an imported mesh)
+    is its own STL: the triangles are taken as they are, exact, with no mesher (BRepMesh on tens of thousands of
+    small faces only makes the same triangles again, slowly). None for any other shape, or one whose triangles do not
+    close: the export ladder then runs as for any solid."""
+    try:
+        if len(shape.faces()) < MESH_BODY_FACES:
+            return None
+        pieces = _pieces(shape)
+        occ = _occ()
+        out, rows = [], []
+        for k, solid in enumerate(pieces):
+            tris = []
+            for f in solid.faces():
+                t = _face_triangle(f, occ)
+                if t is None:
+                    return None
+                tris.append(t)
+            V = np.asarray(tris, dtype=np.float64).reshape(-1, 3, 3)
+            P, F = weld(V.astype(np.float32).astype(np.float64))
+            top = topology(P, F)
+            if not closed(top):
+                return None
+            # outward: a closed mesh's signed volume is positive (a void's shell inside a solid is not one piece here)
+            a, b, c = V[:, 0], V[:, 1], V[:, 2]
+            if float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) < 0:
+                V = V[:, ::-1]
+            out.append(V)
+            rows.append({"solid": k, "closed": True, "rung": "mesh", "deviation_mm": 0.0, "triangles": int(len(V)),
+                         "tries": [{"rung": "mesh", "open_edges": 0, "at_s": round(time.time() - t0, 2),
+                                    "note": "a mesh body: its own triangles, exact"}]})
+    except Exception:                          # noqa: BLE001 - not recognised: the ladder decides
+        return None
+    return out, {"closed": True, "solids": len(rows), "rung": "mesh", "deviation_mm": 0.0, "mesh_body": True,
+                 "seconds": round(time.time() - t0, 2), "per_solid": rows}
 
 
 def _close(M, shape, tol, ang, budget_s, t0, deadline):

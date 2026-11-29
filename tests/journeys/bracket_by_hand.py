@@ -130,6 +130,13 @@ def hits(ui, want, n=28):
     return out
 
 
+# what the window's selection holds (for a pick that does not land): the picked items, the engine's answer, the request
+SEL_STATE = """(function(){return JSON.stringify({items: Store.selItems, busy: Store.selBusy, answer: Store.selection
+? (Store.selection.items ? Store.selection.items.length + ' items' : JSON.stringify(Store.selection).slice(0, 200)) : null,
+want: Ws.want, tool: Ws.tool, selMode: Store.selMode, selecting: Store.viewer.selecting, head: Store.project.head,
+toasts: (Store.toasts || []).map(function (t) { return t.title + ': ' + (t.body || '') }).slice(-3)})})()"""
+
+
 def add_from_panel(ui, what):
     ui.click(ui.item("modelPreview"))
     ui.wait_until(lambda: ui.item("modelImpact").property("text"), 90, f"the {what} previewed")
@@ -140,6 +147,10 @@ def add_from_panel(ui, what):
     ui.click(ui.item("modelAdd"))
     ui.wait_until(lambda: head(ui) == h0 + 1, 120, f"the {what} saved")
     ui.wait_until(lambda: ui.js("Store.project.head") == h0 + 1, 60, "the window on the new revision")
+    # and its solid in the view, the build-up done: a pick made while the new mesh is still arriving finds no surface
+    # under the pointer (a busy machine gets the revision first and its mesh a while later)
+    ui.wait_until(lambda: ui.js("!!Store.view && Store.view.rev === Store.project.head && !Store.viewer.revealing") is True,
+                  60, f"the {what}'s solid in the view")
     ui.settle(400)
 
 
@@ -267,11 +278,29 @@ def journey_bracket(ui):
     tool(ui, "fillet")
     ui.wait_until(lambda: ui.store.get("selMode") == "edge" and ui.js("Ws.want") == "fillet", 3, "edge picking for a fillet")
     ui.settle(500)
-    end = hits(ui, lambda h: h["normal"][2] > 0.95 and abs(h["at"][2] - 5) < 1e-3 and h["at"][0] > 56)
+    top = hits(ui, lambda h: h["normal"][2] > 0.95 and abs(h["at"][2] - 5) < 1e-3 and h["at"][0] > 30)
+    end = [t for t in top if t[2]["at"][0] > 56]
     ui.check(end, "a pixel at the base's far end")
     x, y, _h = max(end, key=lambda t: t[2]["at"][0])
+    # a hand clicks near the edge, on the face, not on its last pixel: the sample nearest the edge can lie less than a
+    # pixel from the silhouette, and the click (a whole pixel) then misses the part. A few pixels in, towards a sample
+    # deeper in the face, checked at the pixel the click will use; the edge pick takes the nearest edge from there.
+    vp = ui.item("viewport")
+    w, h = vp.width(), vp.height()
+    ix, iy, _i = min(top, key=lambda t: abs(t[2]["at"][0] - 48) + abs(t[2]["at"][1] - _h["at"][1]))
+    d = (((ix - x) * w) ** 2 + ((iy - y) * h) ** 2) ** 0.5
+    for step in (4, 6, 8, 3, 10, 2):
+        cx, cy = x + (ix - x) * step / d, y + (iy - y) * step / d
+        on = ui.js("JSON.stringify(Store.viewer.hitAt(%d, %d))" % (round(cx * w), round(cy * h)))
+        on = json.loads(on) if on and on != "null" else None
+        if on and on["normal"][2] > 0.95 and on["at"][0] > 56:
+            x, y = round(cx * w) / w, round(cy * h) / h
+            break
     ui.click("viewport", x, y)
-    it = ui.wait_until(lambda: (ui.store.get("selection") or {}).get("items"), 60, "an edge")[0]
+    try:
+        it = ui.wait_until(lambda: (ui.store.get("selection") or {}).get("items"), 60, "an edge")[0]
+    except Exception as e:
+        raise type(e)(f"{e}; the selection then: {ui.js(SEL_STATE)}") from None
     ui.eq(it["kind"], "edge", "an edge was picked")
     ui.wait_until(lambda: ui.item("modelPanel").property("kind") == "fillet", 5, "the fillet's panel, opened by the tool")
     f = ui.item("model_radius")

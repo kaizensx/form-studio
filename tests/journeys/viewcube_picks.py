@@ -44,14 +44,30 @@ def journey_edges_and_corners_glide(ui):
         x, y = pt["x"], pt["y"]
         a0, e0 = ui.js("Store.viewer.az"), ui.js("Store.viewer.el")
         ui.wait(450)                                   # not a double click
+        # every value the camera takes on the way, from the viewport's own signals (a slow runner draws few frames)
+        vp, way = ui.item("viewport"), []
+
+        def took():
+            way.append((vp.property("az"), vp.property("el")))
+        vp.azChanged.connect(took)
+        vp.elChanged.connect(took)
         ui.click(c, x / c.width(), y / c.height())
         ui.wait(90)
         mid = (ui.js("Store.viewer.az"), ui.js("Store.viewer.el"))
         ui.wait_until(lambda: ui.store.get("viewName") == name, 3, f"the cube's {name}")
         ui.wait_until(lambda: c.property("current") == name, 4, f"the camera arrives at {name}")
+        vp.azChanged.disconnect(took)
+        vp.elChanged.disconnect(took)
         a1, e1 = ui.js("Store.viewer.az"), ui.js("Store.viewer.el")
-        ui.check((abs(mid[0] - a1) > 0.2 or abs(mid[1] - e1) > 0.2) and (abs(mid[0] - a0) > 0.2 or abs(mid[1] - e0) > 0.2),
-                 f"it glides: {a0:.1f},{e0:.1f} → {mid[0]:.1f},{mid[1]:.1f} → {a1:.1f},{e1:.1f}")
+
+        def between(p):                                # a camera neither at the start nor at the end: on the way
+            return (abs(p[0] - a1) > 0.2 or abs(p[1] - e1) > 0.2) and (abs(p[0] - a0) > 0.2 or abs(p[1] - e0) > 0.2)
+        # drawn in ui.FRAMES_SEEN steps or more, the camera 90 ms in is on the way; drawn in fewer (each frame took
+        # long: software rendering, where one frame can outlast most of the glide), a step drawn on the way shows it
+        # glided (a cut writes the end only)
+        frames = len({p for p in way if between(p)}) // 2              # cameras on the way (az and el each signal)
+        glided = between(mid) if frames >= ui.FRAMES_SEEN else any(between(p) for p in way)
+        ui.check(glided, f"it glides: {a0:.1f},{e0:.1f} → {mid[0]:.1f},{mid[1]:.1f} → {a1:.1f},{e1:.1f} ({len(way)} steps: {[(round(a, 1), round(e, 1)) for a, e in way[:8]]})")
         ui.settle(500)
         ui.shot("cube-" + name)
 

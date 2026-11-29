@@ -101,6 +101,11 @@ def journey_orientation(ui):
     printing_on(ui)
     st = ui.studio
     pid = st.create_design("Print bracket", R.BRACKET, purpose="print")["id"]
+    # the time model's speeds and overhang angle pinned to its defaults: with a slicer installed they come from its
+    # preset (a Prusa MINI walks at 40 mm/s against 150, and calls 40 degrees an overhang, not 45), and then one
+    # orientation of this bracket beats every other and the front is one point. The search keeps these options.
+    from form.printphys import orient, timemodel
+    orient.run(st, st.load(pid), settings=dict(timemodel.DEFAULTS), remember=True)
     e = R.bench(st, pid, "print.orient")
     ui.check(e.get("state") == "current", f"the orientation front ran: {e.get('state')} {e.get('why', '')}")
     open_project(ui, pid)
@@ -140,7 +145,9 @@ def journey_orientation(ui):
     ui.wait_until(lambda: res(ui, "Results.previewId") == pick["id"], 3, "the point again")
     ui.click("orientUseThis")
     ui.wait_until(lambda: st.load(pid)["orientation"] == pick["id"], 20, "Use this to write the print setup")
-    ui.check(st.load(pid)["print"]["orient"]["picked"]["was"] == was, "the pick says what it replaced")
+    # the setup is written first and the pick's record a moment later (form/printphys/orient.py pick): read once both are
+    picked = ui.wait_until(lambda: ((st.load(pid).get("print") or {}).get("orient") or {}).get("picked"), 10, "the pick's record")
+    ui.check(picked["was"] == was, "the pick says what it replaced")
     ui.wait_until(lambda: res(ui, "Store.viewer.orientK") < 1e-6, 3, "the preview to end once written")
 
 

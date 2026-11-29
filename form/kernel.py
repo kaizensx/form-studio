@@ -43,10 +43,13 @@ class _Skin:
     Measuring a point against the whole stage at once costs time in proportion to its faces, for every face of the
     result: a design made of imported meshes (thousands of triangle faces) then took longer than the kernel's time
     limit. A face carried over unchanged is recognised by identity; otherwise only faces whose box holds the point
-    are measured."""
+    are measured, found through a grid of the boxes (a mesh body's stage has tens of thousands of faces, and testing
+    every box for every face of the result was quadratic: a lithophane's two stages took minutes)."""
+
+    CELLS_MAX = 64          # a box over more grid cells than this (a long wall) is kept in a short list checked always
 
     def __init__(self, shape):
-        self.faces = shape.faces()
+        self.faces = list(shape.faces())     # a plain list: indexing a ShapeList copies it (O(n) per face)
         self.ids = {hash(f) for f in self.faces}
         boxes = []
         for f in self.faces:
@@ -54,12 +57,45 @@ class _Skin:
             boxes.append((bb.min.X, bb.min.Y, bb.min.Z, bb.max.X, bb.max.Y, bb.max.Z))
         self.lo = np.array([b[:3] for b in boxes], dtype=np.float64).reshape(-1, 3)
         self.hi = np.array([b[3:] for b in boxes], dtype=np.float64).reshape(-1, 3)
+        self.grid: dict = {}
+        self.big: list = []
+        self.cell = 0.0
+        if len(self.faces) > 256:
+            ext = (self.hi - self.lo).max(axis=1)
+            self.cell = max(float(np.median(ext)) * 2.0, 1e-3)
+            a = np.floor(self.lo / self.cell).astype(np.int64)
+            b = np.floor(self.hi / self.cell).astype(np.int64)
+            for i in range(len(self.faces)):
+                (x0, y0, z0), (x1, y1, z1) = a[i], b[i]
+                if (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > self.CELLS_MAX:
+                    self.big.append(i)
+                    continue
+                for x in range(x0, x1 + 1):
+                    for y in range(y0, y1 + 1):
+                        for z in range(z0, z1 + 1):
+                            self.grid.setdefault((x, y, z), []).append(i)
+
+    def _near(self, probe, d: float):
+        """The faces whose box, grown by d, holds the probe."""
+        if not self.cell:
+            return np.nonzero(np.all((self.lo - d <= probe) & (probe <= self.hi + d), axis=1))[0]
+        lo = np.floor((np.asarray(probe) - d) / self.cell).astype(np.int64)
+        hi = np.floor((np.asarray(probe) + d) / self.cell).astype(np.int64)
+        cand = set(self.big)
+        for x in range(lo[0], hi[0] + 1):
+            for y in range(lo[1], hi[1] + 1):
+                for z in range(lo[2], hi[2] + 1):
+                    cand.update(self.grid.get((x, y, z), ()))
+        if not cand:
+            return []
+        idx = np.fromiter(sorted(cand), dtype=np.int64)
+        keep = np.all((self.lo[idx] - d <= probe) & (probe <= self.hi[idx] + d), axis=1)
+        return idx[keep]
 
     def holds(self, face, probe, pt, d: float) -> bool:
         if hash(face) in self.ids:
             return True
-        near = np.nonzero(np.all((self.lo - d <= probe) & (probe <= self.hi + d), axis=1))[0]
-        return any(pt.distance_to(self.faces[i]) <= d for i in near)
+        return any(pt.distance_to(self.faces[i]) <= d for i in self._near(probe, d))
 
 
 def _where(e: BaseException, recipe) -> str:
@@ -432,6 +468,52 @@ BREPS_MAX = 8           # B-rep models kept in a worker, by content key (form/br
 EPHEMERAL = ("var-", "opt-", "mv-")   # sweeps, optimiser candidates, morph frames: kept in memory, never on disk
 _breps: dict = {}       # content key -> B-rep model (no tessellation)
 STATS = {"built": 0, "disk": 0, "memory": 0, "waited": 0, "build_s": 0.0}
+
+
+# A worker's caches are kept by count, and one model can be gigabytes (an octet lattice of 2,000 struts: 3.7 GB): a
+# worker over this many MB after a call drops its caches and hands the memory back, so four workers that each built
+# something large do not hold it all at once (a 16 GB CI runner ran out of memory and shut down). The B-rep store on
+# disk (form/brepstore.py) brings a model back quickly. FORM_KERNEL_WORKER_MB sets it; 0 turns it off.
+WORKER_MB = 3072
+
+
+def _rss_mb() -> float | None:
+    """This process's resident memory now, in MB (None where it cannot be read)."""
+    try:
+        import psutil
+        return psutil.Process().memory_info().rss / 2 ** 20
+    except Exception:                                    # noqa: BLE001 - psutil is optional
+        pass
+    try:
+        import os
+        with open("/proc/self/statm", encoding="ascii") as fh:
+            return int(fh.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2 ** 20
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def trim_if_large() -> dict | None:
+    """After a call: over the budget, drop the caches and return the memory to the system (see WORKER_MB)."""
+    import os
+    try:
+        budget = float(os.environ.get("FORM_KERNEL_WORKER_MB") or WORKER_MB)
+    except ValueError:
+        budget = float(WORKER_MB)
+    if budget <= 0:
+        return None
+    before = _rss_mb()
+    if before is None or before <= budget:
+        return None
+    _cache.clear()
+    _breps.clear()
+    import gc
+    gc.collect()
+    try:                                                 # glibc keeps freed pages until asked
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+    return {"rss_before_mb": round(before), "rss_after_mb": round(_rss_mb() or 0), "budget_mb": budget}
 
 
 def _cache_put(k, m) -> None:

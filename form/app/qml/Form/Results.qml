@@ -213,7 +213,9 @@ QtObject {
         // one clock for whatever plays; it stops with the play button, so a still result is never redrawn
         running: rs.playing && rs.on && (rs.kind === "cam" || rs.kind === "motion" || rs.kind === "topology")
         onTriggered: {
-            var n = rs.t + frameTime * rs.playRate
+            // a frame that took long (a slow machine, a hitch) moves the time on by a tenth of a second at most, so a
+            // stall never skips the program to its end
+            var n = rs.t + Math.min(0.1, frameTime) * rs.playRate
             if (n >= rs.duration) { rs.t = rs.duration; rs.playing = false } else rs.t = n
             if (rs.kind === "motion") rs._pose()
         }

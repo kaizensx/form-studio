@@ -23,18 +23,20 @@ env:
   FORM_UI_HOST: "1"
 
 jobs:
-  # The journeys run in four shards per system (every fourth one, by name, so a journey and its small-window and
-  # light variants land in different shards): all of them in one job had grown past its 45 minutes. The waits
-  # follow the runner's speed (tests/machine.py), so a slow runner takes longer instead of failing.
+  # The journeys run in eight shards per system (every eighth one, by name, so a journey and its small-window and
+  # light variants land in different shards): four shards of about thirty journeys ran past their hour. The waits
+  # follow the runner's speed (tests/machine.py), so a slow runner takes longer instead of failing. A journey longer
+  # than a shard (scripts/ci/ui_shards.py LONG: every_action, every control of the window on three designs) runs in a
+  # job of its own, the "long" shard, with its own time.
   journeys:
-    name: ${{ matrix.name }} (${{ matrix.shard }}/4)
+    name: ${{ matrix.shard == 'long' && format('{0} (long)', matrix.name) || format('{0} ({1}/8)', matrix.name, matrix.shard) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.shard == 'long' && 200 || 60 }}
     strategy:
       fail-fast: false
       matrix:
         name: [Windows x64, Linux x64]
-        shard: [1, 2, 3, 4]
+        shard: ['1', '2', '3', '4', '5', '6', '7', '8', long]
         include:
           - { name: Windows x64, os: windows-latest }
           - { name: Linux x64, os: ubuntu-22.04 }
@@ -88,7 +90,8 @@ jobs:
           PY=.venv/bin/python; [ -f "$PY" ] || PY=.venv/Scripts/python.exe
           RUN=""; [ "$RUNNER_OS" = "Linux" ] && RUN="xvfb-run -a -s '-screen 0 1920x1200x24'"
           export FORM_UI_TESTS=1 FORM_UI_SHOTS="$RUNNER_TEMP/ui-shots" FORM_UI_STUDIO_TOML="$PWD/.github/ci-prusa.toml" FORM_NO_UPDATE_CHECK=1
-          TESTS=$("$PY" scripts/ci/ui_shards.py --shards 4 --index "$SHARD" | tr -d '\r')
+          if [ "$SHARD" = long ]; then TESTS=$("$PY" scripts/ci/ui_shards.py --long | tr -d '\r')
+          else TESTS=$("$PY" scripts/ci/ui_shards.py --shards 8 --index "$SHARD" | tr -d '\r'); fi
           echo "$TESTS" | tr ' ' '\n'
           eval "$RUN" '"$PY" -m unittest -v $TESTS'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

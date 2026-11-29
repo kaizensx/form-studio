@@ -749,6 +749,47 @@ class UI:
             p.write_text(json.dumps(t, indent=1, ensure_ascii=False), encoding="utf-8")
         return t
 
+    # -- motion --------------------------------------------------------------
+    def values_during(self, item, prop: str, ms: int, start=None) -> list:
+        """Every value `prop` of `item` takes during ms milliseconds of the event loop after start() (a click, say),
+        from the property's own change signal: an animation's every step, however few frames the machine draws."""
+        seen: list = []
+        sig = getattr(item, prop + "Changed")
+
+        def took(*_a):
+            seen.append(item.property(prop))
+        sig.connect(took)
+        try:
+            if start is not None:
+                start()
+            t0 = time.perf_counter()
+            while time.perf_counter() - t0 < ms / 1000.0:
+                self._pump(16)
+        finally:
+            sig.disconnect(took)
+        return seen
+
+    FRAMES_SEEN = 6           # a transition drawn in this many steps or more is judged as on a machine with a GPU
+
+    @staticmethod
+    def animated(item) -> bool:
+        """Whether item declares an enabled Behavior (a property set on it animates instead of jumping). Its animation
+        object cannot be read from Python (PySide has no converter for QQuickAbstractAnimation), so this is the
+        evidence of a fade drawn in one frame, where no value between the ends was ever drawn."""
+        return any(ch.metaObject().className() == "QQuickBehavior" and ch.property("enabled") is not False
+                   for ch in item.children())
+
+    def faded(self, values, lo: float = 0.0, hi: float = 1.0) -> bool:
+        """Did a change between lo and hi fade (not cut)? A cut writes the two ends only; a fade passes between them.
+        Drawn in FRAMES_SEEN steps or more (a 180 ms fade at 60 frames a second is 11), one value well inside, 2 % to
+        98 % of the way. Drawn in fewer, because each frame took long (software rendering on a CI runner, where one
+        frame can outlast the whole fade), any value strictly between the ends."""
+        span = hi - lo
+        inside = [float(v) for v in values if lo < float(v) < hi]
+        if len(inside) >= self.FRAMES_SEEN:
+            return any(lo + 0.02 * span < v < lo + 0.98 * span for v in inside)
+        return bool(inside)
+
     # -- assertions ----------------------------------------------------------
     def check(self, ok, msg: str = ""):
         if not ok:
@@ -761,6 +802,10 @@ class UI:
     def no_warnings(self):
         # a sheet closed while a view was still creating its delegates (slow software rendering): teardown, nothing shown
         teardown = ("Object or context destroyed during incubation", "Cannot create delegate")
+        # Qt Quick 3D on Windows' software rasterizer, as a part's models are replaced (lighter_replace): said for each
+        # CustomMaterial of the models being rebuilt, with every one of them drawn right after; not seen elsewhere
+        if sys.platform == "win32":
+            teardown += ("QML CustomMaterial: Cannot find member data",)
         bad = [w for w in self.warnings if "Binding loop" not in w and not any(t in w for t in teardown)]
         if bad:
             raise UIError("QML warnings:\n  " + "\n  ".join(bad))

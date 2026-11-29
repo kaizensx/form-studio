@@ -96,7 +96,10 @@ class Switches(Base):
         self.assertIn("CC BY-NC 4.0", rows["recon.learned"]["licence"])
 
     def test_cadfit_installed_is_ok_whether_it_is_used_or_not(self):
-        with mock.patch.object(installer, "_cadfit_ready", lambda cfg: "its own Python (test)"):
+        # the row's check lives in form/modules/items.py (installer re-exports it): patch it where it is called, so the
+        # test does not depend on whether this machine has CADFit's libraries
+        from form.modules import items
+        with mock.patch.object(items, "_cadfit_ready", lambda cfg: "its own Python (test)"):
             row = installer.survey(self.cfg, only=["recon.cadfit"])[0]
             self.assertEqual((row["status"], row["use"]["on"]), ("ok", False))
             self.cfg["recon"]["cadfit"] = True

@@ -130,7 +130,7 @@ def journey_ribbon(ui):
         body.opacityChanged.disconnect(took)
         ui.settle(300)
         if mode != "shape":
-            ui.check(any(0.02 < o < 0.98 for o in seen), f"{mode}: the tools cross-fade, they do not cut: {seen[:6]}")
+            ui.check(ui.faded(seen), f"{mode}: the tools cross-fade, they do not cut: {seen[:6]}")
         for g, ids in groups.items():
             ui.check(ui.exists("ribbonGroup-" + g), f"{mode}: the {g} group")
             for t in ids:

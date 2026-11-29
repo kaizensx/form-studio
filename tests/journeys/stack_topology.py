@@ -92,6 +92,14 @@ def journey_stack(ui):
     ui.eq(res(ui, "Store.viewer.resultLayer.stackLit.length"), len(r["draw"]["faces"]), "every face of the loop is lit on the part")
     from form.stack import tools as stack_tools
     ui.check(not any("mesh" in f for f in stack_tools.lean(r)["draw"]["faces"]), "an agent reads the loop without the triangles")
+    # the label is seated on frames after the loop is drawn: where a frame takes a quarter second it comes later
+    def _gap_label():
+        g = ui.find(name="stackGapLabel")
+        return g if g is not None and g.isVisible() and "3.00 mm" in " ".join(ui.texts(g)) else None
+    try:
+        ui.wait_until(_gap_label, 8, "the gap's label")
+    except Exception:                                  # noqa: BLE001 - the check below says it
+        pass
     gl = ui.find(name="stackGapLabel")
     ui.check(gl is not None and gl.isVisible() and "3.00 mm" in " ".join(ui.texts(gl)), "the gap's length stands at its middle")
     # the strip is one line by default (pro frame): the spread is in its fold (legendLimits), and the card says it too

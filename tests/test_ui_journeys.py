@@ -62,6 +62,20 @@ def _speed() -> float:
     return _SPEED[0]
 
 
+def _compact(out: str) -> str:
+    """The journey's output with each QML warning said once (a shader warning repeated per frame filled the 6000
+    characters kept and pushed the journey's own failure out of them)."""
+    seen, keep = set(), []
+    for line in out.splitlines():
+        w = line.strip()
+        if w.startswith(("file:", "qt.", "QQml")) and ("QML" in w or w.startswith(("qt.", "QQml"))):
+            if w in seen:
+                continue
+            seen.add(w)
+        keep.append(line)
+    return "\n".join(keep)
+
+
 def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = None, timeout: int = 900):
     """Run one journey file (or file::function) in its own app process. Returns (returncode, output)."""
     if _desktop_refused():
@@ -82,7 +96,8 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
                    FORM_NO_AUTO_SETUP="1",                                 # first start never installs for real in a test
                    FORM_PROVIDERS_OFFLINE="1",                             # a test key is never sent to a real model provider
                    FORM_UITEST_OUT=os.environ.get("FORM_UI_SHOTS") or str(Path(tmp) / "shots"), FORM_REDUCED_MOTION="0",
-                   FORM_REFINE="off")          # design refinement only in the journeys about it (env_extra FORM_REFINE="on")
+                   FORM_REFINE="off",          # design refinement only in the journeys about it (env_extra FORM_REFINE="on")
+                   PYTHONIOENCODING="utf-8")   # a journey prints → and °: on Windows a pipe is cp1252 otherwise
         if os.environ.get("FORM_UI_STUDIO_TOML"):      # CI: a studio.toml that pins a slicer and presets for every journey
             (Path(tmp) / "studio.toml").write_text(Path(os.environ["FORM_UI_STUDIO_TOML"]).read_text(encoding="utf-8"), encoding="utf-8")
         env.update(env_extra or {})
@@ -94,7 +109,8 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
         from form import fsutil
         try:
             r = subprocess.run([sys.executable, "-m", "form.app", "--uitest", str(JOURNEYS / script), "--size", size],
-                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
+                               cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=timeout)
             rc, out = r.returncode, r.stdout + r.stderr
         except subprocess.TimeoutExpired as e:
 
@@ -102,7 +118,7 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
                 return x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
             rc, out = -1, text(e.stdout) + text(e.stderr) + f"\nThe journey did not end in {timeout} s and was stopped."
         fsutil.rmtree(data, 20)              # retried: on Windows a folder frees a moment after the last process in it ends
-        return rc, out[-6000:]
+        return rc, _compact(out)[-6000:]
 
 
 @unittest.skipIf(_why_not(), _why_not())
@@ -119,6 +135,8 @@ class Journeys(unittest.TestCase):
             out.mkdir(parents=True, exist_ok=True)
             kw["env_extra"] = {"FORM_UITEST_OUT": str(out), **(kw.get("env_extra") or {})}
         rc, out = run_journey(script, **kw)
+        if rc != 0:      # now, not only in the summary at the end: a job cut off at its time limit never prints that
+            print(f"\n{self._testMethodName}: {script} failed:\n{out}", file=sys.stderr, flush=True)
         self.assertEqual(rc, 0, f"\n{script} failed:\n{out}")
 
     def test_first_run(self):

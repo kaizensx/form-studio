@@ -165,6 +165,11 @@ def _missing_classes(mod: str) -> list[str]:
 def run(units_: list[str], times_out: Path | None = None) -> bool:
     sys.path[:0] = [str(TESTS), str(ROOT)]       # as `unittest discover -s tests` does: modules import each other by name
     os.chdir(ROOT)
+    # the unit tests never reach the project's own feeds: the update check and the module compatibility list
+    # (form/modules/compat.py fetches it in a background thread when a test reads a modules row) are off, as in the
+    # interface tests; the tests of those checks turn them on for themselves, against local files
+    os.environ.setdefault("FORM_NO_UPDATE_CHECK", "1")
+    os.environ.setdefault("FORM_NO_COMPAT_CHECK", "1")
     _Watchdog.limit = float(os.environ.get("FORM_TEST_TIMEOUT", "900"))
     runner = unittest.TextTestRunner(verbosity=2, resultclass=_Watchdog, stream=sys.stderr)
     result = runner._makeResult()

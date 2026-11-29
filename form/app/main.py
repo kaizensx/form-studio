@@ -87,6 +87,49 @@ def _ghost(win) -> None:
     win.setOpacity(0.0)
 
 
+FOCUS_SYMBOL = "_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_19SynchronousDeliveryEEEvP7QWindowN2Qt11FocusReasonE"
+
+
+def _pe_exports(path) -> list[str]:
+    """The exported names of a Windows DLL (its PE export table), read from the file."""
+    import struct
+    data = Path(path).read_bytes()
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    n_sec, opt_size = struct.unpack_from("<H", data, pe + 6)[0], struct.unpack_from("<H", data, pe + 20)[0]
+    opt = pe + 24
+    dirs = opt + (112 if struct.unpack_from("<H", data, opt)[0] == 0x20B else 96)
+    exp_rva = struct.unpack_from("<I", data, dirs)[0]
+    secs = [struct.unpack_from("<IIII", data, opt + opt_size + 40 * i + 8) for i in range(n_sec)]
+
+    def off(rva):
+        for vsize, va, rsize, raw in secs:
+            if va <= rva < va + max(vsize, rsize):
+                return rva - va + raw
+        raise ValueError(rva)
+    e = off(exp_rva)
+    n_names, names_rva = struct.unpack_from("<I", data, e + 24)[0], struct.unpack_from("<I", data, e + 32)[0]
+    out = []
+    for i in range(n_names):
+        o = off(struct.unpack_from("<I", data, off(names_rva) + 4 * i)[0])
+        out.append(data[o:data.index(b"\0", o)].decode("ascii", "replace"))
+    return out
+
+
+def focus_function(lib, path):
+    """QWindowSystemInterface::handleFocusWindowChanged<SynchronousDelivery>(QWindow *, Qt::FocusReason) from QtGui:
+    its Itanium name (macOS, Linux), or on Windows the MSVC-mangled export that names the same template (looked up in
+    the DLL's export table, since the mangling spells the types differently)."""
+    try:
+        return getattr(lib, FOCUS_SYMBOL)
+    except AttributeError:
+        pass
+    if str(path).lower().endswith(".dll"):
+        for name in _pe_exports(path):
+            if "handleFocusWindowChanged" in name and "SynchronousDelivery" in name:
+                return lib[name]
+    return None
+
+
 def ghost_focus(win) -> bool:
     """Tell Qt this window has the keyboard without asking the system for it (a ghost window never takes it from
     the person at the desk). Qt Quick's Shortcuts fire only in Qt's focus window."""
@@ -104,13 +147,35 @@ def ghost_focus(win) -> bool:
                 break
         if lib is None:
             return False
-        fn = getattr(lib, "_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_19SynchronousDeliveryEEEvP7QWindowN2Qt11FocusReasonE")
+        fn = focus_function(lib, cand)
+        if fn is None:
+            return False
         fn.argtypes, fn.restype = [ctypes.c_void_p, ctypes.c_int], None
         fn(shiboken6.getCppPointer(win)[0], 7)          # Qt::OtherFocusReason
         QCoreApplication.processEvents()
         return True
     except Exception:
         return False
+
+
+def _offscreen(env) -> bool:
+    return env.get("QT_QPA_PLATFORM") in ("offscreen", "minimal")
+
+
+def refuses_window(dev: bool, env, os_name: str) -> bool:
+    """A development run (--shot, --check, --tree, --uitest) on a Windows desktop opens no window there: it runs in the
+    Linux container instead, unless FORM_UI_HOST=1 (CI runners: their desktop is nobody's). Offscreen shows nothing."""
+    return dev and os_name == "nt" and env.get("FORM_UI_HOST") != "1" and not _offscreen(env)
+
+
+def ghost_window(dev: bool, env, platform: str) -> bool:
+    """Whether the window is the unseen development window (_ghost): only for development runs, never for the app a
+    person opens. The default on a Mac (the owner's desk, and the nightly macOS journeys); elsewhere only with
+    FORM_WINDOW_GHOST=1, so Linux and Windows CI runners (FORM_UI_HOST=1) show a real window on their own desktop.
+    FORM_WINDOW_SHOW=1 always shows it; Qt's offscreen platform has no window to hide."""
+    if not dev or env.get("FORM_WINDOW_SHOW") == "1" or _offscreen(env):
+        return False
+    return platform == "darwin" or env.get("FORM_WINDOW_GHOST") == "1"
 
 
 def main(argv=None) -> int:
@@ -133,8 +198,7 @@ def main(argv=None) -> int:
     # FORM_WINDOW_SHOW=1 shows it. On Windows there is no invisible window yet: there it runs in the Linux container
     # (scripts/ui_headless.sh) unless FORM_UI_HOST=1, which CI runners set (their desktop is nobody's). Qt's offscreen
     # platform shows no window at all (the unit tests that load a screen use it).
-    offscreen = os.environ.get("QT_QPA_PLATFORM") in ("offscreen", "minimal")
-    if dev and os.name == "nt" and os.environ.get("FORM_UI_HOST") != "1" and not offscreen:
+    if refuses_window(dev, os.environ, os.name):
         print("form app: --shot, --check, --tree and --uitest never open a window on this desktop. Run journeys in "
               "the Linux container: scripts/ui_headless.sh <journey> (screenshots: scripts/ui_headless.sh --shots "
               "<journey>). FORM_UI_HOST=1 allows a window here (CI runners only).", file=sys.stderr)
@@ -166,8 +230,7 @@ def main(argv=None) -> int:
     # Ghost mode (development: screenshots, checks and journeys on a desk someone is working at): the real window,
     # rendered by the real GPU path, but never seen and never given the keyboard, the pointer or the front. The
     # default on a Mac; FORM_WINDOW_GHOST=1 elsewhere; FORM_WINDOW_SHOW=1 always shows the window. See _ghost().
-    ghost = dev and os.environ.get("FORM_WINDOW_SHOW") != "1" and not offscreen \
-        and (sys.platform == "darwin" or os.environ.get("FORM_WINDOW_GHOST") == "1")
+    ghost = ghost_window(dev, os.environ, sys.platform)
     if ghost:
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"      # no Dock icon, never the active app
         os.environ["FORM_WINDOW_GHOST"] = "1"                                     # the journey driver reads it (uitest.py)

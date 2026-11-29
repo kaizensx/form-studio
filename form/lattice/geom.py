@@ -366,17 +366,33 @@ def _tpms_void(spec: dict, lo, hi, exact_box: bool, level: float | None = None):
     h, n, note = _tpms_grid(spec, lo, hi)
     origin = lo - 3.37 * h                                             # off the box's planes: no grid point lies on a cut face
     ax = [origin[k] + h * np.arange(n[k]) for k in range(3)]
-    X, Y, Z = np.meshgrid(*ax, indexing="ij")
+    # the axes as broadcasting (n, 1, 1), (1, n, 1), (1, 1, n) arrays: the same numbers, and only the fields themselves
+    # take the grid's full size (with full coordinate grids, a 14-million-point grid held some 8 GB in one worker)
+    X, Y, Z = np.meshgrid(*ax, indexing="ij", sparse=True)
+    shape = tuple(int(k) for k in n)
     w = 2.0 * math.pi / cell
     ph = [(X - lo[0]) * w, (Y - lo[1]) * w, (Z - lo[2]) * w]
-    rho = density_at(spec, np.stack([X.ravel(), Y.ravel(), Z.ravel()], axis=1), lo, hi)
-    c = (float(spec["level"]) if level is None else level) if rho is None else C.tpms_level(kind, form, rho).reshape(X.shape)
-    f = C.tpms(kind, *ph)
-    voids = [(c - f) / w, (f + c) / w] if form == "sheet" else [(c - f) / w]      # |grad f| is of order 1 per radian
+    rho = None
+    if (spec.get("grading") or {}).get("mode", "uniform") != "uniform":
+        P = np.empty((int(np.prod(shape)), 3))
+        for k, a in enumerate((X, Y, Z)):
+            P[:, k] = np.broadcast_to(a, shape).reshape(-1)
+        rho = density_at(spec, P, lo, hi)
+        del P
+    c = (float(spec["level"]) if level is None else level) if rho is None else C.tpms_level(kind, form, rho).reshape(shape)
+    del rho
+    f = np.broadcast_to(C.tpms(kind, *ph), shape)
     m = 0.0 if exact_box else 1.5 * h
-    box = np.maximum.reduce([lo[0] - m - X, X - hi[0] - m, lo[1] - m - Y, Y - hi[1] - m, lo[2] - m - Z, Z - hi[2] - m])
+    box = np.maximum(np.maximum(np.maximum(lo[0] - m - X, X - hi[0] - m), np.maximum(lo[1] - m - Y, Y - hi[1] - m)),
+                     np.maximum(lo[2] - m - Z, Z - hi[2] - m))
     signs = [-1.0, 1.0] if form == "sheet" else [-1.0]                 # each function is (sign f + c) / w
-    return [np.maximum(v, box) for v in voids], origin, h, note, (kind, form, cell, c, lo), signs, m
+    out = []
+    for sign in signs:                                                 # |grad f| is of order 1 per radian
+        v = (c + sign * f) if sign > 0 else (c - f)
+        v /= w
+        np.maximum(v, box, out=v)
+        out.append(v)
+    return out, origin, h, note, (kind, form, cell, c, lo), signs, m
 
 
 _FACET_LEVEL: dict = {}
@@ -722,14 +738,25 @@ def _fill(shape, spec: dict):
 
 # ── worker ops ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _recipe(recipe_id, values):
+    """The design and its values, without its built model. The lattice ops need only the design's own code: the body
+    before the lattice and the lattice's spec. Reading the built model of a lattice design meant reading the solid
+    of every facet from the disk store and meshing it in a worker that had not built it (some 9 GB for a graded
+    gyroid in a 40 mm block), only to build the design again for its report."""
+    from ..recipes import resolve
+    recipe = resolve(recipe_id)
+    return recipe, recipe.validate(values)
+
+
 def op_lattice_plan(key, recipe_id, values, spec, tol=0.05):
     """Decide the output for a lattice in the head revision's body (worker)."""
     from .. import kernel
-    model = kernel._get_near(key, recipe_id, values, tol)
-    base = getattr(model["recipe"], "_form_lattice_base", None)
-    shape = model["shape"]
+    recipe, v = _recipe(recipe_id, values)
+    base = getattr(recipe, "_form_lattice_base", None)
     if base is not None:                                   # the design already carries a lattice: plan on its body
-        shape = base(model["values"])
+        shape = base(v)
+    else:
+        shape = kernel._get_near(key, recipe_id, values, tol)["shape"]
     try:
         return plan(shape, spec)
     except LatticeError as e:
@@ -738,15 +765,13 @@ def op_lattice_plan(key, recipe_id, values, spec, tol=0.05):
 
 def op_lattice_report(key, recipe_id, values, tol=0.05):
     """The report of the lattice the head revision carries (worker): from the build that made it, or built again."""
-    from .. import kernel
-    model = kernel._get_near(key, recipe_id, values, tol)
-    recipe = model["recipe"]
+    recipe, v = _recipe(recipe_id, values)
     spec = getattr(recipe, "_form_lattice", None)
     if not spec:
         return {"error": "This design carries no lattice."}
     k = spec_key(spec)
     if k not in REPORTS:
-        recipe.build(model["values"])                     # the wrapped build runs fill() again and records it
+        recipe.build(v)                                   # the wrapped build runs fill() again and records it
     return {"spec": spec, "report": REPORTS.get(k)}
 
 
@@ -792,14 +817,12 @@ def op_lattice_view(key, recipe_id, values, out, tol=0.05):
     """The lattice of the head revision alone, written to `out` (worker): positions, indices and per-vertex density
     as base64, the region it fills. Returns the numbers without the arrays."""
     import base64
-    from .. import kernel
-    model = kernel._get_near(key, recipe_id, values, tol)
-    recipe = model["recipe"]
+    recipe, vals = _recipe(recipe_id, values)
     spec = getattr(recipe, "_form_lattice", None)
     if not spec:
         return {"error": "This design carries no lattice."}
     try:
-        v = view(recipe._form_lattice_base(model["values"]), spec)
+        v = view(recipe._form_lattice_base(vals), spec)
     except LatticeError as e:
         return {"error": str(e), "hint": e.hint}
     data = {"format": "form-lattice-view/1", **{k: v[k] for k in ("region", "clipped", "graded", "triangles", "volume_mm3", "inner_volume_mm3")},

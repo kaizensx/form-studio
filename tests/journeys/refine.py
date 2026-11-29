@@ -73,6 +73,10 @@ def journey_settings_turn_it_off_and_reset_what_it_learned(ui):
     ui.run_js("Store.openSettings('general')")
     ui.wait_until(lambda: ui.exists("settingsRefineLedger"), 10, "the reset row in Settings › General")
     ui.wait_until(lambda: ui.exists(text="Refine every design after it builds", exact=False), 10, "the on/off row")
+    # Settings reads the modules and capabilities as it opens; their rows above the reset row are laid out again when
+    # they answer, and the page went back to its top under the click (Windows): the page is let come to rest first
+    ui.wait_until(lambda: ui.js("!Store.softwareChecking && !!Store.software && !!Store.caps && !!Store.config"), 30, "the page read")
+    ui.settle(600)
     ui.scroll_to(ui.item("settingsRefineLedger"), 0.5)
     ui.settle(300)
     ui.shot(f"refine-{_tag(ui)}-4-settings")

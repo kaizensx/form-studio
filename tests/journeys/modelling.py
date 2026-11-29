@@ -152,7 +152,8 @@ def journey_rollback_bar(ui):
     ui.wait_until(lambda: ui.js("Store.scrub && Store.scrub.upto") == "holes", 20, "the part rolled back to Holes")
     ui.wait_until(lambda: abs(ui.js("Store.shown.volume_mm3") - (24000 - 3.14159265 * 2.5 ** 2 * 10)) < 1, 10,
                   "the solid as it stood after Holes")
-    ui.check(ui.js("Store.shown.upto.ms") < 100, "rolled back from the checkpoints in under 100 ms")
+    ms = ui.js("Store.shown.upto.ms")         # the engine's own time: on a machine ui.slow times slower, that much more
+    ui.check(ms < 100 * ui.slow, f"rolled back from the checkpoints in under 100 ms (x{ui.slow:.1f} for this machine): {ms} ms")
     ui.check(ui.sees("Rolled back to Holes · viewing only"), "the notice over the view says what is shown")
     ui.eq(head(ui), 1, "nothing saved")
     ui.settle(600)

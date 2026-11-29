@@ -118,6 +118,11 @@ def journey_setup(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
     S["pid"] = make(ui, "enclosure", "Lit box")
     ui.settle(800)
+    # the pointer away from the part: left over the stage, the labels and the part pass under it as the view turns, and
+    # their hover tips (a dimension's "Double-click to type...") were measured as the part's light (Windows: 133 -> 201)
+    from PySide6.QtCore import QPoint
+    ui.T.mouseMove(ui.win, QPoint(ui.win.width() - 3, ui.win.height() - 3))
+    ui.settle(300)
     ui.run_js("Store.viewer.setView('iso', false)")
     ui.settle(500)
     S["iso"] = measure(ui, "view-iso")

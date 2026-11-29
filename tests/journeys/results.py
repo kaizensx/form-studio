@@ -267,8 +267,9 @@ def journey_cam(ui):
     ui.check(res(ui, "Results.t") > 0.4 * dur, "dragging scrubs")
     t0 = res(ui, "Results.t")
     ui.click("playButton")
-    ui.settle(400)
-    ui.check(res(ui, "Results.playing") and res(ui, "Results.t") > t0, "play runs the program in time")
+    ui.check(res(ui, "Results.playing"), "play starts the program")
+    ui.wait_until(lambda: res(ui, "Results.t") > t0, 3, "the program running in time")
+    ui.check(res(ui, "Results.playing"), "play runs the program in time")
     ui.click("playButton")
     ui.check(not res(ui, "Results.playing"), "and pauses")
     card = ui.item("benchCard")
@@ -305,10 +306,13 @@ def journey_motion(ui):
     ui.eq(ui.store.get("asmMode"), "assembled", "drawn assembled")
     ui.settle(400)
     crop(ui, "motion-mid")
+    ui.click(area, 0.02, 0.5)                    # from the start: the whole cycle to play (a short one ends in a second)
+    t0 = res(ui, "Results.t")
     ui.click("playButton")
-    ui.settle(300)
     ui.check(res(ui, "Results.playing"), "the cycle plays")
+    ui.wait_until(lambda: res(ui, "Results.t") > t0, 3, "the cycle running in time")
     ui.click("playButton")
+    ui.check(not res(ui, "Results.playing"), "and pauses")
     card = ui.item("benchCard")
     ui.check(len(ui.find_all(name="jointLine", within=card, shown=False)) == 3, "the card lists the joints with their drives")
 
@@ -395,18 +399,28 @@ class Frames:
     def orbit(self, secs=2.0):
         """Turn the view a degree on every swapped frame for `secs`: frames per second, and the render thread's mean
         and 95th-percentile milliseconds a frame."""
+        from PySide6.QtCore import QObject, Qt, Slot
         self.ui.settle(300)
         self._clear()
-        on = [True]
+        ui = self.ui
 
-        def step():
-            if on[0]:
-                self.ui.run_js("Store.viewer.tween = false; Store.viewer.az += 1")
-        self.ui.win.frameSwapped.connect(step)               # queued: the GUI thread turns the view after each frame
-        self.ui.run_js("Store.viewer.tween = false; Store.viewer.az += 1")
-        self.ui.wait(int(secs * 1000))
-        on[0] = False
-        self.ui.win.frameSwapped.disconnect(step)
+        class Turn(QObject):
+            on = True
+
+            @Slot()
+            def step(self):
+                # only the property: no event loop is run here. A nested pump delivered the next frame's signal inside
+                # this one (Linux: a recursion to the stack's end), and a step run on the render thread stopped it
+                # drawing (Windows: 0 frames for every row after the first)
+                if self.on:
+                    ui._expr("Store.viewer.tween = false; Store.viewer.az += 1")
+        turn = Turn()                                        # lives on the GUI thread: the queued call lands there
+        ui.win.frameSwapped.connect(turn.step, Qt.QueuedConnection)
+        ui.run_js("Store.viewer.tween = false; Store.viewer.az += 1")
+        ui.wait(int(secs * 1000))
+        turn.on = False
+        ui.win.frameSwapped.disconnect(turn.step)
+        ui.wait(50)                                          # a step still queued runs (and does nothing) now
         n = min(len(self.rb), len(self.ra))
         d = sorted(1000 * (self.ra[i] - self.rb[i]) for i in range(n)) or [0.0]
         return len(self.t) / secs, sum(d) / len(d), d[int(len(d) * 0.95)]
@@ -439,7 +453,16 @@ def journey_perf(ui):
         if k == "part":
             continue
         ui.check(idle <= base[0] + 2, f"{k}: a still result is not redrawn ({idle} frames, the part alone {base[0]})")
-        ui.check(fps >= base[1] * 0.8, f"{k}: turning the view is not slowed ({fps:.0f} fps, the part alone {base[1]:.0f})")
+        if os.environ.get("FORM_UI_HOST") != "1":
+            ui.check(fps >= base[1] * 0.8, f"{k}: turning the view is not slowed ({fps:.0f} fps, the part alone {base[1]:.0f})")
+        else:
+            # a CI runner has no GPU (.github/workflows/ui.yml): every pixel of a result's colours, lines and labels is
+            # drawn by the processor, so the frame rate falls with what is shown (Windows: the DFM map 70 %, toolpaths
+            # 45 % of the part alone) while the app's own work per frame, the render thread's, does not grow. That is
+            # held to the part's, and the frame rate to 40 % of it.
+            ui.check(mean <= base[2] * 1.5 + 1.0, f"{k}: the render thread does no more per frame than for the part "
+                                                   f"({mean:.2f} ms, the part alone {base[2]:.2f})")
+            ui.check(fps >= base[1] * 0.4, f"{k}: turning the view is not slowed ({fps:.0f} fps, the part alone {base[1]:.0f})")
         ui.check(mean <= max(base[2] * 2.5, base[2] + 2), f"{k}: the render thread's frame is not heavier ({mean:.2f} ms, the part alone {base[2]:.2f})")
 
 

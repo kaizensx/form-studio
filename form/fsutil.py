@@ -28,6 +28,22 @@ def replace(src, dst, seconds: float = 3.0) -> None:
             wait = min(wait * 2, 0.2)
 
 
+def unlink(path, seconds: float = 3.0) -> bool:
+    """Path(path).unlink(missing_ok=True), retried while Windows reports the file as busy (another thread reading
+    it). False if it is still there after `seconds` (a marker left behind is read as stale later), never raises."""
+    end = time.monotonic() + seconds
+    wait = 0.01
+    while True:
+        try:
+            Path(path).unlink(missing_ok=True)
+            return True
+        except PermissionError:
+            if time.monotonic() >= end:
+                return False
+            time.sleep(wait)
+            wait = min(wait * 2, 0.2)
+
+
 def replace_dir(src, dst, seconds: float = 3.0) -> None:
     """Put the folder `src` where `dst` is, removing an old `dst` first. Retries while a file inside is busy."""
     src, dst = Path(src), Path(dst)

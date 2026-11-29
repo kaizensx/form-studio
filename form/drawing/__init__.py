@@ -387,6 +387,15 @@ def auto_section(m: dict) -> list:
 FORMATS = ("pdf", "svg", "dxf", "png")
 
 
+def _writable(formats) -> tuple[tuple, list]:
+    """The formats this install can write, and the ones it cannot: PDF and PNG are drawn by Qt, which an engine-only
+    install (no app extra) does not have; SVG, DXF and the scene need nothing more."""
+    from . import render
+    if render.qt_ready():
+        return tuple(formats), []
+    return tuple(f for f in formats if f not in render.QT_FORMATS), [f for f in formats if f in render.QT_FORMATS]
+
+
 def _resolve(st, p: dict, n, sheet, projection):
     from . import standards as STD
     r = st.rev(p, n)
@@ -415,7 +424,7 @@ def cached(st, p: dict, n: int | None = None, sheet: str | None = None, projecti
            theme: str = "night", prove: bool = True, formats=FORMATS) -> dict | None:
     """The drawing build() would return, if it is already made for these inputs; None otherwise (no kernel)."""
     r, spec, sheet, projection = _resolve(st, p, n, sheet, projection)
-    key = cache_key(st, p, r, spec, sheet, projection, theme, prove, formats)
+    key = cache_key(st, p, r, spec, sheet, projection, theme, prove, _writable(formats)[0])
     meta = st.dir(p["id"]) / "artifacts" / "side" / f"drawing-{key}" / "drawing.json"
     return json.loads(meta.read_text(encoding="utf-8")) if meta.is_file() else None
 
@@ -427,6 +436,7 @@ def build(st, p: dict, n: int | None = None, sheet: str | None = None, projectio
     from . import render
     r, spec, sheet, projection = _resolve(st, p, n, sheet, projection)
     gk = st.keys(p, r["n"])["geometry"]
+    formats, without_qt = _writable(formats)
     key = cache_key(st, p, r, spec, sheet, projection, theme, prove, formats)
     out_dir = st.dir(p["id"]) / "artifacts" / "side" / f"drawing-{key}"
     meta = out_dir / "drawing.json"
@@ -469,6 +479,9 @@ def build(st, p: dict, n: int | None = None, sheet: str | None = None, projectio
            "paths": {k: str(out_dir / v) for k, v in files.items()}, "report": made["report"],
            "geometry": gk, "spec": {k: v for k, v in spec.items() if not k.startswith("_")},
            "title": {k: v for k, v in title.items() if not k.startswith("_")}}
+    if without_qt:
+        res["not_written"] = {f: "drawn by Qt, which this install does not have (pip install 'form-studio[app]')"
+                              for f in without_qt}
     (out_dir / "pmi_annotations.json").write_text(json.dumps(pmi_annotations(made)), encoding="utf-8")
     meta.write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res

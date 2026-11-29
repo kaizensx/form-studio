@@ -136,7 +136,14 @@ def journey_purpose_switch(ui):
     wait_job(ui, S["pid"])
     ids = [c["id"] for c in data(ui)["checks"]["checks"]]
     ui.check("envelope" in ids, f"the print checks run now: {ids}")
-    ui.wait_until(lambda: "Slice" in ui.item("pipeline").property("steps"), 5, "the Slice step back in the strip")
+    try:
+        # the strip's steps, whether or not the brief's sheet covers the strip now
+        ui.wait_until(lambda: any("Slice" in (x.property("steps") or "") for x in ui.find_all(name="pipeline", shown=False)), 5,
+                      "the Slice step back in the strip")
+    except Exception as e:
+        state = {"printUi": ui.js("Store.printUi"), "printOn": ui.js("Store.printOn"), "purpose": ui.js("Store.purpose"),
+                 "pipelines": [(p.property("steps"), p.isVisible()) for p in ui.find_all(name="pipeline", shown=False)]}
+        raise type(e)(f"{e}; the window then: {state}") from None
     ui.shot("noprinter-switched-to-print")
     ui.click_text("Just a 3D model", within=ui.item("purposeSeg"))
     ui.wait_until(lambda: data(ui)["purpose"]["purpose"] == "model", 10, "a 3D model again")

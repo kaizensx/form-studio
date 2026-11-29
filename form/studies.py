@@ -34,6 +34,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import fsutil
+
 VERSION = 1
 GROUPS = {"study": "Studies", "route": "Routes", "document": "Documents"}
 STAGE = {"study": "prove", "route": "release", "document": "document"}     # the stage whose pane lists the group
@@ -310,7 +312,7 @@ def _running(st, p, sid: str, key: str) -> dict | None:
     if not m:
         return None
     if time.time() - m.get("ts", 0) > RUNNING_TTL or not _alive(m.get("pid")):
-        _marker(st, p, sid, key).unlink(missing_ok=True)
+        fsutil.unlink(_marker(st, p, sid, key))
         return None
     return m
 
@@ -588,7 +590,9 @@ def _execute(st, p, s: Study, key: str, job: dict, opts: dict) -> None:
     finally:
         step["seconds"] = round(time.perf_counter() - t0, 3)
         job["finished"] = time.time()
-        _marker(st, p, s.id, key).unlink(missing_ok=True)
+        # retried on Windows, where a thread reading the marker at this moment makes the delete fail (WinError 32);
+        # never raises, so the finished job below is always saved
+        fsutil.unlink(_marker(st, p, s.id, key))
         try:
             st.jobs.save(job)
         except Exception:                                # noqa: BLE001
