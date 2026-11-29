@@ -21,7 +21,6 @@ Item {
     id: home
     objectName: "homeView"
     clip: true
-    property string variant: ""              // a Home layout being compared (tests/journeys/home_variants.py): "", "a", "b", "c"
     property string filter: "all"             // all | released | open
     property string order: "recent"           // recent | name
     property string renaming: ""
@@ -132,7 +131,7 @@ Item {
     // part reads as an object standing in the room and not as a picture in it. Nothing is drawn here otherwise. ════
     readonly property bool pieceShown: !!benchLd.item && benchLd.item.shown
     Loader {
-        id: benchLd; active: home.split && home.variant === ""
+        id: benchLd; active: home.split
         width: parent.width; height: home.heroH + 40
         y: -flick.contentY * 0.35                            // it scrolls away slower than the page: depth
         sourceComponent: Item {
@@ -233,7 +232,6 @@ Item {
 
     Flickable {
         id: flick
-        visible: home.variant === ""
         anchors.fill: parent; contentHeight: col.implicitHeight + 72; clip: true; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { width: 6 }
         Column {
@@ -536,167 +534,6 @@ Item {
                                     text: (tc.modelData.state === "asking" ? "Waiting for you · " : tc.modelData.state === "running" ? "Working · " : "") + F.ago(tc.modelData.updated) } }
                             Txt { text: tc.modelData.title; font.weight: Theme.wMedium; width: parent.width; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 1.3 } }
                         MouseArea { id: tcm; anchors.fill: parent; hoverEnabled: true; onClicked: { Store.talkOpen = true; Store.openConv(tc.modelData.id) } } } } }
-        }
-    }
-
-    // ════ Home layouts being compared (home.variant): the conversation in the middle, the rest placed around it ════
-    readonly property real topBar: 84                 // the window's own top line (logo, search) stands over Home
-    // the question, the composer and the quiet line of starts, as one block any layout can place
-    component Ask: Column {
-        id: ak
-        property real titleSize: 40
-        property string sub: ""
-        spacing: 0
-        Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "What do you want to make?"
-            font.pixelSize: ak.titleSize; font.weight: Theme.wSemi; font.letterSpacing: -ak.titleSize * 0.03; lineHeight: 1.0 }
-        Item { visible: ak.sub !== ""; width: 1; height: 12 }
-        Txt { visible: ak.sub !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; tone: 2; font.pixelSize: Theme.tLead; text: ak.sub }
-        Item { width: 1; height: 26 }
-        StartComposer { id: vc; width: parent.width; showStarts: false; latest: home.latest; onSketchWanted: Store.openSheet("sketch") }
-        Item { width: 1; height: 6 }
-        Item { width: parent.width; height: 34
-            Row { x: 10; height: parent.height; spacing: 2
-                QuietChip { k: "1"; text: "Start blank"; onClicked: vc.start(1) }
-                QuietChip { k: "2"; text: "Replace a broken part"; onClicked: vc.start(2) }
-                QuietChip { k: "3"; visible: !!home.latest; text: home.latest ? "Continue “" + home.latest.name + "”" : ""; onClicked: vc.start(3) } }
-            QuietChip { x: parent.width - width - 10; text: "More ways to start"; chevron: true } }
-    }
-    // a design as one row of a list: its live part, small, then its name and where it stands
-    component DesignRow: Rectangle {
-        id: dr
-        property var p: null
-        property real thumb: 40
-        height: thumb + 12; radius: Theme.rMd
-        color: drm.containsMouse ? Theme.washHover : "transparent"
-        Rectangle { id: drt; x: 6; y: 6; width: dr.thumb; height: dr.thumb; radius: Theme.rSm; color: Theme.plate; border.color: Theme.rule2; clip: true
-            MiniView { anchors.fill: parent; anchors.margins: 1; projectId: dr.p ? dr.p.id : "" } }
-        Column { x: drt.x + drt.width + 12; anchors.verticalCenter: parent.verticalCenter; width: dr.width - x - 10; spacing: 3
-            Txt { width: parent.width; text: dr.p ? dr.p.name : ""; font.weight: Theme.wMedium; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0 }
-            Txt { width: parent.width; kind: "fine"; tone: 3; elide: Text.ElideRight; wrapMode: Text.NoWrap; lineHeight: 1.0
-                text: dr.p ? F.pad(dr.p.head) + " · " + (dr.p.approved_rev === dr.p.head ? "released" : F.ago(dr.p.updated)) : "" } }
-        MouseArea { id: drm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (dr.p) Store.open(dr.p.id) }
-    }
-    component Head: Txt { kind: "cap"; tone: 3; font.letterSpacing: 0.8; lineHeight: 1.0 }
-
-    Loader {
-        id: variantLd; objectName: "homeVariant"; anchors.fill: parent; active: home.variant !== ""
-        sourceComponent: home.variant === "a" ? layoutA : home.variant === "b" ? layoutB : layoutC
-    }
-
-    // A · the conversation alone in the middle; your designs and conversations in a slim list on the left
-    Component { id: layoutA
-        Item {
-            Rectangle { id: side; objectName: "homeSideList"; x: 20; y: 72; width: 272; height: parent.height - y - 20; radius: Theme.rPane
-                color: Theme.glass; border.color: Theme.glassEdge
-                Column { x: 12; y: 14; width: parent.width - 24; spacing: 2
-                    Btn { width: parent.width; kind: "quiet"; icon: "plus"; text: "New design"; keys: "Ctrl+N"; onClicked: Store.startNew() }
-                    Item { width: 1; height: 18 }
-                    Head { x: 8; text: "DESIGNS" }
-                    Item { width: 1; height: 6 }
-                    Repeater { model: home.everything.slice().sort(function (a, b) { return b.updated - a.updated }).slice(0, 6)
-                        DesignRow { required property var modelData; width: parent.width; p: modelData } }
-                    Item { width: 1; height: 18 }
-                    Head { x: 8; text: "CONVERSATIONS" }
-                    Item { width: 1; height: 6 }
-                    Repeater { model: home.talks
-                        Rectangle { required property var modelData; width: parent.width; height: 34; radius: Theme.rSm
-                            color: tm.containsMouse ? Theme.washHover : "transparent"
-                            Txt { x: 10; width: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.title; tone: 2; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-                            MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: { Store.talkOpen = true; Store.openConv(parent.modelData.id) } } } } }
-                Row { x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 12; spacing: 2
-                    Btn { kind: "quiet"; small: true; icon: "import"; text: "Import…"; onClicked: Store.openSheet("import") }
-                    Btn { kind: "quiet"; small: true; icon: "folder_open"; onClicked: Bridge.openDataFolder() } } }
-            Item { id: mid; x: side.x + side.width; width: parent.width - x; height: parent.height
-                Ask { width: Math.min(720, mid.width - 96); anchors.horizontalCenter: parent.horizontalCenter; y: Math.round((mid.height - height) * 0.42); titleSize: 40 } }
-        }
-    }
-
-    // B · the conversation in the middle, and under it only what you would go on with: three designs; the rest behind "All designs"
-    Component { id: layoutB
-        Item {
-            Column { id: bcol; width: Math.min(760, parent.width - 96); anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.max(home.topBar + 20, Math.round((parent.height - height) * 0.45)); spacing: 0
-                Ask { width: parent.width; titleSize: 44; sub: "Describe it. Form Studio engineers it as real, editable CAD." }
-                Item { width: 1; height: 52 }
-                Item { width: parent.width; height: 24
-                    Head { anchors.verticalCenter: parent.verticalCenter; x: 4; text: "CONTINUE" }
-                    Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Btn { kind: "quiet"; small: true; text: "Conversations"; icon: "history"; onClicked: { Store.talkOpen = true; if (home.talks.length) Store.openConv(home.talks[0].id) } }
-                        Btn { kind: "quiet"; small: true; text: "All " + F.plural(home.everything.length, "design"); icon: "arrow_right"; keys: "Ctrl+O" } } }
-                Item { width: 1; height: 10 }
-                Row { id: brow; width: parent.width; spacing: 14
-                    readonly property real cw: Math.floor((width - 2 * spacing) / 3)
-                    Repeater { model: home.families.slice(0, 3)
-                        DesignCard { required property var modelData; required property int index
-                            width: brow.cw; host: home; p: modelData.face; count: modelData.count; order: index
-                            photo: home.photos[modelData.face.id] || null } } } }
-        }
-    }
-
-    // C · the last conversation in the middle with the composer under it, the design it was about beside it,
-    // and the other recent designs in a line at the foot
-    Component { id: layoutC
-        Item {
-            readonly property var talk: home.talks.length ? home.talks[0] : null
-            readonly property var made: talk ? Store.convDesigns(talk).filter(function (d) { return d.live }) : []
-            readonly property var focusP: { var id = made.length ? made[made.length - 1].project : (home.latest ? home.latest.id : "")
-                for (var i = 0; i < home.everything.length; i++) if (home.everything[i].id === id) return home.everything[i]; return home.latest }
-            id: lc
-            readonly property real gap: 28
-            readonly property real colW: Math.min(680, (width - 96 - gap) * 0.56)
-            readonly property real paneW: Math.min(560, width - 96 - gap - colW)
-            readonly property real x0: Math.round((width - colW - gap - paneW) / 2)
-            readonly property real top0: home.topBar + 24
-            readonly property real foot: 132
-            // the conversation
-            Column { id: thread; x: lc.x0; y: lc.top0; width: lc.colW; height: parent.height - y - lc.foot - 20; spacing: 0
-                Txt { width: parent.width; text: "Welcome back"; font.pixelSize: 34; font.weight: Theme.wSemi; font.letterSpacing: -1; lineHeight: 1.0 }
-                Item { width: 1; height: 10 }
-                Txt { width: parent.width; tone: 2; font.pixelSize: Theme.tLead; text: "Pick up the last conversation, or describe something new." }
-                Item { width: 1; height: 26 }
-                Rectangle { width: parent.width; height: thread.height - y - comp.height - 18; radius: Theme.rPane; color: Theme.glass; border.color: Theme.glassEdge
-                    Column { x: 22; y: 18; width: parent.width - 44; spacing: 14
-                        Row { spacing: 8
-                            Rectangle { width: 6; height: 6; radius: 3; color: Theme.ink4; anchors.verticalCenter: parent.verticalCenter }
-                            Head { text: "LAST CONVERSATION · " + (lc.talk ? F.ago(lc.talk.updated).toUpperCase() : "") } }
-                        Rectangle { anchors.right: parent.right; width: Math.min(parent.width * 0.8, ub.implicitWidth + 28); height: ub.implicitHeight + 18; radius: Theme.rLg; color: Theme.glass2
-                            Txt { id: ub; x: 14; y: 9; width: parent.width - 28; text: lc.talk ? lc.talk.title : "" } }
-                        Row { spacing: 10
-                            Icon { name: "check"; size: 14; color: Theme.pass; anchors.verticalCenter: parent.verticalCenter }
-                            Txt { tone: 2; text: lc.focusP ? "Made " + lc.focusP.name + " · " + F.pad(lc.focusP.head) : "" } }
-                        Btn { kind: "quiet"; small: true; icon: "arrow_up_right"; text: "Open the conversation"; onClicked: { Store.talkOpen = true; if (lc.talk) Store.openConv(lc.talk.id) } }
-                        Item { width: 1; height: 14 }
-                        Rectangle { width: parent.width; height: 1; color: Theme.rule }
-                        Head { text: "EARLIER" }
-                        Repeater { model: home.talks.slice(1)
-                            Rectangle { required property var modelData; width: parent.width; height: 40; radius: Theme.rMd
-                                color: em.containsMouse ? Theme.washHover : "transparent"
-                                Txt { x: 10; width: parent.width - 100; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.title; tone: 2; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-                                Txt { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; kind: "fine"; tone: 3; text: F.ago(parent.modelData.updated) }
-                                MouseArea { id: em; anchors.fill: parent; hoverEnabled: true; onClicked: { Store.talkOpen = true; Store.openConv(parent.modelData.id) } } } } } }
-                Item { width: 1; height: 18 }
-                Item { id: comp; width: parent.width; height: vc2.height
-                    StartComposer { id: vc2; width: parent.width; showStarts: false; latest: home.latest; onSketchWanted: Store.openSheet("sketch") } } }
-            // the design it was about
-            Rectangle { id: pane; x: lc.x0 + lc.colW + lc.gap; y: thread.y + 70; width: lc.paneW; height: thread.y + thread.height - y; radius: Theme.rPane
-                color: Theme.glass; border.color: Theme.glassEdge; clip: true
-                Rectangle { x: 10; y: 10; width: parent.width - 20; height: parent.height - 92; radius: Theme.rPane - 10; color: Theme.plate; clip: true
-                    MiniView { anchors.fill: parent; projectId: lc.focusP ? lc.focusP.id : ""; turning: true } }
-                Column { x: 20; anchors.bottom: parent.bottom; anchors.bottomMargin: 18; width: parent.width - 140; spacing: 4
-                    Txt { text: lc.focusP ? lc.focusP.name : ""; font.pixelSize: Theme.tH3; font.weight: Theme.wSemi; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-                    Txt { kind: "fine"; tone: 3; text: lc.focusP ? F.pad(lc.focusP.head) + " · " + home.recipeTitle(lc.focusP.recipe) + " · " + F.ago(lc.focusP.updated) : "" } }
-                Btn { anchors.right: parent.right; anchors.rightMargin: 16; anchors.bottom: parent.bottom; anchors.bottomMargin: 20; kind: "primary"; text: "Open"; icon: "arrow_up_right"
-                    onClicked: if (lc.focusP) Store.open(lc.focusP.id) } }
-            // the others, at the foot
-            Item { x: lc.x0; y: parent.height - lc.foot; width: lc.colW + lc.gap + lc.paneW; height: lc.foot - 24
-                Head { y: 0; text: "RECENT DESIGNS" }
-                Btn { anchors.right: parent.right; y: -6; kind: "quiet"; small: true; icon: "arrow_right"; text: "All " + F.plural(home.everything.length, "design"); keys: "Ctrl+O" }
-                Row { y: 26; width: parent.width; spacing: 10
-                    readonly property var rest: home.everything.filter(function (q) { return !lc.focusP || q.id !== lc.focusP.id }).sort(function (a, b) { return b.updated - a.updated }).slice(0, 4)
-                    Repeater { model: parent.rest
-                        Rectangle { required property var modelData; width: Math.floor((lc.colW + lc.gap + lc.paneW - 30) / 4); height: 64; radius: Theme.rLg
-                            color: Theme.glass; border.color: Theme.glassEdge
-                            DesignRow { anchors.fill: parent; p: parent.modelData; thumb: 40; color: "transparent" } } } } }
         }
     }
 
