@@ -53,7 +53,7 @@ _SNIP = re.compile(r"^([ \t]*)# --- snippet:\s*(.+?)\s*$(.*?)^[ \t]*# --- end sn
 _CACHE: dict = {}
 
 
-NOT_EXEMPLARS = {"corpus", "library"}                    # modules in this folder that are not designs
+NOT_EXEMPLARS = {"corpus", "library", "library_pack"}                   # modules in this folder that are not designs
 
 
 def _files() -> list[Path]:
