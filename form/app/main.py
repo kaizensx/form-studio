@@ -246,9 +246,18 @@ def main(argv=None) -> int:
     # its own toggles too (twice the frames of the caret alone, tests/journeys/stage_idle.py).
     app.styleHints().setCursorFlashTime(0)
     # the app icon (brand/build.py) in every size it ships in, so the dock, the taskbar and the title bar each pick a sharp one
+    # (macOS: Apple's icon grid; Windows: the rounded-square tiles of icon.ico; Linux: the hicolor silhouette)
     icon = QIcon()
-    for name in ("icon.png", "icon-512.png", "icon-256.png", "icon-128.png", "icon-64.png", "icon-32.png", "icon-16.png"):
-        icon.addFile(str(HERE / "assets" / name))
+    if sys.platform == "win32":
+        files = [HERE / "assets" / "windows" / f"icon-{px}.png" for px in (256, 64, 48, 40, 32, 24, 20, 16)]
+    elif sys.platform.startswith("linux"):
+        files = [HERE / "assets" / "linux" / "hicolor" / f"{px}x{px}" / "apps" / "form-studio.png"
+                 for px in (512, 256, 128, 64, 48, 32, 24, 22, 16)]
+    else:
+        files = [HERE / "assets" / n for n in ("icon.png", "icon-512.png", "icon-256.png", "icon-128.png", "icon-64.png",
+                                               "icon-32.png", "icon-16.png")]
+    for f in files:
+        icon.addFile(str(f))
     app.setWindowIcon(icon)
     # Tab reaches every control, not only text fields (macOS limits it to text fields unless "Keyboard navigation"
     # is on in System Settings). Sheets rely on this to keep the keyboard inside them.

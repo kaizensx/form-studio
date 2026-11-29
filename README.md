@@ -27,6 +27,7 @@ Open source, MIT licensed, on your own computer: macOS, Windows and Linux.</p>
   <a href="https://github.com/kaizensx/form-studio/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/kaizensx/form-studio/total?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/kaizensx/form-studio?label=licence&style=flat-square"></a>
   <a href="https://github.com/kaizensx/form-studio/discussions"><img alt="Discussions" src="https://img.shields.io/github/discussions/kaizensx/form-studio?style=flat-square"></a>
+  <a href="https://github.com/sponsors/kaizensx"><img alt="Sponsor" src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-db61a2?logo=githubsponsors&logoColor=white&style=flat-square"></a>
 </p>
 
 **Form Studio is an open-source CAD studio for AI agents.** Type what you need, drop a photo or a sketch, or bring a part. The agent of your choice writes a parametric design as code, and the CAD kernel builds it as a B-rep solid while you watch: features you can click, parameters you can change, and every revision checked on the solid itself. Take it out as STEP for your CAD program or a CNC shop, as meshes for renders and the web, or to your own slicer if you print. Everything runs on your computer.
@@ -942,7 +943,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/building-dark.svg">
-    <img src="docs/readme/building-light.svg" width="828" alt="The Form Studio 1.2.0 workspace, drawn, while a design builds: a sensor case, line 6 of the tree, Board screw holes, being built. The part stands with its size so far on dimension lines; the features built so far are solid and the rest of the design is a faint plot. The tree lists the 13 features in build order.">
+    <img src="docs/readme/building-light.svg" width="828" alt="The Form Studio 1.2.0 workspace, drawn, while a design builds: an ergonomic mouse shell written as code, line 2 of the tree, Thumb scoop, being built. The part stands with its size on dimension lines; the tree lists its 4 features in build order.">
   </picture>
 </p>
 
@@ -986,7 +987,7 @@ Start from words, a photo with a card or coin for scale, a sketch with real dime
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-move-dark.svg">
-    <img src="docs/readme/feature-move-light.svg" width="414" alt="Assemblies that move: the hinged box's lid swings on the lid hinge from 0 to 110 degrees; the lid hinge moves freely, 0 mm³ at 107 positions.">
+    <img src="docs/readme/feature-move-light.svg" width="414" alt="Assemblies that move: the pan-tilt head turns on its tilt joint from -90 to 90 degrees; tilt moves freely, 0 mm³ at 121 positions.">
   </picture>
 </p>
 
@@ -1237,6 +1238,14 @@ form tool get_project '{"project": "bracket"}'                                  
 **Contributing.** Design helpers, agent integrations, software adapters and measured results are all welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Branch from `dev` and open the pull request against it.
 
 **Security.** Report a vulnerability privately as described in [SECURITY.md](SECURITY.md). [Code of Conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Changelog](CHANGELOG.md)
+
+## Support the project
+
+Form Studio is free and open source, and it stays that way. If it saves you time or you build on it at work, you can
+support its development through [GitHub Sponsors](https://github.com/sponsors/kaizensx). Sponsorship pays for the
+build and test machines, the module mirror and the time that goes into the engine. Reporting a bug, sharing a measured
+result or a design in [Show and tell](https://github.com/kaizensx/form-studio/discussions/categories/show-and-tell)
+helps just as much.
 
 ## Licence
 

@@ -7,9 +7,10 @@ forward. Surfaces marked **done** changed on the `brand-matriz` branch; the othe
 
 | Surface | File | Read by |
 |---|---|---|
-| macOS app icon (Dock, Finder, Cmd-Tab) | `form/app/assets/icon.icns` (16 to 1024, @1x and @2x) | `packaging/form.spec` (`icon=`) |
-| Windows exe and taskbar | `form/app/assets/icon.ico` (16, 24, 32, 48, 64, 128, 256) | `packaging/form.spec` (`icon=`) |
-| Linux and every window's own icon | `form/app/assets/icon.png`, `icon-512/256/128/64/32/16.png` | `form/app/main.py` (`QIcon`) |
+| macOS app icon (Dock, Finder, Cmd-Tab) | `form/app/assets/icon.icns` (Apple's template; 16 to 1024, @1x and @2x) | `packaging/form.spec` (`icon=`) |
+| macOS window icon | `form/app/assets/icon.png`, `icon-512/256/128/64/32/16.png` | `form/app/main.py` (`QIcon`) |
+| Windows exe, taskbar, Explorer, window | `form/app/assets/icon.ico` (16, 20, 24, 32, 40, 48, 64, 256), `form/app/assets/windows/icon-*.png` | `packaging/form.spec`, `form/app/main.py` |
+| Linux window and icon theme | `form/app/assets/linux/hicolor/<size>/apps/form-studio.png`, `scalable/apps/form-studio.svg` | `form/app/main.py`; a future `.desktop` file (`Icon=form-studio`) |
 | Top bar: lockup on Home, mark beside a design's name | `Logo { size: 24 }` / `Logo { size: 18 }` | `form/app/qml/Form/TopBar.qml` |
 | The mark and wordmark in QML | `form/app/qml/Form/Logo.qml`, `LogoPaths.js` (generated) | About, Settings › software, first run |
 | Opening screen | `form/app/qml/Form/Splash.qml`: the reveal, then it lands on the top bar's logo | `form/app/qml/Main.qml` |

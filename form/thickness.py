@@ -130,6 +130,11 @@ class _Grid:
     def cell_ijk(self, X):
         return np.floor(X / CELL).astype(np.int64)
 
+    def counts(self, X, sid):
+        """How many triangles the cell of each point X[i] holds (what candidates() would pair it with)."""
+        k = self.key(self.cell_ijk(X), sid)
+        return np.where(k >= 0, np.searchsorted(self.keys, k, "right") - np.searchsorted(self.keys, k, "left"), 0)
+
     def candidates(self, ray, X, sid):
         """(ray index, triangle index) for every triangle in the cell of each point X[i] (ray[i] owns X[i])."""
         k = self.key(self.cell_ijk(X), sid)
@@ -159,29 +164,17 @@ def _cast(O, D, sid, tris, grid, cap, skip=None):
         if not len(active):
             break
         X = O[active] + D[active] * (k * CELL)
-        r, j = grid.candidates(active, X, sid[active])
         kend[active] = k
-        if len(r):
-            d, o = D[r], O[r]
-            p = np.cross(d, E2[j])
-            det = np.einsum("ij,ij->i", E1[j], p)
-            ok = np.abs(det) > 1e-14
-            inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
-            tv = o - A[j]
-            u = np.einsum("ij,ij->i", tv, p) * inv
-            q = np.cross(tv, E1[j])
-            v = np.einsum("ij,ij->i", d, q) * inv
-            t = np.einsum("ij,ij->i", E2[j], q) * inv
-            ok &= (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > EPS_T) & (t <= cap)
-            if ok.any():
-                r, j, t = r[ok], j[ok], t[ok]
-                prev = best.copy()
-                np.minimum.at(best, r, t)                   # per ray: the nearest; ties go to the lowest triangle index
-                at = t == best[r]
-                big = np.iinfo(np.int64).max
-                bt = np.where((btri >= 0) & (best == prev), btri, big)
-                np.minimum.at(bt, r[at], j[at])
-                btri = np.where(bt == big, -1, bt)
+        # the rays of this step in slices of at most PAIRS (ray, triangle) pairs: a dense part (a lattice's struts,
+        # thousands of small triangles to a cell) made hundreds of millions of pairs at once, some 17 GB
+        cnt = grid.counts(X, sid[active])
+        cum = np.cumsum(cnt)
+        cuts = np.searchsorted(cum, np.arange(PAIRS, int(cum[-1]) if len(cum) else 0, PAIRS), "right") if len(cum) else []
+        for s0, s1 in zip([0, *cuts], [*cuts, len(active)]):
+            if s1 <= s0:
+                continue
+            r, j = grid.candidates(active[s0:s1], X[s0:s1], sid[active[s0:s1]])
+            best, btri = _nearest(r, j, D, O, tris, cap, best, btri)
         done = best[active] <= (k + 0.5) * CELL
         active = active[~done]
     hit = btri >= 0
@@ -190,6 +183,37 @@ def _cast(O, D, sid, tris, grid, cap, skip=None):
     wall = hit & (opposed >= WALL_PARALLEL)
     t = np.where(wall, best + 1e-4, np.nan)            # from the surface point, not the origin nudged inside it
     return t, np.where(wall, btri, -1), kend, opposed
+
+
+PAIRS = 4_000_000          # (ray, triangle) pairs tested at once in _cast
+
+
+def _nearest(r, j, D, O, tris, cap, best, btri):
+    """Fold the hits of rays r on triangles j into best (nearest t per ray) and btri (its triangle)."""
+    A, E1, E2, TN = tris
+    if not len(r):
+        return best, btri
+    d, o = D[r], O[r]
+    p = np.cross(d, E2[j])
+    det = np.einsum("ij,ij->i", E1[j], p)
+    ok = np.abs(det) > 1e-14
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    tv = o - A[j]
+    u = np.einsum("ij,ij->i", tv, p) * inv
+    q = np.cross(tv, E1[j])
+    v = np.einsum("ij,ij->i", d, q) * inv
+    t = np.einsum("ij,ij->i", E2[j], q) * inv
+    ok &= (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > EPS_T) & (t <= cap)
+    if ok.any():
+        r, j, t = r[ok], j[ok], t[ok]
+        prev = best.copy()
+        np.minimum.at(best, r, t)                   # per ray: the nearest; ties go to the lowest triangle index
+        at = t == best[r]
+        big = np.iinfo(np.int64).max
+        bt = np.where((btri >= 0) & (best == prev), btri, big)
+        np.minimum.at(bt, r[at], j[at])
+        btri = np.where(bt == big, -1, bt)
+    return best, btri
 
 
 class ThicknessField:

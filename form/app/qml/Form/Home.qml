@@ -637,7 +637,12 @@ Item {
         openW: 44 + Theme.gap + home.colW - 52; fullH: home.height + home.winTop - home.historyTop - Theme.edge }
     Binding { target: Frame; property: "columnLogo"; value: history.logoItem; when: home.historyShown; restoreMode: Binding.RestoreNone }
     Binding { target: Frame; property: "columnLogo"; value: null; when: !home.historyShown; restoreMode: Binding.RestoreNone }
-    Component.onDestruction: Frame.columnLogo = null
+    // macOS, windowed: the column's head is its title bar. The window buttons stand in it, centred on its line and as
+    // far in from the glass's edge as everything else in the column (HomeHistory.inset); folded, that head is a capsule
+    // of its own (the buttons and the mark) with the rail under it.
+    Binding { target: Frame; property: "buttonsLeft"; value: home.historyShown && home.btnInset > 0 ? Theme.edge + history.inset : 0
+        restoreMode: Binding.RestoreNone }
+    Component.onDestruction: { Frame.columnLogo = null; Frame.buttonsLeft = 0 }
 
     // ── drop anything, anywhere on Home: photos, parts, drawings; a dropped link is a link ──
     DropArea {

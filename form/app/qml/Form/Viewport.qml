@@ -544,7 +544,12 @@ Item {
     onInsetTopChanged: { _fitIn = true; _fitDue.restart() }
     onInsetBottomChanged: { _fitIn = true; _fitDue.restart() }
     property bool _fitIn: false
-    Timer { id: _fitDue; interval: 0; onTriggered: vp._keepFit() }
+    // The framing follows the free area once it has settled: 120 ms, or two and a half frames where a frame takes
+    // longer (software rendering). A layout that changes in steps (the bar from a short talk to its suggestions is
+    // shorter for a moment between them, then taller while they lay out) was framed at each step, and the camera
+    // went closer, then back out.
+    Timer { id: _fitDue; onTriggered: vp._keepFit()
+        interval: { var ft = (view.renderStats && view.renderStats.frameTime) || 0; return Math.min(1500, Math.max(120, 2.5 * ft)) } }
     // A panel that opens or a window that shrinks can leave almost no free area, or an inset mid-glide that is not a
     // number yet: the free area never drops under 40 px, and the pull-back stays at most 4x, so the camera never runs
     // past its far plane and the view never goes black.

@@ -3,10 +3,11 @@
 
 Every part, number and check in these drawings comes from a run on this machine:
 
-  1. four designs are built in a scratch projects folder: one from a recipe (`form new`), one from an exemplar's
-     design code as a print design (form/exemplars/planetary_gearbox.py, sliced by your slicer), and two written as
+  1. four designs are built in a scratch projects folder, every one from design code and none from a built-in recipe:
+     an exemplar's code as a print design (form/exemplars/planetary_gearbox.py, sliced by your slicer), two written as
      build123d code the way an agent writes them (scripts/readme_designs/, through create_design, as plain 3D
-     models), so the CAD kernel builds the solids and the checks run on them;
+     models) and the showcase's pan-tilt head (showcase/pan-tilt-head/, its brief, plan and code), so the CAD kernel
+     builds the solids and the checks run on them;
   2. the triangle meshes and B-rep edges are read from the engine (`Studio.view`) and projected with the
      viewport's orbit camera (Viewport.qml: orbit angles, 26° field of view);
   3. check names and results, derived values (gear ratios), the assembly joint and its sweep come from the same run;
@@ -262,8 +263,11 @@ class Svg:
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 # The engine: two real designs, built, checked and sliced
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
-DESIGNS = {"hinged-box": ("Hinged box", "storage_box", ["lid=2"]),
-           "sensor-case": ("Sensor case", "enclosure", [])}      # the design the website's hero builds
+# no design here comes from a built-in recipe: everything public is drawn from designs written as code
+DESIGNS: dict = {}
+# the assembly that moves: an engineered showcase design (showcase/<slug>/: its brief, plan and design.py), built the
+# way an agent builds it, and the joint the card sweeps
+MOVE_ID, MOVE_JOINT = "pan-tilt-head", "tilt"
 # the print design (the checks, slicer and terminal cards): an exemplar's design code, created for printing and sliced
 PRINT_ID = "planetary-gearbox"
 PRINT_DESIGN = ("Planetary gearbox", "planetary_gearbox",
@@ -325,6 +329,22 @@ def engine(data_dir: Path) -> dict:
                     "brief": brief, "purpose": "model", "process": "cad", "plan": bid}
             subprocess.run([sys.executable, "-m", "form", "tool", "create_design", json.dumps(args)], cwd=ROOT, check=True,
                            stdout=subprocess.DEVNULL, env={**os.environ, "FORM_DATA": str(data_dir)})
+    if not (data_dir / MOVE_ID).exists():
+        sc = ROOT / "showcase" / MOVE_ID
+        brief = json.loads((sc / "brief.json").read_text(encoding="utf-8"))
+        print("building %s from its showcase design code…" % brief["name"], flush=True)
+        env = {**os.environ, "FORM_DATA": str(data_dir)}
+
+        def stool(t, a):
+            r = subprocess.run([sys.executable, "-m", "form", "tool", t, json.dumps(a)], cwd=ROOT, check=True,
+                               capture_output=True, text=True, env=env)
+            return json.loads(r.stdout)
+        bid = stool("design_brief", brief)["brief"]
+        stool("plan_design", {"brief": bid, **json.loads((sc / "plan.json").read_text(encoding="utf-8"))})
+        stool("create_design", {"name": brief["name"], "source": (sc / "design.py").read_text(encoding="utf-8"),
+                                "brief": brief["goal"], "purpose": "model", "process": "cad", "plan": bid, "refine": "off"})
+        # its checks, the joint's sweep among them (a model: exports and checks, no slice)
+        subprocess.run([sys.executable, "-m", "form", "run", MOVE_ID], cwd=ROOT, check=True, stdout=subprocess.DEVNULL, env=env)
     if not (data_dir / PRINT_ID).exists():
         from form import exemplars
         name, exemplar, brief = PRINT_DESIGN
@@ -344,7 +364,7 @@ def engine(data_dir: Path) -> dict:
     from form.studio import Studio
     st = Studio(config.load())
     out = {}
-    for pid in [*DESIGNS, PRINT_ID, *CODE_DESIGNS]:
+    for pid in [*DESIGNS, PRINT_ID, *CODE_DESIGNS, MOVE_ID]:
         state = json.loads(subprocess.run([sys.executable, "-m", "form", "state", pid], cwd=ROOT, check=True,
                                           capture_output=True, text=True, env={**os.environ, "FORM_DATA": str(data_dir)}).stdout)
         p = st.load(pid)
@@ -1069,7 +1089,7 @@ def hero(data, light: bool):
 # and the conversation's column beside the stage. The features, their names, their order and
 # their faces are the design's own (the recipe and Studio.view); the drawing stops the build at one of them.
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
-BUILDING_ID = "sensor-case"
+BUILDING_ID = "ergonomic-mouse-shell"
 
 
 def build_order(d) -> list:
@@ -1111,7 +1131,7 @@ MODES = ["Design", "Check", "Make", "Document"]
 
 def rail_names(data) -> list:
     """The project rail's designs, the newest first: the order the engine built them in, reversed."""
-    return [data[pid]["state"]["name"] for pid in reversed([*DESIGNS, *CODE_DESIGNS, PRINT_ID]) if pid in data]
+    return [data[pid]["state"]["name"] for pid in reversed([*DESIGNS, *CODE_DESIGNS, PRINT_ID, MOVE_ID]) if pid in data]
 
 
 def building(data, light: bool):
@@ -1841,19 +1861,27 @@ def f_proved(data, light):
 
 def f_move(data, light):
     title = "Assemblies that move"
-    d = data["hinged-box"]
+    d = data[MOVE_ID]
     asm = d["asm"]
-    joint = asm["joints"][0]
-    lid = next(pp for pp in asm["parts"] if pp["id"] == joint["part"])
-    M = np.array(lid["placement"]["m"])
+    joint = next(j for j in asm["joints"] if j["id"] == MOVE_JOINT)
+    # a joint moves its part and everything attached below it; every part stands where the assembly places it
+    moving = {joint["part"]}
+    while True:
+        more = {pt["id"] for pt in asm["parts"] if (pt.get("attach") or pt.get("parent")) in moving} - moving
+        if not more:
+            break
+        moving |= more
+    place = {pt["id"]: np.array(pt["placement"]["m"]) for pt in asm["parts"]}
+
+    def placed(arr, pid):
+        M = place.get(pid)
+        return arr if M is None else arr @ M[:, :3].T + M[:, 3]
     lo_deg, hi_deg = joint["range"]
     check = next(parse_check(c) for c in d["state"]["checks"] if joint["label"] in c and "moves" in c)
-    body_t = np.concatenate([m["tris"] for m in d["meshes"] if m["part"] != lid["id"]])
-    lid_t = np.concatenate([m["tris"] for m in d["meshes"] if m["part"] == lid["id"]])
-    lid_a = lid_t @ M[:, :3].T + M[:, 3]
-    be = d["part_edges"].get("body")
-    le = d["part_edges"].get(lid["id"])
-    le_a = le @ M[:, :3].T + M[:, 3]
+    body_t = np.concatenate([placed(m["tris"], m["part"]) for m in d["meshes"] if m["part"] not in moving])
+    lid_a = np.concatenate([placed(m["tris"], m["part"]) for m in d["meshes"] if m["part"] in moving])
+    be = np.concatenate([placed(e, k) for k, e in d["part_edges"].items() if k not in moving] or [np.zeros((0, 2, 3))])
+    le_a = np.concatenate([placed(e, k) for k, e in d["part_edges"].items() if k in moving] or [np.zeros((0, 2, 3))])
     o = np.array(joint["origin"])
     N = 12
     angles = [lo_deg + (hi_deg - lo_deg) * (1 - math.cos(math.pi * i / (N - 1))) / 2 for i in range(N)]
@@ -1898,7 +1926,7 @@ def f_move(data, light):
     svg.text(27, 66, joint["label"], 13, 500, p["ink3"])
     svg.text(27, 268, "%s · %s" % (check["label"], check["value"]), 13, 500, p["ink2"])
     card_words(svg, p, title, "Joints are swept through their whole range and checked for collisions, assembled, exploded or laid out to print.")
-    desc = ("%s: the %s's lid swings on the %s from %d to %d degrees; %s, %s." %
+    desc = ("%s: the %s turns on its %s joint from %d to %d degrees; %s, %s." %
             (title, d["state"]["name"].lower(), joint["label"].lower(), lo_deg, hi_deg, check["label"].lower(), check["value"]))
     return svg.render(desc)
 

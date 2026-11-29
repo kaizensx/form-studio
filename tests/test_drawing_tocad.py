@@ -16,6 +16,10 @@ sys.path.insert(0, str(ROOT))
 
 from form.drawing import render, tocad, views  # noqa: E402
 
+# PDF is drawn by Qt (the app extra); an engine-only install (CI's unit shards) reads the SVG and DXF of each fixture
+QT = render.qt_ready()
+FORMATS = ("svg", "dxf", "pdf") if QT else ("svg", "dxf")
+
 TMP = Path(tempfile.mkdtemp(prefix="form-tocad-"))
 
 
@@ -127,7 +131,7 @@ class Fixtures(unittest.TestCase):
         return conv, ver
 
     def test_block_with_counterbored_holes(self):
-        for fmt in ("svg", "dxf", "pdf"):
+        for fmt in FORMATS:
             conv, _ = self.check("block", fmt)
             holes = conv["model"]["holes"]
             self.assertEqual(len(holes), 2)
@@ -135,13 +139,13 @@ class Fixtures(unittest.TestCase):
                 self.assertAlmostEqual(d, want, delta=0.01)
 
     def test_flange_is_revolved_with_a_bolt_circle(self):
-        for fmt in ("svg", "dxf", "pdf"):
+        for fmt in FORMATS:
             conv, _ = self.check("flange", fmt)
             self.assertEqual(conv["model"]["route"], "revolve")
             self.assertEqual(conv["model"]["holes"][0]["n"], 4)
 
     def test_stepped_shaft_with_chamfers(self):
-        for fmt in ("svg", "dxf", "pdf"):
+        for fmt in FORMATS:
             conv, _ = self.check("shaft", fmt)
             self.assertEqual(conv["model"]["route"], "revolve")
             self.assertEqual(conv["model"]["axis"], "x")
@@ -152,7 +156,7 @@ class Fixtures(unittest.TestCase):
             self.assertEqual(conv["facts"]["scale"], "%d:%d" % tuple(_made(shape, vals)["scale"]))
 
     def test_l_bracket_with_fillets_and_holes_on_two_axes(self):
-        for fmt in ("svg", "dxf", "pdf"):
+        for fmt in FORMATS:
             conv, _ = self.check("lbracket", fmt)
             m = conv["model"]
             self.assertEqual(sorted(h["axis"] for h in m["holes"]), ["x", "z"])
@@ -172,7 +176,7 @@ class Fixtures(unittest.TestCase):
 
     def test_triage_routes_a_drawing(self):
         from form import triage
-        for fmt in ("pdf", "dxf", "svg"):
+        for fmt in reversed(FORMATS):
             t = triage.triage(fixture("block", fmt))
             self.assertEqual(t["route"], "drawing", t)
             self.assertIn("drawing_to_cad", t["steps"][0])
@@ -247,7 +251,7 @@ class InStudio(unittest.TestCase):
         shutil.rmtree(cls.data, ignore_errors=True)
 
     def test_run_makes_a_verified_design(self):
-        res = tocad.run(self.st, fixture("block", "pdf"), "Counterbored block")
+        res = tocad.run(self.st, fixture("block", "pdf" if QT else "svg"), "Counterbored block")
         self.assertEqual(res["status"], "ready")
         ver = res["verification"]
         self.assertGreaterEqual(ver["overlap"]["f1"], 0.99)

@@ -242,6 +242,7 @@ class _Held(QObject):
 class Bridge(QObject):
     reply = Signal(int, bool, "QVariant")
     keyHeld = Signal(str, bool)                # (key, down): X and Space on the stage (_Held)
+    fileSaved = Signal(str)                    # an engine file the person saved out (save): a moment of value (Store.sponsorMoment)
 
     def __init__(self, host: str, port: int, data_dir: str, version: str, parent=None):
         super().__init__(parent)
@@ -358,7 +359,10 @@ class Bridge(QObject):
         return "~" + self._data[len(home):] if self._data.startswith(home) else self._data
 
     dataDirShort = Property(str, _short, constant=True)
-    platform = Property(str, lambda self: sys.platform, constant=True)
+    # (a journey may draw another system's window, FORM_UITEST_PLATFORM=win32 or linux: the frame, the top row and the
+    # keys as there. Only under test; everything outside QML still runs as the system it is on.)
+    platform = Property(str, lambda self: (os.environ.get("FORM_UITEST_PLATFORM", "") if getattr(self, "under_test", False) else "")
+                        or sys.platform, constant=True)
 
     # -- app shell: reduced motion, read once at start ----------------------
     def _reduced(self) -> bool:
@@ -447,6 +451,7 @@ class Bridge(QObject):
             if res.status != 200:
                 return False
             Path(dest.toLocalFile()).write_bytes(data)
+            self.fileSaved.emit(api_path)
             return True
         except OSError:
             return False

@@ -251,6 +251,21 @@ Item {
         x: rail.x + st.railW + 12; width: parent.width - x; y: 1; height: parent.height - 2
         clip: true; boundsBehavior: Flickable.StopAtBounds
         contentHeight: page.implicitHeight + 28 + 40 + (saveBar.shown ? 56 : 0)
+        // The page keeps its place while its rows are laid out again (the settings, the modules or the plan answer
+        // a moment after the page opens, or after a choice is saved): rebuilt rows shrink the page for an instant,
+        // the view was pulled to the top by it and stayed there, and what was under the pointer moved away. Where
+        // the reader put the page is kept (_keepY: set by scrolling, by reveal() and by a tab's change) and given
+        // back as the page grows again; a page that stays shorter keeps its new end after a second.
+        property real _keepY: 0
+        property real _lastH: 0
+        onContentYChanged: if (contentHeight === _lastH) _keepY = contentY
+        onContentHeightChanged: {
+            _lastH = contentHeight
+            var y = Math.min(_keepY, Math.max(0, contentHeight - height))
+            if (Math.abs(contentY - y) > 0.5 && !moving) contentY = y
+            keepSettle.restart()
+        }
+        Timer { id: keepSettle; interval: 1000; onTriggered: pane._keepY = pane.contentY }
         ScrollBar.vertical: ScrollBar { width: 6; policy: pane.contentHeight > pane.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
         Column {
             id: page; x: 18; y: 27; width: pane.width - 18 - 30; spacing: 22
@@ -558,6 +573,9 @@ Item {
                     KV { first: true; k: "Version"; value: Bridge.version }
                     KV { k: "Interface"; value: "Qt " + Bridge.qtVersion + " · Python " + Bridge.pythonVersion }
                     KV { k: "Projects folder"; value: Bridge.dataDirShort } } }
+            Group { title: "Sponsor"; objectName: "settingsSponsor"; sub: "Form Studio is free and open source. If it helps you, you can sponsor its work."
+                Btn { objectName: "settingsSponsorBtn"; kind: "quiet"; icon: "heart"; text: "Sponsor on GitHub"; x: -13
+                    tip: "Opens github.com/sponsors/kaizensx in your browser"; onClicked: Store.sponsorOpen() } }
             Group { title: "Licences"; objectName: "settingsLicences"
                 LicencesView { width: parent.width } }
         } }

@@ -18,6 +18,9 @@ contact_links:
   - name: Documentation
     url: https://kaizensx.github.io/form-studio/docs/
     about: The guide, the MCP reference, compatibility and the changelog.
+  - name: Sponsor the project
+    url: https://github.com/sponsors/kaizensx
+    about: Support Form Studio's development through GitHub Sponsors.
   - name: Security vulnerability
     url: https://github.com/kaizensx/form-studio/security/advisories/new
     about: Report a vulnerability privately. Please do not open a public issue.

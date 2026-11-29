@@ -24,7 +24,7 @@ record of the choice.
 | `mark-16.svg`, `mark-24.svg`, `mark-32.svg` (and `-light`) | The mark for exactly 16, 24 and 32 px: the same shape with every corner on a whole pixel |
 | `mark-mono.svg` | The mark in one colour; the datum stays a separate square, so it reads without colour |
 | `wordmark.svg`, `wordmark-light.svg` | "Form Studio" alone, when the mark is already on screen |
-| `icon.svg` | The app icon (macOS grid: 824 px body in a 1024 px canvas) |
+| `icon.svg` | The macOS app icon (below) |
 | `animated-mark.svg`, `animated-lockup.svg` (and `-light`) | The reveal, in SVG and CSS (below) |
 | `animated-mark-static.svg` (and `-light`) | The reveal's last frame, for reduced motion or where nothing should move |
 | `web/` | Favicons, touch and manifest icons, the 1200 × 630 social card |
@@ -58,6 +58,27 @@ on it.
 **Pixel snapping.** At 16, 24 and 32 px the corners of the plate, the pocket and the datum are moved to the nearest
 whole pixel (`mark-16/24/32.svg`, the favicons, the app icon below 64 px). In the app, `Logo.qml` does the same at any
 size, on the device's own pixels. This is the only change made to the shape, and it is at most half a pixel.
+
+## App icons, one per system
+
+`build.py` draws each system's icon from the masters (`previews/os-icons.png` shows them at their common sizes on a
+light and a dark desktop):
+
+- **macOS** (`form/app/assets/icon.icns`, `icon.png`, `icon-16…512.png`): Apple's app-icon template. A 1024 canvas,
+  the body 824 × 824 centred (100 px of transparent margin), a continuous-corner rounded rectangle with a 185.4 px
+  corner (22.5 % of the body), and a soft drop shadow inside the margin (10 px down, 10 px blur, 30 % black). The body
+  is the room's dark, lit from above; the plate is 60 % of the body, placed on its optical centre (the weight of plate
+  and datum, halfway towards the middle of their square). Every slot of the iconset, 16 to 1024 at @1x and @2x; below
+  64 px the body and the mark are snapped to whole pixels and the plate is 70 % of the body.
+- **Windows** (`form/app/assets/icon.ico`: 16, 20, 24, 32, 40, 48, 64, 256; the PNGs in `form/app/assets/windows/`):
+  no squircle. A subtly rounded square (corner 1/8 of the side) in the room's dark, a pixel of air at the small
+  sizes, the plate snapped to the icon's pixels up to 64 px.
+- **Linux** (`form/app/assets/linux/hicolor/`: `16…512` PNGs and `scalable/apps/form-studio.svg`, the freedesktop
+  icon theme layout, icon name `form-studio`): the mark's own silhouette, no tile, with a soft edge and shadow so the
+  clay plate reads on light and dark panels; small sizes snapped. No `.desktop` file or AppStream metainfo ships yet;
+  one would say `Icon=form-studio`.
+
+The running app uses the same files for its windows: `form/app/main.py` picks each system's set.
 
 ## Clear space and minimum size
 
