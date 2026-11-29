@@ -42,7 +42,7 @@ export function inks() {
   return {
     light: L,
     alu: L ? 0xd9d8d4 : 0xaeb3b9, steel: L ? 0xaeb2b7 : 0x878d95, bought: L ? 0x5f636b : 0x40444b, rubber: 0x2a2b2e,
-    edge: L ? 0x2b2b2b : 0x0e1013, datum: new THREE.Color(css("--datum") || "#3ee6ff"),
+    edge: L ? 0x2b2b2b : 0x0b0b0c, datum: new THREE.Color(css("--datum") || "#3ee6ff"),
     cut: L ? 0x0a6f8b : 0x3ee6ff, cap: L ? 0x8fbfcc : 0x2f6573,
   };
 }

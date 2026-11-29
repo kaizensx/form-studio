@@ -7,17 +7,23 @@
 @font-face { font-family: "lucide"; src: url("../fonts/lucide-form.woff2") format("woff2"); font-display: block; }
 
 :root, .island {
-  color-scheme: dark; --nav-bg: rgba(22,24,28,.84); --shadow: 0 30px 80px -30px rgba(0,0,0,.7);
-  /* surfaces, lowest to highest */
-  --well: #111316; --plate: #16181c; --plate1: #1c1f23; --plate2: #23262b; --plate3: #2c3036; --plate4: #383c43;
-  /* ink */
-  --ink: #f4f3f1; --ink2: #a9a8a5; --ink3: #8b8a86; --ink3-app: #74736f; --ink4: #4c4b48;
-  --rule: rgba(255,255,255,.07); --rule2: rgba(255,255,255,.12); --rule3: rgba(255,255,255,.2);
-  --wash-hover: rgba(255,255,255,.055); --wash-press: rgba(255,255,255,.1); --wash-on: rgba(255,255,255,.085);
+  /* every colour below is Form Studio's own token (form/app/qml/Form/Theme.qml), dark and light, set here once */
+  color-scheme: dark; --nav-bg: rgba(11,11,12,.84); --shadow: 0 30px 80px -30px rgba(0,0,0,.7);
+  /* the app's room (Theme.qml `room`: top, upper wall, the lit floor, the foot) and its plates, lowest to highest */
+  --room0: #0a0a0b; --room1: #131314; --room2: #1b1b1c; --room3: #0d0d0e;
+  --well: #0e0e10; --plate: #0b0b0c; --plate1: #161617; --plate2: #1c1c1e; --plate3: #252527; --plate4: #313134;
+  /* ink (Theme.qml ink, ink2, ink3, ink4) */
+  --ink: #f4f3f1; --ink2: #a9a8a5; --ink3: #74736f; --ink3-app: #74736f; --ink4: #4d4c4a;
+  /* edges and washes: white at the app's alphas */
+  --rule: rgba(255,255,255,.09); --rule2: rgba(255,255,255,.13); --rule3: rgba(255,255,255,.2);
+  --wash-hover: rgba(255,255,255,.07); --wash-press: rgba(255,255,255,.12); --wash-on: rgba(255,255,255,.085);
   /* meaning */
-  --datum: #3ee6ff; --datum-ink: #101215; --datum-hi: #7ff0ff; --blueprint: #3ee6ff; --amber: #f2c36b;
+  --datum: #3ee6ff; --datum-ink: #0b0b0c; --datum-hi: #7ff0ff; --blueprint: #3ee6ff; --amber: #f2c36b;
   --signal: #ff6f51; --pass: #7bd88f; --clay: #d8d3c8; --focus: rgba(62,230,255,.6);
-  --key: 255,233,207; --glass: rgba(255,255,255,.07); --glass2: rgba(255,255,255,.14); --edge: rgba(255,255,255,.11); --send: #f4f3f1; --send-ink: #0b0b0c;
+  --key: 207,229,255; --keylight: #cfe5ff;
+  /* glass (Theme.qml glass, glass2, glassEdge, glassTint): a pane over the blurred room */
+  --glass: rgba(255,255,255,.07); --glass2: rgba(255,255,255,.14); --edge: rgba(255,255,255,.11);
+  --glass-tint: rgba(9,10,13,.2); --send: #f4f3f1; --send-ink: #0b0b0c;
   --lift: 0 24px 60px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.3);
   --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -26,30 +32,38 @@
   --ease-out: cubic-bezier(.23,1,.32,1); --ease-move: cubic-bezier(.77,0,.175,1); --ease-drawer: cubic-bezier(.32,.72,0,1);
   --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 22px; --r-xl: 26px;
   --wrap: 1200px; --gutter: clamp(16px, 4vw, 40px);
+  /* a stage that stays dark in both themes, as the app's 3D view does (Theme.qml plate1, dark) */
+  --dark-stage: #161617;
 }
 
 /* light theme: follows the system unless the visitor picked one (data-theme on <html>) */
 :root[data-theme="light"] {
   color-scheme: light; --nav-bg: rgba(238,236,232,.84); --shadow: 0 30px 70px -34px rgba(60,50,40,.35);
-  --well: #f6f5f2; --plate: #eeece8; --plate1: #f8f7f4; --plate2: #e6e3de; --plate3: #dcd9d3; --plate4: #cbc7c0;
-  --ink: #161616; --ink2: #5d5c59; --ink3: #6f6e6a; --ink4: #a5a39e;
-  --rule: rgba(22,22,22,.08); --rule2: rgba(22,22,22,.13); --rule3: rgba(22,22,22,.24);
-  --wash-hover: rgba(22,22,22,.045); --wash-press: rgba(22,22,22,.08); --wash-on: rgba(22,22,22,.065);
+  --room0: #e6e3de; --room1: #efede9; --room2: #f6f5f2; --room3: #e4e1dc;
+  --well: #ffffff; --plate: #eeece8; --plate1: #f4f2ef; --plate2: #f9f8f6; --plate3: #ffffff; --plate4: #e9e6e1;
+  --ink: #161616; --ink2: #5d5c59; --ink3: #8b8a86; --ink3-app: #8b8a86; --ink4: #b3b1ac;
+  --rule: rgba(20,17,14,.09); --rule2: rgba(20,17,14,.13); --rule3: rgba(20,17,14,.26);
+  --wash-hover: rgba(20,17,14,.05); --wash-press: rgba(20,17,14,.095); --wash-on: rgba(20,17,14,.065);
   --datum: #06708d; --datum-ink: #ffffff; --datum-hi: #055d76; --blueprint: #06708d; --amber: #a86a00;
   --signal: #c8452b; --pass: #1a7a3a; --focus: rgba(6,112,141,.55);
-    --key: 255,255,255; --glass: rgba(255,255,255,.62); --glass2: rgba(255,255,255,.95); --edge: rgba(255,255,255,.9); --send: #161616; --send-ink: #ffffff;
-    --lift: 0 24px 60px rgba(60,50,40,.16), 0 1px 3px rgba(60,50,40,.10);
+  --key: 255,255,255; --keylight: #ffffff;
+  --glass: rgba(255,255,255,.62); --glass2: rgba(255,255,255,.95); --edge: rgba(20,17,14,.10);
+  --glass-tint: rgba(245,242,237,.5); --send: #161616; --send-ink: #ffffff;
+  --lift: 0 24px 60px rgba(60,50,40,.16), 0 1px 3px rgba(60,50,40,.10);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light; --nav-bg: rgba(238,236,232,.84); --shadow: 0 30px 70px -34px rgba(60,50,40,.35);
-    --well: #f6f5f2; --plate: #eeece8; --plate1: #f8f7f4; --plate2: #e6e3de; --plate3: #dcd9d3; --plate4: #cbc7c0;
-    --ink: #161616; --ink2: #5d5c59; --ink3: #6f6e6a; --ink4: #a5a39e;
-    --rule: rgba(22,22,22,.08); --rule2: rgba(22,22,22,.13); --rule3: rgba(22,22,22,.24);
-    --wash-hover: rgba(22,22,22,.045); --wash-press: rgba(22,22,22,.08); --wash-on: rgba(22,22,22,.065);
+    --room0: #e6e3de; --room1: #efede9; --room2: #f6f5f2; --room3: #e4e1dc;
+    --well: #ffffff; --plate: #eeece8; --plate1: #f4f2ef; --plate2: #f9f8f6; --plate3: #ffffff; --plate4: #e9e6e1;
+    --ink: #161616; --ink2: #5d5c59; --ink3: #8b8a86; --ink3-app: #8b8a86; --ink4: #b3b1ac;
+    --rule: rgba(20,17,14,.09); --rule2: rgba(20,17,14,.13); --rule3: rgba(20,17,14,.26);
+    --wash-hover: rgba(20,17,14,.05); --wash-press: rgba(20,17,14,.095); --wash-on: rgba(20,17,14,.065);
     --datum: #06708d; --datum-ink: #ffffff; --datum-hi: #055d76; --blueprint: #06708d; --amber: #a86a00;
     --signal: #c8452b; --pass: #1a7a3a; --focus: rgba(6,112,141,.55);
-    --key: 255,255,255; --glass: rgba(255,255,255,.62); --glass2: rgba(255,255,255,.95); --edge: rgba(255,255,255,.9); --send: #161616; --send-ink: #ffffff;
+    --key: 255,255,255; --keylight: #ffffff;
+    --glass: rgba(255,255,255,.62); --glass2: rgba(255,255,255,.95); --edge: rgba(20,17,14,.10);
+    --glass-tint: rgba(245,242,237,.5); --send: #161616; --send-ink: #ffffff;
     --lift: 0 24px 60px rgba(60,50,40,.16), 0 1px 3px rgba(60,50,40,.10);
   }
 }
@@ -59,7 +73,8 @@
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 72px; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
-  margin: 0; background: var(--plate); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.6;
+  margin: 0; color: var(--ink);
+  background: radial-gradient(110% 85% at 50% 60%, var(--room2), var(--room1) 40%, var(--room0) 80%) fixed, var(--room0); font-family: var(--sans); font-size: 16px; line-height: 1.6;
   font-weight: 420; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
   overflow-x: clip;
 }
@@ -121,7 +136,7 @@ input[type=range]:focus-visible { outline: none; }
 input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--focus); }
 
 /* ---------- footer ---------- */
-.foot { border-top: 1px solid var(--rule); padding: 32px 0 48px; font-size: 14px; color: var(--ink3); }
+.foot { border-top: 1px solid var(--rule); padding: 32px 0 48px; font-size: 14px; color: var(--ink2); }
 .foot .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .foot nav a { text-decoration: none; color: var(--ink2); }
@@ -636,13 +651,13 @@ figure { margin: 0; }
 .fx-copy > p:not(.eyebrow) { color: var(--ink2); font-size: 16.5px; max-width: 32rem; margin: 0; }
 .fx .readout { margin: 6px 0 4px; }
 /* mesh to CAD: one drawn part, a line through it (site/js/recon.js). Dark in both themes, like the app */
-.wipe { margin: 0; padding: 12px; border-radius: var(--r-xl); background: #1c1f23; border: 1px solid var(--rule); }
-.wipe-frame { position: relative; aspect-ratio: 16 / 8.2; max-height: 72vh; border-radius: var(--r-sm); overflow: hidden; background: #191c20; --p: 50%; }
+.wipe { margin: 0; padding: 12px; border-radius: var(--r-xl); background: var(--dark-stage); border: 1px solid var(--rule); }
+.wipe-frame { position: relative; aspect-ratio: 16 / 8.2; max-height: 72vh; border-radius: var(--r-sm); overflow: hidden; background: var(--dark-stage); --p: 50%; }
 .wipe-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--slow) var(--ease-out); }
 .wipe-frame.ready canvas { opacity: 1; }
 .wipe-frame .ba-line { opacity: 0; transition: opacity var(--slow) var(--ease-out); }
 .wipe-frame.ready .ba-line { opacity: 1; }
-.wipe-frame .ba-line::after { width: 30px; height: 30px; margin: -15px; background: #191c20; border: 2px solid var(--datum); box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+.wipe-frame .ba-line::after { width: 30px; height: 30px; margin: -15px; background: var(--dark-stage); border: 2px solid var(--datum); box-shadow: 0 4px 18px rgba(0,0,0,.5); }
 .wipe-frame .ba-line::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 8px; margin: -4px -5px; z-index: 1;
   background: linear-gradient(90deg, var(--datum) 0 2px, transparent 2px 4px, var(--datum) 4px 6px, transparent 6px 8px, var(--datum) 8px 10px); }
 .wipe-frame .tag { position: absolute; top: 14px; background: rgba(7,7,8,.72); z-index: 1; }

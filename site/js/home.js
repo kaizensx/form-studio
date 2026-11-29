@@ -55,15 +55,6 @@ reveals();
   }
 }
 
-// panels catch a soft light where the pointer is
-if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
-  addEventListener("pointermove", (e) => {
-    const el = e.target.closest && e.target.closest(".gal-card, .cap-grid > li, .dm-stage, .ss");
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--px", `${e.clientX - r.left}px`); el.style.setProperty("--py", `${e.clientY - r.top}px`);
-  }, { passive: true });
-}
 
 Promise.all([import("./hero.js"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
 near($("#designs"), () => import("./gallery.js").then((m) => m.initGallery()).catch(console.error));

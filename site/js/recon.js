@@ -6,7 +6,8 @@ import * as THREE from "three";
 import { loadGLB, reducedMotion } from "./data.js";
 
 const $ = (s) => document.querySelector(s);
-const BG = 0x191c20, CLAY = 0xd8d3c8, WIRE = 0xb4beba, SLATE = 0x4a5250;
+const BG = 0x161617,   // --dark-stage: the app's dark plate1 (Theme.qml), dark in both themes
+      CLAY = 0xd8d3c8, WIRE = 0xb4beba, SLATE = 0x4a5250;
 const fmt = (n) => n.toLocaleString("en-US");
 const easeMove = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const upper = (a, x) => { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m + 1; else hi = m; } return lo; };
