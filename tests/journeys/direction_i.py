@@ -16,8 +16,8 @@ def _lead(ui):
     """The stage's left edge: the tool dock, or with the ribbon showing (no dock) the ribbon's left end."""
     if ui.exists("toolDock"):
         return _rect(ui, "toolDock")
-    r = _rect(ui, "toolRibbon")
-    return (r[0], r[1], 0, r[3])
+    r = _rect(ui, "toolRibbon")         # (the ribbon spans the window, owner-fix-1: the stage's own left edge)
+    return (float(ui.js("Frame.stageL")), r[1], 0, r[3])
 
 
 def run(ui):

@@ -592,7 +592,7 @@ QtObject {
     // A pipeline that starts by itself as a design opens is not news when it ends: the dock and the bar show it.
     property real _openT: 0
     property bool _jobQuiet: false
-    onPidChanged: { _openT = Date.now(); benchSel = ({}); benchOpen = false; benchSheetSel = ""; parts = []; hiddenParts = [] }
+    onPidChanged: { _openT = Date.now(); benchSel = ({}); benchOpen = false; benchSheetSel = ""; strengthSetup = null; benchSaid = ({}); parts = []; hiddenParts = [] }
     function track(id) { if (!id) return; job = id; jobSteps = []; _jobT0 = Date.now(); _jobQuiet = _jobT0 - _openT < 4000; _poll.restart(); _actTimer.start() }
     function _tick() {
         var id = job
@@ -2685,10 +2685,63 @@ QtObject {
         var e = benchEntry(id)
         if (e && e.by === "agent") { if (canAskReview) askReview(); else toast("Your agent does this one", "Open a conversation and ask for a design review: it looks, then records the critique."); return }
         if (e && e.by === "person") { if (stage !== "release") setStage("release"); toast("Only you can release", "Review the gate below, acknowledge each warning, then Approve."); return }
+        var said = Object.assign({}, benchSaid); delete said[id]; benchSaid = said
         ppost("/study", { id: id, force: !!force }).then(function (r) {
             if (r && typeof r.job === "string" && r.job) track(r.job)
+            else if (r && r.cached) toast((e ? e.label : id) + " is current", "Nothing changed since it ran for " + revWord(r.entry ? r.entry.rev : null) + ".")
+            // read live (no job: Fit, a print orientation): what it says now, at once
+            else if (r && r.entry) toast((e ? e.label : id) + (r.entry.headline ? ": " + r.entry.headline : " is up to date"), r.entry.detail || "")
             loadBench()
-        }, function (e2) { fail(e2); loadBench() })
+        }, function (e2) {                       // said in place on the row (BenchCard), and as a toast
+            var m = Object.assign({}, s.benchSaid); m[id] = (e2.message || "It did not start.") + (e2.hint ? " " + e2.hint : ""); s.benchSaid = m
+            fail(e2); loadBench()
+        })
+    }
+    // what a row last answered when it was run and refused (id → sentence), shown in place under its buttons
+    property var benchSaid: ({})
+    // ── every Bench button does something (owner-fix-1): the row's main button follows the entry's `next`
+    //    (form/benchcards.py next_step): run it, open its setup, install its module, open Settings, start a design ──
+    property var strengthSetup: null           // { entry: id } while the strength setup is open in that row's card
+    function benchDo(e) {
+        if (!e) return ""
+        var n = e.next || { kind: "run" }
+        if (n.kind === "setup") { if (stage !== benchModeOf(benchChapter(e))) setStage(benchModeOf(benchChapter(e))); benchPick(benchChapter(e), e); strengthSetup = { entry: e.id }; return "setup" }
+        if (n.kind === "install") { installModule(n.module, n.label); return "install" }
+        if (n.kind === "settings") { openSettings(n.page || "software"); return "settings" }
+        if (n.kind === "start") { benchStart(e); return "start" }
+        if (n.kind === "run" && n.id && n.id !== e.id) { runStudy(n.id, false); return "run:" + n.id }
+        if (n.kind === "none") { var m = Object.assign({}, benchSaid); m[e.id] = n.why || "It cannot run here."; benchSaid = m; return "none" }
+        runStudy(e.id, e.state === "current")
+        return "run"
+    }
+    // a row's play button and the sheet's foot: a step that is not a plain run goes through benchDo
+    function benchStep(e) { var n = e && e.next || { kind: "run" }; return ["setup", "install", "settings", "start", "none"].indexOf(n.kind) >= 0 || (n.kind === "run" && !!n.id && n.id !== e.id) ? n : null }
+    function benchAct(e) { if (!e) return ""; if (benchStep(e)) return benchDo(e); runStudy(e.id, e.state === "current"); return "run" }
+    function benchStepIcon(n) { return !n ? "" : ({ setup: "map_pin", install: "download", settings: "sliders_horizontal", start: "plus", run: "play", none: "" })[n.kind] || "" }
+    // install one module from a Bench row: the Modules page shows its progress; one that cannot be installed from here
+    // opens that page with what it needs
+    function installModule(mid, label) {
+        return checkSoftware().then(function (r) {
+            var it = softwareItem(mid)
+            openSettings("software")
+            if (it && it.installable && it.status !== "ok") { installSoftware([mid]); toast(label || "Installing", "Its progress is in Settings › Modules.") }
+            else if (it && it.status === "ok") toast((it.label || mid) + " is installed", "Run the study again.")
+            else toast(label || "Install the module", "Settings › Modules says what it needs.")
+        })
+    }
+    // save a strength study from the setup (StrengthSetup.qml), then run it when the engine is here
+    function defineStrength(definition) {
+        var at = strengthSetup ? strengthSetup.entry : "strength"
+        return ppost("/strength_define", { definition: definition }).then(function (r) {
+            toast("Strength study saved", "Held on " + F.plural(definition.fixtures.length, "face") + ", " + F.plural(definition.loads.length, "load") + ".")
+            strengthSetup = null
+            return pget("/bench").then(function (b) {
+                bench = b
+                var e2 = benchEntry(at)
+                if (e2 && e2.state !== "unavailable") runStudy(at, false)
+                return r
+            })
+        }, function (e2) { return { error: (e2.message || "It was not saved.") + (e2.hint ? " " + e2.hint : "") } })
     }
     // what a current entry opens: its own surface in the window, or its file
     function openStudy(e) {
@@ -2705,9 +2758,11 @@ QtObject {
         if (a === "servicePreflight") { openSheet("servicePreflight"); return }
         if (a === "parts") { openSheet("parts", { item: (selection && selection.items || []).filter(function (x) { return !!x.on })[0] || null }); return }
         if (a === "fit") { setStage("fit"); return }
-        if (a === "mass") { massOn = true; return }                                  // the readout and the centre of mass
+        if (a === "mass") { massOn = true; benchPick(benchChapter(e), e); return }    // the readout and the centre of mass, and its row
         if (a === "materials" || a === "tree") { if (stage !== "shape") setStage("shape"); return }   // Colour and material; the Program
         if (e.files && e.files.length) { Bridge.reveal(Bridge.fileUrl(e.files[0])); return }
+        // nothing of its own to open: its row, opened in its chapter (never nothing)
+        if (e.id) { var ch = benchChapter(e); if (stage !== benchModeOf(ch)) setStage(benchModeOf(ch)); benchPick(ch, e); return }
         if (e.stage && stage !== e.stage) setStage(e.stage)
     }
     // ── the Bench's one row grammar: what a row shows of an entry (Bench.qml, BenchCard.qml, BenchSheet.qml) ──

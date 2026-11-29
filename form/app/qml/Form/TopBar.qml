@@ -59,13 +59,13 @@ Item {
                     transform: Translate { x: hm.containsMouse && !hm.pressed ? -Theme.shift(2) : 0; Behavior on x { Glide { duration: Theme.fast } } } }
                 Logo { id: mark; anchors.verticalCenter: parent.verticalCenter; x: parent.width - width - 8; size: 18; word: !bar.work; opacity: bar.logoHeld ? 0 : 1 }
                 MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.home() }
-                Tip { show: hm.containsMouse && bar.work; below: true; text: "Back to all designs"; keys: "Ctrl+[" } }
+                Tip { show: hm.containsMouse && bar.work; below: true; clearTo: Frame.topClear; rest: 600; text: "Back to all designs"; keys: "Ctrl+[" } }
             Txt { id: pname; objectName: "designName"; visible: bar.work && !!Store.project; text: Store.project ? Store.project.name : ""; font.weight: Theme.wSemi; font.pixelSize: 14; font.letterSpacing: -0.15
                 anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase
                 width: Math.min(implicitWidth, Math.max(90, (bar.width - stages.natural) / 2 - left.x - (stateTag.visible ? 210 : 104) - (partial.visible ? 60 : 0))); elide: Text.ElideRight; wrapMode: Text.NoWrap
                 HoverHandler { id: ph }
                 MouseArea { objectName: "designCapsule"; anchors.fill: parent; anchors.margins: -7; cursorShape: Qt.PointingHandCursor; onClicked: Store.toggleOverview() }
-                Tip { show: ph.hovered && !!Store.recipe; below: true; keys: "Ctrl+I"; text: Store.overview ? "Close the Overview" : "Overview: the brief, what is known, the revisions" } }
+                Tip { show: ph.hovered && !!Store.recipe; below: true; clearTo: Frame.topClear; rest: 600; keys: "Ctrl+I"; text: Store.overview ? "Close the Overview" : "Overview: the brief, what is known, the revisions" } }
             Item { width: 5; height: 1; visible: pname.visible }
             // the revision. A commit lands here: the number takes the pass colour for a moment and comes to rest,
             // so saving a revision is seen where the revision is named.
@@ -100,7 +100,7 @@ Item {
             Tag { id: partial; objectName: "partialBadge"; visible: bar.work && !!Store.project && !!Store.partial; kind: "partial"; text: "partial"
                 anchors.verticalCenter: parent.verticalCenter
                 HoverHandler { id: pth }
-                Tip { show: pth.hovered; below: true; text: Store.project ? F.pad(Store.project.head) + " is a partial build. " + Store.partialLine : "" } }
+                Tip { show: pth.hovered; below: true; clearTo: Frame.topClear; rest: 600; text: Store.project ? F.pad(Store.project.head) + " is a partial build. " + Store.partialLine : "" } }
             // the design's menu (and, where there is no menu bar at the top of the screen, the app's)
             Btn { id: menuBtn; objectName: "titleMenu"; visible: bar.work || !Theme.mac; kind: "quiet"; small: true; icon: bar.work ? "chevron_down" : "menu"; tip: "Menu"
                 anchors.verticalCenter: parent.verticalCenter; active: appMenu.opened; onClicked: appMenu.opened ? appMenu.close() : appMenu.open()
@@ -175,7 +175,7 @@ Item {
                         width: Math.min(implicitWidth, Math.max(130, bar.width * 0.3 - 35)); elide: Text.ElideRight
                         text: Store.agentElsewhere ? Store.agentElsewhere.by + " is working on " + Store.agentElsewhere.name : "" } }
                 MouseArea { id: awm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Store.showElsewhere() }
-                Tip { show: awm.containsMouse; below: true; text: Store.agentElsewhere && Store.agentElsewhere.title ? "In “" + Store.agentElsewhere.title + "”. Click to open that conversation." : "Click to open it." } }
+                Tip { show: awm.containsMouse; below: true; clearTo: Frame.topClear; rest: 600; text: Store.agentElsewhere && Store.agentElsewhere.title ? "In “" + Store.agentElsewhere.title + "”. Click to open that conversation." : "Click to open it." } }
             // the printer a design made for printing prints on: a property of the print route, so only in Make
             PrinterChip { id: printer; anchors.verticalCenter: parent.verticalCenter; visible: Store.printUi && bar.work && Store.mode === "release"; roomy: bar.roomy; iconOnly: bar.width < 1400 }      // under 1400 px its name would push the stages off the window's centre line
             Item { visible: printer.visible || away.visible; width: 13; height: 18; anchors.verticalCenter: parent.verticalCenter
@@ -188,7 +188,7 @@ Item {
                     Txt { objectName: "searchKey"; mono: true; font.pixelSize: 11; font.weight: Theme.wMedium; tone: 3; text: Theme.keyText("Ctrl+K"); wrapMode: Text.NoWrap
                         anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase } }
                 MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.paletteOpen = true }
-                Tip { show: sm.containsMouse; below: true; text: "Search and commands"; keys: "Ctrl+K" } }
+                Tip { show: sm.containsMouse; below: true; clearTo: Frame.topClear; rest: 600; text: "Search and commands"; keys: "Ctrl+K" } }
             // the Bench, open: every study, route and document on one sheet
             Item { id: benchBtn; objectName: "benchButton"; visible: bar.work && !!Store.data; width: brow.implicitWidth + 18; height: 32; anchors.verticalCenter: parent.verticalCenter
                 Rectangle { anchors.fill: parent; radius: 16; color: bbm.pressed ? Theme.washPress : bbm.containsMouse || Store.benchOpen ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
@@ -197,13 +197,13 @@ Item {
                     Txt { mono: true; font.pixelSize: 11; font.weight: Theme.wMedium; tone: 3; text: Theme.keyText("Ctrl+B"); wrapMode: Text.NoWrap
                         anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase } }
                 MouseArea { id: bbm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.toggleBench() }
-                Tip { show: bbm.containsMouse; below: true; text: Store.benchOpen ? "Close the Bench" : "The Bench: every study, route and document"; keys: "Ctrl+B" } }
+                Tip { show: bbm.containsMouse; below: true; clearTo: Frame.topClear; rest: 600; text: Store.benchOpen ? "Close the Bench" : "The Bench: every study, route and document"; keys: "Ctrl+B" } }
             Item { width: 34; height: 32; anchors.verticalCenter: parent.verticalCenter
                 readonly property bool on: !!Store.sheet && Store.sheet.kind === "settings"
                 Rectangle { anchors.fill: parent; radius: 16; color: gm.pressed ? Theme.washPress : gm.containsMouse || parent.on ? Theme.washHover : "transparent"; Behavior on color { Tint {} } }
                 Icon { anchors.centerIn: parent; name: "sliders_horizontal"; size: 16; color: gm.containsMouse || parent.on ? Theme.ink : Theme.ink2 }
                 MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.openSettings("general") }
-                Tip { show: gm.containsMouse; below: true; text: "Settings"; keys: "Ctrl+," } }
+                Tip { show: gm.containsMouse; below: true; clearTo: Frame.topClear; rest: 600; text: "Settings"; keys: "Ctrl+," } }
         }
     }
 }

@@ -120,7 +120,11 @@ def run(ui):
     ui.check(abs(t[0] - gut - rail) <= 1 and abs(t[1] - pc[1]) <= 1 and abs(t[1] + t[3] - (ui.win.height() - gut)) <= 1,
              f"the conversation is a column on the left, with the gutters of the panes on the right ({gut}): {t}")
     lead = "toolDock" if ui.exists("toolDock") else "toolRibbon"
-    ui.check(_rect(ui, lead)[0] >= t[0] + t[2] + 8, f"the tools stand right of it: {_rect(ui, lead)}")
+    if lead == "toolDock":
+        ui.check(_rect(ui, lead)[0] >= t[0] + t[2] + 8, f"the tools stand right of it: {_rect(ui, lead)}")
+    else:                              # the ribbon is the frame's second row, over the column (owner-fix-1)
+        rb = _rect(ui, lead)
+        ui.check(rb[1] + rb[3] <= t[1] - 4, f"the ribbon stands over it, the second row of the frame: {rb} / {t}")
     # (the dock floats at the stage's edge and takes 60 px more; with the ribbon there is no dock)
     ui.check(float(ui.item("viewport").property("insetLeft")) >= t[0] + t[2] + (40 if lead == "toolDock" else 12), "the part is framed right of the column")
     ui.check(_apart(t, _rect(ui, "viewCube")), "it stays clear of the view cube")

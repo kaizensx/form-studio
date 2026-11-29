@@ -13,6 +13,7 @@ FORM_SPACE_REPORT=1 prints the numbers and checks nothing (the before pictures o
 import json
 import os
 
+import _layout
 from _lib import make, toasts_gone, wait_job
 
 DATA = "fresh"
@@ -38,7 +39,7 @@ def shot(ui, name):
     ui.hover("viewport", 0.5, 0.62)
     ui.settle(250)
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     img = img.scaled(int(img.width() * 2 / dpr), int(img.height() * 2 / dpr), Qt.KeepAspectRatio, Qt.SmoothTransformation)
     Path(out).mkdir(parents=True, exist_ok=True)
@@ -67,6 +68,13 @@ def frame(ui, what):
     print(f"FRAME {what}: top-row capsules {len(f['caps'])}, heights {hs}, centre lines {cs}", flush=True)
     if os.environ.get("FORM_SPACE_REPORT") != "1":
         ui.check(len(f["caps"]) >= 3 and len(hs) == 1 and len(cs) == 1, f"{what}: every top-row capsule is one height on one centre line: {hs} {cs}")
+    # owner-fix-1: the rail centred vertically, the ribbon's groups spread evenly on one centre line, and whatever
+    # stands under the ribbon on its left edge and width
+    rep = os.environ.get("FORM_SPACE_REPORT") == "1"
+    _layout.rail(ui, what, report=rep)
+    _layout.ribbon(ui, what, report=rep)
+    _layout.rows(ui, what, report=rep)
+    _layout.under(ui, what, report=rep)
 
 
 def measure(ui, what, tall=None, idle=False):

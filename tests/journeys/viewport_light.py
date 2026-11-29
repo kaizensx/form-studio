@@ -72,7 +72,7 @@ def measure(ui, name=None, sheet=True):
     """{part: mean luminance of the part's pixels, n: how many, frame: mean luminance of the free area, bright: share
     of free-area pixels brighter than 40}"""
     ui.settle(160)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     k = img.width() / max(1, ui.win.width())
     ox, oy, l, t, r, b = free_rect(ui)
     pts = ui.js(PICK % (l, t, r, b, 44, 30)) or []

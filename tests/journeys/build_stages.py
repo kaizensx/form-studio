@@ -28,7 +28,7 @@ def measure(ui):
     name, v = _viewport(ui)
     if v is None:
         return "", 0, 0
-    img = ui.win.grabWindow()
+    img = ui.grab()
     k = img.width() / max(1, ui.win.width())
     p = v.mapToScene(QPointF(0, 0))
     l, t = p.x() + float(v.property("insetLeft")), p.y() + float(v.property("insetTop"))

@@ -49,7 +49,10 @@ Rectangle {
     function pickSuggestion(m) { if (m.sheet) Store.openSheet(m.sheet); else if (m.review) Store.askReview(); else Store.send(m.prompt) }
     function toggle() { if (empty) { ta.forceActiveFocus(); return } Store.toggleTalk() }
     onXChanged: pane.place(); onYChanged: pane.place()
-    Glass { id: pane; source: Store.backdrop; z: -1; y: talk.leadH; width: parent.width; height: parent.height - talk.leadH; radius: talk.bar ? 26 : Theme.rPane }
+    // the folded project rail stands in this glass at its left (Main.qml, owner-fix-1): the glass reaches out to it
+    property real glassLeft: 0
+    Behavior on glassLeft { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Glass { id: pane; source: Store.backdrop; z: -1; y: talk.leadH; x: -talk.glassLeft; width: parent.width + talk.glassLeft; height: parent.height - talk.leadH; radius: talk.bar ? 26 : Theme.rPane }
     readonly property bool empty: Store.chatItems.length === 0 && !Store.chatBusy
     property var openGroups: ({})             // step group key → unfolded
     // suggestions for the open design, from its real state
@@ -704,8 +707,14 @@ Rectangle {
                                 Btn { small: true; kind: "quiet"; icon: "x"; anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter
                                     tip: "Remove"; onClicked: Store.dropLink(lchip.modelData.url) } } } } }
                 ScrollView {
+                    // It is one line only while idle and empty (slim). Holding words it grows to show all of them,
+                    // measured on the wrapped text at its own width (owner-fix-1: a request written into it was cut
+                    // after two lines), up to a cap, and scrolls after that.
                     id: sv; width: parent.width; clip: true
-                    height: Math.min(220, Math.max(talk.slim ? 52 : talk.bar ? 44 : 2 * 19 + 18, ta.implicitHeight))
+                    contentWidth: availableWidth
+                    readonly property real cap: Math.max(120, Math.min(260, Math.round(talk.popRoom * 0.4)))
+                    readonly property real need: Math.ceil(Math.max(ta.contentHeight, ta.font.pixelSize * 1.3) + ta.topPadding + ta.bottomPadding)
+                    height: Math.min(cap, Math.max(talk.slim ? 52 : talk.bar ? 44 : 2 * 19 + 18, need, ta.implicitHeight))
                     Behavior on height { NumberAnimation { duration: Theme.move(Theme.fast); easing.type: Easing.OutQuad } }
                     TextArea {
                         id: ta

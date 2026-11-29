@@ -21,6 +21,18 @@ def home(ui):
     ui.settle(500)
 
 
+def more_starts(ui):
+    """Open "More ways to start" under the composer: what it is made for, the agent and model, the makers."""
+    def shown():
+        o = ui.find(name="startOptions")
+        return o is not None and ui._shown(o)
+    if shown():
+        return
+    ui.click("homeMoreStarts")
+    ui.wait_until(shown, 3, "More ways to start")
+    ui.settle(300)
+
+
 def conv_events(ui):
     cid = ui.store.get("convId")
     return ui.api("/conversations/" + cid)["items"] if cid else []
@@ -43,6 +55,10 @@ def journey_blank(ui):
     ui.shot("start-home-empty")
     # printing is opt-in: a new person's next design is a 3D model and Home says nothing about printers
     ui.eq(ui.js("Store.newPurposeEffective"), "model", "a new design is a 3D model")
+    # Home is calm: the composer, one quiet line of starts, and More ways to start for the rest
+    opts = ui.find(name="startOptions")
+    ui.check(ui._shown(ui.item("startQuietRow")) and (opts is None or not ui._shown(opts)), "the options wait behind More ways to start")
+    more_starts(ui)
     # "Make it for" always offers Anything and Game asset; My printer only once printing is on
     ui.check(ui.sees("Anything", "startPurpose") and ui.sees("Game asset", "startPurpose"), "Make it for: Anything / Game asset")
     ui.check(not ui.sees("My printer", "startPurpose"), "no print choice while printing is off")
@@ -82,6 +98,7 @@ def journey_blank(ui):
 def journey_photo_reaches_the_agent(ui):
     home(ui)
     printing_on(ui)                                  # someone who prints: Home offers the purpose
+    more_starts(ui)
     ui.click_text("My printer", within=ui.item("startPurpose"))
     ui.wait_until(lambda: ui.js("Store.newPurposeEffective") == "print", 5, "the purpose back to printing")
     photo = Path(ui.files) / "desk-clip.png"

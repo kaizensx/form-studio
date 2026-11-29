@@ -265,11 +265,14 @@ Item {
         id: bar
         objectName: "gizmoBar"
         visible: gz.on && !!gz.vp.model
-        x: Math.round(Math.max(12, gz.vp.shownLeft + 12)); y: Math.round(gz.vp.shownTop + 12)
-        width: row.implicitWidth + 16; height: 34; radius: 12
+        // under the ribbon: on its left edge and as wide as it, one line high (the frame grid's lineH); without the
+        // ribbon, at the free stage's corner, sized to what it shows
+        readonly property bool onLine: gz.vp.lineW > 0
+        x: onLine ? Math.round(gz.vp.lineX) : Math.round(Math.max(12, gz.vp.shownLeft + 12)); y: onLine ? Math.round(gz.vp.lineY) : Math.round(gz.vp.shownTop + 12)
+        width: onLine ? Math.round(gz.vp.lineW) : row.implicitWidth + 16; height: Theme.lineH; radius: Theme.lineH / 2
         Row {
             id: row
-            x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+            x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 6
             Seg {
                 objectName: "gizmoMode"
                 anchors.verticalCenter: parent.verticalCenter

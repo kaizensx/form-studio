@@ -146,3 +146,72 @@ def starter(e: dict, cfg: dict | None = None) -> dict | None:
             return None                      # 3D printing is off: the way in is Settings, not a new design
     text = STARTERS.get(first)
     return {"text": text, "need": first, "label": WORKS_ON.get(first, "")} if text else None
+
+
+# entries whose Run needs something the person gives first, and the setup in the window that takes it
+# (form/app/qml/Form/StrengthSetup.qml): with nothing defined, Run opens the setup on the part instead of running empty
+SETUPS = {"strength": "strength", "print.strength": "strength"}
+SETUP_LABEL = {"strength": "Set up supports and loads"}
+# what a READY need (studies.READY) asks for, as the one step that clears it, and how its reason reads
+READY_FIX = {
+    "slice": ({"kind": "run", "id": "slice", "label": "Slice it first"}, ("slice",)),
+    "exports": ({"kind": "run", "id": "exports", "label": "Export STEP and STL first"}, ("step and stl",)),
+    "slicer": ({"kind": "settings", "page": "software", "label": "Set up a slicer in Settings"}, ("slicer",)),
+    "blender": ({"kind": "settings", "page": "software", "label": "Set up Blender in Settings"}, ("blender",)),
+    "freecad": ({"kind": "settings", "page": "software", "label": "Set up FreeCAD in Settings"}, ("freecad",)),
+}
+
+
+def _install(e: dict) -> dict | None:
+    """The module entry e runs, as the one step that makes it run here: {kind: install, module, label, size}."""
+    for mid in MODULES.get(e.get("id", ""), []):
+        m = _module(mid)
+        if m.get("kind") == "builtin":
+            continue
+        size = (m.get("size") or "").replace(" download", "")
+        return {"kind": "install", "module": mid, "label": f"Install the {m['label']}" + (f" · {size}" if size else ""),
+                "why": e.get("why") or ""}
+    return None
+
+
+def next_step(e: dict, cfg: dict | None = None) -> dict:
+    """What the Bench row's main button does now, so that no button is a silent no-op (owner-fix-1). kind:
+
+    run       Run starts the entry (a job the activity bar tracks, or a result at once); with "id", that entry first
+    setup     nothing is defined yet: Run opens the setup the entry needs on the part (setup: its name); "then" is
+              the step after it when the entry also cannot run here yet (an install)
+    install   a module it runs is not installed here: the button installs it (the label names it and its size)
+    settings  a setting or a program outside the design (page: the Settings page)
+    start     the design has nothing it works on: Home with a starter brief
+    agent     the agent does it; release: a person approves; running: it is running
+    none      nothing can be done from this row: `why` says why, and the row says it in place
+    """
+    sid, state, by = e.get("id", ""), e.get("state"), e.get("by")
+    why = e.get("why") or ""
+    if state == "n/a":
+        if e.get("start"):
+            return {"kind": "start", "label": "Start a design it works on", "why": why}
+        if "3D printing is off" in why:
+            return {"kind": "settings", "page": "general", "label": "Turn on 3D printing", "why": why}
+        return {"kind": "none", "why": why}
+    if by == "agent":
+        return {"kind": "agent", "label": "Ask your agent"}
+    if by == "person":
+        return {"kind": "release", "label": "Go to the release"}
+    if state == "running":
+        return {"kind": "running", "label": "Running…"}
+    setup = SETUPS.get(sid)
+    if setup and not (e.get("studies") or []):
+        out = {"kind": "setup", "setup": setup, "label": SETUP_LABEL[setup], "layers": sid == "print.strength",
+               "why": "Nothing is defined yet: say which faces are held and which are loaded, and with what."}
+        then = _install(e) if state == "unavailable" else None
+        if then:
+            out["then"] = then
+        return out
+    if state == "unavailable":
+        low = why.lower()
+        for n in e.get("needs") or []:
+            if n in READY_FIX and any(w in low for w in READY_FIX[n][1]):
+                return {**READY_FIX[n][0], "why": why}
+        return _install(e) or {"kind": "none", "why": why or "It cannot run on this computer yet."}
+    return {"kind": "run"}

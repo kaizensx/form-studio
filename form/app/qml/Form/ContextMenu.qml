@@ -15,7 +15,7 @@ Item {
         var f = m.feature, out = []
         if (feat) {
             out.push({ icon: "sliders_horizontal", text: "Edit parameters", key: "", run: function () { Store.pick(f) } })
-            out.push({ icon: "message_square", text: "Ask the agent about this feature…", key: "", off: !Store.chat.available, run: function () { Store.askAbout(f) } })
+            out.push({ icon: "message_square", text: "Ask the agent about this feature…", key: "", off: !Store.chat.available, why: "No agent is connected: Settings › Agents", run: function () { Store.askAbout(f) } })
             out.push({ icon: "focus", text: "Frame this feature", key: "F", run: function () { Store.select(f) } })
             out.push({ icon: "eye_off", text: "Hide feature", key: "H", run: function () { Store.toggleHidden(f) } })
             out.push({ icon: "copy", text: "Copy dimensions", key: "", run: function () { Store.copyDims(f) } })
@@ -29,7 +29,8 @@ Item {
         out.push({ icon: "keyboard", text: "Keyboard shortcuts", key: "?", run: function () { Store.openSheet("shortcuts") } })
         return out
     }
-    function go(it) { Store.ctxMenu = null; if (it && !it.off) it.run() }
+    // an item that cannot work now says why when it is clicked, never nothing
+    function go(it) { Store.ctxMenu = null; if (!it) return; if (it.off) { Store.toast(it.text.replace(/\u2026$/, ""), it.why || "Not available here.") ; return } it.run() }
 
     MouseArea { anchors.fill: parent; enabled: !!cm.m; acceptedButtons: Qt.AllButtons; onPressed: Store.ctxMenu = null; onWheel: function (w) { Store.ctxMenu = null; w.accepted = false } }
     Glass {
@@ -50,7 +51,7 @@ Item {
  }
         Column { id: col; x: 5; y: head.height; width: parent.width - 10
             Repeater { model: cm.items
-                Rectangle { id: row; required property var modelData
+                Rectangle { id: row; required property var modelData; required property int index; objectName: "ctxItem-" + index
                     width: parent.width; height: 30; radius: 10; opacity: modelData.off ? 0.4 : 1
                     color: rm.containsMouse && !modelData.off ? Theme.glass2 : "transparent"
                     Icon { x: 10; name: row.modelData.icon; size: 14; anchors.verticalCenter: parent.verticalCenter; color: rm.containsMouse ? Theme.datum : Theme.ink3 }

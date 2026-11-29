@@ -118,6 +118,7 @@ Glass {
         height: bs.sel ? Math.max(84, fc.implicitHeight + 28, pic.visible ? pic.height + 28 : 0) : 0; visible: !!bs.sel; radius: 14; color: Theme.alpha(Theme.lineBase, Theme.dark ? 0.045 : 0.035); border.color: Theme.rule
         readonly property bool off: !!bs.sel && (bs.sel.state === "unavailable" || bs.sel.state === "n/a")
         readonly property var card: bs.sel && bs.sel.card ? bs.sel.card : null
+        readonly property var step: bs.sel ? Store.benchStep(bs.sel) : null
         readonly property var ex: card && card.example ? card.example : null
         // the example: a picture Form Studio rendered from a bundled sample (never a stock image), with what it shows
         Rectangle { id: pic; objectName: "benchExample"; x: 14; y: 14; visible: !!foot.ex && bs.width >= 760
@@ -146,9 +147,10 @@ Glass {
             Txt { objectName: "benchFootRequest"; visible: text !== ""; width: parent.width; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.WrapAnywhere
                 text: bs.sel && !foot.off ? Store.benchRequest(bs.sel).split("\n")[0] : "" } }
         Row { id: fb; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-            Btn { objectName: "benchFootRun"; kind: "primary"; visible: !!bs.sel && !foot.off && bs.sel.state !== "running"
-                text: !bs.sel ? "" : bs.sel.by === "agent" ? "Ask your agent" : bs.sel.by === "person" ? "Go to the release" : bs.sel.state === "current" ? "Run again" : "Run"
-                onClicked: { var e = bs.sel; if (e.by !== "engine") Store.benchOpen = false; Store.runStudy(e.id, e.state === "current") } }
+            Btn { objectName: "benchFootRun"; kind: "primary"; visible: !!bs.sel && (!foot.off || !!foot.step && foot.step.kind !== "start" && foot.step.kind !== "none") && bs.sel.state !== "running"
+                text: !bs.sel ? "" : foot.step ? foot.step.label || "Run" : bs.sel.by === "agent" ? "Ask your agent" : bs.sel.by === "person" ? "Go to the release" : bs.sel.state === "current" ? "Run again" : "Run"
+                // a step that is done on the part or in Settings (a setup, an install) closes the sheet first
+                onClicked: { var e = bs.sel; if (e.by !== "engine" || foot.step) Store.benchOpen = false; Store.benchAct(e) } }
             Btn { objectName: "benchFootStart"; kind: "primary"; visible: !!bs.sel && bs.sel.state === "n/a" && !!bs.sel.start; text: "Start"
                 tip: bs.sel && bs.sel.start ? "Opens a new design with this written for you: “" + bs.sel.start.text + "”" : ""
                 onClicked: Store.benchStart(bs.sel) }

@@ -2,17 +2,25 @@ import QtQuick
 import "F.js" as F
 
 // The project rail of a workspace: Home, the Bench, the designs you worked on last with how many conversations each
-// has, Trash and Settings. Folded it is a column of 44 px icons that takes no width from the stage: beside the
-// conversation's column it stands at the window's edge and the column gives it the room; with the conversation
-// folded to the bar it stands under the tool dock, in the dock's own column. Opened (remembered) it is 220 px with
-// the names, and the conversation and the stage move right of it.
+// has, Trash and Settings. Folded it is a floating capsule of 44 px icons, centred vertically between the top row and
+// the window's foot at every size: beside the conversation's column it stands at the window's edge and the column
+// gives it the room; with the conversation folded to the bar it stands on the stage's left edge, and the stage, the
+// ribbon and the dock start right of it. Opened (remembered) it is a 220 px pane with the names, and the conversation
+// and the stage move right of it.
 Glass {
     id: pr
     objectName: "projectRail"
     property bool col: false                  // the conversation is a column (Main.qml): the rail is full height beside it
     property real fullH: 600                  // the window's height under the top row
     readonly property bool open: Frame.railOpen
-    readonly property bool tall: open || col
+    // only the opened rail is a full-height pane; folded it is a capsule sized to its rows, centred vertically
+    // (Main.qml), beside the conversation's column or on the stage's left edge
+    readonly property bool tall: open
+    // part of the conversation's column (owner-fix-1): no glass of its own, the column's glass is behind it, and a hairline
+    // between it and the conversation
+    property bool inColumn: false
+    bare: inColumn && !open
+    Rectangle { visible: pr.inColumn && !pr.open; x: pr.width + 5; y: 10; width: 1; height: pr.fullH - 20; color: Theme.rule }
     radius: open ? Theme.rPane : 22
     width: open ? 220 : 44
 
@@ -28,14 +36,13 @@ Glass {
     }
     readonly property int trashed: Store.studio && Store.studio.trash ? Store.studio.trash : 0
     // how many designs fit: the rows that are always there (5 × 34 px folded, 38 opened) and two rules; in a low window
-    // under the dock (`tight`) the rail keeps Projects, Home, the Bench and Settings, and Trash is a click away when opened
-    readonly property real avail: tall ? fullH : Math.max(0, Frame.footTop - 12 - (Frame.dockFoot + 12))
+    // (`tight`) the rail keeps Projects, Home, the Bench and Settings, and Trash is a click away when opened
+    readonly property real avail: fullH
     readonly property int rowH: open ? 38 : 34
     readonly property bool tight: !tall && avail < 12 + 5 * rowH + 18
     readonly property int fit: tight ? 0 : Math.max(0, Math.min(open ? 8 : 6, designs.length, Math.floor((avail - 12 - 5 * rowH - 18) / rowH)))
     readonly property var recent: designs.slice(0, fit)
     height: tall ? fullH : col1.implicitHeight + 12
-    visible: Store.screen === "work" && (tall || avail >= 12 + 4 * rowH)
     Component.onCompleted: Store.loadConvs()
     Connections { target: Store; function onPidChanged() { Store.loadConvs() } }
 

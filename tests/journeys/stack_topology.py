@@ -46,7 +46,7 @@ def gap_faces_seen(ui, r):
     ui.check(res(ui, "Store.viewer.xray") is True, "the parts are x-rayed while the stack-up is drawn")
     ui.wait_until(lambda: res(ui, "Store.viewer.ghostParts") > 0.999, 3, "the veil")
     ui.settle(300)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     k = img.width() / ui.win.width()
     vp = ui.item("viewport")
     for f in r["draw"]["faces"]:

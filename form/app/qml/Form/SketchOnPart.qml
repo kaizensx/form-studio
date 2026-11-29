@@ -24,6 +24,7 @@ Item {
     property real capX: 0                      // the tool capsule's fixed place, and how wide it may be
     property real capY: 0
     property real capMax: 600
+    property bool capFill: false               // the capsule takes the whole width (the ribbon's, under it)
     property real midX: width / 2              // the stage's centre line, and its foot
     property real footL: capX                  // the foot of the stage is free from here to here (no view cube down there)
     property real footR: capX + capMax
@@ -914,7 +915,7 @@ Item {
     }
     ToolCapsule {
         id: cap; objectName: "sketchCapsule"; source: so.source; visible: so.busyHere; z: 5
-        x: so.capX; y: so.capY; maxWidth: so.capMax; wrap: false; titleMax: Math.max(72, Math.min(200, so.capMax * 0.26))
+        x: so.capX; y: so.capY; maxWidth: so.capMax; minWidth: so.capFill ? so.capMax : 0; wrap: false; titleMax: Math.max(72, Math.min(200, so.capMax * 0.26))
         title: so.picking ? ({ extrude: "Extrude", cut: "Cut", revolve: "Revolve" }[so.kind] || "Sketch")
              : so.mode === "edit" ? "Sketch of " + (Store.featureById(so.props.feature) || { label: so.props.feature }).label
              : "Sketch " + F.pad((Store.recipe && so.mode !== "new" ? Store.recipe.features.length : 0) + 1).slice(1)

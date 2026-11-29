@@ -29,7 +29,7 @@ def free_rect(ui):
 def not_blank(ui, what, need=6):
     """The middle 40% of the free area holds at least `need` sampled pixels that are not the clear colour."""
     ui.settle(120)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     k = img.width() / max(1, ui.win.width())
     l, t, r, b = free_rect(ui)
     cx, cy, w, h = (l + r) / 2, (t + b) / 2, (r - l) * 0.4, (b - t) * 0.4

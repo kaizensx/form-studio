@@ -71,7 +71,7 @@ Glass {
                         x: tl.width + 6; y: Math.round(parent.height / 2 + Theme.capBase - 4.5 - height / 2)
                         color: tabs.noteColor(tab.note[1]); Behavior on color { Tint {} } } }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.setStage(tab.modelData.id) }
-                Tip { show: tm.containsMouse; below: true; text: (tab.note[0] ? tab.note[0] + ". " : "") + tab.modelData.hint
+                Tip { show: tm.containsMouse; below: true; clearTo: Frame.topClear; rest: 600; text: (tab.note[0] ? tab.note[0] + ". " : "") + tab.modelData.hint
                       keys: Theme.modeMod + "+" + Store.stageKey[tab.modelData.id] }
             }
         }

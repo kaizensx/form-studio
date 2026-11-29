@@ -32,7 +32,7 @@ def crop(ui, items, name, pad=10):
     from pathlib import Path
     from PySide6.QtCore import QRect, Qt
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     rs = [rect(ui, i) for i in items]
     x0, y0 = min(r[0] for r in rs) - pad, min(r[1] for r in rs) - pad
@@ -78,7 +78,8 @@ def run(ui):
     ui.wait_until(lambda: ui.js("Ws.tool") == "analyze" and ui.exists("toolCapsule"), 30, "a map takes Analyze with it")
     c = rect(ui, "toolCapsule")
     ui.check(c[3] <= 40.5, f"the capsule is one line, about 40 px: {c}")
-    ui.check(c[2] <= 0.6 * (rect(ui, "viewCube")[0] - rect(ui, "toolRibbon")[0]), f"sized to what it says, not stage-wide: {c}")
+    sl, sr = ui.js("Frame.stageL"), ui.js("Frame.stageR")       # under the ribbon, on the stage's edges (owner-fix-1)
+    ui.check(abs(c[0] - sl) <= 1 and abs(c[0] + c[2] - sr) <= 1, f"on the stage's edges, under the ribbon: {c} / {sl}..{sr}")
     ui.run_js("Store.setAnalysis('')")
     ui.wait_until(lambda: ui.js("Ws.tool") == "select" and not ui.exists("toolCapsule"), 3, "the map gone: Select, no capsule")
     ui.click("ribbon-analyze")
