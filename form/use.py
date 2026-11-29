@@ -9,7 +9,6 @@ run an optional engine asks `on(id, cfg)` first, so one that is switched off is 
     game.coacd      CoACD              [use] coacd              on
     robot.mujoco    MuJoCo             [use] mujoco             on
     exemplars.cadevolve  CADEvolve     [use] corpus             on
-    exemplars.library    study library [use] library            on    (only read when ~/FORM-library or $FORM_LIBRARY exists)
     blender, freecad, openscad, kicad  [use] <id>               on
     slicer.<kind>                      [use] <kind>             on
 
@@ -44,10 +43,6 @@ SWITCHES: dict[str, dict] = {
         "key": "use.corpus", "default": True, "name": "the Example library module",
         "effect": "On: the agent's example search adds reference CadQuery programs from this corpus after Form "
                   "Studio's own examples. Off: only Form Studio's examples."},
-    "exemplars.library": {
-        "key": "use.library", "default": True, "name": "the Study library",
-        "effect": "On: when a local CAD study library is on this computer, the agent's example search adds its models "
-                  "last, each with its licence. Off: it is never read."},
     "blender": {
         "key": "use.blender", "default": True, "name": "Blender",
         "effect": "On: photo renders, game-asset bakes and organic modelling steps run Blender in the background. "

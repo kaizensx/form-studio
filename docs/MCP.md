@@ -82,7 +82,7 @@ Rules:
 `design_examples` can also search a local CAD study library: a folder of indexed CAD models built outside Form
 Studio (`index.sqlite`, `emb.f16.npy`, `sig.f32.npy`, `sig_cols.json`, an embedding model and `curated/curated.json`).
 The folder is `$FORM_LIBRARY`, else `[exemplars] library` in studio.toml, else `~/FORM-library`. Without it the tool
-behaves exactly as before. Settings can switch it off (`[use] library`, or `FORM_USE_EXEMPLARS_LIBRARY=0`).
+behaves exactly as before. `[exemplars] library = "off"` or `FORM_USE_EXEMPLARS_LIBRARY=0` switches it off.
 
 - `query=...` ends with up to three library hits, tier `library`, always after Form's own exemplars.
 - `pattern=...` searches the library alone; words that name a mechanism search its assemblies.

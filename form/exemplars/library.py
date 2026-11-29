@@ -66,7 +66,7 @@ def library_dir() -> Path:
     try:
         from .. import config
         p = (config.load().get("exemplars") or {}).get("library")
-        if p:
+        if p and str(p).strip().lower() != "off":
             return Path(str(p)).expanduser()
     except Exception:                                   # noqa: BLE001
         pass
@@ -83,13 +83,17 @@ def installed(folder: Path | None = None) -> bool:
 
 
 def enabled() -> bool:
-    """Installed, and its "Use in Form Studio" switch is on (form/use.py, exemplars.library)."""
-    try:
-        from .. import use
-        if not use.on("exemplars.library"):
-            return False
-    except Exception:                                   # noqa: BLE001  (a copy loaded on its own: no switch)
-        pass
+    """Installed, and not switched off: FORM_USE_EXEMPLARS_LIBRARY=0 (or off/false/no) for one run, or
+    `[exemplars] library = "off"` in studio.toml."""
+    if os.environ.get("FORM_USE_EXEMPLARS_LIBRARY", "").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    if not os.environ.get("FORM_LIBRARY"):
+        try:
+            from .. import config
+            if str((config.load().get("exemplars") or {}).get("library", "")).strip().lower() == "off":
+                return False
+        except Exception:                               # noqa: BLE001
+            pass
     return installed()
 
 
