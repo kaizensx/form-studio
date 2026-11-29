@@ -77,6 +77,8 @@ ROUTES = {
     "photo_reference": "A photo to design from: sizes come from a reference object in it and stay assumed.",
     "sketch": "A Form Studio sketch: its JSON dimensions are authoritative over the picture.",
     "document": "A drawing or datasheet: read the pages, take dimensions as specified.",
+    "drawing": "A multi-view engineering drawing: rebuilt as editable CAD from its views and dimensions, then drawn "
+               "again and compared with it.",
     "profile": "A 2D drawing: its outlines are the profile of a part (extruded, revolved or cut) at the drawing's sizes.",
     "archive": "A zip: unpacked safely; each file in it has its own route.",
     "link": "A link: fetch it, then triage what it holds.",
@@ -608,6 +610,29 @@ def _word_route(text: str, intent: str = "") -> dict:
             "steps": ["propose_concepts: 3-4 structurally different designs, one line each", "stop: the person picks"]}
 
 
+def assess_views(path: Path) -> dict | None:
+    """A PDF, DXF or SVG that holds two or more orthographic views: the drawing route (form/drawing/tocad.py)."""
+    try:
+        from .drawing import tocad
+        d = tocad.detect(str(path))
+    except Exception:  # noqa: BLE001  (a file the view reader cannot take keeps its own route)
+        return None
+    if not d:
+        return None
+    facts = {"file": path.name, "format": d["format"], "bytes": path.stat().st_size, "views": d["views"],
+             "projection": d["projection"], "projection_source": d["projection_source"],
+             "dimensions_read": d["dimensions"], "evidence": "read from the file (vector lines and text)"}
+    return {"input": {"kind": "drawing", "path": str(path)}, "facts": facts, "class": None, "route": "drawing",
+            "prepare": [], "alternates": ["profile", "document"], "ask": None,
+            "why": f"An engineering drawing with {len(d['views'])} views ({', '.join(d['views'])}) and "
+                   f"{d['dimensions']} dimensions read from its text.",
+            "cannot": ["Raster drawings and PDFs without a text layer (no OCR).",
+                       "Features no view shows: they are reported as assumed or asked for."],
+            "steps": ["drawing_to_cad(path): views, dimensions, features, a design with every size a parameter, "
+                      "verified by drawing it again",
+                      "report verification.overlap and verification.dimensions as measured; on status ask, ask_user"]}
+
+
 def triage(source, intent: str = "", tolerance: float = 0.02) -> dict:
     """Assess anything the person brings and choose the route. source: a file path, a link, or their words."""
     t0 = time.perf_counter()
@@ -650,6 +675,8 @@ def triage(source, intent: str = "", tolerance: float = 0.02) -> dict:
                                   "measured) and nothing behind what it shows."],
                        "steps": ["look at the photo; scale from the reference object (bank card 85.60 x 53.98 mm)",
                                  "ask_measurement for any dimension that decides a fit", "design_guide -> create_design"]}
+            elif ext in DOCUMENT + VECTOR and (views := assess_views(p)) is not None:
+                out = views
             elif ext in DOCUMENT:
                 out = {"input": {"kind": "document", "path": str(p)}, "facts": {"file": p.name, "bytes": p.stat().st_size},
                        "class": None, "route": "document", "prepare": [], "alternates": [], "ask": None,

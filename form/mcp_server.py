@@ -837,7 +837,7 @@ def build() -> MCPServer:
         PDF, a sketch; anything else gets one message naming what is read. For a mesh it reads the file, repairs a copy and measures it: triangles, size, a guess at
         the units, open and non-manifold edges before and after the safe repairs, bodies, genus, and the share of the
         surface that is flat or ruled (what CAD makes) against sculpted. It returns the class (mechanical, organic,
-        mixed), the route (parametric, surface_body, mesh_body, assembly, reference_only; cad_reference, profile,
+        mixed), the route (parametric, surface_body, mesh_body, assembly, reference_only; cad_reference, drawing (a multi-view engineering drawing: drawing_to_cad), profile,
         archive, photo_reference, sketch, document, link, describe, concepts), why, the calls to make in order ("steps"),
         what will be prepared first (repair, working_copy), "cannot" (what this route will not give: say it), and
         "ask": one question, present only when the answer changes the result and is not in the file. Take the route
@@ -2290,6 +2290,25 @@ def build() -> MCPServer:
                 return check.run(st, st.load(project), source, rows, rev)
             except (FileNotFoundError, ValueError, RuntimeError) as e:
                 raise StudioError(str(e), "Give a local PDF, DXF, PNG, JPEG or WebP (fetch_link downloads one).")
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def drawing_to_cad(source: str, name: str | None = None, create: bool = True, page: int = 1) -> dict:
+        """Turn a 2D engineering drawing (multi-view, dimensioned; PDF with a text layer, DXF or SVG) into an editable
+        design: the views and the projection (first or third angle) are found, the dimensions read (vector text, no
+        OCR), the features recognised (extrusions, holes, counterbores, slots, fillets, chamfers, revolves) and
+        written as a FeatureDesign with every size a parameter: "specified" when it is a dimension on the drawing,
+        "assumed" when measured off the lines or inferred (each parameter says which). The design (purpose "model")
+        is then built, projected again by the drawing generator and compared with the input: verification.overlap
+        (share of line length matched within 0.1 mm, both ways) and verification.dimensions (every dimension read,
+        judged against the rebuilt B-rep). Report those numbers as measured. status "ask": missing views, views
+        that do not line up, a dimension no drawn length carries, a scale that disagrees: put the questions to the
+        person (ask_user); nothing was made. status "unreadable": a raster image or a PDF without text: say the
+        reason and the hint. create=False returns the source without making a design."""
+        st = studio()
+        def go():
+            from .drawing import tocad
+            return tocad.run(st, source, name, create=create, page=page)
         return await _run(go)
 
     @mcp.tool(annotations=RW)

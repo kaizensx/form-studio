@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- **A 2D engineering drawing becomes editable 3D CAD.** Give a dimensioned multi-view drawing (PDF with its text
+  layer, DXF or SVG) to `drawing_to_cad`, or let triage route it: Form Studio finds the views and the projection,
+  reads the dimensions, recognises the features and writes a design with every size a parameter, specified where
+  the drawing states it and assumed where it does not. It then draws the part again and reports how closely the
+  lines and every dimension match. Missing views or conflicting dimensions are asked about, never guessed.
+
 ### Changed
 
 - **Hiding the tools folds them to the side.** The eye at the ribbon's right end now narrows it, in one smooth glide,
