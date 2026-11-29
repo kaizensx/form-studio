@@ -1019,6 +1019,17 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
   or DXF entities exactly; an image through the agent's rows, each with its place on the sheet), and gives one row
   per dimension: expected and measured, the tolerance used, PASS, FAIL or UNSURE, a crop of the sheet and a render
   with the measured feature lit. Form Studio runs no OCR, so nothing it was not sure of is reported as read.
+- **From a 2D drawing to editable 3D CAD.** `drawing_to_cad` (and the triage route `drawing`) reads a multi-view
+  engineering drawing (a PDF's text layer and vector paths, DXF entities, SVG elements; no OCR, so raster drawings
+  are refused with what to send instead), finds the views and the projection (first or third angle, from the sheet,
+  else from where the plan view sits, reported as assumed), picks the scale the dimensions confirm, and recognises
+  extrusions, holes, counterbores, slots, fillets, chamfers and turned parts with bolt circles. The result is a
+  FeatureDesign in which every level, diameter, radius and position is a parameter: "specified" when it is a
+  dimension written on the drawing, "assumed" when it was measured off the lines or inferred, each with its note.
+  The design is built, projected again by the drawing's own hidden-line views and laid on the input: the share of
+  line length matched within 0.1 mm both ways and every dimension judged on the rebuilt B-rep are reported as
+  measured. Missing views, views that do not line up, a dimension no drawn length carries or a stated scale that
+  disagrees come back as questions, and nothing is made.
 
 ## Working with other software
 
@@ -1028,7 +1039,7 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 | OpenSCAD | Builds `.scad` designs; Customizer ranges become parameters |
 | Blender | Photoreal renders; its 3D-Print Toolbox checks when the add-on is installed |
 | Your slicer | Slices, and opens the 3MF or G-code in it |
-| Any MCP client | The full engine over 176 tools ([MCP reference](MCP.md)) |
+| Any MCP client | The full engine over 177 tools ([MCP reference](MCP.md)) |
 
 When a program's version outside the supported range is why something failed, the error names the supported versions
 and what to do.

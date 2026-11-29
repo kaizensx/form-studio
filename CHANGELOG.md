@@ -13,6 +13,11 @@
   a section with each part hatched differently, item balloons (ISO 6433), a parts list (ISO 7573: item, qty, part
   name, material) and only the overall and interface sizes. Then one dimensioned sheet per part follows. You get
   SVG, PDF and PNG for each sheet and one PDF of all of them. `kind="assembly_only"` makes the first sheet alone.
+- **A 2D engineering drawing becomes editable 3D CAD.** Give a dimensioned multi-view drawing (PDF with its text
+  layer, DXF or SVG) to `drawing_to_cad`, or let triage route it: Form Studio finds the views and the projection,
+  reads the dimensions, recognises the features and writes a design with every size a parameter, specified where
+  the drawing states it and assumed where it does not. It then draws the part again and reports how closely the
+  lines and every dimension match. Missing views or conflicting dimensions are asked about, never guessed.
 
 ### Fixed
 

@@ -34,7 +34,7 @@ Open source, MIT licensed, on your own computer: macOS, Windows and Linux.</p>
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/numbers-1-dark.svg">
-    <img src="docs/readme/numbers-1-light.svg" width="414" alt="176 MCP tools for any agent. 20 design skills your agent loads.">
+    <img src="docs/readme/numbers-1-light.svg" width="414" alt="177 MCP tools for any agent. 20 design skills your agent loads.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/numbers-2-dark.svg">
@@ -415,7 +415,7 @@ Bought parts: 4 x M6 x 16 countersunk screw (ISO 10642); 4 x M5 x 50 socket scre
 | **Edits on the part** | Drag a face, move, rotate or scale with the gizmo, or type a dimension on the model: each is one revision written into the design's code, refused with the reason when the design cannot take it. |
 | **Modules pinned from Form Studio's own mirror** | Every module, program and data file installs at the version it was tested with, checked by SHA-256. A daily compatibility watch runs each new upstream release through the adapters; setup lists what you have and what you need, checks its health and repairs it, and updates come in Stable, Preview and Dev channels with rollback. |
 | **A release you can check** | A nightly run of the suite on macOS, Windows and Linux, a release gate, signed build provenance and an SBOM on every download. |
-| **176 MCP tools** | Five new ones: `design_rules`, `intent_edit`, `repair_feature`, `design_table` and `explain_design`. |
+| **177 MCP tools** | Five new ones: `design_rules`, `intent_edit`, `repair_feature`, `design_table` and `explain_design`. |
 
 Every change is in the [changelog](CHANGELOG.md#120-2026-11-29).
 
@@ -441,7 +441,7 @@ Form Studio sits between your agent and the CAD kernel and keeps the record of w
 ```mermaid
 flowchart LR
   you(["You: words, a photo,<br/>a sketch, a part, a link"]) --> agent["Your agent<br/>app, model API or local model"]
-  agent -- "176 MCP tools · form CLI" --> engine["Form Studio engine<br/>parameters with provenance<br/>revisions · hashed outputs"]
+  agent -- "177 MCP tools · form CLI" --> engine["Form Studio engine<br/>parameters with provenance<br/>revisions · hashed outputs"]
   engine --> kernel["CAD kernel<br/>B-rep solids, feature by feature"]
   kernel --> checks["Checks<br/>solid · mesh · fits · joints"]
   checks --> release{{"You approve<br/>files frozen with SHA-256"}}
@@ -725,7 +725,7 @@ form tool get_project '{"project": "bracket"}'                                  
 | | |
 |---|---|
 | **Every command** | [docs/CLI.md](docs/CLI.md) |
-| **176 MCP tools** | [docs/MCP.md](docs/MCP.md) |
+| **177 MCP tools** | [docs/MCP.md](docs/MCP.md) |
 | **How the engine is built** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | **Strength studies and their verification** | [docs/STRENGTH.md](docs/STRENGTH.md) |
 | **Engineering calculators and their verification** | [docs/CALCULATORS.md](docs/CALCULATORS.md) |

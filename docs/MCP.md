@@ -117,7 +117,7 @@ instead.
 
 ## Tools at a glance
 
-176 tools. Read-only tools never change a project.
+177 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -190,6 +190,7 @@ instead.
 | [`drawing`](#drawing) | changes | Make the engineering drawing. A shop drawing made from the solid: views by OCCT hidden-line removal (first or third angle, a section through the bores, a detail of small features, an isometric), the largest ISO scale that fits the sheet (A4-A0, ANSI A-E), dimensions measured on the B-rep and placed without overlaps, an ISO 7200 title block. |
 | [`export_pmi`](#export_pmi) | changes | Export STEP AP242 with PMI. The solid as STEP AP242 with semantic PMI attached to its faces: every dimension of the drawing with its tolerance (fits as limits), the datums and the geometric tolerances, written through OCCT's XCAF document. |
 | [`check_drawing`](#check_drawing) | changes | Check a drawing against the part. |
+| [`drawing_to_cad`](#drawing_to_cad) | changes | Turn a 2D engineering drawing (multi-view, dimensioned; PDF with a text layer, DXF or SVG) into an editable design: the views and the projection (first or third angle) are found, the dimensions read (vector text, no OCR), the features recognised (extrusions, holes, counterbores, slots, fillets, chamfers, revolves) and written as a FeatureDesign with every size a parameter: "specified" when it is a dimension on the drawing, "assumed" when measured off the lines or inferred (each parameter says which). |
 | [`checkout_revision`](#checkout_revision) | changes | Make an earlier revision the head again (nothing is deleted). |
 | [`set_print_setup`](#set_print_setup) | changes | Set the print setup. Print orientation (as_modelled, on_back, on_front, on_left, on_right, inverted, or a "down:x,y,z" id from suggest_orientation), the acceptable total fit gap window, and whether the pipeline slices automatically. |
 | [`explore_alternatives`](#explore_alternatives) | read-only | Build a small grid of real variants (1-2 parameters, up to 5 values each) and rank them. |
@@ -621,7 +622,7 @@ profile), a zip of these (route archive: unpacked safely, each file with its own
 PDF, a sketch; anything else gets one message naming what is read. For a mesh it reads the file, repairs a copy and measures it: triangles, size, a guess at
 the units, open and non-manifold edges before and after the safe repairs, bodies, genus, and the share of the
 surface that is flat or ruled (what CAD makes) against sculpted. It returns the class (mechanical, organic,
-mixed), the route (parametric, surface_body, mesh_body, assembly, reference_only; cad_reference, profile,
+mixed), the route (parametric, surface_body, mesh_body, assembly, reference_only; cad_reference, drawing (a multi-view engineering drawing: drawing_to_cad), profile,
 archive, photo_reference, sketch, document, link, describe, concepts), why, the calls to make in order ("steps"),
 what will be prepared first (repair, working_copy), "cannot" (what this route will not give: say it), and
 "ask": one question, present only when the answer changes the result and is not in the file. Take the route
@@ -1751,6 +1752,27 @@ guess. The verdict is computed here (ISO 286 classes, written limits, or the she
 | `source` | string | yes |
 | `rows` | array \| null |  |
 | `rev` | integer \| null |  |
+
+### `drawing_to_cad`
+
+Turn a 2D engineering drawing (multi-view, dimensioned; PDF with a text layer, DXF or SVG) into an editable
+design: the views and the projection (first or third angle) are found, the dimensions read (vector text, no
+OCR), the features recognised (extrusions, holes, counterbores, slots, fillets, chamfers, revolves) and
+written as a FeatureDesign with every size a parameter: "specified" when it is a dimension on the drawing,
+"assumed" when measured off the lines or inferred (each parameter says which). The design (purpose "model")
+is then built, projected again by the drawing generator and compared with the input: verification.overlap
+(share of line length matched within 0.1 mm, both ways) and verification.dimensions (every dimension read,
+judged against the rebuilt B-rep). Report those numbers as measured. status "ask": missing views, views
+that do not line up, a dimension no drawn length carries, a scale that disagrees: put the questions to the
+person (ask_user); nothing was made. status "unreadable": a raster image or a PDF without text: say the
+reason and the hint. create=False returns the source without making a design.
+
+| Argument | Type | Required |
+|---|---|---|
+| `source` | string | yes |
+| `name` | string \| null |  |
+| `create` | boolean |  |
+| `page` | integer |  |
 
 ### `checkout_revision`
 
