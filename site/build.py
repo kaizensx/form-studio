@@ -31,6 +31,7 @@ SITE = ROOT / "site"
 OUT = SITE / "docs"
 BASE = "https://kaizensx.github.io/form-studio/"
 REPO = "https://github.com/kaizensx/form-studio"
+SPONSOR = "https://github.com/sponsors/kaizensx"
 
 # slug, source, nav title, one line for the index
 PAGES = [
@@ -139,6 +140,7 @@ PAGE = """<!doctype html>
 {body}
     </article>
 {pager}
+    <p class="docs-sponsor"><svg class="ic" aria-hidden="true"><use href="#ic-heart"/></svg>Form Studio is free and open source. <a href="https://github.com/sponsors/kaizensx">Sponsor the work</a></p>
   </main>
   <aside class="toc" aria-label="On this page">
 {toc}
@@ -218,10 +220,10 @@ def is_moving(f: Path) -> bool:
     return chrome.is_moving(f.name, f.read_bytes())
 
 
-# screenshots that still show the old five-stage window (Describe, Design, Fit, Review, Make): the site leaves them out
-# until docs/images has them retaken in the current layout
-OLD_UI = {"home.webp", "building.webp", "app-thickness.webp", "app-overhang.webp", "app-measure.webp", "release.webp",
-          "app-fit.webp", "print-sim.webp"}
+# screenshots that still show the old app (the five-stage window, or the old F mark before the Matriz): the site leaves
+# them out until docs/images has them retaken in the current window (site/assets/README.md lists them)
+OLD_UI = {"app-fit.webp", "app-measure.webp", "release.webp", "print-sim.webp",          # the five-stage window
+          "app-overhang.webp", "app-thickness.webp"}                                      # the old mark
 
 
 def label_cells(m: re.Match) -> str:
@@ -298,7 +300,8 @@ def main() -> int:
         text = (ROOT / source).read_text(encoding="utf-8")
         out, tokens = render(text)
         body = headings(rewrite(out, source))
-        src = f'<p class="src"><a href="{REPO}/blob/main/{source}">Edit this page</a> · <a href="{REPO}/issues/new?template=6-docs.yml">Report a mistake</a></p>'
+        src = (f'<p class="src"><a href="{REPO}/blob/main/{source}">Edit this page</a> · <a href="{REPO}/issues/new?template=6-docs.yml">Report a mistake</a></p>'
+               f'<p class="src sponsor"><a href="{SPONSOR}"><svg class="ic" aria-hidden="true"><use href="#ic-heart"/></svg>Sponsor the work</a></p>')
         page = PAGE.format(title=html.escape(title), desc=html.escape(desc), file=f"{slug}.html", base=BASE, repo=REPO,
                            nav=nav(slug), src=src, body=body, navhtml=NAVHTML, foothtml=FOOTHTML, group=group_of(slug),
                            toc=toc(tokens), pager=pager(slug))

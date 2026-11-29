@@ -59,7 +59,7 @@ body.landing { padding-top: 0; }
 .hx-list { display: none; }
 .hx-view.flat .hx-labels { position: absolute; inset: auto 0 80px auto; display: grid; gap: 8px; padding-right: var(--gutter); }
 .hx-view.flat .hx-labels li { position: static; transform: none; }
-@media (max-width: 719px) {
+@media (max-width: 899px) {
   .hx-track { height: 300vh; }
   .hx-copy { left: var(--gutter); right: var(--gutter); width: auto; gap: 18px; }
   .hx-copy h1 { font-size: clamp(2.5rem, 11vw, 3.3rem); }
@@ -346,3 +346,12 @@ body.landing { padding-top: 0; }
 .gal-card:hover, .gal-card.open, .cap-grid > li:hover, #download .dl a:hover { border-color: var(--rule3); }
 .dm-3d, .gal-v, .cap-v, .ss-view { background: transparent; }
 
+
+/* Download: one quiet card for sponsoring, after the downloads */
+.h-sponsor { display: flex; align-items: center; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap; margin-top: 28px;
+  padding: 20px 22px; border-radius: var(--r-lg); border: 1px solid var(--edge);
+  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+.h-sponsor b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
+.h-sponsor span { display: block; color: var(--ink2); font-size: 14.5px; max-width: 46rem; }
+.h-sponsor .btn { gap: 8px; }
+.h-sponsor .ic { width: 15px; height: 15px; fill: none; stroke: var(--datum); stroke-width: 1.8; }

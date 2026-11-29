@@ -81,7 +81,7 @@ export async function initHero(slug = "planetary-gearbox") {
 
   const resize = () => {
     const r = canvas.getBoundingClientRect();
-    W = Math.max(1, r.width); H = Math.max(1, r.height); narrow = innerWidth < 720;
+    W = Math.max(1, r.width); H = Math.max(1, r.height); narrow = innerWidth < 900;      // a tablet too: no room for labels beside the model
     renderer.setSize(W, H, false);
     lead.setAttribute("viewBox", `0 0 ${W} ${H}`);
     copy.style.setProperty("--fy", "0px");
@@ -191,6 +191,11 @@ export async function initHero(slug = "planetary-gearbox") {
         li.classList.toggle("left", S === "L");
         const col = S === "R" ? colR : colL;
         li.style.setProperty("--x", `${col.toFixed(1)}px`); li.style.setProperty("--y", `${o.y.toFixed(1)}px`);
+        // a label never runs past the edge of the screen: where its line does not fit, it wraps inside the room left
+        const room = Math.max(150, S === "R" ? W - 16 - col : col - 16);
+        li.style.maxWidth = `${room.toFixed(0)}px`;
+        li.style.whiteSpace = li.scrollWidth > room + 1 || li.style.whiteSpace === "normal" && li.offsetHeight > 22 ? "normal" : "";
+        li.style.flexWrap = li.style.whiteSpace ? "wrap" : "";
         const ex = S === "R" ? col - 12 : col + 12, mid = S === "R" ? Math.max(pt.x + 12, ex - 26) : Math.min(pt.x - 12, ex + 26);
         svg += `<path d="M${pt.x.toFixed(1)} ${pt.y.toFixed(1)} H${mid.toFixed(1)} L${ex.toFixed(1)} ${o.y.toFixed(1)}"/><circle class="dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="2.2"/>`;
       }
