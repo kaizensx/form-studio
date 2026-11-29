@@ -29,7 +29,7 @@ def crop(ui, item, name, pad=8):
     from pathlib import Path
     from PySide6.QtCore import QPointF, QRect, Qt
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     if isinstance(item, tuple):
         x, y, w, h = item

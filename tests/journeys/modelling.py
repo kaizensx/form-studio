@@ -56,7 +56,7 @@ def crop(ui, item, name):
         ui.settle(300)
     it = ui.item(item) if isinstance(item, str) else item
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     p = it.mapToScene(QPointF(0, 0))
     r = QRect(int((p.x() - 8) * dpr), int((p.y() - 8) * dpr), int((it.width() + 16) * dpr), int((it.height() + 16) * dpr))

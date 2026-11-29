@@ -9,17 +9,22 @@ Item {
     property string keys: ""
     property bool show: false
     property bool below: false           // under the control instead of over it (controls right under the top bar)
+    // below, it starts no higher than this window y: the top row's tips stand under the ribbon, never over its tools
+    // (Frame.topClear; -1 = right under the control)
+    property real clearTo: -1
+    property int rest: 450               // ms the pointer rests before it shows (the top row's: 600)
     anchors.fill: parent
     readonly property bool want: show && text !== ""
     onWantChanged: {
-        if (want) { tt.warm = Date.now() - Theme.tipSeen < 600; tt.delay = tt.warm ? 0 : 450; tt.visible = true }
+        if (want) { tt.warm = Date.now() - Theme.tipSeen < 600; tt.delay = tt.warm ? 0 : t.rest; tt.dropY = t.clearTo >= 0 ? Math.max(0, t.clearTo - t.mapToItem(null, 0, 0).y - t.height) : 0; tt.visible = true }
         else { if (tt.opened) Theme.tipSeen = Date.now(); tt.visible = false }
     }
     ToolTip {
         id: tt
         property bool warm: false
+        property real dropY: 0           // how much further down it stands to clear the ribbon
         timeout: 8000; padding: 0; margins: 6
-        y: t.below ? t.height + 6 : -implicitHeight - 6; x: Math.round((t.width - implicitWidth) / 2)
+        y: t.below ? t.height + 6 + dropY : -implicitHeight - 6; x: Math.round((t.width - implicitWidth) / 2)
         transformOrigin: t.below ? Popup.Top : Popup.Bottom
         contentItem: Row { padding: 7; leftPadding: 10; rightPadding: 10; spacing: 8
             Txt { text: t.text; font.pixelSize: 12; width: Math.min(implicitWidth, 280); lineHeight: 1.2 }

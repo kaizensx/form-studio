@@ -32,7 +32,7 @@ def crop(ui, items, name, pad=10):
     from pathlib import Path
     from PySide6.QtCore import QRect, Qt
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     rs = [rect(ui, i) for i in items]
     x0, y0 = min(r[0] for r in rs) - pad, min(r[1] for r in rs) - pad

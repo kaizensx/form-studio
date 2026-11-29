@@ -20,6 +20,8 @@ QtObject {
     // the line under the ribbon where the column, the stage, the cube and the pane all start (Workspace headY;
     // paneTop without the ribbon, and off a workspace)
     property real underTop: Theme.paneTop
+    // where a top-row tooltip may start: under the ribbon in a workspace, so it never covers the ribbon's tools
+    readonly property real topClear: Store.screen === "work" ? underTop : -1
     property real stageL: 0                // the stage's edges (Workspace stageL, stageR): what stands under the ribbon stands on them
     property real stageR: 0
     property real footTop: 0

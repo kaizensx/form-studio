@@ -303,7 +303,9 @@ Rules:
    24 px more at each rule), centred, so the four universal tools never move. Inside it every mode's groups are
    distributed evenly: the room a mode leaves, measured on what is drawn, is shared by all its rules, the one before
    Hide included, so the gaps are equal within a pixel and there is no empty stretch before Hide; the room before the
-   first tool and after Hide is the same. Captions, icons and labels stand on one centre line: an icon's middle and
+   first tool and after Hide is the same. A sparse mode does not scatter: a gap between its groups grows to 44 px at
+   most, and then the four stay at the left end, Hide at the right, and the mode's groups stand together in the middle
+   of the room between them. Captions, icons and labels stand on one centre line: an icon's middle and
    the middle of a word's capitals, within 1 px. A narrow band collapses as before (labels from the right, then More,
    then the captions); a tool is measured with the label it shows now.
 4. **Under the ribbon, the stage's edges.** Every capsule that opens under the ribbon (the tool options with the

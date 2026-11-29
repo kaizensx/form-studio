@@ -39,7 +39,7 @@ def shot(ui, name):
     ui.hover("viewport", 0.5, 0.62)
     ui.settle(250)
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     img = img.scaled(int(img.width() * 2 / dpr), int(img.height() * 2 / dpr), Qt.KeepAspectRatio, Qt.SmoothTransformation)
     Path(out).mkdir(parents=True, exist_ok=True)

@@ -19,12 +19,18 @@
   vertically on the left at every size, and it glides between the two.
 - **The ribbon's groups are spread evenly.** The tools stand in one block, one width in every mode, centred in the
   ribbon; each mode's groups share the room it leaves between all the rules, the one before Hide included, measured
-  on what is drawn, so there is no empty stretch before Hide and the four universal tools never move. Captions, icons
+  on what is drawn, so there is no empty stretch before Hide and the four universal tools never move. A sparse mode does not scatter: a
+  gap grows to 44 px at most, and the mode's groups then stand together in the middle. Captions, icons
   and labels stand on one centre line (the middle of a word's capitals), and a tool is measured with the label it
   shows now ("Hide dimensions").
 - **What opens under the ribbon stands on the stage's edges.** The tool options (Measure, Section, Analyze, Assembly
   with its sliders, Annotate), the sketch's capsule, the history and the gizmo's modes take the stage's left edge
   and its width up to the view cube, one line high (40 px, radius 20), and never cross the column or the pane.
+- **A request a tool writes names what is picked.** Sweep, Loft, Rib, Mirror, Draft, Split, Move face, Plane and Axis
+  write their request in the conversation with the names of the picked feature and faces, or ask for the picks in
+  words; never an empty slot. The conversation's composer grows to show all it holds (up to 40 % of the column, then
+  it scrolls) and is one line only while idle and empty. The top row's tooltips wait 600 ms and stand under the
+  ribbon, never over its tools.
 - **Home is calm.** The composer is the one focal point under a smaller title; one quiet line holds Start blank,
   Replace a broken part and Continue; Make it for, the agent and model, and the makers are behind More ways to start
   (which names a choice that is not the default); the designs follow closer.

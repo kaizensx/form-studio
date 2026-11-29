@@ -32,7 +32,7 @@ def free_rect(ui):
 
 def measure(ui, img=None):
     """(clay pixels on a 48x32 grid over the free area, clear-colour pixels in its middle 40% on a 17x17 grid)"""
-    img = img or ui.win.grabWindow()
+    img = img or ui.grab()
     k = img.width() / max(1, ui.win.width())
     l, t, r, b = free_rect(ui)
     clay = 0

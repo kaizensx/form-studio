@@ -34,8 +34,12 @@ def picture(ui, name, region=None):
     if out is None:
         return
     from PySide6.QtCore import QRect, Qt
-    ui._pump(120)
-    img = ui.win.grabWindow()
+    # the pointer goes to the window's bottom corner first: no tooltip and no hover light is pictured
+    ui.hover((4, ui.win.height() - 4))
+    ui._pump(260)
+    img = ui.grab()
+    if img.isNull():
+        return
     dpr = img.devicePixelRatio() or 1.0
     x, y, w, h = region or (0, 0, ui.win.width(), ui.win.height())
     w, h = min(w, ui.win.width() - x), min(h, ui.win.height() - y)

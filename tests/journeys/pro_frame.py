@@ -39,7 +39,7 @@ def crop(ui, items, name, pad=10, rest=True):
     from pathlib import Path
     from PySide6.QtCore import QRect, Qt
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     rs = [rect(ui, i) for i in items if ui.exists(i)]
     if not rs:
@@ -60,7 +60,7 @@ def whole(ui, name):
         Path(out).mkdir(parents=True, exist_ok=True)
         col = "col" if ui.js("Store.talkCol > 0") else "folded"
         ui._pump(80)
-        ui.win.grabWindow().save(str(Path(out) / f"{name}-{ui.win.width()}-{col}-{os.environ.get('FORM_APPEARANCE', 'dark')}.png"))
+        ui.grab().save(str(Path(out) / f"{name}-{ui.win.width()}-{col}-{os.environ.get('FORM_APPEARANCE', 'dark')}.png"))
 
 
 def frames(ui, ms):

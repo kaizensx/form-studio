@@ -70,7 +70,7 @@ def crop(ui, item, name, pad=8):
     from PySide6.QtCore import QPointF, QRect, Qt
     toasts_gone(ui)
     ui._pump(80)
-    img = ui.win.grabWindow()
+    img = ui.grab()
     dpr = img.devicePixelRatio() or 1.0
     if isinstance(item, tuple):
         x, y, w, h = item
@@ -79,7 +79,7 @@ def crop(ui, item, name, pad=8):
         if item != "viewport":
             ui.scroll_to(it, 0.0)
             ui.settle(250)
-            img = ui.win.grabWindow()
+            img = ui.grab()
         p = it.mapToScene(QPointF(0, 0))
         x, y, w, h = p.x() - pad, p.y() - pad, it.width() + 2 * pad, it.height() + 2 * pad
     r = QRect(int(x * dpr), int(y * dpr), int(w * dpr), int(h * dpr))

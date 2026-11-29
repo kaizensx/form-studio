@@ -178,7 +178,13 @@ def _ribbon_check(ui, what, report=False):
     if report:
         return rules
     if len(ws) > 1:
-        ui.check(max(ws) - min(ws) <= 2, f"{what}: the ribbon's groups are distributed evenly (rules within 2 px): {rules}")
+        even = max(ws) - min(ws) <= 2
+        # a sparse mode: the gaps between its groups capped (44 px), the groups together in the middle between the
+        # four universal tools and Hide, the rule after the four and the one before Hide equal within 2 px
+        inner = ws[1:-1]
+        gathered = (len(ws) >= 3 and abs(ws[0] - ws[-1]) <= 2 and all(w <= 44 + 0.5 for w in inner)
+                    and (not inner or max(inner) - min(inner) <= 1) and ws[0] >= max(inner or [0]))
+        ui.check(even or gathered, f"{what}: the ribbon's groups are spread evenly, or gathered in the middle with capped gaps: {rules}")
     ui.check(abs(lead - tail) <= 1, f"{what}: equal room at both ends of the ribbon: {lead:.1f} / {tail:.1f}")
     ui.check(worst <= 1.0, f"{what}: captions, icons and labels share the ribbon's centre line within 1 px: worst {worst:.2f} "
                            f"(captions {caps}, labels {labs}, icons {icons})")

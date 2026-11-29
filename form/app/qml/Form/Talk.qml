@@ -707,8 +707,14 @@ Rectangle {
                                 Btn { small: true; kind: "quiet"; icon: "x"; anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter
                                     tip: "Remove"; onClicked: Store.dropLink(lchip.modelData.url) } } } } }
                 ScrollView {
+                    // It is one line only while idle and empty (slim). Holding words it grows to show all of them,
+                    // measured on the wrapped text at its own width (owner-fix-1: a request written into it was cut
+                    // after two lines), up to a cap, and scrolls after that.
                     id: sv; width: parent.width; clip: true
-                    height: Math.min(220, Math.max(talk.slim ? 52 : talk.bar ? 44 : 2 * 19 + 18, ta.implicitHeight))
+                    contentWidth: availableWidth
+                    readonly property real cap: Math.max(120, Math.min(260, Math.round(talk.popRoom * 0.4)))
+                    readonly property real need: Math.ceil(Math.max(ta.contentHeight, ta.font.pixelSize * 1.3) + ta.topPadding + ta.bottomPadding)
+                    height: Math.min(cap, Math.max(talk.slim ? 52 : talk.bar ? 44 : 2 * 19 + 18, need, ta.implicitHeight))
                     Behavior on height { NumberAnimation { duration: Theme.move(Theme.fast); easing.type: Easing.OutQuad } }
                     TextArea {
                         id: ta

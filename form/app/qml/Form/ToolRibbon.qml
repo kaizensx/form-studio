@@ -110,7 +110,16 @@ Glass {
     }
     readonly property int free: Math.max(0, blockW - 2 * pad - 32 - Math.round(bodies))
     readonly property int extra: Math.max(0, free - rules * sepBase)
-    function sepAt(k) { return rules > 0 ? Math.floor(free / rules) + (k < free % rules ? 1 : 0) : sepBase }
+    // A sparse mode does not scatter (owner-fix-1): a gap between the mode's groups grows to capGap at most; then the
+    // four universal tools stay at the left end, Hide at the right, and the mode's groups stand together in the middle
+    // of the room between them (the first rule and the one before Hide take the rest, half each).
+    readonly property int capGap: 44
+    readonly property bool capped: rules > 2 && Math.floor(free / rules) > capGap
+    readonly property int sideW: capped ? Math.floor((free - (rules - 2) * capGap) / 2) : 0
+    function sepAt(k) {
+        if (capped) return k === 0 ? sideW : capGap
+        return rules > 0 ? Math.floor(free / rules) + (k < free % rules ? 1 : 0) : sepBase
+    }
     readonly property int spread: rules ? Math.floor(extra / rules) : 0
     Behavior on blockW { enabled: rb.settled; NumberAnimation { duration: Theme.move(Theme.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     property bool settled: false

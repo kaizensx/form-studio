@@ -219,6 +219,21 @@ Item {
             hint: (t.hint || "") + " Opens the conversation with the request written for you to finish; the agent adds it as a feature of the design." }
         return {}
     }
+    // what is picked, as names a request can use: the feature open in the tree, then each face, edge or point picked on
+    // the part ("the face of Lid", "the edge at 12, 0, 4 mm")
+    function askPicks() {
+        var out = []
+        var f = Store.feature ? Store.featureById(Store.feature) : null
+        if (f && f.label) out.push("“" + f.label + "”")
+        var it = Store.selItems || []
+        for (var i = 0; i < it.length; i++) {
+            var x = it[i] || {}, kind = x.kind || x.mode || "face"
+            var ft = x.feature ? Store.featureById(x.feature) : null
+            if (ft && ft.label) out.push("the " + kind + " of “" + ft.label + "”")
+            else if (x.at && x.at.length === 3) out.push("the " + kind + " at " + x.at.map(function (v) { return F.fmt(v, 1) }).join(", ") + " mm")
+        }
+        return out
+    }
     function toolRun(id) {
         var t = ws._toolDef(id)
         if (_sketchKinds.indexOf(id) >= 0) { ws.setTool("sketch", id); return }
@@ -245,7 +260,8 @@ Item {
             return
         }
         // a feature kind the engine builds that has no panel in the window yet: the request, written in the conversation
-        if (t && t.need && t.need.kind) { Store.talkOpen = true; Store.talkCalm = false; Store.recallChat(t.ask || ("Add a " + t.label.toLowerCase() + " to this design: ")) }
+        // (named from what is picked; with too few picks it asks for them in words: ToolSet.askText)
+        if (t && t.need && t.need.kind) { Store.talkOpen = true; Store.talkCalm = false; Store.recallChat(ToolSet.askText(t, ws.askPicks())) }
     }
     function setTool(t, want) {
         if (ws.sim) Store.showLayers(false)
