@@ -67,7 +67,9 @@ Window {
     // the room behind Home, the first run and the opening screen: what their glass blurs. A workspace brings its own
     // (the 3D view) and puts it in Store.backdrop while it is in front.
     Room { id: room; anchors.fill: parent; visible: !win.plates; poolX: 0.5; poolY: 0.27; poolW: Math.min(width * 1.1, 1500); poolH: 760; poolK: Theme.dark ? 0.1 : 0.9
-        breathe: Store.screen === "home" && !Store.sheet && win.active }
+        // (it does not breathe: a breath step is under one 8-bit level, which nobody can see, and each one redrew the
+        // whole window and its blurred glass, two and a half times a second on a Home that nobody touches)
+        breathe: false }
     function setBackdrop() { if (!win.plates) Store.backdrop = room }
     Connections { target: Store; function onScreenChanged() { win.setBackdrop() } }
 

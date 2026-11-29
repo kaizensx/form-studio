@@ -32,6 +32,10 @@ concurrency:
   group: nightly
   cancel-in-progress: false
 
+env:
+  # a CI runner's desktop is nobody's: the app may open its window here (tests/test_ui_journeys.py, form/app/main.py)
+  FORM_UI_HOST: "1"
+
 jobs:
   target:
     name: Which commit

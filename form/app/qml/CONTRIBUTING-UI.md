@@ -4,14 +4,42 @@ The app is Qt Quick (QML) on PySide6. No web view. Everything is in `form/app/qm
 
 ## Run and check
 
+**No test window is ever seen on a developer's desktop.** People work at the Mac while agents test. On a Mac,
+`--shot`, `--check`, `--tree` and `--uitest` draw the window invisibly by default (`form/app/macghost.py`): the real
+app on the real GPU, in a background-only process (no Dock icon, not in Cmd-Tab, never the front app), its window at
+alpha 0, ignoring the mouse, out of Mission Control, never made key, raised or activated. `ui.shot` and `--shot`
+grab the real app. `FORM_WINDOW_SHOW=1` shows the window, for a person who asks to watch.
+
 ```bash
 FORM_DATA=$PWD/.dev/data-x FORM_CONFIG=/nonexistent .venv/bin/python -m form.app --check                       # load, print QML warnings
 FORM_DATA=... .venv/bin/python -m form.app --shot out.png --project hallway-phone-dock --stage fit --wait 4500  # screenshot of a stage
 FORM_DATA=... .venv/bin/python -m form.app --shot out.png --project ID --eval 'Store.openSheet("alternatives")' # run JS first
+uv run --no-project --with pyobjc-framework-Quartz --with pyobjc-framework-Cocoa --with pillow \
+    python scripts/check_invisible.py home bracket_by_hand stage_space      # prove from outside nothing was seen
 ```
 
 `--shot` prints every QML warning. A screen is done when it prints `ok: 0 warning(s)` and the screenshot looks right.
-`--size 1440x1200` gives a taller window so a long panel is visible.
+`--size 1440x1200` gives a taller window so a long panel is visible. Run `scripts/check_invisible.py` after changing
+`macghost.py`, `_ghost` in `main.py` or the focus code in `uitest.py`: it watches the front app, the window list and
+screen captures while journeys run, and fails when the journey's process came to the front, showed a window with
+alpha above 0, or was not background-only.
+
+On Windows the app refuses these modes unless `FORM_UI_HOST=1` (set by CI runners only). Anywhere with Docker, the
+journeys also run in a Linux container with a virtual screen and Mesa's software OpenGL (Colima on a Mac):
+
+```bash
+scripts/ui_headless.sh home stage_space                 # journeys by name, one container
+scripts/ui_headless.sh -j 2 home stage_space bench      # two containers at once (a log each in .dev/ui-headless/runs/)
+scripts/ui_headless.sh --shots stage_space              # then list its screenshots (.dev/ui-headless/shots/<test>/)
+scripts/ui_headless.sh -e FORM_SPACE_REPORT=1 stage_space   # an environment variable for the journeys
+SRC=/path/to/worktree scripts/ui_headless.sh home       # another checkout (an agent's worktree)
+```
+
+The image is built once per `scripts/headless/Dockerfile` and `requirements.lock` and reused; uv's downloads stay in
+the Docker volume `form-studio-uv-cache`. A journey's app peaks near 2.5 GB, so `-j` is capped at the Docker VM's
+memory over 3 GB. Frames there are drawn in software (about 110 ms at 1440 x 900) and the window is the active one:
+journeys wait on conditions, a time limit follows the machine (`ui.slow`), and an idle check (no redraws at rest)
+is never relaxed for it.
 
 ## Interaction tests: press the buttons
 
@@ -20,8 +48,8 @@ key events (`form/app/uitest.py`) and assert outcomes in the engine. Each journe
 data folder, window settings and a stand-in agent CLI; no model, no network, no native dialog, nothing opened outside.
 
 ```bash
-.venv/bin/python -m unittest tests.test_ui_journeys                            # all journeys (about three minutes)
-FORM_UI_SHOTS=.dev/uitest .venv/bin/python -m unittest tests.test_ui_journeys.Journeys.test_design   # one, keep its screenshots
+FORM_UI_TESTS=1 .venv/bin/python -m unittest tests.test_ui_journeys            # all journeys (invisible on a Mac)
+FORM_UI_SHOTS=.dev/uitest FORM_UI_TESTS=1 .venv/bin/python -m unittest tests.test_ui_journeys.Journeys.test_design   # one, keep its screenshots
 FORM_DATA=/tmp/x FORM_CONFIG=/nonexistent .venv/bin/python -m form.app --uitest tests/journeys/tools.py::journey_measure
 ```
 
@@ -44,9 +72,8 @@ def run(ui):                                   # or several functions named jour
 - A journey fails on any QML warning. `FORM_UITEST_WATCHDOG=120` prints every thread's stack if the event loop blocks.
 - A new shortcut goes in `ShortcutsSheet.qml`; `tests/journeys/shell.py` presses every key the sheet lists.
 
-To look at the app or run a journey without a window appearing on the desk, set `FORM_WINDOW_GHOST=1` (with `--shot`,
-`--check`, `--tree` or `--uitest`): the real window, drawn by the GPU as usual, but fully transparent, deaf to the
-real pointer and keyboard, and never the active app.
+Ghost mode drives the window with synthetic events and gives it Qt's focus without the system's
+(`ghost_focus` in `main.py`), so shortcuts fire while the person at the desk keeps the keyboard.
 
 ## Rules
 

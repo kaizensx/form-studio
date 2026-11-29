@@ -103,7 +103,17 @@ def run(ui):
     ok = isinstance(r, dict) and not r.get("error")
     if ok:
         wait_job(ui, pid)
-        ui.wait_until(lambda: (ui.js("Store.loadBench(), (Store.benchEntry('dfm_cnc') || {}).state") == "current"), 120, "the CNC check")
+        # asked of the engine, then the window's Bench loaded once: a loadBench() on every look drops the answer of
+        # the one before (Store.loadBench keeps only the latest), so where /bench takes longer than a look it never landed
+        def cnc():
+            b = ui.api("/projects/" + pid + "/bench")
+            return next((e for e in (b.get("entries") or []) if e.get("id") == "dfm_cnc"), {}) if isinstance(b, dict) else {}
+        try:
+            ui.wait_until(lambda: cnc().get("state") == "current", 120, "the CNC check")
+        except Exception as e:             # say where it stopped
+            raise type(e)(f"{e}; the engine's Bench entry: {str(cnc())[:900]}") from None
+        ui.run_js("Store.loadBench()")
+        ui.wait_until(lambda: ui.js("(Store.benchEntry('dfm_cnc') || {}).state") == "current", 20, "the CNC check in the window's Bench")
     for w, h in ((1440, 900), (1280, 800), (1100, 700)):
         ui.resize(w, h)
         tall = 0.6 if w >= 1440 else 0.55 if w >= 1280 else 0.5

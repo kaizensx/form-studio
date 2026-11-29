@@ -12,7 +12,9 @@
 #   - tests/test_neutral_names.py fails,
 #   - a test module the branch adds or changes imports a sibling without putting its folder on sys.path,
 #   - the unit-test smoke set fails,
-#   - a named journey fails (tests.test_ui_journeys.Journeys.test_<journey>).
+#   - a named journey fails (tests.test_ui_journeys.Journeys.test_<journey>: on a Mac natively in the invisible
+#     window, screenshots in .dev/uitest/<test>/; with UI_CONTAINER=1 or elsewhere in the Linux container by
+#     scripts/ui_headless.sh, UI_JOBS containers at once, default 2).
 #
 # PY picks the interpreter (default: this checkout's .venv, else the main checkout's). BASE is what the branch is
 # compared with for "files it changes" (default origin/dev). RUFF_VERSION defaults to CI's.
@@ -115,10 +117,21 @@ step "unit-test smoke set"
 (cd tests && FORM_SKIP_UI=1 "$PY" -m unittest -q test_studio test_mcp test_brepstore test_packaging_data test_status) \
   || fail "unit-test smoke set"
 
-for J in "$@"; do
-  J=${J#test_}
-  step "journey $J"
-  FORM_UI_TESTS=1 FORM_WINDOW_GHOST=1 "$PY" -m unittest -q "tests.test_ui_journeys.Journeys.test_$J" || fail "journey $J"
-done
+if [ $# -gt 0 ]; then
+  # Never a window anyone sees. On a Mac the journeys run natively, on the real GPU, in the invisible window
+  # (form/app/macghost.py; scripts/check_invisible.py proves it); UI_CONTAINER=1, or any other system, runs them in
+  # the Linux container instead (scripts/ui_headless.sh; UI_JOBS containers at once).
+  if [ "$(uname -s)" = Darwin ] && [ "${UI_CONTAINER:-0}" != 1 ]; then
+    step "journeys, natively in the invisible window: $*"
+    TESTS=""
+    for J in "$@"; do TESTS="$TESTS tests.test_ui_journeys.Journeys.test_${J#test_}"; done
+    # shellcheck disable=SC2086
+    env -u FORM_WINDOW_SHOW FORM_UI_TESTS=1 FORM_UI_SHOTS="$ROOT/.dev/uitest" FORM_UI_SHOTS_PER_TEST=1 \
+      "$PY" -m unittest -q $TESTS || fail "journeys"
+  else
+    step "journeys in the headless container: $*"
+    SRC=$ROOT scripts/ui_headless.sh -j "${UI_JOBS:-2}" "$@" || fail "journeys (.dev/ui-headless/runs/<test>.log)"
+  fi
+fi
 
 step "passed: $REF may be pushed with HEAD $(git rev-parse --short HEAD)"

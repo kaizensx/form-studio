@@ -1945,9 +1945,12 @@ Item {
                 return
             }
             if (held) { held = false; return }
-            // let go while still turning (a move in the last 60 ms): the view coasts and settles
+            // let go while still turning (a move in the last 60 ms): the view coasts and settles. Where a frame takes
+            // longer than that (a heavy part on a slow GPU, software rendering), the moves and the release arrive a
+            // frame apart however the hand moved: then the window is two and a half frames, at most 400 ms
+            var still = Math.min(400, Math.max(60, 2.5 * ((view.renderStats && view.renderStats.frameTime) || 0)))
             if (moved && (e.button === Qt.LeftButton) && !(e.modifiers & Qt.ShiftModifier) && !Theme.reduced && vp.interactive
-                    && Date.now() - _t < 60 && Math.hypot(_vx, _vy) > 30) {
+                    && Date.now() - _t < still && Math.hypot(_vx, _vy) > 30) {
                 vp.coastAz = Math.max(-240, Math.min(240, _vx)); vp.coastEl = Math.max(-240, Math.min(240, _vy)); _coast.start()
             }
             if (moved) return

@@ -119,12 +119,12 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `f77840d0` (2026-11-28). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
+Base `origin/dev` at `0e1d468c` (2026-11-29). 2 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `9fad3a6e` 2026-11-28 `Benchmark suites for 919b2af561` | its own history (328 commits, no common ancestor with the base): not meant to merge |
-| `dev` | merged | `f77840d0` 2026-11-28 `STATUS: index-devbuilds is merged` | merged into dev at `f77840d0` on 2026-11-28 |
+| `ci-assets` | separate | `c8807dbd` 2026-11-29 `Benchmark suites for fed044c569` | its own history (337 commits, no common ancestor with the base): not meant to merge |
+| `dev` | merged | `0e1d468c` 2026-11-29 `Headless journey image: a lib3mf stand-in so build123d loads, and t...` | merged into dev at `0e1d468c` on 2026-11-29 |
 | `main` | merged | `24c366ce` 2026-11-27 `1.1.0` | merged into dev at `24c366ce` on 2026-11-27 |
-| `release-system` | ahead | `85202706` 2026-11-28 `Status: release-system in the ledger` | **2 commits not in the base (2 without a patch twin); would change `.github/workflows/app-build.yml`, `.github/workflows/app.yml`, `.github/workflows/benchmarks.yml`, `.github/workflows/ci.yml`, `.github/workflows/dev-builds.yml`, `.github/workflows/discord.yml` and 36 more; 66 of 2724 added lines stand in the base** |
+| `owner-fix-1` | ahead | `c9fa4da0` 2026-11-29 `Status: owner-fix-1 in the ledger` | **9 commits not in the base (9 without a patch twin); would change `CHANGELOG.md`, `docs/STATUS.md`, `docs/design/directions/i/IA.md`, `form/app/main.py`, `form/app/qml/Form/Bench.qml`, `form/app/qml/Form/BenchCard.qml` and 53 more; 60 of 1520 added lines stand in the base** |
 <!-- branches:end -->
