@@ -101,7 +101,8 @@ body.landing { padding-top: 0; }
 :root { --sh-bg: #1b1e22; --sh-grid: rgba(255,255,255,.035); --sh-ink: #e8e7e3; --sh-ink2: #8e9197; --sh-dim: #59d3ec; --sh-rule: rgba(255,255,255,.14); --sh-cap: #8e9197; }
 :root[data-theme="light"] { --sh-bg: #f7f6f2; --sh-grid: rgba(20,20,20,.045); --sh-ink: #1a1a19; --sh-ink2: #5d5c59; --sh-dim: #0a6f8b; --sh-rule: rgba(20,20,20,.22); --sh-cap: #6a6964; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --sh-bg: #f7f6f2; --sh-grid: rgba(20,20,20,.045); --sh-ink: #1a1a19; --sh-ink2: #5d5c59; --sh-dim: #0a6f8b; --sh-rule: rgba(20,20,20,.22); --sh-cap: #6a6964; } }
-#drawing > .wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: clamp(32px, 5vw, 80px); align-items: center; }
+#drawing > .wrap { display: grid; grid-template-columns: 1fr; gap: clamp(28px, 4vw, 48px); }
+#drawing .dw-sheet { max-width: 1120px; width: 100%; justify-self: center; }
 .dw-sheet { margin: 0; }
 .dw-paper { position: relative; background: var(--sh-bg); border-radius: var(--r-md) var(--r-md) 0 0; padding: clamp(14px, 2.4vw, 32px);
   background-image: linear-gradient(var(--sh-grid) 1px, transparent 1px), linear-gradient(90deg, var(--sh-grid) 1px, transparent 1px);
@@ -296,3 +297,37 @@ body.landing { padding-top: 0; }
 .h-faq details[open] summary::after { transform: rotate(45deg); }
 .h-faq details > div { padding: 0 32px 20px 0; color: var(--ink2); font-size: 15.5px; }
 #faq { padding-bottom: clamp(96px, 14vh, 160px); }
+
+/* =========================================================================================================
+   Motion: restrained and technical. Written for this page (no third-party component code).
+   ========================================================================================================= */
+/* the hero's drafting grid: faint everywhere, brighter where the pointer is; it drifts a little with the scroll */
+.hx-grid { position: absolute; inset: -64px 0 0; pointer-events: none; z-index: 0; --mx: 70%; --my: 45%; --gy: 0px;
+  background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+  background-size: 48px 48px; background-position: 0 var(--gy);
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 60% 45%, #000 30%, transparent 78%); mask-image: radial-gradient(ellipse 75% 70% at 60% 45%, #000 30%, transparent 78%); }
+.hx-grid i { position: absolute; inset: 0; background-image: linear-gradient(color-mix(in srgb, var(--datum) 42%, transparent) 1px, transparent 1px),
+  linear-gradient(90deg, color-mix(in srgb, var(--datum) 42%, transparent) 1px, transparent 1px); background-size: 48px 48px; background-position: 0 var(--gy);
+  -webkit-mask-image: radial-gradient(circle 220px at var(--mx) var(--my), #000, transparent 72%); mask-image: radial-gradient(circle 220px at var(--mx) var(--my), #000, transparent 72%);
+  opacity: var(--glow, 0); transition: opacity 600ms var(--ease-out); }
+.hx-view, .hx-copy, .hx-foot { z-index: 1; }
+.hx-copy { z-index: 2; }
+
+/* headings: each word rises into place as the heading arrives */
+.js .h-head h2.rv { opacity: 1; transform: none; }
+.h-head h2 .w { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: .08em; margin-bottom: -.08em; }
+.h-head h2 .w > span { display: inline-block; transform: translateY(105%); transition: transform 900ms var(--ease-expo); transition-delay: calc(var(--i) * 55ms); }
+.h-head h2.in .w > span, html:not(.js) .h-head h2 .w > span { transform: none; }
+/* the eyebrow's rule draws out beside it */
+.h-eye::after { content: ""; display: inline-block; width: 56px; height: 1px; margin-left: 4px; background: var(--rule3); transform-origin: left; transform: scaleX(0);
+  transition: transform 1100ms var(--ease-expo) 200ms; vertical-align: middle; }
+.h-eye.in::after, html:not(.js) .h-eye::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .h-head h2 .w > span { transform: none !important; transition: none; } .h-eye::after { transform: none; } }
+.reduce .h-head h2 .w > span { transform: none !important; }
+
+/* panels catch a soft light where the pointer is */
+.gal-card, .cap-grid > li, .dm-stage, .ss { position: relative; }
+.gal-card::after, .cap-grid > li::after, .dm-stage::after, .ss::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(360px circle at var(--px, -400px) var(--py, -400px), color-mix(in srgb, var(--datum) 7%, transparent), transparent 60%);
+  opacity: 0; transition: opacity var(--slow) var(--ease-out); }
+.gal-card:hover::after, .cap-grid > li:hover::after, .dm-stage:hover::after, .ss:hover::after { opacity: 1; }

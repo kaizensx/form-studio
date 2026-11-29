@@ -3,9 +3,11 @@
 // touch screen, when it is the card in the middle of the screen. One off-screen renderer draws every card.
 import * as THREE from "three";
 import { reduced } from "./motion.js";
-import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fitPoints, contactShadow, makeRenderer, onTheme, esc } from "./showcase.js";
+import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js";
 
 const $ = (s) => document.querySelector(s);
+const YAW = THREE.MathUtils.degToRad(18);
+const APART = 0.6;          // how far along its explode vectors a card goes: far enough to read, near enough to stay large
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export async function initGallery() {
@@ -32,16 +34,21 @@ export async function initGallery() {
     cards.push(card);
     loadDesign(d.slug).then(({ m, nodes }) => {
       const scene = new THREE.Scene(); lights(scene, renderer);
-      const { parts } = buildParts(m, nodes, k, { edges: false });
-      const root = new THREE.Group(); scene.add(root);
-      for (const P of parts.values()) root.add(P.group);
-      const pts = [];
-      for (const P of parts.values()) for (const ms of P.meshes) {
-        const pos = ms.geometry.attributes.position, st = Math.max(1, Math.floor(pos.count / 40));
-        for (let j = 0; j < pos.count; j += st) pts.push({ ms, v: new THREE.Vector3().fromBufferAttribute(pos, j), w: new THREE.Vector3() });
+      const { parts, edgeMat } = buildParts(m, nodes, k);
+      // the yaw turns about the design's own vertical through the middle of its parts, as assembled
+      const root = new THREE.Group(), inner = new THREE.Group(); scene.add(root); root.add(inner);
+      for (const P of parts.values()) inner.add(P.group);
+      const mid = new THREE.Box3().setFromObject(inner).getCenter(new THREE.Vector3()); mid.z = 0;
+      root.position.copy(mid); inner.position.copy(mid).negate();
+      // one frame for the whole motion: the box over assembled and apart, across the yaw it swings through, so the
+      // design never changes size or direction on screen while it moves
+      const frameBox = new THREE.Box3(), bb2 = new THREE.Box3();
+      for (const t of [0, 1]) for (const yaw of [-YAW, 0, YAW]) {
+        for (const P of parts.values()) P.group.position.set(...P.info.explode).multiplyScalar(t * APART);
+        root.rotation.z = yaw; root.updateMatrixWorld(true);
+        for (const P of parts.values()) { bb2.setFromObject(P.group); frameBox.union(bb2); }
       }
-      const shadow = contactShadow(); scene.add(shadow);
-      Object.assign(card, { scene, root, parts, pts, shadow, camera: new THREE.PerspectiveCamera(22, 1, 1, 10000), ready: true, dirty: true });
+      Object.assign(card, { scene, root, parts, edgeMat, frameBox, camera: new THREE.PerspectiveCamera(22, 1, 1, 10000), ready: true, dirty: true });
       card.camera.up.set(0, 0, 1);
       kick();
     }).catch(console.error);
@@ -58,25 +65,18 @@ export async function initGallery() {
     cards.forEach((c) => io.observe(c.li));
   }
 
-  const box = new THREE.Box3(), bb = new THREE.Box3(), tmp = new THREE.Vector3();
-  const dir = viewDir(-34, 20);
+    const dir = viewDir(-34, 20);
   const draw = (card) => {
     const { c, li } = card, el = c.parentElement, w = el.clientWidth, h = el.clientHeight;
     if (!w || !h) return;
     const a = ease(card.t);
-    for (const P of card.parts.values()) P.group.position.set(...P.info.explode).multiplyScalar(a);
-    card.root.rotation.z = card.spin;
+    for (const P of card.parts.values()) P.group.position.set(...P.info.explode).multiplyScalar(a * APART);
+    card.root.rotation.z = YAW * Math.sin(card.spin);            // a gentle yaw about the vertical only
     card.root.updateMatrixWorld(true);
-    box.makeEmpty();
-    for (const P of card.parts.values()) { bb.setFromObject(P.group); box.union(bb); }
-    const world = card.pts.map((q) => q.w.copy(q.v).applyMatrix4(q.ms.matrixWorld));
     const dpr = Math.min(devicePixelRatio, 2);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     renderer.setClearColor(0x000000, 0);
-    fitPoints(card.camera, world, dir, w, h, { cx: w / 2, cy: h / 2, w, h }, 0.86);
-    const sz = box.getSize(tmp), s = Math.max(sz.x, sz.y) * 1.7;
-    card.shadow.scale.set(s, s, 1); card.shadow.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, box.min.z - 0.5);
-    card.shadow.material.opacity = (k.light ? 0.5 : 0.85) * (1 - 0.6 * a);
+    fit(card.camera, card.frameBox, dir, w, h, { cx: w / 2, cy: h / 2, w, h }, 1.0);
     renderer.render(card.scene, card.camera);
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext("2d"); ctx.clearRect(0, 0, c.width, c.height); ctx.drawImage(off, 0, 0, c.width, c.height);
@@ -93,7 +93,7 @@ export async function initGallery() {
       if (reduced) card.t = goal; else card.t += (goal - card.t) * (1 - Math.exp(-dt * 4));
       if (Math.abs(goal - card.t) < 0.002) card.t = goal;
       const active = card.target > 0 && !reduced;
-      if (active) card.spin += dt * 0.35;
+      if (active) card.spin += dt * 0.6;
       if (card.dirty || active || card.t !== goal || card.t !== card.drawnT) { draw(card); card.drawnT = card.t; card.dirty = false; }
       if (active || card.t !== goal) moving = true;
     }
@@ -104,7 +104,7 @@ export async function initGallery() {
   addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { cards.forEach((c) => (c.dirty = true)); kick(); }, 150); });
   onTheme(() => {
     k = inks();
-    for (const card of cards) if (card.ready) for (const P of card.parts.values()) for (const ms of P.meshes) ms.material.color.set(inkFor(P.info.material, k));
+    for (const card of cards) if (card.ready) { card.edgeMat.color.set(k.edge); for (const P of card.parts.values()) for (const ms of P.meshes) ms.material.color.set(inkFor(P.info.material, k)); }
     cards.forEach((c) => (c.dirty = true)); kick();
   });
 }

@@ -233,7 +233,7 @@ def main() -> int:
             # the key sizes: every dimension the engine placed, except those bound to numbers lifted from the code
             lifted = {q.key for q in rec.params if q.doc.startswith("Lifted from the code:")}
             # and the location chains, which crowd a page-sized sheet; the sizes themselves stay
-            svg, dmeta = drawing_svg.convert(sheet, drop_params=lifted, drop_kinds={"location"})
+            svg, dmeta = drawing_svg.convert(sheet, drop_params=lifted, drop_kinds={"location"}, landscape=True)
             (OUT / f"{a.slug}-drawing.svg").write_text(svg + "\n", encoding="utf-8")
             plabel = next((pt["label"] for pt in asm.get("parts", []) if pt["id"] == a.drawing), a.drawing)
             dmeta = {"schema": 1, "part": plabel, "design": rec.title, "rev": 1, "svg": f"{a.slug}-drawing.svg", **dmeta}

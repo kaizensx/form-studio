@@ -14,7 +14,56 @@ const near = (el, fn, margin = "100% 0px") => {
   io.observe(el);
 };
 
+// headings arrive a word at a time (the text stays in the DOM as it is; only spans are added around words)
+document.querySelectorAll(".h-head h2").forEach((h) => {
+  let i = 0;
+  const wrap = (node) => {
+    for (const n of [...node.childNodes]) {
+      if (n.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        n.textContent.split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { frag.append(part); return; }
+          const w = document.createElement("span"); w.className = "w";
+          const inner = document.createElement("span"); inner.textContent = part; inner.style.setProperty("--i", i++);
+          w.append(inner); frag.append(w);
+        });
+        n.replaceWith(frag);
+      } else if (n.nodeType === 1) wrap(n);
+    }
+  };
+  wrap(h);
+});
+document.querySelectorAll(".h-eye").forEach((e) => e.classList.add("rv"));
 reveals();
+
+// the hero's drafting grid lights up around the pointer, and drifts a little as the page scrolls
+{
+  const grid = $("#hx-grid"), stage = $(".hx-stage");
+  if (grid && stage) {
+    const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (fine) {
+      stage.addEventListener("pointermove", (e) => {
+        const r = grid.getBoundingClientRect();
+        grid.style.setProperty("--mx", `${e.clientX - r.left}px`); grid.style.setProperty("--my", `${e.clientY - r.top}px`);
+        grid.style.setProperty("--glow", "1");
+      });
+      stage.addEventListener("pointerleave", () => grid.style.setProperty("--glow", "0"));
+    }
+    let q = false;
+    addEventListener("scroll", () => { if (q) return; q = true; requestAnimationFrame(() => { q = false; grid.style.setProperty("--gy", `${(-scrollY * 0.08).toFixed(1)}px`); }); }, { passive: true });
+  }
+}
+
+// panels catch a soft light where the pointer is
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  addEventListener("pointermove", (e) => {
+    const el = e.target.closest && e.target.closest(".gal-card, .cap-grid > li, .dm-stage, .ss");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--px", `${e.clientX - r.left}px`); el.style.setProperty("--py", `${e.clientY - r.top}px`);
+  }, { passive: true });
+}
 
 Promise.all([import("./hero.js"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
 near($("#designs"), () => import("./gallery.js").then((m) => m.initGallery()).catch(console.error));

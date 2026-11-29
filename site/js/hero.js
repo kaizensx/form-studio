@@ -4,7 +4,7 @@
 // parameter values the exporter read from the revision.
 import * as THREE from "three";
 import { scrub, easeInOut, span, clamp, reduced } from "./motion.js";
-import { loadDesign, buildParts, inks, inkFor, lights, viewDir, fitPoints, contactShadow, makeRenderer, onTheme, esc } from "./showcase.js";
+import { loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js";
 
 const $ = (s) => document.querySelector(s);
 
@@ -26,7 +26,9 @@ export async function initHero(slug = "planetary-gearbox") {
   let k = inks();
   const { parts, edgeMat, mats } = buildParts(m, nodes, k);
   // a design that comes apart along X is stood on end, so its stack reads upwards beside the labels (a view turn only)
-  const root = new THREE.Group(); scene.add(root);
+  // turn: a slow, small yaw about the vertical while the page rests at the top (the model stays upright)
+  const turn = new THREE.Group(), pivot = new THREE.Group(); scene.add(turn); turn.add(pivot);
+  const root = new THREE.Group(); pivot.add(root);
   const sum = [0, 0, 0]; m.parts.forEach((p) => p.explode.forEach((x, i) => (sum[i] += Math.abs(x))));
   if (sum[0] > sum[2] && sum[0] > sum[1]) root.rotation.y = -Math.PI / 2;
   const ghost = new THREE.MeshStandardMaterial({ color: k.cut, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, roughness: 0.4 });
@@ -49,6 +51,10 @@ export async function initHero(slug = "planetary-gearbox") {
     }
     P.ex = ex;
   }
+  { // the idle turn is about the model's own vertical through the middle of its parts
+    const mid = new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3()); mid.z = 0;
+    turn.position.copy(mid); pivot.position.copy(mid).negate();
+  }
   const anchors = labelled.map((f) => {
     const pts = [];
     // a feature can leave faces on several parts; when one part bears the feature's own name, it is the one to point at
@@ -60,13 +66,6 @@ export async function initHero(slug = "planetary-gearbox") {
     return pts;
   });
 
-  // a few thousand of the model's own vertices, to fit the camera to what is drawn
-  const fitPts = [];
-  for (const it of items) {
-    const pos = it.mesh.geometry.attributes.position, st = Math.max(1, Math.floor(pos.count / 90));
-    for (let i = 0; i < pos.count; i += st) fitPts.push({ it, v: new THREE.Vector3().fromBufferAttribute(pos, i), w: new THREE.Vector3() });
-  }
-  const shadow = contactShadow(); scene.add(shadow);
   const camera = new THREE.PerspectiveCamera(20, 1, 1, 10000); camera.up.set(0, 0, 1);
   const dir = viewDir(m.view?.azimuth ?? -34, m.view?.elevation ?? 18);
   let W = 1, H = 1, narrow = false, progress = 0, cTop = 0, cBot = 0, navB = 0, footT = 0, legendT = 0;
@@ -98,7 +97,6 @@ export async function initHero(slug = "planetary-gearbox") {
     ghost.opacity = 0.32 * clamp(b * 4);
     root.updateMatrixWorld(true);
     for (const P of parts.values()) { bb.setFromObject(P.group); box.union(bb); }
-    const world = fitPts.map((q) => (it => q.w.copy(q.v).applyMatrix4(it.mesh.matrixWorld))(q.it));
     // the model's rectangle: beside the copy at first (a phone shows the copy alone), then the stage left of the labels
     let r0, r1;
     if (narrow) {
@@ -106,16 +104,15 @@ export async function initHero(slug = "planetary-gearbox") {
       r0 = { cx: W / 2, cy: (cBot + bottom) / 2 + 40, w: W * 0.9, h: Math.max(40, bottom - cBot) };
       r1 = { cx: W / 2, cy: (navB + bottom) / 2, w: W * 0.92, h: Math.max(60, bottom - navB) };
     } else {
-      r0 = { cx: W * 0.72, cy: (navB + footT) / 2 + 10, w: W * 0.5, h: footT - navB - 20 };
-      r1 = { cx: W * 0.36, cy: (navB + footT) / 2, w: W * 0.6, h: footT - navB - 10 };
+      r0 = { cx: W * 0.71, cy: (navB + footT) / 2, w: W * 0.46, h: footT - navB - 10 };
+      r1 = { cx: W * 0.37, cy: (navB + footT) / 2, w: W * 0.58, h: footT - navB - 10 };
     }
     const r = { cx: r0.cx + (r1.cx - r0.cx) * fade, cy: r0.cy + (r1.cy - r0.cy) * fade, w: r0.w + (r1.w - r0.w) * fade, h: r0.h + (r1.h - r0.h) * fade };
-    fitPoints(camera, world, dir, W, H, r, 0.94);
-    // the contact shadow sits on the floor under the model, as wide as the model, fading as it comes apart
-    const sz = box.getSize(tmp);
-    shadow.scale.set(Math.max(sz.x, sz.y) * 1.7, Math.max(sz.x, sz.y) * 1.7, 1);
-    shadow.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, box.min.z - 0.5);
-    shadow.material.opacity = (k.light ? 0.55 : 0.9) * (1 - 0.6 * a);
+    // framed by the box of the parts as they stand (without the idle turn), so the size does not breathe with it
+    const yaw = turn.rotation.z; turn.rotation.z = 0; turn.updateMatrixWorld(true);
+    box.makeEmpty(); for (const P of parts.values()) { bb.setFromObject(P.group); box.union(bb); }
+    turn.rotation.z = yaw; turn.updateMatrixWorld(true);
+    fit(camera, box, dir, W, H, r, 0.9);
     canvas.style.opacity = narrow ? String(0.0 + fade) : "";
     renderer.render(scene, camera);
     bar.style.transform = `scaleX(${p.toFixed(4)})`;
@@ -170,6 +167,19 @@ export async function initHero(slug = "planetary-gearbox") {
   };
   resize();
   const sc = scrub($("#hx-track"), draw, { mode: "pin", smooth: reduced ? 1000 : 9 });
+  if (!reduced) {
+    let t0 = performance.now(), on = true;
+    new IntersectionObserver(([e]) => { on = e.isIntersecting; if (on) requestAnimationFrame(idle); }).observe(view);
+    function idle(now) {
+      if (!on) return;
+      // ±7° over about fifteen seconds; it fades out as soon as the page scrolls into the take-apart
+      const w = 1 - clamp(progress / 0.06);
+      turn.rotation.z = THREE.MathUtils.degToRad(7) * Math.sin((now - t0) / 2400) * w;
+      if (w > 0) draw(progress);
+      requestAnimationFrame(idle);
+    }
+    requestAnimationFrame(idle);
+  }
   addEventListener("resize", () => { resize(); draw(progress); });
   onTheme(retheme);
   view.classList.add("ready");

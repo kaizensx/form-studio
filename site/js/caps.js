@@ -99,36 +99,57 @@ export async function initCaps() {
     return { s, dir: viewDir(-35, 36), fill: 0.9, split: [left, right] };
   };
 
+  // each picture is built once (again on a theme change) and drawn at a yaw: still at rest, turning gently while
+  // the pointer is over its card. The frame is fixed at rest, so a turning model never changes size
   const built = {};
-  const drawAll = () => {
-    k = inks();
-    for (const id in pics) {
-      const el = cards[id]; if (!el) continue;
-      const c = el.querySelector("canvas"), w = el.clientWidth, h = el.clientHeight;
-      if (!w || !h) continue;
-      built[id] = pics[id]();
-      const { s, dir, fill, split } = built[id];
-      const dpr = Math.min(devicePixelRatio, 2);
-      renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-      const bx = new THREE.Box3().setFromObject(s);
-      fit(camera, bx, dir, w, h, { cx: w / 2, cy: h / 2, w, h }, fill);
-      renderer.setClearColor(0x000000, 0);
-      if (split) {
-        renderer.setScissorTest(true);
-        renderer.setScissor(0, 0, w / 2, h); split[0].visible = true; split[1].visible = false; renderer.render(s, camera);
-        renderer.autoClear = false;
-        renderer.setScissor(w / 2, 0, w / 2, h); split[0].visible = false; split[1].visible = true; renderer.clear(); renderer.render(s, camera);
-        renderer.autoClear = true; renderer.setScissorTest(false);
-      } else renderer.render(s, camera);
-      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-      const ctx = c.getContext("2d");
-      ctx.clearRect(0, 0, c.width, c.height);
-      ctx.drawImage(off, 0, 0, c.width, c.height);
-      if (split) { ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--datum"); ctx.fillRect(c.width / 2 - dpr, 0, 2 * dpr, c.height); }
-    }
+  const build = (id) => {
+    const b = pics[id]();
+    const inner = new THREE.Group(); for (const ch of [...b.s.children]) if (!ch.isLight) inner.add(ch);
+    const c = new THREE.Box3().setFromObject(inner).getCenter(new THREE.Vector3());
+    const turn = new THREE.Group(); turn.position.copy(c); inner.position.copy(c).negate(); turn.add(inner); b.s.add(turn);
+    b.turn = turn; b.box = new THREE.Box3().setFromObject(turn);       // about its own centre, upright
+    return (built[id] = b);
   };
+  const drawOne = (id, yaw = 0) => {
+    const el = cards[id]; if (!el) return;
+    const c = el.querySelector("canvas"), w = el.clientWidth, h = el.clientHeight;
+    if (!w || !h) return;
+    const { s, dir, fill, split, turn, box } = built[id] || build(id);
+    turn.rotation.z = yaw;
+    const dpr = Math.min(devicePixelRatio, 2);
+    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+    fit(camera, box, dir, w, h, { cx: w / 2, cy: h / 2, w, h }, fill);
+    renderer.setClearColor(0x000000, 0);
+    if (split) {
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, w / 2, h); split[0].visible = true; split[1].visible = false; renderer.render(s, camera);
+      renderer.autoClear = false;
+      renderer.setScissor(w / 2, 0, w / 2, h); split[0].visible = false; split[1].visible = true; renderer.clear(); renderer.render(s, camera);
+      renderer.autoClear = true; renderer.setScissorTest(false);
+    } else renderer.render(s, camera);
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(off, 0, 0, c.width, c.height);
+    if (split) { ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--datum"); ctx.fillRect(c.width / 2 - dpr, 0, 2 * dpr, c.height); }
+  };
+  const drawAll = (rebuild = false) => { k = inks(); for (const id in pics) { if (rebuild) delete built[id]; drawOne(id, 0); } };
   drawAll();
+  // hover: a ±16° yaw about the vertical, eased in and back out
+  const YAW = THREE.MathUtils.degToRad(16);
+  for (const id in pics) {
+    const li = cards[id]?.closest("li"); if (!li) continue;
+    let on = false, a = 0, ph = 0, raf = 0, last = 0;
+    const step = (now) => {
+      raf = 0; const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+      a += ((on ? 1 : 0) - a) * (1 - Math.exp(-dt * 5)); ph += dt * 0.9;
+      drawOne(id, YAW * a * Math.sin(ph));
+      if (on || a > 0.002) raf = requestAnimationFrame(step); else { a = 0; ph = 0; last = 0; drawOne(id, 0); }
+    };
+    li.addEventListener("pointerenter", () => { on = true; if (!raf) raf = requestAnimationFrame(step); });
+    li.addEventListener("pointerleave", () => { on = false; if (!raf) raf = requestAnimationFrame(step); });
+  }
   let t = 0;
-  addEventListener("resize", () => { clearTimeout(t); t = setTimeout(drawAll, 200); });
-  onTheme(drawAll);
+  addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => drawAll(false), 200); });
+  onTheme(() => drawAll(true));
 }

@@ -41,7 +41,7 @@ export function inks() {
   const L = isLight();
   return {
     light: L,
-    alu: L ? 0xd4d6d9 : 0xc3c8ce, steel: L ? 0xb8bcc2 : 0xa4aab2, bought: L ? 0x4a4e55 : 0x33363c, rubber: 0x1f2023,
+    alu: L ? 0xd9d8d4 : 0xaeb3b9, steel: L ? 0xaeb2b7 : 0x878d95, bought: L ? 0x5f636b : 0x40444b, rubber: 0x2a2b2e,
     edge: L ? 0x2b2b2b : 0x0e1013, datum: new THREE.Color(css("--datum") || "#3ee6ff"),
     cut: L ? 0x0a6f8b : 0x3ee6ff, cap: L ? 0x8fbfcc : 0x2f6573,
   };
@@ -54,47 +54,21 @@ export function inkFor(material, k) {
   return k.steel;
 }
 
-// the studio: a soft warm key, a cool rim like the app's key light (#cfe5ff), a low fill. Lights for shading, and a
-// small room of glowing panels prefiltered into an environment map for the reflections metal needs
+// the app's CAD shading: a soft sky light from above, a key from the front left, a weak fill; no reflections, no
+// environment, so a part reads by its shape and its edges, as it does in the app
 export function lights(scene, renderer = null) {
-  const hemi = new THREE.HemisphereLight(0xeef3ff, 0x1d2024, 0.7); hemi.position.set(0, 0, 1); scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff3e6, 2.2); key.position.set(-180, -260, 320); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xcfe5ff, 2.4); rim.position.set(240, 220, 140); scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xdfe6f0, 0.45); fill.position.set(260, -120, -60); scene.add(fill);
-  if (renderer) scene.environment = studioEnv(renderer);
-  return { hemi, key, rim, fill };
-}
-const envs = new WeakMap();
-export function studioEnv(renderer) {
-  if (envs.has(renderer)) return envs.get(renderer);
-  const room = new THREE.Scene();
-  room.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: 0x15171a, side: THREE.BackSide })));
-  const panel = (w, h, color, pos, look) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
-    m.position.set(...pos); m.lookAt(...look); room.add(m);
-  };
-  panel(6, 3, 0xfff1df, [-2.5, -3.5, 4.5], [0, 0, 0]);       // the key softbox, above and in front
-  panel(1.2, 7, 0xcfe5ff, [4.6, 3, 1], [0, 0, 0]);            // the cool rim strip, behind and to the right
-  panel(8, 1.5, 0x5a6270, [0, -4.8, -2], [0, 0, 0]);          // a low, dim bounce
-  panel(4, 4, 0x8a93a3, [0, 0, 4.9], [0, 0, 0]);              // the ceiling
-  const pm = new THREE.PMREMGenerator(renderer);
-  const tex = pm.fromScene(room, 0.03).texture;
-  pm.dispose();
-  envs.set(renderer, tex);
-  return tex;
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x2a2e34, 1.6); hemi.position.set(0, 0, 1); scene.add(hemi);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+  const key = new THREE.DirectionalLight(0xfff6ec, 2.6); key.position.set(-160, -240, 300); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xdfe8ff, 1.3); rim.position.set(260, 160, 60); scene.add(rim);
+  return { hemi, key, rim };
 }
 
-// a material per part, with the slight differences real parts have: anodised aluminium, ground steel, bought parts
+// a material per part, in the app's CAD inks (by what the part is made of)
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000; };
 export function partMaterial(part, material, k, opts = {}) {
-  const m = (material || "").toUpperCase(), j = hash(part) - 0.5;
-  let color = k.bought, metalness = 0.35, roughness = 0.5;
-  if (m.startsWith("AL")) { color = k.alu; metalness = 0.55; roughness = 0.36 + j * 0.12; }
-  else if (m.startsWith("NBR") || m.startsWith("EPDM")) { color = k.rubber; metalness = 0; roughness = 0.85; }
-  else if (m) { color = k.steel; metalness = 0.85; roughness = 0.26 + j * 0.1; }
-  else { roughness = 0.5 + j * 0.15; }
-  return new THREE.MeshStandardMaterial({ color, metalness, roughness, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1, ...opts });
+  return new THREE.MeshStandardMaterial({ color: inkFor(material, k), metalness: 0.08, roughness: 0.58, polygonOffset: true,
+    polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...opts });
 }
 
 // a soft contact shadow: a radial gradient on the floor under a model
@@ -186,6 +160,11 @@ export function buildParts(m, nodes, k, { edges = true, double = false, clipping
     mesh.userData = { part, feature, role: roleOf[feature] || "structure" };
     P.meshes.push(mesh); P.group.add(mesh);
   }
+  // crisp CAD lines: the B-rep edges when the export has them, otherwise the mesh's creases
+  if (edges) for (const P of parts.values()) if (!P.edges) {
+    for (const ms of P.meshes) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(ms.geometry, 30), edgeMat); ms.add(e); }
+    P.edges = true;
+  }
   return { parts, edgeMat, mats: mat };
 }
 
@@ -218,7 +197,6 @@ export function makeRenderer(canvas, opts = {}) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, ...opts });
   r.setPixelRatio(Math.min(devicePixelRatio, 2));
   r.outputColorSpace = THREE.SRGBColorSpace;
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   return r;
 }
 
