@@ -70,7 +70,10 @@ def markdown(res: dict) -> str:
               "safe_fillet may round at a quarter of the radius asked, a shell may be thinner): the craft notes say "
               "what each helper gave up.", "",
               f"- Mutations that failed as given: {len(rr)} of {len(r)} "
-              f"({len(r) - len(rr)} built anyway or failed outside the feature and are not counted)",
+              f"({len(r) - len(rr)} built anyway, failed outside the feature or ran past the "
+              f"{res.get('build_timeout', 90):g} s build limit, and are not counted"
+              + (f"; past the limit: {', '.join(x['name'] + '/' + x['kind'] for x in r if x.get('timeout'))}"
+                 if any(x.get("timeout") for x in r) else "") + ")",
               f"- Built before repair: 0 of {len(rr)} (by construction: only failing ones are counted)",
               f"- Built after repair: {len(ok)} of {len(rr)} ({_pct(len(ok), len(rr))})", "",
               "| Mutation | Failed as given | Repaired | Strategies that built |", "|---|---|---|---|"]
@@ -123,7 +126,7 @@ def main(argv=None):
     p = bench.preflight_suite(names)
     import build123d
     res = {"date": time.strftime("%Y-%m-%d"), "machine": f"{platform.system()} {platform.machine()}",
-           "build123d": build123d.__version__, "seconds": time.time() - t0, "critique": c, "repair": r, "preflight": p}
+           "build123d": build123d.__version__, "build_timeout": bench.BUILD_TIMEOUT, "seconds": time.time() - t0, "critique": c, "repair": r, "preflight": p}
     md = markdown(res)
     if not a.no_write:
         out = ROOT / "docs" / "benchmarks"

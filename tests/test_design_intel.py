@@ -319,6 +319,14 @@ class Kernel(unittest.TestCase):
             self.assertTrue(r["repaired"], r)
         self.assertEqual([r["strategy"] for r in rows], ["safe_fillet", "safe_union"])
 
+    def test_a_build_past_the_limit_is_killed_and_counted_as_failed(self):
+        hang = "import time\ntime.sleep(60)\n"           # loads forever: the worker is killed and replaced
+        r = bench._timed_build(hang, timeout=1)
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["timeout"])
+        self.assertFalse(bench._timed_build("not python (", timeout=60)["ok"])
+        bench._WORKER.close()
+
 
 if __name__ == "__main__":
     unittest.main()

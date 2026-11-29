@@ -106,7 +106,74 @@ def _last_class_is_design(source: str) -> bool:
     return any(getattr(b, "id", getattr(b, "attr", "")) == "FeatureDesign" for b in classes[-1].bases)
 
 
-def repair_suite(names: list[str], log=print, kinds=tuple(MUTATIONS)) -> list[dict]:
+BUILD_TIMEOUT = 90          # seconds per mutation build: an OCCT offset can run for an hour and never return
+
+
+def _serve(conn) -> None:
+    """The build worker: one local.build per source received, until None."""
+    from . import local
+    while True:
+        source = conn.recv()
+        if source is None:
+            return
+        try:
+            conn.send(local.build(source))
+        except BaseException as e:                     # the parent must get an answer, whatever happened
+            conn.send({"ok": False, "error": f"{type(e).__name__}: {e}"[:400], "skipped": []})
+
+
+class _Worker:
+    """A spawned process that builds for the repair suite and is killed and replaced when a build runs past the
+    limit (a call inside OCCT cannot be interrupted in-process, and a fork of a process that loaded OCCT can
+    deadlock, so the worker is spawned)."""
+
+    def __init__(self):
+        self.p = None
+        self.conn = None
+
+    def _start(self):
+        import multiprocessing as mp
+        ctx = mp.get_context("spawn")
+        self.conn, child = ctx.Pipe()
+        self.p = ctx.Process(target=_serve, args=(child,), daemon=True)
+        self.p.start()
+
+    def build(self, source: str, timeout: float) -> dict:
+        if self.p is None or not self.p.is_alive():
+            self._start()
+        self.conn.send(source)
+        if self.conn.poll(timeout + 30 * (not getattr(self, "_warm", False))):   # the first build imports the kernel
+            self._warm = True
+            return self.conn.recv()
+        self.close(kill=True)
+        return {"ok": False, "timeout": True, "error": f"timed out after {timeout:g} s", "skipped": [], "log": [],
+                "s": timeout}
+
+    def close(self, kill: bool = False):
+        if self.p is None:
+            return
+        if kill:
+            self.p.kill()
+        else:
+            try:
+                self.conn.send(None)
+            except OSError:
+                pass
+        self.p.join(10)
+        self.p = None
+        self._warm = False
+
+
+_WORKER = _Worker()
+
+
+def _timed_build(source: str, timeout: float = BUILD_TIMEOUT) -> dict:
+    """local.build in the worker process, killed after `timeout` s. A build that times out is a build that failed:
+    {"ok": False, "timeout": True, ...}."""
+    return _WORKER.build(source, timeout)
+
+
+def repair_suite(names: list[str], log=print, kinds=tuple(MUTATIONS), timeout: float = BUILD_TIMEOUT) -> list[dict]:
     from .. import exemplars
     from . import local, repair
     from .repair import run
@@ -124,9 +191,14 @@ def repair_suite(names: list[str], log=print, kinds=tuple(MUTATIONS)) -> list[di
                 continue                  # several parts laid apart: the box centre can land between them (a real miss)
             m = mutate(src, kind, bbox)
             t0 = time.time()
-            b = local.build(m)
+            b = _timed_build(m, timeout)
             sk = [x for x in b.get("skipped") or [] if x["feature"] == "mutation"]
             row = {"name": name, "kind": kind, "fails_as_given": bool(sk) or not b.get("ok")}
+            if b.get("timeout"):
+                row.update(timeout=True, note=f"the mutation as given ran past {timeout:g} s: not counted")
+                out.append(row)
+                log(f"  {name}/{kind}: {row['note']}")
+                continue
             if not sk:
                 row["note"] = "the mutation built as given: not a failing feature" if b.get("ok") else (b.get("error") or "")[:160]
                 out.append(row)
@@ -136,7 +208,10 @@ def repair_suite(names: list[str], log=print, kinds=tuple(MUTATIONS)) -> list[di
             seen: dict = {}
 
             def build(s):
-                r = local.build(s)
+                r = _timed_build(s, timeout)
+                if r.get("timeout"):
+                    seen[s] = None
+                    return False, {"message": r["error"]}
                 k = [x for x in r.get("skipped") or [] if x["feature"] == "mutation"]
                 e = next((x for x in r.get("log") or [] if x["feature"] == "mutation"), {})
                 ok = (r.get("ok") or (not k and not r.get("error"))) and not e.get("unchanged")
@@ -150,6 +225,7 @@ def repair_suite(names: list[str], log=print, kinds=tuple(MUTATIONS)) -> list[di
                 dvol_mm3=seen.get(r.get("source")) if r["fixed"] else None)
             out.append(row)
             log(f"  {name}/{kind}: {row['operation']} -> {'repaired by ' + str(row['strategy']) if row['repaired'] else 'not repaired'}")
+    _WORKER.close()
     return out
 
 
