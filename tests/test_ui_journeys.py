@@ -121,6 +121,8 @@ class Journeys(unittest.TestCase):
             out.mkdir(parents=True, exist_ok=True)
             kw["env_extra"] = {"FORM_UITEST_OUT": str(out), **(kw.get("env_extra") or {})}
         rc, out = run_journey(script, **kw)
+        if rc != 0:      # now, not only in the summary at the end: a job cut off at its time limit never prints that
+            print(f"\n{self._testMethodName}: {script} failed:\n{out}", file=sys.stderr, flush=True)
         self.assertEqual(rc, 0, f"\n{script} failed:\n{out}")
 
     def test_first_run(self):
