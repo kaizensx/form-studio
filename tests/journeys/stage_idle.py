@@ -36,16 +36,40 @@ def inactive(ui):
         if cand.exists():
             lib = ctypes.CDLL(str(cand))
             break
-    fn = getattr(lib, "_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_19SynchronousDeliveryEEEvP7QWindowN2Qt11FocusReasonE")
-    fn.argtypes, fn.restype = [ctypes.c_void_p, ctypes.c_int], None
-    fn(None, 7)
+    try:
+        fn = getattr(lib, "_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_19SynchronousDeliveryEEEvP7QWindowN2Qt11FocusReasonE")
+    except AttributeError:
+        fn = None                # Windows: Qt is built with MSVC, whose names are mangled otherwise
+    if fn is not None:
+        fn.argtypes, fn.restype = [ctypes.c_void_p, ctypes.c_int], None
+        fn(None, 7)
+    else:
+        # another window of this process takes the front (a CI runner's desktop is nobody's: FORM_UI_HOST=1, the only
+        # place a Windows journey opens a window)
+        from PySide6.QtGui import QWindow
+        other = QWindow()
+        other.setGeometry(0, 0, 1, 1)
+        other.show()
+        other.requestActivate()
+        ui._keep_inactive = other    # kept alive until the next activation
     QCoreApplication.processEvents()
     ui.wait_until(lambda: QGuiApplication.focusWindow() is None and not ui.win.isActive(), 3, "the window to be inactive")
 
 
+def make_active(ui):
+    """The window active again after inactive(). That took Qt's focus without the window system knowing (Linux,
+    macOS): the window manager still has this window in front, so asking it to activate the window changes nothing,
+    and Qt's focus is given back the same way. On Windows another window of the app really took the front, and
+    _activate brings this one back."""
+    if not ui.win.isActive():
+        from form.app.main import ghost_focus
+        ghost_focus(ui.win)
+    ui._activate()
+
+
 def measure(ui, name, active=True):
     if active:
-        ui._activate()
+        make_active(ui)
     else:
         inactive(ui)
     ui.settle(1200)
@@ -80,7 +104,7 @@ def run(ui):
     ui.check(not bad, "a still workspace draws nothing: " + "; ".join(bad))
 
     # typing: the caret blinks, two steps a cycle (about 6 frames in 3 s), and not at all inactive
-    ui._activate()
+    make_active(ui)
     ui.click("composer")
     ui.type("a bracket")
     ui.settle(900)

@@ -72,7 +72,20 @@ def _stream(ui, tag, pid_before=""):
     of each stage while it grows in and once it sits. Returns (samples, shots)."""
     samples, shots, seen, t_end = [], [], {}, time.time() + 240
     pre = f"stages-{tag}-" + ("light-" if _light(ui) else "")
+    # the designing screen's viewport says when a stage starts and ends growing in, from its own signal: a sample with
+    # a picture takes a second or more where frames are slow (a software-rendered runner), and a stage's whole
+    # grow-in can fall between two of them
+    watched = []
+
+    def on_reveal():
+        st = ui.js(STATE)
+        samples.append({"t": time.time(), "screen": st[0], "stage": st[1], "caption": st[2], "pid": st[3],
+                        "staged": st[4], "revealing": st[5], "vp": None, "clay": 0, "clear": 0, "signal": True})
     while time.time() < t_end:
+        if not watched and ui.exists("designingViewport"):
+            dvp = ui.find_all(name="designingViewport", shown=False)[0]
+            dvp.revealingChanged.connect(on_reveal)
+            watched.append(dvp)
         st = ui.js(STATE)
         vp, clay, clear = measure(ui)
         now = time.time()
@@ -91,6 +104,11 @@ def _stream(ui, tag, pid_before=""):
         ui.wait(30)
     else:
         raise AssertionError(f"the saved design did not take over: {samples[-1]}")
+    for dvp in watched:
+        try:
+            dvp.revealingChanged.disconnect(on_reveal)
+        except (RuntimeError, TypeError):        # the designing screen is gone with its viewport
+            pass
     ui.settle(600)
     shots.append(str(ui.shot(f"{pre}saved-design")))
     return samples, shots

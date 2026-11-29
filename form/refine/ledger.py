@@ -17,6 +17,8 @@ import os
 import threading
 from pathlib import Path
 
+from .. import fsutil
+
 FILE = "refine_ledger.json"
 VERSION = 1
 PRIOR_ACCEPT = 0.3                 # assumed acceptance rate of an untried operator
@@ -94,12 +96,14 @@ class Ledger:
             tmp = self.path.with_name(self.path.name + f".{os.getpid()}.tmp")
             tmp.write_text(json.dumps({"version": VERSION, "rows": self.rows}, indent=1, sort_keys=True),
                            encoding="utf-8")
-            os.replace(tmp, self.path)
+            fsutil.replace(tmp, self.path)          # retried while Windows has the file open elsewhere
 
     def reset(self) -> None:
         self.rows = {}
         if self.path is not None:
-            self.path.unlink(missing_ok=True)
+            with _lock:                             # not while a save is writing it
+                if not fsutil.unlink(self.path):    # Windows: busy for longer than the retries (another process)
+                    raise OSError(f"{self.path} is in use; close what has it open and reset again")
 
     def summary(self) -> list[dict]:
         out = []

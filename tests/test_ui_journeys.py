@@ -62,6 +62,20 @@ def _speed() -> float:
     return _SPEED[0]
 
 
+def _compact(out: str) -> str:
+    """The journey's output with each QML warning said once (a shader warning repeated per frame filled the 6000
+    characters kept and pushed the journey's own failure out of them)."""
+    seen, keep = set(), []
+    for line in out.splitlines():
+        w = line.strip()
+        if w.startswith(("file:", "qt.", "QQml")) and ("QML" in w or w.startswith(("qt.", "QQml"))):
+            if w in seen:
+                continue
+            seen.add(w)
+        keep.append(line)
+    return "\n".join(keep)
+
+
 def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = None, timeout: int = 900):
     """Run one journey file (or file::function) in its own app process. Returns (returncode, output)."""
     if _desktop_refused():
@@ -104,7 +118,7 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
                 return x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
             rc, out = -1, text(e.stdout) + text(e.stderr) + f"\nThe journey did not end in {timeout} s and was stopped."
         fsutil.rmtree(data, 20)              # retried: on Windows a folder frees a moment after the last process in it ends
-        return rc, out[-6000:]
+        return rc, _compact(out)[-6000:]
 
 
 @unittest.skipIf(_why_not(), _why_not())

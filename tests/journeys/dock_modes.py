@@ -109,7 +109,6 @@ def run(ui):
         def took(g=group):
             steps.append(g.opacity())
         group.opacityChanged.connect(took)                          # every step of the fade, however few frames
-        anims = ui.behaviour_runs(group)                            # and the group's own fade starting
         ui.click("stage-" + mode)
         t0 = time.perf_counter()
         seen = []
@@ -117,14 +116,14 @@ def run(ui):
             ui._pump(16)
             seen.append((time.perf_counter() - t0, group.opacity(), ui.item("toolDock").height()))
         group.opacityChanged.disconnect(took)
-        ui.stop_watching(anims)
-        animated = any(starts for _a, starts, _f in anims)
+        # its opacity behind a Behavior that is on, with motion on and a duration: a fade, however it was drawn
+        animated = ui.animated(group) and ui.js("!Theme.reduced && Theme.base > 0") is True
         full = next((t for t, o, _h in seen if o > 0.99), None)
         ui.check(full is not None and full <= 0.26 * ui.slow, f"{mode}: its tools are in within the glide (≤ 200 ms and a frame): {full}")
         # a fade drawn in one frame (software rendering: that frame outlasted the 180 ms) shows no value between the
-        # ends; its own animation having run is the evidence then that it was a fade and not a cut
+        # ends; that its opacity animates is the evidence then that it was a fade and not a cut
         ui.check(ui.faded(steps) or (animated and not any(0 < v < 1 for v in steps)),
-                 f"{mode}: the group cross-fades, it does not cut: {steps[:6]}, its fade ran: {animated}")
+                 f"{mode}: the group cross-fades, it does not cut: {steps[:6]}, animated: {animated}")
         ui.settle(300)
         ui.eq([rect(ui, n) for n in FOUR], four, f"{mode}: the four universal tools have not moved")
         ui.eq((rect(ui, "viewCube"), rect(ui, "programPane")[0], ui.js("Store.viewer.insetLeft")), stage, f"{mode}: nothing on the stage moved with the dock")

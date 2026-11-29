@@ -225,7 +225,25 @@ def coast(ui):
     ui.run_js("Store.talkCalm = true")
     ui.settle(400)
     a0 = ui.js("Store.viewer.az")
-    ui.drag("viewport", (160, 0), fx=0.5, fy=0.55, steps=8)
+    # a brisk flick: the coast needs the hand's speed (over 30 degrees a second) and a release while it moves. Where
+    # a frame takes long (a software-rendered runner: 300 to 800 ms) every move and the release wait for a frame
+    # when the journey lets the window draw between them, which is a slow drag that rightly does not coast; there
+    # the flick's events arrive together, as a fast hand's do between two frames
+    frame = ui.js("Store.viewer.renderStats ? Store.viewer.renderStats.frameTime : 0") or 0
+
+    def flick():
+        if frame < 50:
+            ui.drag("viewport", (160, 0), fx=0.5, fy=0.55, steps=8)
+            return
+        from PySide6.QtCore import QPoint, Qt
+        a = ui._pt("viewport", 0.5, 0.55)
+        ui.T.mouseMove(ui.win, a)
+        ui.T.mousePress(ui.win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, a)
+        for i in range(1, 9):
+            ui.T.mouseMove(ui.win, QPoint(a.x() + 20 * i, a.y()))
+        ui.T.mouseRelease(ui.win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(a.x() + 160, a.y()))
+        ui._pump(20)
+    flick()
     a1 = ui.js("Store.viewer.az")
     ui.check(ui.js("Store.viewer.coasting") is True, f"let go while turning: the view coasts (the drag turned {a0 - a1:.1f} "
              f"degrees; {ui.js(ORBIT)})")
@@ -233,7 +251,7 @@ def coast(ui):
     a2 = ui.js("Store.viewer.az")
     print(f"COAST: the drag turned {a0 - a1:.1f} degrees, the coast {a1 - a2:.1f} more", flush=True)
     ui.check(0.5 < a1 - a2 < 0.6 * (a0 - a1), f"the coast carries on in the drag's direction, less than the drag: {a1 - a2:.1f} of {a0 - a1:.1f}")
-    ui.drag("viewport", (160, 0), fx=0.5, fy=0.55, steps=8)
+    flick()
     ui.click("viewport", 0.5, 0.55)
     ui.check(ui.js("Store.viewer.coasting") is False, "a press stops the coast")
     ui.run_js("Store.viewer.setView('iso')")
