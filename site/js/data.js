@@ -1,12 +1,16 @@
+// the site's version (site/build.py writes it: a hash of every script, sheet and data file), so a browser never mixes
+// a new page with an old cached file
+export const V = "0b8318f5";
+export const fresh = (url, opts) => fetch(url + (url.includes("?") ? "&" : "?") + "v=" + V, opts);
 // Real data exported from Form Studio's engine by site/tools/export_site_data.py. Loaded once, shared.
 
 let site, tp;
-export const siteData = () => (site ||= fetch("assets/data/site.json").then((r) => r.json()));
+export const siteData = () => (site ||= fresh("assets/data/site.json").then((r) => r.json()));
 
 // glTF 2.0 binary with KHR_mesh_quantization, as written by the exporter: int16 normalised positions,
 // dequantised with each node's translation and scale. Returns plain arrays; no loader library needed.
 export async function loadGLB(url) {
-  const buf = await (await fetch(url)).arrayBuffer();
+  const buf = await (await fresh(url)).arrayBuffer();
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546c67) throw new Error("not a glb: " + url);
   const jl = dv.getUint32(12, true);
@@ -40,7 +44,7 @@ export async function loadGLB(url) {
 // The sliced toolpath, simplified by the exporter: per layer, runs of one line type as polylines (uint16, 0.01 mm).
 // Decoded into flat segments with, for each, its layer and its progress through the layer (by path length),
 // the same way the app times its print simulation.
-export const toolpath = () => (tp ||= Promise.all([siteData(), fetch("assets/data/toolpath.bin").then((r) => r.arrayBuffer())]).then(([d, buf]) => {
+export const toolpath = () => (tp ||= Promise.all([siteData(), fresh("assets/data/toolpath.bin").then((r) => r.arrayBuffer())]).then(([d, buf]) => {
   const m = d.sample.toolpath, L = m.layout;
   const pts = new Uint16Array(buf, L.points[0], L.points[1]);
   const rc = new Uint16Array(buf, L.run_count[0], L.run_count[1]);

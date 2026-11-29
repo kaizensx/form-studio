@@ -17,18 +17,18 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Form Studio">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.ico" sizes="48x48">
-<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css">
-<link rel="stylesheet" href="css/home.css">
+<link rel="icon" href="favicon.ico?v=fe6b609d" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=b53cfb82">
+<link rel="icon" type="image/png" href="assets/favicon.png?v=7f25d81d">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=4507d35d">
+<link rel="manifest" href="manifest.webmanifest?v=51bed737">
+<link rel="preload" href="fonts/Geist.woff2?v=9b6f5ff4" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/GeistMono.woff2?v=bf970bb2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=0b8318f5">
+<link rel="stylesheet" href="css/home.css?v=0b8318f5">
 <script>document.documentElement.classList.add("js");if(/[?&]reduce/.test(location.search))document.documentElement.classList.add("reduce");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="js/home.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js?v=0b8318f5"}}</script>
+<script type="module" src="js/home.js?v=0b8318f5"></script>
 </head>
 <body class="landing">
 <!--nav-->
@@ -43,7 +43,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap">
-    <a class="brand" href="./"><picture class="lk-d"><source media="(prefers-reduced-motion: reduce)" srcset="assets/lockup.svg"><img src="assets/animated-lockup.svg" alt="Form Studio" width="115" height="24"></picture><picture class="lk-l"><source media="(prefers-reduced-motion: reduce)" srcset="assets/lockup-light.svg"><img src="assets/animated-lockup-light.svg" alt="" width="115" height="24"></picture></a>
+    <a class="brand" href="./"><picture class="lk-d"><source media="(prefers-reduced-motion: reduce)" srcset="assets/lockup.svg"><img src="assets/animated-lockup.svg?v=633a0fb0" alt="Form Studio" width="115" height="24"></picture><picture class="lk-l"><source media="(prefers-reduced-motion: reduce)" srcset="assets/lockup-light.svg"><img src="assets/animated-lockup-light.svg?v=10132144" alt="" width="115" height="24"></picture></a>
     <nav class="nav-links" aria-label="Site"><ul><li><a href="./#drawing">Drawing</a></li><li><a href="showcase/">Showcase</a></li><li><a href="./#demos">See it work</a></li><li><a href="./#capabilities">Capabilities</a></li><li><a href="./#agent">Agents</a></li><li><a href="docs/">Docs</a></li></ul></nav>
     <div class="end">
       <button class="theme" type="button" id="theme" aria-label="Switch between light and dark"><svg class="ic sun" aria-hidden="true"><use href="#ic-sun"/></svg><svg class="ic moon" aria-hidden="true"><use href="#ic-moon"/></svg></button>
@@ -101,7 +101,7 @@
         <div class="dw-svg" id="dw-svg" role="img" aria-label="The engine's engineering drawing of the gearbox's output carrier and shaft: orthographic views, an isometric view and a section, with dimensions"></div>
       </div>
       <dl class="dw-title" id="dw-title-block">
-        <div class="dw-logo"><img class="lk-d" src="assets/lockup.svg" alt="Form Studio" width="87" height="18"><img class="lk-l" src="assets/lockup-light.svg" alt="" width="87" height="18"></div>
+        <div class="dw-logo"><img class="lk-d" src="assets/lockup.svg?v=563c46f5" alt="Form Studio" width="87" height="18"><img class="lk-l" src="assets/lockup-light.svg?v=50d4d46d" alt="" width="87" height="18"></div>
         <div><dt>Part</dt><dd id="dw-part">—</dd></div>
         <div><dt>Rev</dt><dd class="mono" id="dw-rev">—</dd></div>
         <div><dt>Scale</dt><dd class="mono" id="dw-scale">—</dd></div>
@@ -133,7 +133,7 @@
       <p class="h-lede rv">Each panel plays back what the engine built or measured: geometry from the kernel, motion from the design's own joints and couplings, numbers from its checks. Nothing here is drawn by hand.</p>
     </header>
     <div class="dm rv" id="dm">
-      <div class="dm-tabs" role="tablist" aria-label="Demonstrations">
+      <div class="dm-tabs" role="tablist" aria-label="Demonstrations" data-scroll>
         <button role="tab" type="button" id="dt-param" aria-controls="dp-param" aria-selected="true"><span class="mono">01</span><b>Change a parameter</b><em>Five values, each built by the kernel</em></button>
         <button role="tab" type="button" id="dt-joint" aria-controls="dp-joint" aria-selected="false" tabindex="-1"><span class="mono">02</span><b>Move the joints</b><em>Pan and tilt, through their checked ranges</em></button>
         <button role="tab" type="button" id="dt-vise" aria-controls="dp-vise" aria-selected="false" tabindex="-1"><span class="mono">03</span><b>Close the vise</b><em>The jaw on its slide, driven by the lead screw</em></button>
@@ -292,7 +292,7 @@
   <div class="wrap">
     <div class="foot-top">
       <div class="foot-brand">
-        <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg" alt="Form Studio" width="115" height="24"><img class="lk-l" src="assets/lockup-light.svg" alt="" width="115" height="24"></a>
+        <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg?v=563c46f5" alt="Form Studio" width="115" height="24"><img class="lk-l" src="assets/lockup-light.svg?v=50d4d46d" alt="" width="115" height="24"></a>
         <p>Describe a part, get editable CAD. Open source, MIT licence.</p>
       </div>
       <nav aria-label="Product"><span class="cap">Product</span><a href="./#top">Overview</a><a href="./#drawing">Drawing</a><a href="showcase/">Showcase</a><a href="./#designs">Designs</a><a href="./#demos">See it work</a><a href="./#capabilities">Capabilities</a><a href="./#agent">Agents</a><a href="./#download">Download</a><a href="./#faq">Questions</a></nav>

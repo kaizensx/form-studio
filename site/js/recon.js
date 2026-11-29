@@ -3,7 +3,7 @@
 // triangles left of the line, dimensions whose feature lies right of it, and the largest measured distance from the
 // mesh among the CAD surface right of it. Every number comes from site/assets/data/recon.json (site/tools/export_site_data.py).
 import * as THREE from "three";
-import { loadGLB, reducedMotion } from "./data.js";
+import { loadGLB, reducedMotion, fresh } from "./data.js?v=0b8318f5";
 
 const $ = (s) => document.querySelector(s);
 const BG = 0x161617,   // --dark-stage: the app's dark plate1 (Theme.qml), dark in both themes
@@ -44,7 +44,7 @@ export async function initRecon() {
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { fallback(frame, range); return; }
   renderer.setClearColor(BG, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const [nodes, info] = await Promise.all([loadGLB("assets/data/recon.glb"), fetch("assets/data/recon.json").then((r) => r.json())]);
+  const [nodes, info] = await Promise.all([loadGLB("assets/data/recon.glb"), fresh("assets/data/recon.json").then((r) => r.json())]);
   const node = (n) => nodes.find((x) => x.name === n);
   const nDims = info.dims.length;
   if (matchMedia("(hover: none)").matches) $(".wipe-hint").textContent = "Drag across it";

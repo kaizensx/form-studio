@@ -1,6 +1,6 @@
 // /bench/: build, check, slice and start-up times over time (data.json, copied from the ci-assets branch at deploy).
-import "./nav.js";
-import { ago, esc, lineChart, loadJSON, tile, when } from "./cidata.js";
+import "./nav.js?v=0b8318f5";
+import { ago, esc, lineChart, loadJSON, sampleNames, tile, when } from "./cidata.js?v=0b8318f5";
 
 const $ = (s) => document.querySelector(s);
 
@@ -51,25 +51,28 @@ async function main() {
   const A = (k) => (h) => (h.app || {})[k];
   $("#tiles").innerHTML = [
     tile(sec(A("warm_s")(last)), "s", "app start (interface and CAD kernel ready)", delta(hist, A("warm_s"))),
-    tile(sec(T("pipeline_s")(last)), "s", `every sample design through the pipeline`, delta(hist, T("pipeline_s"))),
+    tile(sec(T("pipeline_s")(last)), "s", `every timing sample through the pipeline`, delta(hist, T("pipeline_s"))),
     tile(sec(T("geometry_s")(last)), "s", "building the solids", delta(hist, T("geometry_s"))),
     tile(sec(T("slice_s")(last)), "s", "slicing", delta(hist, T("slice_s"))),
   ].join("");
   $("#charts").innerHTML = [
     card("App start, warm", hist, A("warm_s")),
     card("App start, cold", hist, A("cold_s")),
-    card("Whole pipeline, all designs", hist, T("pipeline_s")),
+    card("Whole pipeline, all timing samples", hist, T("pipeline_s")),
     card("Building the solids", hist, T("geometry_s")),
     card("Checks", hist, T("checks_s")),
     card("Slicing", hist, T("slice_s")),
   ].join("");
-  const ids = Object.keys(last.recipes).sort();
+  const name = await sampleNames();
+  const ids = Object.keys(last.recipes).sort((a, b) => (parseInt(name(a).slice(7)) || 1e9) - (parseInt(name(b).slice(7)) || 1e9));
   const cols = [["geometry_s", "Build"], ["exports_s", "STEP + STL"], ["checks_s", "Checks"], ["slice_s", "Slice"], ["pipeline_s", "Pipeline"]];
-  $("#recipes").innerHTML = `<thead><tr><th scope="col">Design</th>${cols.map(([, l]) => `<th scope="col">${l}</th>`).join("")}<th scope="col">Pipeline trend</th></tr></thead><tbody>` +
+  // the timing samples are a fixed set of small parts kept only as a stopwatch: the page numbers them (the same
+  // number on every page, cidata.js sampleNames) rather than naming them; data.json keeps each sample's id for tools
+  $("#recipes").innerHTML = `<thead><tr><th scope="col">Timing sample</th>${cols.map(([, l]) => `<th scope="col">${l}</th>`).join("")}<th scope="col">Pipeline trend</th></tr></thead><tbody>` +
     ids.map((id) => {
       const r = last.recipes[id];
       const d = delta(hist, (h) => ((h.recipes || {})[id] || {}).pipeline_s).replace(" vs. the 5 runs before", "");
-      return `<tr><th scope="row">${esc(id.replace(/_/g, " "))}</th>${cols.map(([k]) => `<td>${sec(r[k])} s</td>`).join("")}<td>${d || "—"}</td></tr>`;
+      return `<tr><th scope="row">${esc(name(id))}</th>${cols.map(([k]) => `<td>${sec(r[k]) === "—" ? "—" : sec(r[k]) + " s"}</td>`).join("")}<td>${d || "—"}</td></tr>`;
     }).join("") + "</tbody>";
   $("#machine").innerHTML = 'For tools: <a href="data.json">data.json</a>, every run with its commit (schema 1).';
 }

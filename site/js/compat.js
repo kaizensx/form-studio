@@ -1,8 +1,8 @@
 // /compat/: the modules section (programs.json, the compatibility watch's compat.json copied at deploy; drawn again
 // here so how old it is is judged when the page is read) and the nightly slicer matrix (data.json and history.json,
 // copied from the ci-assets branch at deploy). The section's first drawing is site/tools/compat_programs.py's.
-import "./nav.js";
-import { ago, esc, lineChart, loadJSON, tile, when } from "./cidata.js";
+import "./nav.js?v=0b8318f5";
+import { ago, esc, lineChart, loadJSON, sampleNames, tile, when } from "./cidata.js?v=0b8318f5";
 
 const $ = (s) => document.querySelector(s);
 
@@ -139,11 +139,13 @@ async function main() {
     tile(pct, "%", "of the matrix sliced"),
     tile(t.ok ?? 0, "", "sliced with every check passing"),
     tile((d.slicers || []).length, "", "slicers"),
-    tile((d.recipes || []).length, "", "sample designs"),
+    tile((d.recipes || []).length, "", "samples"),
   ].join("");
   const slicers = d.slicers || [];
-  const head = `<thead><tr><th scope="col">Design</th>${slicers.map((s) => `<th scope="col">${esc(s.name)}<span class="ver">${esc(s.version || "")}</span></th>`).join("")}</tr></thead>`;
-  const body = (d.recipes || []).map((r) => `<tr><th scope="row">${esc(r.title)}</th>` +
+  const head = `<thead><tr><th scope="col">Sample</th>${slicers.map((s) => `<th scope="col">${esc(s.name)}<span class="ver">${esc(s.version || "")}</span></th>`).join("")}</tr></thead>`;
+  const name = await sampleNames();       // numbered, never named (cidata.js); the same number as on Build timings
+  const recipes = [...(d.recipes || [])].sort((a, b) => (parseInt(name(a.id).slice(7)) || 1e9) - (parseInt(name(b.id).slice(7)) || 1e9));
+  const body = recipes.map((r) => `<tr><th scope="row">${esc(name(r.id))}</th>` +
     slicers.map((s) => cell((d.cells[r.id] || {})[s.kind])).join("") + "</tr>").join("");
   $("#matrix").innerHTML = head + `<tbody>${body}</tbody>`;
   $("#machine").innerHTML = 'For tools: <a href="data.json">data.json</a> (schema 1), <a href="history.json">history.json</a> and <a href="badge.json">badge.json</a>, a shields.io endpoint.';

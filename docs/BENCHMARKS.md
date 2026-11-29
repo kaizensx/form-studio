@@ -4,7 +4,7 @@ Every number here comes from a run you can repeat, with the commit, the machine 
 
 ## Parametric CAD Bench v3
 
-[Parametric CAD Bench v3](https://arxiv.org/abs/2611.02659) (Chen, Xia and Mao, 2026) gives an agent 100 FreeCAD tasks: 30 text to CAD, 30 create then edit, 40 engineering drawing to CAD. A separate verifier scores the saved model's geometry and its consistency with a held-back specification, between 0 and 1. The tasks ([`gnucleus-ai/cad-bench@v3`](https://hub.harborframework.com/datasets/gnucleus-ai/cad-bench/v3), content digest `sha256:8a786725d3648a76282fc5868df06da3d5e00d603f283573a53430803465d78a`), their reference models and the [submission tools](https://github.com/gNucleus-AI/cad-bench-submission) are Apache-2.0; the [scorer](https://github.com/gNucleus-AI/freecad-validator) is Apache-2.0 too. FreeCAD is LGPL-2.1.
+[Parametric CAD Bench v3](https://arxiv.org/abs/2611.02659) (Chen, Xia and Mao, 2026) gives an agent 100 FreeCAD tasks: 30 text to CAD, 30 create then edit, 40 engineering drawing to CAD. A separate verifier scores the saved model's geometry and its consistency with a held-back specification, between 0 and 1. The tasks ([`gnucleus-ai/cad-bench@v3`](https://hub.harborframework.com/datasets/gnucleus-ai/cad-bench/v3), content digest `sha256:8a786725d3648a76282fc5868df06da3d5e00d603f283573a53430803465d78a`), their reference models and the [submission tools](https://github.com/gNucleus-AI/cad-bench-submission) are Apache-2.0; the [scorer](https://github.com/gNucleus-AI/freecad-validator) is Apache-2.0 too. FreeCAD and Open CASCADE are LGPL-2.1.
 
 **Score: pending a run with a real model.** The harness, the scoring and the plumbing are proven below; the score itself needs an agent and model run with their owner's account. To run it:
 
@@ -70,7 +70,7 @@ Each suite compares a value Form Studio computes with a published one. `form ben
 <a id="strength"></a>
 ### Strength studies against textbook and NAFEMS cases
 
-Wave D. 30 rows, 30 pass, 0 fail. Commit `3fd02397f8 (wave-d-strength)`, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28. Strength module with its pinned libraries.
+Wave D. 30 rows, 30 pass, 0 fail. Commit `3fd02397f8 (wave-d-strength)`, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28. Versions: scikit-fem 12.0.2, scipy 1.18.1, numpy 2.5.5, pyamg 5.4.1, netgen-mesher 6.2.2608.
 
 | Group | Quantity | Expected | Computed | Unit | Error | Accepted | Result | Source |
 |---|---|---|---|---|---|---|---|---|

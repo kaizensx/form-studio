@@ -5,6 +5,7 @@ Every row is printed, failures included, with the commit, branch, machine and da
 from __future__ import annotations
 
 import html
+import re
 import importlib.util
 import math
 from pathlib import Path
@@ -199,6 +200,61 @@ def _md_inline(s: str) -> str:
     return s
 
 
+def _layout(body: list[str], md: list[str]) -> list[str]:
+    """The page as a reader takes it in: the heading and lede, an index of the suites, one summary card per suite
+    (its headline numbers and its pass state), then each suite's detail in a section closed by default
+    (site/js/page.js opens the one a link points at, and shows a long table ten rows at a time)."""
+    rows = {}
+    for line in md:                                   # the own suites' summary table: | [title](#id) | rows | pass | fail | ...
+        m = re.match(r"\| \[(.+?)\]\(#([\w-]+)\) \| (\d+) \| (\d+) \| (\d+) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \|", line)
+        if m:
+            rows[m.group(2)] = {"title": m.group(1), "rows": int(m.group(3)), "pass": int(m.group(4)), "fail": int(m.group(5)),
+                                "date": m.group(8)}
+    score = next((re.sub(r"<[^>]+>", "", b) for b in body if b.startswith("<p><strong>Score")), "")
+    head, suites, cur, intro_own = [], [], None, []
+    for b in body:
+        if b.startswith("<h2>"):
+            title = re.sub(r"<[^>]+>", "", b)
+            if "CAD Bench" in title:
+                cur = {"id": "cadbench", "title": title, "level": 2, "parts": []}
+                suites.append(cur)
+            else:                                         # "Form Studio's own suites": its words lead the own suites
+                cur = None
+                intro_own.append(b)
+            continue
+        m = re.match(r'<a id="([\w-]+)"></a>', b)
+        if m and m.group(1) in rows:
+            cur = {"id": m.group(1), "title": rows[m.group(1)]["title"], "level": 3, "parts": []}
+            suites.append(cur)
+            continue
+        if cur is None:
+            (intro_own if intro_own else head).append(b)
+        elif b.startswith("<h3>") and cur["level"] == 3 and not cur["parts"]:
+            continue                                      # the suite's own heading: its section's summary says it
+        else:
+            cur["parts"].append(b)
+    intro_own = [b for b in intro_own if not b.startswith('<div class="tablewrap">')]   # the cards say what it said
+
+    def state(sid: str) -> tuple[str, str, str]:
+        if sid == "cadbench":
+            return "pending", "Score pending", score.split(".")[0] if score else ""
+        r = rows[sid]
+        ok = r["fail"] == 0
+        return ("pass" if ok else "fail"), (f"{r['pass']} of {r['rows']} pass" if ok else f"{r['fail']} of {r['rows']} fail"), \
+            f"Run {r['date']}"
+    cards, index, sections = [], [], []
+    for su in suites:
+        cls, chip, sub = state(su["id"])
+        index.append(f'<a href="#{su["id"]}">{html.escape(su["title"].split(":")[0])}</a>')
+        cards.append(f'<a class="bm-card" href="#{su["id"]}"><span class="bm-chip {cls}">{html.escape(chip)}</span>'
+                     f'<b>{html.escape(su["title"])}</b><span>{html.escape(sub)}</span></a>')
+        sections.append(f'<section class="bm-suite" id="{su["id"]}"><details><summary><span class="bm-t">{html.escape(su["title"])}</span>'
+                        f'<span class="bm-chip {cls}">{html.escape(chip)}</span></summary>\n' + "\n".join(su["parts"]) + "\n</details></section>")
+    return (head + [f'<nav class="bm-index" aria-label="Suites">{"".join(index)}</nav>',
+                    '<h2 id="summary">Summary</h2>', f'<div class="bm-cards">{"".join(cards)}</div>',
+                    '<h2 id="detail">Each suite</h2>'] + intro_own[1:] + sections)
+
+
 def page() -> str:
     """The Markdown above as the site's page, in the style of the hand-written pages."""
     md = markdown().splitlines()
@@ -221,14 +277,20 @@ def page() -> str:
             while j < len(md) and md[j].startswith("|"):
                 rows.append([c.strip().replace("\\|", "|") for c in md[j].strip().strip("|").split(" | ")])
                 j += 1
-            th = "".join(f"<th>{_md_inline(h)}</th>" for h in head)
+            # a last column that explains a row ("Why") reads as a line under that row, across the whole table, so the
+            # other columns keep their width and a long reason never squeezes into a narrow column
+            note = head[-1] == "Why"
+            cols = head[:-1] if note else head
+            th = "".join(f"<th>{_md_inline(h)}</th>" for h in cols)
             trs = []
             for r in rows:
                 tds = []
-                for c in r:
+                for c in (r[:-1] if note else r):
                     cls = ' class="r-pass"' if c == "pass" else ' class="r-fail"' if c == "**FAIL**" else ""
                     tds.append(f"<td{cls}>{_md_inline(c)}</td>")
-                trs.append("<tr>" + "".join(tds) + "</tr>")
+                trs.append(("<tr class=\"has-note\">" if note and r[-1] else "<tr>") + "".join(tds) + "</tr>")
+                if note and r[-1]:
+                    trs.append(f'<tr class="note"><td colspan="{len(cols)}" data-label="Why">{_md_inline(r[-1])}</td></tr>')
             body.append(f'<div class="tablewrap"><table>\n<thead><tr>{th}</tr></thead>\n<tbody>\n' + "\n".join(trs)
                         + "\n</tbody></table></div>")
             i = j
@@ -253,6 +315,7 @@ def page() -> str:
         i += 1
     if body and body[1].startswith("<p>"):
         body[1] = body[1].replace("<p>", '<p class="lede">', 1)
+    body = _layout(body, md)
     ch = _chrome()
     desc = ("Form Studio's benchmarks: Parametric CAD Bench v3 through Form Studio's tools, and its own verification "
             "suites, every row with its commit, machine and date.")

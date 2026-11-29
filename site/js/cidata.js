@@ -8,6 +8,14 @@ export async function loadJSON(url) {
   return r.json();
 }
 
+// the samples' public names: "Sample N" for the id at position N of assets/data/samples.json (append only, written by
+// site/tools/samples.py), the same on every page; an id the list does not have yet is "Sample", never its name
+let samplesP = null;
+export function sampleNames() {
+  samplesP ||= loadJSON(new URL("../assets/data/samples.json", import.meta.url).href).then((d) => d.ids || []).catch(() => []);
+  return samplesP.then((ids) => (id) => (ids.indexOf(id) >= 0 ? `Sample ${ids.indexOf(id) + 1}` : "Sample"));
+}
+
 export function ago(iso) {
   const t = Date.parse(iso);
   if (!t) return "";

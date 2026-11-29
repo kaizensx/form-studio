@@ -14,16 +14,16 @@
 <meta property="og:description" content="Every score with its commit, machine and date, failures included.">
 <meta property="og:image" content="https://kaizensx.github.io/form-studio/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.ico" sizes="48x48">
-<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css">
+<link rel="icon" href="favicon.ico?v=fe6b609d" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=b53cfb82">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=4507d35d">
+<link rel="manifest" href="manifest.webmanifest?v=51bed737">
+<link rel="preload" href="fonts/Geist.woff2?v=9b6f5ff4" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=0b8318f5">
 <script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
-<script type="module" src="js/nav.js"></script>
-<link rel="stylesheet" href="css/pages.css">
-<script type="module" src="js/page.js"></script>
+<script type="module" src="js/nav.js?v=0b8318f5"></script>
+<link rel="stylesheet" href="css/pages.css?v=0b8318f5">
+<script type="module" src="js/page.js?v=0b8318f5"></script>
 </head>
 <body>
 <!--nav-->
@@ -38,7 +38,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap">
-    <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg" alt="Form Studio" width="115" height="24"><img class="lk-l" src="assets/lockup-light.svg" alt="" width="115" height="24"></a>
+    <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg?v=563c46f5" alt="Form Studio" width="115" height="24"><img class="lk-l" src="assets/lockup-light.svg?v=50d4d46d" alt="" width="115" height="24"></a>
     <nav class="nav-links" aria-label="Site"><ul><li><a href="./#drawing">Drawing</a></li><li><a href="showcase/">Showcase</a></li><li><a href="./#demos">See it work</a></li><li><a href="./#capabilities">Capabilities</a></li><li><a href="./#agent">Agents</a></li><li><a href="docs/">Docs</a></li></ul></nav>
     <div class="end">
       <button class="theme" type="button" id="theme" aria-label="Switch between light and dark"><svg class="ic sun" aria-hidden="true"><use href="#ic-sun"/></svg><svg class="ic moon" aria-hidden="true"><use href="#ic-moon"/></svg></button>
@@ -59,8 +59,13 @@
 <main id="main" class="prose">
 <h1>Benchmarks</h1>
 <p class="lede">Every number here comes from a run you can repeat, with the commit, the machine and the date it ran on. Failures are printed with the rest. This page is written by <code>form bench publish</code> from <code>docs/benchmarks/suites.json</code> and <code>docs/benchmarks/cadbench.json</code>; never edit it by hand.</p>
-<h2>Parametric CAD Bench v3</h2>
-<p><a href="https://arxiv.org/abs/2611.02659">Parametric CAD Bench v3</a> (Chen, Xia and Mao, 2026) gives an agent 100 FreeCAD tasks: 30 text to CAD, 30 create then edit, 40 engineering drawing to CAD. A separate verifier scores the saved model&#x27;s geometry and its consistency with a held-back specification, between 0 and 1. The tasks (<a href="https://hub.harborframework.com/datasets/gnucleus-ai/cad-bench/v3"><code>gnucleus-ai/cad-bench@v3</code></a>, content digest <code>sha256:8a786725d3648a76282fc5868df06da3d5e00d603f283573a53430803465d78a</code>), their reference models and the <a href="https://github.com/gNucleus-AI/cad-bench-submission">submission tools</a> are Apache-2.0; the <a href="https://github.com/gNucleus-AI/freecad-validator">scorer</a> is Apache-2.0 too. FreeCAD is LGPL-2.1.</p>
+<nav class="bm-index" aria-label="Suites"><a href="#cadbench">Parametric CAD Bench v3</a><a href="#strength">Strength studies against textbook and NAFEMS cases</a><a href="#calculators">Calculators against published worked examples</a><a href="#iso286">ISO 286 limits against the ISO 286-2 tables</a><a href="#dfm">Manufacturability rules at their thresholds</a><a href="#recon">Mesh to editable CAD</a></nav>
+<h2 id="summary">Summary</h2>
+<div class="bm-cards"><a class="bm-card" href="#cadbench"><span class="bm-chip pending">Score pending</span><b>Parametric CAD Bench v3</b><span>Score: pending a run with a real model</span></a><a class="bm-card" href="#strength"><span class="bm-chip pass">30 of 30 pass</span><b>Strength studies against textbook and NAFEMS cases</b><span>Run 2026-11-28</span></a><a class="bm-card" href="#calculators"><span class="bm-chip pass">96 of 96 pass</span><b>Calculators against published worked examples</b><span>Run 2026-11-28</span></a><a class="bm-card" href="#iso286"><span class="bm-chip pass">219 of 219 pass</span><b>ISO 286 limits against the ISO 286-2 tables</b><span>Run 2026-11-28</span></a><a class="bm-card" href="#dfm"><span class="bm-chip pass">130 of 130 pass</span><b>Manufacturability rules at their thresholds</b><span>Run 2026-11-28</span></a><a class="bm-card" href="#recon"><span class="bm-chip pass">10 of 10 pass</span><b>Mesh to editable CAD: deviation against tolerance</b><span>Run 2026-11-28</span></a></div>
+<h2 id="detail">Each suite</h2>
+<p>Each suite compares a value Form Studio computes with a published one. <code>form bench run --save</code> runs them; each runs on the source tree that has its code, and says which.</p>
+<section class="bm-suite" id="cadbench"><details><summary><span class="bm-t">Parametric CAD Bench v3</span><span class="bm-chip pending">Score pending</span></summary>
+<p><a href="https://arxiv.org/abs/2611.02659">Parametric CAD Bench v3</a> (Chen, Xia and Mao, 2026) gives an agent 100 FreeCAD tasks: 30 text to CAD, 30 create then edit, 40 engineering drawing to CAD. A separate verifier scores the saved model&#x27;s geometry and its consistency with a held-back specification, between 0 and 1. The tasks (<a href="https://hub.harborframework.com/datasets/gnucleus-ai/cad-bench/v3"><code>gnucleus-ai/cad-bench@v3</code></a>, content digest <code>sha256:8a786725d3648a76282fc5868df06da3d5e00d603f283573a53430803465d78a</code>), their reference models and the <a href="https://github.com/gNucleus-AI/cad-bench-submission">submission tools</a> are Apache-2.0; the <a href="https://github.com/gNucleus-AI/freecad-validator">scorer</a> is Apache-2.0 too. FreeCAD and Open CASCADE are LGPL-2.1.</p>
 <p><strong>Score: pending a run with a real model.</strong> The harness, the scoring and the plumbing are proven below; the score itself needs an agent and model run with their owner&#x27;s account. To run it:</p>
 <pre><code>form bench cadbench --download ~/cadbench-v3
 form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model id&gt; --effort &lt;effort&gt;</code></pre>
@@ -75,14 +80,20 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
 <tr><td>Image to CAD</td><td>2</td><td>0</td></tr>
 </tbody></table></div>
 <div class="tablewrap"><table>
-<thead><tr><th>Task</th><th>Mode</th><th>Reward</th><th>Geometry</th><th>Spec</th><th>Files</th><th>Form Studio tools</th><th>Seconds</th><th>Why</th></tr></thead>
+<thead><tr><th>Task</th><th>Mode</th><th>Reward</th><th>Geometry</th><th>Spec</th><th>Files</th><th>Form Studio tools</th><th>Seconds</th></tr></thead>
 <tbody>
-<tr><td><code>freecad-0280cda4fc</code></td><td>create_edit</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer_base.FCStd, answer_edit.FCStd</td><td>create_design, form_overview</td><td>5.8</td><td>face count differs by 90% (candidate=6, reference=61; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
-<tr><td><code>freecad-03561c2ec4</code></td><td>create</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer.FCStd</td><td>create_design, form_overview</td><td>6.1</td><td>face count differs by 93% (candidate=6, reference=83; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
-<tr><td><code>freecad-066c381c7c</code></td><td>image_to_cad</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer.FCStd</td><td>create_design, form_overview</td><td>6</td><td>face count differs by 74% (candidate=6, reference=23; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
-<tr><td><code>freecad-06a5c206229</code></td><td>create</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer.FCStd</td><td>create_design, form_overview</td><td>5.7</td><td>vertex count differs by 62% (candidate=8, reference=21; threshold 50%) — gated geometry to 0.0</td></tr>
-<tr><td><code>freecad-06d3f63e25</code></td><td>create_edit</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer_base.FCStd, answer_edit.FCStd</td><td>create_design, form_overview</td><td>5.6</td><td>face count differs by 86% (candidate=6, reference=42; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
-<tr><td><code>freecad-1338adbf8b</code></td><td>image_to_cad</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer.FCStd</td><td>create_design, form_overview</td><td>5.3</td><td>face count differs by 98% (candidate=6, reference=261; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
+<tr class="has-note"><td><code>freecad-0280cda4fc</code></td><td>create_edit</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer_base.FCStd, answer_edit.FCStd</td><td>create_design, form_overview</td><td>5.8</td></tr>
+<tr class="note"><td colspan="8" data-label="Why">face count differs by 90% (candidate=6, reference=61; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
+<tr class="has-note"><td><code>freecad-03561c2ec4</code></td><td>create</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer.FCStd</td><td>create_design, form_overview</td><td>6.1</td></tr>
+<tr class="note"><td colspan="8" data-label="Why">face count differs by 93% (candidate=6, reference=83; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
+<tr class="has-note"><td><code>freecad-066c381c7c</code></td><td>image_to_cad</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer.FCStd</td><td>create_design, form_overview</td><td>6</td></tr>
+<tr class="note"><td colspan="8" data-label="Why">face count differs by 74% (candidate=6, reference=23; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
+<tr class="has-note"><td><code>freecad-06a5c206229</code></td><td>create</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer.FCStd</td><td>create_design, form_overview</td><td>5.7</td></tr>
+<tr class="note"><td colspan="8" data-label="Why">vertex count differs by 62% (candidate=8, reference=21; threshold 50%) — gated geometry to 0.0</td></tr>
+<tr class="has-note"><td><code>freecad-06d3f63e25</code></td><td>create_edit</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer_base.FCStd, answer_edit.FCStd</td><td>create_design, form_overview</td><td>5.6</td></tr>
+<tr class="note"><td colspan="8" data-label="Why">face count differs by 86% (candidate=6, reference=42; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
+<tr class="has-note"><td><code>freecad-1338adbf8b</code></td><td>image_to_cad</td><td>0</td><td>0</td><td>0</td><td>answer.py, answer.FCStd</td><td>create_design, form_overview</td><td>5.3</td></tr>
+<tr class="note"><td colspan="8" data-label="Why">face count differs by 98% (candidate=6, reference=261; threshold 50%) — candidate likely represents a structurally different part; gated geometry to 0.0</td></tr>
 </tbody></table></div>
 <h3>Scorer parity</h3>
 <p>each task&#x27;s held-back reference scored as the answer, through the harness&#x27;s scoring (the task&#x27;s own verifier image and test.sh). Every row must be 1.0. Measured 2026-11-28 on arm64, Darwin 27.3.0, 18 cores, commit <code>b44f4d692c</code>.</p>
@@ -98,20 +109,9 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
 </tbody></table></div>
 <h3>How Form Studio runs it</h3>
 <ul><li><strong>Agent:</strong> the agent&#x27;s own CLI through Form Studio&#x27;s adapter (<code>form/agents</code>), with Form Studio&#x27;s MCP server attached, exactly as a conversation in the app runs it, plus Read, Write and Edit inside the trial folder and Bash limited to FreeCAD&#x27;s command line. The verifier accepts only a FreeCAD PartDesign feature tree: the agent builds with Form Studio&#x27;s tools and writes the answer with <code>freecad_partdesign</code>, Form Studio&#x27;s PartDesign export (recomputed and checked in FreeCAD); writing the FreeCAD script itself stays the fallback.</li><li><strong>Prompt:</strong> each task&#x27;s <code>instruction.md</code> as published, with <code>/app</code> replaced by the trial&#x27;s folder, after a short preamble saying where that folder is, that Form Studio&#x27;s tools are attached, that <code>freecad_partdesign</code> writes the answer files, and where FreeCAD&#x27;s command line is.</li><li><strong>Isolation:</strong> each trial has its own Form Studio data folder and settings. The agent sees only the task&#x27;s environment files (the drawing); <code>solution/</code> and <code>tests/</code> stay out of its folder.</li><li><strong>Scoring:</strong> the task&#x27;s own <code>tests/test.sh</code> and <code>run_scorer.py</code> in the image its <code>tests/Dockerfile</code> builds (FreeCAD 1.1.0, gnucleus-freecad-validator 0.6.0), with no network. Failures and missing files count zero; mode means are over 30, 30 and 40 tasks, as on the leaderboard.</li><li><strong>Not a leaderboard entry:</strong> the agent runs on the host, not in the task&#x27;s container, so a result here is not a Harbor job. Submitting needs <code>harbor run</code> with an adapter that installs Form Studio in the task container.</li></ul>
-<h2>Form Studio&#x27;s own suites</h2>
-<p>Each suite compares a value Form Studio computes with a published one. <code>form bench run --save</code> runs them; each runs on the source tree that has its code, and says which.</p>
-<div class="tablewrap"><table>
-<thead><tr><th>Suite</th><th>Rows</th><th>Pass</th><th>Fail</th><th>Source</th><th>Machine</th><th>Date</th><th>Time</th></tr></thead>
-<tbody>
-<tr><td><a href="#strength">Strength studies against textbook and NAFEMS cases</a></td><td>30</td><td>30</td><td>0</td><td><code>3fd02397f8 (wave-d-strength)</code></td><td>arm64, Darwin 27.3.0, 18 cores</td><td>2026-11-28</td><td>24.93 s</td></tr>
-<tr><td><a href="#calculators">Calculators against published worked examples</a></td><td>96</td><td>96</td><td>0</td><td><code>a981a6b7de (wave-x-calculators)</code></td><td>arm64, Darwin 27.3.0, 18 cores</td><td>2026-11-28</td><td>9.43 s</td></tr>
-<tr><td><a href="#iso286">ISO 286 limits against the ISO 286-2 tables</a></td><td>219</td><td>219</td><td>0</td><td><code>4ceb6a71c0 (wave-f-drawings)</code></td><td>arm64, Darwin 27.3.0, 18 cores</td><td>2026-11-28</td><td>0.05 s</td></tr>
-<tr><td><a href="#dfm">Manufacturability rules at their thresholds</a></td><td>130</td><td>130</td><td>0</td><td><code>5f7e8c09fe (wave-e-dfm)</code></td><td>arm64, Darwin 27.3.0, 18 cores</td><td>2026-11-28</td><td>0.04 s</td></tr>
-<tr><td><a href="#recon">Mesh to editable CAD: deviation against tolerance</a></td><td>10</td><td>10</td><td>0</td><td><code>8c7f09ad7d (wave-v-bench)</code></td><td>arm64, Darwin 27.3.0, 18 cores</td><td>2026-11-28</td><td>836.6 s</td></tr>
-</tbody></table></div>
-<a id="strength"></a>
-<h3>Strength studies against textbook and NAFEMS cases</h3>
-<p>Wave D. 30 rows, 30 pass, 0 fail. Commit <code>3fd02397f8 (wave-d-strength)</code>, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28. Strength module with its pinned libraries.</p>
+</details></section>
+<section class="bm-suite" id="strength"><details><summary><span class="bm-t">Strength studies against textbook and NAFEMS cases</span><span class="bm-chip pass">30 of 30 pass</span></summary>
+<p>Wave D. 30 rows, 30 pass, 0 fail. Commit <code>3fd02397f8 (wave-d-strength)</code>, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28. Versions: scikit-fem 12.0.2, scipy 1.18.1, numpy 2.5.5, pyamg 5.4.1, netgen-mesher 6.2.2608.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Group</th><th>Quantity</th><th>Expected</th><th>Computed</th><th>Unit</th><th>Error</th><th>Accepted</th><th>Result</th><th>Source</th></tr></thead>
 <tbody>
@@ -146,8 +146,8 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
 <tr><td>Thermal stress in a thick cylinder</td><td>hoop stress at the outside (cold side, tension)</td><td>209.528</td><td>209.169</td><td>MPa</td><td>0.171 %</td><td>2 %</td><td class="r-pass">pass</td><td>the same solution at r = ro</td></tr>
 <tr><td>Sharp inside corner (singularity)</td><td>the sharp inside corner is named and its stress left out</td><td>yes</td><td>yes</td><td></td><td>0 %</td><td>0 %</td><td class="r-pass">pass</td><td>Williams (1952): the stress at a re-entrant corner is unbounded</td></tr>
 </tbody></table></div>
-<a id="calculators"></a>
-<h3>Calculators against published worked examples</h3>
+</details></section>
+<section class="bm-suite" id="calculators"><details><summary><span class="bm-t">Calculators against published worked examples</span><span class="bm-chip pass">96 of 96 pass</span></summary>
 <p>Wave X. 96 rows, 96 pass, 0 fail. Commit <code>a981a6b7de (wave-x-calculators)</code>, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Group</th><th>Quantity</th><th>Expected</th><th>Computed</th><th>Unit</th><th>Error</th><th>Accepted</th><th>Result</th><th>Source</th></tr></thead>
@@ -249,8 +249,8 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
 <tr><td>solid: insert boss</td><td>boss diameter = hole + 2 × least wall (CNC Kitchen M3: 4.0 + 2 × 1.6)</td><td>7.2</td><td>7.2</td><td>mm</td><td>0</td><td>0.0001</td><td class="r-pass">pass</td><td>the calculator&#x27;s own sheet</td></tr>
 <tr><td>solid: insert boss</td><td>pocket depth below the boss top = insert length + 1</td><td>6.7</td><td>6.7</td><td>mm</td><td>0</td><td>0.001</td><td class="r-pass">pass</td><td>the calculator&#x27;s own sheet</td></tr>
 </tbody></table></div>
-<a id="iso286"></a>
-<h3>ISO 286 limits against the ISO 286-2 tables</h3>
+</details></section>
+<section class="bm-suite" id="iso286"><details><summary><span class="bm-t">ISO 286 limits against the ISO 286-2 tables</span><span class="bm-chip pass">219 of 219 pass</span></summary>
 <p>Wave F. 219 rows, 219 pass, 0 fail. Commit <code>4ceb6a71c0 (wave-f-drawings)</code>, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Group</th><th>Quantity</th><th>Expected</th><th>Computed</th><th>Unit</th><th>Error</th><th>Accepted</th><th>Result</th><th>Source</th></tr></thead>
@@ -475,8 +475,8 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
 <tr><td>fit H9/e9</td><td>Ø25 kind and clearance</td><td>clearance (0.04, 0.144)</td><td>clearance (0.04, 0.144)</td><td>mm</td><td></td><td>0</td><td class="r-pass">pass</td><td>form/craft/fits.py (the tabulated values)</td></tr>
 <tr><td>fit H9/e9</td><td>Ø100 kind and clearance</td><td>clearance (0.072, 0.246)</td><td>clearance (0.072, 0.246)</td><td>mm</td><td></td><td>0</td><td class="r-pass">pass</td><td>form/craft/fits.py (the tabulated values)</td></tr>
 </tbody></table></div>
-<a id="dfm"></a>
-<h3>Manufacturability rules at their thresholds</h3>
+</details></section>
+<section class="bm-suite" id="dfm"><details><summary><span class="bm-t">Manufacturability rules at their thresholds</span><span class="bm-chip pass">130 of 130 pass</span></summary>
 <p>Wave E. 130 rows, 130 pass, 0 fail. Commit <code>5f7e8c09fe (wave-e-dfm)</code>, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Group</th><th>Quantity</th><th>Expected</th><th>Computed</th><th>Unit</th><th>Error</th><th>Accepted</th><th>Result</th><th>Source</th></tr></thead>
@@ -612,8 +612,8 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
 <tr><td>lpbf lpbf.trapped</td><td>&lt;= at the fail limit (0 voids)</td><td class="r-pass">pass</td><td class="r-pass">pass</td><td></td><td></td><td></td><td class="r-pass">pass</td><td>computed (B-rep)</td></tr>
 <tr><td>lpbf lpbf.trapped</td><td>&lt;= just past the fail limit (1e-06 voids)</td><td>fail</td><td>fail</td><td></td><td></td><td></td><td class="r-pass">pass</td><td>computed (B-rep)</td></tr>
 </tbody></table></div>
-<a id="recon"></a>
-<h3>Mesh to editable CAD: deviation against tolerance</h3>
+</details></section>
+<section class="bm-suite" id="recon"><details><summary><span class="bm-t">Mesh to editable CAD: deviation against tolerance</span><span class="bm-chip pass">10 of 10 pass</span></summary>
 <p>Wave recon. 10 rows, 10 pass, 0 fail. Commit <code>8c7f09ad7d (wave-v-bench)</code>, arm64, Darwin 27.3.0, 18 cores, Python 3.12.15, 2026-11-28.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Group</th><th>Quantity</th><th>Expected</th><th>Computed</th><th>Unit</th><th>Error</th><th>Accepted</th><th>Result</th><th>Source</th></tr></thead>
@@ -629,6 +629,7 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
 <tr><td>scan artifacts: bolt_flange+quantised</td><td>Hausdorff deviation</td><td>&lt;= 0.05</td><td>0.016958</td><td>mm</td><td></td><td>0.05</td><td class="r-pass">pass</td><td>the input mesh; B-rep 100.0 %, editable 100.0 %, gates pass, 17.4 s</td></tr>
 <tr><td>scan artifacts: bolt_flange+dropout</td><td>Hausdorff deviation</td><td>&lt;= 0.05</td><td>0.012433</td><td>mm</td><td></td><td>0.05</td><td class="r-pass">pass</td><td>the input mesh; B-rep 100.0 %, editable 100.0 %, gates pass, 17.9 s</td></tr>
 </tbody></table></div>
+</details></section>
 </main>
 </div>
 
@@ -637,7 +638,7 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model &lt;model 
   <div class="wrap">
     <div class="foot-top">
       <div class="foot-brand">
-        <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg" alt="Form Studio" width="115" height="24"><img class="lk-l" src="assets/lockup-light.svg" alt="" width="115" height="24"></a>
+        <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg?v=563c46f5" alt="Form Studio" width="115" height="24"><img class="lk-l" src="assets/lockup-light.svg?v=50d4d46d" alt="" width="115" height="24"></a>
         <p>Describe a part, get editable CAD. Open source, MIT licence.</p>
       </div>
       <nav aria-label="Product"><span class="cap">Product</span><a href="./#top">Overview</a><a href="./#drawing">Drawing</a><a href="showcase/">Showcase</a><a href="./#designs">Designs</a><a href="./#demos">See it work</a><a href="./#capabilities">Capabilities</a><a href="./#agent">Agents</a><a href="./#download">Download</a><a href="./#faq">Questions</a></nav>

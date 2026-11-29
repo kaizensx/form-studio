@@ -5,9 +5,9 @@
 //  recon  mesh to CAD (site/js/recon.js, its own canvas)
 //  proof  a real run of scripts/proof_demo.py, its rows measured on the solid of each revision (assets/data/proof.json)
 import * as THREE from "three";
-import { reduced } from "./motion.js";
-import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, fitPoints, sectionCaps, makeRenderer, onTheme, visible, esc } from "./showcase.js";
-import { loadGLB } from "./data.js";
+import { reduced } from "./motion.js?v=0b8318f5";
+import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, fitPoints, sectionCaps, makeRenderer, onTheme, visible, esc } from "./showcase.js?v=0b8318f5";
+import { loadGLB, fresh } from "./data.js?v=0b8318f5";
 
 const $ = (s) => document.querySelector(s);
 // a range's filled part follows its value, set by hand or by a panel playing itself
@@ -72,7 +72,7 @@ export async function initDemos() {
 
 // ---------- 01 a parameter: the yoke at each built value ----------
 async function param({ renderer, camera }) {
-  const info = await fetch(SHOW + "pan-tilt-head-variants.json").then((r) => r.json());
+  const info = await fresh(SHOW + "pan-tilt-head-variants.json").then((r) => r.json());
   const nodes = await loadGLB(SHOW + info.glb);
   const scene = new THREE.Scene(); lights(scene, renderer);
   let k = inks();
@@ -279,14 +279,14 @@ async function gear({ renderer, camera }) {
 
 // ---------- 04 mesh to CAD: its own canvas ----------
 async function recon() {
-  const m = await import("./recon.js");
+  const m = await import("./recon.js?v=0b8318f5");
   await m.initRecon();
   return {};
 }
 
 // ---------- 05 the proof sheet, played as it ran ----------
 async function proof() {
-  const d = await fetch("assets/data/proof.json").then((r) => r.json());
+  const d = await fresh("assets/data/proof.json").then((r) => r.json());
   const host = $("#pf-sheet");
   const row = (r, state) => `<div class="pr ${state}"><span class="tag ${state === "wait" ? "t-ink" : r.status === "PASS" ? "t-pass" : "t-signal"}">${state === "wait" ? "…" : esc(r.status)}</span>` +
     `<span class="req">${esc(r.requirement)}</span><span class="meas">${state === "wait" ? "measuring on the solid" : esc(r.measured)}</span><span class="feat">${esc(r.feature)}</span></div>`;

@@ -1,12 +1,13 @@
 // Form Studio website, home page. Plain modules, no build step, no third-party requests.
 // The 3D views read site/assets/showcase (its README is the data contract) and site/assets/data.
-import "./nav.js";
-import { reveals, countUp } from "./motion.js";
+import "./nav.js?v=0b8318f5";
+import { reveals, countUp } from "./motion.js?v=0b8318f5";
+import { fresh } from "./data.js?v=0b8318f5";
 
 const $ = (s) => document.querySelector(s);
 const SHOW = "assets/showcase/";
 // the hero is the design index.json gives the `hero` role (site/tools/showcase_index.py)
-const index = fetch(SHOW + "index.json").then((r) => r.json());
+const index = fresh(SHOW + "index.json").then((r) => r.json());
 const heroSlug = index.then((i) => (i.designs.find((d) => (d.roles || []).includes("hero")) || i.designs[0]).slug);
 const near = (el, fn, margin = "100% 0px") => {
   if (!el) return;
@@ -56,19 +57,19 @@ reveals();
 }
 
 
-Promise.all([import("./hero.js"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
-near($("#designs"), () => import("./gallery.js").then((m) => m.initGallery()).catch(console.error));
-near($("#demos"), () => import("./demos.js").then((m) => m.initDemos()).catch(console.error));
-near($("#capabilities"), () => import("./caps.js").then((m) => m.initCaps()).catch(console.error));
-near($("#agent"), () => import("./session.js").then((m) => m.initSession()).catch(console.error));
+Promise.all([import("./hero.js?v=0b8318f5"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
+near($("#designs"), () => import("./gallery.js?v=0b8318f5").then((m) => m.initGallery()).catch(console.error));
+near($("#demos"), () => import("./demos.js?v=0b8318f5").then((m) => m.initDemos()).catch(console.error));
+near($("#capabilities"), () => import("./caps.js?v=0b8318f5").then((m) => m.initCaps()).catch(console.error));
+near($("#agent"), () => import("./session.js?v=0b8318f5").then((m) => m.initSession()).catch(console.error));
 
 // ---------- the drawing: the engine's sheet of one part of the hero's design, inked by the stylesheet ----------
 async function initDrawing() {
   const host = $("#dw-svg");
   if (!host) return;
-  const hero = await fetch(SHOW + (await heroSlug) + ".json").then((r) => r.json());
-  const d = await fetch(SHOW + hero.drawing).then((r) => r.json());
-  host.innerHTML = await fetch(SHOW + d.svg).then((r) => r.text());
+  const hero = await fresh(SHOW + (await heroSlug) + ".json").then((r) => r.json());
+  const d = await fresh(SHOW + hero.drawing).then((r) => r.json());
+  host.innerHTML = await fresh(SHOW + d.svg).then((r) => r.text());
   const svg = host.querySelector("svg");
   svg.removeAttribute("width"); svg.removeAttribute("height");
   [...svg.querySelectorAll('g[data-role="view"], g[data-role="section"], g[data-role="detail"]')].forEach((g, i) =>

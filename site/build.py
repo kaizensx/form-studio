@@ -281,6 +281,13 @@ def rewrite(body: str, source: str) -> str:
     body = re.sub(r'<pre><code class="language-([\w-]+)">', lambda m: head({"sh": "shell", "bash": "shell", "console": "shell"}.get(m.group(1), m.group(1))), body)
     body = body.replace("<pre><code>", head(""))
     body = body.replace("</code></pre>", "</code></pre></div>")
+
+    # a block that reads as text wraps at the column; a drawing made of box lines keeps its lines and scrolls
+    def wrap(m: re.Match) -> str:
+        code = html.unescape(re.sub(r"<[^>]+>", "", m.group(2)))
+        drawing = re.search(r"[+|][-=]{3,}|[-=]{3,}[+|]|[│─┌┐└┘├┤┬┴┼]", code) or sum(ln.count("|") >= 2 for ln in code.splitlines()) >= 3
+        return m.group(0) if drawing else m.group(0).replace('<div class="code">', '<div class="code softwrap">', 1)
+    body = re.sub(r'(<div class="code">.*?<pre tabindex="0"><code>)(.*?)(</code></pre></div>)', wrap, body, flags=re.S)
     return body
 
 
@@ -349,6 +356,10 @@ def main() -> int:
     if status_page.stamp(SITE):
         print("status ->", "status/index.html", "(from status/status.json)" if status_page.load(SITE) else
               "(no status data: each part says it has not run)")
+    import samples                                     # the samples' public numbers (append only)
+    samples.update(SITE)
+    import versions                                    # last: every sheet, script and asset URL carries its version
+    print("version", versions.stamp(SITE), "-> every page, script and importmap")
     print("wrote", OUT, "and sitemap.xml")
     return 0
 

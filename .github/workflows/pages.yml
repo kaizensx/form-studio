@@ -81,6 +81,10 @@ jobs:
           else
             echo "No ci-assets branch yet; /compat/ and /bench/ show their empty state."
           fi
+      - name: Number any new sample (the pages show "Sample N", never a name) and restamp the versions
+        run: |
+          python site/tools/samples.py
+          python -c "import sys, pathlib; sys.path.insert(0, 'site/tools'); import versions; print('version', versions.stamp(pathlib.Path('site')))"
       - name: A headless browser for the page audit (nothing clipped, too wide, invisible or broken)
         run: |
           python -m pip install --disable-pip-version-check "playwright>=1.49,<2"

@@ -23,6 +23,7 @@ from urllib.parse import unquote, urlparse
 
 SITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import versions  # noqa: E402  cache-busting versions on every sheet, script and asset
 import chrome  # noqa: E402  the shared nav and footer, and what counts as moving media
 BUDGET_FIRST_VIEW = 1_200_000        # bytes, uncompressed: page, CSS, fonts, scripts and the drawn app in the hero
 FIRST_VIEW = ["index.html", "css/site.css", "css/home.css", "fonts/Geist.woff2", "fonts/GeistMono.woff2", "fonts/lucide-form.woff2",
@@ -221,11 +222,21 @@ def main() -> int:
         if want is None:
             errors.append(f"{rel}: not in site/tools/chrome.py STAMPED, so it has no shared nav")
             continue
+        bare = versions.VQ.sub("", text)                # the shared nav, compared without its stamped versions
         for part, name in zip(want, ("nav", "footer")):
-            if part not in text:
+            if part not in bare:
                 errors.append(f"{rel}: the shared {name} is missing or out of date: run python site/build.py")
 
     errors += showcase_errors()
+    errors += versions.check(SITE)
+    # a stylesheet whose braces do not balance drops every rule after the break, silently
+    for f in sorted((SITE / "css").glob("*.css")):
+        depth = low = 0
+        for ch in re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S):
+            depth += (ch == "{") - (ch == "}")
+            low = min(low, depth)
+        if depth or low < 0:
+            errors.append(f"css/{f.name}: braces do not balance ({depth:+d}), so the rules after the break are lost")
     weight = sum((SITE / f).stat().st_size for f in FIRST_VIEW)
     if weight > BUDGET_FIRST_VIEW:
         errors.append(f"first view is {weight:,} bytes, over the {BUDGET_FIRST_VIEW:,} budget")

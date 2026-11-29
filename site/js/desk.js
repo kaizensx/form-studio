@@ -7,7 +7,7 @@
 // Nothing here is typed by hand: the solid is the CAD kernel's own (case.glb, one mesh per feature), and every
 // number, check and sentence in the answers comes from case.json, written by site/tools/export_case.py from a real
 // engine run. The agent is not run in this page: a suggestion opens what the engine recorded for the revision.
-import { loadGLB, reducedMotion } from "./data.js";
+import { loadGLB, reducedMotion, fresh } from "./data.js?v=0b8318f5";
 
 const W = 1440, H = 900, CW = 390, CH = 640;        // logical sizes: the window, and the phone layout
 const STEP = 1050, LAND = 340, FLASH = 620;         // ms: one program line, a feature landing, its key-light flash
@@ -52,7 +52,7 @@ export async function initDesk() {
   const frame = document.getElementById("desk-frame"), root = document.getElementById("desk");
   if (!frame || !root) return;
   const RM = reducedMotion();
-  const d = await (await fetch("assets/data/case.json")).json();
+  const d = await (await fresh("assets/data/case.json")).json();
   const rev = `r${nn(d.rev)}`, feats = d.features, run = feats.filter((f) => f.built), of = run.length;
   const warn = d.rollup.WARN || 0, pass = d.rollup.PASS || 0;
   const size = (b) => [b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]].map((v) => v.toFixed(1));

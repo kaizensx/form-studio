@@ -2,8 +2,9 @@
 // there are. Each card turns and comes apart along the engine's explode vectors when hovered or focused, or, on a
 // touch screen, when it is the card in the middle of the screen. One off-screen renderer draws every card.
 import * as THREE from "three";
-import { reduced } from "./motion.js";
-import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js";
+import { reduced } from "./motion.js?v=0b8318f5";
+import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=0b8318f5";
+import { fresh } from "./data.js?v=0b8318f5";
 
 const $ = (s) => document.querySelector(s);
 const YAW = THREE.MathUtils.degToRad(18);
@@ -13,7 +14,7 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export async function initGallery() {
   const list = $("#gal");
   if (!list) return;
-  const idx = await fetch(SHOW + "index.json").then((r) => r.json());
+  const idx = await fresh(SHOW + "index.json").then((r) => r.json());
   const items = idx.designs.filter((d) => (d.roles || []).includes("gallery"));
   list.innerHTML = items.map((d) => `<li class="gal-card" tabindex="0" data-slug="${esc(d.slug)}" aria-label="${esc(d.name)}">
     <div class="gal-v"><canvas aria-hidden="true"></canvas><span class="gal-hint mono">Hover to take it apart</span></div>
