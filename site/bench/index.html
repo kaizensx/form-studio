@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Build timings · Form Studio</title>
-<meta name="description" content="How fast Form Studio builds, checks and slices each sample design and how fast the app starts, measured on every change to the dev branch.">
+<meta name="description" content="How fast Form Studio builds, checks and slices a fixed set of timing samples and how fast the app starts, measured on every change to the dev branch.">
 <meta name="theme-color" content="#1c1d20" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#eeece8" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://kaizensx.github.io/form-studio/bench/">
@@ -14,17 +14,17 @@
 <meta property="og:description" content="Build, check, slice and start-up times over time.">
 <meta property="og:image" content="https://kaizensx.github.io/form-studio/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="../favicon.ico" sizes="48x48">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="manifest" href="../manifest.webmanifest">
-<link rel="preload" href="../fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../css/site.css">
-<link rel="stylesheet" href="../css/ci.css">
+<link rel="icon" href="../favicon.ico?v=fe6b609d" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=b53cfb82">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png?v=4507d35d">
+<link rel="manifest" href="../manifest.webmanifest?v=51bed737">
+<link rel="preload" href="../fonts/Geist.woff2?v=9b6f5ff4" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/site.css?v=0e5625ba">
+<link rel="stylesheet" href="../css/ci.css?v=0e5625ba">
 <script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
-<script type="module" src="../js/bench.js"></script>
-<link rel="stylesheet" href="../css/pages.css">
-<script type="module" src="../js/page.js"></script>
+<script type="module" src="../js/bench.js?v=0e5625ba"></script>
+<link rel="stylesheet" href="../css/pages.css?v=0e5625ba">
+<script type="module" src="../js/page.js?v=0e5625ba"></script>
 </head>
 <body>
 <!--nav-->
@@ -39,7 +39,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav" id="nav">
   <div class="wrap">
-    <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg" alt="Form Studio" width="115" height="24"><img class="lk-l" src="../assets/lockup-light.svg" alt="" width="115" height="24"></a>
+    <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg?v=563c46f5" alt="Form Studio" width="115" height="24"><img class="lk-l" src="../assets/lockup-light.svg?v=50d4d46d" alt="" width="115" height="24"></a>
     <nav class="nav-links" aria-label="Site"><ul><li><a href="../#drawing">Drawing</a></li><li><a href="../showcase/">Showcase</a></li><li><a href="../#demos">See it work</a></li><li><a href="../#capabilities">Capabilities</a></li><li><a href="../#agent">Agents</a></li><li><a href="../docs/">Docs</a></li></ul></nav>
     <div class="end">
       <button class="theme" type="button" id="theme" aria-label="Switch between light and dark"><svg class="ic sun" aria-hidden="true"><use href="#ic-sun"/></svg><svg class="ic moon" aria-hidden="true"><use href="#ic-moon"/></svg></button>
@@ -59,14 +59,14 @@
 <main id="main" class="wrap gallery ci-page">
   <div class="gallery-head">
     <h1>Build timings</h1>
-    <p class="lead">Every change to the <code>dev</code> branch is timed on the same kind of GitHub runner: how long each sample design takes to <b>build</b> in the CAD kernel, to <b>check</b> and to <b>slice</b> with the slicer for Prusa printers, and how long the app takes to <b>start</b>.</p>
+    <p class="lead">Every change to the <code>dev</code> branch is timed on the same kind of GitHub runner: how long each of a fixed set of timing samples (small parts kept only as a stopwatch) takes to <b>build</b> in the CAD kernel, to <b>check</b> and to <b>slice</b> with the slicer for Prusa printers, and how long the app takes to <b>start</b>.</p>
     <p class="ci-stamp" id="stamp" aria-live="polite">Loading the history…</p>
   </div>
   <div class="ci-tiles" id="tiles"></div>
   <div class="ci-charts" id="charts"></div>
   <section class="ci-trend" aria-labelledby="per-title">
-    <h2 id="per-title">Per design, latest run</h2>
-    <div class="ci-scroll" tabindex="0" role="region" aria-label="Times per design"><table class="ci-matrix ci-times" id="recipes"></table></div>
+    <h2 id="per-title">Per timing sample, latest run</h2>
+    <div class="ci-scroll" tabindex="0" role="region" aria-label="Times per timing sample"><table class="ci-matrix ci-times" id="recipes"></table></div>
   </section>
   <section class="contribute" aria-labelledby="contrib-title">
     <div>
@@ -86,7 +86,7 @@
   <div class="wrap">
     <div class="foot-top">
       <div class="foot-brand">
-        <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg" alt="Form Studio" width="115" height="24"><img class="lk-l" src="../assets/lockup-light.svg" alt="" width="115" height="24"></a>
+        <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg?v=563c46f5" alt="Form Studio" width="115" height="24"><img class="lk-l" src="../assets/lockup-light.svg?v=50d4d46d" alt="" width="115" height="24"></a>
         <p>Describe a part, get editable CAD. Open source, MIT licence.</p>
       </div>
       <nav aria-label="Product"><span class="cap">Product</span><a href="../#top">Overview</a><a href="../#drawing">Drawing</a><a href="../showcase/">Showcase</a><a href="../#designs">Designs</a><a href="../#demos">See it work</a><a href="../#capabilities">Capabilities</a><a href="../#agent">Agents</a><a href="../#download">Download</a><a href="../#faq">Questions</a></nav>

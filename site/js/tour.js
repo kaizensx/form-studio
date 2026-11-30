@@ -7,7 +7,7 @@
 //
 // Desktop: one window, pinned, with a layer per chapter (site/css/tour.css). Narrow screens and reduced motion: each
 // chapter has its own window, cropped to the part of the window it is about.
-import { reducedMotion } from "./data.js";
+import { reducedMotion, fresh } from "./data.js?v=0e5625ba";
 
 const W = 1440, H = 900;
 const RM = reducedMotion();
@@ -155,8 +155,8 @@ const bounds = (F, S) => {
 // its checks, mass, the strength study and its field, the analysis maps, the drag preview, the Bench and Knowledge.
 let D = null, FIELD = null, M = {};
 async function load() {
-  const [j, b, m] = await Promise.all([fetch("assets/data/mount.json").then((r) => r.json()), fetch("assets/data/mount-field.bin").then((r) => r.arrayBuffer()),
-    fetch("assets/data/more.json").then((r) => r.json())]);
+  const [j, b, m] = await Promise.all([fresh("assets/data/mount.json").then((r) => r.json()), fresh("assets/data/mount-field.bin").then((r) => r.arrayBuffer()),
+    fresh("assets/data/more.json").then((r) => r.json())]);
   D = j; M = m;
   const V = j.field.vertices, T = j.field.triangles;
   let o = 0;

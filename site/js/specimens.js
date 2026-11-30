@@ -5,9 +5,9 @@
 // The drawer lists its feature tree, as the app's Tree panel does, and its checks. Every number on the page is
 // read from the design's own export (site/tools/export_showcase.py); nothing is typed by hand.
 import * as THREE from "three";
-import { clamp, easeInOut } from "./motion.js";
-import { reducedMotion as reduced } from "./data.js";
-import { setShowBase, loadDesign, buildParts, sectionCaps, inks, lights, viewDir, fitPoints, makeRenderer, onTheme, esc, fmtBytes } from "./showcase.js";
+import { clamp, easeInOut } from "./motion.js?v=0e5625ba";
+import { reducedMotion as reduced, fresh } from "./data.js?v=0e5625ba";
+import { setShowBase, loadDesign, buildParts, sectionCaps, inks, lights, viewDir, fitPoints, makeRenderer, onTheme, esc, fmtBytes } from "./showcase.js?v=0e5625ba";
 
 setShowBase("../assets/showcase/");
 const BASE = "../assets/showcase/";
@@ -30,7 +30,7 @@ let cur = -1, amount = 0, manual = null, az = -38, el = 22, dragAz = 0, dragEl =
 const modes = { xray: false, section: false, features: false };
 
 // ---------- the page: one card per design, one button in the strip ----------
-const idx = await fetch(BASE + "index.json").then((r) => r.json());
+const idx = await fresh(BASE + "index.json").then((r) => r.json());
 let items = idx.designs.filter((d) => (d.roles || []).includes("showcase"));
 if (!items.length) items = idx.designs;
 const N = items.length, two = (i) => String(i + 1).padStart(2, "0");
@@ -80,7 +80,7 @@ function load(i) {
   S.loading = loadDesign(S.d.slug).then(({ m, nodes }) => { S.m = m; S.nodes = nodes; fillCard(S); build(S); if (i === cur) show(i); return S; });
   return S.loading;
 }
-for (const S of specs) fetch(BASE + S.d.json).then((r) => r.json()).then((m) => { if (!S.m) { S.m = m; fillCard(S); } });
+for (const S of specs) fresh(BASE + S.d.json).then((r) => r.json()).then((m) => { if (!S.m) { S.m = m; fillCard(S); } });
 
 function build(S) {
   const { m, nodes } = S;
@@ -140,7 +140,9 @@ function room(W, H) {
   }
   const card = specs[0] && $(".sc-card", specs[0].sec).getBoundingClientRect();
   const left = card ? Math.max(card.right, 0) + 56 : W * 0.4;
-  const y = Math.max(150, below + 56);
+  // the frame's label (26 px above the room) lines up with the card's top (sticky at 130 px, showcase.css)
+  const card0 = specs[0] ? parseFloat(getComputedStyle($(".sc-card", specs[0].sec)).top) || 130 : 130;
+  const y = Math.max(card0 + 26, below + 56);
   return { x: left, y, w: Math.max(240, W - left - 56), h: Math.max(160, H - y - 108) };
 }
 

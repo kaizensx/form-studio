@@ -1,8 +1,8 @@
 // The capabilities' pictures, drawn here from the engine's output with one off-screen renderer: each 3D picture is
 // rendered once at its card's size and copied into the card's canvas (again on resize and on a theme change).
 import * as THREE from "three";
-import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, sectionCaps, makeRenderer, onTheme, fmtBytes, esc } from "./showcase.js";
-import { loadGLB } from "./data.js";
+import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, sectionCaps, makeRenderer, onTheme, fmtBytes, esc } from "./showcase.js?v=0e5625ba";
+import { loadGLB, fresh } from "./data.js?v=0e5625ba";
 
 const $ = (s) => document.querySelector(s);
 const PALETTE = [0x5fb3c9, 0xd9a35b, 0x8fb57a, 0xc97a6b, 0x9a8fd0, 0xc9c27a, 0x6fa0d8, 0xd08fb4, 0x7ac9b0, 0xb0a08f, 0x8aa1b5, 0xd8b98a];
@@ -14,7 +14,7 @@ export async function initCaps() {
   const camera = new THREE.PerspectiveCamera(22, 1, 1, 10000); camera.up.set(0, 0, 1);
   const cards = Object.fromEntries([...document.querySelectorAll(".cap-v")].map((el) => [el.dataset.v, el]));
   const [head, box] = await Promise.all([loadDesign("pan-tilt-head"), loadDesign("planetary-gearbox")]);
-  const proof = await fetch("assets/data/proof.json").then((r) => r.json());
+  const proof = await fresh("assets/data/proof.json").then((r) => r.json());
   const reconNodes = await loadGLB("assets/data/recon.glb");
 
   // ---- the HTML pictures: values the engine wrote ----
@@ -37,8 +37,8 @@ export async function initCaps() {
 
   // the drawing: the front view of the engine's sheet, with its dimensions
   {
-    const d = await fetch(SHOW + box.m.drawing).then((r) => r.json());
-    const txt = await fetch(SHOW + d.svg).then((r) => r.text());
+    const d = await fresh(SHOW + box.m.drawing).then((r) => r.json());
+    const txt = await fresh(SHOW + d.svg).then((r) => r.text());
     cards.drawing.innerHTML = txt;
     const svg = cards.drawing.querySelector("svg");
     const v = d.views.find((q) => q.id === "view_front") || d.views[0];

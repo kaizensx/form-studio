@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = SITE.parent
 PAIRS = [("compat/latest.json", "compat/data.json"), ("compat/history.json", "compat/history.json"),
          ("compat/badge.json", "compat/badge.json"), ("bench/history.json", "bench/data.json"),
@@ -38,6 +39,8 @@ def main() -> int:
         else:
             out.unlink(missing_ok=True)
             print(f"{dest}: none on ci-assets ({src}); the page shows its empty state")
+    import samples                       # a new sample id gets the next number, so the pages never show its name
+    print("samples:", len(samples.update(SITE)))
     r = subprocess.run([sys.executable, "scripts/ci/status_data.py", "refresh", "--out", str(SITE / "status/status.json")],
                        cwd=ROOT, capture_output=True, text=True)
     print("status/status.json:", (r.stdout or r.stderr).strip().splitlines()[-1] if (r.stdout or r.stderr) else r.returncode)

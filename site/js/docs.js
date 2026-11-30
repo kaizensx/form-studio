@@ -1,12 +1,13 @@
+import { fresh } from "./data.js?v=0e5625ba";
 // The docs pages: copy buttons on code blocks, On this page following the scroll, and the menu folded on a phone.
 
 // code: the button copies the block's text
 for (const box of document.querySelectorAll(".code")) {
-  const btn = box.querySelector(".copy"), code = box.querySelector("code");
-  if (!btn || !code || !navigator.clipboard) continue;
+  const btn = box.querySelector(".copy"), code = box.querySelector("code") || box;
+  if (!btn || !navigator.clipboard) continue;
   btn.hidden = false;
   btn.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(code.textContent); } catch { return; }
+    try { await navigator.clipboard.writeText(box.dataset.copy ?? code.textContent); } catch { return; }
     btn.textContent = "Copied"; btn.classList.add("done");
     setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1600);
   });
@@ -46,7 +47,7 @@ for (const box of document.querySelectorAll(".code")) {
   const q = document.getElementById("docs-q"), out = document.getElementById("docs-results");
   if (q && out) {
     let rows = null, hits = [], k = 0;
-    const load = async () => (rows ||= await fetch("search.json").then((r) => r.json()).catch(() => []));
+    const load = async () => (rows ||= await fresh("search.json").then((r) => r.json()).catch(() => []));
     const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const run = async () => {
       const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -83,13 +84,3 @@ for (const box of document.querySelectorAll(".code")) {
     });
   }
 }
-
-// a code block or table wider than the column scrolls inside its own box; its right edge fades while more is hidden
-// there, so a line that goes on never looks cut off
-const edges = () => document.querySelectorAll(".prose .code pre, .prose .tablewrap").forEach((el) => {
-  const more = el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
-  el.classList.toggle("more", more);
-  if (!el.dataset.edge) { el.dataset.edge = "1"; el.addEventListener("scroll", edges, { passive: true }); }
-});
-edges();
-addEventListener("resize", edges);

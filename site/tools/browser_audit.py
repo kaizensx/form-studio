@@ -1,4 +1,4 @@
-"""Open every page of the site in a headless browser at nine widths, 390 to 1920 and run site/tools/audit.js in it: nothing
+"""Open every page of the site in a headless browser at ten widths, 390 to 1920 and run site/tools/audit.js in it: nothing
 clipped, nothing wider than the viewport, no text left at opacity 0 after load, no broken image. With --shots DIR it
 also saves one picture of each page and width (the first screen, after the page has settled).
 
@@ -23,7 +23,7 @@ SITE = Path(__file__).resolve().parents[1]
 AUDIT = (SITE / "tools" / "audit.js").read_text(encoding="utf-8")
 # a phone, a tablet, and the laptop and desktop widths people have (1280 and 1366 are the common laptops)
 SIZES = [("390", 390, 844), ("768", 768, 1024), ("1024", 1024, 768), ("1280", 1280, 800), ("1366", 1366, 768),
-         ("1440", 1440, 900), ("1536", 1536, 864), ("1728", 1728, 1117), ("1920", 1920, 1080)]
+         ("1440", 1440, 900), ("1512", 1512, 982), ("1536", 1536, 864), ("1728", 1728, 1117), ("1920", 1920, 1080)]
 
 
 def pages() -> list[str]:
@@ -53,16 +53,22 @@ def serve() -> tuple[http.server.ThreadingHTTPServer, str]:
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/form-studio/"
 
 
-def run(only: list[str] | None = None, shots: Path | None = None, sizes: list[str] | None = None) -> list[str]:
+ENGINES = ("chromium", "webkit")        # Chrome and Safari's engine: a Mac reader is most likely on Safari
+
+
+def run(only: list[str] | None = None, shots: Path | None = None, sizes: list[str] | None = None,
+        engines: tuple[str, ...] = ENGINES) -> list[str]:
     from playwright.sync_api import sync_playwright
     srv, base = serve()
     problems = []
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+          for engine in engines:
+            browser = getattr(p, engine).launch()
             for label, w, h in [x for x in SIZES if not sizes or x[0] in sizes]:
+                mobile = w < 800 and engine == "chromium"          # WebKit on a desktop has no mobile emulation
                 ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if (w < 800 or shots) else 1,
-                                          color_scheme="dark", is_mobile=w < 800, has_touch=w < 800)
+                                          color_scheme="dark", is_mobile=mobile, has_touch=w < 800)
                 page = ctx.new_page()
                 for rel in only or pages():
                     url = base + ("" if rel == "index.html" else rel.removesuffix("index.html"))
@@ -86,15 +92,15 @@ def run(only: list[str] | None = None, shots: Path | None = None, sizes: list[st
                             scrollTo(0, 0); await new Promise(r => setTimeout(r, 1500)); }""")
                         found += page.evaluate(AUDIT, {})
                     for x in {(x["kind"], x["el"], x["detail"]): x for x in found}.values():
-                        problems.append(f"{rel} @{label}: {x['kind']} {x['el']} ({x['detail']})")
+                        problems.append(f"{rel} @{label} {engine}: {x['kind']} {x['el']} ({x['detail']})")
                     if shots:
                         shots.mkdir(parents=True, exist_ok=True)
                         name = rel.removesuffix(".html").replace("/index", "").replace("/", "-") or "home"
-                        page.screenshot(path=str(shots / f"{name}-{label}.png"))
+                        page.screenshot(path=str(shots / f"{name}-{label}-{engine}.png"))
                         if page.evaluate("!!document.querySelector('.prose .tablewrap')"):     # and its first table
                             page.evaluate("(() => { const t = document.querySelector('.prose .tablewrap'); scrollTo(0, t.getBoundingClientRect().top + scrollY - 120); })()")
                             page.wait_for_timeout(300)
-                            page.screenshot(path=str(shots / f"{name}-table-{label}.png"))
+                            page.screenshot(path=str(shots / f"{name}-table-{label}-{engine}.png"))
                             page.evaluate("scrollTo(0, 0)")
                 ctx.close()
             browser.close()
@@ -109,9 +115,10 @@ def main(argv=None) -> int:
     ap.add_argument("--only", action="append")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--sizes", default="", help="comma-separated widths from SIZES (default: all)")
+    ap.add_argument("--engines", default=",".join(ENGINES), help="chromium,webkit (default: both)")
     a = ap.parse_args(argv)
     sizes = [x for x in a.sizes.split(",") if x] or None
-    problems = run(a.only, a.shots, sizes)
+    problems = run(a.only, a.shots, sizes, tuple(x for x in a.engines.split(",") if x))
     if a.json:
         print(json.dumps(problems, indent=1))
     else:

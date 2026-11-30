@@ -155,10 +155,15 @@ def page_assets(text: str, prefix: str) -> str:
     js/page.js (the nav, and the quiet motion)."""
     css = f'<link rel="stylesheet" href="{prefix}css/pages.css">'
     js = f'<script type="module" src="{prefix}js/page.js"></script>'
-    if css not in text:
-        text = text.replace("</head>", f"{css}\n</head>", 1)
-    if js not in text:
-        text = text.replace("</head>", f"{js}\n</head>", 1)
+    for tag in (css, js):
+        # a tag counts once, with or without the version site/tools/versions.py stamps into it; copies are removed
+        pat = re.compile(re.escape(tag).replace(r"\.css", r"\.css(?:\?v=[0-9a-f]{8})?").replace(r"\.js", r"\.js(?:\?v=[0-9a-f]{8})?") + r"\n?")
+        found = pat.findall(text)
+        if not found:
+            text = text.replace("</head>", f"{tag}\n</head>", 1)
+        elif len(found) > 1:
+            first = text.find(found[0]) + len(found[0])
+            text = text[:first] + pat.sub("", text[first:])
     return text
 
 

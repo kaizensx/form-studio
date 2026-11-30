@@ -3,14 +3,14 @@
 // be read). Beside it the design builds feature by feature: the faces each feature made, from the engine's
 // tessellation of the revision the run ended on (site/assets/data/session-flange.glb).
 import * as THREE from "three";
-import { reduced } from "./motion.js";
-import { geometry, inks, lights, viewDir, fit, makeRenderer, onTheme, visible, esc } from "./showcase.js";
-import { loadGLB } from "./data.js";
+import { reduced } from "./motion.js?v=0e5625ba";
+import { geometry, inks, lights, viewDir, fit, makeRenderer, onTheme, visible, esc } from "./showcase.js?v=0e5625ba";
+import { loadGLB, fresh } from "./data.js?v=0e5625ba";
 
 const $ = (s) => document.querySelector(s);
 
 export async function initSession() {
-  const [d, nodes] = await Promise.all([fetch("assets/data/session.json").then((r) => r.json()), loadGLB("assets/data/session-flange.glb")]);
+  const [d, nodes] = await Promise.all([fresh("assets/data/session.json").then((r) => r.json()), loadGLB("assets/data/session-flange.glb")]);
   const ol = $("#ss-steps"), chips = $("#ss-feats"), proofEl = $("#ss-proof"), canvas = $("#ss-c");
   $("#ss-cap").innerHTML = `Replayed from a run of <code>${esc(d.script)}</code> over ${esc(d.transport)} on ${esc(d.date)}, ${d.wall_s} s end to end. ` +
     `The script stands in for the agent; no model runs. The model is the design at the run's last revision, shown as the faces each feature made.`;
