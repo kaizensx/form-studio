@@ -1,6 +1,7 @@
 """Settings › Modules › Study library: optional and off until installed; Install downloads with a progress bar (a local
 stand-in pack here, every SHA-256 checked), the row then says Ready with its Use switch on; the study-only sets ask
-for their licence on the row first and Cancel starts nothing; Remove deletes the folder Form Studio installed.
+for their licence on the row first, Cancel starts nothing and accepting runs the checked fetch script (a stand-in
+that fetches nothing); Remove deletes the folder Form Studio installed.
 
 Environment the test suite sets (test_study_library): FORM_INSTALL_MOCK_DOWNLOADS=1 and FORM_LIBRARY (an empty
 temporary folder). Runs in the invisible window like every journey."""
@@ -53,6 +54,18 @@ def run(ui):
     ui.click_text("Cancel", within=row)
     ui.eq(ui.js("Store.installJob.id"), job, "Cancel started nothing")
     ui.check(not (lib / "study.json").exists(), "nothing was fetched")
+
+    # accepting runs the pack's checked fetch script (the stand-in here: it fetches nothing)
+    ui.scroll_to(sb)
+    ui.click(sb)
+    acc = ui.wait_until(lambda: next((b for b in ui.find_all(name="moduleAccept") if b.isVisible()), None), 5,
+                        "the licence line again")
+    ui.click(acc)
+    ui.wait_until(lambda: ui.js("Store.installJob.id") != job, 10, "the study fetch to start")
+    ui.wait_until(lambda: ui.js("Store.installJob.state") != "running", 60, "the study fetch to finish")
+    ui.eq(ui.js("Store.installJob.state"), "done", "the study sets step finished")
+    ui.check((lib / "study.json").is_file(), "the fetch script ran in the library folder")
+    ui.wait_until(lambda: _state(ui, "exemplars.library.study") == "ready", 30, "the study row to say Ready")
 
     # Remove asks once, then deletes the folder Form Studio installed
     ui.wait_until(lambda: ui.js("(Store.softwareItem('exemplars.library') || {}).removable") is True, 20, "removable")

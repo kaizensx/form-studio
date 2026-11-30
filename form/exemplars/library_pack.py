@@ -12,6 +12,9 @@ The pack is published as a GitHub release of kaizensx/form-library: a few archiv
                         checked tree is moved into dest last, so a half-finished install never looks installed.
     remove(dest)        deletes a folder only when Form Studio installed it (its marker file is there)
     latest()            the newest release's version (GitHub API, cached for a day; never raises)
+    study_script(dest)  the release's fetch_study.py, SHA-256 checked: the installed pack's own copy, else one taken
+                        out of the release's checked core archive into the download folder (a library built on this
+                        computer has none, and its folder is never written to)
 
 A folder that holds a library Form Studio did not install (a hand-built one, say) is never written over or removed.
 Nothing in the pack is run: the index is read by form/exemplars/library.py as data.
@@ -32,6 +35,7 @@ from pathlib import Path, PurePosixPath
 REPO = "kaizensx/form-library"
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 MARK = ".form-studio-install.json"          # written by install(); remove() and updates need it
+STUDY_SCRIPT = "fetch_study.py"             # in the core archive; fetches the study-only sets from their publishers
 LICENCE_NOTE = ("Redistributable sources only (CC0-1.0, Apache-2.0, MIT, BSD, CC-BY-3.0/4.0, each with its "
                 "attribution in NOTICE.md and manifest.json). Read as data, never run.")
 STUDY_NOTE = ("Downloads the study-only and copyleft sets from their original publishers onto this computer "
@@ -364,6 +368,87 @@ def install(dest: Path, io=None, tag: str | None = None, opener=None) -> str:
             f"{(man.get('rows') or {}).get('total', 0):,} rows, {n} files, every SHA-256 checked")
 
 
+def _entry(man: dict, path: str) -> dict | None:
+    return next((f for f in man.get("files") or [] if isinstance(f, dict) and f.get("path") == path), None)
+
+
+def study_script(dest: Path, io=None, tag: str | None = None, opener=None) -> Path:
+    """The release's fetch script for the study-only sets, its SHA-256 checked against a manifest. A pack Form Studio
+    installed carries it (dest/fetch_study.py, checked against dest's manifest). Any other library, one built on this
+    computer say, has none: the script is then taken from the release, as install() takes files: SHA256SUMS, the
+    manifest checked against it, the core archive downloaded and checked against both before it is opened, and the
+    script checked against the manifest. It is kept in the download folder beside dest, never inside a folder Form
+    Studio did not install. Raises PackError."""
+    dest = Path(dest).expanduser()
+    if ours(dest):
+        own, e = dest / STUDY_SCRIPT, _entry(manifest(dest), STUDY_SCRIPT)
+        if e and own.is_file() and sha256_file(own) == e.get("sha256"):
+            return own
+    opener = opener or _http
+    if not tag and ours(dest):
+        try:
+            tag = str(json.loads((dest / MARK).read_text(encoding="utf-8")).get("tag") or "")
+        except (OSError, ValueError):
+            tag = ""
+    if not tag:
+        tag = latest(refresh=True).get("tag") or ""
+        if not tag:
+            raise PackError("Could not reach GitHub to get the study library's fetch script. Check the connection "
+                            "and try again.")
+    sums = _sums(_fetch_small(asset_url(tag, "SHA256SUMS"), opener).decode("utf-8", "replace"))
+    raw = _fetch_small(asset_url(tag, "manifest.json"), opener)
+    if hashlib.sha256(raw).hexdigest() != sums.get("manifest.json"):
+        raise PackError("manifest.json does not match SHA256SUMS. The fetch script was not downloaded.")
+    man = json.loads(raw.decode("utf-8"))
+    e = _entry(man, STUDY_SCRIPT)
+    a = next((x for x in man.get("archives") or [] if e and x.get("name") == e.get("archive")), None)
+    if not e or not a:
+        raise PackError(f"The study library release {tag} has no fetch script for the study sets.")
+    if _safe_name(a["name"]) != a["name"] or "/" in a["name"] or sums.get(a["name"]) != a["sha256"]:
+        raise PackError(f"{a['name']}: the manifest and SHA256SUMS disagree. The fetch script was not downloaded.")
+    dl = _download_dir(dest)
+    out = dl / STUDY_SCRIPT
+    if out.is_file() and sha256_file(out) == e["sha256"]:
+        _say(io, f"{STUDY_SCRIPT} of the study library {tag}: SHA-256 checked")
+        return out
+    out.unlink(missing_ok=True)
+    dl.mkdir(parents=True, exist_ok=True)
+    size = int(a["size"])
+    part, ok = dl / (a["name"] + ".part"), dl / a["name"]
+    if ok.exists() and (ok.stat().st_size != size or sha256_file(ok) != a["sha256"]):
+        ok.unlink()
+    if not ok.exists():
+        _say(io, f"This library has no {STUDY_SCRIPT}: it comes in the study library {tag}'s {a['name']} "
+                 f"({size / 1e6:.0f} MB), downloaded and SHA-256 checked before it is opened")
+        _fetch(asset_url(tag, a["name"]), part, size, opener, io, 0, size)
+        got = sha256_file(part) if part.exists() else ""
+        if part.exists() and part.stat().st_size == size and got == a["sha256"]:
+            part.replace(ok)
+        else:
+            part.unlink(missing_ok=True)
+            raise PackError(f"{a['name']} failed its SHA-256 check (expected {a['sha256'][:12]}…, got "
+                            f"{(got or 'nothing')[:12]}…). The partial file was deleted and nothing was run.")
+    _progress(io, size, size)
+    _say(io, f"{a['name']}: SHA-256 checked")
+    try:
+        body = None
+        with tarfile.open(ok, "r:*") as tf:
+            for m in tf:
+                if m.isfile() and _safe_name(m.name) == STUDY_SCRIPT:
+                    body = tf.extractfile(m).read()
+                    break
+        if body is None or hashlib.sha256(body).hexdigest() != e["sha256"]:
+            raise PackError(f"{STUDY_SCRIPT} in {a['name']} is missing or does not match its SHA-256 in the "
+                            "manifest. Nothing was run.")
+        tmp = dl / (STUDY_SCRIPT + ".part")
+        tmp.write_bytes(body)
+        tmp.replace(out)
+    finally:
+        ok.unlink(missing_ok=True)                         # only the script is kept, not the archive
+    _say(io, f"{STUDY_SCRIPT}: SHA-256 checked against the manifest")
+    return out
+
+
 def remove(dest: Path) -> int:
     """Delete a library folder Form Studio installed, and its download folder. Returns bytes freed."""
     dest = Path(dest).expanduser()
@@ -381,6 +466,17 @@ def remove(dest: Path) -> int:
 
 
 # ---- a stand-in release for tests and screenshots (FORM_INSTALL_MOCK_DOWNLOADS) --------------------------------------
+
+# the stand-in fetch script: fetches nothing, marks the library as having its (empty) study sets
+_STAND_IN_STUDY = b"""import argparse, json, pathlib
+ap = argparse.ArgumentParser()
+ap.add_argument("--library")
+ap.add_argument("--accept-licence", action="store_true")
+a = ap.parse_args()
+print("Stand-in fetch script: nothing is downloaded.")
+(pathlib.Path(a.library) / "study.json").write_text(json.dumps({"sets": [], "stand_in": True}))
+"""
+
 
 def mock_release(version: str = "1.0.0", corrupt: str = "") -> dict[str, bytes]:
     """A tiny but real pack: an index with two rows, its arrays and a curated file, in one archive, with its manifest
@@ -415,7 +511,8 @@ def mock_release(version: str = "1.0.0", corrupt: str = "") -> dict[str, bytes]:
                  "sig.f32.npy": (t / "sig.f32.npy").read_bytes(), "sig_cols.json": (t / "sig_cols.json").read_bytes(),
                  "raw/ship/standin/box.py": b"import cadquery as cq\nresult = cq.Workplane().box(10, 10, 10).shell(-1)\n",
                  "raw/ship/standin/gear.py": b"import cadquery as cq\nresult = cq.Workplane().circle(10).extrude(4)\n",
-                 "NOTICE.md": b"# NOTICE\n\nStand-in pack for tests.\n"}
+                 "NOTICE.md": b"# NOTICE\n\nStand-in pack for tests.\n",
+                 STUDY_SCRIPT: _STAND_IN_STUDY}
     buf = _io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tf:
         for k, v in files.items():

@@ -196,5 +196,114 @@ class Module(Base):
         self.assertEqual(st["blocked_by"], ["exemplars.library"])
 
 
+class RunIo(Io):
+    """The installer's io, with run() recorded instead of started: the study sets are never fetched in tests."""
+    def __init__(self, stop_after=None):
+        super().__init__(stop_after)
+        self.ran = []
+
+    def run(self, argv, env=None, timeout=None):
+        self.ran.append(list(argv))
+
+
+class StudyScript(Base):
+    """Study-only sets › Install needs the release's fetch_study.py. It was looked up only inside the library folder,
+    so a library that Settings reports Ready but that did not come from the release (one built on this computer)
+    failed at once with "Install the study library first"."""
+
+    CORE = "form-library-1.0.0-core.tar.gz"
+    SCRIPT = "fetch_study.py"
+
+    def built_here(self):
+        """A library built on this computer: index, arrays and code, but no marker, no manifest, no fetch script."""
+        assets = lp.mock_release()
+        self.dest.mkdir(parents=True)
+        with tarfile.open(fileobj=io.BytesIO(assets[self.CORE])) as tf:
+            for m in tf:
+                if m.isfile() and m.name != self.SCRIPT:
+                    (self.dest / m.name).parent.mkdir(parents=True, exist_ok=True)
+                    (self.dest / m.name).write_bytes(tf.extractfile(m).read())
+        self.assertTrue(library.installed(self.dest))
+        self.assertFalse(lp.ours(self.dest))
+        return assets
+
+    def fetch(self, assets, calls=None, io_=None):
+        from form.modules import items
+        io_ = io_ or RunIo()
+        with mock.patch.object(lp, "_http", lp.mock_opener(assets, calls)), \
+                mock.patch.object(lp, "latest", lambda **k: {"version": "1.0.0", "tag": "v1.0.0", "checked": 1}):
+            msg = items._library_study_action(config.load())(io_)
+        return msg, io_
+
+    def script_bytes(self, assets):
+        with tarfile.open(fileobj=io.BytesIO(assets[self.CORE])) as tf:
+            return tf.extractfile(self.SCRIPT).read()
+
+    def test_a_library_built_here_gets_the_checked_script_from_the_release(self):
+        assets, calls = self.built_here(), []
+        msg, io_ = self.fetch(assets, calls)
+        self.assertEqual(len(io_.ran), 1, io_.lines)
+        argv = io_.ran[0]
+        self.assertEqual(argv[1], "-I")
+        self.assertEqual(argv[3:], ["--library", str(self.dest), "--accept-licence"])
+        script = Path(argv[2])
+        self.assertEqual(script.read_bytes(), self.script_bytes(assets))
+        self.assertNotEqual(script.parent, self.dest)            # the person's own folder gets no file of ours
+        self.assertFalse((self.dest / self.SCRIPT).exists())
+        self.assertFalse(lp.ours(self.dest))
+        self.assertIn(self.CORE, [n for n, _ in calls])
+        self.assertFalse((script.parent / self.CORE).exists())   # the archive is not kept once the script is out
+        self.assertTrue(any("SHA-256" in s for s in io_.lines), io_.lines)
+        self.assertIn("Fetched the study sets", msg)
+        # again: the checked copy is used, and only the small manifest and sums are read to check it
+        calls2 = []
+        _, io2 = self.fetch(assets, calls2)
+        self.assertEqual(io2.ran[0][2], str(script))
+        self.assertNotIn(self.CORE, [n for n, _ in calls2])
+
+    def test_an_installed_pack_uses_its_own_script_and_downloads_nothing(self):
+        assets = lp.mock_release()
+        self.install(assets)
+        calls = []
+        _, io_ = self.fetch(assets, calls)
+        self.assertEqual(io_.ran[0][2], str(self.dest / self.SCRIPT))
+        self.assertEqual(calls, [])
+
+    def test_a_changed_script_in_the_pack_is_not_run(self):
+        assets = lp.mock_release()
+        self.install(assets)
+        (self.dest / self.SCRIPT).write_text("print('changed')\n")
+        _, io_ = self.fetch(assets)
+        script = Path(io_.ran[0][2])
+        self.assertNotEqual(script, self.dest / self.SCRIPT)
+        self.assertEqual(script.read_bytes(), self.script_bytes(assets))
+
+    def test_a_corrupted_core_archive_gives_no_script_and_runs_nothing(self):
+        self.built_here()
+        io_ = RunIo()
+        with self.assertRaises(lp.PackError) as e:
+            self.fetch(lp.mock_release(corrupt=self.CORE), io_=io_)
+        self.assertIn("SHA-256", str(e.exception))
+        self.assertEqual(io_.ran, [])
+        self.assertFalse(any(p.name == self.SCRIPT for p in self.tmp.rglob("*")))
+
+    def test_without_the_library_it_asks_for_it_first(self):
+        io_ = RunIo()
+        with self.assertRaises(RuntimeError) as e:
+            self.fetch(lp.mock_release(), io_=io_)
+        self.assertIn("Install the study library first", str(e.exception))
+        self.assertEqual(io_.ran, [])
+
+    def test_the_stand_in_runs_the_same_path_and_fetches_nothing(self):
+        self.built_here()
+        from form.modules import items
+        with mock.patch.dict(os.environ, {"FORM_INSTALL_MOCK_DOWNLOADS": "1"}), \
+                mock.patch.object(lp, "_http", side_effect=AssertionError("no network")):
+            io_ = RunIo()
+            items._library_study_action(config.load())(io_)
+        self.assertEqual(len(io_.ran), 1)
+        self.assertEqual(Path(io_.ran[0][2]).read_bytes(), self.script_bytes(lp.mock_release()))
+
+
 if __name__ == "__main__":
     unittest.main()

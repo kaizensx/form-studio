@@ -252,20 +252,23 @@ def _d_library_study(cfg, ctx) -> Found:
 
 def _library_study_action(cfg: dict):
     def run(io) -> str:
+        from ..exemplars import library, library_pack
         folder = _library_dir()
-        script = folder / "fetch_study.py"
-        if os.environ.get("FORM_INSTALL_MOCK_DOWNLOADS"):
-            io.say("FORM_INSTALL_MOCK_DOWNLOADS is set: nothing is downloaded.")
-            (folder / "study.json").write_text(json.dumps({"sets": [], "stand_in": True}), encoding="utf-8")
-            return "Stand-in: no study sets fetched"
-        if not script.is_file():
-            raise RuntimeError("Install the study library first: it carries the fetch script.")
+        if not library.installed(folder):
+            raise RuntimeError("Install the study library first.")
+        if os.environ.get("FORM_INSTALL_MOCK_DOWNLOADS"):    # the same path over the stand-in release
+            io.say("FORM_INSTALL_MOCK_DOWNLOADS is set: a small local stand-in is used, nothing is downloaded.")
+            script = library_pack.study_script(folder, io, tag="v1.0.0",
+                                               opener=library_pack.mock_opener(library_pack.mock_release()))
+        else:                                                # the pack's own copy, else the release's, SHA-256 checked
+            script = library_pack.study_script(folder, io)
         py = shutil.which("python3") or shutil.which("python")
         if not py:
             raise RuntimeError("Fetching the study sets needs Python 3 on this computer (python3 on the PATH).")
         io.run([py, "-I", str(script), "--library", str(folder), "--accept-licence"])
-        from ..exemplars import library
         library.reset()
+        if os.environ.get("FORM_INSTALL_MOCK_DOWNLOADS"):
+            return "Stand-in: no study sets fetched"
         return f"Fetched the study sets into {folder} and rebuilt its index"
     return run
 
