@@ -120,8 +120,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5]      # five: as many macOS jobs as a free account runs at once
     runs-on: macos-latest
-    timeout-minutes: 50      # five shards of about 19 minutes of tests each (tests/ci_timings.json) and the set-up;
-                             # a macOS runner is at times half as fast as the one the times were taken on
+    timeout-minutes: 70      # five shards of about 37 minutes of tests each (tests/ci_timings.json, measured on these
+                             # runners on 30 November) and the set-up, with room for a slower runner
     permissions:
       contents: read
     env:
