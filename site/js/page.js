@@ -1,6 +1,6 @@
 // Every page that is not the home page: the shared nav, and the home page's quiet motion. The title rises a word at
 // a time under a small eyebrow (where the page sits on the site); the page's blocks fade up as they arrive.
-import "./nav.js?v=0b8318f5";
+import "./nav.js?v=92f29b4a";
 
 const title = document.querySelector("main h1, .prose h1");
 if (title) {
@@ -35,7 +35,16 @@ if (title) {
 // there from the first paint (in print, in a background tab, after an anchor jump, in a screenshot)
 
 // a code chip stays whole on its line; only one longer than a short line may wrap (pages.css)
-document.querySelectorAll(".prose :not(pre) > code").forEach((c) => { if (c.textContent.length > 36) c.classList.add("long"); });
+document.querySelectorAll(".prose :not(pre) > code").forEach((c) => {
+  if (c.textContent.length <= 36) return;
+  c.classList.add("long");
+  // a long option list has no spaces ("fdm|sla|sls|..."): it may break after | , = or /, never inside a word
+  if (c.children.length) return;
+  const parts = c.textContent.split(/(?<=[|,=/])/);
+  if (parts.length < 2) return;
+  c.textContent = "";
+  parts.forEach((t, i) => { c.append(t); if (i < parts.length - 1) c.append(document.createElement("wbr")); });
+});
 
 // each cell carries its column's name, so a phone can show a table as stacked rows (pages.css; the docs get this
 // from site/build.py already)

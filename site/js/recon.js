@@ -3,7 +3,7 @@
 // triangles left of the line, dimensions whose feature lies right of it, and the largest measured distance from the
 // mesh among the CAD surface right of it. Every number comes from site/assets/data/recon.json (site/tools/export_site_data.py).
 import * as THREE from "three";
-import { loadGLB, reducedMotion, fresh } from "./data.js?v=0b8318f5";
+import { loadGLB, reducedMotion, fresh } from "./data.js?v=92f29b4a";
 
 const $ = (s) => document.querySelector(s);
 const BG = 0x161617,   // --dark-stage: the app's dark plate1 (Theme.qml), dark in both themes

@@ -1,8 +1,8 @@
 // How it works: a Form Studio window pinned while four beats scroll past. Each beat is a screen of the app drawn in
 // code from the sample project's real data: the brief typed on Home, the solid the CAD kernel built (sample.glb),
 // the checks Form Studio's engine ran, and the toolpath the slicer wrote (toolpath.bin). The scroll is the clock.
-import { siteData, loadGLB, toolpath, fmtDur, INKS } from "./data.js?v=0b8318f5";
-import { scrub, span, clamp, easeOut, easeInOut } from "./motion.js?v=0b8318f5";
+import { siteData, loadGLB, toolpath, fmtDur, INKS } from "./data.js?v=92f29b4a";
+import { scrub, span, clamp, easeOut, easeInOut } from "./motion.js?v=92f29b4a";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

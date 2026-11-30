@@ -257,3 +257,5 @@ main.prose pre, .prose .code.softwrap pre { white-space: pre-wrap; overflow-wrap
 .bm-more button:hover { border-color: var(--rule3); background: var(--wash-hover); }
 .prose .tablewrap.fits { overflow: visible; }
 .prose .tablewrap.fits thead th { position: sticky; top: calc(var(--nav-h, 64px) + 12px); z-index: 2; background: var(--plate1); }
+.bm-card > span:not(.bm-chip) { color: var(--ink2); }
+.bm-card { color: var(--ink2) !important; }

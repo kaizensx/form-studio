@@ -1,6 +1,6 @@
 // The top bar every page shares (written by site/tools/chrome.py): theme, the compact menu, the scroll progress.
 // Importing this module sets it up once.
-import { initTheme } from "./theme.js?v=0b8318f5";
+import { initTheme } from "./theme.js?v=92f29b4a";
 
 const nav = document.getElementById("nav");
 if (nav && !nav.dataset.ready) {

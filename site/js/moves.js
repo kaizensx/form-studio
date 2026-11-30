@@ -1,7 +1,7 @@
 // Parts that move: the hinged box from the CAD kernel (box.glb), placed by the engine's assembly data. The scroll
 // swings the lid through the joint's declared range, then pulls the parts apart along their explode vectors.
-import { siteData, loadGLB } from "./data.js?v=0b8318f5";
-import { scrub, span, easeInOut } from "./motion.js?v=0b8318f5";
+import { siteData, loadGLB } from "./data.js?v=92f29b4a";
+import { scrub, span, easeInOut } from "./motion.js?v=92f29b4a";
 
 const $ = (s) => document.querySelector(s);
 

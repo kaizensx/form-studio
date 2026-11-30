@@ -1,7 +1,7 @@
 // Scroll-driven motion with no library: one requestAnimationFrame loop that reads where each registered element is,
 // eases a smoothed progress towards it, and hands it to a draw function. Nothing runs while nothing moves.
 // With reduced motion the progress follows the scroll exactly (no easing), and reveals only fade.
-import { reducedMotion } from "./data.js?v=0b8318f5";
+import { reducedMotion } from "./data.js?v=92f29b4a";
 
 const RM = reducedMotion();
 const items = [];

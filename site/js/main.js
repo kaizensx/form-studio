@@ -1,7 +1,7 @@
 // Form Studio website, home page. Plain modules, no build step, no third-party requests.
-import "./nav.js?v=0b8318f5";
-import { siteData } from "./data.js?v=0b8318f5";
-import { scrub, reveals, countUp, easeOut, reduced } from "./motion.js?v=0b8318f5";
+import "./nav.js?v=92f29b4a";
+import { siteData } from "./data.js?v=92f29b4a";
+import { scrub, reveals, countUp, easeOut, reduced } from "./motion.js?v=92f29b4a";
 
 const $ = (s) => document.querySelector(s);
 
@@ -121,9 +121,9 @@ const near = (el, fn) => {
   io.observe(el);
 };
 (async () => {
-  near($("#try"), () => import("./desk.js?v=0b8318f5").then((m) => m.initDesk()).catch(console.error));
-  near($("#tour"), () => import("./tour.js?v=0b8318f5").then((m) => m.initTour()).catch(console.error));
-  near($("#recon"), () => import("./recon.js?v=0b8318f5").then((m) => m.initRecon()).catch(console.error));
-  near($("#how-track"), () => import("./how.js?v=0b8318f5").then((m) => m.initHow()).catch(console.error));
-  near($("#moves-track"), () => import("./moves.js?v=0b8318f5").then((m) => m.initMoves()).catch(console.error));
+  near($("#try"), () => import("./desk.js?v=92f29b4a").then((m) => m.initDesk()).catch(console.error));
+  near($("#tour"), () => import("./tour.js?v=92f29b4a").then((m) => m.initTour()).catch(console.error));
+  near($("#recon"), () => import("./recon.js?v=92f29b4a").then((m) => m.initRecon()).catch(console.error));
+  near($("#how-track"), () => import("./how.js?v=92f29b4a").then((m) => m.initHow()).catch(console.error));
+  near($("#moves-track"), () => import("./moves.js?v=92f29b4a").then((m) => m.initMoves()).catch(console.error));
 })();

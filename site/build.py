@@ -285,7 +285,8 @@ def rewrite(body: str, source: str) -> str:
     def wrap(m: re.Match) -> str:
         code = html.unescape(re.sub(r"<[^>]+>", "", m.group(2)))
         drawing = re.search(r"[+|][-=]{3,}|[-=]{3,}[+|]|[│─┌┐└┘├┤┬┴┼]", code) or sum(ln.count("|") >= 2 for ln in code.splitlines()) >= 3
-        return m.group(0) if drawing else m.group(0).replace('<div class="code">', '<div class="code softwrap">', 1)
+        shell = "<span>shell</span>" in m.group(1)       # commands with aligned comments keep their lines (and scroll)
+        return m.group(0) if drawing or shell else m.group(0).replace('<div class="code">', '<div class="code softwrap">', 1)
     body = re.sub(r'(<div class="code">.*?<pre tabindex="0"><code>)(.*?)(</code></pre></div>)', wrap, body, flags=re.S)
     return body
 
