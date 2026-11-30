@@ -409,6 +409,25 @@ class KernelPool:
         self._keys.append([])
         return len(self._workers) - 1
 
+    def warm(self) -> None:
+        """Start every worker the pool may use, one after another (the app calls this in the background after its
+        first answer). A call that finds every running worker busy otherwise starts a new one and waits for it: a
+        rollback dragged while another study ran waited 2.5 s on a Windows runner for a worker to import the kernel."""
+        with self._cv:
+            if self._closed:
+                return
+            while len(self._workers) < self.size:
+                self._add()
+            workers = list(self._workers)
+        for w in workers:
+            if self._closed:
+                return
+            if not w.alive():
+                try:
+                    w.call("ping", timeout=120)
+                except Exception:                        # noqa: BLE001 - started again by the next call that needs it
+                    pass
+
     def _pick(self, key: str | None) -> int:
         """Index of the worker for this call, marked busy; waits while every worker is busy."""
         with self._cv:

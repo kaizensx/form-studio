@@ -61,17 +61,30 @@ Column {
     property int dragTo: -1
     property int rollDrag: -1
     function featureIds() { return Store.recipe ? Store.recipe.features.map(function (f) { return f.id }) : [] }
+    // One rollback asked for at a time, the latest wins: dragging the bar over the rows asked for every feature it
+    // passed, and each answer was built in a kernel worker even though only the last was drawn. The rows the hand
+    // passes while one is on its way are skipped; when it answers, the feature the bar stands on then is asked for.
+    // (Queued behind the ones before it, or on a worker started for it, the last one took 0.3 to 2.5 s on Windows.)
+    property bool _rollBusy: false
+    property string _rollWant: ""
     function roll(fid) {
         var ids = featureIds()
-        var ask = ++_ask
-        if (!fid || fid === ids[ids.length - 1]) { if (rollTo) Store.endScrub(); return }
-        var head = Store.project.head
+        ++_ask
+        if (!fid || fid === ids[ids.length - 1]) { _rollWant = ""; if (rollTo) Store.endScrub(); return }
+        _rollWant = fid
+        if (!_rollBusy) _rollFetch()
+    }
+    function _rollFetch() {
+        var fid = _rollWant, ask = _ask, head = Store.project.head
+        _rollWant = ""; _rollBusy = true
         Store.pget("/rollback?feature=" + fid).then(function (v) {
+            root._rollBusy = false
+            if (root._rollWant) { root._rollFetch(); return }        // the bar moved on while this one was built
             if (ask !== root._ask || !Store.viewer) return
             Store.scrub = { rev: head, view: v, upto: fid }
             Store.viewer.flagged = []; Store.viewer.setModel(v); Store.viewer.setGhost(null)
             Store.hover(fid); passed.restart()                     // the feature the bar passes lights once on the part
-        }, function (e) { Store.fail(e) })
+        }, function (e) { root._rollBusy = false; if (root._rollWant) root._rollFetch(); else Store.fail(e) })
     }
     function treeOp(op) {
         if (rollTo) Store.endScrub()

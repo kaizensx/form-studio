@@ -32,7 +32,12 @@ def _engine(cfg):
         try:
             st.kernel_id()
         except Exception:
-            pass                     # reported on the first real kernel call
+            return                   # reported on the first real kernel call
+        try:                         # then the rest of the pool, so an interactive call never waits for a worker to start
+            if hasattr(st.kernel, "warm"):
+                st.kernel.warm()
+        except Exception:
+            pass
     threading.Thread(target=warm, daemon=True, name="form-kernel-warm").start()
     from ..backup import start_scheduler
     start_scheduler(st)                                  # [backup] enabled: backups on their schedule (form/backup.py)
