@@ -13,19 +13,23 @@ Item {
     width: size; height: size
     property real t: 0                                   // 0..1 through one build
     NumberAnimation on t { running: sp.running && !Theme.reduced; from: 0; to: 1; duration: 1300; loops: Animation.Infinite }
-    function grow(a, b) { var k = Math.max(0, Math.min(1, (sp.t - a) / (b - a))); return 1 - Math.pow(1 - k, 3) }
-    // build in 0..0.6, hold, fold back 0.75..0.95
-    readonly property real back: 1 - grow(0.75, 0.95)
+    // build in 0..0.6, hold, fold back 0.75..0.95. Each arm's share is a property of its own, worked out in its
+    // binding: bindings that called a function of the spinner were evaluated once more as a spinner was torn down
+    // (a busy button done while its sheet closed) and said "Property 'grow' ... is not a function" (Windows)
+    readonly property real back: { var k = Math.max(0, Math.min(1, (t - 0.75) / 0.2)); return Math.pow(1 - k, 3) }
+    readonly property real gx: { var k = Math.max(0, Math.min(1, t / 0.25)); return 1 - Math.pow(1 - k, 3) }
+    readonly property real gs: { var k = Math.max(0, Math.min(1, (t - 0.15) / 0.25)); return 1 - Math.pow(1 - k, 3) }
+    readonly property real gm: { var k = Math.max(0, Math.min(1, (t - 0.35) / 0.25)); return 1 - Math.pow(1 - k, 3) }
     readonly property bool calm: Theme.reduced || !running
     Item {
         x: (sp.size - 40 * sp.u) / 2; width: 40 * sp.u; height: sp.size
         Rectangle { width: 12 * sp.u; height: width; color: sp.color; antialiasing: true
             opacity: sp.calm ? 1 : 0.55 + 0.45 * Math.abs(Math.cos(sp.t * Math.PI)) }
         Rectangle { x: 14 * sp.u; height: 12 * sp.u; color: Theme.alpha(sp.color, 0.6); antialiasing: true
-            width: 26 * sp.u * (sp.calm ? 1 : Math.min(sp.grow(0.0, 0.25), sp.back)) }
+            width: 26 * sp.u * (sp.calm ? 1 : Math.min(sp.gx, sp.back)) }
         Rectangle { y: 14 * sp.u; width: 12 * sp.u; color: Theme.alpha(sp.color, 0.6); antialiasing: true
-            height: 34 * sp.u * (sp.calm ? 1 : Math.min(sp.grow(0.15, 0.4), sp.back)) }
+            height: 34 * sp.u * (sp.calm ? 1 : Math.min(sp.gs, sp.back)) }
         Rectangle { x: 12 * sp.u; y: 20 * sp.u; height: 12 * sp.u; color: Theme.alpha(sp.color, 0.6); antialiasing: true
-            width: 20 * sp.u * (sp.calm ? 1 : Math.min(sp.grow(0.35, 0.6), sp.back)) }
+            width: 20 * sp.u * (sp.calm ? 1 : Math.min(sp.gm, sp.back)) }
     }
 }
