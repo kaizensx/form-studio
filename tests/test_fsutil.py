@@ -79,7 +79,9 @@ class ConversationReadsOnWindows(unittest.TestCase):
         real, calls = Path.read_text, []
 
         def busy(self, *a, **k):
-            if self.name == "meta.json":
+            # this conversation's meta only: Path.read_text is patched for the whole process, and a thread an earlier
+            # test left running (another store's poll) read its own meta.json in between (macOS: 5 calls, not 3)
+            if self.name == "meta.json" and self.parent.name == m["id"]:
                 calls.append(1)
                 if len(calls) < 3:
                     raise PermissionError(13, "busy")
