@@ -227,7 +227,8 @@ Column {
                         onClicked: root.saveAs(xr.modelData.name, "/projects/" + Store.pid + "/file/exports/current/" + xr.modelData.name, "Same type (*." + String(xr.modelData.name).split(".").pop() + ")", true) } } } }
         // other CAD tools: a FreeCAD macro that rebuilds the part from the STEP, or why there is no STEP
         Note { visible: root.noStep; kind: "plain"; title: "No STEP file"
-            text: root.d && root.d.exports && root.d.exports.unavailable ? root.d.exports.unavailable.step : "" }
+            // unavailable names each format that could not be written (STEP here; USDZ without its extra, ...)
+            text: root.d && root.d.exports && root.d.exports.unavailable && root.d.exports.unavailable.step || "" }
         Row { visible: root.hasStep; spacing: 4; x: -8
             Btn { kind: "quiet"; small: true; icon: "file_down"; text: "Save FreeCAD macro…"
                 tip: "A .FCMacro that opens the STEP next to it and adds a spreadsheet of these parameters"
