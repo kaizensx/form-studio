@@ -316,7 +316,16 @@ def do_palette(ui, name, pid, first):
             ui.run_js("Store.setView('top')")
             ui.settle(500)
         if cid.startswith(("view.", "frame", "resetview")):
-            _camera_still(ui)              # the view set up above has arrived: what the command then changes is its own
+            # the view set up above has arrived, and stays: a design opened again by calm() (after a command that left
+            # it) finishes its reveal by framing the part from iso, which on a slow runner came after the set-up view
+            # and left the camera at iso for view.iso to press (Windows: "did nothing visible")
+            want = "top" if cid == "view.front" else "front" if cid.startswith(("view.", "resetview")) else None
+            ui.wait_until(lambda: not ui.js("Store.viewer && Store.viewer.revealing"), 20, "the reveal to end")
+            for _ in range(3):
+                _camera_still(ui)
+                if want is None or ui.store.get("viewName") == want:
+                    break
+                ui.run_js("Store.setView(%r)" % want)
         press(ui, f"{name} · palette", cid, lambda: run_cmd(ui, cid), timeout=6)
         ui.key("Escape")
 
