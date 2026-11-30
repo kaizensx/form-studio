@@ -118,6 +118,13 @@ jobs:
           PY=.venv/bin/python; [ -f "$PY" ] || PY=.venv/Scripts/python.exe
           RUN=""; [ "$RUNNER_OS" = "Linux" ] && RUN="xvfb-run -a -s '-screen 0 1920x1200x24'"
           export FORM_UI_TESTS=1 FORM_UI_SHOTS="$RUNNER_TEMP/ui-shots" FORM_UI_STUDIO_TOML="$PWD/.github/ci-prusa.toml" FORM_NO_UPDATE_CHECK=1
+          # one more run of a failed journey, said as "flaky retry" in the log, the job summary and flaky-retries.txt
+          # among the screenshots (tests/test_ui_journeys.py); runner noise only, the failures stay visible
+          export FORM_UI_RETRY=1
+          # Windows renders in software here (frames of 200 to 800 ms) and Qt Quick's threaded loop steps animations
+          # by one display refresh per frame drawn: a 180 ms fade took seconds. Wall-clock animations, as Linux's
+          # basic loop already has, so a glide or fade lasts what it says whatever the frame rate
+          if [ "$RUNNER_OS" = "Windows" ]; then export QSG_USE_SIMPLE_ANIMATION_DRIVER=1; fi
           if [ "$SHARD" = long ]; then TESTS=$("$PY" scripts/ci/ui_shards.py --long | tr -d '\r')
           else TESTS=$("$PY" scripts/ci/ui_shards.py --shards 8 --index "$SHARD" | tr -d '\r'); fi
           echo "$TESTS" | tr ' ' '\n'

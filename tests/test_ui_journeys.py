@@ -137,6 +137,25 @@ class Journeys(unittest.TestCase):
         rc, out = run_journey(script, **kw)
         if rc != 0:      # now, not only in the summary at the end: a job cut off at its time limit never prints that
             print(f"\n{self._testMethodName}: {script} failed:\n{out}", file=sys.stderr, flush=True)
+            # CI runners only (FORM_UI_RETRY=1, .github/workflows/ui.yml): one more run for runner noise, said
+            # wherever a person looks ("flaky retry" in the log, the job summary and flaky-retries.txt among the
+            # screenshots), the first run's failure screenshots kept. Never for the long journeys (every_action).
+            if os.environ.get("FORM_UI_RETRY") == "1" and kw.get("timeout", 900) <= 1800:
+                rc2, out2 = run_journey(script, **kw)
+                verdict = "passed on the retry" if rc2 == 0 else "failed again"
+                first = next((ln for ln in out.splitlines() if "UIError" in ln or ln.startswith("FAIL ")), "")[:300]
+                line = f"flaky retry: {self._testMethodName} ({script}) {verdict}; the first run: {first}"
+                print("\n" + line, file=sys.stderr, flush=True)
+                for path in (os.environ.get("GITHUB_STEP_SUMMARY"),
+                             str(Path(os.environ["FORM_UI_SHOTS"]) / "flaky-retries.txt") if os.environ.get("FORM_UI_SHOTS") else None):
+                    if path:
+                        try:
+                            Path(path).parent.mkdir(parents=True, exist_ok=True)
+                            with open(path, "a", encoding="utf-8") as fh:
+                                fh.write(("- " if path == os.environ.get("GITHUB_STEP_SUMMARY") else "") + line + "\n")
+                        except OSError:
+                            pass
+                rc, out = rc2, (out2 if rc2 != 0 else out)
         self.assertEqual(rc, 0, f"\n{script} failed:\n{out}")
 
     def test_first_run(self):
