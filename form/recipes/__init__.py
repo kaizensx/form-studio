@@ -74,10 +74,18 @@ def load_source(path: _Path, rid: str) -> Recipe:
     """Import a design file and return its Recipe. Load errors become RecipeErrors an agent can act on."""
     import traceback
     name = "form_design_" + rid[len(SOURCE_PREFIX):]
+    import sys
     try:
         spec = _ilu.spec_from_file_location(name, path)
         mod = _ilu.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        # no bytecode cache beside a design's source: every revision, draft and rollback view is a new source file,
+        # and each wrote a __pycache__ file in the engine and again in a kernel worker (compiling one is about a
+        # millisecond; creating a file on Windows, scanned as it is written, costs far more)
+        was, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            spec.loader.exec_module(mod)
+        finally:
+            sys.dont_write_bytecode = was
     except FileNotFoundError:
         raise RecipeError(f"Design source {rid} is missing from the source store.", "",
                           "Restore the project's .sources folder, or submit the source again.")

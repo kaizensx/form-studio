@@ -366,7 +366,10 @@ def view_upto(st, p: dict, fid: str, tol: float = 0.03) -> dict:
     t0 = time.perf_counter()
     vals = st.rev(p)["values"]
     rid = st._load_design(upto_source(c["source"], fid), "python")
-    v = st._k("view", key=st.geometry_key(p, rid, vals), recipe_id=rid, values=vals, tol=tol, p=p, rev=p["head"])
+    # a rollback view saves nothing, and its solid is not kept in the B-rep store either ("upto-": built from the
+    # checkpoints, in the worker's memory only). Stored, each view claimed, wrote and released five files (the
+    # model, its B-rep, their names, the build marker); on Windows that file traffic made a rollback some 300 ms
+    v = st._k("view", key="upto-" + st.geometry_key(p, rid, vals), recipe_id=rid, values=vals, tol=tol, p=p, rev=p["head"])
     v["upto"] = {"feature": fid, "built": ids[:k + 1], "after": ids[k + 1:], "rev": p["head"],
                  "ms": round(1000 * (time.perf_counter() - t0), 1),
                  "note": "Built up to this feature from its checkpoints; nothing is saved."}

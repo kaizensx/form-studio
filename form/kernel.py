@@ -465,7 +465,7 @@ def _craft_notes() -> list:
 
 CACHE_MAX = 12          # tessellated models kept in a worker, by (caller key, tolerance)
 BREPS_MAX = 8           # B-rep models kept in a worker, by content key (form/brepstore.py)
-EPHEMERAL = ("var-", "opt-", "mv-")   # sweeps, optimiser candidates, morph frames: kept in memory, never on disk
+EPHEMERAL = ("var-", "opt-", "mv-", "upto-")   # sweeps, optimiser candidates, morph frames, rollback views: in memory only
 _breps: dict = {}       # content key -> B-rep model (no tessellation)
 STATS = {"built": 0, "disk": 0, "memory": 0, "waited": 0, "build_s": 0.0}
 
