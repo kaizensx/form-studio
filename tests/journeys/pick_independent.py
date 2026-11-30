@@ -171,6 +171,11 @@ def journey_the_tree_has_a_row_per_part(ui):
     ui.item("treeBodies")
     for b in ("part1", "part2", "part3", "part4", "part5", "part6", "part7"):
         ui.item("treeBody-" + b)
+    # nothing picked first: a body's row toggles its part, and a pick left from the stage above (the lid, picked on
+    # the view) was turned off by the click instead of on
+    ui.run_js("Store.pickParts([])")
+    ui.wait_until(lambda: ui.js("Store.parts.length") == 0, 5, "nothing picked")
+    ui.settle(300)
     ui.click("treeBody-part3")
     ui.wait_until(lambda: ui.js("Store.parts.join(',')") == "part3", 5, "the lid from its row")
     ui.eq(ui.js("Store.bodyById('part3').moved_by"), ["layout"], "the lid's card: moved by the layout")

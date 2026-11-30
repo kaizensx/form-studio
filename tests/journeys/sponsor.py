@@ -34,6 +34,10 @@ def run(ui):
     ui.settle(400)
     ui.run_js("Store.openSettings('about')")
     ui.item("settingsSponsor", timeout=10)
+    # Settings reads the settings, the modules and the capabilities as it opens and lays the page out again when they
+    # answer: the button is pressed once the page is read (Windows: the press went where the button had been)
+    ui.wait_until(lambda: ui.js("!Store.softwareChecking && !!Store.software && !!Store.caps && !!Store.config"), 30, "the page read")
+    ui.settle(600)
     ui.click(ui.item("settingsSponsorBtn"))
     ui.wait_until(lambda: links(ui).count(URL) == 2, 5, "Settings' Sponsor to open the sponsors page")
     ui.settle(300)
