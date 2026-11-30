@@ -100,7 +100,8 @@ notes (`scripts/ci/release_notes.py`). When a stable release is cut, `## Unrelea
    release build's smoke set locally (`cd tests && python -m unittest test_studio test_mcp test_brepstore
    test_packaging_data`) so a tag rarely fails.
 4. **Stable:** rename `## Unreleased` to `## X.Y.0`, set the version in `form/__init__.py` and `pyproject.toml`
-   to `X.Y.0` (dropping `-dev`), commit on `dev`, fast-forward `main` to `dev`, tag `vX.Y.0` and push. Then set `dev`
+   to `X.Y.0` (dropping `-dev`), commit on `dev`, fast-forward `main` to `dev`, tag `vX.Y.0` and push (in the
+   bootstrap case, push the tag before `main`: see *The release system*). Then set `dev`
    to the next one, `X.(Y+1).0-dev`, with a new empty `## Unreleased`. `app.yml` builds a draft release; publish it
    once all four downloads and `SHA256SUMS` are attached.
 5. **Patch:** fix on `main`, set the version, tag `vX.Y.Z`, publish, then merge `main` into `dev`.
@@ -145,7 +146,11 @@ its own record. One exception is built in and ends by itself: scheduled workflow
 release that brings `nightly.yml` to `main` there is no nightly record and no `compat.json`. While `main` has no
 `nightly.yml`, the gate takes `--bootstrap` (the workflow passes it): the Interface tests workflow (`ui.yml`, the
 journeys on Windows and Linux) passing on the commit stands in for the nightly run, and a missing `compat.json` is
-noted instead of refused. Once `main` has `nightly.yml`, `--bootstrap` is refused.
+noted instead of refused. Once `main` has `nightly.yml`, `--bootstrap` is refused. The gate asks whether `main` has
+`nightly.yml` when it starts, so in the bootstrap release the order is: push `dev` and wait for its CI and Interface
+tests runs (only runs started by a push count), run the gate locally with `--bootstrap`, push the tag, wait until its
+*Release gate* job has passed, and only then push `main`. Pushed first, `main` would end the bootstrap before the tag's
+gate ran, and the gate would refuse for want of a nightly record.
 
 **Versions and notes.** `scripts/ci/next_version.py` proposes the next version from the version `dev` carries, the
 published releases, the `## Unreleased` notes and the commits since the last stable tag: a preview `X.Y.0-preview.N`

@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 1.2.0 (2026-11-29)
 
 Form Studio 1.2 turns the studio into a full engineering workspace. A design has four modes (Design, Check, Make,
