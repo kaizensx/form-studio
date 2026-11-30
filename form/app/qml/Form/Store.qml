@@ -464,6 +464,10 @@ QtObject {
         // An answer that arrives after another design was opened belongs to the design that asked: it is dropped, so
         // the design you left can never be drawn (or built up) for a moment in the one you opened.
         var at = pid
+        // opening a design asks for its state and its view at once: the view no longer waits for the state's answer
+        // (two answers one after the other were most of the time from a click to the design in front)
+        var early = withView ? pget("/view") : null
+        if (early) early.catch(function () {})            // its error is said where it is read, below
         return pget().then(function (d) {
             if (pid !== at) return
             data = d
@@ -471,7 +475,7 @@ QtObject {
             if (d.recovered) toast("Project recovered", d.recovered)
             loadRefine()                                   // the head's refine changes follow the head
             if (withView || !view || view.rev !== d.project.head) {
-                return pget("/view").then(function (v) {
+                return (early || pget("/view")).then(function (v) {
                     if (pid !== at) return
                     v.rev = d.project.head; v.pid = d.project.id; view = v
                     if (!hasDraft) showHead()
