@@ -302,16 +302,24 @@ class WideLineGeometry(QQuick3DGeometry):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._data, self._n = "", 0
+        self._data, self._n, self._points = "", 0, []
 
     def _set_data(self, v):
         v = v or ""
         if v == self._data:
             return
         self._data = v
-        self.clear()
         seg = _b64(v, np.float32)
-        seg = seg[: len(seg) - len(seg) % 6].reshape(-1, 6)
+        self._apply(seg[: len(seg) - len(seg) % 6].reshape(-1, 6))
+
+    def _set_points(self, v):
+        """The same from a flat list of xyz points, two to a segment (LineGeometry's `points`, for OverLine)."""
+        self._points = list(v or [])
+        arr = np.array(self._points, dtype=np.float32).reshape(-1) if self._points else np.zeros(0, np.float32)
+        self._apply(arr[: len(arr) - len(arr) % 6].reshape(-1, 6))
+
+    def _apply(self, seg):
+        self.clear()
         self._n = int(len(seg))
         if len(seg):
             vert, idx = wide_quads(seg)
@@ -329,6 +337,7 @@ class WideLineGeometry(QQuick3DGeometry):
         self.changed.emit()
 
     segments = Property(str, lambda self: self._data, _set_data, notify=changed)
+    points = Property("QVariantList", lambda self: self._points, _set_points, notify=changed)
     count = Property(int, lambda self: self._n, notify=changed)
 
 
