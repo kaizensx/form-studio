@@ -8,7 +8,13 @@ Item {
     objectName: "activityBar"
     height: 0
     readonly property var items: Store.activity
-    readonly property var newest: items.length ? items[items.length - 1] : null
+    // the work you clicked for is the one named while it runs: a request the window makes by itself (the shelf, a
+    // refresh) that starts later and lasts over 300 ms took the label from it (on a slow machine, often)
+    readonly property var newest: {
+        var clicked = null
+        for (var i = 0; i < items.length; i++) if (items[i].click && !items[i].done) clicked = items[i]
+        return clicked || (items.length ? items[items.length - 1] : null)
+    }
     property var lead: null                    // the newest is named; kept while the pill fades, so it never empties first
     onNewestChanged: if (newest) lead = newest
     readonly property bool on: items.length > 0
