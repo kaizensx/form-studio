@@ -2,8 +2,8 @@
 // The first drawing is site/tools/status_page.py's, from status.json at build time; this draws it again from the same
 // file (deployed beside the page, so no other host is asked), judging each part's age now: a part older than its
 // limit says when it last ran and never reads as current. Keep the rules in step with status_page.py.
-import "./nav.js?v=92f29b4a";
-import { esc, loadJSON } from "./cidata.js?v=92f29b4a";
+import "./nav.js?v=0e5625ba";
+import { esc, loadJSON } from "./cidata.js?v=0e5625ba";
 
 const STALE = { nightly: 2, compat: 2, mirror: 8 };
 const SYSTEMS = [["linux", "Linux"], ["macos", "macOS"], ["windows", "Windows"]];

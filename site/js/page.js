@@ -1,6 +1,9 @@
+// the floating nav's real bottom, for every sticky table head (pages.css, ci.css: --nav-b)
+const navB = () => { const n = document.querySelector(".nav > .wrap") || document.querySelector(".nav");
+  if (n) document.documentElement.style.setProperty("--nav-b", `${Math.ceil(n.getBoundingClientRect().bottom)}px`); };
 // Every page that is not the home page: the shared nav, and the home page's quiet motion. The title rises a word at
 // a time under a small eyebrow (where the page sits on the site); the page's blocks fade up as they arrive.
-import "./nav.js?v=92f29b4a";
+import "./nav.js?v=0e5625ba";
 
 const title = document.querySelector("main h1, .prose h1");
 if (title) {
@@ -72,7 +75,7 @@ addEventListener("resize", edges);
 addEventListener("load", edges);
 // the data pages draw their tables after their data arrives
 let edgeT = 0;
-new MutationObserver(() => { clearTimeout(edgeT); edgeT = setTimeout(() => { labelTables(); if (typeof fitTables === "function") fitTables(); edges(); }, 120); }).observe(document.querySelector("main") || document.body, { childList: true, subtree: true });
+new MutationObserver(() => { clearTimeout(edgeT); edgeT = setTimeout(() => { labelTables(); if (typeof fitTables === "function") fitTables(); edges(); if (typeof fits === "function") fits(); }, 120); }).observe(document.querySelector("main") || document.body, { childList: true, subtree: true });
 
 // a table whose layout squeezes a long cell into a narrow column (a row over 120 px whose tallest cell is under 30 %
 // of the row's width, the case site/tools/audit.js flags) shows as cards instead; measured again on resize
@@ -127,7 +130,9 @@ addEventListener("hashchange", openTo);
 openTo();
 
 // a table that fits its box keeps its head in view as it scrolls (pages.css .fits); one that scrolls sideways cannot
-const fits = () => document.querySelectorAll(".prose .tablewrap").forEach((w) => w.classList.toggle("fits", w.scrollWidth <= w.clientWidth + 1 && !w.querySelector("table.stack-all")));
+const fits = () => document.querySelectorAll(".prose .tablewrap, .ci-scroll").forEach((w) => w.classList.toggle("fits", w.scrollWidth <= w.clientWidth + 1 && !w.querySelector("table.stack-all")));
 fits();
 addEventListener("resize", fits);
 document.querySelectorAll(".prose details").forEach((d) => d.addEventListener("toggle", () => { fits(); edges(); }));
+
+navB(); addEventListener("resize", navB); addEventListener("load", navB);

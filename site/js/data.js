@@ -1,6 +1,6 @@
 // the site's version (site/build.py writes it: a hash of every script, sheet and data file), so a browser never mixes
 // a new page with an old cached file
-export const V = "92f29b4a";
+export const V = "0e5625ba";
 export const fresh = (url, opts) => fetch(url + (url.includes("?") ? "&" : "?") + "v=" + V, opts);
 // Real data exported from Form Studio's engine by site/tools/export_site_data.py. Loaded once, shared.
 

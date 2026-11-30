@@ -2,7 +2,7 @@
 // written by site/tools/export_showcase.py), turning its nodes into meshes, the page's inks, and fitting a camera.
 // Every vertex comes from the engine's tessellation of the solid; nothing here makes geometry.
 import * as THREE from "three";
-import { loadGLB, fresh } from "./data.js?v=92f29b4a";
+import { loadGLB, fresh } from "./data.js?v=0e5625ba";
 
 export let SHOW = "assets/showcase/";
 // a page below the site root reads the same folder through its own prefix (showcase/ uses "../assets/showcase/")

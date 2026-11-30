@@ -281,13 +281,64 @@ def rewrite(body: str, source: str) -> str:
     body = body.replace("<pre><code>", head(""))
     body = body.replace("</code></pre>", "</code></pre></div>")
 
-    # a block that reads as text wraps at the column; a drawing made of box lines keeps its lines and scrolls
-    def wrap(m: re.Match) -> str:
-        code = html.unescape(re.sub(r"<[^>]+>", "", m.group(2)))
-        drawing = re.search(r"[+|][-=]{3,}|[-=]{3,}[+|]|[│─┌┐└┘├┤┬┴┼]", code) or sum(ln.count("|") >= 2 for ln in code.splitlines()) >= 3
-        shell = "<span>shell</span>" in m.group(1)       # commands with aligned comments keep their lines (and scroll)
-        return m.group(0) if drawing or shell else m.group(0).replace('<div class="code">', '<div class="code softwrap">', 1)
-    body = re.sub(r'(<div class="code">.*?<pre tabindex="0"><code>)(.*?)(</code></pre></div>)', wrap, body, flags=re.S)
+    # every code block shows in full at the column's width (no sideways scroll on a desk):
+    # - shell: each command with its comment in two columns; a long command wraps with a hanging indent, a long
+    #   comment wraps under itself
+    # - text that reads as prose (the MCP server's instructions): paragraphs and lists, hard-wrapped lines joined
+    # - a drawing made of box lines: its lines kept, the type sized so the longest line fits the column
+    # - anything else: soft-wrapped with a hanging indent
+    # The copy button copies the block's original text (data-copy).
+    def block(m: re.Match) -> str:
+        head, inner = m.group(1), m.group(2)
+        code = html.unescape(re.sub(r"<[^>]+>", "", inner))
+        lang = (re.search(r"<span>([^<]*)</span>", head) or [None, ""])[1]
+        copy = f' data-copy="{html.escape(code, quote=True)}"'
+        lines = code.split("\n")
+        drawing = re.search(r"[+|][-=]{3,}|[-=]{3,}[+|]|[│─┌┐└┘├┤┬┴┼]", code) or sum(ln.count("|") >= 2 for ln in lines) >= 3
+        if drawing:
+            longest = max(len(ln) for ln in lines)          # pages.css sizes the type so this many columns fit
+            return head.replace('<div class="code">', f'<div class="code drawing" style="--cols:{max(longest, 1)}"{copy}>', 1) + inner + m.group(3)
+        if lang == "shell":
+            rows = []
+            for ln in lines:
+                c = re.match(r"^(.*?\S)(\s{2,})(#.*)$", ln)
+                if c:
+                    rows.append(f'<span class="cmd">{html.escape(c.group(1))}</span><span class="cmt">{html.escape(c.group(3))}</span>')
+                else:
+                    rows.append(f'<span class="cmd all">{html.escape(ln) or " "}</span>')
+            return head.replace('<div class="code">', f'<div class="code shell"{copy}>', 1) + "".join(rows) + m.group(3)
+        sentences = sum(bool(re.search(r"[a-z][.:;]( |$)", ln)) for ln in lines)
+        if lang in ("", "text") and sentences >= max(3, len([x for x in lines if x.strip()]) * 0.3):
+            out, para, items = [], [], []
+
+            def flush():
+                if para:
+                    out.append("<p>" + html.escape(" ".join(para)) + "</p>")
+                    para.clear()
+                if items:
+                    out.append("<ul>" + "".join("<li>" + html.escape(i) + "</li>" for i in items) + "</ul>")
+                    items.clear()
+            for ln in lines:
+                t = ln.strip()
+                if not t:
+                    flush()
+                elif t.startswith(("- ", "* ")):
+                    if para:
+                        flush()
+                    items.append(t[2:])
+                elif items and ln.startswith((" ", "\t")):
+                    items[-1] += " " + t
+                elif items:
+                    flush()
+                    para.append(t)
+                else:
+                    para.append(t)
+            flush()
+            return (head.replace('<div class="code">', f'<div class="code reflow"{copy}>', 1)
+                    .replace('<pre tabindex="0"><code>', '<div class="reflow-body">', 1) + "".join(out) + "</div></div>")
+        rows = "".join(f'<span class="ln">{html.escape(ln) or " "}</span>' for ln in lines)
+        return head.replace('<div class="code">', f'<div class="code softwrap"{copy}>', 1) + rows + m.group(3)
+    body = re.sub(r'(<div class="code">.*?<pre tabindex="0"><code>)(.*?)(</code></pre></div>)', block, body, flags=re.S)
     return body
 
 

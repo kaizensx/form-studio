@@ -1,13 +1,13 @@
-import { fresh } from "./data.js?v=92f29b4a";
+import { fresh } from "./data.js?v=0e5625ba";
 // The docs pages: copy buttons on code blocks, On this page following the scroll, and the menu folded on a phone.
 
 // code: the button copies the block's text
 for (const box of document.querySelectorAll(".code")) {
-  const btn = box.querySelector(".copy"), code = box.querySelector("code");
-  if (!btn || !code || !navigator.clipboard) continue;
+  const btn = box.querySelector(".copy"), code = box.querySelector("code") || box;
+  if (!btn || !navigator.clipboard) continue;
   btn.hidden = false;
   btn.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(code.textContent); } catch { return; }
+    try { await navigator.clipboard.writeText(box.dataset.copy ?? code.textContent); } catch { return; }
     btn.textContent = "Copied"; btn.classList.add("done");
     setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1600);
   });

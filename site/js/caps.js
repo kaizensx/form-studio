@@ -1,8 +1,8 @@
 // The capabilities' pictures, drawn here from the engine's output with one off-screen renderer: each 3D picture is
 // rendered once at its card's size and copied into the card's canvas (again on resize and on a theme change).
 import * as THREE from "three";
-import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, sectionCaps, makeRenderer, onTheme, fmtBytes, esc } from "./showcase.js?v=92f29b4a";
-import { loadGLB, fresh } from "./data.js?v=92f29b4a";
+import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, sectionCaps, makeRenderer, onTheme, fmtBytes, esc } from "./showcase.js?v=0e5625ba";
+import { loadGLB, fresh } from "./data.js?v=0e5625ba";
 
 const $ = (s) => document.querySelector(s);
 const PALETTE = [0x5fb3c9, 0xd9a35b, 0x8fb57a, 0xc97a6b, 0x9a8fd0, 0xc9c27a, 0x6fa0d8, 0xd08fb4, 0x7ac9b0, 0xb0a08f, 0x8aa1b5, 0xd8b98a];

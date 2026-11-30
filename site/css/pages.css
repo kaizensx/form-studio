@@ -175,6 +175,7 @@ main.prose td { overflow-wrap: break-word; }
 /* code that reads as text (commands, server instructions) soft-wraps; a drawing in code (box lines) keeps its lines
    and scrolls in its box with a fading edge (site/build.py marks which) */
 main.prose pre, .prose .code.softwrap pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prose .code.softwrap pre code { display: block; }
 /* a wide table (eight columns or more): tighter cells */
 .prose table:has(th:nth-child(8)) :is(td, th) { padding: 9px 10px; font-size: 13.5px; }
 /* a row's reason (form bench publish): a line under the row, across the table */
@@ -256,6 +257,27 @@ main.prose pre, .prose .code.softwrap pre { white-space: pre-wrap; overflow-wrap
 .bm-more button { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule2); background: transparent; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
 .bm-more button:hover { border-color: var(--rule3); background: var(--wash-hover); }
 .prose .tablewrap.fits { overflow: visible; }
-.prose .tablewrap.fits thead th { position: sticky; top: calc(var(--nav-h, 64px) + 12px); z-index: 2; background: var(--plate1); }
+.prose .tablewrap.fits thead th { position: sticky; top: calc(var(--nav-b, 72px) + 8px); z-index: 2; background: var(--plate1); }
 .bm-card > span:not(.bm-chip) { color: var(--ink2); }
 .bm-card { color: var(--ink2) !important; }
+/* the status grids' heads stick under the floating nav as well, never behind it */
+.ci-matrix thead th { top: calc(var(--nav-b, 72px) + 8px); z-index: 2; }
+.ci-scroll:not(.fits) .ci-matrix thead th { top: 0; }
+.ci-scroll.fits { overflow: visible; }
+
+/* docs code, shown in full at the column's width (site/build.py decides the kind) */
+.prose .code.softwrap pre, .prose .code.shell pre { overflow-x: visible; }
+.prose .code.softwrap .ln { display: block; padding-left: 2ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prose .code.shell pre code { display: grid; grid-template-columns: fit-content(62%) minmax(14ch, 1fr); column-gap: 3ch; }
+.prose .code.shell .cmd, .prose .code.shell .cmt { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.prose .code.shell .cmd { padding-left: 2ch; text-indent: -2ch; }
+.prose .code.shell .cmd.all { grid-column: 1 / -1; }
+.prose .code.shell .cmt { color: var(--ink2); }
+.prose .code.drawing { container-type: inline-size; }
+.prose .code.drawing pre { overflow-x: auto; font-size: clamp(8px, calc((100cqw - 40px) / (var(--cols) * 0.62)), 13px); }
+.prose .code.reflow .reflow-body { padding: 14px 18px 4px; font-size: 14.5px; line-height: 1.65; color: var(--ink2); }
+.prose .code.reflow .reflow-body p, .prose .code.reflow .reflow-body ul { margin: 0 0 12px; }
+.prose .code.reflow .reflow-body ul { padding-left: 1.2em; }
+.prose .code.reflow .reflow-body li { margin: 0 0 6px; }
+/* a pinned table head is opaque: rows pass under it, never through it */
+.ci-scroll.fits .ci-matrix thead th, .prose .tablewrap.fits thead th { background: var(--plate1); box-shadow: 0 1px 0 var(--rule2); }

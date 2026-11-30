@@ -1,8 +1,8 @@
 // /compat/: the modules section (programs.json, the compatibility watch's compat.json copied at deploy; drawn again
 // here so how old it is is judged when the page is read) and the nightly slicer matrix (data.json and history.json,
 // copied from the ci-assets branch at deploy). The section's first drawing is site/tools/compat_programs.py's.
-import "./nav.js?v=92f29b4a";
-import { ago, esc, lineChart, loadJSON, sampleNames, tile, when } from "./cidata.js?v=92f29b4a";
+import "./nav.js?v=0e5625ba";
+import { ago, esc, lineChart, loadJSON, sampleNames, tile, when } from "./cidata.js?v=0e5625ba";
 
 const $ = (s) => document.querySelector(s);
 
