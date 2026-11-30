@@ -277,6 +277,23 @@ def run_cmd(ui, cid):
           "var c=p.all.filter(function(c){return c.id===%r})[0];Store.paletteOpen=false;if(c){Store.notePaletteRun(c.id);c.run()};return !!c})()" % cid)
 
 
+def _camera_still(ui, limit=5):
+    """Wait until the camera stands still (two looks 150 ms apart agree). On a runner drawing in software the glide
+    to the view a command is prepared with was still on its way after a fixed settle, and the command's own change
+    of view was then read as nothing (view.iso on Windows)."""
+    seen = {"v": None}
+
+    def still():
+        was = seen["v"]
+        seen["v"] = ui.js("Store.viewer ? [Math.round(Store.viewer.az * 10), Math.round(Store.viewer.el * 10), Math.round(Store.viewer.dist)] : null")
+        ui.wait(150)
+        return was is not None and was == seen["v"]
+    try:
+        ui.wait_until(still, limit, "the camera at rest")
+    except Exception:                    # noqa: BLE001 - the press below says what it did
+        pass
+
+
 def do_palette(ui, name, pid, first):
     for cid in palette_ids(ui):
         if any(cid.startswith(s) if s.endswith(".") else cid == s for s in SKIP):
@@ -298,6 +315,8 @@ def do_palette(ui, name, pid, first):
         if cid in ("view.front",):
             ui.run_js("Store.setView('top')")
             ui.settle(500)
+        if cid.startswith(("view.", "frame", "resetview")):
+            _camera_still(ui)              # the view set up above has arrived: what the command then changes is its own
         press(ui, f"{name} · palette", cid, lambda: run_cmd(ui, cid), timeout=6)
         ui.key("Escape")
 
