@@ -426,6 +426,22 @@ QtObject {
         }, function (e) { fatal = e; bootStep = "ready"; screen = "home" })
     }
     function reloadStudio() { return get("/studio").then(function (st) { studio = st }) }
+    // A design's view for its thumbnails (MiniView), asked once per revision: the cards of one design on Home (its
+    // pedestal, its history rows, the conversation's strip) were each asking and parsing it, again whenever the
+    // history list was laid out anew (a conversation opened from Home: some 25 answers to parse before the design
+    // took the screen). Each caller gets its own copy of the answer.
+    property var _thumbs: ({})
+    function thumbView(id) {
+        var row = projectRow(id), k = id + ":" + (row ? row.head : "")
+        var c = _thumbs[k]
+        if (!c) {
+            c = get("/projects/" + id + "/view").then(function (v) { return v }, function (e) { delete s._thumbs[k]; throw e })
+            var t = Object.assign({}, _thumbs)
+            for (var key in t) if (key.indexOf(id + ":") === 0) delete t[key]        // an older revision's
+            t[k] = c; _thumbs = t
+        }
+        return c.then(function (v) { return Object.assign({}, v) })
+    }
     function home() {
         steered = false; agentElsewhere = null; convNoDesign = false
         screen = "home"; pid = ""; data = null; view = null; compare = null; layers = null; preview = null; blankCanvas = false
@@ -1353,7 +1369,12 @@ QtObject {
         running: s.screen !== "boot" && (s.chatBusy || s.convs.some(function (c) { return c.state === "running" || c.state === "asking" }))
         onTriggered: s.loadConvs()
     }
-    function loadConvs() { return get("/conversations").then(function (r) { convs = r.conversations }, function () {}) }
+    // the list is replaced only when it changed: every list that shows it (Home's history, with a live thumbnail a
+    // row) builds its rows again when it is replaced, and it is asked for on every design opened and screen changed
+    function loadConvs() {
+        return get("/conversations").then(function (r) {
+            if (JSON.stringify(r.conversations) !== JSON.stringify(convs)) convs = r.conversations }, function () {})
+    }
     function convTitle() { return conv ? conv.title : "New conversation" }
 
     function newChat() {
@@ -1420,8 +1441,10 @@ QtObject {
             if (want === pid && screen === "work") return
             // a design the shelf already lists opens at once (the shelf is brought up to date behind it); only one it
             // does not know yet waits for the shelf
+            // (the shelf is brought up to date once the design is in front: reloaded at the same time, Home's cards
+            // asked for their geometry again and the design's own state and view waited behind them)
             if (studio && studio.projects && studio.projects.some(function (p) { return p.id === want && !p.error })) {
-                var opened = open(want, "conv"); reloadStudio(); return opened }
+                return open(want, "conv").then(function (r) { reloadStudio(); return r }) }
             return reloadStudio().then(function () { return open(want, "conv") })
         }
         // nothing to show: the conversation's own "no design yet" state, never the Home question

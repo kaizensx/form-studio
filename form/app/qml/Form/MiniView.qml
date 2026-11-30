@@ -15,7 +15,7 @@ Item {
     function load() {
         if (!projectId) return
         loaded = false; failed = false
-        Store.get("/projects/" + projectId + "/view").then(function (v) {
+        Store.thumbView(projectId).then(function (v) {
             v.companions = []
             mv.bbox = v.bbox || null
             vp.setModel(v); vp.setView("iso", false); vp.dist *= 0.82; mv.loaded = true
