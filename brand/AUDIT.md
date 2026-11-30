@@ -39,7 +39,7 @@ lockup reference; pictures were opened and looked at. **Old** means the file sti
 |---|---|---|---|
 | Website favicons, touch icons, manifest, og:image | `site/favicon.ico`, `site/assets/{favicon.svg,favicon.png,apple-touch-icon.png,icon-192.png,icon-512.png,og.png}` | old | site branch: `brand/build.py --site` |
 | Website lockups (header, footer, every page) | `site/assets/lockup.svg`, `lockup-light.svg` (read by `index.html`, `404.html`, `benchmarks.html`, `bench/`, `compat/`, `measure/`, `status/`, `site/build.py`) | old | site branch: `brand/build.py --site` |
-| Website replicas of the app | `site/index.html` (`.hw-mark`), `site/js/desk.js`, `site/js/tour.js` (`MARK`) | old | site branch: the inline SVG in ROLLOUT.md |
+| Website replicas of the app | `site/index.html` (`.hw-mark`), `site/js/tour.js` (`MARK`) | old | site branch: the inline SVG in ROLLOUT.md |
 | Bench page published to the site | `form/bench/publish.py` links `favicon.ico`, `assets/favicon.svg` | new once the site's files are | site branch |
 | README header and banner | `README.md`, `docs/readme/banner.png` | old | README branch: `brand/readme/*` |
 | README drawings of the app | `docs/readme/hero-dark.svg`, `hero-light.svg`, `building-dark.svg`, `building-light.svg` (the mark in the drawn top bar) | old | README branch: rerun `scripts/readme_art.py` after this merge |
@@ -52,7 +52,6 @@ lockup reference; pictures were opened and looked at. **Old** means the file sti
 | Docs: release, print simulation | `docs/images/release.webp`, `print-sim.webp` | old | no `docs_shots.py` scene takes them; add scenes, or retake by hand in the app |
 | Docs animation: the print played | `docs/images/print-sim-play.webp` (unreferenced) | old | `make_app_media.py --clips print` fails on this branch waiting for "Simulate the print" (the Make stage changed; not the brand) |
 | Docs: fit, measure, overhang, thickness maps | `docs/images/app-fit.webp`, `app-measure.webp`, `app-overhang.webp`, `app-thickness.webp` | old | `docs_shots.py maps` fails on this branch, twice, waiting for an item reading "Thickness" (a change in the Check stage, not the brand; not investigated here) |
-| Docs: try-it pictures of the website | `docs/images/try-it.webp`, `try-it-workspace.webp` | old | `scripts/media/site_shot.py` photographs the live site: retake after the site branch ships |
 | Discord #welcome animation | `scripts/discord/art/welcome.gif` | old | `art/frames.py` records it from a web view window: listed in OWNER_STEPS.md |
 | Unreferenced docs pictures | `docs/images/` app-print-layers, app-print, app-render, app-share, app-slicers, app-whats-new, hero, home-composer, home-designs, home-empty, home-model-menu, render-studio | old where they show the app | nothing links to them and no script writes them: keep or delete (the owner's call) |
 | Unreferenced 2026 screenshots | `docs/screenshots/*.jpg`, `*.png` (41 files, "FORM" era) | old | nothing links to them; delete them or keep them as history: the owner's call |

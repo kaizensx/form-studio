@@ -7,7 +7,7 @@
 //
 // Desktop: one window, pinned, with a layer per chapter (site/css/tour.css). Narrow screens and reduced motion: each
 // chapter has its own window, cropped to the part of the window it is about.
-import { reducedMotion, fresh } from "./data.js?v=0e5625ba";
+import { reducedMotion, fresh } from "./data.js?v=b03c8da2";
 
 const W = 1440, H = 900;
 const RM = reducedMotion();

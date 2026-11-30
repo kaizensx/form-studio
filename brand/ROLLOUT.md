@@ -34,7 +34,7 @@ Run `QT_QPA_PLATFORM=offscreen .venv/bin/python brand/build.py --site` to copy t
 | `site/assets/lockup.svg`, `lockup-light.svg` (header, footer) | `brand/lockup.svg`, `brand/lockup-light.svg` |
 | the hero or page-load reveal | `brand/animated-lockup.svg` / `animated-lockup-light.svg` (or `animated-mark*.svg`) as `<img>`; it honours `prefers-reduced-motion` itself; `brand/animated-mark-static*.svg` where nothing should move |
 
-The site also draws the old mark inline, in its replicas of the app (`site/index.html` `.hw-mark`, `site/js/desk.js`
+The site also draws the old mark inline, in its replicas of the app (`site/index.html` `.hw-mark`
 and `site/js/tour.js` `MARK`, all `viewBox="8 8 48 48"` with the F as a frame). Replace each with the Matriz in its
 own square, keeping the classes (`.f` is the plate, `.o` the datum):
 

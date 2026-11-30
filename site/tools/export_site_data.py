@@ -14,9 +14,8 @@ the page then draws neither.
 
 Writes into site/assets/data/:
     sample.glb     the sample at its head revision, one mesh per feature plus the kernel's B-rep edges
-    box.glb        the hinged box: its two parts, per feature, in the print frame (kept when the folder has no box)
     toolpath.bin   the sample's sliced toolpath, simplified for the browser (layout in site.json -> toolpath)
-    site.json      project state, checks, slice summary, revisions, wall-thickness map, assembly
+    site.json      project state, checks, slice summary, revisions, wall-thickness map
     recon.glb      mesh to CAD: the input mesh, the reconstructed CAD (faces and B-rep edges) of tests/recon_fixtures.py
                    stepped_bracket, the fixture scripts/media/showcase/recon_shots.py pictures
     recon.json     the reconstruction's report: triangles, faces, dimensions and where they sit, deviation per CAD vertex
@@ -53,7 +52,6 @@ SAMPLE_BRIEF = ("A planetary gearbox I can print in one go: a sun, three planets
                 "about 1 : 5, with a carrier that pins into the planets.")
 # the one change after the first build, committed the way an agent commits it
 SAMPLE_CHANGE = ({"backlash": 0.2}, "More backlash, so printed teeth turn freely")
-BOX = "hinged-box"
 RECON = "stepped_bracket"                      # tests/recon_fixtures.py: a synthetic part, never a file of anyone's
 RECON_WORK = Path(os.environ.get("RECON_WORK") or ROOT / ".dev" / "web" / "recon")
 
@@ -381,34 +379,6 @@ def main() -> int:
         elif (OUT / "toolpath.bin").exists():
             (OUT / "toolpath.bin").unlink()
 
-        # ---- the hinged box (assembly) ----
-        try:
-            pb = s.load(BOX)
-        except Exception:
-            pb = None
-        if pb is None:
-            if "box" not in old or not (OUT / "box.glb").exists():
-                raise SystemExit(f"the data folder has no {BOX} project and site/assets/data has no published box to keep")
-            site["box"] = old["box"]
-            print("box.glb kept as published")
-        else:
-            vb = s.view(pb)
-            asm = vb["assembly"]
-            lo = np.asarray(vb["bbox"][0]); hi = np.asarray(vb["bbox"][1]); span = np.maximum(hi - lo, 1e-6)
-            gb = GLB()
-            rb = s.recipe(pb)
-            bfeats = {f.id: {"label": f.label, "role": f.role} for f in rb.features}
-            for (fid, part), (P, T) in feature_meshes(vb).items():
-                P, T = weld(P, T)
-                gb.add(f"{part}:{fid}", P, T, lo, span, {"feature": fid, "part": part, **bfeats.get(fid, {})})
-            for part in asm["parts"]:
-                E = f32(part["edges"]).reshape(-1, 3)
-                gb.add(f"{part['id']}:edges", E, None, lo, span, {"edges": True, "part": part["id"]}, lines=True)
-            nb = gb.write(OUT / "box.glb", {"project": BOX})
-            print("box.glb", nb, "bytes")
-            site["box"] = {"id": BOX, "name": pb.get("name"), "parts": [{k: x[k] for k in ("id", "label", "note", "placement", "explode", "bbox", "print_bbox", "volume_mm3")}
-                                                                      for x in asm["parts"]],
-                           "joints": asm["joints"], "hardware": asm["hardware"], "bbox": asm["bbox"], "bbox_exploded": asm["bbox_exploded"]}
     finally:
         s.kernel.stop()
     export_recon()

@@ -21,7 +21,7 @@ new Home and the Matriz, then delete its name from `OLD_UI` and tick it here.
 | [ ] `app-thickness.webp` | `docs/FEATURES.md` › Analysis, measurement and annotations | Wall-thickness map | old mark |
 
 Done: `home.webp` and `building.webp` were retaken in the new window with the Matriz and are back on the site.
-Not on the site (not linked from a built page): `try-it.webp`, `try-it-workspace.webp` and `print-sim-play.webp` also
-show the old mark.
+Not on the site (not linked from a built page): `print-sim-play.webp` also shows the old mark. The try-it pictures
+of the old site's replica were removed with the replica.
 
 `render-desk-blue.webp` is a render with no window in it and stays.

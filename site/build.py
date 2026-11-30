@@ -56,7 +56,7 @@ PAGES = [
     ("meshing", "docs/MESHING.md", "Process meshes", "Watertight, sliver-free meshes of the solid at a target edge length, with their quality numbers."),
     ("scan-check", "docs/SCAN_CHECK.md", "Scan check", "A 3D scan of the made part against the design: deviation, regions, fits and uncertainties."),
     ("parts-catalogue", "docs/PARTS_CATALOGUE.md", "Parts catalogue", "Maker hardware from the makers' own drawings, placed on a picked hole with its mating cut."),
-    ("makers", "docs/MAKERS.md", "Makers' generators", "Name tags, lithophanes, bins, knobs, hooks, hinged boxes, jars and gears in one click, still editable."),
+    ("makers", "docs/MAKERS.md", "Makers' generators", "Name tags, lithophanes, bins, knobs, hooks, boxes, jars and gears in one click, still editable."),
     ("boards", "docs/BOARDS.md", "Boards", "Enclosures made around a circuit board and proved to fit, and the board itself on its own files."),
     ("verification", "docs/VERIFICATION.md", "Compatibility", "Platforms, agents, programs and slicers, and what CI exercises."),
     ("changelog", "CHANGELOG.md", "Changelog", "What changed in each version."),

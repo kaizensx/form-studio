@@ -2,9 +2,9 @@
 // there are. Each card turns and comes apart along the engine's explode vectors when hovered or focused, or, on a
 // touch screen, when it is the card in the middle of the screen. One off-screen renderer draws every card.
 import * as THREE from "three";
-import { reduced } from "./motion.js?v=0e5625ba";
-import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=0e5625ba";
-import { fresh } from "./data.js?v=0e5625ba";
+import { reduced } from "./motion.js?v=b03c8da2";
+import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=b03c8da2";
+import { fresh } from "./data.js?v=b03c8da2";
 
 const $ = (s) => document.querySelector(s);
 const YAW = THREE.MathUtils.degToRad(18);

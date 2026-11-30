@@ -1,8 +1,8 @@
 // Form Studio website, home page. Plain modules, no build step, no third-party requests.
 // The 3D views read site/assets/showcase (its README is the data contract) and site/assets/data.
-import "./nav.js?v=0e5625ba";
-import { reveals, countUp } from "./motion.js?v=0e5625ba";
-import { fresh } from "./data.js?v=0e5625ba";
+import "./nav.js?v=b03c8da2";
+import { reveals, countUp } from "./motion.js?v=b03c8da2";
+import { fresh } from "./data.js?v=b03c8da2";
 
 const $ = (s) => document.querySelector(s);
 const SHOW = "assets/showcase/";
@@ -57,11 +57,11 @@ reveals();
 }
 
 
-Promise.all([import("./hero.js?v=0e5625ba"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
-near($("#designs"), () => import("./gallery.js?v=0e5625ba").then((m) => m.initGallery()).catch(console.error));
-near($("#demos"), () => import("./demos.js?v=0e5625ba").then((m) => m.initDemos()).catch(console.error));
-near($("#capabilities"), () => import("./caps.js?v=0e5625ba").then((m) => m.initCaps()).catch(console.error));
-near($("#agent"), () => import("./session.js?v=0e5625ba").then((m) => m.initSession()).catch(console.error));
+Promise.all([import("./hero.js?v=b03c8da2"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
+near($("#designs"), () => import("./gallery.js?v=b03c8da2").then((m) => m.initGallery()).catch(console.error));
+near($("#demos"), () => import("./demos.js?v=b03c8da2").then((m) => m.initDemos()).catch(console.error));
+near($("#capabilities"), () => import("./caps.js?v=b03c8da2").then((m) => m.initCaps()).catch(console.error));
+near($("#agent"), () => import("./session.js?v=b03c8da2").then((m) => m.initSession()).catch(console.error));
 
 // ---------- the drawing: the engine's sheet of one part of the hero's design, inked by the stylesheet ----------
 async function initDrawing() {

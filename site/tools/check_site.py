@@ -199,7 +199,7 @@ def main() -> int:
         for name, (off, count) in tp["layout"].items():
             if off + count * widths[name] > size:
                 errors.append(f"toolpath.bin: {name} reads past the end of the file")
-    for glb in ("sample.glb", "box.glb"):
+    for glb in ("sample.glb",):
         head = (data / glb).read_bytes()[:12]
         if head[:4] != b"glTF":
             errors.append(f"{glb}: not a binary glTF file")
