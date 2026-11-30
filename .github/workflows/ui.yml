@@ -62,11 +62,39 @@ jobs:
           for i in 1 2 3; do uv pip install --python .venv -e ".[all]" && break
             [ "$i" = 3 ] && exit 1; echo "Install failed; retrying in 20 s."; sleep 20; done
       - name: Install PrusaSlicer
-        # A real slicer on every platform, so the journeys slice, simulate and release for real.
+        # A real slicer on every platform, so the journeys slice, simulate and release for real. On Windows from
+        # Chocolatey, or, when its feed fails (it has answered "Unable to find package" and still exited 0), the same
+        # version's portable zip from PrusaSlicer's own GitHub release, checked against its SHA-256. The step fails
+        # if no slicer is there afterwards, rather than leaving every journey to find out.
         shell: bash
+        env:
+          PS_ZIP_URL: https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.9.7/PrusaSlicer-2.9.7.zip
+          PS_ZIP_SHA256: 5d4f395aeb6c344b300e0e1be37a0e1931622b642c3c3085eb19cdae211bc008
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then for i in 1 2 3 4; do choco install prusaslicer -y --no-progress && break; echo "Chocolatey failed (attempt $i), retrying"; sleep $((i * 20)); done
-          else sudo apt-get install -y prusa-slicer; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            found() { [ -f "/c/Program Files/Prusa3D/PrusaSlicer/prusa-slicer-console.exe" ] \
+                      || ls /c/ProgramData/chocolatey/lib/prusaslicer/tools/*/prusa-slicer-console.exe >/dev/null 2>&1 \
+                      || ls /c/ProgramData/chocolatey/lib/prusaslicer/tools/prusa-slicer-console.exe >/dev/null 2>&1; }
+            for i in 1 2 3 4; do
+              choco install prusaslicer -y --no-progress && found && break
+              echo "Chocolatey did not install PrusaSlicer (attempt $i)"; sleep $((i * 15))
+            done
+            if ! found; then
+              echo "Chocolatey's feed failed: PrusaSlicer 2.9.7 from its GitHub release instead"
+              curl -fsSL --retry 4 --retry-delay 10 -o "$RUNNER_TEMP/prusaslicer.zip" "$PS_ZIP_URL"
+              echo "$PS_ZIP_SHA256  $RUNNER_TEMP/prusaslicer.zip" | sha256sum -c -
+              mkdir -p "$RUNNER_TEMP/prusaslicer"
+              unzip -q "$RUNNER_TEMP/prusaslicer.zip" -d "$RUNNER_TEMP/prusaslicer" \
+                || 7z x -y -bd "-o$RUNNER_TEMP/prusaslicer" "$RUNNER_TEMP/prusaslicer.zip" >/dev/null
+              exe=$(find "$RUNNER_TEMP/prusaslicer" -name prusa-slicer-console.exe | head -n 1)
+              [ -n "$exe" ] || { echo "::error::the PrusaSlicer zip has no prusa-slicer-console.exe"; exit 1; }
+              cygpath -w "$(dirname "$exe")" >> "$GITHUB_PATH"
+              "$exe" --help | head -n 1
+            fi
+          else
+            sudo apt-get install -y prusa-slicer
+            command -v prusa-slicer >/dev/null || { echo "::error::prusa-slicer is not installed"; exit 1; }
+          fi
       - name: FORM finds the slicer and slices
         shell: bash
         run: |
