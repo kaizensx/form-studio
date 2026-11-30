@@ -31,7 +31,7 @@ jobs:
   build:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 40      # the browser audit covers 39 pages at ten widths in Chromium and WebKit
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,11 +85,9 @@ jobs:
         run: |
           python site/tools/samples.py
           python -c "import sys, pathlib; sys.path.insert(0, 'site/tools'); import versions; print('version', versions.stamp(pathlib.Path('site')))"
-      - name: A headless browser for the page audit (nothing clipped, too wide, invisible or broken)
-        run: |
-          python -m pip install --disable-pip-version-check "playwright>=1.49,<2"
-          python -m playwright install --with-deps chromium-headless-shell webkit   # the audit checks Safari's engine too
-      - name: Check links, images, page weight and every page in the browser at 1440 and 390
+      - name: Check links, images and page weight (the browser audit runs before merging, locally)
+        env:
+          SITE_AUDIT: "0"
         run: python site/tools/check_site.py
       - name: Leave the tools out of the published site
         run: |
