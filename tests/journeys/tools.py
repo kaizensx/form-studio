@@ -41,6 +41,15 @@ def journey_select_and_views(ui):
     # clicked where it is drawn now
     for name in ("top", "iso", "front"):           # (each one drawn from where the one before leaves the camera)
         ui.wait(450)                                   # not a double click
+        # the camera at rest first: the cube turns with it, and a point read while the glide from the last view was
+        # still on its way (a frame of 300 ms on Windows) was where that corner no longer stood when the press came
+        cam = {"v": None}
+
+        def still():
+            was, cam["v"] = cam["v"], ui.js("[Math.round(Store.viewer.az * 10), Math.round(Store.viewer.el * 10), Math.round(Store.viewer.dist)]")
+            ui.wait(150)
+            return was == cam["v"]
+        ui.wait_until(still, 5, "the camera at rest")
         c = ui.item("viewCube")
         pt = ui.js("(function(){var p=Store.viewCube.pointOf(%r);return p?[p.x,p.y]:null})()" % name)
         ui.check(pt is not None, f"the cube shows {name} from here")

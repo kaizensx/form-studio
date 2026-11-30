@@ -91,11 +91,7 @@ def run(ui):
     ui.check(not ui.exists("talkSuggestion"), "a talk in the bar: no suggestions")
     # at rest first: where frames are slow the glide from the open is still on its way, and a distance read then is
     # not the framing the bar's growth starts from
-    try:
-        ui.wait_until(lambda: abs(ui.js("Store.viewer.dist") - ui.js("Store.viewer.homeDist()")) < 0.002 * ui.js("Store.viewer.homeDist()"),
-                      6, "the vase framed for the one-line bar")
-    except Exception:                                  # noqa: BLE001 - the checks below say what is wrong
-        pass
+    _framed(ui, "the vase framed for the one-line bar")
     d0 = _inside(ui, "the vase over a one-line bar")["dist"]
     ui.run_js("Store.chatItems = []; Store.chatFocus++")
     ui.wait(_half_glide(ui))
@@ -111,10 +107,23 @@ def run(ui):
         ui.check(d0 * 0.999 < mid < d1 * 1.001, "it glides there (%.0f half way between %.0f and %.0f)" % (mid, d0, d1))
     # and back, and again: the same two framings, no creep
     _bar(ui, False)
+    _framed(ui, "the vase framed for the bar as it shrank back")
     ui.check(abs(ui.js("Store.viewer.dist") - d0) < 0.02 * d0, "the bar shrinks back: the vase is framed as before")
     _bar(ui, True)
+    _framed(ui, "the vase framed for the suggestions again")
     ui.check(abs(ui.js("Store.viewer.dist") - d1) < 0.02 * d1, "the suggestions again: the same framing")
     ui.no_warnings()
+
+
+def _framed(ui, what):
+    """Wait for the camera to arrive where the free area as it now is frames the whole part (Viewport.homeDist): the
+    framing follows the bar once it has settled, then glides, and on a runner drawing a frame in 300 to 800 ms that
+    is later than a fixed settle. The checks after it say what is wrong if it never arrives."""
+    try:
+        ui.wait_until(lambda: abs(ui.js("Store.viewer.dist") - ui.js("Store.viewer.homeDist()")) < 0.002 * ui.js("Store.viewer.homeDist()"),
+                      6, what)
+    except Exception:                                  # noqa: BLE001
+        pass
 
 
 def _half_glide(ui):
