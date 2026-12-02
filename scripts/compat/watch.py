@@ -48,6 +48,9 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import upstream  # noqa: E402
 
+sys.path.insert(0, str(ROOT / "scripts" / "modules"))
+import complete_source  # noqa: E402
+
 MIRROR_REPO = "kaizensx/form-studio-modules"
 COMPAT_BRANCH = "compat"
 HISTORY_MAX = 4000
@@ -678,9 +681,41 @@ def _commit_name(name: str, old_v: str, new_v: str, old_sha: str, new_sha: str) 
     return f"{stem}-{new_sha[:8]}{dot}{ext}"
 
 
-def _bump_sources(p: dict, old: str, new: str, hints: list[str], resolve, sha_of) -> list[dict]:
+def _gitmodules_text(url: str) -> str | None:
+    """raw.githubusercontent.com through the watch's one fetcher (tests record it): None when there is no file."""
+    try:
+        return upstream.get(url).decode("utf-8", "replace")
+    except upstream.UpstreamError as e:
+        if str(e).endswith("HTTP 404"):
+            return None
+        raise
+
+
+def ref_submodules(repo: str, ref: str) -> list[str]:
+    return complete_source.submodules_at(repo, ref, fetch=_gitmodules_text)
+
+
+def _with_complete(s: dict, submodules) -> dict:
+    """A source at its new ref, with a `complete` entry when that ref has git submodules: GitHub's archive leaves
+    them out, so build_mirror builds and stages the complete source next to it (its SHA-256 is pinned on the first
+    build). The old version's complete entry never travels with the new version."""
+    s.pop("complete", None)
+    gh = complete_source.github_ref(s["url"])
+    if gh:
+        try:
+            paths = submodules(*gh)
+        except Exception as e:                       # noqa: BLE001 (any network failure: the source is unknown)
+            raise SourceUnresolved(f"{s['url']}: could not read its .gitmodules ({e})") from None
+        if paths:
+            s["complete"] = {"name": complete_source.complete_name(s["name"])}
+    return s
+
+
+def _bump_sources(p: dict, old: str, new: str, hints: list[str], resolve, sha_of, submodules=None) -> list[dict]:
     """The program's sources at the new version. Tag archives: the version in the name and URL. Commit archives: the
-    commit(s) the new version was built from (resolve), each fetched and its SHA-256 recorded (sha_of)."""
+    commit(s) the new version was built from (resolve), each fetched and its SHA-256 recorded (sha_of). Either one
+    names a complete source when its new ref has git submodules (submodules)."""
+    submodules = submodules or ref_submodules
     out, pinned = [], []
     for s in p.get("sources", []):
         m = COMMIT_SOURCE.match(s["url"])
@@ -691,18 +726,19 @@ def _bump_sources(p: dict, old: str, new: str, hints: list[str], resolve, sha_of
         for k in ("url", "name"):
             s[k] = s[k].replace(old, new)
         s.pop("sha256", None)
-        out.append(s)
+        out.append(_with_complete(s, submodules))
     if pinned:
         s0, m0 = pinned[0]
         repo = f"{m0.group(1)}/{m0.group(2)}"
         for sha in resolve(repo, new, hints):
             url = f"https://github.com/{repo}/archive/{sha}.{m0.group(4)}"
-            out.append({"url": url, "name": _commit_name(s0["name"], old, new, m0.group(3), sha), "sha256": sha_of(url)})
+            out.append(_with_complete({"url": url, "name": _commit_name(s0["name"], old, new, m0.group(3), sha),
+                                       "sha256": sha_of(url)}, submodules))
     return out
 
 
 def bump_tools(tools: dict, promo: list[dict], run: str = "", *, resolve=None, sha_of=None,
-               refused: list | None = None) -> dict:
+               refused: list | None = None, submodules=None) -> dict:
     """tools.json with each promoted program at its new version: its files per platform, its source archive.
 
     A source pinned by commit (github.com/<repo>/archive/<sha>.tar.gz) gets the commit the new version was built from
@@ -727,7 +763,7 @@ def bump_tools(tools: dict, promo: list[dict], run: str = "", *, resolve=None, s
                 continue
             hints = list(dict.fromkeys(commits[x] for x in sorted(commits) if commits[x]))
         try:
-            sources = _bump_sources(p, old, pr["to"], hints, resolve, sha_of)
+            sources = _bump_sources(p, old, pr["to"], hints, resolve, sha_of, submodules)
         except SourceUnresolved as e:
             if refused is None:
                 raise
