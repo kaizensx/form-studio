@@ -611,7 +611,8 @@ class Retire(unittest.TestCase):
         self.assertEqual(moved, {"entries": 2, "history": 1, "pinned": 1})
         self.assertEqual(sorted(e["app"] for e in doc["entries"]), ["dev", "retired-1.1.0", "retired-1.2.0"])
         self.assertEqual(doc["programs"]["slicer.orca"]["pinned"], {"dev": "2.5.1", "retired-1.2.0": "2.5.1"})
-        self.assertEqual([r["app"] for r in doc["retired"]], ["1.1.0", "1.2.0"])
+        self.assertEqual([(r["app"], r["entries"], r["history"], r["pinned"]) for r in doc["retired"]],
+                         [("1.1.0", 1, 1, 0), ("1.2.0", 1, 0, 1)])
         self.assertEqual(doc["a_field_from_a_newer_writer"], 1)               # the schema only gains fields
         for k in self.doc()["entries"][0]:
             self.assertIn(k, doc["entries"][0])                                # no field renamed or removed
