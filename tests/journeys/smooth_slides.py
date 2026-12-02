@@ -157,6 +157,11 @@ def journey_back(ui):
         try:
             rows.append(measure(ui, lambda: release_home(ui, hold), 450,
                                 lambda: ui.store.get("screen") == "home" and not ui.js("Store.workHeld")))
+            # the timing ends as Home takes over; where its menu is drawn is watched until Home's first frames are on
+            # screen (on a slow runner Home arrives after the 450 ms, and the timing ended before its first frame:
+            # no frame of the menu at all, "None"). A still window draws no frames: each look asks for one
+            ui.wait_until(lambda: ui.win.update() or sum(1 for p in path if p[6] is not None) >= 3, 10,
+                          "Home's menu drawn after Back")
         finally:
             ui.win.afterAnimating.disconnect(pane)
         paths.append(path)
