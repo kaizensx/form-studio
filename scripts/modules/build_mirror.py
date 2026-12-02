@@ -62,6 +62,9 @@ sys.path.insert(0, str(ROOT))
 
 from form.modules import envs, lock, mirror  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import complete_source  # noqa: E402
+
 PYPI = "https://pypi.org"
 UV_UPSTREAM = f"https://github.com/astral-sh/uv/releases/download/{envs.UV_VERSION}/"
 UV_LICENCES = [f"https://raw.githubusercontent.com/astral-sh/uv/{envs.UV_VERSION}/{n}" for n in ("LICENSE-MIT", "LICENSE-APACHE")]
@@ -742,6 +745,32 @@ def _fetch_pinned(url: str, dest: Path, sha: str, out: Path) -> str:
     return download(url, dest, sha or None)
 
 
+def _complete_source(s: dict, out: Path, submodules=None, build=None) -> tuple[str, str] | None:
+    """The complete source next to a GitHub archive whose ref has git submodules (GitHub's archive leaves them out):
+    (name, SHA-256), staged in `out`. tools.json's `complete` names it and pins its SHA-256; without an entry, a ref
+    with submodules still gets one (named `<name>-complete.tar.gz`, pinned by the lock it first went into). A rebuild
+    that does not give the pinned bytes stops the build. None when the archive is complete as it is."""
+    submodules = submodules or complete_source.submodules_at
+    build = build or complete_source.build
+    gh = complete_source.github_ref(s["url"])
+    c = s.get("complete") or {}
+    if not gh or (not c and not submodules(*gh)):
+        return None
+    name = c.get("name") or complete_source.complete_name(s["name"])
+    sha = c.get("sha256") or _PREV.get(name, "")
+    dest = out / name
+    if dest.exists() and sha and mirror.sha256_of(dest) == sha:
+        return name, sha
+    if not dest.exists() and sha and list(out.glob(name + ".part*")):
+        return name, sha
+    say(f"  building {name} (with its git submodules)")
+    build(gh[0], gh[1], dest)
+    got = mirror.sha256_of(dest)
+    if sha and got != sha:
+        raise SystemExit(f"{name}: rebuilt from {gh[0]} {gh[1]} as {got}, but {sha} is pinned")
+    return name, got
+
+
 def tools(lk: dict, out: Path, fetch: list[str], tag: str, skip_data: bool, prev: dict | None) -> dict:
     """Add tools.json's programs and data modules to the lock (and their files to the staging folder)."""
     t = json.loads(TOOLS.read_text(encoding="utf-8"))
@@ -804,6 +833,11 @@ def tools(lk: dict, out: Path, fetch: list[str], tag: str, skip_data: bool, prev
             a["sources"].append(s["name"])
             if (out / s["name"]).exists():
                 texts.append(_source_licence(out / s["name"]))
+            full = _complete_source(s, out)
+            if full:
+                _stage_large_or_whole(fl, out, full[0], "source", full[1], [], package=aid, version=ver,
+                                      licence=p["licence"], upstream=s["url"])
+                a["sources"].append(full[0])
         lic = (f"{p['name']} {ver}\nLicence: {p['licence']}\nHome: {p.get('home', '')}\n"
                f"Tested: {p.get('tested', '')}\nSource: {', '.join(a['sources'])} (beside this file)\n\n"
                + "\n\n".join(x for x in texts if x) + "\n")
