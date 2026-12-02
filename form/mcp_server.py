@@ -3121,24 +3121,35 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
                                           open_world_hint=False))
-    async def freecad_partdesign(project: str, out: str = "", edit: dict | None = None, ctx: Context = None) -> dict:
+    async def freecad_partdesign(project: str, out: str = "", edit: dict | None = None, strict: bool = True,
+                                 states: list[dict] | None = None, ctx: Context = None) -> dict:
         """The design as a native FreeCAD PartDesign feature tree (.FCStd) with editable history, built and checked in
         FreeCAD's command line (freecadcmd). Sketches (Sketcher constraints, named dimensions), Pad, Pocket,
         Revolution, Groove, Fillet, Chamfer, Hole (ISO size when it matches), LinearPattern, PolarPattern and
         Thickness; a "Params" spreadsheet holds every parameter and the feature sizes are expressions on its cells.
-        A feature of free code is decomposed into sketch + Pad/Pocket where it is a prism, sketch + Revolution/Groove
-        where it is a solid of revolution (a counterbore), a Pocket through all for a bore through a curved wall,
-        else it is a frozen solid; the file keeps exactly one PartDesign Body with a solid (a frozen step is a Boolean
-        in it whose tool is a hidden solid, never a second Body).
+        A feature of free code is rebuilt natively where it can be: rounded and bevelled edges as Fillet and Chamfer,
+        each added or cut piece as sketch + Pad/Pocket (a prism, or through all), sketch + Revolution/Groove (a
+        solid of revolution about any axis, or a revolved tool the solid trims) or a Loft between two caps.
+        strict (default True): the file is written only when it is native through and through (one Body, one solid,
+        its Shape backed by its Tip, only PartDesign features, sketches and datums); a step with no native form is
+        refused: the error lists refused[] with the feature, why, and the native construction to use (use), and
+        nothing is saved. strict=False (not native) writes such a step, or only its leftover piece, frozen: a Boolean
+        whose tool is a baked solid, reported "frozen" or "partial"; a design of several solids gets one Body per
+        part. states: [{"file": "edited.FCStd", "values": {parameter: value}}] also saves the tree at those values
+        next to it, from the same script, each compared with Form Studio's build. The kept script is
+        self-contained: it rebuilds the file(s) next to itself without the step solids. The Params sheet is written
+        only when a parameter drives a feature (column Drives says which); aliases that read as units or cells
+        (W, T, t, H, C, d1) get a p_ prefix.
         out: the .FCStd path or a folder (default: the project's partdesign folder); the FreeCAD script that made it
         (<name>.py) and the step solids (<name>_steps/) are written next to it. edit: {parameter: value} also sets
         those cells in FreeCAD, recomputes, and compares with Form Studio's build at those values (the file keeps the
-        exported values). Returns per feature: native | decomposed | frozen | failed, editable only when FreeCAD
+        exported values). Returns per feature: native | decomposed | partial | frozen | failed, editable only when FreeCAD
         recomputed it to Form Studio's solid; the parameters bound to cells; volume, bounding box and face count
         parity. FreeCAD's topological naming is still fragile (read the toponaming note)."""
         st = studio()
         from . import partdesign
-        res = await _run(lambda: partdesign.export(st, st.load(project), out or None, edit or None))
+        res = await _run(lambda: partdesign.export(st, st.load(project), out or None, edit or None, strict=strict,
+                                                   states=states or None))
         act(project, "look", f"Exported a FreeCAD PartDesign tree: {len(res['editable'])} editable feature(s), "
                              f"{len(res['non_parametric'])} non-parametric", ctx)
         return res

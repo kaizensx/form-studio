@@ -216,13 +216,26 @@ def _face_mesh(face, trsf_loc=None):
     return P, T
 
 
+REL_DEFLECTION = 2e-5      # a deflection is at least this share of the part's diagonal: 0.02 mm on a metre
+
+
+def size_tol(shape, tol: float) -> float:
+    """tol, or a coarser deflection for a large part: a fixed 0.01-0.05 mm on a metre-long profile with small arcs
+    makes millions of triangles for a difference no screen or printer shows (parts under 1 m keep tol)."""
+    try:
+        return max(float(tol), REL_DEFLECTION * float(shape.bounding_box().diagonal))
+    except Exception:                                    # noqa: BLE001 - no box: the asked tolerance
+        return float(tol)
+
+
 def _mesh_faces(shape, faces, tol) -> list:
-    """[(face index, P, T, area)] of the solid meshed at tol: shared edge discretisation, parallel. The solid's old
-    triangulation goes first, so the result is the one tol gives whatever was meshed before."""
+    """[(face index, P, T, area)] of the solid meshed at tol (size_tol for a large part): shared edge discretisation,
+    parallel. The solid's old triangulation goes first, so the result is the one tol gives whatever was meshed
+    before."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepTools import BRepTools
     BRepTools.Clean_s(shape.wrapped)
-    BRepMesh_IncrementalMesh(shape.wrapped, tol, False, 0.25, True)
+    BRepMesh_IncrementalMesh(shape.wrapped, size_tol(shape, tol), False, 0.25, True)
     out = []
     for i, face in enumerate(faces):
         m = _face_mesh(face)
@@ -1044,6 +1057,7 @@ def write_stl(shape, path, tol: float = 0.01, ang: float = 0.1, budget_s: float 
     last-resort repair) until its mesh is closed; `closure` reports the rung, the most the mesh can be from the CAD
     surface, and, for a solid still open, the cause. The climb stops after budget_s (the kernel call must answer)."""
     from . import meshclose
+    tol = size_tol(shape, tol)
     pieces, closure = meshclose.close(shape, tol, ang, budget_s)
     meshclose.write(path, pieces)
     first = next((r["tries"][0]["open_edges"] for r in closure["per_solid"] if r["tries"]), 0)
@@ -1390,7 +1404,7 @@ def _tessellate(shape, tol):
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopAbs import TopAbs_REVERSED
     from OCP.TopLoc import TopLoc_Location
-    BRepMesh_IncrementalMesh(shape.wrapped, tol, False, 0.35, True)
+    BRepMesh_IncrementalMesh(shape.wrapped, size_tol(shape, tol), False, 0.35, True)
     Ps, Ts, off = [], [], 0
     for face in shape.faces():
         loc = TopLoc_Location()

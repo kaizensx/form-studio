@@ -166,7 +166,7 @@ class InFreeCAD(unittest.TestCase):
         p = self.add(p, "thicken", [{"at": [60, 20, 5]}], thickness=2)
         p = self.add(p, "extrude", sketch=rect(20, 10, 5, 5, {"datum": "XY", "offset": 13}), end="blind", depth=5,
                      thin=1)
-        r = partdesign.export(self.st, p, self.out / "frozen.FCStd")
+        r = partdesign.export(self.st, p, self.out / "frozen.FCStd", strict=False)
         rows = self.rows(r)
         for fid in ("move_face_1", "variable_fillet_1", "thicken_1", "extrude_2"):
             self.assertIn(rows[fid]["status"], ("frozen", "decomposed"), rows[fid])
@@ -179,7 +179,7 @@ class InFreeCAD(unittest.TestCase):
         p = self.plate("Split and combine")
         p = self.add(p, "split", plane="YZ", plane_offset=20)
         p = self.add(p, "boolean", op="combine", target=[10, 20, 5], tools=[[40, 20, 5]])
-        r = partdesign.export(self.st, p, self.out / "split.FCStd")
+        r = partdesign.export(self.st, p, self.out / "split.FCStd", strict=False)
         self.same(r)
         from form import modelling
         from test_modelling import bracket_sketch
