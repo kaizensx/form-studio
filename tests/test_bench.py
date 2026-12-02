@@ -258,6 +258,25 @@ class AgentImage(unittest.TestCase):
         self.assertEqual(names, ["note.txt"])
 
 
+
+class DockerClientEnv(unittest.TestCase):
+    """The container's environment reaches `docker exec` without breaking the docker client: HOME=/home/agent set
+    for the container once became the client's HOME too, so it lost its context (Colima, Docker Desktop) and every
+    exec failed with "failed to connect to the docker API". Secrets still never go on the command line."""
+
+    def test_client_variables_inline_secrets_by_name(self):
+        from form.bench import container
+        with mock.patch.dict(os.environ, {"HOME": "/Users/me", "DOCKER_HOST": "unix:///colima.sock"}):
+            args, env = container.env_args({"HOME": "/home/agent", "ANTHROPIC_API_KEY": "sk-secret", "FORM_DATA": "/d"})
+        self.assertIn("HOME=/home/agent", args)
+        self.assertEqual(env["HOME"], "/Users/me")                       # the client keeps its own
+        self.assertEqual(env["DOCKER_HOST"], "unix:///colima.sock")
+        self.assertIn("ANTHROPIC_API_KEY", args)
+        self.assertNotIn("sk-secret", " ".join(args))                     # the key only in the client's environment
+        self.assertEqual(env["ANTHROPIC_API_KEY"], "sk-secret")
+        self.assertEqual(env["FORM_DATA"], "/d")
+        self.assertEqual(container.env_args({}), ([], None))
+
 @unittest.skipUnless(os.environ.get("FORM_CADBENCH_CONTAINER") and os.environ.get("FORM_CADBENCH_TASKS")
                      and cadbench.docker(),
                      "needs Docker, FORM_CADBENCH_TASKS and FORM_CADBENCH_CONTAINER=1 (builds the agent image: minutes, "
