@@ -148,7 +148,8 @@ never from a package index at install time.
 - **The lock** `form/modules/lock.json` lists every file each module uses per platform, with size and SHA-256. It
   ships with the app; a module changes only when a new lock ships.
 - **`scripts/modules/build_mirror.py`** resolves the pins (`form/modules/envs.py`), downloads into a staging folder,
-  collects licences and copyleft sources, writes the lock. `--check` verifies staging against the lock offline;
+  collects licences and copyleft sources (with a `-complete` archive holding the git submodules for any GitHub
+  source whose ref has them: `scripts/modules/complete_source.py`), writes the lock. `--check` verifies staging against the lock offline;
   `--download all` fetches every platform (what publishing needs); `--tools` adds `scripts/modules/tools.json`.
 - **`scripts/modules/publish_mirror.py`** uploads a checked staging folder as the release assets of one tag on
   **`kaizensx/form-studio-modules`** (`form/modules/mirror.py` `MIRROR_REPO`). Without `--yes` it only shows what it

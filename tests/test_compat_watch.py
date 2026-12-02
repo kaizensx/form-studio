@@ -459,7 +459,7 @@ class Watch(unittest.TestCase):
         pr = [{"program": "slicer.orca", "from": "2.5.1", "to": "2.5.3", "platforms": ["macos-arm64"],
                "files": {"macos-arm64": {"url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Mac_universal_V2.5.3.dmg",
                                          "name": "OrcaSlicer_Mac_universal_V2.5.3.dmg", "sha256": "cd" * 32}}}]
-        out = upstream.program("slicer.orca", watch.bump_tools(t, pr))
+        out = upstream.program("slicer.orca", watch.bump_tools(t, pr, submodules=lambda r, ref: []))
         self.assertEqual(out["version"], "2.5.3")
         self.assertEqual(out["platforms"]["macos-arm64"]["sha256"], "cd" * 32)
         self.assertTrue(out["platforms"]["macos-x86_64"].get("same_as"))
@@ -480,7 +480,8 @@ class Watch(unittest.TestCase):
         url = "https://github.com/freerouting/freerouting/releases/download/v2.7.0/freerouting-2.7.0.jar"
         pr = [{"program": "freerouting", "from": "2.5.0", "to": "2.7.0", "platforms": ["macos-arm64"],
                "files": {"all": {"url": url, "name": "freerouting-2.7.0.jar", "sha256": "ab" * 32}}}]
-        out = upstream.program("freerouting", watch.bump_tools(t, pr, sha_of=lambda u: "cd" * 32))
+        out = upstream.program("freerouting", watch.bump_tools(t, pr, sha_of=lambda u: "cd" * 32,
+                                                               submodules=lambda r, ref: []))
         self.assertEqual(out["platforms"]["all"]["exe"], ["freerouting-2.7.0.jar"])
         self.assertEqual(out["platforms"]["all"]["url"], url)
 
@@ -514,13 +515,17 @@ class Watch(unittest.TestCase):
             pr["commits"] = commits
         return [pr]
 
-    def github(self, known: dict):
+    def github(self, known: dict, gitmodules: str | None = None):
         """api.github.com/repos/openscad/openscad/commits/<ref> answering from `known` (ref -> full sha)."""
         def fetch(url, accept=None):
             pre = "https://api.github.com/repos/openscad/openscad/commits/"
             ref = url[len(pre):] if url.startswith(pre) else None
             if ref in known:
                 return json.dumps({"sha": known[ref]}).encode()
+            if url.startswith("https://raw.githubusercontent.com/openscad/openscad/") and url.endswith("/.gitmodules"):
+                if gitmodules is None:
+                    raise upstream.UpstreamError(f"{url}: HTTP 404")
+                return gitmodules.encode()
             raise upstream.UpstreamError(f"{url}: HTTP 422")
         return fetch
 
