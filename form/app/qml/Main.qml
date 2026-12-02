@@ -161,10 +161,17 @@ Window {
                 if (!win.restored || !talk.visible || talk.opacity < 0.01) return
                 talk.frozenAt = Qt.rect(talk.x, talk.y, talk.width, talk.height)
                 talk.frozenBar = talk.bar; talk.frozenDrawer = talk.drawer; talk.frozen = true
-                talkGo.restart() } }
+                // Drawn on the processor, or with reduced motion, there is no fade: the pane goes at once and is let
+                // go once Home is the screen. A fade of 0 ms finished inside this call, before the screen changed:
+                // the pane was let go still on the design's screen (shown, so opaque again), and on Home it slid off
+                // as the drawer it turned into, Home's stage and its menu following it (nightly, launch B9)
+                if (talkGo.duration > 0) talkGo.restart()
+                else { talkGo.stop(); talk.opacity = 0; Qt.callLater(talk.letGo) } } }
+        // the leaving pane let go: parked where the screen now in front puts it (Home: beside the window)
+        function letGo() { if (!frozen) return; frozen = false; col = wantCol; if (shown) opacity = 1 }
         NumberAnimation { id: talkGo; target: talk; property: "opacity"; to: 0; duration: Bridge.softwareGpu ? 0 : Theme.move(Theme.screen)
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
-            onFinished: { talk.frozen = false; talk.col = talk.wantCol; if (talk.shown) talk.opacity = 1 } }
+            onFinished: talk.letGo() }
         onShownChanged: if (shown && !frozen) { talkGo.stop(); opacity = 1 }
         bar: frozen ? frozenBar : win.plates && !col
         docked: col
@@ -276,6 +283,10 @@ Window {
         // one step: there the part must not leave the stage for a frame (Store.calmArrive).
         Loader { id: homeLd; anchors.fill: parent; active: Store.screen === "home"; asynchronous: true; z: 1
             sourceComponent: Home {}
+            // a Home being built (asynchronous) is not drawn: Qt puts its objects in the window as they are made, before
+            // their bindings, and Back drew one or two frames of a half-made Home (its history column at the window's
+            // edge, 20 px left of its place, then jumping right). It is drawn once complete, and fades in from there
+            visible: status !== Loader.Loading
             // where Home starts in the window, and the workspace column's width: its history stands in that frame
             onLoaded: { item.winTop = Qt.binding(function () { return stage.y }); item.colW = Qt.binding(function () { return win.homeColW })
                 item.btnInset = Qt.binding(function () { return top.inset }); stage.enter(item)
