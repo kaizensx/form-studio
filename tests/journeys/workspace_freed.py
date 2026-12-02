@@ -34,7 +34,6 @@ let go of for the rest of the session.
 """
 import gc
 import os
-import resource
 import subprocess
 import sys
 from pathlib import Path
@@ -47,7 +46,21 @@ GROW_MB = 2.0
 
 
 def rss_mb() -> float:
-    """The resident memory of this process now, in MB (ps; getrusage gives only the peak)."""
+    """The resident memory of this process now, in MB (ps; getrusage gives only the peak; on Windows the working set,
+    which has neither ps nor the resource module)."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), ("peak", ctypes.c_size_t),
+                        ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
+                        ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t)]
+        c = Counters()
+        c.cb = ctypes.sizeof(Counters)
+        ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+        return c.ws / (1024.0 * 1024.0)
+    import resource
     try:
         out = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, timeout=5).stdout
         return int(out.strip()) / 1024.0
