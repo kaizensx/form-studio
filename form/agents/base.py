@@ -46,6 +46,10 @@ class Run:
     tool_search: str = "auto"                     # Claude Code: "auto" (tools may be deferred behind ToolSearch) or "false"
     extra_tools: list = field(default_factory=list)   # permission rules beyond FORM's tools, e.g. "Write(//dir/**)";
     #                                               only the benchmark harness sets them (form/bench/cadbench.py)
+    permission_mode: str = ""                     # the CLI's permission mode ("acceptEdits"); only the bench sets it
+    sandboxed: bool = False                       # the run is inside a container that is its sandbox (the bench's
+    #                                               task environment): the CLI's own tools are left as they come
+    cli_help: str = ""                            # the CLI's --help text when the CLI is not on this machine (in a container)
 
 
 class Parser:

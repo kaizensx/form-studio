@@ -4,6 +4,9 @@ Tools: FORM's MCP tools; web search and fetch when enabled; Read only when the m
 only for the conversation's own folder (the working directory of the run). No shell, no file edits.
 `--restricted` (when the installed CLI has it) also keeps the user's own hooks, plugins and settings files out of
 the run and confines the file tools to that folder.
+
+The benchmark harness (form/bench) is the one exception: inside the task's container, which is its sandbox, a
+sandboxed Run gets the CLI's own tools, an unrestricted shell and edits accepted in its folder (`_sandboxed`).
 """
 from __future__ import annotations
 
@@ -163,9 +166,11 @@ class Claude(Adapter):
         return [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
 
     def command(self, run: Run, exe: str) -> list[str]:
-        text = help_text(exe)
+        text = getattr(run, "cli_help", "") or help_text(exe)
         mcp_file = Path(run.scratch) / "mcp.json"
         mcp_file.write_text(json.dumps({"mcpServers": {"form": run.mcp}}), encoding="utf-8")
+        if getattr(run, "sandboxed", False):
+            return self._sandboxed(run, exe, text, mcp_file)
         tools = (["WebSearch", "WebFetch"] if run.web else []) + (["Read"] if run.files else [])
         if self.tool_search(run) != "false":
             # with tool search on, Claude Code defers most MCP tools behind ToolSearch; without it in --tools the
@@ -194,6 +199,34 @@ class Claude(Adapter):
             cmd += ["--effort", run.effort]
         if run.session:
             cmd += ["--resume", run.session]
+        if getattr(run, "permission_mode", ""):
+            cmd += ["--permission-mode", run.permission_mode]
+        return cmd
+
+    def _sandboxed(self, run: Run, exe: str, text: str, mcp_file: Path) -> list[str]:
+        """Claude Code inside a container that is its sandbox (the benchmark's task environment, form/bench/container.py):
+        its own tools as they come, a shell without limits, file edits accepted (acceptEdits) and written to the run's
+        folder by an absolute rule, Form Studio's MCP server. No system prompt is added when run.system is empty, and
+        no --restricted (it would take the shell away and confine reads to the folder: a crop written to /tmp could not
+        be read back). Web search and fetch stay out (the container reaches only the model provider)."""
+        folder = Path(run.cwd).as_posix().rstrip("/") or "/"
+        if not folder.startswith("/"):
+            raise ValueError(f"the sandboxed run's folder must be absolute, not {folder!r}")
+        allowed = ["mcp__form__*", "Bash", "Read", "Glob", "Grep", "TodoWrite", "ToolSearch",
+                   f"Write(/{folder}/**)", f"Edit(/{folder}/**)", "Write(//tmp/**)", "Edit(//tmp/**)"]
+        allowed += [r for r in (getattr(run, "extra_tools", None) or []) if r not in allowed]
+        cmd = [exe, "-p", run.message, "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+               "--mcp-config", str(mcp_file), "--strict-mcp-config",
+               "--allowedTools", ",".join(allowed),
+               "--disallowedTools", "WebSearch,WebFetch",
+               "--permission-mode", getattr(run, "permission_mode", "") or "acceptEdits",
+               "--max-budget-usd", str(run.budget_usd)]
+        if run.system:
+            cmd += ["--append-system-prompt", run.system]
+        if run.model and run.model != "default":
+            cmd += ["--model", run.model]
+        if run.effort and ("--effort" in text or not text):
+            cmd += ["--effort", run.effort]
         return cmd
 
     @staticmethod
