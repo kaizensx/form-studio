@@ -118,7 +118,8 @@ jobs:
           spent=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate \
                     -q '.artifacts[].name | select(startswith("cadbench-cost-"))' \
                   | awk -F- '{s += $NF / 100} END {printf "%.2f", s + 0}')
-          left=$(python3 -c "print(max(0.0, round(float('$TOTAL_USD') - float('$spent'), 2)))")
+          # the inputs reach Python through the environment, never pasted into its source
+          left=$(SPENT="$spent" python3 -c "import os; print(max(0.0, round(float(os.environ['TOTAL_USD']) - float(os.environ['SPENT']), 2)))")
           echo "Spent so far \$$spent of \$$TOTAL_USD; this task may use up to \$$PER_TASK_USD; left \$$left."
           echo "left=$left" >> "$GITHUB_OUTPUT"
       - name: Task ${{ matrix.task }} of 100 in its own environment
@@ -151,6 +152,14 @@ jobs:
           echo "COST_NAME=cadbench-cost-$TASK-$cents" >> "$GITHUB_ENV"
           # the agent's own data folder can be large; what an audit needs is kept, the meshes are not
           find out/trials -path '*/form-data/*' \( -name '*.stl' -o -name '*.glb' -o -name '*.obj' -o -name '*.3mf' \) -delete || true
+      - name: No credential in what is uploaded
+        if: always()
+        env:
+          PY: ${{ steps.form.outputs.python }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          # the key's own value and anything shaped like an Anthropic key, replaced in every file under out/
+          "$PY" -c "from form.bench.cadbench import scrub_secrets; print(scrub_secrets('out'), 'files scrubbed')"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

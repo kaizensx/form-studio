@@ -16,6 +16,8 @@ form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model <model id>
 
 That writes the results into `docs/benchmarks/cadbench.json` and this page. A full run is 100 tasks with up to 9000 s each; the spending cap per task is `--budget-usd` (default 10). `--check` runs nothing: it lists what is ready (the tasks, Docker for the verifier, FreeCAD, the agent's CLI, the model) and what blocks a score, with the most the run may spend; a run with a model starts only with `--yes`.
 
+Use an API key made for the benchmark alone, with a spending limit set on the account: the key reaches the agent inside the container, and although the harness replaces its value (and anything shaped like an Anthropic key) in every file it keeps, a key that can spend little and is revoked after the run is the safe choice.
+
 ### Stand-in agent (deterministic, no model): proves the plumbing, is not a score
 
 6 of 100 tasks (a subset: not comparable with the leaderboard). Mean reward **0**; scored 6, errors 0, perfect 0. Form Studio — (a build from before the 1.0.0 launch), commit `b44f4d692c`, arm64, Darwin 27.3.0, 18 cores, FreeCAD on the host: FreeCAD 1.1.4 Revision: 20260928 (Git shallow), 2026-11-28.
@@ -54,6 +56,7 @@ each task's held-back reference scored as the answer, through the harness's scor
 - **Prompt:** each task's `instruction.md` as published, with `/app` replaced by the trial's folder, after a short preamble saying where that folder is, that Form Studio's tools are attached, that `freecad_partdesign` writes the answer files, and where FreeCAD's command line is.
 - **Isolation:** each trial has its own Form Studio data folder and settings. The agent sees only the task's environment files (the drawing); `solution/` and `tests/` stay out of its folder.
 - **Scoring:** the task's own `tests/test.sh` and `run_scorer.py` in the image its `tests/Dockerfile` builds (FreeCAD 1.1.0, gnucleus-freecad-validator 0.6.0), with no network. Failures and missing files count zero; mode means are over 30, 30 and 40 tasks, as on the leaderboard.
+- **Credentials:** the model key goes to the container through the environment, never on a command line; every file the run keeps has the key's value, and anything shaped like an Anthropic key, replaced with `[redacted]` before it is kept or uploaded.
 - **Not a leaderboard entry:** the agent runs on the host, not in the task's container, so a result here is not a Harbor job. Submitting needs `harbor run` with an adapter that installs Form Studio in the task container.
 
 ## Form Studio's own suites
