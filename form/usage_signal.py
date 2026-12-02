@@ -242,17 +242,17 @@ OCCT_ERROR = re.compile(r"^(Standard|StdFail|BRep|BRepAlgo|Geom|GeomAbs|TopoDS|T
 FORM_ERRORS = frozenset((
     "ApiError", "AppError", "ArchiveError", "Ask", "AskError", "BackupError", "BenchError", "BlenderFailed",
     "BlenderMissing", "BooleanError", "BuildError", "BundleError", "CacheError", "CacheTooNew", "CalcError",
-    "CompareError", "CompatError", "ConfigError", "ContractError", "ConversationError", "DataError", "DrawingError",
-    "EngineError", "FeatureTimeout", "FitError", "GLBError", "GameError", "GenerateError", "InstallError",
-    "Iso286Error", "JobError", "KernelCrash", "KernelFailure", "KernelTimeout", "KitError", "KnowledgeError",
-    "LatticeError", "LibraryError", "LinkageError", "LockError", "LoopError", "MCPError", "MakeError",
-    "MaterialError", "MeshError", "MirrorError", "MotionError", "MultiPhotoError", "NotNative", "OpError",
-    "OptimizeError", "OtherError", "OutOfTime", "PackError", "PhotoError", "PrinterError", "ProviderError",
-    "ProviderSetupError", "RecipeError", "Refused", "ScanError", "SecretError", "SessionGone", "SexprError",
-    "ShareError", "SheetError", "SketchError", "SlicerBlocked", "SlicerFailed", "SolveError", "SourceError",
-    "StackError", "StandardError", "StarterError", "StudioError", "StudyError", "TextureError", "TimeoutError",
-    "ToolError", "TopologicalError", "TopologyError", "UIError", "Unknown", "Unliftable", "Unreadable", "Unsupported",
-    "UpdateError",
+    "CompareError", "CompatError", "ConfigError", "ContainerError", "ContractError", "ConversationError", "DataError",
+    "DrawingError", "EngineError", "FcstdError", "FeatureTimeout", "FitError", "GLBError", "GameError",
+    "GenerateError", "InstallError", "Iso286Error", "JobError", "KernelCrash", "KernelFailure", "KernelTimeout",
+    "KitError", "KnowledgeError", "LatticeError", "LibraryError", "LinkageError", "LintError", "LockError",
+    "LoopError", "MCPError", "MakeError", "MaterialError", "MeshError", "MirrorError", "MotionError",
+    "MultiPhotoError", "NotNative", "OpError", "OptimizeError", "OtherError", "OutOfTime", "PackError", "PhotoError",
+    "PrinterError", "ProviderError", "ProviderSetupError", "RasterError", "RecipeError", "Refused", "ScanError",
+    "SecretError", "SessionGone", "SexprError", "ShareError", "SheetError", "SketchError", "SlicerBlocked",
+    "SlicerFailed", "SolveError", "SourceError", "StackError", "StandardError", "StarterError", "StudioError",
+    "StudyError", "TextureError", "TimeoutError", "ToolError", "TopologicalError", "TopologyError", "UIError",
+    "Unknown", "Unliftable", "Unreadable", "Unsupported", "UpdateError",
 ))
 
 
