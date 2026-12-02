@@ -1061,6 +1061,7 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
                               'states: [{"file": "edited.FCStd", "values": {"key": value}}]; parameters: '
                               + ", ".join(vals) + ".")
     plan["strict"] = bool(strict)
+    plan["final_tol"] = FINAL_TOL                       # the script itself fails (exit 1) past this, too
 
     def failed(res):
         from . import compat
