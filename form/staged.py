@@ -339,9 +339,15 @@ def attach_pending(st, pid: str, ref: str) -> dict:
     return d
 
 
-#: a dimension written in words: "40 mm", "Ø5.2", "M6", "80 x 60", "35°", "2.5 in"
-_DIM = re.compile(r"\d+(?:[.,]\d+)?\s*(?:mm|cm|in\b|inch|°|deg\b|degrees?\b)|[Øø⌀]\s*\d|\bM\d+(?:[.,]\d+)?\b"
-                  r"|\d+(?:[.,]\d+)?\s*[x×]\s*\d", re.I)
+#: a dimension written in words: "40 mm", "Ø5.2", "M6 screw", "M5x0.8", "80 x 60", "35°", "2.5 in", "2.5in wide".
+#: Words that only look like one are not: "3 in a row" ("in" there is a preposition), "M1" or "an M2 chip" (a thread
+#: size counts with its pitch or a fastener word after it).
+_FASTENER = r"(?:bolt|screw|nut|thread|threaded|tapped|tap|insert|hole|clearance|cap|socket|washer|standoff|grub|stud)s?"
+_DIM = re.compile(r"\d+(?:[.,]\d+)?\s*(?:mm|cm|°|deg\b|degrees?\b|inch(?:es)?\b|in\.(?!\w)"
+                  r"|in\b(?=\s*(?:$|[,;:)/x×]|wide\b|long\b|tall\b|deep\b|high\b|thick\b|dia)))"
+                  r"|[Øø⌀]\s*\d"
+                  r"|\bM\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?|\s+" + _FASTENER + r"\b|-" + _FASTENER + r"\b)"
+                  r"|\d+(?:[.,]\d+)?\s*[x×]\s*\d", re.I | re.M)
 #: the families a single solid can carry as a mere word of its name ("Hinge leaf", "Pulley wheel"): the mechanism is
 #: elsewhere; organic, texture and aesthetic forms are what the staged route is for, whatever the name
 _NAME_ONLY = {"mechanism"}
