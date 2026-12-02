@@ -27,7 +27,7 @@ Modelling
   on a face. A four-bar from the poses or the path it must reach: `linkage_synthesis()`.
 - For a print, make the smallest mechanism first (one hinge knuckle, one gear pair) before the full assembly.
 
-Declaring the assembly (`design_guide()`, section ASSEMBLIES)
+Declaring the assembly (`design_guide(topic="assemblies")`)
 - Parts form a tree. Give every part at most one parent: a part with `attach="arm"` for a part fixed to another (a bolt,
   a cap), or one joint that moves it: a hinge on the cup with `parent="arm"`. A joint moves its part and
   everything attached below it, so the cup and its bolt swing with the arm. Axes and origins are written with every

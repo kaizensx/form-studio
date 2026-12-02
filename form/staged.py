@@ -339,8 +339,38 @@ def attach_pending(st, pid: str, ref: str) -> dict:
     return d
 
 
+#: a dimension written in words: "40 mm", "Ø5.2", "M6", "80 x 60", "35°", "2.5 in"
+_DIM = re.compile(r"\d+(?:[.,]\d+)?\s*(?:mm|cm|in\b|inch|°|deg\b|degrees?\b)|[Øø⌀]\s*\d|\bM\d+(?:[.,]\d+)?\b"
+                  r"|\d+(?:[.,]\d+)?\s*[x×]\s*\d", re.I)
+#: the families a single solid can carry as a mere word of its name ("Hinge leaf", "Pulley wheel"): the mechanism is
+#: elsewhere; organic, texture and aesthetic forms are what the staged route is for, whatever the name
+_NAME_ONLY = {"mechanism"}
+
+
+def full_specification(brief: str, source: str, a: dict) -> str:
+    """Why a complex-looking request is already a full specification, or "" when it is not. Heuristic: the words give
+    at least two dimensions, or the code is one solid (no assembly, no second solid, no mesh texture) whose only
+    complexity is a mechanism word, with its dimensions written as parameters or numbers. Several parts, an assembly
+    or a mesh texture in the code are never a full specification: those stay staged."""
+    if any("solids" in r or "assembly" in r or "mesh texture" in r for r in a["reasons"]):
+        return ""
+    dims = _DIM.findall(brief or "")
+    if len(dims) >= 2:
+        return f"{len(dims)} dimensions given: {', '.join(d.strip() for d in dims[:4])}"
+    if not source or any(r.startswith("long brief") for r in a["reasons"]):
+        return ""
+    if not a["families"] or not set(a["families"]) <= _NAME_ONLY:
+        return ""
+    numbers = len(re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", source))
+    if numbers < 3:
+        return ""
+    return "one solid with its dimensions in the code; the mechanism word names the part"
+
+
 def require_plan(st, brief: str, source: str, plan_ref: str = "") -> dict:
-    """Raise unless a complex brief comes with a plan. Returns the assessment (and the plan's brief when given)."""
+    """Raise unless a complex brief comes with a plan, or is a full specification (full_specification): then the
+    assessment carries "advice" instead, and the design is built. Returns the assessment (and the plan's brief when
+    given)."""
     a = assess(brief, source)
     if plan_ref:
         b = load_brief(st, plan_ref)
@@ -357,6 +387,16 @@ def require_plan(st, brief: str, source: str, plan_ref: str = "") -> dict:
         a["brief"] = b
         return a
     if a["complex"]:
+        full = full_specification(brief, source, a)
+        if full:
+            a["advice"] = {"staged": "advised, not required",
+                           "why": f"Reads as a complex design (heuristic: {'; '.join(a['reasons'])}), and as a full "
+                                  f"specification ({full}), so it is built as written.",
+                           "next": "If the person's request leaves choices open, or the build disappoints: "
+                                   "design_brief, design_guide for topics " + ", ".join(topics_for(a["families"]))
+                                   + ", plan_design, then create_design(..., plan=<brief id>). Look at the sheet "
+                                   "and critique(project) before calling it done."}
+            return a
         raise StudioError("This is a complex design; brief and plan it before writing code.",
                           "Reasons (heuristic): " + "; ".join(a["reasons"]) + ". Call design_brief (requirements, key "
                           "dimensions, unknowns), read design_guide for topics " + ", ".join(topics_for(a["families"]))
