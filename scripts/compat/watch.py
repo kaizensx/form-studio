@@ -7,6 +7,8 @@ supported Form Studio version.
     python scripts/compat/watch.py test --plan plan.json --platform macos-arm64 --apps apps.json --out DIR
     python scripts/compat/watch.py merge --in DIR --prev compat.json --apps apps.json --plan plan.json --out compat.json
     python scripts/compat/watch.py publish --file compat.json [--repo R] [--branch compat] [--yes]
+    python scripts/compat/watch.py retire --file compat.json --app 1.1.0 [--app 1.2.0] --reason TEXT
+        re-key the verdicts of a deleted release so a later release of the same number never inherits them
     python scripts/compat/watch.py promote --compat compat.json --plan plan.json --out promote.json
     python scripts/compat/watch.py bump --promote promote.json [--tools scripts/modules/tools.json]
     python scripts/compat/watch.py issues --in DIR --out issues.json
@@ -481,6 +483,58 @@ def sign_file(path: Path) -> bool:
     return True
 
 
+# ---- a deleted release's verdicts --------------------------------------------------------------------------------
+
+RETIRED_PREFIX = "retired-"
+
+
+def retire(doc: dict, versions: list[str], reason: str, when: str | None = None) -> tuple[dict, dict]:
+    """The list with every verdict, history line and pinned version filed under these Form Studio versions re-keyed
+    to "retired-<version>", which no Form Studio, no gate and no watch run ever looks up (they key by a plain X.Y.Z or
+    "dev"). Nothing is deleted and no field is renamed or removed (the schema only gains fields): the entries keep
+    every field, and a new top-level "retired" list says which version went when and why. Used when a release is
+    deleted, so a later release of the same number starts with no verdicts of its own (the 1.0.0 launch, plan D6b)."""
+    doc = json.loads(json.dumps(doc))
+    vs = [v for v in dict.fromkeys(versions) if re.fullmatch(r"\d+\.\d+\.\d+", v or "")]
+    if len(vs) != len(set(versions)):
+        raise ValueError("retire takes plain release numbers X.Y.Z (never dev)")
+    keyed = {v: RETIRED_PREFIX + v for v in vs}
+    moved = {"entries": 0, "history": 0, "pinned": 0}
+    for e in doc.get("entries") or []:
+        if isinstance(e, dict) and e.get("app") in keyed:
+            e["app"] = keyed[e["app"]]
+            moved["entries"] += 1
+    for h in doc.get("history") or []:
+        if isinstance(h, dict) and h.get("app") in keyed:
+            h["app"] = keyed[h["app"]]
+            moved["history"] += 1
+    for p in (doc.get("programs") or {}).values():
+        pin = p.get("pinned") if isinstance(p, dict) else None
+        if isinstance(pin, dict):
+            for v in [v for v in pin if v in keyed]:
+                pin[keyed[v]] = pin.pop(v)
+                moved["pinned"] += 1
+    when = when or _now()
+    done = {r.get("app") for r in doc.get("retired") or [] if isinstance(r, dict)}
+    doc["retired"] = list(doc.get("retired") or []) + [
+        {"app": v, "as": keyed[v], "date": when, "reason": reason, **{k: n for k, n in moved.items()}}
+        for v in vs if v not in done]
+    return doc, moved
+
+
+def cmd_retire(a) -> int:
+    path = Path(a.file)
+    doc, moved = retire(json.loads(path.read_text(encoding="utf-8")), a.app, a.reason)
+    out = Path(a.out or a.file)
+    body = json.dumps(doc, indent=1, sort_keys=False).encode("utf-8") + b"\n"
+    out.write_bytes(body)
+    Path(str(out) + ".sha256").write_text(hashlib.sha256(body).hexdigest() + "  compat.json\n", encoding="ascii")
+    sign_file(out)
+    print(f"re-keyed {', '.join(a.app)}: {moved['entries']} entries, {moved['history']} history lines, "
+          f"{moved['pinned']} pinned versions; publish it with: watch.py publish --file {out} --yes")
+    return 0
+
+
 # ---- publishing (the compat branch of the mirror repository) ------------------------------------------------------
 
 def cmd_publish(a) -> int:
@@ -875,6 +929,11 @@ def main(argv=None) -> int:
     s.add_argument("--repo", default=MIRROR_REPO)
     s.add_argument("--branch", default=COMPAT_BRANCH)
     s.add_argument("--yes", action="store_true")
+    s = sub.add_parser("retire")
+    s.add_argument("--file", required=True)
+    s.add_argument("--app", action="append", required=True, help="a deleted release's version (repeatable)")
+    s.add_argument("--reason", required=True)
+    s.add_argument("--out", default="")
     s = sub.add_parser("promote")
     s.add_argument("--compat", required=True)
     s.add_argument("--plan", required=True)
@@ -895,7 +954,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     return {"apps": cmd_apps, "plan": cmd_plan, "test": cmd_test, "merge": cmd_merge, "publish": cmd_publish,
             "promote": cmd_promote, "bump": cmd_bump, "issues": cmd_issues, "mirror-tags": cmd_mirror_tags,
-            "mirror-integrity": cmd_mirror_integrity}[a.cmd](a)
+            "mirror-integrity": cmd_mirror_integrity, "retire": cmd_retire}[a.cmd](a)
 
 
 if __name__ == "__main__":
