@@ -25,6 +25,19 @@ TOL = 2e-4                 # symmetric difference / expected volume at which a s
 SUPERSEDED = "Superseded: "  # the label prefix of a Body a later step had to start again from
 TOOL = "Frozen tool: "     # the label of the hidden solid a frozen step's Boolean uses as its tool
 MATCH = 2e-3               # mm: an edge's or face's centre of mass is found again within this
+# Object types that make a PartDesign Body's solid natively (a sketch, a feature with its own parameters, a datum,
+# the origin), and the ones that only hold others. Anything else that carries faces (a Part::Feature holding a
+# solid, a binder) is baked geometry: lint() names it, and strict mode refuses the file.
+NATIVE = {"Sketcher::SketchObject", "PartDesign::Pad", "PartDesign::Pocket", "PartDesign::Revolution",
+          "PartDesign::Groove", "PartDesign::Hole", "PartDesign::AdditiveLoft", "PartDesign::SubtractiveLoft",
+          "PartDesign::AdditivePipe", "PartDesign::SubtractivePipe", "PartDesign::AdditiveHelix",
+          "PartDesign::SubtractiveHelix", "PartDesign::Fillet", "PartDesign::Chamfer", "PartDesign::Draft",
+          "PartDesign::Thickness", "PartDesign::LinearPattern", "PartDesign::PolarPattern", "PartDesign::Mirrored",
+          "PartDesign::Scaled", "PartDesign::MultiTransform", "PartDesign::Plane", "PartDesign::Line",
+          "PartDesign::Point", "PartDesign::CoordinateSystem", "App::Origin", "App::Line", "App::Plane", "App::Point",
+          "Spreadsheet::Sheet"}
+NATIVE_PREFIXES = ("PartDesign::Additive", "PartDesign::Subtractive")    # primitives: box, cylinder, wedge...
+CONTAINERS = {"PartDesign::Body", "PartDesign::Boolean", "PartDesign::FeatureBase"}
 
 
 def _say(obj):
@@ -86,6 +99,43 @@ def _solid_of(doc):
     return Part.makeCompound([b.Shape for b in bodies if not b.Shape.isNull()])
 
 
+def lint(doc, parts=1):
+    """What a native-only reader checks: one Body with a solid (one per part), one solid in it, its Shape backed by
+    its Tip, and no object outside the native leaves that carries faces."""
+    bodies = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"]
+    full = [b for b in bodies if not b.Shape.isNull() and b.Shape.Volume > 1e-9]
+    baked = []
+    for o in doc.Objects:
+        t = o.TypeId
+        if t in NATIVE or t in CONTAINERS or t.startswith(NATIVE_PREFIXES):
+            continue
+        try:
+            faces = 0 if o.Shape.isNull() else len(o.Shape.Faces)
+        except Exception:
+            faces = 0
+        if faces:
+            baked.append({"object": o.Name, "type": t, "label": o.Label})
+    tip_ok, solids = True, []
+    for b in full:
+        solids.append(len(b.Shape.Solids))
+        tip = b.Tip
+        if tip is None or tip.Shape.isNull() or abs(tip.Shape.Volume - b.Shape.Volume) > 1e-6 * max(b.Shape.Volume, 1):
+            tip_ok = False
+    problems = []
+    if len(full) != parts:
+        problems.append("%d PartDesign Bodies with a solid (%s); %d expected" % (len(full), ", ".join(b.Name for b in full)
+                                                                                 or "none", parts))
+    if any(n != 1 for n in solids):
+        problems.append("a Body's shape is %s solids, not one" % solids)
+    if not tip_ok:
+        problems.append("a Body's shape is not its Tip's")
+    if baked:
+        problems.append("geometry not made by a PartDesign feature: " + ", ".join(
+            "%s (%s)" % (x["object"], x["type"]) for x in baked))
+    return {"bodies": len(full), "solids": solids, "tip_backs_shape": tip_ok, "baked": baked, "problems": problems,
+            "native_only": not problems}
+
+
 def run(plan, here, out_path):
     import FreeCAD as App
     import Part
@@ -114,11 +164,16 @@ def run(plan, here, out_path):
             sheet.set("F%d" % i, repr(float(p["min"])))
         if p.get("max") is not None:
             sheet.set("G%d" % i, repr(float(p["max"])))
-        try:
-            sheet.setAlias("C%d" % i, p["alias"])
-            alias[p["key"]] = p["alias"]
-        except Exception as e:
-            rep["notes"].append("parameter %s has no cell name in FreeCAD (%s)" % (p["key"], e))
+        for name in (p["alias"], "p_" + p["alias"]):
+            try:
+                sheet.setAlias("C%d" % i, name)
+                alias[p["key"]] = name
+                break
+            except Exception as e:
+                why = e
+        else:
+            rep["notes"].append("parameter %s has no cell name in FreeCAD (%s)" % (p["key"], why))
+    rep["aliases"] = dict(alias)
     doc.recompute()
     body = doc.addObject("PartDesign::Body", "Body")
     body.Label = plan.get("label") or "Body"
@@ -133,10 +188,19 @@ def run(plan, here, out_path):
             bound_now.append(key)
 
     def load(name):
+        """A solid the plan names: from the script itself (a frozen piece's tool), else from the steps folder next to
+        it (what each step is checked against); None when neither has it (a check that cannot be made)."""
         if not name:
             return None
         s = Part.Shape()
-        s.read(os.path.join(here, name))
+        text = (plan.get("inline") or {}).get(name)
+        if text is not None:
+            s.importBrepFromString(text)
+        else:
+            path = os.path.join(here, name)
+            if not os.path.isfile(path):
+                return None
+            s.read(path)
         if not s.Placement.isIdentity():
             # a solid written with a location (build123d's Pos()) keeps it as its Placement, which a Body's
             # BaseFeature drops: the geometry is moved there instead, so the solid stays where it was built
@@ -554,7 +618,7 @@ def run(plan, here, out_path):
         body.Tip = last
         return last
 
-    def piecewise(st, made):
+    def piecewise(st, made, force=None):
         """The parts of a step one at a time, each checked against the solid before it with its piece added or cut;
         a native part that FreeCAD does not make the same is taken out and its piece goes in frozen, that piece
         only. Returns a row per piece."""
@@ -562,12 +626,14 @@ def run(plan, here, out_path):
         rows = []
         for j, part in enumerate(st["parts"]):
             piece = load(part.get("brep"))
-            if piece is None:
-                raise RuntimeError("a %s part has no piece of its own to check against" % part["op"])
             mode = piece_mode(part)
-            want = piece if cur is None else (cur.fuse(piece) if mode == "fuse" else cur.cut(piece))
+            if force is None and piece is None:
+                raise RuntimeError("a %s part has no piece of its own to check against" % part["op"])
+            want = None if piece is None else piece if cur is None else (
+                cur.fuse(piece) if mode == "fuse" else cur.cut(piece))
             status, why = None, ""
-            if part["op"] != "frozen":
+            forced = force[j] if force else None
+            if part["op"] != "frozen" and forced != "frozen":
                 pm = []
                 try:
                     build_part(st, part, j, pm)
@@ -575,8 +641,8 @@ def run(plan, here, out_path):
                     bad = broken(pm)
                     if bad:
                         raise RuntimeError("did not recompute: " + ", ".join(bad))
-                    dev = _dev(body.Tip.Shape, want)
-                    if dev > TOL:
+                    dev = _dev(body.Tip.Shape, want) if want is not None else 0.0
+                    if dev > TOL and forced != "native":
                         raise RuntimeError("recomputed to another solid (%.4f%%)" % (dev * 100))
                     made += pm
                     status = "native"
@@ -587,7 +653,7 @@ def run(plan, here, out_path):
                 pm = []
                 build_part(st, dict(part, op="frozen", mode=mode), j, pm)
                 doc.recompute()
-                if _dev(body.Tip.Shape, want) > TOL:
+                if want is not None and _dev(body.Tip.Shape, want) > TOL:
                     remove(pm)
                     raise RuntimeError("piece %s does not combine with the solid before it" % part.get("piece"))
                 made += pm
@@ -757,8 +823,12 @@ def run(plan, here, out_path):
             expected = load(st.get("brep"))
             made, tried = [], []
             ok = False
+            dec = (plan.get("decisions") or {}).get(str(st["i"]))
+            cands = list(enumerate(st.get("variants") or [{}]))
+            if dec is not None:                        # a replay: exactly what the checked run kept
+                cands = [cands[dec["variant"]]] if dec["how"] == "native" else []
             if st["kind"] != "frozen":
-                for vi, variant in enumerate(st.get("variants") or [{}]):
+                for vi, variant in cands:
                     bound_now.clear()
                     try:
                         main = build(st, variant, made)
@@ -769,7 +839,7 @@ def run(plan, here, out_path):
                         if bad:
                             raise RuntimeError("did not recompute: " + ", ".join(bad))
                         dev = _dev(body.Tip.Shape, expected) if expected is not None else 0.0
-                        if dev > TOL:
+                        if dev > TOL and dec is None:
                             raise RuntimeError("recomputed to another solid (%.4f%% of the volume differs)" % (dev * 100))
                         ok = True
                         objs[st["feature"]] = main
@@ -787,12 +857,12 @@ def run(plan, here, out_path):
                     except Exception as e:
                         tried.append(str(e)[:300])
                         remove(made)
-            if not ok and st["kind"] == "prism":
+            if not ok and st["kind"] == "prism" and (dec is None or dec["how"] == "pieces"):
                 try:                                   # one part at a time: only what FreeCAD does not make freezes
                     made = []
-                    pieces = piecewise(st, made)
-                    dev = _dev(body.Tip.Shape, expected)
-                    if dev > TOL:
+                    pieces = piecewise(st, made, (dec or {}).get("pieces"))
+                    dev = _dev(body.Tip.Shape, expected) if expected is not None else 0.0
+                    if dev > TOL and dec is None:
                         raise RuntimeError("the parts together are another solid (%.4f%%)" % (dev * 100))
                     ok = True
                     row.update(status="decomposed", dev=dev, objects=[o.Name for o in made], pieces=pieces)
@@ -810,6 +880,14 @@ def run(plan, here, out_path):
                     row.update(status="failed", error=str(e)[:300])
             if tried:
                 row["tried"] = tried
+            if row.get("status") in ("native", "decomposed", "partial", "frozen"):
+                d = {"how": "frozen" if row["status"] == "frozen" and "pieces" not in row else
+                     "pieces" if "pieces" in row and "variant" not in row else "native"}
+                if d["how"] == "native":
+                    d["variant"] = row.get("variant", 0)
+                if d["how"] == "pieces":
+                    d["pieces"] = [pc["status"] for pc in row["pieces"]]
+                rep.setdefault("decisions", {})[str(st["i"])] = d
             rep["steps"].append(row)
 
     if plan.get("parts"):                            # a design of several solids: one Body per part
@@ -830,10 +908,52 @@ def run(plan, here, out_path):
     if exp is not None and not final.isNull():
         rep["final_dev"] = _dev(final, exp)
     rep["invalid"] = [o.Name for o in doc.Objects if not o.isValid()]
-    doc.saveAs(out_path)
-    rep["file"] = out_path
+    if not rep["bound"] and doc.getObject("Params") is not None:
+        doc.removeObject("Params")                    # a sheet whose cells drive nothing is not written
+        rep["sheet"] = "not written: no parameter drives a feature here"
+    elif doc.getObject("Params") is not None:
+        sh = doc.getObject("Params")
+        sh.set("H1", "Drives")
+        for i, p in enumerate(plan.get("params") or [], start=2):
+            sh.set("H%d" % i, "yes" if p["key"] in rep["bound"] else "no")
+        doc.recompute()
+        rep["sheet"] = "written: %d of %d parameters drive features" % (len(rep["bound"]), len(plan.get("params") or []))
+    rep["lint"] = lint(doc, 1 if plan.get("strict") else max(1, len(plan.get("parts") or [])))
+    refused = [r for r in rep["steps"] if r.get("status") in ("frozen", "partial", "failed")]
+    rep["saved"] = False
+    if plan.get("strict") and (refused or not rep["lint"]["native_only"]):
+        rep["strict_failed"] = True                   # nothing is written: the file would not be native
+    elif not plan.get("dry"):
+        doc.saveAs(out_path)
+        rep["file"] = out_path
+        rep["saved"] = True
+        for state in plan.get("states") or []:        # the same tree at other values, saved next to it
+            rep.setdefault("states", []).append(save_state(doc, os.path.join(here, state["file"]), state["cells"],
+                                                           alias))
+            doc = App.openDocument(out_path)
     rep["ok"] = True
     return rep
+
+
+def save_state(doc, path, cells, alias):
+    """Set the Params cells of these parameters, recompute, save as path: what FreeCAD makes of the edit."""
+    import FreeCAD as App
+    sheet = doc.getObject("Params")
+    out = {"file": path, "cells": {}, "missing": []}
+    for key, value in cells.items():
+        name = alias.get(key)
+        cell = sheet.getCellFromAlias(name) if (sheet is not None and name) else None
+        if not cell:
+            out["missing"].append(key)
+            continue
+        sheet.set(cell, repr(float(value)))
+        out["cells"][key] = float(value)
+    doc.recompute()
+    doc.saveAs(path)
+    out["freecad"] = _stats(_solid_of(doc))
+    out["invalid"] = [o.Name for o in doc.Objects if not o.isValid()]
+    App.closeDocument(doc.Name)
+    return out
 
 
 def edit(path, cells):
@@ -859,8 +979,8 @@ def main(plan, edit_cells=None):
     out = os.path.join(here, plan["fcstd"]) if not os.path.isabs(plan["fcstd"]) else plan["fcstd"]
     try:
         rep = run(plan, here, out)
-        if edit_cells:
-            rep["edit"] = edit(out, edit_cells)
+        if edit_cells and rep.get("saved"):
+            rep["edit"] = edit(out, {rep["aliases"].get(k, k): v for k, v in edit_cells.items()})
     except Exception as e:
         import traceback
         rep = {"ok": False, "error": "%s: %s" % (type(e).__name__, e), "trace": traceback.format_exc()[-1500:]}

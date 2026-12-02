@@ -122,8 +122,9 @@ def prompt_for(task: Path, ws: Path, freecad: str | None) -> str:
            "names. Write them with Form Studio's freecad_partdesign tool (out = the .FCStd path the task names, for "
            f"example {ws.as_posix()}/answer.FCStd): it exports the design as a PartDesign feature tree, recomputes it in "
            "FreeCAD, checks it against Form Studio's solid, and writes the FreeCAD script that made it next to it (an "
-           "export to answer.FCStd writes answer.py). When a file the task names is still missing, or a feature you need "
-           "editable came out frozen, write the FreeCAD script yourself and run it with FreeCAD's command line:\n\n    "
+           "export to answer.FCStd writes answer.py; it rebuilds the file without the steps folder). When a file the "
+           "task names is still missing, or the export refused a step (refused[] names the native construction to use), "
+           "write the FreeCAD script yourself and run it with FreeCAD's command line:\n\n    "
            + run + "\n\nThe task as published follows.\n\n---\n\n")
     return pre + text
 

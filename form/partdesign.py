@@ -11,18 +11,22 @@ How it works:
 2. Each feature becomes PartDesign: a sketch (Sketcher geometry, its constraints and its named dimensions) and a Pad,
    Pocket, Revolution or Groove; a Fillet or Chamfer on the edges it picked; a Hole (with the ISO size and fit when
    FreeCAD's table gives the same diameter); a LinearPattern or PolarPattern of the feature it repeats; a Thickness
-   for a shell. A feature written as free code is decomposed where it can be: what it added and what it cut, each
-   recognised as a prism, becomes a sketch of its cap and a Pad or Pocket; a solid of revolution (a counterbore, a
-   countersink, a stepped boss) a half section and a Revolution or Groove; a bore through a curved wall a profile
-   pocketed through all (the sketches are editable; their sizes are not bound to the parameters). What is not
-   recognised goes in as a frozen solid: PartDesign Booleans in the one Body whose tool is a hidden solid, never a
-   second Body, so the file has exactly one Body with a solid.
+   for a shell. A feature written as free code goes through form/partdesign_routes.py: rounded and bevelled edges
+   become a Fillet or Chamfer on those edges, and each piece it added or cut a sketch and a Pad or Pocket (a prism,
+   or through all), a Revolution or Groove (about any axis, or a revolved tool the solid trims) or a Loft between
+   two caps (the sketches are editable; their sizes are not bound to the parameters).
 3. The parameters go into a Spreadsheet ("Params"), one aliased cell each, and every feature size taken directly
    from a parameter is an expression on its cell, so editing the cell edits the model as the parameter does here.
-4. freecadcmd runs the script (form/partdesign_fc.py after the plan). It builds the Body step by step, checks each
-   step against Form Studio's solid for it, takes out a native feature that does not recompute to that solid and puts
-   the step in frozen instead, and saves the .FCStd. Only features that recomputed to the expected solid in FreeCAD
-   are reported editable. The report gives volume, bounding box and face count of both solids and the deviation.
+   The sheet is written only when some parameter drives a feature; its Drives column says which.
+4. freecadcmd runs the script (form/partdesign_fc.py after the plan) twice. The checked run builds the Body step by
+   step, checks each step against Form Studio's solid for it, and takes out a native feature that does not
+   recompute to that solid. Strict (the default): a step with no native form is refused, with the construction to
+   use, and no file is written. Not strict: that step, or only its leftover piece, goes in frozen (a Boolean whose
+   tool is a baked solid, in the one Body, never a second Body). The kept run replays what the checked run kept,
+   with any solid it needs inside the script, and saves the .FCStd (and any edited states next to it): the script
+   rebuilds them with FreeCAD alone. Only features that recomputed to the expected solid are reported editable. The
+   report gives volume, bounding box and face count of both solids, the deviation, and a lint of the file (one Body
+   with a solid, one solid, its Tip, nothing baked).
 
 FreeCAD's topological naming is still fragile: a fillet, chamfer or thickness names edges and faces (Edge12, Face3)
 of the solid before it. They are found by geometry on FreeCAD's own recomputed solid, so they are right for the
@@ -107,10 +111,19 @@ def bindings(source: str) -> dict:
     return out
 
 
+# Names FreeCAD's expression parser reads as a unit or a constant: an alias spelt like one is refused ("Invalid alias")
+UNIT_NAMES = frozenset((
+    "nm um mm cm dm m km mil in ft thou yd mi ml l g mg kg t ug lb oz st cwt s ms us ns min h A mA kA MA K mK uK "
+    "mol cd N kN MN mN Pa kPa MPa GPa J kJ mJ eV keV MeV kWh Ws W mW kW MW V mV kV C F mF uF nF pF Ohm kOhm MOhm "
+    "S mS uS Wb T mT G H mH uH Hz kHz MHz GHz deg rad gon M sqft cft psi ksi mph kmh lbf kgf mmHg torr atm bar mbar "
+    "e pi E PI").split())
+
+
 def alias_of(key: str) -> str:
-    """A spreadsheet alias for a parameter key: FreeCAD refuses names that read as a cell (d1, ab12) or start oddly."""
+    """A spreadsheet alias for a parameter key: FreeCAD refuses names that read as a cell (d1, ab12), as a unit or a
+    constant (W, T, t, H, C, mm, pi) or that start oddly; those get a p_ in front."""
     a = re.sub(r"[^A-Za-z0-9_]", "_", key)
-    if not a or not a[0].isalpha() or re.fullmatch(r"[A-Za-z]{1,3}\d+", a):
+    if not a or not a[0].isalpha() or re.fullmatch(r"[A-Za-z]{1,3}\d+", a) or a in UNIT_NAMES:
         a = "p_" + a
     return a
 
@@ -856,8 +869,34 @@ def all_steps(plan: dict) -> list:
     return list(plan.get("steps") or []) + [s for p in plan.get("parts") or [] for s in p.get("steps") or []]
 
 
-def summarise(plan: dict, res: dict, params: list) -> dict:
-    rows, editable, frozen = [], [], []
+ADVICE = {
+    "handmore.rib": "a sketch of the rib's outline on its mid plane, padded Symmetric to the plane by its thickness",
+    "handmore.move_face": "change the dimension of the sketch whose feature made that face",
+    "handmore.thicken": "a sketch of the section and a Pad (or a Thickness of a solid)",
+    "handmore.boolean": "one Body: sketch the second solid's outline on a face of the first and Pad or Pocket it",
+    "handmore.split": "a sketch on the split plane covering the half you remove, pocketed Through all",
+    "handmore.variable_fillet": "a constant-radius Fillet, or a Loft between sections at each radius",
+}
+GENERIC = ("write this step so it maps 1:1: a planar profile extruded straight (a sketch and a Pad or Pocket), a "
+           "profile revolved about an axis (Revolution or Groove), a constant-radius fillet or an equal-distance "
+           "chamfer on edges, a loft between two planar sections, a hole, or a linear or polar pattern of one of "
+           "those (form.handsketch and form.handfeat write each as its PartDesign feature)")
+
+
+def _advice(st: dict, row: dict) -> str:
+    why = (st.get("why") or "") + " " + (st.get("note") or "")
+    for call, use in ADVICE.items():
+        if NO_PD.get(call, "\0") in why:
+            return use
+    frozen = [pc for pc in row.get("pieces") or [] if pc.get("status") == "frozen"]
+    if frozen:
+        return ("the piece(s) " + ", ".join(pc.get("piece") or pc.get("op", "") for pc in frozen) + " have no native "
+                "form: " + GENERIC)
+    return GENERIC
+
+
+def summarise(plan: dict, res: dict, params: list, strict: bool = False) -> dict:
+    rows, editable, frozen, refused = [], [], [], []
     by = {r["i"]: r for r in res.get("steps") or []}
     restarts = dict(res.get("restarts") or {})
     if res.get("restart_at") is not None:
@@ -883,21 +922,41 @@ def summarise(plan: dict, res: dict, params: list) -> dict:
             row.pop("objects", None)
             row["note"] = ("not in the file: a later step starts the one Body again from its own solid, so the "
                            "features before it were taken out")
+        if strict and status in ("frozen", "partial", "failed"):
+            row["was"] = status
+            status = row["status"] = "refused"
+            row["use"] = _advice(st, row)
+            refused.append({"feature": st["feature"], "label": st.get("label", ""),
+                            "why": st.get("why") or row.get("error") or "; ".join(row.get("tried") or [])
+                            or "FreeCAD did not make it the same solid", "use": row["use"]})
         if status in EDITABLE:
             editable.append(st["feature"])
-        elif status in ("frozen", "partial", "failed", "superseded"):
+        elif status in ("frozen", "partial", "failed", "superseded", "refused"):
             frozen.append(st["feature"])
         rows.append(row)
     bound = sorted(set(res.get("bound") or []))
-    return {"features": rows, "editable": editable, "non_parametric": frozen,
+    return {"features": rows, "editable": editable, "non_parametric": frozen, "refused": refused,
             "params_bound": bound, "params_in_sheet_only": sorted(p["key"] for p in params if p["key"] not in bound)}
 
 
 def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None = None,
-           timeout: float = TIMEOUT) -> dict:
-    """Write <out>.FCStd (a PartDesign Body with a Params spreadsheet), the script that made it and its step solids,
-    built and checked in FreeCAD. edit: {parameter key: value} also opens the file, sets those cells, recomputes and
-    reports what FreeCAD makes of it, next to Form Studio's own build at those values."""
+           timeout: float = TIMEOUT, strict: bool = True, states: list | None = None) -> dict:
+    """Write <out>.FCStd (a PartDesign Body), the script that made it and its step solids, built and checked in
+    FreeCAD. edit: {parameter key: value} also opens the file, sets those cells, recomputes and reports what FreeCAD
+    makes of it, next to Form Studio's own build at those values.
+
+    strict (the default): the file is written only when it is native through and through: one Body with a solid,
+    one solid, its Shape backed by its Tip, and nothing but PartDesign features, sketches and datums making it. A
+    step no native route makes is "refused" (StudioError, status 422) with the feature, the reason and the native
+    construction to use instead; nothing is saved. strict=False writes such a step frozen (a Boolean whose tool is
+    a baked solid) and says so: a file for looking at, not for a reader that wants native features.
+
+    states: [{"file": "name.FCStd", "values": {key: value}}]: the same script also saves the tree at those values,
+    next to itself (set the Params cells, recompute, save), each compared with Form Studio's build at them.
+
+    The script is run twice: once checking every step against Form Studio's solids, then once more as the script
+    that is kept, which replays what the check kept and carries any solid it needs inside itself, so it rebuilds
+    the file(s) with nothing but FreeCAD (the steps folder is only for checking)."""
     from . import cad_bridges, edits
     from .studio import StudioError
     exe = cad_bridges.freecad(st.cfg)
@@ -962,16 +1021,50 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
         unknown = [k for k in edit if k not in vals]
         if unknown:
             raise StudioError(f"No parameter {', '.join(unknown)}.", "Parameters: " + ", ".join(vals) + ".")
-        plan["edit"] = {alias_of(k): float(x) for k, x in edit.items()}
-    script.write_text(script_text(plan, p["name"]), encoding="utf-8")
-    res = run_freecad(exe, script, timeout)
-    if not res.get("ok"):
+        plan["edit"] = {k: float(x) for k, x in edit.items()}
+    for sv in states or []:
+        unknown = [k for k in (sv.get("values") or {}) if k not in vals]
+        if unknown or not str(sv.get("file") or "").lower().endswith(".fcstd"):
+            raise StudioError(f"A state names {', '.join(unknown) or 'no .FCStd file'}.",
+                              'states: [{"file": "edited.FCStd", "values": {"key": value}}]; parameters: '
+                              + ", ".join(vals) + ".")
+    plan["strict"] = bool(strict)
+
+    def failed(res):
         from . import compat
         why = compat.wrap_message("freecad", cad_bridges.version(exe), res.get("error", ""), res.get("trace", ""))
-        raise StudioError("FreeCAD could not build the PartDesign tree: " + (f"{why[0]} {why[1]}" if why else
-                          res.get("error", "")), "The script is kept next to the file: " + str(script), status=422)
-    summary = summarise(plan, res, params)
-    out_rep = {"fcstd": str(target), "script": str(script), "steps_dir": str(steps_dir),
+        return StudioError("FreeCAD could not build the PartDesign tree: " + (f"{why[0]} {why[1]}" if why else
+                           res.get("error", "")), "The script is kept next to the file: " + str(script), status=422)
+    # 1. the checked run: every step against Form Studio's solid; nothing is saved
+    script.write_text(script_text({**plan, "dry": True}, p["name"]), encoding="utf-8")
+    res = run_freecad(exe, script, timeout)
+    if not res.get("ok"):
+        raise failed(res)
+    summary = summarise(plan, res, params, strict)
+    if strict and (summary["refused"] or not (res.get("lint") or {}).get("native_only", True)):
+        raise StudioError(
+            f"Not written: {len(summary['refused'])} step(s) have no native PartDesign form here "
+            f"({', '.join(r['feature'] for r in summary['refused'])})" if summary["refused"] else
+            "Not written: the file would not be native PartDesign (" + "; ".join(res["lint"]["problems"]) + ")",
+            "Build those steps with the construction named for each (refused[].use), or export with strict=False "
+            "for a file that holds them as frozen solids (not native).", status=422,
+            refused=summary["refused"], lint=res.get("lint"), features=summary["features"], script=str(script))
+    # 2. the script that is kept: the checked run's choices, any solid a frozen step needs inside it; it saves
+    keep = {**plan, "decisions": res.get("decisions") or {}, "states": [
+        {"file": sv["file"], "cells": {k: float(x) for k, x in sv["values"].items()}} for sv in states or []]}
+    keep["inline"] = _inline_solids(keep, script.parent)
+    script.write_text(script_text(keep, p["name"]), encoding="utf-8")
+    res2 = run_freecad(exe, script, timeout)
+    if not res2.get("ok"):
+        raise failed(res2)
+    for k in ("final_dev", "freecad"):                  # the kept file's own numbers
+        if res2.get(k) is not None:
+            res[k] = res2[k]
+    res.update({k: res2[k] for k in ("lint", "sheet", "saved", "states", "edit", "invalid", "aliases") if k in res2})
+    out_rep = {"fcstd": str(target) if res2.get("saved") else None, "script": str(script), "steps_dir": str(steps_dir),
+               "strict": bool(strict), "lint": res.get("lint"), "sheet": res.get("sheet"),
+               "self_contained": "the script rebuilds the file(s) without the steps folder (the folder holds the "
+                                 "solids each step was checked against)",
                "freecad": res.get("version"), "revision": rev["n"], **summary,
                "parity": parity(plan["final"], res.get("freecad")),
                "final_deviation": round(res.get("final_dev", 1.0), 8) if res.get("final_dev") is not None else None,
@@ -980,6 +1073,19 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
                            "Form Studio's B-rep (volume, bounding box, face count, symmetric difference per feature)"}
     if res.get("invalid"):
         out_rep["invalid_in_freecad"] = res["invalid"]
+    for sv, got in zip(states or [], res.get("states") or []):
+        new = {**vals, **{k: float(x) for k, x in sv["values"].items()}}
+        try:
+            mine = st._k("partdesign_solid", key=st.geometry_key(p, rid, new), recipe_id=rid, values=new, p=p)
+        except Exception:                                 # noqa: BLE001
+            mine = None
+        got["parity"] = parity(mine, got.get("freecad")) if mine else None
+        got["values"] = sv["values"]
+        if got.get("missing"):
+            got["note"] = ("these parameters drive no feature in the file, so the saved state does not change with "
+                           "them: " + ", ".join(got["missing"]))
+    if res.get("states"):
+        out_rep["states"] = res["states"]
     if edit:
         theirs = (res.get("edit") or {}).get("freecad")
         new = {**vals, **{k: float(x) for k, x in edit.items()}}
@@ -994,6 +1100,27 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
     return out_rep
 
 
+def _inline_solids(plan: dict, here: Path) -> dict:
+    """The B-rep text of every solid the kept script builds with (a frozen step's solid, a frozen piece), so it
+    rebuilds without the steps folder."""
+    need = set()
+    dec = plan.get("decisions") or {}
+    for st in all_steps(plan):
+        d = dec.get(str(st["i"])) or {}
+        if d.get("how") == "frozen" and st.get("brep"):
+            need.add(st["brep"])
+        for j, part in enumerate(st.get("parts") or []):
+            forced = (d.get("pieces") or [None] * (j + 1))[j] if d.get("how") == "pieces" else None
+            if part.get("brep") and (part.get("op") == "frozen" or forced == "frozen"):
+                need.add(part["brep"])
+    out = {}
+    for name in sorted(need):
+        f = here / name
+        if f.is_file():
+            out[name] = f.read_text(encoding="utf-8", errors="replace")
+    return out
+
+
 def op_partdesign_solid(key, recipe_id, values, tol=0.05):
     """Volume, bounding box and face count of the design at these values (for the edit check)."""
     from . import kernel
@@ -1006,7 +1133,8 @@ KERNEL_OPS["partdesign_solid"] = op_partdesign_solid
 # ---- the command line: form export fcstd <project> ----------------------------------------------------------------
 
 def main(argv=None) -> int:
-    """form export fcstd <project> [--out PATH] [--edit key=value ...]: prints the report as JSON."""
+    """form export fcstd <project> [--out PATH] [--edit key=value ...] [--state FILE key=value,...] [--not-strict]:
+    prints the report as JSON."""
     import argparse
 
     from . import config
@@ -1018,7 +1146,18 @@ def main(argv=None) -> int:
     ap.add_argument("--out", help="the .FCStd to write, or a folder (default: <project folder>/partdesign/)")
     ap.add_argument("--edit", nargs="*", default=[], metavar="KEY=VALUE",
                     help="also set these spreadsheet cells in FreeCAD, recompute and compare with Form Studio's build")
+    ap.add_argument("--state", nargs=2, action="append", default=[], metavar=("FILE", "KEY=VALUE,..."),
+                    help="also save the tree at these values as FILE next to it (from the same script)")
+    ap.add_argument("--not-strict", action="store_true",
+                    help="write steps with no native form as frozen solids (baked; not a native PartDesign file)")
     a = ap.parse_args(argv)
+    states = []
+    for name, kvs in a.state:
+        try:
+            states.append({"file": name, "values": {k: float(v) for k, v in (x.split("=", 1) for x in kvs.split(","))}})
+        except ValueError:
+            print(json.dumps({"error": {"message": f"--state takes FILE key=value,key=value, not {kvs!r}"}}))
+            return 2
     edit = {}
     for kv in a.edit:
         k, sep, v = kv.partition("=")
@@ -1031,7 +1170,8 @@ def main(argv=None) -> int:
             return 2
     st = Studio(config.load())
     try:
-        print(json.dumps(export(st, st.load(a.project), a.out, edit or None), indent=1, ensure_ascii=False, default=str))
+        print(json.dumps(export(st, st.load(a.project), a.out, edit or None, strict=not a.not_strict,
+                                states=states or None), indent=1, ensure_ascii=False, default=str))
         return 0
     except StudioError as e:
         print(json.dumps({"error": e.public()}, ensure_ascii=False))

@@ -118,5 +118,25 @@ class Integration(unittest.TestCase):
         self.assertEqual(th.sentence(res), "")
 
 
+class LargeParts(unittest.TestCase):
+    """A metre-long part is sampled within a budget, not by the million (a 1040 mm profile at the fixed spacing took
+    1.5 million samples, 8.5 GB and over three minutes in the checks)."""
+
+    def test_refinement_coarsens_to_stay_within_the_budget(self):
+        P = np.array([[0, 0, 0], [1040, 0, 0], [1040, 30, 0], [0, 30, 0]], dtype=np.float64)
+        T = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int64)
+        _P, Tr, _par, h = th._refine_within(P, T, 0.2, 50_000)
+        self.assertLessEqual(len(Tr), 50_000)
+        self.assertGreater(h, 0.2)
+        _P, Tr, _par, h = th._refine_within(P, T, 5.0, 10 ** 7)        # within the budget: the asked spacing
+        self.assertEqual(h, 5.0)
+
+    def test_tessellation_deflection_grows_with_the_part(self):
+        self.assertEqual(kernel.size_tol(Box(100, 50, 20), 0.03), 0.03)
+        big = kernel.size_tol(Box(30, 60, 1040), 0.01)              # the STL export's 0.01 mm on a metre
+        self.assertGreater(big, 0.01)
+        self.assertLess(big, 0.05)
+
+
 if __name__ == "__main__":
     unittest.main()
