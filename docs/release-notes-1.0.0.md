@@ -16,7 +16,7 @@ every revision on the solid and keeps a record of how each number is known.
 - **Mesh to CAD.** Meshes, scans and sculpts are repaired and rebuilt as clean CAD, checked against the original.
 - **Drawings and CAM.** Engineering drawings with fits and GD&T, STEP with PMI, 3-axis CNC toolpaths and sheet metal.
 - **Printing, when you want it.** Your own slicer with your printer's presets, the print played back from the G-code.
-- **MCP and the CLI.** 182 MCP tools and 28 design skills for any agent, and every action as a `form` command.
+- **MCP and the CLI.** 185 MCP tools and 28 design skills for any agent, and every action as a `form` command.
 - **Long requests that keep going.** Live progress names the step that runs, and a request resumes after a network
   drop from its last finished step.
 - **Private by default.** One anonymous daily count with an off switch; usage statistics and community tuning only
