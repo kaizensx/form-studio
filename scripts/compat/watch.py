@@ -39,6 +39,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -294,7 +295,8 @@ def fragment(job: dict, app: dict, res: dict, extra: dict | None = None, platfor
             "app_ref": app["ref"], "adapters": app.get("commit", ""), "verdict": res.get("verdict", "untested"),
             "date": _now(), "step": res.get("step", ""), "message": res.get("message", ""),
             "checks": res.get("checks", []), "pinned": bool(job.get("pinned")), "url": job.get("url", ""),
-            "runner": os.environ.get("RUNNER_OS", "") + "/" + os.environ.get("RUNNER_ARCH", ""), **(extra or {})}
+            "runner": os.environ.get("RUNNER_OS", "") + "/" + os.environ.get("RUNNER_ARCH", ""),
+            **({"build_commit": res["build_commit"]} if res.get("build_commit") else {}), **(extra or {})}
 
 
 def cmd_test(a) -> int:
@@ -396,6 +398,8 @@ def merge(frags: list[dict], prev: dict | None, apps: list[dict], plan_: dict | 
                                                     "message", "adapters")}}
         if f.get("sha256"):
             e["sha256"] = f["sha256"]
+        if f.get("build_commit"):                  # the commit the program says it was built from
+            e["build_commit"] = f["build_commit"]
         by[key] = e
         hist.append({k: f.get(k, "") for k in ("date", "program", "version", "platform", "app", "verdict", "step")})
     entries = sorted(by.values(), key=lambda e: (e["program"], e["platform"], e["app"], upstream.vtuple(e["version"])))
@@ -592,10 +596,13 @@ def promotable(doc: dict, plan_: dict, lock: dict) -> list[dict]:
                         and not j.get("no_build")]
                 shas = {e["platform"]: e.get("sha256", "") for e in ent if e["program"] == aid
                         and upstream.vtuple(e["version"]) == upstream.vtuple(c["version"]) and e["app"] == "dev"}
+                commits = {e["platform"]: e["build_commit"] for e in ent if e["program"] == aid and e.get("build_commit")
+                           and upstream.vtuple(e["version"]) == upstream.vtuple(c["version"]) and e["app"] == "dev"}
                 out.append({"program": aid, "from": rec["pinned"], "to": c["version"], "platforms": sorted(ok),
                             "files": {j["platform"]: {**{k: j[k] for k in ("url", "name", "format", "exe") if k in j},
                                                       "sha256": j.get("sha256") or shas.get(j["platform"], "")}
-                                      for j in jobs}})
+                                      for j in jobs},
+                            **({"commits": {x: commits[x] for x in sorted(ok) if x in commits}} if commits else {})})
                 break
     return out
 
@@ -612,12 +619,120 @@ def cmd_promote(a) -> int:
     return 0
 
 
-def bump_tools(tools: dict, promo: list[dict], run: str = "") -> dict:
-    """tools.json with each promoted program at its new version: its files per platform, its source archive."""
+COMMIT_SOURCE = re.compile(r"^https://github\.com/([^/]+)/([^/]+)/archive/([0-9a-f]{40})\.(tar\.gz|zip)$")
+
+
+class SourceUnresolved(RuntimeError):
+    """A program's source is pinned by commit and the commit of the new version could not be found: the bump of that
+    program is refused, never done with the old version's source under a new name (GPL: the matching source)."""
+
+
+def source_commits(repo: str, version: str, hints: list[str]) -> list[str]:
+    """The full commits a new version was built from. `hints` are what the program itself reported per platform (the
+    watch's smoke test reads `openscad --info`: "(git edbc49b3)"); without them, upstream's tag for the version
+    (`{v}`, `v{v}`, `{repo}-{v}`). Each is looked up on GitHub, so a short or wrong one never reaches the lock."""
+    def full(ref: str) -> str:
+        try:
+            sha = (upstream.get_json(f"https://api.github.com/repos/{repo}/commits/{urllib.parse.quote(ref, safe='/')}")
+                   or {}).get("sha", "")
+        except upstream.UpstreamError:
+            return ""
+        return sha if re.fullmatch(r"[0-9a-f]{40}", sha or "") else ""
+    out: list[str] = []
+    if hints:
+        for h in hints:
+            sha = full(h)
+            if not sha or not sha.startswith(h.lower()):
+                raise SourceUnresolved(f"{repo}: the commit {h} the program reported for {version} is not on GitHub")
+            if sha not in out:
+                out.append(sha)
+        return out
+    name = repo.split("/", 1)[1]
+    for tag in (version, f"v{version}", f"{name}-{version}"):
+        sha = full(f"refs/tags/{tag}")
+        if sha:
+            return [sha]
+    raise SourceUnresolved(f"{repo}: no commit for version {version} (no tag {version}, v{version} or "
+                           f"{name}-{version}, and the program reported none)")
+
+
+def source_sha256(url: str) -> str:
+    """The SHA-256 of a source archive, downloaded (streamed) now."""
+    h = hashlib.sha256()
+    req = urllib.request.Request(url, headers={"User-Agent": upstream.UA["User-Agent"]})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:          # noqa: S310 (github.com archive URLs)
+            for chunk in iter(lambda: r.read(1 << 20), b""):
+                h.update(chunk)
+    except (urllib.error.URLError, OSError) as e:
+        raise SourceUnresolved(f"{url}: {getattr(e, 'reason', e)}") from None
+    return h.hexdigest()
+
+
+def _commit_name(name: str, old_v: str, new_v: str, old_sha: str, new_sha: str) -> str:
+    n = name.replace(old_v, new_v)
+    for k in range(len(old_sha), 6, -1):            # the old commit as the name spells it (8 characters as a rule)
+        if old_sha[:k] in n:
+            return n.replace(old_sha[:k], new_sha[:k])
+    stem, dot, ext = n.partition(".tar") if ".tar" in n else n.rpartition(".")
+    return f"{stem}-{new_sha[:8]}{dot}{ext}"
+
+
+def _bump_sources(p: dict, old: str, new: str, hints: list[str], resolve, sha_of) -> list[dict]:
+    """The program's sources at the new version. Tag archives: the version in the name and URL. Commit archives: the
+    commit(s) the new version was built from (resolve), each fetched and its SHA-256 recorded (sha_of)."""
+    out, pinned = [], []
+    for s in p.get("sources", []):
+        m = COMMIT_SOURCE.match(s["url"])
+        if m:
+            pinned.append((s, m))
+            continue
+        s = dict(s)
+        for k in ("url", "name"):
+            s[k] = s[k].replace(old, new)
+        s.pop("sha256", None)
+        out.append(s)
+    if pinned:
+        s0, m0 = pinned[0]
+        repo = f"{m0.group(1)}/{m0.group(2)}"
+        for sha in resolve(repo, new, hints):
+            url = f"https://github.com/{repo}/archive/{sha}.{m0.group(4)}"
+            out.append({"url": url, "name": _commit_name(s0["name"], old, new, m0.group(3), sha), "sha256": sha_of(url)})
+    return out
+
+
+def bump_tools(tools: dict, promo: list[dict], run: str = "", *, resolve=None, sha_of=None,
+               refused: list | None = None) -> dict:
+    """tools.json with each promoted program at its new version: its files per platform, its source archive.
+
+    A source pinned by commit (github.com/<repo>/archive/<sha>.tar.gz) gets the commit the new version was built from
+    and that archive's own SHA-256; when the commit cannot be found the program is refused: left at its old version
+    and named in `refused` as (program, reason), or SourceUnresolved raised without a list."""
+    resolve = resolve or source_commits
+    sha_of = sha_of or source_sha256
     t = json.loads(json.dumps(tools))
     for pr in promo:
         p = upstream.program(pr["program"], t)
         old = p["version"]
+        commits = pr.get("commits") or {}
+        hints: list[str] = []
+        if any(COMMIT_SOURCE.match(s["url"]) for s in p.get("sources", [])) and commits:
+            lacking = sorted(x for x in pr.get("platforms", []) if not commits.get(x))
+            if lacking:
+                why = (f"{pr['program']} {pr['to']}: no commit reported on {', '.join(lacking)}, so the source of "
+                       "that build is unknown")
+                if refused is None:
+                    raise SourceUnresolved(why)
+                refused.append((pr["program"], why))
+                continue
+            hints = list(dict.fromkeys(commits[x] for x in sorted(commits) if commits[x]))
+        try:
+            sources = _bump_sources(p, old, pr["to"], hints, resolve, sha_of)
+        except SourceUnresolved as e:
+            if refused is None:
+                raise
+            refused.append((pr["program"], f"{pr['program']} {pr['to']}: {e}"))
+            continue
         p["version"] = pr["to"]
         for plat, pe in list(p["platforms"].items()):
             if pe.get("same_as"):
@@ -630,10 +745,9 @@ def bump_tools(tools: dict, promo: list[dict], run: str = "") -> dict:
                 pe["name"] = f["name"]
             pe["sha256"] = f.get("sha256", "")
             pe.pop("version", None)
-        for s in p.get("sources", []):
-            for k in ("url", "name"):
-                s[k] = s[k].replace(old, pr["to"])
-            s.pop("sha256", None)
+            pe.pop("note", None)                    # it described the file this one replaces
+        if "sources" in p:
+            p["sources"] = sources
         p["tested"] = (f"the compatibility watch on {_now()[:10]} ({', '.join(pr['platforms'])})"
                        + (f", {run}" if run else ""))
     return t
@@ -647,9 +761,20 @@ def next_tag(tag: str) -> str:
 
 
 def cmd_bump(a) -> int:
-    promo = json.loads(Path(a.promote).read_text(encoding="utf-8"))
+    pp = Path(a.promote)
+    promo = json.loads(pp.read_text(encoding="utf-8"))
     tp = Path(a.tools)
-    t = bump_tools(json.loads(tp.read_text(encoding="utf-8")), promo, a.run)
+    refused: list = []
+    t = bump_tools(json.loads(tp.read_text(encoding="utf-8")), promo, a.run, refused=refused)
+    for _aid, why in refused:
+        print(f"::error::bump refused: {why}", file=sys.stderr)
+    if refused:                                       # the pull request names only what moved
+        gone = {x for x, _ in refused}
+        promo = [x for x in promo if x["program"] not in gone]
+        pp.write_text(json.dumps(promo, indent=1), encoding="utf-8")
+    if not promo:
+        print("nothing to bump: every promoted program was refused", file=sys.stderr)
+        return 1
     tp.write_text(json.dumps(t, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     nt = next_tag(_lock()["tag"])
     print(nt)

@@ -187,6 +187,10 @@ the latest compatibility list and the radar's open reports (below), and start fr
   A version that passes on every platform the lock pins is staged and published under a new modules tag and a
   lock-bump pull request is opened here; a failure becomes an issue on the operations repository. Nothing that did
   not run is ever a pass: no build, a failed download, or a release without that adapter stay "untested".
+  A source pinned by commit (OpenSCAD's snapshots have no tags) moves to the commit the new build reports
+  (`openscad --info`, kept as `build_commit`) or, without one, to upstream's tag for the version; the bump fetches
+  that archive and pins its SHA-256, and refuses the program when the commit cannot be found, never the old source
+  under the new version's name (`modules-1.1.1` shipped that way; `modules-1.1.2` carries the matching source).
 - **`compat.json` only grows.** It carries a `schema` number; fields are added, never renamed or removed, and every
   reader ignores fields and verdicts it does not know (`form/modules/compat.py`; the 1.2.0 reader is frozen in
   `tests/fixtures/compat/reader_v1.py` and tested against today's writer). A change that cannot be additive is

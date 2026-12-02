@@ -39,6 +39,9 @@ KNOWN = {
     "modules-1.0.0": ("<0", "serves no app version: no release ships it (only 1.2.0 development builds before "
                             "modules-1.1.0, which have no index reader)"),
     "modules-1.1.0": (">=1.2.0", "the lock 1.2.0 ships (dev builds 1.2.0-dev and later)"),
+    "modules-1.1.2": (">=1.0.0", "supersedes modules-1.1.1, whose OpenSCAD 2026.11.30 source archive is an older "
+                                 "commit's (21780e09): this tag carries the source of the commit its builds report "
+                                 "(edbc49b3); every other file is the same"),
 }
 
 
