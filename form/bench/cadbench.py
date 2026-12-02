@@ -44,6 +44,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -107,15 +108,57 @@ def scrub_secrets(root: Path, environ: dict | None = None) -> int:
         try:
             data = f.read_bytes()
         except OSError:
-            continue
+            # unreadable here means unchecked: make it readable, else it goes (it is never uploaded unchecked)
+            try:
+                f.chmod(f.stat().st_mode | stat.S_IRUSR)
+                data = f.read_bytes()
+            except OSError:
+                try:
+                    f.unlink()
+                except OSError as e:
+                    raise BenchError(f"{f.name} can be neither read nor deleted") from e
+                changed += 1
+                continue
         new = data
         for v in values:
             new = new.replace(v, REDACTED)
         new = SECRET_PATTERN.sub(REDACTED, new)
         if new != data:
-            f.write_bytes(new)
+            _rewrite(f, new)
             changed += 1
     return changed
+
+
+def _rewrite(f: Path, data: bytes) -> None:
+    """Write data over f even when f is read-only: make it writable, else replace it through a new file beside it,
+    else delete it. A file that still holds a credential is never left behind: if f cannot be rewritten or deleted,
+    BenchError (the caller must not upload)."""
+    try:
+        f.write_bytes(data)
+        return
+    except OSError:
+        pass
+    try:
+        f.chmod(f.stat().st_mode | stat.S_IWUSR | stat.S_IRUSR)
+        f.write_bytes(data)
+        return
+    except OSError:
+        pass
+    try:
+        fd, tmp = tempfile.mkstemp(prefix=".scrub-", dir=f.parent)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, f)
+        return
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except (OSError, UnboundLocalError):
+            pass
+    try:
+        f.unlink()
+    except OSError as e:
+        raise BenchError(f"{f.name} holds a credential and can be neither rewritten nor deleted") from e
 
 
 # ---- tasks ------------------------------------------------------------------------------------------------------
@@ -778,6 +821,7 @@ def run(tasks_dir: Path, agent: str, model: str = "", effort: str = DEFAULT_EFFO
     trials = []
     spent = 0.0
     stopped = None
+    finished = False
     try:
         for i, task in enumerate(tasks, 1):
             meta = task_meta(task)
@@ -820,10 +864,34 @@ def run(tasks_dir: Path, agent: str, model: str = "", effort: str = DEFAULT_EFFO
                 stopped = "the model account ran out of credit"
             if progress:
                 progress(i, len(tasks), row)
+        finished = True
     finally:
-        # the proxy and its network go with the run, and no credential stays in its folder, even when it raises
-        C.egress_down(net)
-        scrub_secrets(out)
+        # the proxy and its network go with the run, and no credential stays in its folder, even when it raises;
+        # a run that raises still leaves its results.json, the tasks it did not finish listed to run again
+        try:
+            C.egress_down(net)
+        finally:
+            if not finished:
+                done = {t["id"] for t in trials}
+                why = "the run stopped with an error before this task finished; listed to run again"
+                for task in tasks:
+                    if task.name not in done:
+                        trials.append({"task": task_meta(task)["name"], "id": task.name, "mode": mode_of(task),
+                                       "reward": None, "not_run": why, "requeue": True})
+                stopped = stopped or "the run stopped with an error; the tasks it did not finish are listed to run again"
+                try:
+                    _write_results(out, tasks_dir, tasks, trials, counts, spent, stopped, agent, model, effort, aid,
+                                   sandbox, fc_version, freecad, images, net, clean, order, shard, timeout, budget,
+                                   total_usd)
+                except Exception:   # noqa: BLE001 -- the run's own error is the one to raise
+                    pass
+            scrub_secrets(out)
+    return _write_results(out, tasks_dir, tasks, trials, counts, spent, stopped, agent, model, effort, aid, sandbox,
+                          fc_version, freecad, images, net, clean, order, shard, timeout, budget, total_usd)
+
+
+def _write_results(out, tasks_dir, tasks, trials, counts, spent, stopped, agent, model, effort, aid, sandbox,
+                   fc_version, freecad, images, net, clean, order, shard, timeout, budget, total_usd) -> dict:
     full = len(find_tasks(tasks_dir)) == len(tasks)
     requeue = [t["id"] for t in trials if t.get("requeue")]
     res = {"benchmark": "Parametric CAD Bench v3", "dataset": f"{DATASET}@{TAG}", "digest": DIGEST, "sources": SOURCES,
