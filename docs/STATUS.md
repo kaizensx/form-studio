@@ -132,15 +132,15 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `dev` at `023da1967` (2026-12-02). 10 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
+Base `origin/dev` at `e8639365c` (2026-12-02). 10 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
 | `cadbench-run` | merged | `936a31db1` 2026-12-02 `CAD Bench: retry a lost shard one task per job, each in a memory cg...` | merged into dev at `85ad599bf` on 2026-12-02 |
-| `ci-assets` | separate | `3bf6e8df6` 2026-12-02 `ci-assets as of 2026-12-02` | its own history (1 commits, no common ancestor with the base): not meant to merge |
+| `ci-assets` | separate | `e0da63d10` 2026-12-02 `Interface baselines from dev 284e783153` | its own history (3 commits, no common ancestor with the base): not meant to merge |
 | `cla-signatures` | ahead | `d9a496994` 2026-12-02 `CLA: start the signature record` | **1 commits not in the base (1 without a patch twin); would change `signatures/cla.json`; 0 of 3 added lines stand in the base** |
 | `compat-bump-1.1.1` | ahead | `646601e50` 2026-12-02 `Modules: move to the newest versions that pass the compatibility wa...` | **1 commits not in the base (1 without a patch twin); would change `form/modules/lock.json`, `scripts/modules/tools.json`; 142 of 1251 added lines stand in the base** |
-| `dev` | merged | `1165f939e` 2026-12-02 `CI: Bump the actions group with 4 updates (#9)` | merged into dev at `1165f939e` on 2026-12-02 |
+| `dev` | merged | `e8639365c` 2026-12-02 `Launch plan: D5 and D6 done, the launch fixes merged into dev` | merged into dev at `e8639365c` on 2026-12-02 |
 | `launch-bench-harness` | merged | `f4a45d4e7` 2026-12-02 `CAD Bench harness: the container stand-in test runs on a real task ...` | merged into dev at `365292bde` on 2026-12-02 |
 | `launch-drawing-reader` | merged | `3230dce42` 2026-12-02 `Status: the drawing reader branch` | merged into dev at `b55f4b3d9` on 2026-12-02 |
 | `launch-fcstd-lint` | merged | `ad2924aa9` 2026-12-02 `A check for any FreeCAD PartDesign file: inspect_fcstd and form fcs...` | merged into dev at `7dcbd6030` on 2026-12-02 |
