@@ -132,14 +132,14 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `3b8815b34` (2026-12-02). 3 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
+Base `origin/dev` at `3c5c10442` (2026-12-03). 3 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
 | `ci-assets` | separate | `4d21d76ab` 2026-12-02 `Interface baselines from dev e89df8a418` | its own history (30 commits, no common ancestor with the base): not meant to merge |
 | `cla-signatures` | ahead | `d9a496994` 2026-12-02 `CLA: start the signature record` | **1 commits not in the base (1 without a patch twin); would change `signatures/cla.json`; 0 of 3 added lines stand in the base** |
-| `dev` | merged | `3b8815b34` 2026-12-02 `Merge launch-fix-nightly: the Windows benchmark paths and two journ...` | merged into dev at `3b8815b34` on 2026-12-02 |
+| `dev` | merged | `3c5c10442` 2026-12-03 `Merge launch-fix-popups: popups read their owner's size, never thei...` | merged into dev at `3c5c10442` on 2026-12-03 |
 | `fix-partdesign-placement` | ahead | `cd3a5ce74` 2026-12-02 `FreeCAD export's face check allows 10 micrometres and reports the t...` | **3 commits not in the base (3 without a patch twin); would change `CHANGELOG.md`, `form/partdesign.py`, `form/partdesign_fc.py`, `tests/test_partdesign_placement.py`, `tests/test_partdesign_review.py`; 37 of 420 added lines stand in the base** |
 | `launch-fix-nightly` | merged | `af3f40120` 2026-12-02 `Journeys: reenter counts from the press; workspace_freed measures o...` | merged into dev at `3b8815b34` on 2026-12-02 |
-| `main` | merged | `e89df8a41` 2026-12-02 `Status: launch-fix-review2 merged` | merged into dev at `e89df8a41` on 2026-12-02 |
+| `main` | merged | `9e31a377d` 2026-12-02 `Status: launch-fix-nightly merged` | merged into dev at `9e31a377d` on 2026-12-02 |
 <!-- branches:end -->
