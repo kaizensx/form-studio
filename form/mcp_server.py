@@ -3140,6 +3140,30 @@ def build() -> MCPServer:
                              f"{len(res['non_parametric'])} non-parametric", ctx)
         return res
 
+    @mcp.tool(annotations=RO)
+    async def inspect_fcstd(path: str, dimensions: list[dict] | None = None) -> dict:
+        """Check a FreeCAD PartDesign file (.FCStd) before you hand it over: any file, your own FreeCAD script's or
+        freecad_partdesign's. FreeCAD's command line opens and recomputes it (nothing is saved) and reports, in plain
+        English with how to fix each natively: how many PartDesign Bodies carry geometry (a part is one), whether the
+        Body's shape is one valid solid and is its Tip's shape, every shape-bearing object that is not a native
+        PartDesign feature (Part::Feature, FeaturePython, Part primitives and booleans, ShapeBinder, a BaseFeature, a
+        Boolean of Bodies), features after the Tip, features that fail to recompute, and per feature the volume
+        before and after it (a Pocket cutting air or reversed, a Pad inside the solid: "changed nothing"). Also face,
+        edge and vertex counts, volume, area, the bounding box and oriented-box extents.
+        dimensions: [{"name": "width", "value": 40}, ...] (mm; degrees when "kind" is "angle" or the name says
+        angle; "kind" may also be length or count) the values your brief asks for; each comes back as carried (with where: sketch circle or arc radius or diameter,
+        segment length, constraint, Pad/Pocket length, pattern occurrences or angle), "solid only" (a face-to-face
+        offset, a hole's axis to a face, axis to axis, a cylinder count: true in the solid but no sketch or feature
+        holds it), "spreadsheet only", or not carried with the nearest candidates."""
+        from . import cad_bridges, fcstd_lint
+
+        def go():
+            try:
+                return fcstd_lint.inspect(path, dimensions, exe=cad_bridges.find_freecad(studio().cfg))
+            except fcstd_lint.LintError as e:
+                raise StudioError(str(e), e.hint)
+        return await _run(go)
+
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
                                           open_world_hint=False))
     async def fusion_script(project: str, out: str = "", ctx: Context = None) -> dict:

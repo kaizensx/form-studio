@@ -184,6 +184,16 @@ OPENSCAD (create_design(..., language="openscad"))
   wall thickness (ray-cast on the triangles), overhangs, build volume and the slice still run. Prefer Python
   (build123d) when the part needs STEP, feature-level edits or a fit interface.
 
+FREECAD FILES (.FCStd)
+  Before you finish any FreeCAD PartDesign file (one your own FreeCAD script wrote, or freecad_partdesign's export),
+  run inspect_fcstd(path, dimensions=[{"name": ..., "value": ...}, ...]) with the dimensions of the brief (CLI:
+  form fcstd lint part.FCStd --dims '[...]'). Fix every error it reports the native way it names (one Body; one
+  solid backed by the Tip; sketches with Pad, Pocket, Revolution, Groove, Hole and patterns instead of a baked
+  Part::Feature, a Part primitive or a second Body), and every feature that "changed nothing" (a Pocket cutting air
+  or pointing the wrong way). A dimension "not carried" is a value the model lacks: compare it with the nearest
+  candidates; "solid only" means no sketch or feature holds it, so constrain it in a sketch where it is a design
+  value. Run it again after each fix.
+
 HARDWARE: form.parts  (use it; do not guess screw, nut, insert, bearing or gear dimensions)
   from form import parts
   Each call returns a HardwarePart: .shape (build123d solid), .kind ("cut" or "add"), .dims {name: {value, unit,
