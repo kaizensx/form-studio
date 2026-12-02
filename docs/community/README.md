@@ -15,4 +15,34 @@ The guides of the Form Studio Discord server, kept here so they are reviewed lik
 
 Writing rules, so a guide reads the same on GitHub and in Discord: headings (`#`, `##`, `###`), lists, bold, code blocks and links with full addresses. No tables, pictures or HTML inside a guide. A channel is written as `#help`; the server setup turns it into a link to the channel.
 
+## The server and its bot
+
+The server is code: `scripts/discord/server.py` holds the categories, channels, forums and their tags, roles, onboarding, the welcome screen, AutoMod and every post; **Actions › Discord › setup** makes the server match it.
+
+| Category | Channels |
+|---|---|
+| START HERE | #welcome, #rules, #guides (these guides) |
+| NEWS | #announcements, #releases, #stats (stars, downloads and members, kept current) |
+| COMMUNITY | #general, #show-and-tell (forum), #weekly-challenge (forum), #off-topic, Lounge (voice) |
+| SUPPORT | #help (forum with tags and a solved state), #bug-reports (forum, linked to GitHub issues), #feature-requests (forum) |
+| BUILD | #agents-and-models, #mesh-to-cad, #game-assets, #printing |
+| DEVELOPMENT | #development, #cad-bench (benchmark runs), #github (issues, merged pull requests, discussions, failed runs) |
+
+The bot is a Cloudflare Worker (`scripts/discord/worker/`). Its commands:
+
+| Command | What it does |
+|---|---|
+| `/docs <words>` | Searches the headings of the documentation and these guides |
+| `/faq`, `/guide` | The questions people ask first; a guide's post |
+| `/tool <name>`, `/recipe <name>` | One agent tool from docs/MCP.md; a building block and its parameters |
+| `/release`, `/status`, `/download` | The latest release and its notes; the builds and tests on GitHub; the downloads |
+| `/issue search`, `/issue open` | Finds a GitHub issue; copies a help or bug post to a GitHub issue after its author agrees |
+| `/solved`, `/bug` | Marks a help post solved; how to report a bug |
+| `/showcase post`, `/showcase spotlight` | Posts a design; the most liked posts of the week (maintainers can announce one) |
+| `/challenge`, `/rank`, `/leaderboard`, `/thanks`, `/poll`, `/roles`, `/sponsor` | The weekly challenge, levels, thanks, polls, roles and GitHub Sponsors |
+
+Every ten minutes the bot answers new #help posts with the guides and pages that match, pauses anyone who posts the same message in three channels at once (and tells the moderators; it deletes nothing), and sends a new member one short welcome note. GitHub's side (`scripts/discord/feed.py`, job *feed*) refreshes the release, the builds, the issues and #stats every half hour with the workflow's own token, and opens the issues members agreed to. Releases go to #releases and #announcements, benchmark runs to #cad-bench, the rest of GitHub to #github.
+
+Ideas came from the communities of open-source tools (Blender, Godot, FreeCAD, Python's help forum) and well-known community bots; the code is our own.
+
 Join the server: https://discord.gg/b6ZgyndkmS

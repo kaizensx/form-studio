@@ -14,6 +14,8 @@ automatically.
 
 ## Discord
 
+The server setup does steps 4 to 8 by itself since the redesign (2026-12-02): **Actions › Discord › Run workflow › task `setup`, refresh_art on** uploads the icon (the animated one when the server has boosts), the banner (boost level 2), both emoji and the bot's avatar and banner from `brand/upload/`. By hand, if you prefer:
+
 4. **Server icon.** Server name › **Server Settings** › **Overview** › *Server icon* › **Upload Image** ›
    `brand/upload/discord-server-icon-512.png`. Discord crops it to a circle; the mark sits inside it.
 5. **Animated server icon** (needs Server Boost level 1; skip it otherwise). The same place, with
