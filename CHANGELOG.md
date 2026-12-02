@@ -13,6 +13,12 @@
   drawing's views at one shared scale, shows where lines agree and where they do not, and judges the dimensions you
   typed against the model.
 
+### Changed
+
+- **Newer programs.** The programs Form Studio installs move to the newest versions that passed the compatibility
+  watch on every system: Bambu Studio 02.09.02.62, OrcaSlicer 2.5.3, OpenSCAD 2026.11.30, Blender 5.3.0 and
+  Freerouting 2.6.0 (module set `modules-1.1.1`; earlier sets stay on the mirror for the versions that pin them).
+
 ### For agents
 
 - **Refusals that name the input.** A tool no longer fails with a bare "Error executing tool": a sketch, a revolve's axis, an import or a missing parameter is refused with the field to change and the form it takes.
