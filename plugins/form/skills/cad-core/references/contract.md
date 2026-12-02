@@ -171,6 +171,16 @@ MORE TOPICS (read the one the design needs; each is a design_guide topic)
   openscad    a design written in OpenSCAD
   index       every other guide with when to read it (concepts, brief, recovery, verify, tolerances, ...)
 
+FREECAD FILES (.FCStd)
+  Before you finish any FreeCAD PartDesign file (one your own FreeCAD script wrote, or freecad_partdesign's export),
+  run inspect_fcstd(path, dimensions=[{"name": ..., "value": ...}, ...]) with the dimensions of the brief (CLI:
+  form fcstd lint part.FCStd --dims '[...]'). Fix every error it reports the native way it names (one Body; one
+  solid backed by the Tip; sketches with Pad, Pocket, Revolution, Groove, Hole and patterns instead of a baked
+  Part::Feature, a Part primitive or a second Body), and every feature that "changed nothing" (a Pocket cutting air
+  or pointing the wrong way). A dimension "not carried" is a value the model lacks: compare it with the nearest
+  candidates; "solid only" means no sketch or feature holds it, so constrain it in a sketch where it is a design
+  value. Run it again after each fix.
+
 WORKFLOW
   design_guide -> write source -> create_design -> render -> get_project (checks, the proof sheet, slice)
   -> fix with edit_design (ops, not the file) -> request_release. Parameter-only changes: preview_change /

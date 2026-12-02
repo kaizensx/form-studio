@@ -138,7 +138,7 @@ instead.
 
 ## Tools at a glance
 
-182 tools. Read-only tools never change a project.
+183 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -236,6 +236,7 @@ instead.
 | [`fit_params`](#fit_params) | changes | Tune the design's declared Params so it lies closer to an imported mesh: bounded least squares over those Params only (each inside its own min and max and at most max_change mm from its value), every evaluation a real build. |
 | [`freecad_macro`](#freecad_macro) | read-only | Write a FreeCAD macro (.FCMacro) next to the current STEP export. |
 | [`freecad_partdesign`](#freecad_partdesign) | changes | The design as a native FreeCAD PartDesign feature tree (.FCStd) with editable history, built and checked in FreeCAD's command line (freecadcmd). |
+| [`inspect_fcstd`](#inspect_fcstd) | read-only | Check a FreeCAD PartDesign file (.FCStd) before you hand it over: any file, your own FreeCAD script's or freecad_partdesign's. |
 | [`fusion_script`](#fusion_script) | changes | Export for Autodesk Fusion: a Python script (public adsk.core / adsk.fusion API only) that rebuilds the design as a parametric timeline when run in Fusion (Utilities > Scripts and Add-Ins). |
 | [`analyze`](#analyze) | read-only | Analyze the part as a map. An analysis map of the part, computed from the real geometry: a picture with its legend, and the statistics. |
 | [`measure`](#measure) | read-only | Measure distances and features of the part. |
@@ -2307,6 +2308,29 @@ parity. FreeCAD's topological naming is still fragile (read the toponaming note)
 | `edit` | object \| null |  |
 | `strict` | boolean |  |
 | `states` | array \| null |  |
+
+### `inspect_fcstd`
+
+*Read-only.*
+
+Check a FreeCAD PartDesign file (.FCStd) before you hand it over: any file, your own FreeCAD script's or
+freecad_partdesign's. FreeCAD's command line opens and recomputes it (nothing is saved) and reports, in plain
+English with how to fix each natively: how many PartDesign Bodies carry geometry (a part is one), whether the
+Body's shape is one valid solid and is its Tip's shape, every shape-bearing object that is not a native
+PartDesign feature (Part::Feature, FeaturePython, Part primitives and booleans, ShapeBinder, a BaseFeature, a
+Boolean of Bodies), features after the Tip, features that fail to recompute, and per feature the volume
+before and after it (a Pocket cutting air or reversed, a Pad inside the solid: "changed nothing"). Also face,
+edge and vertex counts, volume, area, the bounding box and oriented-box extents.
+dimensions: [{"name": "width", "value": 40}, ...] (mm; degrees when "kind" is "angle" or the name says
+angle; "kind" may also be length or count) the values your brief asks for; each comes back as carried (with where: sketch circle or arc radius or diameter,
+segment length, constraint, Pad/Pocket length, pattern occurrences or angle), "solid only" (a face-to-face
+offset, a hole's axis to a face, axis to axis, a cylinder count: true in the solid but no sketch or feature
+holds it), "spreadsheet only", or not carried with the nearest candidates.
+
+| Argument | Type | Required |
+|---|---|---|
+| `path` | string | yes |
+| `dimensions` | array \| null |  |
 
 ### `fusion_script`
 
