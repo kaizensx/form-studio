@@ -499,26 +499,23 @@ def retire(doc: dict, versions: list[str], reason: str, when: str | None = None)
     if len(vs) != len(set(versions)):
         raise ValueError("retire takes plain release numbers X.Y.Z (never dev)")
     keyed = {v: RETIRED_PREFIX + v for v in vs}
-    moved = {"entries": 0, "history": 0, "pinned": 0}
-    for e in doc.get("entries") or []:
-        if isinstance(e, dict) and e.get("app") in keyed:
-            e["app"] = keyed[e["app"]]
-            moved["entries"] += 1
-    for h in doc.get("history") or []:
-        if isinstance(h, dict) and h.get("app") in keyed:
-            h["app"] = keyed[h["app"]]
-            moved["history"] += 1
+    per = {v: {"entries": 0, "history": 0, "pinned": 0} for v in vs}
+    for part in ("entries", "history"):
+        for e in doc.get(part) or []:
+            if isinstance(e, dict) and e.get("app") in keyed:
+                per[e["app"]][part] += 1
+                e["app"] = keyed[e["app"]]
     for p in (doc.get("programs") or {}).values():
         pin = p.get("pinned") if isinstance(p, dict) else None
         if isinstance(pin, dict):
             for v in [v for v in pin if v in keyed]:
                 pin[keyed[v]] = pin.pop(v)
-                moved["pinned"] += 1
+                per[v]["pinned"] += 1
     when = when or _now()
     done = {r.get("app") for r in doc.get("retired") or [] if isinstance(r, dict)}
     doc["retired"] = list(doc.get("retired") or []) + [
-        {"app": v, "as": keyed[v], "date": when, "reason": reason, **{k: n for k, n in moved.items()}}
-        for v in vs if v not in done]
+        {"app": v, "as": keyed[v], "date": when, "reason": reason, **per[v]} for v in vs if v not in done]
+    moved = {k: sum(c[k] for c in per.values()) for k in ("entries", "history", "pinned")}
     return doc, moved
 
 
