@@ -11,7 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -181,10 +181,20 @@ class ClaudeSandboxed(unittest.TestCase):
             rules = cadbench.rules_for(Path("out/trials/t1/app"), "/fc")
         finally:
             os.chdir(cwd)
-        real = "/" + (tmp.resolve() / "out/trials/t1/app").as_posix()
+        real = (tmp.resolve() / "out/trials/t1/app").as_posix()
+        if real[1:2] == ":":                                            # Windows: C:/x is /c/x to Claude Code
+            real = "/" + real[0].lower() + real[2:]
+        real = "/" + real
         self.assertIn(f"Write({real}/**)", rules)
         self.assertIn(f"Edit({real}/**)", rules)
         self.assertTrue(all(r.startswith(("Read(//", "Write(//", "Edit(//", "Bash(")) for r in rules), rules)
+
+
+    def test_a_windows_drive_is_its_first_folder(self):
+        """Claude Code matches C:\\x as /c/x, so the rule is //c/x/** (the first Windows nightly gave /C:/x)."""
+        with mock.patch.object(cadbench.Path, "resolve", lambda self: PureWindowsPath("C:/Users/r/out/trials/t1/app")):
+            rules = cadbench.rules_for(Path("out/trials/t1/app"), None)
+        self.assertEqual(rules[1], "Write(//c/Users/r/out/trials/t1/app/**)")
 
 
 def _trajectory(path: Path, calls: list) -> None:
@@ -220,6 +230,12 @@ class PermissionSelfTest(unittest.TestCase):
             inside = cadbench.denials_inside(found, "/app", cwd="/app", shell_free=True)
             self.assertEqual(sorted(d["tool"] for d in inside), ["Bash", "Edit", "Write"])
             self.assertEqual(len(cadbench.denials_inside(found, "/app", cwd="/app")), 2)
+            # the agent's paths are compared as the agent names them on every host, never with the host's os.path
+            win = [{"tool": "Write", "path": "C:\\Users\\r\\trial\\app\\a.py"}, {"tool": "Edit", "path": "b.py"},
+                   {"tool": "Write", "path": "c:/Users/r/trial/other.py"}, {"tool": "Write", "path": "../escape.py"}]
+            self.assertEqual([d["path"] for d in cadbench.denials_inside(win, "C:/Users/r/trial/app",
+                                                                          cwd="C:/Users/r/trial/app")],
+                             ["C:\\Users\\r\\trial\\app\\a.py", "b.py"])
             row = {"agent": {"denials_inside": inside}, "reward": 0.0}
             self.assertIn("harness", cadbench._invalid(row))
             self.assertIsNone(cadbench._invalid({"agent": {"denials_inside": []}}))
