@@ -116,7 +116,8 @@ If you installed an earlier test build of Form Studio, download this release onc
 - **Size limits on FreeCAD files read for drawings.** Each zip member is read with a size cap. Only real shape files (`.brp`, `.brep`, `.bin`) are taken, so a `.list` name can no longer point the kernel at other files.
 - **The benchmark keeps its key out of artifacts.**
   - Every file a run keeps is scrubbed of the API key's value and of anything shaped like an Anthropic key, in the harness and again in CI before upload.
-  - Credentials reach containers through the environment, never the docker command line.
+  - A read-only file is made writable or replaced; one that can be neither rewritten nor deleted fails the scrub, and CI uploads a run's files only after a scrub that succeeded. A run that stops with an error still writes its `results.json`, the unfinished tasks listed to run again.
+  - Credentials reach containers through the environment, never the docker command line. The docker client keeps its own `HOME` and proxy settings; a container proxy with a password in it is refused.
   - The egress proxy and its network are removed after every run.
   - The spending stop reads its inputs from the environment.
   - The uv image is pinned by digest, and Claude Code by version.

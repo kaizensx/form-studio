@@ -4,6 +4,7 @@ inputs reaching the workflow's scripts through the environment, and the images a
 
 No docker and no network: docker is replaced by fakes that record what would run. Keys here are made up.
 """
+import json
 import os
 import re
 import subprocess
@@ -71,6 +72,53 @@ class Scrub(unittest.TestCase):
             log = (out / "trials" / "t000" / "agent.log").read_text(encoding="utf-8")
             self.assertNotIn(FAKE_KEY, log)
             self.assertNotIn("sk-ant-", log)
+
+    def test_a_read_only_file_is_still_scrubbed(self):
+        """MEDIUM 4: a write error never leaves the key in a kept file."""
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "agent.log"
+            f.write_text(f"key {FAKE_KEY}", encoding="utf-8")
+            f.chmod(0o444)
+            self.assertEqual(cadbench.scrub_secrets(Path(d), {"ANTHROPIC_API_KEY": FAKE_KEY}), 1)
+            self.assertNotIn(FAKE_KEY, f.read_text(encoding="utf-8"))
+
+    def test_a_file_that_cannot_be_rewritten_is_deleted_or_the_scrub_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "agent.log"
+            f.write_text(f"key {FAKE_KEY}", encoding="utf-8")
+            env = {"ANTHROPIC_API_KEY": FAKE_KEY}
+            no = mock.Mock(side_effect=PermissionError("read-only"))
+            with mock.patch.object(Path, "write_bytes", no), mock.patch.object(Path, "chmod", no), \
+                    mock.patch.object(cadbench.tempfile, "mkstemp", no):
+                with mock.patch.object(Path, "unlink", no), self.assertRaises(cadbench.BenchError):
+                    cadbench.scrub_secrets(Path(d), env)
+                self.assertTrue(f.exists())
+                self.assertEqual(cadbench.scrub_secrets(Path(d), env), 1)
+            self.assertFalse(f.exists())
+
+    def test_a_run_that_raises_keeps_its_results(self):
+        """MEDIUM 4: results.json is written even when the run raises, the unfinished task listed to run again."""
+        with tempfile.TemporaryDirectory() as d:
+            _tasks(Path(d) / "tasks", 2)
+            out = Path(d) / "out"
+
+            def boom(*a, **k):
+                raise KeyboardInterrupt
+
+            with mock.patch.object(cadbench, "run_agent", boom), self.assertRaises(KeyboardInterrupt):
+                cadbench.run(Path(d) / "tasks", "standin", out=out, sandbox="host")
+            res = json.loads((out / "results.json").read_text(encoding="utf-8"))
+            self.assertEqual(sorted(res["requeue"]), ["t000", "t001"])
+            self.assertTrue(res["stopped"])
+
+    def test_workflow_uploads_only_what_was_scrubbed(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        scrub = text.index("scrub_secrets('out')")
+        step = text[text.rindex("- name:", 0, scrub):scrub]
+        self.assertIn("id: scrub", step)
+        upload = text.index("name: cadbench-task-${{ matrix.task }}")
+        head = text[text.rindex("- if:", 0, upload):upload]
+        self.assertIn("steps.scrub.outcome == 'success'", head)
 
     def test_workflow_scrubs_before_upload(self):
         text = WORKFLOW.read_text(encoding="utf-8")
