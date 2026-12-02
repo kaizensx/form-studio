@@ -277,11 +277,16 @@ def journey_reenter(ui):
         # the design is asked for about 330 ms after its workspace went, just before the 400 ms (measure() waits
         # FORM_SLIDES_LEAD, 120 ms, before it presses)
         ui._pump(int(os.environ.get("FORM_REENTER_AFTER", "210")))
-        before = ui.js("Store.gpuReleases")
-        rows.append(measure(ui, lambda: ui.run_js("Store.talkOpen = true; Store.openConv(%r)" % S["cid"]), 600,
-                            lambda: ui.js("Store.workspacesAlive") == 1 and ui.js("!!Store.viewer && !!Store.data")))
+        # counted from the press itself, read in the same call that asks for the design: a release that landed before
+        # the press (a slow runner's pump overshot the 400 ms) let go of nothing a design needed, and once counted as
+        # one "while the design opened" on every slow runner of the nightly (Linux 5 of 5)
+        at = []
+        rows.append(measure(ui, lambda: at.append(ui.js(
+            "(function(){ var n = Store.gpuReleases; Store.talkOpen = true; Store.openConv(%r); return n })()"
+            % S["cid"])), 600,
+            lambda: ui.js("Store.workspacesAlive") == 1 and ui.js("!!Store.viewer && !!Store.data")))
         ui.settle(300)
-        during.append(ui.js("Store.gpuReleases") - before)
+        during.append(ui.js("Store.gpuReleases") - at[0])
         ui.run_js("Store.home()")
         ui.wait_until(lambda: ui.store.get("screen") == "home" and not ui.js("Store.workHeld"), 10, "Home")
         ui.settle(900)
