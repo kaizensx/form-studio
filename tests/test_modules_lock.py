@@ -121,7 +121,7 @@ class TheShippedPrograms(unittest.TestCase):
         cls.tools = json.loads((ROOT / "scripts" / "modules" / "tools.json").read_text(encoding="utf-8"))
 
     def test_the_tag_and_schema(self):
-        self.assertEqual(self.lk["tag"], "modules-1.1.0")
+        self.assertRegex(self.lk["tag"], r"^modules-\d+\.\d+\.\d+$")          # the compatibility watch moves it
         self.assertEqual(self.lk["schema"], 2)
 
     def test_every_program_the_installer_offers_is_pinned(self):

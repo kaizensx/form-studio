@@ -49,6 +49,18 @@ def recorded_post(url: str, body: bytes) -> bytes:
     return b"{}"
 
 
+def orca_251() -> tuple[dict, dict]:
+    """tools.json and lock.json as they are today, with OrcaSlicer pinned at 2.5.1 as modules-1.1.0 had it: the world
+    the recorded GitHub answers (2.5.3 and 2.5.2 newer) belong to, whatever the lock pins now."""
+    pin = json.loads((FIX / "orca-2.5.1-pin.json").read_text(encoding="utf-8"))
+    t = upstream.tools()
+    t["programs"] = [pin["tools"] if p["id"] == "slicer.orca" else p for p in t["programs"]]
+    lk = watch._lock()
+    lk["apps"]["slicer.orca"] = pin["lock_app"]
+    lk["files"] = [f for f in lk["files"] if f.get("package") != "slicer.orca"] + pin["lock_files"]
+    return t, lk
+
+
 class Offline(unittest.TestCase):
     def setUp(self):
         upstream.set_fetcher(recorded)
@@ -308,7 +320,7 @@ class Versions(unittest.TestCase):
 
 class Upstream(Offline):
     def test_newer_program_releases_with_their_files(self):
-        p = upstream.program("slicer.orca")
+        p = upstream.program("slicer.orca", orca_251()[0])
         cands = upstream.candidates(p, limit=5)
         self.assertEqual([c["version"] for c in cands], ["2.5.3", "2.5.2"])      # not the pinned 2.5.1, no beta
         f = cands[0]["files"]
@@ -327,7 +339,8 @@ class Upstream(Offline):
             del c[0]["files"]["windows-x86_64"]
             c[0]["no_build"] = ["windows-x86_64"]
             return c[:1]
-        pl = watch.plan(watch._lock(), upstream.tools(), cand_fn=cands)
+        t, lk = orca_251()
+        pl = watch.plan(lk, t, cand_fn=cands)
         jobs = [j for j in pl["jobs"] if j["program"] == "slicer.orca"]
         self.assertEqual(len(jobs), 4)
         self.assertEqual([j["platform"] for j in jobs if j.get("no_build")], ["windows-x86_64"])
@@ -362,7 +375,7 @@ class Upstream(Offline):
 
     def test_program_recommendation_follows_the_watch(self):
         doc = json.loads((FIX / "compat-run-2026-11-28.json").read_text(encoding="utf-8"))
-        item = radar.scan_program(upstream.program("slicer.orca"), doc)
+        item = radar.scan_program(upstream.program("slicer.orca", orca_251()[0]), doc)
         self.assertEqual(item["newer"][0], "2.5.3")
         self.assertTrue(item["watch"]["works"])
         self.assertEqual(item["recommendation"], "wait")                  # one platform of four so far
@@ -370,7 +383,7 @@ class Upstream(Offline):
         for plat in ("macos-x86_64", "windows-x86_64", "linux-x86_64"):
             doc["entries"].append({"program": "slicer.orca", "version": "2.5.3", "platform": plat, "app": "dev",
                                    "verdict": "works", "date": doc["generated"]})
-        item = radar.scan_program(upstream.program("slicer.orca"), doc)
+        item = radar.scan_program(upstream.program("slicer.orca", orca_251()[0]), doc)
         self.assertEqual(item["recommendation"], "update now")
         self.assertIn("## Compatibility watch", radar.report(item))
 
@@ -442,7 +455,7 @@ class Watch(unittest.TestCase):
         self.assertEqual(watch.promotable(doc, plan_, lock), [])
 
     def test_bump_tools_and_the_next_tag(self):
-        t = upstream.tools()
+        t = orca_251()[0]
         pr = [{"program": "slicer.orca", "from": "2.5.1", "to": "2.5.3", "platforms": ["macos-arm64"],
                "files": {"macos-arm64": {"url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Mac_universal_V2.5.3.dmg",
                                          "name": "OrcaSlicer_Mac_universal_V2.5.3.dmg", "sha256": "cd" * 32}}}]
@@ -548,7 +561,7 @@ class Watch(unittest.TestCase):
                 os.environ["COMPAT_SIGNING_KEY"] = old
 
     def test_trial_lock_pins_only_the_version_under_test(self):
-        lk = json.loads((ROOT / "form" / "modules" / "lock.json").read_text(encoding="utf-8"))
+        lk = orca_251()[1]
         tmp = Path(tempfile.mkdtemp(prefix="compat-trial-"))
         self.addCleanup(shutil.rmtree, tmp, True)
         f = tmp / "OrcaSlicer_Mac_universal_V2.5.3.dmg"
@@ -701,7 +714,7 @@ class SitePage(unittest.TestCase):
         self.assertIn("has not run yet", h)
         self.assertIn("Pinned version", h)
         self.assertNotIn("✅", h)
-        self.assertIn("Slicing for Bambu printers · 02.09.01.70", h)
+        self.assertIn(f"Slicing for Bambu printers · {self.lock['apps']['slicer.bambu']['version']}", h)
         self.assertIn("Board module · 10.0.8", h)
         self.assertNotIn(">slicer.", h)
 
