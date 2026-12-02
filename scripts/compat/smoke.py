@@ -13,7 +13,7 @@ cannot drive the program), never a failure of the program.
     freerouting  a test board routed (the Java runtime beside it)
     blender      a render of a part through Form Studio's scene script
     freecad      Form Studio's STEP re-import script on a box
-    openscad     a test file rendered to STL
+    openscad     a test file rendered to STL; the commit it reports (--info) goes to "build_commit"
     runtime.java Freerouting's route of the test board on this Java
 
 Writes {"verdict": works | not_working | untested, "step", "message", "checks": [{"name", "ok", "value", "band"}],
@@ -26,6 +26,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -360,6 +361,18 @@ def smoke_openscad(exe: str, work: Path) -> list[dict]:
             _check("the STL has triangles", n > 12, n, [13, None])]
 
 
+def build_commit(exe: str) -> str:
+    """The commit the program says it was built from ("OpenSCAD Version: 2026.11.30 (git edbc49b3)"), or "". The
+    watch carries it to the lock bump, which pins the program's source to that commit (GPL: the matching source)."""
+    try:
+        r = subprocess.run([exe, "--info"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=120, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    m = re.search(r"\(git ([0-9a-f]{7,40})\)", (r.stdout or "") + (r.stderr or ""))
+    return m.group(1) if m else ""
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--program", required=True)
@@ -395,6 +408,7 @@ def main(argv=None) -> int:
             res["checks"] = smoke_freecad(a.exe, work)
         elif p == "openscad":
             res["checks"] = smoke_openscad(a.exe, work)
+            res["build_commit"] = build_commit(a.exe)
         else:
             raise Untested(f"no smoke test for {p}")
         bad = next((c for c in res["checks"] if not c["ok"]), None)
