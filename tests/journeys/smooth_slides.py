@@ -263,6 +263,34 @@ def journey_history(ui):
     report(ui, "history opens", opn)
 
 
+def journey_reenter(ui):
+    """Into a design straight after Back. 400 ms after a design's workspace is gone the window lets go of its 3D
+    caches (Main.qml freeGpuCache); a design asked for just before that moment is still being built (its workspace is
+    made a slice per frame), and letting go then would take what it is making from under it. Timed like Back, from
+    the click to the design drawn; how often the window let go while the design opened is counted."""
+    rows, during = [], []
+    for i in range(RUNS):
+        open_design(ui)
+        click_home(ui)
+        ui.wait_until(lambda: ui.store.get("screen") == "home" and not ui.js("Store.workHeld")
+                      and ui.js("Store.workspacesAlive") == 0, 10, "Home, the design's workspace gone")
+        # the design is asked for about 330 ms after its workspace went, just before the 400 ms (measure() waits
+        # FORM_SLIDES_LEAD, 120 ms, before it presses)
+        ui._pump(int(os.environ.get("FORM_REENTER_AFTER", "210")))
+        before = ui.js("Store.gpuReleases")
+        rows.append(measure(ui, lambda: ui.run_js("Store.talkOpen = true; Store.openConv(%r)" % S["cid"]), 600,
+                            lambda: ui.js("Store.workspacesAlive") == 1 and ui.js("!!Store.viewer && !!Store.data")))
+        ui.settle(300)
+        during.append(ui.js("Store.gpuReleases") - before)
+        ui.run_js("Store.home()")
+        ui.wait_until(lambda: ui.store.get("screen") == "home" and not ui.js("Store.workHeld"), 10, "Home")
+        ui.settle(900)
+    S["reenter"], S["reenter_released"] = rows, during
+    report(ui, "into a design straight after Back", rows)
+    S.setdefault("lines", []).append(f"  the window let go of its 3D caches while the design opened: {during}")
+    print(f"measure reenter: the window let go of its 3D caches while the design opened: {during}", flush=True)
+
+
 def journey_bounds(ui):
     ui.out.mkdir(parents=True, exist_ok=True)
     (ui.out / "smooth-slides.txt").write_text("\n".join(S.get("lines", [])) + "\n", encoding="utf-8")
@@ -276,6 +304,10 @@ def journey_bounds(ui):
         # it stood right of the leaving pane and slid left behind it (13 to 15 frames away from its place). One frame
         # is allowed: Home's first drawn frame sometimes shows the history column before its x binding (20 px)
         ui.check(off is not None and len(off) <= 1, f"Back: Home's menu arrives in its place and stays there ({off})")
+    # the caches are let go of only on Home with no design opening: never under a design being built
+    for n in S.get("reenter_released", []):
+        ui.check(n == 0, f"Into a design straight after Back: the window let go of its 3D caches {n} time(s) while "
+                         "the design opened")
     for gone, shapes in S.get("pane", []):
         # it used to turn into Home's drawer on the press, shrink over 300 ms and only then slide off: 500 ms
         ui.check(gone is not None and gone < 400 * ui.slow, f"Back: the conversation pane is gone with its design ({gone} ms)")
