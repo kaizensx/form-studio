@@ -28,6 +28,64 @@
   "github": "github",
   "mod-log": "mod-log"
  },
+ "aliases": {
+  "welcome": [
+   "👋・welcome"
+  ],
+  "rules": [
+   "📜・rules"
+  ],
+  "guides": [
+   "📘・guides"
+  ],
+  "announcements": [
+   "📣・announcements"
+  ],
+  "releases": [
+   "🚀・releases"
+  ],
+  "showcase": [
+   "🧊・showcase"
+  ],
+  "mesh-to-cad": [
+   "🧬・mesh-to-cad"
+  ],
+  "agents": [
+   "🤖・agents-and-models"
+  ],
+  "general": [
+   "💬・general"
+  ],
+  "help": [
+   "🛟・help"
+  ],
+  "ideas": [
+   "💡・ideas",
+   "ideas"
+  ],
+  "challenges": [
+   "🏁・weekly-challenge"
+  ],
+  "lounge": [
+   "🔊 Lounge"
+  ],
+  "contributing": [
+   "🧑‍💻・contributing",
+   "contributing"
+  ],
+  "github": [
+   "🐙・github"
+  ],
+  "printers": [
+   "🖨️・printers-and-slicers"
+  ],
+  "mod-log": [
+   "🔒・mod-log"
+  ],
+  "off-topic": [
+   "🎲・off-topic"
+  ]
+ },
  "roles": {
   "Maintainer": "Maintainer",
   "Moderator": "Moderator",
@@ -362,5 +420,72 @@
    "Free brief: a part that fixed something broken in your home.",
    "Tell the story: what broke, what you measured, how it fits now."
   ]
- ]
+ ],
+ "faq": [
+  [
+   "free",
+   "Is Form Studio free?",
+   "Yes. Form Studio is open source under AGPL-3.0-or-later: the app, the engine, the docs and the website. What you design with it is yours."
+  ],
+  [
+   "printer",
+   "Do I need a 3D printer?",
+   "No. Form Studio makes real CAD: take a design out as STEP for a CAD program or a CNC shop, as meshes for renders and the web, or as a game asset. Printing is optional: turn it on in Settings › General › Set up for."
+  ],
+  [
+   "agents",
+   "Which agents and models work?",
+   "Claude Code, Codex, Gemini CLI, Cursor and any other MCP client, with a model API or a local model. The guide Agents and MCP in #guides shows how to connect each one, and `/tool` looks up any of the agent tools."
+  ],
+  [
+   "systems",
+   "Which systems does it run on?",
+   "macOS (Apple silicon and Intel), Windows 10 and 11, and Linux x64. `/download` gives the file for yours."
+  ],
+  [
+   "formats",
+   "Which files can I import and export?",
+   "Import words, photos, sketches, STEP parts, PDF drawings, links and STL, OBJ or 3MF meshes. Export STEP, STL, OBJ, GLB and 3MF, frozen with SHA-256 hashes when you release a design."
+  ],
+  [
+   "mesh",
+   "Can it turn an STL into editable CAD?",
+   "Yes, for many parts: Make editable rebuilds a mesh as parametric CAD and reports how close it is, with a deviation map. The guide Mesh to editable CAD says what it handles well and what it cannot do yet."
+  ],
+  [
+   "privacy",
+   "What does Form Studio send, and where do my designs go?",
+   "Your designs, conversations and files stay on your computer. An anonymous daily count (no id) is on unless you turn it off; usage statistics are off unless you say yes. The privacy page lists every field: https://github.com/kaizensx/form-studio/blob/main/docs/PRIVACY.md"
+  ],
+  [
+   "update",
+   "How do I update?",
+   "Form Studio checks for a newer release once a day. Settings › Updates shows your version and downloads the new one when you ask; `form update --check` does the same from a terminal. `/release` shows the latest."
+  ],
+  [
+   "bug",
+   "How do I report a bug?",
+   "Post it in #bug-reports with your version, system and the steps. `/issue open` in your post copies it to a GitHub issue with your consent. `/bug` shows what a report that gets fixed holds."
+  ],
+  [
+   "contribute",
+   "How can I contribute?",
+   "Read Contributing in #guides, pick a good first issue and open a pull request into `dev`. Fixing a guide, showing a design and answering in #help count too."
+  ],
+  [
+   "support",
+   "How can I support the project?",
+   "Use it, tell people about it, and report what breaks. If you want to, GitHub Sponsors helps too: `/sponsor`."
+  ]
+ ],
+ "sponsors": "https://github.com/sponsors/kaizensx",
+ "sponsor_text": "**Form Studio is free and open source, and it stays that way.** If it saves you time, you can support its development on GitHub Sponsors. It is never required, and every kind of help counts the same: a bug report, a guide fixed, a design shown, an answer in #help.",
+ "antispam": {
+  "channels": 3,
+  "window_s": 600,
+  "min_chars": 12,
+  "timeout_s": 3600
+ },
+ "welcome_dm": true,
+ "welcome_dm_text": "**Welcome to Form Studio.** Three things that help on day one:\n1. Read **Getting started** in #guides: the download, the first start and your first design.\n2. Stuck? Post in #help with a tag. The bot answers with the pages that match, and a person follows.\n3. Show what you make in #show-and-tell.\n\nThis is the only message the bot sends you unasked."
 }
