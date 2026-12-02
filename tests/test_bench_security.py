@@ -24,6 +24,14 @@ SHAPED = "sk-ant-api03-AbC_def-123456789"
 WORKFLOW = ROOT / ".github" / "workflows" / "cadbench.yml"
 
 
+def _client(env: dict, k: str):
+    """A variable as the docker client reads it: Windows' environment ignores case (os.environ there keeps one
+    upper-case copy of each name), so a copy of it answers for https_proxy under HTTPS_PROXY."""
+    if os.name == "nt":
+        return {a.upper(): b for a, b in env.items()}.get(k.upper())
+    return env.get(k)
+
+
 def _tasks(root: Path, n: int = 1) -> list[Path]:
     out = []
     for i in range(n):
@@ -172,9 +180,9 @@ class DockerEnv(unittest.TestCase):
                 mock.patch.object(C.subprocess, "run", fake_run), mock.patch.dict(os.environ, mine):
             self._box().sh("true", env=env)
             for k in ("HTTPS_PROXY", "NO_PROXY"):
-                self.assertEqual(seen["env"].get(k), mine[k])
+                self.assertEqual(_client(seen["env"], k), mine[k])
             for k in ("https_proxy", "HTTP_PROXY", "http_proxy", "no_proxy"):
-                self.assertEqual(seen["env"].get(k), os.environ.get(k))
+                self.assertEqual(_client(seen["env"], k), os.environ.get(k))
         self.assertIn(f"HTTPS_PROXY={proxy}", seen["argv"])
         self.assertIn("no_proxy=localhost", seen["argv"])
 
