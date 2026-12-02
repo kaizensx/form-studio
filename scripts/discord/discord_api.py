@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import time
 import urllib.error
 import urllib.request
@@ -25,8 +26,21 @@ def _token() -> str:
     return t
 
 
+NET_TRIES = 4                # attempts when the network fails (no answer, a reset, a timeout)
+
+
+def _net_retry(method: str, err: Exception) -> bool:
+    """A request that got no answer may be sent again, except a POST that timed out: it may have arrived, and
+    sending it again could post twice."""
+    timed_out = isinstance(err, (TimeoutError, socket.timeout)) or isinstance(getattr(err, "reason", None),
+                                                                              (TimeoutError, socket.timeout))
+    return not (method == "POST" and timed_out)
+
+
 def call(method: str, path: str, body=None, *, files: dict | None = None, reason: str = "") -> dict | list | None:
-    """One request, retried on rate limits. files: {"name.png": bytes} sent as multipart with payload_json."""
+    """One request, retried on rate limits, server errors and network failures (a lost connection or a timeout;
+    a POST that timed out is not sent again). Every failure ends as DiscordError, never a bare URLError.
+    files: {"name.png": bytes} sent as multipart with payload_json."""
     headers = {"Authorization": f"Bot {_token()}", "User-Agent": UA}
     if reason:
         headers["X-Audit-Log-Reason"] = reason[:500]
@@ -54,6 +68,7 @@ def call(method: str, path: str, body=None, *, files: dict | None = None, reason
         data = None if body is None else json.dumps(body).encode()
         if data is not None:
             headers["Content-Type"] = "application/json"
+    net_fail = 0
     for attempt in range(6):
         req = urllib.request.Request(API + path, data=data, method=method, headers=headers)
         try:
@@ -73,6 +88,13 @@ def call(method: str, path: str, body=None, *, files: dict | None = None, reason
                 time.sleep(2 * (attempt + 1))
                 continue
             raise DiscordError(f"{method} {path}: HTTP {e.code}: {raw[:400]}") from None
+        except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError) as e:
+            net_fail += 1
+            why = getattr(e, "reason", None) or e
+            if net_fail >= NET_TRIES or not _net_retry(method, e):
+                raise DiscordError(f"{method} {path}: no answer from Discord ({type(why).__name__}: "
+                                   f"{str(why)[:120]})") from None
+            time.sleep(2 * net_fail)
     raise DiscordError(f"{method} {path}: rate limited too long")
 
 

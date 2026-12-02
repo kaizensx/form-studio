@@ -121,3 +121,15 @@ If you installed an earlier test build of Form Studio, download this release onc
   - The spending stop reads its inputs from the environment.
   - The uv image is pinned by digest, and Claude Code by version.
   - A spend-capped key used only for the bench is recommended (docs/BENCHMARKS.md).
+- **The Discord server's tools fail safe.**
+  - The redesign refuses to apply when its message count is not complete: a channel or post read only in part, or a thread listing that failed. Media channels and their posts are counted too.
+  - Only kaizensx can apply a redesign. Its confirmation code lasts 24 hours, and a refusal never shows the code it expected.
+  - #welcome, #rules and #mod-log are recognised by id (the invite's channel, the rules channel, the updates channel), so a renamed one is never deleted or made again.
+  - A redesign that fails half way stops, writes what it did, and is resumed by planning again. The bot's Discord client retries lost connections and timeouts, and never sends a timed-out post twice.
+  - Server snapshots kept as artifacts hold structure only: no message text, names, member ids, invites, AutoMod keywords or integration accounts, and nothing from channels hidden from @everyone.
+  - The token scrub fails closed: a file it cannot rewrite is deleted, and nothing is uploaded unless the scrub succeeded.
+  - `/issue open` opens at most five issues a run and three per member a day. An issue pings nobody and links no other repository's issues. It is marked before it is opened, so it is never opened twice, and one failed request no longer holds up the rest.
+  - Text from GitHub that the bot relays carries no bare links or invites in excerpts. Masked links in discussions show where they go, issue titles cannot add links, and "CI failed on dev" is posted only for this repository's own branch.
+  - Event posts are no longer dropped when several arrive at once. Setup and the redesign never run at the same time.
+  - The bot rejects an empty token, gets its token before its new code, deploys with a pinned wrangler, and hands tokens only to the steps that use them.
+  - The bot no longer pauses the server owner for spam. "Mark as solved" rewards a post once. New members past the first 1000 get their welcome note. A failed cron step no longer loses the XP and challenge state, and a member who left is not retried every run.
