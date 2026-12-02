@@ -1093,7 +1093,7 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 
 | Program | What Form Studio does with it |
 |---|---|
-| FreeCAD | Opens the STEP, runs a re-import check, writes a macro with every parameter in a spreadsheet, and exports a native PartDesign feature tree (`freecad_partdesign`, `form export fcstd`): sketches with constraints and named dimensions, Pad, Pocket, Revolution, Groove, Fillet, Chamfer, Hole with ISO sizes, Linear and Polar patterns, Thickness, sizes bound to a Params spreadsheet; built and recomputed in FreeCAD, each feature checked against Form Studio's solid, free code decomposed into Pad/Pocket where it is a prism and frozen otherwise, and said so |
+| FreeCAD | Opens the STEP, runs a re-import check, writes a macro with every parameter in a spreadsheet, and exports a native PartDesign feature tree (`freecad_partdesign`, `form export fcstd`): sketches with constraints and named dimensions, Pad, Pocket, Revolution, Groove, Fillet, Chamfer, Hole with ISO sizes, Linear and Polar patterns, Thickness, sizes bound to a Params spreadsheet; built and recomputed in FreeCAD, each feature checked against Form Studio's solid, free code decomposed into Pad/Pocket where it is a prism, Revolution/Groove where it is a solid of revolution, a Pocket through all for a bore through a curved wall, and frozen otherwise, said so; the file keeps exactly one PartDesign Body with a solid |
 | OpenSCAD | Builds `.scad` designs; Customizer ranges become parameters |
 | Blender | Photoreal renders; its 3D-Print Toolbox checks when the add-on is installed |
 | Your slicer | Slices, and opens the 3MF or G-code in it |
