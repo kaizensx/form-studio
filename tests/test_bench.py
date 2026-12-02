@@ -258,14 +258,16 @@ class AgentImage(unittest.TestCase):
         self.assertEqual(names, ["note.txt"])
 
 
-@unittest.skipUnless(os.environ.get("FORM_CADBENCH_CONTAINER") and cadbench.docker(),
-                     "needs Docker and FORM_CADBENCH_CONTAINER=1 (builds the agent image: minutes, several GB)")
+@unittest.skipUnless(os.environ.get("FORM_CADBENCH_CONTAINER") and os.environ.get("FORM_CADBENCH_TASKS")
+                     and cadbench.docker(),
+                     "needs Docker, FORM_CADBENCH_TASKS and FORM_CADBENCH_CONTAINER=1 (builds the agent image: minutes, "
+                     "several GB)")
 class StandInInTheContainer(unittest.TestCase):
     """H2/H6/H9 end to end without a model: the stand-in in the task's environment image (FreeCAD 1.1.0), Form
     Studio's MCP server beside it, no network, the isolation search clean, no refused call, answer.py run again
     alone. The verifier is replaced by a check of the files (ScorerParity runs the real one)."""
 
-    def test_fixture_task(self):
+    def test_a_real_task(self):
         out = Path(tempfile.mkdtemp(prefix="form-bench-ctest-"))
         self.addCleanup(shutil.rmtree, out, True)
 
@@ -274,9 +276,11 @@ class StandInInTheContainer(unittest.TestCase):
             return {"reward": 0.5 if (app / "answer.FCStd").is_file() else 0.0, "details": {}}
 
         with mock.patch.object(cadbench, "score", fake_score):
-            res = cadbench.run(FIXTURES, "standin", out=out, timeout=900)
+            tasks = Path(os.environ["FORM_CADBENCH_TASKS"])
+            first = next(t for t in cadbench.stratified(cadbench.find_tasks(tasks)) if cadbench.mode_of(t) == "create")
+            res = cadbench.run(tasks, "standin", ids=[first.name], out=out, timeout=900)
         t = res["trials"][0]
-        trial = out / "trials" / "fixture-block"
+        trial = out / "trials" / first.name
         self.assertIsNone(t.get("invalid"), t)
         self.assertTrue(json.loads((trial / "isolation.json").read_text())["clean"])
         self.assertEqual(t["agent"]["denials"], 0)
