@@ -592,6 +592,62 @@ class Publish(unittest.TestCase):
         self.assertEqual((bodies[0]["branch"], bodies[0]["sha"]), ("compat", "abc"))
 
 
+class Retire(unittest.TestCase):
+    """D6b: the verdicts of a deleted release are re-keyed, never inherited by a later release of the same number."""
+
+    def doc(self):
+        e = lambda app, v="works": {"program": "slicer.orca", "version": "2.5.1", "platform": "macos-arm64",  # noqa: E731
+                                    "app": app, "verdict": v, "date": "2026-11-30T00:00:00Z", "step": "",
+                                    "message": "", "adapters": "x", "last_good": "2.5.1"}
+        return {"schema": 1, "generated": "2026-12-02T00:00:00Z", "entries": [e("1.1.0", "not_working"), e("1.2.0"),
+                                                                             e("dev")],
+                "history": [{"app": "1.1.0", "verdict": "not_working"}, {"app": "dev", "verdict": "works"}],
+                "programs": {"slicer.orca": {"label": "x", "pinned": {"dev": "2.5.1", "1.2.0": "2.5.1"}}},
+                "a_field_from_a_newer_writer": 1}
+
+    def test_a_deleted_release_keeps_nothing_a_new_release_would_read(self):
+        from form.modules import compat as fcompat
+        doc, moved = watch.retire(self.doc(), ["1.1.0", "1.2.0"], "deleted before the 1.0.0 launch", "2026-12-02T00:00:00Z")
+        self.assertEqual(moved, {"entries": 2, "history": 1, "pinned": 1})
+        self.assertEqual(sorted(e["app"] for e in doc["entries"]), ["dev", "retired-1.1.0", "retired-1.2.0"])
+        self.assertEqual(doc["programs"]["slicer.orca"]["pinned"], {"dev": "2.5.1", "retired-1.2.0": "2.5.1"})
+        self.assertEqual([r["app"] for r in doc["retired"]], ["1.1.0", "1.2.0"])
+        self.assertEqual(doc["a_field_from_a_newer_writer"], 1)               # the schema only gains fields
+        for k in self.doc()["entries"][0]:
+            self.assertIn(k, doc["entries"][0])                                # no field renamed or removed
+        parsed = fcompat.parse(json.dumps(doc))
+        for v in ("1.1.0", "1.2.0"):                                           # a new 1.1.0 or 1.2.0 reads untested
+            self.assertEqual(fcompat.verdict(parsed, "slicer.orca", "2.5.1", "macos-arm64", v)["verdict"], "untested")
+        self.assertEqual(fcompat.verdict(parsed, "slicer.orca", "2.5.1", "macos-arm64", "dev")["verdict"], "works")
+        # the watch's next merge keeps them where they are; a second retire adds no second record
+        merged = watch.merge([], doc, [{"version": "dev", "ref": "dev", "channel": "dev", "form_studio": "1.0.0"}],
+                             None, {})
+        self.assertIn("retired-1.1.0", {e["app"] for e in merged["entries"]})
+        again, moved2 = watch.retire(merged, ["1.1.0"], "again")
+        self.assertEqual((len(again["retired"]), moved2["entries"]), (2, 0))
+
+    def test_only_plain_release_numbers(self):
+        with self.assertRaises(ValueError):
+            watch.retire(self.doc(), ["dev"], "no")
+
+    def test_the_command_writes_the_list_and_its_sha256(self):
+        import argparse
+        import hashlib
+        d = Path(tempfile.mkdtemp(prefix="compat-retire-"))
+        self.addCleanup(shutil.rmtree, d, True)
+        f = d / "compat.json"
+        f.write_text(json.dumps(self.doc()), encoding="utf-8")
+        old = os.environ.pop("COMPAT_SIGNING_KEY", None)
+        try:
+            watch.cmd_retire(argparse.Namespace(file=str(f), app=["1.1.0"], reason="r", out=""))
+        finally:
+            if old is not None:
+                os.environ["COMPAT_SIGNING_KEY"] = old
+        body = f.read_bytes()
+        self.assertIn("retired-1.1.0", body.decode())
+        self.assertEqual((d / "compat.json.sha256").read_text().split()[0], hashlib.sha256(body).hexdigest())
+
+
 class SingleFilePrograms(unittest.TestCase):
     """A jar (or a single file) is the program whatever upstream calls it: freerouting-2.6.0.jar under a lock whose
     pattern names freerouting-2.5.0.jar."""

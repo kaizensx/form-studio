@@ -159,9 +159,12 @@ number, delete its release by hand first.
 
 **The 1.0.0 launch.** History restarts at one launch commit on `main` and `dev`; the old releases and tags (`v1.0.0`,
 `v1.1.0`, `v1.1.0-preview.1`, `v1.2.0`) are deleted before the new `v1.0.0` is tagged, so no published release of the
-1.x line exists and the compat row notes the missing verdicts instead of refusing. `compat.json` still holds verdicts
-keyed `1.0.0`, `1.1.0` and `1.2.0` from the old history: the `1.1.0` and `1.2.0` ones never count (no such release is
-published), but the old `1.0.0` ones would count for the new `1.0.0`, so they are cleared or re-keyed first (plan D6b).
+1.x line exists and the compat row notes the missing verdicts instead of refusing. The verdicts `compat.json` held
+for the deleted releases were re-keyed to `retired-1.1.0` and `retired-1.2.0` (`scripts/compat/watch.py retire`, plan
+D6b; the list held none under `1.0.0` any more), so no later release of those numbers inherits them: nothing is
+deleted, a top-level `retired` record says which version went when and why, and no Form Studio, gate or watch run
+looks up a `retired-` key. Deleting a release again means retiring its verdicts the same way before the number is
+used again.
 Earlier installs keep their own update state: the app clears a cached update answer, a pending update or a rollback
 record made by another version (`form/updates.py`, `form/appupdate.py` `reconcile`), and the release notes say an
 earlier install is replaced by hand once.
