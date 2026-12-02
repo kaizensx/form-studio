@@ -74,6 +74,8 @@ Prefer the MCP server (`form-mcp`). Without MCP, the `form` CLI does the same an
 | STEP AP242 with PMI, read back | `export_pmi` | `form drawing pmi <p>` |
 | Check a person's drawing against the part (never guess a digit: mark it unsure) | `check_drawing` | `form drawing check <p> theirs.pdf` |
 | Turn a dimensioned multi-view drawing (PDF, DXF, SVG) into an editable design, verified by drawing it again | `drawing_to_cad` | — |
+| Read a drawing sent as a picture or a scan: the views and a readable tile of each (OCR candidates with the optional module); any region enlarged | `drawing_views`, `read_document(region=, scale=)` | `form tool drawing_views '{"source": "sheet.png"}'` |
+| Lay a design or an .FCStd / STEP / BREP over the drawing it came from: overlays per view at one scale, typed dimensions judged on the model (nothing graded) | `compare_drawing` | `form tool compare_drawing '{"source": "sheet.png", "model": "part.FCStd"}'` |
 | Play a mechanism: loops, couplings, traces, clearance along the cycle, holding torque, an MP4 | `motion_study` | `form motion <p> --drivers '[{"joint": "crank", "from": 0, "to": 360}]'` |
 | URDF, SRDF and MJCF with inertia from the B-rep, checked and parsed back | `robot_files` | `form urdf <p>`, `form mjcf <p>` |
 | A feasible assembly order and insertion directions (the explode and instructions follow it) | `assembly_sequence` | `form sequence <p>` |

@@ -2,14 +2,15 @@
 
     from form.drawing import tocad
     out = tocad.convert("bracket.pdf")            # pure: read, views, dimensions, features, FeatureDesign source
-    out["status"]                                 # "ready", "ask" (questions) or "unreadable" (reason, hint)
+    out["status"]                                 # "ready", "ask" (questions), "raster" (views to read) or "unreadable"
     ver = tocad.verify(out, rebuilt_views, rebuilt_measure)   # the rebuilt part drawn again, compared with the input
     res = tocad.run(st, "bracket.pdf", "Bracket")  # all of it in a Studio: the design created, then verified
 
 The pipeline, and what each step trusts:
 
 1. Read the sheet (form/drawing/sheetread.py): lines, circles, arcs with their line kind; words from the text
-   layer (PDF), TEXT entities and DIMENSION measurements (DXF), text elements (SVG). Raster images are refused: no OCR.
+   layer (PDF), TEXT entities and DIMENSION measurements (DXF), text elements (SVG). A picture is not built from:
+   it comes back as status "raster" with its views and tiles to read (form/drawing/raster.py).
 2. Views: the part lines (visible and hidden) are grouped into views by touching boxes; a view is orthographic when
    most of its line length is horizontal or vertical (an isometric is not). The front view is the one that lines up
    with one view vertically and another horizontally. The projection is read from the sheet ("first angle", "third
@@ -1133,13 +1134,21 @@ def _to_local(axis: str, vec: dict) -> tuple:
 
 # ── the pure pipeline ──────────────────────────────────────────────────────
 
-def convert(path: str, title: str | None = None, page: int = 1) -> dict:
-    """Read the drawing and write the design. Never raises for a drawing problem: the status says what happened."""
+def convert(path: str, title: str | None = None, page: int = 1, out_dir: Path | None = None) -> dict:
+    """Read the drawing and write the design. Never raises for a drawing problem: the status says what happened.
+    A picture (or a PDF page without a text layer) comes back as status "raster": the views and tiles to read
+    (form/drawing/raster.py; tiles written to out_dir when given), and nothing built."""
     name = Path(path).name
     title = title or Path(path).stem.replace("_", " ").replace("-", " ").strip().capitalize() or "Part"
     try:
         sh = SR.read(path, page)
     except SR.Unreadable as e:
+        if getattr(e, "raster", False):
+            from . import raster
+            out = raster.assist(path, page, out_dir)
+            if out["status"] == "raster":
+                out["why_not_built"] = str(e)
+            return out
         return {"status": "unreadable", "reason": str(e), "hint": e.hint, "source_file": str(path)}
     facts = {"format": sh["format"], "sheet_mm": [round(x, 2) for x in sh["size"]], "lines": len(sh["prims"])}
     try:
@@ -1280,11 +1289,29 @@ def _dist(P: np.ndarray, S: np.ndarray) -> np.ndarray:
     return out
 
 
+def candidates_with_locations(measure: dict) -> list:
+    """The sizes a dimension can be (form/drawing/dims.candidates) plus each hole's centre from either face of the
+    part along the other two axes: what a location dimension shows."""
+    from . import dims as D
+    cands = D.candidates(measure)
+    bb = measure["bbox"]
+    for c in list(cands):
+        if c["kind"] != "diameter" or not c.get("inner"):
+            continue
+        for k2, ax in enumerate("xyz"):
+            if ax == c["axis"]:
+                continue
+            for u in c["cyls"]:
+                for v in (u["at"][k2] - bb[k2], bb[k2 + 3] - u["at"][k2]):
+                    cands.append({"id": f"loc_{c['id']}_{ax}_{v:g}", "kind": "location", "axis": ax, "value": round(v, 4),
+                                  "features": c.get("features", [])})
+    return cands
+
+
 def verify(conv: dict, rebuilt_views: dict, rebuilt_measure: dict) -> dict:
     """Lay the rebuilt part's views (views.project of the solid, by name) on the input's, and judge every dimension
     read against the rebuilt B-rep. Returns measured numbers only."""
     from . import check
-    from . import dims as D
     per = {}
     tot_in = tot_ok = tot_re = tot_reok = 0.0
     for n, vin in conv["views_model"].items():
@@ -1331,18 +1358,7 @@ def verify(conv: dict, rebuilt_views: dict, rebuilt_measure: dict) -> dict:
         tot_ok += ok_a * len(A)
         tot_re += len(B)
         tot_reok += ok_b * len(B)
-    cands = D.candidates(rebuilt_measure)
-    bb = rebuilt_measure["bbox"]
-    for c in list(cands):                       # a hole's centre from either face: what a location dimension shows
-        if c["kind"] != "diameter" or not c.get("inner"):
-            continue
-        for k2, ax in enumerate("xyz"):
-            if ax == c["axis"]:
-                continue
-            for u in c["cyls"]:
-                for v in (u["at"][k2] - bb[k2], bb[k2 + 3] - u["at"][k2]):
-                    cands.append({"id": f"loc_{c['id']}_{ax}_{v:g}", "kind": "location", "axis": ax, "value": round(v, 4),
-                                  "features": c.get("features", [])})
+    cands = candidates_with_locations(rebuilt_measure)
     rows = [dict(r, read=r.get("read") or "pdf text") for r in conv["dimensions"]]
     judged = check.judge(rows, cands, conv.get("general"))
     exact = [j for j in judged if j.get("model") is not None and abs(j["model"] - j["expected"]) <= 1e-3]
@@ -1400,7 +1416,10 @@ def detect(path: str) -> dict | None:
 def run(st, path: str, name: str | None = None, create: bool = True, page: int = 1) -> dict:
     """Read the drawing, make the design (purpose "model"), build it in the kernel, project it again and compare.
     Status "ask" or "unreadable" makes nothing."""
-    conv = convert(path, name, page)
+    import hashlib
+    tiles = st.root / ".references" / "tiles" / hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12] \
+        if Path(path).is_file() else None
+    conv = convert(path, name, page, tiles)
     if conv["status"] != "ready" or not create:
         return _out(conv)
     p = st.create_design(name or conv["facts"].get("title") or Path(path).stem, conv["source"], purpose="model",

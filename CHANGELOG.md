@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Read drawings sent as pictures.** `read_document` looks closer: a region of the page enlarged up to six times (a
+  PDF rendered again at that resolution). `drawing_views` finds the views, the title block and the notes on a sheet,
+  names the views from their layout and returns a readable tile of each, with text and its confidence when the
+  optional OCR module is installed. `drawing_to_cad` answers a picture with its views to read instead of refusing it.
+- **Compare a model with its drawing.** `compare_drawing` lays a design or an .FCStd, STEP or BREP file over the
+  drawing's views at one shared scale, shows where lines agree and where they do not, and judges the dimensions you
+  typed against the model.
+
 ## 1.0.0 (2026-12-02)
 
 Form Studio is an open-source AI CAD studio for macOS, Windows and Linux. Describe a part or a product in words, a
