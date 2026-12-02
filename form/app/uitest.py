@@ -326,7 +326,17 @@ class UI:
     # -- JS ------------------------------------------------------------------
     def _expr(self, code: str):
         from PySide6.QtQml import QQmlEngine, QQmlExpression
-        ex = QQmlExpression(QQmlEngine.contextForObject(self.win), self.win, code)
+        # One expression per text, evaluated again each time: every new QQmlExpression compiles a unit the engine
+        # keeps for good, and a journey that polls (wait_until) made about 37 a cycle in workspace_freed, 0.1 MB of
+        # memory the app never uses (launch B8).
+        cache = self.__dict__.setdefault("_exprs", {})
+        ex = cache.pop(code, None)
+        if ex is None:
+            ex = QQmlExpression(QQmlEngine.contextForObject(self.win), self.win, code)
+        cache[code] = ex
+        while len(cache) > 512:
+            cache.pop(next(iter(cache)))
+        ex.clearError()
         v = ex.evaluate()
         if isinstance(v, tuple):          # PySide returns (value, valueIsUndefined)
             v = v[0]

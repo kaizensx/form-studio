@@ -74,3 +74,28 @@ def free_on_destroy(obj) -> None:
     obj.destroyed.connect(gone)
     if ref is not None and QCoreApplication.instance() is not None:
         QTimer.singleShot(0, look)
+
+
+def trim_heap() -> str:
+    """Give the pages the C allocator holds free back to the system; returns how ("" when it cannot here).
+
+    Called once a workspace is gone (Main.qml). What a design's 3D view and its QML used is freed then, but glibc
+    keeps freed pages in its arenas: on Linux the heap in use stayed level over 14 trips into a design and back while
+    the arenas' free space grew from 229 to 303 MB, and resident memory with it (launch B8). macOS and Windows have
+    the same kind of call for their own allocators.
+    """
+    try:
+        if sys.platform.startswith("linux"):
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+            return "malloc_trim"
+        if sys.platform == "darwin":
+            libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+            libc.malloc_zone_pressure_relief.restype = ctypes.c_size_t
+            libc.malloc_zone_pressure_relief(None, ctypes.c_size_t(0))
+            return "malloc_zone_pressure_relief"
+        if sys.platform == "win32":
+            ctypes.CDLL("ucrtbase")._heapmin()
+            return "_heapmin"
+    except (OSError, AttributeError):       # another C library (musl), or no such call: nothing to give back
+        pass
+    return ""
