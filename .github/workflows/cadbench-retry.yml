@@ -1,0 +1,145 @@
+name: Parametric CAD Bench (retry)
+
+# The tasks of a shard that was lost (its runner was shut down mid-task, twice, on the same task), one task per job,
+# so a task that brings its runner down loses only itself. Each job runs inside its own memory cgroup (the agent and
+# Form Studio's tools; the verifier's container keeps its own 4 GB cap), so a task that grows past it is killed
+# instead of the runner. The merge takes these results with the other shards of the first run.
+on:
+  push:
+    branches: [cadbench-run]
+    paths: [.github/workflows/cadbench-retry.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cadbench
+  cancel-in-progress: false
+
+env:
+  FORM_NO_UPDATE_CHECK: 1
+  FORM_STATS_ENDPOINT: "off"
+  FORM_NO_STATS_THREAD: 1
+  MODEL: claude-opus-5-5
+  PER_TASK_USD: 4
+  TASK_TIMEOUT_S: 1500
+  FIRST_RUN: 46814302013
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # shard 1 of 10 of the first run, task by task: the stratified order's tasks 1, 11, 21 ... 91
+        task: [1, 11, 21, 31, 41, 51, 61, 71, 81, 91]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-form
+        id: form
+      - name: Claude Code and FreeCAD
+        run: |
+          npm install -g @anthropic-ai/claude-code >/dev/null
+          claude --version
+          curl -fsSL -o "$RUNNER_TEMP/FreeCAD.AppImage" \
+            https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Linux-x86_64-py311.AppImage
+          chmod +x "$RUNNER_TEMP/FreeCAD.AppImage"
+          (cd "$RUNNER_TEMP" && ./FreeCAD.AppImage --appimage-extract >/dev/null)
+          echo "FORM_FREECADCMD=$RUNNER_TEMP/squashfs-root/usr/bin/freecadcmd" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cadbench-tasks
+          path: tasks
+          run-id: ${{ env.FIRST_RUN }}
+          github-token: ${{ github.token }}
+      - name: Task ${{ matrix.task }} of 100, in a memory cgroup
+        env:
+          PY: ${{ steps.form.outputs.python }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TASK: ${{ matrix.task }}
+        run: |
+          free -m; df -h / | tail -1
+          cg=/sys/fs/cgroup/cadbench
+          sudo mkdir -p "$cg"
+          echo 11G | sudo tee "$cg/memory.max" >/dev/null
+          echo 0 | sudo tee "$cg/memory.swap.max" >/dev/null
+          echo $$ | sudo tee "$cg/cgroup.procs" >/dev/null
+          echo "memory cap: $(cat $cg/memory.max) bytes"
+          set +e
+          "$PY" -m form bench cadbench --tasks tasks --agent claude-code --model "$MODEL" \
+            --budget-usd "$PER_TASK_USD" --total-usd "$PER_TASK_USD" --order stratified --shard "$TASK/100" \
+            --timeout "$TASK_TIMEOUT_S" --out "out" --no-publish --yes
+          rc=$?
+          echo "peak memory: $(cat $cg/memory.peak 2>/dev/null) bytes"; grep -E "oom" "$cg/memory.events" || true
+          exit $rc
+      - name: Keep what finished
+        if: always()
+        env:
+          PY: ${{ steps.form.outputs.python }}
+        run: |
+          mkdir -p out
+          [ -f out/results.json ] || "$PY" - <<'PYEOF'
+          import json, pathlib
+          trials = [json.loads(p.read_text()) for p in sorted(pathlib.Path("out/trials").glob("*/result.json"))]
+          spent = sum(float((t.get("agent") or {}).get("cost_usd") or 0) for t in trials)
+          json.dump({"agent": "claude-code", "trials": trials, "spent_usd": spent,
+                     "stopped": "the task did not finish (killed or out of time)"}, open("out/results.json", "w"), indent=1)
+          PYEOF
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cadbench-task-${{ matrix.task }}
+          path: |
+            out/results.json
+            out/trials/*/result.json
+            out/trials/*/trajectory.jsonl
+            out/trials/*/app/answer.py
+            out/trials/*/verifier/reward*.json
+          retention-days: 30
+
+  merge:
+    needs: run
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-form
+        id: form
+        with:
+          extras: ""
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cadbench-shard-*
+          path: shards
+          run-id: ${{ env.FIRST_RUN }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cadbench-task-*
+          path: shards
+      - name: One score over the whole set
+        env:
+          PY: ${{ steps.form.outputs.python }}
+        run: |
+          ls shards
+          "$PY" -m form bench cadbench --merge shards/*/results.json | tee merged.json
+          {
+            echo "## Parametric CAD Bench v3"
+            "$PY" -c "import json;r=json.load(open('merged.json'));s=r['summary'];print(f\"Score over 100 tasks: **{s['mean_reward']}**; tried {s['attempted']}, not tried {s['not_run']}; mean over the tried {s['mean_reward_attempted']}; spent \${r['spent_usd']}\")"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cadbench-result
+          path: |
+            merged.json
+            docs/benchmarks/cadbench.json
+            docs/BENCHMARKS.md
+            site/benchmarks.html
+          retention-days: 90
