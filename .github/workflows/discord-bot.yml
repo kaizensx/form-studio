@@ -33,12 +33,12 @@ jobs:
     if: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # the tokens are given only to the steps that use them; the job has the ids and the pinned wrangler
     env:
-      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
       CF: https://api.cloudflare.com/client/v4/accounts/${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER: wrangler@4.166.0
     defaults:
       run:
         working-directory: scripts/discord/worker
@@ -55,11 +55,16 @@ jobs:
       - name: Config from server.py, data from the docs
         run: python ../export_config.py
       - name: The Discord application
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
         run: |
+          [ -n "$DISCORD_BOT_TOKEN" ] || { echo "::error::DISCORD_BOT_TOKEN is not set"; exit 1; }
           app=$(curl -sf -H "Authorization: Bot $DISCORD_BOT_TOKEN" https://discord.com/api/v10/applications/@me)
           echo "APP_ID=$(echo "$app" | jq -r .id)" >> "$GITHUB_ENV"
           echo "PUBLIC_KEY=$(echo "$app" | jq -r .verify_key)" >> "$GITHUB_ENV"
       - name: KV namespace and workers.dev subdomain
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           cfapi() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
           why() { jq -c '{success, errors: [.errors[]? | {code, message}]}'; }
@@ -98,11 +103,20 @@ jobs:
           [triggers]
           crons = ["*/10 * * * *"]
           EOF
+      # the secret goes in before the new code, so the code never runs without it; on the very first deploy there is
+      # no worker to hold a secret yet, so it is put right after (the worker refuses every request until then)
       - name: Deploy
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          npx -y wrangler@4 deploy
-          printf '%s' "$DISCORD_BOT_TOKEN" | npx -y wrangler@4 secret put DISCORD_BOT_TOKEN
+          first=""
+          printf '%s' "$DISCORD_BOT_TOKEN" | npx -y "$WRANGLER" secret put DISCORD_BOT_TOKEN || first=1
+          npx -y "$WRANGLER" deploy
+          if [ -n "$first" ]; then printf '%s' "$DISCORD_BOT_TOKEN" | npx -y "$WRANGLER" secret put DISCORD_BOT_TOKEN; fi
       - name: Commands and the interactions endpoint
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
         run: |
           node commands.mjs
           for _ in 1 2 3 4 5 6; do curl -sf "$WORKER_URL" && break; sleep 5; done
@@ -110,6 +124,8 @@ jobs:
             https://discord.com/api/v10/applications/@me -d "{\"interactions_endpoint_url\": \"$WORKER_URL\"}" | jq -r .interactions_endpoint_url
       - name: Run the cron once
         if: ${{ github.event_name == 'push' || inputs.tick }}
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
         run: |
           echo "diag:"; curl -s --max-time 30 -H "Authorization: Bot $DISCORD_BOT_TOKEN" "$WORKER_URL/diag"; echo
           curl -s --max-time 90 -w "\nHTTP %{http_code}\n" -X POST -H "Authorization: Bot $DISCORD_BOT_TOKEN" "$WORKER_URL/tick" | tee tick.txt
@@ -118,4 +134,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python ../feed.py

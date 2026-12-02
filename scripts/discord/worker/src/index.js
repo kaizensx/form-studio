@@ -11,6 +11,8 @@ const API = "https://discord.com/api/v10";
 const EPHEMERAL = 64;
 const NO_PREVIEWS = 4;             // SUPPRESS_EMBEDS: links stay links, with no preview box under the text
 const STAR = "⭐";
+const ISSUES_PER_DAY = 3;          // /issue open requests one member may make in a day (feed.py caps each run too)
+const MEMBER_PAGES = 10;           // the welcome note reads at most this many pages of 1000 members per run
 
 // ---- Discord REST ------------------------------------------------------------------------------------------------
 export async function api(env, method, path, body) {
@@ -36,7 +38,7 @@ export async function api(env, method, path, body) {
   throw new Error(`${method} ${path}: rate limited`);
 }
 
-export const cache = { at: 0, channels: null, roles: null };   // exported for the tests
+export const cache = { at: 0, channels: null, roles: null, owner: null };   // exported for the tests
 async function guild(env) {
   if (!cache.channels || Date.now() - cache.at > 5 * 60 * 1000) {
     const [channels, roles] = await Promise.all([api(env, "GET", `/guilds/${env.GUILD_ID}/channels`),
@@ -51,6 +53,11 @@ async function chan(env, key) {
   const all = (await guild(env)).channels;
   for (const n of names) { const c = all.find((x) => x.name === n && x.type !== 4); if (c) return c; }
   return undefined;
+}
+// the server owner's id (the channel list does not carry it): read once, then kept
+async function ownerId(env) {
+  if (!cache.owner) cache.owner = (await api(env, "GET", `/guilds/${env.GUILD_ID}`))?.owner_id || null;
+  return cache.owner;
 }
 async function role(env, name) { return (await guild(env)).roles.find((r) => r.name === (C.roles[name] || name)); }
 const mention = async (env, key) => { const c = await chan(env, key); return c ? `<#${c.id}>` : `#${key}`; };
@@ -179,6 +186,7 @@ async function cmdIssue(env, i) {
   if (t.owner_id !== u && !(await isStaff(env, i))) return reply({ content: "Only the person who started this post (or a maintainer) can copy it to GitHub." });
   const done = await env.STATE.get(`issue-done:${t.id}`);
   if (done) return reply({ content: `This post is already on GitHub: <${C.repo}/issues/${done}>` });
+  if (await env.STATE.get(`issue-req:${t.id}`)) return reply({ content: "This post is already on its way to GitHub. The link appears here within half an hour." });
   return reply({ content: `**Copy this post to a public GitHub issue?**\nThe issue gets the post's title (**${clip(t.name, 90)}**) and its first message, ` +
     "with a link back here. Your Discord name is not copied. Anyone can read GitHub issues. The link appears here within half an hour.",
     components: [row(btn("Yes, open the issue", `issue:confirm:${t.id}`, 1), btn("No", "issue:cancel"))] });
@@ -189,8 +197,14 @@ async function issueConfirm(env, i) {
   const t = await api(env, "GET", `/channels/${thread}`);
   const u = userOf(i).id;
   if (t.owner_id !== u && !(await isStaff(env, i))) return { type: 7, data: { content: "Only the person who started the post can do this.", components: [] } };
+  if (await env.STATE.get(`issue-done:${thread}`) || await env.STATE.get(`issue-req:${thread}`))
+    return { type: 7, data: { content: "This post is already on its way to GitHub.", components: [] } };
+  const day = new Date().toISOString().slice(0, 10), countKey = `issue-count:${u}:${day}`;
+  const used = Number(await env.STATE.get(countKey)) || 0;
+  if (used >= ISSUES_PER_DAY) return { type: 7, data: { content: `You have asked for ${ISSUES_PER_DAY} issues today. More tomorrow.`, components: [] } };
+  await env.STATE.put(countKey, String(used + 1), { expirationTtl: 2 * 86400 });
   const first = await api(env, "GET", `/channels/${thread}/messages/${thread}`).catch(() => null);
-  await env.STATE.put(`issue-req:${thread}`, JSON.stringify({ thread, title: t.name, body: first?.content || "",
+  await env.STATE.put(`issue-req:${thread}`, JSON.stringify({ thread, user: u, title: t.name, body: first?.content || "",
     link: `https://discord.com/channels/${env.GUILD_ID}/${thread}`, at: Date.now() }), { expirationTtl: 7 * 24 * 3600 });
   return { type: 7, data: { content: "Thank you. The issue is opened within half an hour, and its link is posted here.", components: [] } };
 }
@@ -406,9 +420,14 @@ async function markSolved(env, i) {
   if (solved) await api(env, "PATCH", `/channels/${t.id}`, { applied_tags: [...new Set([...(t.applied_tags || []), solved.id])].slice(0, 5) });
   const msg = Object.values(i.data.resolved.messages)[0];
   const helper = msg.author.id;
-  if (helper !== u && !msg.author.bot) await bonus(env, helper, C.xp.solved, "solved");
+  // one reward per post: marking it solved again (or another answer in it) gives no more XP
+  const rewarded = helper !== u && !msg.author.bot && !(await env.STATE.get(`solved-xp:${t.id}`));
+  if (rewarded) {
+    await env.STATE.put(`solved-xp:${t.id}`, helper, { expirationTtl: 400 * 86400 });
+    await bonus(env, helper, C.xp.solved, "solved");
+  }
   return { type: 4, data: { flags: NO_PREVIEWS, content: `**Solved.** The answer: ${`https://discord.com/channels/${env.GUILD_ID}/${t.id}/${msg.id}`}` +
-    (helper !== u && !msg.author.bot ? ` · thank you <@${helper}> (+${C.xp.solved} XP)` : ""), allowed_mentions: { users: [helper] } } };
+    (rewarded ? ` · thank you <@${helper}> (+${C.xp.solved} XP)` : ""), allowed_mentions: { users: rewarded ? [helper] : [] } } };
 }
 
 async function isStaff(env, i) {
@@ -535,6 +554,7 @@ async function countXP(env, s) {
       if (Date.now() - Date.parse(m.timestamp) < (C.antispam.window_s + 900) * 1000)
         s.recent.push({ id: m.id, channel_id: c.id, author: { id: m.author.id }, content: m.content, timestamp: m.timestamp });
       const u = (s.xp[m.author.id] ||= { xp: 0, msgs: 0, kudos: 0, last: 0 });
+      if (s.levels?.[m.author.id] === LEFT) delete s.levels[m.author.id];   // back on the server
       u.msgs++;
       const at = Date.parse(m.timestamp);
       if (at - (u.last || 0) >= C.xp.cooldown_s * 1000) { u.xp += lo + Math.floor(Math.random() * (hi - lo + 1)); u.last = at; }
@@ -550,6 +570,9 @@ async function countXP(env, s) {
   }
 }
 
+const LEFT = "left";               // s.levels[user]: the member left the server; their role is not tried again
+const gone = (e) => / 404 /.test(String(e)) && /10007|Unknown Member/.test(String(e));
+
 async function levelRoles(env, s) {
   const g = await guild(env);
   const lvRoles = C.levels.map(([lv, n]) => [lv, g.roles.find((r) => r.name === n)]).filter(([, r]) => r);
@@ -558,14 +581,17 @@ async function levelRoles(env, s) {
   for (const [u, v] of Object.entries(s.xp)) {
     const { level } = levelOf(v.xp);
     const earned = lvRoles.filter(([lv]) => level >= lv).pop();
-    if (!earned || s.levels[u] === earned[1].id) continue;
+    if (!earned || s.levels[u] === earned[1].id || s.levels[u] === LEFT) continue;
     try {
       await api(env, "PUT", `/guilds/${env.GUILD_ID}/members/${u}/roles/${earned[1].id}`);
       for (const [, r] of lvRoles) if (r.id !== earned[1].id) await api(env, "DELETE", `/guilds/${env.GUILD_ID}/members/${u}/roles/${r.id}`).catch(() => {});
       s.levels[u] = earned[1].id;
       if (general) await api(env, "POST", `/channels/${general.id}/messages`, { content: `<@${u}> reached level ${level} and is now **${earned[1].name}**.`,
                                                                                 allowed_mentions: { users: [u] } });
-    } catch (e) { console.log("level role", u, String(e)); }
+    } catch (e) {
+      if (gone(e)) s.levels[u] = LEFT;               // a member who left: recorded, so no run fails on them again
+      console.log("level role", u, String(e).slice(0, 160));
+    }
   }
 }
 
@@ -593,7 +619,11 @@ async function closeChallenge(env, s) {
   const text = win ? `**${title}** is won by <@${win.m.author.id}> with ${win.stars} ${STAR}. Congratulations!`
                    : `**${title}** closed with ${entries.length} entr${entries.length === 1 ? "y" : "ies"} and no stars. Next week's brief is open.`;
   await api(env, "POST", `/channels/${c.thread}/messages`, { content: text, allowed_mentions: { users: win ? [win.m.author.id] : [] } });
-  if (win) { const r = await role(env, "Challenge winner"); if (r) await api(env, "PUT", `/guilds/${env.GUILD_ID}/members/${win.m.author.id}/roles/${r.id}`); }
+  if (win) {
+    const r = await role(env, "Challenge winner");
+    try { if (r) await api(env, "PUT", `/guilds/${env.GUILD_ID}/members/${win.m.author.id}/roles/${r.id}`); }
+    catch (e) { console.log("winner role", String(e).slice(0, 160)); }   // the winner left: the challenge still closes
+  }
   const forum = await api(env, "GET", `/channels/${(await chan(env, "challenges")).id}`);
   const closed = (forum.available_tags || []).find((t) => t.name === "Closed");
   await api(env, "PATCH", `/channels/${c.thread}`, { applied_tags: closed ? [closed.id] : [], locked: true, archived: true });
@@ -659,7 +689,7 @@ async function antiSpam(env, s) {
     if (await env.STATE.get(key)) continue;
     await env.STATE.put(key, "1", { expirationTtl: 86400 });
     const member = await api(env, "GET", `/guilds/${env.GUILD_ID}/members/${h.user}`).catch(() => null);
-    if (!member || (member.roles || []).some((r) => staffIds.includes(r)) || g.owner_id === h.user) continue;
+    if (!member || (member.roles || []).some((r) => staffIds.includes(r)) || (await ownerId(env)) === h.user) continue;
     const until = new Date(Date.now() + C.antispam.timeout_s * 1000).toISOString();
     let done = "paused for an hour";
     try { await api(env, "PATCH", `/guilds/${env.GUILD_ID}/members/${h.user}`, { communication_disabled_until: until }); }
@@ -675,9 +705,17 @@ async function antiSpam(env, s) {
 async function welcomeNotes(env, s) {
   if (!C.welcome_dm || s.welcomeOff) return;
   s.welcomeSince ||= Date.now();
-  let members;
-  try { members = await api(env, "GET", `/guilds/${env.GUILD_ID}/members?limit=1000`); }
-  catch (e) { if (/ 403 /.test(String(e))) s.welcomeOff = true; console.log("members", String(e)); return; }
+  // the list comes 1000 at a time in order of user id, not of joining: read every page (up to MEMBER_PAGES)
+  const members = [];
+  let after = "0";
+  for (let page = 0; page < MEMBER_PAGES; page++) {
+    let got;
+    try { got = await api(env, "GET", `/guilds/${env.GUILD_ID}/members?limit=1000&after=${after}`); }
+    catch (e) { if (/ 403 /.test(String(e))) s.welcomeOff = true; console.log("members", String(e)); return; }
+    members.push(...got);
+    if (got.length < 1000) break;
+    after = got[got.length - 1].user.id;
+  }
   const fresh = members.filter((m) => !m.user.bot && Date.parse(m.joined_at) > s.welcomeSince &&
                                       Date.now() - Date.parse(m.joined_at) > 120000 && !m.pending);
   let left = 3;
@@ -698,22 +736,38 @@ async function welcomeNotes(env, s) {
   }
 }
 
+// every step runs on its own: one that fails is logged and the others still run, and what they did (cursors, folded
+// bonuses, roles given, the challenge) is saved whatever happens
 export async function tick(env) {
   const s = await load(env);
-  await countXP(env, s);
-  await levelRoles(env, s);
-  const step = async (name, fn) => { try { await fn(); } catch (e) { console.log(name, String(e)); } };
-  await step("anti-spam", () => antiSpam(env, s));
-  await step("help desk", async () => helpDesk(env, s, (await api(env, "GET", `/guilds/${env.GUILD_ID}/threads/active`)).threads));
-  await step("welcome", () => welcomeNotes(env, s));
-  if (s.challenge && !s.challenge.closed && Date.now() - (s.challenge.seen || 0) > 3600e3) {
-    try { await api(env, "GET", `/channels/${s.challenge.thread}`); s.challenge.seen = Date.now(); }
-    catch (e) { if (/ 404 /.test(String(e))) s.challenge = { ...s.challenge, closed: Date.now() }; }   // its post is gone
+  const failed = [];
+  const step = async (name, fn) => { try { await fn(); } catch (e) { failed.push(name); console.log(name, String(e)); } };
+  try {
+    await step("xp", () => countXP(env, s));
+    await step("level roles", () => levelRoles(env, s));
+    await step("anti-spam", () => antiSpam(env, s));
+    await step("help desk", async () => helpDesk(env, s, (await api(env, "GET", `/guilds/${env.GUILD_ID}/threads/active`)).threads));
+    await step("welcome", () => welcomeNotes(env, s));
+    await step("challenge", async () => {
+      if (s.challenge && !s.challenge.closed && Date.now() - (s.challenge.seen || 0) > 3600e3) {
+        try { await api(env, "GET", `/channels/${s.challenge.thread}`); s.challenge.seen = Date.now(); }
+        catch (e) { if (/ 404 /.test(String(e))) s.challenge = { ...s.challenge, closed: Date.now() }; }   // its post is gone
+      }
+      if (s.challenge && !s.challenge.closed && Date.now() >= s.challenge.closes) await closeChallenge(env, s);
+      if (!s.challenge || s.challenge.closed) await openChallenge(env, s);
+    });
+  } finally {
+    delete s.recent;
+    await save(env, s);
   }
-  if (s.challenge && !s.challenge.closed && Date.now() >= s.challenge.closes) await closeChallenge(env, s);
-  if (!s.challenge || s.challenge.closed) await openChallenge(env, s);
-  await save(env, s);
+  s.failed = failed;
   return s;
+}
+
+// /diag and /tick take the bot token as their key; with no token set (an empty or missing secret) nothing matches
+export function authorized(env, request) {
+  const token = String(env.DISCORD_BOT_TOKEN || "").trim();
+  return token.length >= 20 && request.headers.get("Authorization") === `Bot ${token}`;
 }
 
 export default {
@@ -721,7 +775,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET") return new Response("Form Studio bot is running.", { status: 200 });
     if (url.pathname === "/diag") {           // one Discord call, timed (Actions, with the bot token as the key)
-      if (request.headers.get("Authorization") !== `Bot ${env.DISCORD_BOT_TOKEN}`) return new Response("no", { status: 401 });
+      if (!authorized(env, request)) return new Response("no", { status: 401 });
       const t0 = Date.now();
       const r = await fetch(`${API}/guilds/${env.GUILD_ID}/channels`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
         "User-Agent": "DiscordBot (https://github.com/kaizensx/form-studio, 2.0) FormStudio" } });
@@ -729,9 +783,9 @@ export default {
       return Response.json({ status: r.status, ms: Date.now() - t0, kv: !!env.STATE, body: r.ok ? `${JSON.parse(body).length} channels` : body.slice(0, 300) });
     }
     if (url.pathname === "/tick") {           // run the cron by hand (Actions, with the bot token as the key)
-      if (request.headers.get("Authorization") !== `Bot ${env.DISCORD_BOT_TOKEN}`) return new Response("no", { status: 401 });
+      if (!authorized(env, request)) return new Response("no", { status: 401 });
       const s = await tick(env);
-      return Response.json({ users: Object.keys(s.xp).length, challenge: s.challenge });
+      return Response.json({ users: Object.keys(s.xp).length, challenge: s.challenge, failed: s.failed });
     }
     const body = await request.text();
     const ok = await verify(env.PUBLIC_KEY, request.headers.get("X-Signature-Ed25519") || "",

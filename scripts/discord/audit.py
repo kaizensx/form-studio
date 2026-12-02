@@ -2,7 +2,7 @@
 
     DISCORD_BOT_TOKEN=... DISCORD_GUILD_ID=... python scripts/discord/audit.py discord-audit.json
 
-For every text, announcement and voice channel and every thread (forum posts, active and archived) it counts:
+For every text, announcement and voice channel and every thread (forum and media posts, active and archived) it counts:
   bot      the Form Studio bot's messages
   owner    the server owner's messages
   members  everyone else's ordinary messages (what a wipe of "all" would also delete)
@@ -10,6 +10,10 @@ For every text, announcement and voice channel and every thread (forum posts, ac
   apps     other bots and webhooks
 It writes the counts as JSON and a table to the job summary. The redesign's dry run (redesign.py plan) reads this
 file to say what each step would delete. The message text is never written anywhere: only counts and dates.
+
+A count that is not complete is never silent: a channel or post that could not be read to the end carries `error`,
+and an archived-thread listing that failed is listed in `errors`. `redesign.py apply` refuses such an audit
+(`incomplete()`), because what it cannot count it cannot promise to keep.
 """
 from __future__ import annotations
 
@@ -21,7 +25,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import discord_api as d  # noqa: E402
 
-TEXTLIKE = (0, 2, 5, 13, 15)                   # text, voice (its text chat), announcement, stage, forum
+TEXTLIKE = (0, 2, 5, 13, 15, 16)               # text, voice (its text chat), announcement, stage, forum, media
+POSTS_ONLY = (15, 16)                          # a forum or media channel has no messages of its own, only posts
+THREAD_PARENTS = (0, 5, 15, 16)                # channels that hold threads or posts
 ORDINARY = {0, 19, 20, 21, 23}                 # default, reply, slash command, thread starter, context menu
 GROUPS = ("bot", "owner", "members", "system", "apps")
 
@@ -56,7 +62,8 @@ def tally(messages: list[dict], bot_id: str, owner_id: str) -> dict:
 
 
 def all_messages(channel_id: str) -> list[dict]:
-    """Every message in a channel, newest first, 100 at a time. Only the fields the counts need are kept."""
+    """Every message in a channel, newest first, 100 at a time. Only the fields the counts need are kept. A page that
+    fails raises DiscordError, even after earlier pages: a count that stopped early is never passed off as whole."""
     out, before = [], None
     while True:
         q = f"/channels/{channel_id}/messages?limit=100" + (f"&before={before}" if before else "")
@@ -65,8 +72,7 @@ def all_messages(channel_id: str) -> list[dict]:
         except d.DiscordError as e:
             if not out:
                 raise
-            print(f"  stopped early in {channel_id}: {str(e)[:120]}")
-            break
+            raise d.DiscordError(f"stopped early after {len(out)} messages: {str(e)[:120]}") from None
         if not page:
             break
         out += [{"id": m["id"], "type": m.get("type", 0), "timestamp": m.get("timestamp", ""),
@@ -79,11 +85,12 @@ def all_messages(channel_id: str) -> list[dict]:
     return out
 
 
-def threads_of(guild: str, channels: list[dict]) -> list[dict]:
-    """Active threads, and the archived public (and, when the bot may read them, private) threads of each channel."""
+def threads_of(guild: str, channels: list[dict], errors: list | None = None) -> list[dict]:
+    """Active threads, and the archived public and private threads of each channel. A listing that fails is added to
+    `errors` (channel, kind, reason): the threads it would have listed are not counted."""
     found = {t["id"]: t for t in d.call("GET", f"/guilds/{guild}/threads/active").get("threads", [])}
     for c in channels:
-        if c["type"] not in (0, 5, 15):
+        if c["type"] not in THREAD_PARENTS:
             continue
         for kind in ("public", "private"):
             before = None
@@ -91,7 +98,10 @@ def threads_of(guild: str, channels: list[dict]) -> list[dict]:
                 q = f"/channels/{c['id']}/threads/archived/{kind}?limit=100" + (f"&before={before}" if before else "")
                 try:
                     page = d.call("GET", q)
-                except d.DiscordError:
+                except d.DiscordError as e:
+                    if errors is not None:
+                        errors.append({"channel": c["id"], "name": c.get("name", ""), "kind": f"archived {kind} threads",
+                                       "error": str(e)[:160]})
                     break
                 for t in page.get("threads", []):
                     found.setdefault(t["id"], t)
@@ -113,7 +123,7 @@ def collect(guild: str) -> dict:
             continue
         row = {"id": c["id"], "name": c["name"], "type": c["type"], "category": cats.get(c.get("parent_id"), ""),
                "thread": False}
-        if c["type"] == 15:                      # a forum has no messages of its own, only posts
+        if c["type"] in POSTS_ONLY:              # a forum or media channel has no messages of its own, only posts
             row.update(tally([], me["id"], g["owner_id"]))
         else:
             try:
@@ -121,7 +131,8 @@ def collect(guild: str) -> dict:
             except d.DiscordError as e:
                 row.update(tally([], me["id"], g["owner_id"]), error=str(e)[:160])
         rows.append(row)
-    for t in threads_of(guild, channels):
+    errors: list = []
+    for t in threads_of(guild, channels, errors):
         row = {"id": t["id"], "name": t["name"], "type": t["type"], "thread": True,
                "parent": names.get(t.get("parent_id"), t.get("parent_id")), "parent_id": t.get("parent_id"),
                "owner_is": "bot" if t.get("owner_id") == me["id"] else "owner" if t.get("owner_id") == g["owner_id"]
@@ -132,7 +143,18 @@ def collect(guild: str) -> dict:
             row.update(tally([], me["id"], g["owner_id"]), error=str(e)[:160])
         rows.append(row)
     return {"guild": {"id": g["id"], "name": g["name"], "members": g.get("approximate_member_count")},
-            "bot_id": me["id"], "owner_id": g["owner_id"], "rows": rows, "totals": totals(rows)}
+            "bot_id": me["id"], "owner_id": g["owner_id"], "rows": rows, "totals": totals(rows), "errors": errors}
+
+
+def incomplete(audit: dict) -> list[str]:
+    """Why an audit cannot be trusted to say what a wipe would lose: rows that could not be read to the end and
+    thread listings that failed. Empty when the audit is complete."""
+    out = [f"#{r.get('name', r.get('id'))}: {r['error']}" for r in audit.get("rows", []) if r.get("error")]
+    out += [f"#{e.get('name') or e.get('channel')} ({e.get('kind', 'threads')}): {e.get('error', '')}"
+            for e in audit.get("errors", [])]
+    if "errors" not in audit:
+        out.append("the audit has no record of its thread listings: run the audit again")
+    return out
 
 
 def totals(rows: list[dict]) -> dict:
@@ -176,6 +198,9 @@ def main():
     audit = collect(guild)
     out.write_text(json.dumps(audit, indent=1, ensure_ascii=False), encoding="utf-8")
     md = f"### Discord messages, counted (nothing was changed)\n\n{table(audit)}\n"
+    gaps = incomplete(audit)
+    if gaps:
+        md += "\n**Not complete:** the redesign refuses this audit.\n" + "".join(f"- {g}\n" for g in gaps)
     print(md)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
