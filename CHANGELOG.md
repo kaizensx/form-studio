@@ -35,6 +35,7 @@
 
 ### Fixed
 
+- **A FreeCAD export script that fails says so.** The script Form Studio writes with a PartDesign export (`freecadcmd answer.py`) now exits with status 1 and lists the reasons on stderr when a step fails, the file or a state file is not written, or a written file does not open again with a valid solid that matches the design. FreeCAD's command line exits 0 after an error, so a failed rebuild used to look like a success. In FreeCAD's window the script raises an error instead of closing FreeCAD.
 - **FreeCAD export checks every step at its own size.** A step's deviation is measured against the volume it changes, with a small floor, instead of the whole part's. A 2.4 mm pocket in a 200 mm plate used to pass when FreeCAD left it out or turned it into a boss; now it fails, and the right pocket passes.
 - **A step that changes nothing is empty.** A feature that returns an equal solid goes in as an empty step, so strict no longer refuses it as frozen.
 - **A refused export keeps the previous one.** The export is written in a `<name>_pending` folder and moved next to the file only when FreeCAD saved it and it matches the design. A refused or failed export leaves the previous file, its script and its steps folder as they were, and keeps the failing script in the pending folder.

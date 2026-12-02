@@ -3417,7 +3417,8 @@ def build() -> MCPServer:
         refused or failed export leaves the previous one (file, script, steps) as it was. states: [{"file": "edited.FCStd", "values": {parameter: value}}] also saves the tree at those values
         next to it (a plain .FCStd name; nothing is written elsewhere), from the same script, each compared with Form
         Studio's build. The kept script is
-        self-contained: it rebuilds the file(s) next to itself without the step solids. The Params sheet is written
+        self-contained: it rebuilds the file(s) next to itself without the step solids, and exits with status 1 (the
+        reasons on stderr) when a step fails or a file it names is not written with a valid solid. The Params sheet is written
         only when a parameter drives a feature (column Drives says which); aliases that read as units or cells
         (W, T, t, H, C, d1) get a p_ prefix.
         out: the .FCStd path or a folder (default: the project's partdesign folder); the FreeCAD script that made it
