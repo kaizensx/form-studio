@@ -124,11 +124,13 @@ secrets `STATS_TOKEN` and `TUNING_SIGNING_KEY` when they exist. Without the Clou
 and deploys nothing.
 
 To start the statistics from zero (before a launch, say), run the workflow by hand (Actions › Telemetry service › Run
-workflow) with **reset** ticked. Only when the run is started by `kaizensx`, it deletes every row of every data table
+workflow) with **reset** ticked and **confirm** set to the exact words `empty the statistics`. Only when the run is
+started by `kaizensx`, it deletes every row of every data table
 (`days`, `rate`, `tuning`, `pings`, `tuning_history`, `marketing`, `crash_samples`) with `wrangler d1 execute
 form-telemetry --remote`, before the deploy, and prints the row counts before and after. The schema and
 `d1_migrations` stay. It cannot be undone: D1 Time Travel (`wrangler d1 time-travel restore`) is the only way back.
-Anyone else ticking it gets a warning and nothing is deleted; reset is off by default and pushes never reset.
+Anyone else ticking it gets a warning and nothing is deleted; with any other confirmation the run fails before it deletes
+or deploys anything; reset is off by default and pushes never reset.
 
 Owner steps, once:
 
