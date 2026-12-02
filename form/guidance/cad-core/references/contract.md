@@ -180,8 +180,8 @@ FREECAD FILES (.FCStd)
   or pointing the wrong way). A dimension "not carried" is a value the model lacks: compare it with the nearest
   candidates; "solid only" means no sketch or feature holds it, so constrain it in a sketch where it is a design
   value. Run it again after each fix.
-  A file with scripted objects (FeaturePython, Python proxies) is refused before FreeCAD opens it, since opening it
-  runs their code. Pass allow_python=True (CLI --allow-python) only for a file the person says they trust.
+  A file with scripted objects (FeaturePython, Python proxies, a type from a module that is not FreeCAD's own) is
+  refused before FreeCAD opens it, since opening it runs their code. Pass allow_python=True (CLI --allow-python) only for a file the person says they trust.
   freecad_partdesign is strict by default: a step with no native form, or a design of several solids, is refused,
   and nothing is written or replaced. Rebuild each refused step with the construction it names (refused[].use), or
   make the design one solid. strict=False (CLI --not-strict) writes such steps as frozen solids: a file to look at,
