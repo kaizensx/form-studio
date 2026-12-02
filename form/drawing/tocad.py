@@ -1417,7 +1417,8 @@ def run(st, path: str, name: str | None = None, create: bool = True, page: int =
     """Read the drawing, make the design (purpose "model"), build it in the kernel, project it again and compare.
     Status "ask" or "unreadable" makes nothing."""
     import hashlib
-    tiles = st.root / ".references" / "tiles" / hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12] \
+    # the tiles of one page of one file (the same folder drawing_views writes): two pages never share tiles
+    tiles = st.root / ".references" / "tiles" / f"{hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]}-p{page}" \
         if Path(path).is_file() else None
     conv = convert(path, name, page, tiles)
     if conv["status"] != "ready" or not create:
