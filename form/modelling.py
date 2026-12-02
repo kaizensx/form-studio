@@ -42,12 +42,12 @@ import re
 from . import edits, featureprog
 
 TREE_OPS = ("suppress", "restore", "move", "rename")
-SKETCH_KINDS = ("extrude", "cut", "revolve")
+SKETCH_KINDS = ("extrude", "cut", "revolve", "groove")   # groove: a revolve that cuts
 from .modelling_more import KINDS as MORE_KINDS  # noqa: E402
 
 KINDS = ("fillet", "chamfer", "hole", "pattern", "shell") + SKETCH_KINDS + MORE_KINDS
 ROLES = {"fillet": "finish", "chamfer": "finish", "hole": "interface", "pattern": "structure", "shell": "structure",
-         "extrude": "structure", "cut": "structure", "revolve": "structure"}
+         "extrude": "structure", "cut": "structure", "revolve": "structure", "groove": "structure"}
 EVIDENCE = "computed (B-rep)"
 RB_START = "# ---- Form Studio: rollback view (built up to one feature; never saved) ----"
 RB_END = "# ---- end of rollback view ----"
@@ -689,7 +689,7 @@ def _sketch_code(kind: str, fid: str, label: str, data: dict, axis: int | None =
     from . import handsketch
     lit = handsketch.literal(data, "        ")
     mode = "new" if new else "add" if kind in ("extrude", "revolve") else "cut"
-    if kind == "revolve":
+    if kind in ("revolve", "groove"):
         call = (f"handsketch.revolve(body, self._form_trail, sketch, v, {_q(fid)}, {int(axis)}, "
                 f"v[{_q(fid + '_angle')}], {_q(mode)}{extra})")
     else:
@@ -731,11 +731,12 @@ def _sketch_parts(kind, fid, n, data, o, ends=None):
     label = o.get("label") or f"{kind.capitalize()} {n}"
     params = handsketch.params(data, fid)
     axis = None
-    if kind == "revolve":
+    if kind in ("revolve", "groove"):
         axis = _revolve_axis(data, o.get("axis_entity"))
-        ang = _num(o, "angle", 0.1, 360, "The revolve angle", 360.0)
+        ang = _num(o, "angle", 0.1, 360, f"The {kind} angle", 360.0)
         params.append(_param(f"{fid}_angle", f"{label} angle", ang, 1, 360, fid, "degrees turned", step=1, unit="°"))
-        summary = f"{label}: the sketch turned {ang:g}° about line {axis}"
+        summary = f"{label}: the sketch turned {ang:g}° about line {axis}" + (", cut from the part" if kind == "groove"
+                                                                                else "")
     else:
         dflt = 10.0 if kind == "extrude" else 0.0
         depth = _num(o, "depth", 0, 5000, "The depth", dflt)
@@ -849,7 +850,9 @@ def get_sketch(st, p: dict, fid: str) -> dict:
     data = ast.literal_eval(node.value)
     vals = st.rev(p)["values"]
     solved = handsketch.solve(data, vals, fid + "_")
-    kind = "revolve" if "handsketch.revolve" in ast.unparse(fn) else "cut" if "\"cut\"" in ast.unparse(fn) or "'cut'" in ast.unparse(fn) else "extrude"
+    text = ast.unparse(fn)
+    cuts = "\"cut\"" in text or "'cut'" in text
+    kind = ("groove" if cuts else "revolve") if "handsketch.revolve" in text else "cut" if cuts else "extrude"
     return {"project": p["id"], "head": p["head"], "feature": fid, "kind": kind, "sketch": data, "solved": solved,
             "values": {k: vals[k] for k in vals if k.startswith(fid + "_")}, "evidence": "solved by form.sketch2d"}
 

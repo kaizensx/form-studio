@@ -1,4 +1,4 @@
-Sketch features: add_feature(kind="extrude" | "cut" | "revolve", sketch=...) (design_guide(topic="sketch")).
+Sketch features: add_feature(kind="extrude" | "cut" | "revolve" | "groove", sketch=...) (design_guide(topic="sketch")).
 The core contract is design_guide(topic="core").
 
 WHY A SKETCH
@@ -37,8 +37,8 @@ THE SCHEMA (exactly this; indexes are positions in the lists, from 0)
   "points" for a constraint's e / p; plane "XZ". Anything else is refused with the field's name.
 
 THE OTHER ARGUMENTS
-  extrude: depth (mm, along the plane's normal); cut: depth (0 = through all), into the part; revolve: angle
-  (degrees, default 360) and axis_entity, the index of the line it turns about (a profile edge on the axis, or a
+  extrude: depth (mm, along the plane's normal); cut: depth (0 = through all), into the part; revolve (adds) and
+  groove (cuts: a revolve that removes material, PartDesign's Groove): angle (degrees, default 360) and axis_entity, the index of the line it turns about (a profile edge on the axis, or a
   line with "construction": true; with exactly one construction line it may be left out). options= end conditions:
   end blind | through | next | face | vertex | offset | mid, end2, depth2, reverse, draft, thin, new_body (see
   add_feature). preview=True builds and reports, saves nothing: use it for the first try of every sketch.
@@ -52,8 +52,9 @@ EXAMPLE 1: A TURNED HUB (revolve of a half section)
                    {"k": "line", "p": [3, 4]}, {"k": "line", "p": [4, 5]}, {"k": "line", "p": [5, 0]}],
       "constraints": [{"k": "length", "e": [1], "value": 8, "name": "flange_t"},
                       {"k": "length", "e": [3], "value": 32, "name": "boss_h"}]})
-  Entity 5 runs from (0, 40) to (0, 0): the Z axis. A revolve adds material. A turned groove, a chamfer or a
-  stepped bore is drawn into the half section itself (the outline goes in and out where the groove is; the bore is
+  Entity 5 runs from (0, 40) to (0, 0): the Z axis. A revolve adds material; kind="groove" takes the same half
+  section and axis and cuts it from the part instead (an O-ring groove, a turned recess). A turned groove, a chamfer
+  or a stepped bore can also be drawn into the half section itself (the outline goes in and out where the groove is; the bore is
   the outline leaving the axis: start at [4, 0] instead of [0, 0] and turn about a construction line on x = 0). A
   straight bore through the axis is also a cut of a circle (example 3) on the end face.
 

@@ -1973,7 +1973,7 @@ def build() -> MCPServer:
         plain|counterbore|countersink; depth 0 = through), "pattern" (of = feature id; linear: axis, count, pitch;
         polar: axis, origin, count, angle; or from a picked edge), "shell" (thickness; pick the open face or none).
         picks: [{"at": [x, y, z]}] in mm, kept as stable queries, not indexes.
-        From a sketch: "extrude" | "cut" | "revolve", sketch = {"plane": {"datum": "XY"|"XZ"|"YZ", "offset": mm}
+        From a sketch: "extrude" | "cut" | "revolve" | "groove" (a revolve that cuts), sketch = {"plane": {"datum": "XY"|"XZ"|"YZ", "offset": mm}
         (or {"ref": datum id}, or picks on a face), "points": [[x, y], ...], "entities": [{"k": "line", "p": [i, j]},
         {"k": "circle", "p": [c], "r": r}, {"k": "arc", "p": [centre, start, end]}], "constraints": [...]}, indexes
         into points; depth (cut 0 = through), angle, axis_entity (the index of the line a revolve turns about; one
@@ -1981,7 +1981,7 @@ def build() -> MCPServer:
         section, a cut, holes): design_guide(topic="sketch"). Named dimensions become parameters "<feature>_<name>".
         options= end conditions, extrude/cut: end blind|through|next|face|vertex|offset|mid; to_at (face point),
         to (vertex), offset, reverse, draft; end2, depth2, to2_at, offset2, draft2; thin, thin_mode one|mid|two,
-        thin2; new_body. Revolve: end angle|face, angle2, mid, reverse.
+        thin2; new_body. Revolve and groove: end angle|face, angle2, mid, reverse.
         options= for: "sweep" (sketch profile; path sketch or path_picks; twist; cut, new_body), "loft" (sections:
         2+ sketches or {"at": [x, y, z]} for a flat face of the part; ruled), "rib" (open line; thickness; direction parallel|normal; flip), "mirror" (plane
         XY|XZ|YZ + plane_offset, datum id or {"at"}; of = ids, none = body), "draft" (face picks, angle, neutral,
