@@ -110,6 +110,9 @@
   form export fcstd <project> [--out f.FCStd] [--edit key=value ...]   a FreeCAD PartDesign feature tree (sketches,
                                      pads, holes, fillets, patterns, a Params spreadsheet), recomputed in FreeCAD and
                                      compared with Form Studio's solid (JSON)
+  form fcstd lint FILE [--dims JSON|@dims.json]        check any .FCStd: one Body, one solid backed by its Tip, only
+                                     native PartDesign features, features that change the solid, counts, volume,
+                                     boxes; --dims [{"name","value"}] says where each dimension is carried (JSON)
   form import <file.formstudio | file.formproj | conversation.json>   import; a clashing id gets a new one
   form formats                                          every file format Form Studio reads (kind, units), as JSON
   form import-reference <project> FILE [--name N]       keep a part, mesh, scan or zip of them as a reference
@@ -312,6 +315,9 @@ def main(argv=None):
     if argv[:2] == ["export", "fusion"]:          # a script for Autodesk Fusion that rebuilds a timeline (JSON)
         from .fusion import main as fusion_main
         return fusion_main(argv[2:])
+    if argv[:2] == ["fcstd", "lint"]:             # lint any .FCStd: one Body, one solid, native features, dimensions (JSON)
+        from .fcstd_lint import main as lint_main
+        return lint_main(argv[2:])
     if argv[:2] == ["export", "fcstd"]:           # a FreeCAD PartDesign feature tree, checked in FreeCAD (JSON)
         from .partdesign import main as fcstd_main
         return fcstd_main(argv[2:])
