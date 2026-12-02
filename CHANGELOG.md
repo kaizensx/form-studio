@@ -109,6 +109,7 @@ If you installed an earlier test build of Form Studio, download this release onc
   - In `compare_drawing`, isometric views no longer pull the shared scale, and a view at another sheet scale is placed at its own and marked so.
   - Two pages of one PDF no longer share cached tiles.
 - **Workspace memory without a race.** The window lets go of its 3D caches after a design closes only while Home is in front and no design is on its way, never under a design that is being opened.
+- **A design on its way always arrives or gives up.** The window's note that a design is being opened now ends when the design lands without a change of screen (the design or the conversation already in front, opened again), when it fails to open, and after 20 seconds at the latest. It once stayed on, and the window then kept its 3D caches for the rest of the session.
 
 #### Security
 

@@ -42,6 +42,12 @@ QtObject {
     property int workspacesAlive: 0     // design workspaces that exist now (Workspace.qml): one at most (Main.qml workLd)
     property int gpuReleases: 0         // times the window let go of its 3D caches after a design closed (Main.qml freeGpuCache)
     property bool opening: false        // a design is on its way to the screen (open / openConv until the screen changes)
+    // opening ends when the design or the conversation lands, even with no change of screen (a design opened from a
+    // design, a conversation of the design in front), and when the answer fails. Main.qml holds the GPU caches while
+    // it is true, so it must never stay true: the guard ends it after openingMaxMs whatever happened.
+    readonly property int openingMaxMs: 20000
+    onOpeningChanged: if (opening) _openingGuard.restart(); else _openingGuard.stop()
+    property Timer _openingGuard: Timer { interval: s.openingMaxMs; onTriggered: s.opening = false }
     property int homesAlive: 0          // Home screens that exist now (Home.qml): one at most (Main.qml homeLd)
     property var backdrop: null        // the room behind the panes of the screen in front (what Glass blurs): the 3D view, or the window's Room
     property bool floorGrid: false     // the 10 mm grid on the studio floor (the grid button beside the views)
@@ -511,12 +517,13 @@ QtObject {
             // screen back (a workspace with no design in it, on a machine slow enough to see it)
             if (pid !== id || !data) { if (pid === id) opening = false; return }
             screen = "work"; viewName = "iso"; blankCanvas = false
+            opening = false                                // landed, also when the screen was already "work"
             if (viewer) { showHead(); viewer.setView("iso", false) }
             if (data.project.auto_run !== false && !job) {
                 var st = F.vals(data.status)
                 for (var i = 0; i < st.length; i++) if (st[i].state !== "current") { run(); break }
             }
-        }, function (e) { fail(e); screen = "home"; pid = "" })
+        }, function (e) { if (pid === id) opening = false; fail(e); screen = "home"; pid = "" })
     }
     function refresh(withView) {
         // An answer that arrives after another design was opened belongs to the design that asked: it is dropped, so
@@ -1482,7 +1489,7 @@ QtObject {
         talkOpen = true
         opening = true
         return get("/conversations/" + id).then(function (r) {
-            if (convId !== id) return
+            if (convId !== id) { if (!convId) opening = false; return }      // another conversation opening ends it itself
             _take(r)
             chatAgent = r.agent; chatModel = r.model; chatEffort = r.effort || ""
             if (r.state === "running") _chatPoll.restart()
@@ -1567,14 +1574,15 @@ QtObject {
         var want = r.project && ds.some(function (d) { return d.project === r.project }) ? r.project : ds.length ? ds[ds.length - 1].project : ""
         if (want) {
             convNoDesign = false
-            if (want === pid && screen === "work") return
+            if (want === pid && screen === "work") { opening = false; return }     // already in front: no screen change
             // a design the shelf already lists opens at once (the shelf is brought up to date behind it); only one it
             // does not know yet waits for the shelf
             // (the shelf is brought up to date once the design is in front: reloaded at the same time, Home's cards
             // asked for their geometry again and the design's own state and view waited behind them)
             if (studio && studio.projects && studio.projects.some(function (p) { return p.id === want && !p.error })) {
                 return open(want, "conv").then(function (r) { reloadStudio(); return r }) }
-            return reloadStudio().then(function () { return open(want, "conv") })
+            return reloadStudio().then(function () { return open(want, "conv") },
+                                       function (e) { opening = false; fail(e) })
         }
         // nothing to show: the conversation's own "no design yet" state, never the Home question
         convNoDesign = true; steered = false; agentElsewhere = null       // first: pid "" below must not start a new chat
@@ -1582,6 +1590,7 @@ QtObject {
         draftValues = ({}); draftProv = ({})
         convNoDesign = true; designingSince = Date.now() / 1000
         screen = "designing"
+        opening = false                                    // also when "designing" was already in front
     }
     function openConvDesign(id) {     // the strip: the person picks one of the conversation's designs
         if (!id || id === pid) return Promise.resolve()
