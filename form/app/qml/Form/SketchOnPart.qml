@@ -950,7 +950,7 @@ Item {
                 icon: modelData.dim ? "ruler_dim" : ""; onClicked: modelData.run() } }
         CapChip { id: more; objectName: "sketchMore"; visible: so.on && so.fit.shown < so.offers.length; text: "More"; icon: "ellipsis"; on: moreMenu.opened
             tip: "What else the selection allows"; onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
-            PopMenu { id: moreMenu; objectName: "sketchMoreMenu"; y: parent.height + 10; x: Math.min(0, parent.width - width); width: 208
+            PopMenu { id: moreMenu; objectName: "sketchMoreMenu"; y: more.height + 10; x: Math.min(0, more.width - width); width: 208
                 model: so.offers.slice(so.fit.shown).map(function (o) { return { name: "sketchOffer-" + o.text, text: o.text, icon: o.dim ? "ruler_dim" : "", run: o.run } })
                 onClosed: area.forceActiveFocus() } }
         // the degrees of freedom the solver still has: 0 is a profile that can only be what was said
