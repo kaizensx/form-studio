@@ -482,9 +482,11 @@ class ResetInput(unittest.TestCase):
     def test_reset_is_guarded_and_covers_every_table(self):
         wf = (ROOT / ".github" / "workflows" / "telemetry-deploy.yml").read_text(encoding="utf-8")
         self.assertRegex(wf, r"reset:\n\s+description: .*\n\s+type: boolean\n\s+default: false")
+        self.assertRegex(wf, r"confirm:\n\s+description: .*\n\s+type: string\n\s+default: \"\"")
         step = wf[wf.index("- name: Reset the statistics data"):]
         step = step[:step.index("- name: Deploy the Worker")]
         for must in ("github.event_name == 'workflow_dispatch'", "inputs.reset", "github.actor == 'kaizensx'",
+                     "inputs.confirm == 'empty the statistics'",
                      "github.triggering_actor == 'kaizensx'", "steps.creds.outputs.ok == 'true'",
                      'd1 execute form-telemetry --remote --command', "Rows before", "Rows after"):
             self.assertIn(must, step)
@@ -496,6 +498,11 @@ class ResetInput(unittest.TestCase):
             made |= set(re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", m.read_text(encoding="utf-8"), re.I))
         self.assertEqual(tables, made)
         self.assertIn("DELETE FROM $t;", step)
+        # a ticked reset without the exact confirmation fails the run before anything is deleted or deployed
+        refused = wf[wf.index("- name: Reset refused (confirmation missing)"):wf.index("- name: Cloudflare credentials present?")]
+        self.assertIn("inputs.confirm != 'empty the statistics'", refused)
+        self.assertIn("exit 1", refused)
+        self.assertLess(wf.index("Reset refused (confirmation missing)"), wf.index("- name: Cloudflare credentials present?"))
 
 
 class DevelopmentRuns(unittest.TestCase):

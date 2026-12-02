@@ -3,8 +3,9 @@
 # repository has the secrets CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers", plus D1 edit) and
 # CLOUDFLARE_ACCOUNT_ID; without them the deploy job says so in a notice and stops. Optional secrets
 # TELEMETRY_STATS_TOKEN (the dashboard's bearer token) and TELEMETRY_TUNING_KEY (the tuning pack's Ed25519 seed, hex)
-# are copied to the Worker's own secrets when present. Run by hand with reset ticked (and only by kaizensx), it deletes
-# every row of every data table before the deploy and keeps the schema, printing the row counts before and after.
+# are copied to the Worker's own secrets when present. Run by hand with reset ticked and confirm set to the exact words
+# "empty the statistics" (and only by kaizensx), it deletes every row of every data table before the deploy and keeps
+# the schema, printing the row counts before and after.
 # docs/PRIVACY.md and services/telemetry/README.md say the rest.
 name: Telemetry service
 
@@ -20,6 +21,10 @@ on:
         description: "Delete every row of the statistics database (the schema is kept). Only kaizensx can run it."
         type: boolean
         default: false
+      confirm:
+        description: "With reset ticked, type exactly: empty the statistics. Anything else stops the run before any change."
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -62,6 +67,12 @@ jobs:
       run:
         working-directory: services/telemetry
     steps:
+      - name: Reset refused (confirmation missing)
+        if: github.event_name == 'workflow_dispatch' && inputs.reset && inputs.confirm != 'empty the statistics'
+        working-directory: .
+        run: |
+          echo "::error title=Reset not run::Reset needs confirm set to the exact words: empty the statistics. Nothing was deleted or deployed."
+          exit 1
       - name: Cloudflare credentials present?
         id: creds
         env:
@@ -108,6 +119,7 @@ jobs:
       - name: Reset the statistics data (owner only, schema kept)
         if: >-
           steps.creds.outputs.ok == 'true' && github.event_name == 'workflow_dispatch' && inputs.reset
+          && inputs.confirm == 'empty the statistics'
           && github.actor == 'kaizensx' && github.triggering_actor == 'kaizensx'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
