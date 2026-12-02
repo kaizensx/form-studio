@@ -354,7 +354,7 @@
       "openscad.exe",
       "*/openscad.exe"
      ],
-     "note": "the newest Windows snapshot (git c0ac8289); none was built on 2026-10-11"
+     "note": "the 2026-11-30 Windows snapshot, built from the same commit as the other platforms (git edbc49b3)"
     },
     "linux-x86_64": {
      "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.11.30-x86_64.AppImage",
@@ -367,12 +367,9 @@
    },
    "sources": [
     {
-     "url": "https://github.com/openscad/openscad/archive/21780e0987e72f6ea9ceaa5a8e2d41f58fe66b96.tar.gz",
-     "name": "SOURCE-OpenSCAD-2026.11.30-21780e09.tar.gz"
-    },
-    {
-     "url": "https://github.com/openscad/openscad/archive/c0ac8289f1c9db6f70891da5df3b4085b7eaf8b6.tar.gz",
-     "name": "SOURCE-OpenSCAD-2026.10.05-c0ac8289.tar.gz"
+     "url": "https://github.com/openscad/openscad/archive/edbc49b3e4ada43b4cb7762b43e233d30cf870c2.tar.gz",
+     "name": "SOURCE-OpenSCAD-2026.11.30-edbc49b3.tar.gz",
+     "sha256": "1adff6eefd0a00a755da663c75e56b44f96b62dcfb4094e0a64d3c47199a8e45"
     }
    ]
   },

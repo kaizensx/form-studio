@@ -18,6 +18,10 @@
 - **Newer programs.** The programs Form Studio installs move to the newest versions that passed the compatibility
   watch on every system: Bambu Studio 02.09.02.62, OrcaSlicer 2.5.3, OpenSCAD 2026.11.30, Blender 5.3.0 and
   Freerouting 2.6.0 (module set `modules-1.1.1`; earlier sets stay on the mirror for the versions that pin them).
+- **OpenSCAD's source matches its program.** The module set moves to `modules-1.1.2`: the same files as `modules-1.1.1`,
+  with the OpenSCAD 2026.11.30 source archive of the commit its builds report (git `edbc49b3`) in place of an older
+  commit's archive under the new name, and a correct Windows note. `modules-1.1.1` stays on the mirror; 1.1.2 replaces
+  it for every Form Studio version.
 
 ### For agents
 

@@ -296,8 +296,8 @@ the project's own release or tag archive). Settings › Modules installs a progr
 leaves a copy you installed yourself as it is; you can run that copy instead ("Use my own copy"). Form Studio runs
 each one as a separate program through its command line; none of their code is in Form Studio.
 
-- **Slicers** (the Slicing modules), each GNU AGPL-3.0: Bambu Studio 02.09.01.70 (https://github.com/bambulab/BambuStudio),
-  OrcaSlicer 2.5.1 (https://github.com/OrcaSlicer/OrcaSlicer), PrusaSlicer 2.9.7 (https://github.com/prusa3d/PrusaSlicer),
+- **Slicers** (the Slicing modules), each GNU AGPL-3.0: Bambu Studio 02.09.02.62 (https://github.com/bambulab/BambuStudio),
+  OrcaSlicer 2.5.3 (https://github.com/OrcaSlicer/OrcaSlicer), PrusaSlicer 2.9.7 (https://github.com/prusa3d/PrusaSlicer),
   SuperSlicer 2.5.59.13 (https://github.com/supermerill/SuperSlicer), QIDISlicer 1.2.5 (https://github.com/QIDITECH/QIDISlicer),
   ElegooSlicer 1.5.3.5 (https://github.com/elegooofficial/ElegooSlicer) and Snapmaker Orca 2.4.1
   (https://github.com/Snapmaker/OrcaSlicer). The source carried is each project's tag archive; the libraries their
@@ -310,18 +310,21 @@ each one as a separate program through its command line; none of their code is i
   `kicad-cli` runs for board checks (DRC, ERC) and board fab files; its reports and files are kept as KiCad wrote them.
   Form Studio reads `.kicad_pcb` files with its own parser (`form/board/sexpr.py`); no KiCad code and no third-party
   KiCad parser is in Form Studio.
-- **Freerouting** 2.5.0 (the Routing module; https://github.com/freerouting/freerouting, GPL-3.0): its release `.jar`
+- **Freerouting** 2.6.0 (the Routing module; https://github.com/freerouting/freerouting, GPL-3.0): its release `.jar`
   and the tag's source. It runs on **Eclipse Temurin** 25.0.5.1+2 (https://adoptium.net, the JRE builds of
   https://github.com/adoptium/temurin25-binaries; OpenJDK, GPL-2.0 with the Classpath Exception), carried for each
   platform with Adoptium's JDK source archive of the same build. Freerouting reads a Specctra .dsn Form Studio writes,
   and Form Studio reads its .ses back.
-- **Blender** 5.2.3 (https://www.blender.org, GPL-3.0-or-later; download.blender.org, with its source tarball). There is
+- **Blender** 5.3.0 (https://www.blender.org, GPL-3.0-or-later; download.blender.org, with its source tarball). There is
   no Intel Mac build of Blender 5, so on an Intel Mac Form Studio installs it as before.
 - **FreeCAD** 1.1.4 (https://www.freecad.org, LGPL-2.1-or-later; its GitHub release, with the release's source
   archive).
-- **OpenSCAD** (https://openscad.org, GPL-2.0-or-later): the official development snapshots from files.openscad.org,
-  2026.10.11 (git `21780e09`) on macOS and Linux and 2026.10.05 (git `c0ac8289`) on Windows, the newest there; the
-  source is the archive of each commit.
+- **OpenSCAD** (https://openscad.org, GPL-2.0-or-later): the official development snapshot 2026.11.30 from
+  files.openscad.org on macOS, Windows and Linux, all three built from git `edbc49b3` (what `openscad --info` reports).
+  OpenSCAD tags no snapshot, so the source is GitHub's archive of that commit
+  (`SOURCE-OpenSCAD-2026.11.30-edbc49b3.tar.gz`, with its SHA-256 in the lock), the commit each program reports being
+  checked before a new snapshot moves the lock. The `modules-1.1.1` set carries an older commit's source under the
+  2026.11.30 name; `modules-1.1.2` carries the matching one and replaces it for every Form Studio version.
 - **7-Zip** 26.06 (https://www.7-zip.org, GNU LGPL-2.1-or-later with BSD-3-Clause parts and the unRAR restriction;
   https://github.com/ip7z/7zip): on Windows only, to unpack FreeCAD's `.7z` and the files of KiCad's installer into
   Form Studio's folder (the installer itself is never run). With its source archive.
