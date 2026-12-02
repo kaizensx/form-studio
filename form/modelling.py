@@ -699,6 +699,26 @@ def _sketch_code(kind: str, fid: str, label: str, data: dict, axis: int | None =
             f"    from form import handsketch\n    sketch = {lit}\n    return {call}\n")
 
 
+def _revolve_axis(data: dict, given) -> int:
+    """The line a revolve turns about: axis_entity when given (it must be a line), else the sketch's one construction
+    line. Refused, naming axis_entity and the lines there are, when it is missing and not one construction line."""
+    ents = data.get("entities") or []
+    lines = [i for i, e in enumerate(ents) if e.get("k") == "line"]
+    said = ", ".join(f"{i}{' (construction)' if ents[i].get('construction') else ''}" for i in lines) or "none"
+    if given is None or given == -1:
+        cons = [i for i in lines if ents[i].get("construction")]
+        if len(cons) == 1:
+            return cons[0]
+        raise _err("A revolve needs axis_entity: the index in sketch.entities of the line it turns about.",
+                   f"Lines in this sketch: {said}. Give axis_entity=<index> (a profile edge on the axis, or a line "
+                   "with \"construction\": true beside the profile; one construction line is used on its own).")
+    if isinstance(given, bool) or not isinstance(given, (int, float)) or int(given) != given \
+            or not 0 <= int(given) < len(ents) or ents[int(given)].get("k") != "line":
+        raise _err(f"axis_entity={given!r} is not a line of the sketch.",
+                   f"axis_entity is the index in sketch.entities of a line. Lines: {said}.")
+    return int(given)
+
+
 def _sketch_parts(kind, fid, n, data, o, ends=None):
     """(params, code, summary, label) of one sketch feature. ends: (keyword arguments, their parameters, a summary
     suffix) of its end conditions (form/modelling_more.end_args)."""
@@ -712,7 +732,7 @@ def _sketch_parts(kind, fid, n, data, o, ends=None):
     params = handsketch.params(data, fid)
     axis = None
     if kind == "revolve":
-        axis = int(o.get("axis_entity", -1))
+        axis = _revolve_axis(data, o.get("axis_entity"))
         ang = _num(o, "angle", 0.1, 360, "The revolve angle", 360.0)
         params.append(_param(f"{fid}_angle", f"{label} angle", ang, 1, 360, fid, "degrees turned", step=1, unit="°"))
         summary = f"{label}: the sketch turned {ang:g}° about line {axis}"
@@ -813,8 +833,13 @@ def _sketch_node(source: str, fid: str):
         if isinstance(x, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "sketch" for t in x.targets) \
                 and isinstance(x.value, ast.Dict):
             return fn, x
-    raise _err(f"{fid} has no sketch.", "Features made from a sketch (extrude, cut, revolve) hold one: "
-               "`sketch = {...}` in their method.")
+    raise _err(f"{fid} has no sketch: it is written as code (build123d), and only features made from a sketch "
+               "(add_feature kind extrude, cut or revolve) hold one (`sketch = {...}` in their method).",
+               f"To make it a sketch feature: add_feature(kind=\"extrude\"|\"cut\"|\"revolve\", sketch={{...}}, "
+               f"after=\"{fid}\", preview=True) with the same profile (design_guide(topic=\"sketch\") has the schema "
+               f"and a revolve's half section), check the preview, add it without preview, then "
+               f"edit_design(ops=[{{\"op\": \"delete\", \"feature\": \"{fid}\"}}]). Its dimensions then become "
+               "parameters and it exports as a native sketch feature.")
 
 
 def get_sketch(st, p: dict, fid: str) -> dict:

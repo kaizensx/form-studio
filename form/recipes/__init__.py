@@ -92,8 +92,12 @@ def load_source(path: _Path, rid: str) -> Recipe:
     except Exception as e:
         tb = traceback.extract_tb(e.__traceback__)
         line = next((f.lineno for f in reversed(tb) if f.filename == str(path)), getattr(e, "lineno", None))
+        hint = "Fix the source and submit it again. It must define one subclass of Recipe."
+        if isinstance(e, ImportError):
+            from ..preflight import import_fix
+            hint = import_fix(getattr(e, "name", None) or "", str(e)) or hint
         raise RecipeError(f"Design source does not load: {type(e).__name__}: {e}" + (f" (line {line})" if line else ""), "",
-                          "Fix the source and submit it again. It must define one subclass of Recipe.")
+                          hint)
     found = [v for v in vars(mod).values() if isinstance(v, type) and issubclass(v, Recipe) and v is not Recipe
              and v.__module__ == name]
     if len(found) != 1:
