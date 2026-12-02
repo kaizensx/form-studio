@@ -467,6 +467,27 @@ class Watch(unittest.TestCase):
         self.assertEqual(upstream.program("slicer.orca", t)["version"], "2.5.1")   # the input is not changed
         self.assertEqual(watch.next_tag("modules-1.1.0"), "modules-1.1.1")
 
+    def test_bump_renames_a_single_file_programs_exe(self):
+        """A jar is its own exe: the 1.1.1 bump moved Freerouting to 2.6.0 but left exe at freerouting-2.5.0.jar."""
+        t = upstream.tools()
+        t["programs"] = [json.loads(json.dumps(p)) for p in t["programs"] if p["id"] == "freerouting"]
+        p = t["programs"][0]
+        p["version"] = "2.5.0"
+        p["platforms"]["all"].update(url="https://github.com/freerouting/freerouting/releases/download/v2.5.0/freerouting-2.5.0.jar",
+                                     exe=["freerouting-2.5.0.jar"])
+        p["sources"] = [{"url": "https://github.com/freerouting/freerouting/archive/refs/tags/v2.5.0.tar.gz",
+                         "name": "SOURCE-freerouting-2.5.0.tar.gz"}]
+        url = "https://github.com/freerouting/freerouting/releases/download/v2.7.0/freerouting-2.7.0.jar"
+        pr = [{"program": "freerouting", "from": "2.5.0", "to": "2.7.0", "platforms": ["macos-arm64"],
+               "files": {"all": {"url": url, "name": "freerouting-2.7.0.jar", "sha256": "ab" * 32}}}]
+        out = upstream.program("freerouting", watch.bump_tools(t, pr, sha_of=lambda u: "cd" * 32))
+        self.assertEqual(out["platforms"]["all"]["exe"], ["freerouting-2.7.0.jar"])
+        self.assertEqual(out["platforms"]["all"]["url"], url)
+
+    def test_the_pinned_freerouting_names_its_own_jar(self):
+        p = upstream.program("freerouting", upstream.tools())
+        self.assertEqual(p["platforms"]["all"]["exe"], [f"freerouting-{p['version']}.jar"])
+
     # OpenSCAD's source is pinned by commit: the 1.1.1 bump renamed the 2026.10.11 archive (21780e09) to 2026.11.30
     # and kept its URL and checksum. The binaries report edbc49b3 (`openscad --info`).
     OLD_SCAD = "21780e0987e72f6ea9ceaa5a8e2d41f58fe66b96"
