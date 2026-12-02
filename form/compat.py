@@ -27,9 +27,9 @@ RANGES: dict[str, tuple] = {
     "prusa": ("PrusaSlicer", "2.6", "2.9", "https://www.prusa3d.com/page/prusaslicer_424/"),
     "superslicer": ("SuperSlicer", "2.5", "2.5", "https://github.com/supermerill/SuperSlicer/releases"),
     "qidi": ("QIDISlicer", "1.0", "1.2", "https://github.com/QIDITECH/QIDISlicer/releases"),
-    "blender": ("Blender", "4.2", "5.2", "https://www.blender.org/download/"),
+    "blender": ("Blender", "4.2", "5.3", "https://www.blender.org/download/"),
     "freecad": ("FreeCAD", "0.21", "1.1", "https://www.freecad.org/downloads.php"),
-    "openscad": ("OpenSCAD", "2021.1", "2026.10", "https://openscad.org/downloads.html"),
+    "openscad": ("OpenSCAD", "2021.1", "2026.11", "https://openscad.org/downloads.html"),
 }
 
 # What a changed command line, file format or API looks like in each program's own words. Matched case-insensitively
