@@ -326,7 +326,8 @@ Window {
         Connections { target: Store
             function onScreenChanged() {
                 if (Store.screen === "home" && Store.workHeld && workLd.item) { if (arrive.target === workLd.item) arrive.stop(); leave.restart() }
-                else if (Store.screen !== "home") { leave.stop(); Store.releaseWork() } }
+                else if (Store.screen !== "home") { leave.stop(); freeGpuCache.stop(); Store.releaseWork() }
+                else if (Store.workspacesAlive === 0) freeGpuCache.restart() }
             function onWorkspacesAliveChanged() { if (Store.workspacesAlive === 0) freeGpuCache.restart(); else freeGpuCache.stop() } }
         // The 3D renderer keeps its caches per window, not per view: the shader resource bindings and pipelines a
         // workspace's View3D made (keyed by its own buffers and textures) outlived the view, 0.9 MB of heap a trip into
@@ -334,8 +335,12 @@ Window {
         // tests/journeys/workspace_freed.py). Once the workspace is gone, the window lets go of what nothing draws
         // with any more; the next design makes what it needs again. A frame later the allocator gives the freed pages
         // back to the system (glibc keeps them otherwise: Linux's resident memory grew while its heap in use did not).
+        // Only on Home with no design on its way: a design opened just before the 400 ms is built a slice per frame
+        // before its workspace counts as alive, and letting go then took the caches it was making from under it
+        // (journey smooth_slides, reenter); leaving Home stops the timer, and the next design keeps the caches.
         Timer { id: freeGpuCache; interval: 400
-            onTriggered: if (Store.workspacesAlive === 0) { win.releaseResources(); win.update(); trimHeap.restart() } }
+            onTriggered: if (Store.opening) restart()              // asked again once the design is in front or not coming
+                else if (Store.workspacesAlive === 0 && Store.screen === "home" && !Store.workHeld) { win.releaseResources(); win.update(); Store.gpuReleases++; trimHeap.restart() } }
         Timer { id: trimHeap; interval: 300; onTriggered: if (Store.workspacesAlive === 0) Bridge.trimHeap() }
         Loader { anchors.fill: parent
             active: Store.screen === "designing"; onLoaded: stage.enter(item); sourceComponent: Designing {} }

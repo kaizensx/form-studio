@@ -40,6 +40,8 @@ QtObject {
     property var toasts: []
     property var viewer: null          // the Viewport item; set by it
     property int workspacesAlive: 0     // design workspaces that exist now (Workspace.qml): one at most (Main.qml workLd)
+    property int gpuReleases: 0         // times the window let go of its 3D caches after a design closed (Main.qml freeGpuCache)
+    property bool opening: false        // a design is on its way to the screen (open / openConv until the screen changes)
     property int homesAlive: 0          // Home screens that exist now (Home.qml): one at most (Main.qml homeLd)
     property var backdrop: null        // the room behind the panes of the screen in front (what Glass blurs): the 3D view, or the window's Room
     property bool floorGrid: false     // the 10 mm grid on the studio floor (the grid button beside the views)
@@ -84,7 +86,7 @@ QtObject {
     function stageClicked(onPart) { if (screen === "work") paneCalm = !onPart }
     onTalkOpenChanged: talkCalm = false
     onChatAskingChanged: if (chatAsking) talkCalm = false
-    onScreenChanged: { talkCalm = false; focusView = false; paneCalm = false }      // (the pane folded by hand stays folded: remembered with the window, Main.qml)
+    onScreenChanged: { talkCalm = false; focusView = false; paneCalm = false; opening = false }      // (the pane folded by hand stays folded: remembered with the window, Main.qml)
     function toggleTalk() { if (focusView) { focusView = false; talkCalm = false; talkOpen = true } else if (talkOpen && talkCalm) talkCalm = false; else talkOpen = !talkOpen }
     property string convId: ""         // the open conversation; "" = a new one that is not saved yet
     property var conv: null            // its record: { id, title, project, agent, model, effort, resolved_model, cost_usd, … }
@@ -461,7 +463,7 @@ QtObject {
     }
     signal leavingWork()                 // Back, before the screen changes: the conversation pane leaves with the design (Main.qml)
     function home() {
-        steered = false; agentElsewhere = null; convNoDesign = false
+        steered = false; agentElsewhere = null; convNoDesign = false; opening = false
         if (screen === "work" || screen === "designing") leavingWork()
         // Back never holds the click: Home is built a slice per frame while the design fades out (Main.qml), the
         // workspace is taken down once Home is in front (releaseWork) and the design's state let go a frame after
@@ -499,6 +501,7 @@ QtObject {
         agentElsewhere = null; convNoDesign = false; showPlate = true
         _leave.stop(); workHeld = false
         pid = id
+        opening = true
         draftValues = ({}); draftProv = ({}); draftNote = ""; draftOrigin = ""; draftAgent = ""
         preview = null; draftError = null; feature = ""; compare = null; instructions = null; layers = null; section = null; ack = []
         slicerOpened = null
@@ -506,7 +509,7 @@ QtObject {
         return refresh(true).then(function () {
             // the person left for Home, or opened another design, while this one loaded: it does not take the
             // screen back (a workspace with no design in it, on a machine slow enough to see it)
-            if (pid !== id || !data) return
+            if (pid !== id || !data) { if (pid === id) opening = false; return }
             screen = "work"; viewName = "iso"; blankCanvas = false
             if (viewer) { showHead(); viewer.setView("iso", false) }
             if (data.project.auto_run !== false && !job) {
@@ -1477,6 +1480,7 @@ QtObject {
         chatItems = []; chatTools = ({}); chatLive = null; chatNext = 0; chatBusy = false; chatAttach = []; chatAsking = null
         convId = id
         talkOpen = true
+        opening = true
         return get("/conversations/" + id).then(function (r) {
             if (convId !== id) return
             _take(r)
@@ -1484,7 +1488,7 @@ QtObject {
             if (r.state === "running") _chatPoll.restart()
             chatFocus++
             return _landOnConv(r)
-        }, function (e) { fail(e); newChat(); loadConvs() })
+        }, function (e) { opening = false; fail(e); newChat(); loadConvs() })
     }
     // ── a conversation's designs: opening one lands on what it made; a strip when it made several ──
     // The engine keeps `designs` on the conversation ([{ project, role, ts, state }], roles made | concept |
