@@ -66,8 +66,8 @@ class VersionRanges(unittest.TestCase):
         self.assertIsNone(compat.explain("orca", "2.5.1", "Unknown option --load-filaments"))        # supported: not the cause
         self.assertIsNone(compat.explain("orca", "2.6.0", "Some objects are located over the boundary"))   # another kind
         self.assertIsNone(compat.explain("orca", "unknown", "Unknown option --x"))                   # cannot tell
-        self.assertIn("Blender 4.2–5.2", compat.explain("blender", "6.0.1", "AttributeError: 'Scene' has no attribute 'eevee'"))
-        self.assertIn("OpenSCAD 2021.1–2026.10", compat.explain("openscad", "2027.01.1", "Unknown export format: binstl"))
+        self.assertIn("Blender 4.2–5.3", compat.explain("blender", "6.0.1", "AttributeError: 'Scene' has no attribute 'eevee'"))
+        self.assertIn("OpenSCAD 2021.1–2026.11", compat.explain("openscad", "2027.01.1", "Unknown export format: binstl"))
 
 
 @unittest.skipIf(sys.platform.startswith("win"), "stand-in programs are POSIX scripts")
