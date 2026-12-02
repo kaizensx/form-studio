@@ -132,15 +132,14 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `HEAD` at `3d6baf62d` (2026-12-02). 12 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
+Base `origin/dev` at `d7aa260e6` (2026-12-02). 11 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
 | `cadbench-run` | merged | `936a31db1` 2026-12-02 `CAD Bench: retry a lost shard one task per job, each in a memory cg...` | merged into dev at `85ad599bf` on 2026-12-02 |
-| `ci-assets` | separate | `852826476` 2026-12-02 `Interface baselines from dev 21dc14a089` | its own history (8 commits, no common ancestor with the base): not meant to merge |
+| `ci-assets` | separate | `4af3ab908` 2026-12-02 `Benchmark suites for bd31171ef7` | its own history (13 commits, no common ancestor with the base): not meant to merge |
 | `cla-signatures` | ahead | `d9a496994` 2026-12-02 `CLA: start the signature record` | **1 commits not in the base (1 without a patch twin); would change `signatures/cla.json`; 0 of 3 added lines stand in the base** |
-| `compat-bump-1.1.1` | merged | `646601e50` 2026-12-02 `Modules: move to the newest versions that pass the compatibility wa...` | merged into dev at `d322ba744` on 2026-12-02 |
-| `dev` | merged | `06749a0d8` 2026-12-02 `Status: launch-fix-review merged` | merged into dev at `06749a0d8` on 2026-12-02 |
+| `dev` | merged | `d7aa260e6` 2026-12-02 `Merge fcstd-script-exit: a PartDesign export script that fails exit...` | merged into dev at `d7aa260e6` on 2026-12-02 |
 | `launch-bench-harness` | merged | `f4a45d4e7` 2026-12-02 `CAD Bench harness: the container stand-in test runs on a real task ...` | merged into dev at `365292bde` on 2026-12-02 |
 | `launch-drawing-reader` | merged | `3230dce42` 2026-12-02 `Status: the drawing reader branch` | merged into dev at `b55f4b3d9` on 2026-12-02 |
 | `launch-fcstd-lint` | merged | `ad2924aa9` 2026-12-02 `A check for any FreeCAD PartDesign file: inspect_fcstd and form fcs...` | merged into dev at `7dcbd6030` on 2026-12-02 |
