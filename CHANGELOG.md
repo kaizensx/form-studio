@@ -109,6 +109,7 @@ If you installed an earlier test build of Form Studio, download this release onc
   - In `compare_drawing`, isometric views no longer pull the shared scale, and a view at another sheet scale is placed at its own and marked so.
   - Two pages of one PDF no longer share cached tiles.
 - **Workspace memory without a race.** The window lets go of its 3D caches after a design closes only while Home is in front and no design is on its way, never under a design that is being opened.
+- **Complete sources on the module mirror.** GitHub's archive of a commit or tag leaves git submodules out, so OpenSCAD's source (manifold, Clipper2, OpenCSG, mimalloc) and SuperSlicer's (ArcWelderLib, its profiles) were incomplete. The mirror now also carries `SOURCE-OpenSCAD-2026.11.30-edbc49b3-complete.tar.gz` and `SOURCE-SuperSlicer-2.5.59.13-complete.tar.gz` with every submodule, and the `modules-1.1.1` set gained the OpenSCAD source of the commit its programs were built from. A new module build makes the complete archive for any source with submodules, and a version bump names it.
 
 #### Security
 
