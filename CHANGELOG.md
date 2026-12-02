@@ -101,7 +101,7 @@ If you installed an earlier test build of Form Studio, download this release onc
 - **A step that changes nothing is empty.** A feature that returns an equal solid goes in as an empty step, so strict no longer refuses it as frozen.
 - **A refused export keeps the previous one.** The export is written in a `<name>_pending` folder and moved next to the file only when FreeCAD saved it and it matches the design. A refused or failed export leaves the previous file, its script and its steps folder as they were, and keeps the failing script in the pending folder.
 - **No false success.** An export where FreeCAD saved nothing, or saved a Body with no solid or another solid, is an error, with or without strict. A `states[].file` must be a plain `.FCStd` name next to the export. A project name with a line break no longer breaks the export script.
-- **FreeCAD lint.** A dimension counts as an angle only when its name has the word (no longer "rectangle_width"). A whole number is compared with circle and pattern counts only when its kind or name says count. On large files the candidate limit is shared fairly between objects, keeping constraint and feature values first. `--dims @missing.json` is a clean JSON error.
+- **FreeCAD lint.** A dimension counts as an angle only when its name has the word (no longer "rectangle_width"). A whole number is compared with circle and pattern counts only when its kind or name says count, and a size word in the name wins ("holes_diameter" is a diameter). On large files the candidate limit is shared fairly between objects, keeping constraint and feature values first. `--dims @missing.json` is a clean JSON error.
 - **Drawings.**
   - A 16-bit greyscale PNG or TIFF scan is read with its lines.
   - Photos are turned upright by their EXIF orientation, in the drawing reader and `read_document`.
@@ -112,7 +112,7 @@ If you installed an earlier test build of Form Studio, download this release onc
 
 #### Security
 
-- **`inspect_fcstd` does not run a file's code.** Opening a `.FCStd` in FreeCAD runs the Python that its scripted objects carry. A file with FeaturePython objects or Python proxies is now refused before FreeCAD starts, and the refusal names the objects and modules. Pass `allow_python=True` (CLI `--allow-python`) only for a file you trust.
+- **`inspect_fcstd` checks a file for code before FreeCAD opens it.** Opening a `.FCStd` in FreeCAD runs the Python that its scripted objects carry. A file with FeaturePython objects, Python proxies or a type from a module that is not FreeCAD's own is now refused before FreeCAD starts, and the refusal names the objects and modules. A file the check cannot read plainly (an XML namespace, more than one `Document.xml`) is refused too, and FreeCAD opens a copy made of exactly the bytes that were checked. The check reads what FreeCAD is known to run on open; it is not a sandbox, so pass `allow_python=True` (CLI `--allow-python`) only for a file you trust, and open files from unknown sources with care.
 - **Size limits on FreeCAD files read for drawings.** Each zip member is read with a size cap. Only real shape files (`.brp`, `.brep`, `.bin`) are taken, so a `.list` name can no longer point the kernel at other files.
 - **The benchmark keeps its key out of artifacts.**
   - Every file a run keeps is scrubbed of the API key's value and of anything shaped like an Anthropic key, in the harness and again in CI before upload.
