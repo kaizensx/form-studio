@@ -42,12 +42,12 @@ import re
 from . import edits, featureprog
 
 TREE_OPS = ("suppress", "restore", "move", "rename")
-SKETCH_KINDS = ("extrude", "cut", "revolve")
+SKETCH_KINDS = ("extrude", "cut", "revolve", "groove")   # groove: a revolve that cuts
 from .modelling_more import KINDS as MORE_KINDS  # noqa: E402
 
 KINDS = ("fillet", "chamfer", "hole", "pattern", "shell") + SKETCH_KINDS + MORE_KINDS
 ROLES = {"fillet": "finish", "chamfer": "finish", "hole": "interface", "pattern": "structure", "shell": "structure",
-         "extrude": "structure", "cut": "structure", "revolve": "structure"}
+         "extrude": "structure", "cut": "structure", "revolve": "structure", "groove": "structure"}
 EVIDENCE = "computed (B-rep)"
 RB_START = "# ---- Form Studio: rollback view (built up to one feature; never saved) ----"
 RB_END = "# ---- end of rollback view ----"
@@ -689,7 +689,7 @@ def _sketch_code(kind: str, fid: str, label: str, data: dict, axis: int | None =
     from . import handsketch
     lit = handsketch.literal(data, "        ")
     mode = "new" if new else "add" if kind in ("extrude", "revolve") else "cut"
-    if kind == "revolve":
+    if kind in ("revolve", "groove"):
         call = (f"handsketch.revolve(body, self._form_trail, sketch, v, {_q(fid)}, {int(axis)}, "
                 f"v[{_q(fid + '_angle')}], {_q(mode)}{extra})")
     else:
@@ -697,6 +697,26 @@ def _sketch_code(kind: str, fid: str, label: str, data: dict, axis: int | None =
                 f"{_q(mode)}{extra})")
     return (f"@feature({_q(label)}, role=\"structure\")\ndef {fid}(self, v, body):\n"
             f"    from form import handsketch\n    sketch = {lit}\n    return {call}\n")
+
+
+def _revolve_axis(data: dict, given) -> int:
+    """The line a revolve turns about: axis_entity when given (it must be a line), else the sketch's one construction
+    line. Refused, naming axis_entity and the lines there are, when it is missing and not one construction line."""
+    ents = data.get("entities") or []
+    lines = [i for i, e in enumerate(ents) if e.get("k") == "line"]
+    said = ", ".join(f"{i}{' (construction)' if ents[i].get('construction') else ''}" for i in lines) or "none"
+    if given is None or given == -1:
+        cons = [i for i in lines if ents[i].get("construction")]
+        if len(cons) == 1:
+            return cons[0]
+        raise _err("A revolve needs axis_entity: the index in sketch.entities of the line it turns about.",
+                   f"Lines in this sketch: {said}. Give axis_entity=<index> (a profile edge on the axis, or a line "
+                   "with \"construction\": true beside the profile; one construction line is used on its own).")
+    if isinstance(given, bool) or not isinstance(given, (int, float)) or int(given) != given \
+            or not 0 <= int(given) < len(ents) or ents[int(given)].get("k") != "line":
+        raise _err(f"axis_entity={given!r} is not a line of the sketch.",
+                   f"axis_entity is the index in sketch.entities of a line. Lines: {said}.")
+    return int(given)
 
 
 def _sketch_parts(kind, fid, n, data, o, ends=None):
@@ -711,11 +731,12 @@ def _sketch_parts(kind, fid, n, data, o, ends=None):
     label = o.get("label") or f"{kind.capitalize()} {n}"
     params = handsketch.params(data, fid)
     axis = None
-    if kind == "revolve":
-        axis = int(o.get("axis_entity", -1))
-        ang = _num(o, "angle", 0.1, 360, "The revolve angle", 360.0)
+    if kind in ("revolve", "groove"):
+        axis = _revolve_axis(data, o.get("axis_entity"))
+        ang = _num(o, "angle", 0.1, 360, f"The {kind} angle", 360.0)
         params.append(_param(f"{fid}_angle", f"{label} angle", ang, 1, 360, fid, "degrees turned", step=1, unit="°"))
-        summary = f"{label}: the sketch turned {ang:g}° about line {axis}"
+        summary = f"{label}: the sketch turned {ang:g}° about line {axis}" + (", cut from the part" if kind == "groove"
+                                                                                else "")
     else:
         dflt = 10.0 if kind == "extrude" else 0.0
         depth = _num(o, "depth", 0, 5000, "The depth", dflt)
@@ -813,8 +834,13 @@ def _sketch_node(source: str, fid: str):
         if isinstance(x, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "sketch" for t in x.targets) \
                 and isinstance(x.value, ast.Dict):
             return fn, x
-    raise _err(f"{fid} has no sketch.", "Features made from a sketch (extrude, cut, revolve) hold one: "
-               "`sketch = {...}` in their method.")
+    raise _err(f"{fid} has no sketch: it is written as code (build123d), and only features made from a sketch "
+               "(add_feature kind extrude, cut or revolve) hold one (`sketch = {...}` in their method).",
+               f"To make it a sketch feature: add_feature(kind=\"extrude\"|\"cut\"|\"revolve\", sketch={{...}}, "
+               f"after=\"{fid}\", preview=True) with the same profile (design_guide(topic=\"sketch\") has the schema "
+               f"and a revolve's half section), check the preview, add it without preview, then "
+               f"edit_design(ops=[{{\"op\": \"delete\", \"feature\": \"{fid}\"}}]). Its dimensions then become "
+               "parameters and it exports as a native sketch feature.")
 
 
 def get_sketch(st, p: dict, fid: str) -> dict:
@@ -824,7 +850,9 @@ def get_sketch(st, p: dict, fid: str) -> dict:
     data = ast.literal_eval(node.value)
     vals = st.rev(p)["values"]
     solved = handsketch.solve(data, vals, fid + "_")
-    kind = "revolve" if "handsketch.revolve" in ast.unparse(fn) else "cut" if "\"cut\"" in ast.unparse(fn) or "'cut'" in ast.unparse(fn) else "extrude"
+    text = ast.unparse(fn)
+    cuts = "\"cut\"" in text or "'cut'" in text
+    kind = ("groove" if cuts else "revolve") if "handsketch.revolve" in text else "cut" if cuts else "extrude"
     return {"project": p["id"], "head": p["head"], "feature": fid, "kind": kind, "sketch": data, "solved": solved,
             "values": {k: vals[k] for k in vals if k.startswith(fid + "_")}, "evidence": "solved by form.sketch2d"}
 

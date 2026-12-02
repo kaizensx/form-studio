@@ -32,6 +32,7 @@ from . import __version__, advisor, config
 from . import render as rendering
 from .digest import impact_digest, job_digest
 from .digest import digest as _digest
+from .recipes.base import RecipeError
 from .studio import H, Studio, StudioError
 from .formats import extensions as _format_exts
 
@@ -193,6 +194,10 @@ async def _run(fn, *a, **kw):
             return fn(*a, **kw)
         except StudioError as e:
             raise _fail(e)
+        except RecipeError as e:                      # a refusal with its reason (a sketch, a design's own check)
+            pub = e.public()
+            raise _fail(StudioError(pub.pop("message"), pub.pop("hint", ""),
+                                    **{k: v for k, v in pub.items() if v}))
         except Exception as e:
             from . import crash                       # an unexpected error: a problem report (form/crash.py)
             crash.record_exception(e, "mcp")
@@ -343,6 +348,36 @@ def digest(st: Studio, pid: str) -> dict:
     return out
 
 
+def _quiet_pick(out: dict) -> dict:
+    """A picked or sketched add_feature's result without what the agent already knows or does not act on: the ops
+    (its own input, written as code), the picked face's query and box, the bounding box before, the features that
+    only loaded from their checkpoints. verbose=True keeps all of it."""
+    out = {k: v for k, v in out.items() if k != "ops"}
+    pk = out.get("picked")
+    if isinstance(pk, dict):
+        out["picked"] = {k: v for k, v in pk.items() if k not in ("box", "face", "query")}
+        if isinstance(pk.get("face"), dict):
+            out["picked"]["face_at"] = pk["face"].get("at")
+    pv = out.get("preview")
+    if isinstance(pv, dict):
+        pv = {k: v for k, v in pv.items() if k not in ("edit", "craft_notes") or v}
+        if isinstance(pv.get("bbox_mm"), dict):
+            pv["bbox_mm"] = pv["bbox_mm"].get("after")
+        if isinstance(pv.get("build_log"), list):
+            pv["build_log"] = [e for e in pv["build_log"] if e.get("status") != "checkpoint"]
+        pv.pop("edit", None)
+        out["preview"] = pv
+    return out
+
+
+def build_digest(st: Studio, pid: str, verbose: bool = False) -> dict:
+    """What a build tool (create_design, update_design, add_feature, edit_design) says about the design after it:
+    a short status by default (form/digest.short), get_project's whole view with verbose=True."""
+    from .digest import short
+    d = digest(st, pid)
+    return d if verbose else short(d)
+
+
 def _preflight(source: str, values: dict | None, mode: str, before: str | None = None, project: dict | None = None,
                before_values: dict | None = None) -> list:
     strict = before is None
@@ -463,10 +498,43 @@ def _timed_tools(mcp) -> None:
 
     def tool(*a, **kw):
         if a and callable(a[0]) and not kw:              # @mcp.tool without parentheses
-            return plain(usage_log.wrap_tool(a[0]))
+            return plain(_explained(usage_log.wrap_tool(a[0])))
         deco = plain(*a, **kw)
-        return lambda fn: deco(usage_log.wrap_tool(fn))
+        return lambda fn: deco(_explained(usage_log.wrap_tool(fn)))
     mcp.tool = tool
+
+
+#: where to read the input's form when a tool fails on input it could not use (a tool without an entry: its own
+#: description)
+INPUT_GUIDES = {"add_feature": 'design_guide(topic="sketch") for a sketch\'s form and worked examples',
+                "edit_sketch": 'design_guide(topic="sketch")', "get_sketch": 'design_guide(topic="sketch")',
+                "create_design": 'design_guide(topic="core")', "edit_design": "edit_design's description"}
+
+
+def _explained(fn):
+    """A tool that never fails with a bare "Error executing tool <name>": an unexpected error (already recorded as a
+    problem report by _run) comes back as a tool error that names its class and its message and says where the
+    input's form is written, so the agent changes the input instead of guessing again."""
+    import functools
+    import inspect
+    if not inspect.iscoroutinefunction(fn):
+        return fn
+    name = getattr(fn, "__name__", "")
+
+    @functools.wraps(fn)
+    async def run(*a, **kw):
+        try:
+            return await fn(*a, **kw)
+        except Exception as e:
+            from mcp.server.mcpserver.exceptions import MCPServerError
+            from mcp.shared.exceptions import MCPError
+            if isinstance(e, (MCPServerError, MCPError)):     # a deliberate refusal, or the protocol's own
+                raise
+            text = " ".join(str(e).split())[:MESSAGE_MAX // 2] or "(no message)"
+            raise ToolError(f"{name} could not use this input: {type(e).__name__}: {text}\nHint: Read "
+                            f"{INPUT_GUIDES.get(name, 'its description')}, change the input and call again; the same "
+                            "input fails the same way.") from e
+    return run
 
 
 def build() -> MCPServer:
@@ -596,7 +664,10 @@ def build() -> MCPServer:
         holder, mechanism...). topic="core" (default) returns the contract for a design written as code, the rules,
         the staged workflow and a complete example that builds; it leads with skeleton first, one validated feature
         at a time (a FeatureDesign, 2 retries per feature, then defer). topic="index" lists every guide with when
-        to read it: read the one for the work in front of you. Other topics, for complex designs: surfacing,
+        to read it: read the one for the work in front of you. The core's parts, one topic each: sketch (the exact
+        sketch schema of add_feature extrude/cut/revolve, with worked examples: a revolve's half section, a cut,
+        holes), hardware (form.parts), assemblies, marks (text and patterns), robust (a build that fails or looks
+        wrong), openscad, example_recipe (a whole Recipe-class design). Other topics, for complex designs: surfacing,
         mechanisms, organic, texture, aesthetics, dfm (design for printing; not applicable when purpose="model"),
         reference_parts (meshes to rebuild as clean editable CAD: analyze, plan, write, compare, refine),
         hybrid (a construction route per feature: kernel, subd_cage, sculpt_recon or procedural, and when to model a
@@ -1029,7 +1100,7 @@ def build() -> MCPServer:
                             run: bool = True, language: str = "python", references: list[str] | None = None,
                             purpose: str | None = None, process: str | None = None, plan: str = "",
                             relation: str = "", partial: bool = True, refine: str = "auto", preflight: str = "block",
-                            ctx: Context = None) -> list:
+                            verbose: bool = False, ctx: Context = None) -> list:
         """Create a project from your own design code (see design_guide): one Python file defining one Recipe subclass,
         built with build123d. Form Studio builds it and returns a six-view sheet and a section to look at; with
         run=True it also exports STEP and STL and runs the checks (and, for a design whose purpose is "print", the
@@ -1041,7 +1112,7 @@ def build() -> MCPServer:
         (`from form.featureprog import FeatureDesign, feature`; one `@feature("Label")` method per feature,
         `def eyes(self, v, body): return body_after`, the first gets body=None) skips a failing feature and goes on,
         and keeps a checkpoint per feature, so update_design(feature=, code=) rebuilds only that feature and later ones.
-        Several parts: declare assembly() (design_guide, ASSEMBLIES): parts with attach=, joints with parent= (chains: a
+        Several parts: declare assembly() (design_guide(topic="assemblies")): parts with attach=, joints with parent= (chains: a
         joint moves everything attached below it), Mate() for pins and threads. A declaration that cannot be used
         (unknown part, a loop, two parents) is refused with the reason; the assembly checks then run in their own time
         budget and say which joint ranges they reached.
@@ -1052,7 +1123,8 @@ def build() -> MCPServer:
         purpose: "print" (for 3D printing) or "model" (just a 3D model; not sliced, no print checks). Omitted: the
         person's default. process (models only): cnc, laser, injection, casting, sheet_metal, render, cad, other.
         plan: the brief id from design_brief/plan_design. A complex brief (a mechanism, an organic or styled form, a
-        texture, several parts) is refused without one; one brief serves every design of the request.
+        texture, several parts) is refused without one unless it is already a full specification (dimensions given,
+        or one solid named after a mechanism): it builds, with staged_advice. One brief serves the whole request.
         relation: in Form Studio's chat, when the conversation already has a design in front, say what this code is to
         it: "replaces" (a new revision of that design), "part_of" (one more part of that design, e.g. the lid of a
         box), "alternative" (a separate design in its family) or "new" (an unrelated design). One request makes one
@@ -1064,7 +1136,8 @@ def build() -> MCPServer:
         back at once (a constraint its own values violate, a name or keyword build123d and form.craft do not have,
         a parameter that is read but not declared, a Polygon wound clockwise and extruded upward, a thread pair
         that does not engage); "block" (default) refuses on errors, "warn" builds anyway, "off" skips it.
-        Returns the project (with the proof sheet when the brief has a contract), a six-view sheet and a section: look."""
+        Returns a short status (verdict, what blocks, checks that did not pass, the proof sheet; verbose=True: the
+        whole project as get_project gives it), a six-view sheet and a section: look."""
         st = studio()
         from . import staged
         if refine not in ("auto", "off", "on", ""):
@@ -1080,8 +1153,9 @@ def build() -> MCPServer:
         if relation in ("replaces", "part_of") and not front:
             raise ToolError(f"relation=\"{relation}\" needs a design in front of this conversation, and there is none. "
                             "Leave relation out.")
+        advice = None
         if language == "python":
-            await _run(staged.require_plan, st, f"{name}. {brief}", source, plan)
+            advice = (await _run(staged.require_plan, st, f"{name}. {brief}", source, plan)).get("advice")
         pre = await _run(_preflight, source, values, preflight) if language == "python" else []
         if relation in ("replaces", "part_of"):
             if relation == "replaces":
@@ -1100,6 +1174,8 @@ def build() -> MCPServer:
                 await _run(staged.attach_pending, st, front, plan)
             _made(front, "create_design", role="continued")
             res: dict[str, Any] = {"relation": relation, "head": p["head"]}
+            if advice:
+                res["staged_advice"] = advice
             if refine == "off":
                 from .refine import jobs
                 await _run(jobs.set_project, st, front, "off")
@@ -1108,7 +1184,7 @@ def build() -> MCPServer:
                 res["refinement"] = rf
             if run:
                 res["pipeline"] = await _pipeline_after(st, front)
-            res["project"] = await _run(digest, st, front)
+            res["project"] = await _run(build_digest, st, front, verbose)
             return await _with_views(st, front, res)
         draft = "draft-" + uuid.uuid4().hex[:10]
         act(None, "design", f"Writing a new design: {name}", ctx, draft=draft)
@@ -1128,7 +1204,9 @@ def build() -> MCPServer:
         job = None
         if run:
             job = await _pipeline_after(st, p["id"])
-        res = await _run(digest, st, p["id"])
+        res = await _run(build_digest, st, p["id"], verbose)
+        if advice:
+            res = {**res, "staged_advice": advice}
         if rf:
             res = {**res, "refinement": rf}
         if pre:
@@ -1152,7 +1230,7 @@ def build() -> MCPServer:
     async def update_design(project: str, source: str = "", note: str = "", values: dict[str, float] | None = None,
                             expect_head: int | None = None, run: bool = True, language: str | None = None,
                             feature: str = "", code: str = "", partial: bool = False, preflight: str = "block",
-                            ctx: Context = None) -> list:
+                            verbose: bool = False, ctx: Context = None) -> list:
         """Replace a design's code as a new revision (history keeps every version). To change one feature, a helper or
         a parameter, use edit_design: it sends only what changes. Existing parameter values carry over;
         changing a default does not change a saved value, so pass values={...} to change them. New parameters start at
@@ -1164,6 +1242,7 @@ def build() -> MCPServer:
         stays) and returns its diagnosis, unless partial=True, which saves the revision with it left out (release
         blocked). result.build_log says per feature whether it was built, loaded from its checkpoint or skipped.
         preflight: as create_design (an update is refused only for errors this source introduces).
+        verbose=True: the whole project as get_project gives it, instead of the short status.
         For a briefed design, critique(project) the revision before asking for release."""
         st = studio()
         if bool(feature) != bool(code) or (feature and source):
@@ -1209,13 +1288,13 @@ def build() -> MCPServer:
             res["pipeline"] = await _pipeline_after(st, project)
             if res["pipeline"]["state"] == "running":
                 res["next"] = res["pipeline"].pop("next") + " Look at the sheet meanwhile."
-        res["project"] = await _run(digest, st, project)
+        res["project"] = await _run(build_digest, st, project, verbose)
         return await _with_views(st, project, res)
 
     @mcp.tool(annotations=RW, structured_output=False, meta=ALWAYS)
     async def edit_design(project: str, ops: list[dict], expect_head: int | None = None, note: str = "",
                           run: bool = True, partial: bool = False, preflight: str = "block", look: bool = True,
-                          ctx: Context = None) -> list:
+                          verbose: bool = False, ctx: Context = None) -> list:
         """Edit a design's code by naming what changes: one build, one revision. Send ops, not the file.
         ops, applied in order, all checked before any is applied (every problem comes back at once):
         {"op": "replace", "feature": "holes", "code": "def holes(self, v, body): ..."}  one feature method;
@@ -1242,7 +1321,8 @@ def build() -> MCPServer:
         "off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
         Returns head, source_sha, changed (only the features built again: status, seconds, volume change), reused
         (how many loaded from checkpoints), the proof sheet (requirement, measured, tolerance, evidence, status)
-        when the design has a contract or expects=, failing checks, and with look=True the six-view sheet."""
+        when the design has a contract or expects=, failing checks, and with look=True the six-view sheet;
+        verbose=True adds the whole project as get_project gives it."""
         st = studio()
         if preflight not in ("block", "warn", "off"):
             raise ToolError('preflight is "block" (the default), "warn" or "off".')
@@ -1279,6 +1359,8 @@ def build() -> MCPServer:
         if bad:
             res["checks_to_look_at"] = bad
         res["release_gate"] = {"ready": d["release_gate"]["ready"], "blocking": d["release_gate"]["blocking"]}
+        if verbose:
+            res["project"] = d
         if not look:
             return [json.dumps(res, indent=1, default=str)]
         return await _with_views(st, project, res)
@@ -1873,9 +1955,11 @@ def build() -> MCPServer:
                           depth: float | None = None, of: str = "", mode: str = "", count: int | None = None,
                           pitch: float | None = None, angle: float | None = None, axis: Any = None,
                           origin: list[float] | None = None, preview: bool = False, sketch: dict | None = None,
-                          axis_entity: int | None = None, options: dict | None = None, ctx: Context = None):
-        """Add a feature to a Python design as a new revision, built in the kernel; returns the head, build_log and
-        a six-view sheet and a section: look. A failure makes no revision and returns the diagnosis (partial=True
+                          axis_entity: int | None = None, options: dict | None = None, verbose: bool = False,
+                          ctx: Context = None):
+        """Add a feature to a Python design as a new revision, built in the kernel; returns the head, build_log, a
+        short status (verbose=True: the whole project) and a six-view sheet and a section: look. A failure makes no
+        revision and returns the diagnosis, naming the input it could not use (partial=True
         saves it left out, release blocked). preview=True builds and reports, saves nothing. Remove: remove_feature.
         kind="code" (a FeatureDesign): feature = id, code = `def <feature>(self, v, body): return body_after`,
         label/role, after (default: last); earlier features load from checkpoints. Parts it adds:
@@ -1889,12 +1973,15 @@ def build() -> MCPServer:
         plain|counterbore|countersink; depth 0 = through), "pattern" (of = feature id; linear: axis, count, pitch;
         polar: axis, origin, count, angle; or from a picked edge), "shell" (thickness; pick the open face or none).
         picks: [{"at": [x, y, z]}] in mm, kept as stable queries, not indexes.
-        From a sketch: "extrude" | "cut" | "revolve", sketch = {plane, points, entities, constraints} (get_sketch;
-        plane {"datum": "XY"|"XZ"|"YZ", "offset"}, {"ref": datum id} or picks on a face), depth (cut 0 = through),
-        angle, axis_entity. Named dimensions become parameters "<feature>_<name>".
+        From a sketch: "extrude" | "cut" | "revolve" | "groove" (a revolve that cuts), sketch = {"plane": {"datum": "XY"|"XZ"|"YZ", "offset": mm}
+        (or {"ref": datum id}, or picks on a face), "points": [[x, y], ...], "entities": [{"k": "line", "p": [i, j]},
+        {"k": "circle", "p": [c], "r": r}, {"k": "arc", "p": [centre, start, end]}], "constraints": [...]}, indexes
+        into points; depth (cut 0 = through), angle, axis_entity (the index of the line a revolve turns about; one
+        "construction": true line is used on its own). The exact schema and worked examples (a revolve's half
+        section, a cut, holes): design_guide(topic="sketch"). Named dimensions become parameters "<feature>_<name>".
         options= end conditions, extrude/cut: end blind|through|next|face|vertex|offset|mid; to_at (face point),
         to (vertex), offset, reverse, draft; end2, depth2, to2_at, offset2, draft2; thin, thin_mode one|mid|two,
-        thin2; new_body. Revolve: end angle|face, angle2, mid, reverse.
+        thin2; new_body. Revolve and groove: end angle|face, angle2, mid, reverse.
         options= for: "sweep" (sketch profile; path sketch or path_picks; twist; cut, new_body), "loft" (sections:
         2+ sketches or {"at": [x, y, z]} for a flat face of the part; ruled), "rib" (open line; thickness; direction parallel|normal; flip), "mirror" (plane
         XY|XZ|YZ + plane_offset, datum id or {"at"}; of = ids, none = body), "draft" (face picks, angle, neutral,
@@ -1904,6 +1991,20 @@ def build() -> MCPServer:
         about; a face pick; or through 3 points), "datum_axis" (through 2 points; base + origin; edge_at; planes)."""
         st = studio()
         from . import modelling
+        options = dict(options or {})
+        if "picks" in options:                       # picks written inside options: the same picks
+            extra = options.pop("picks")
+            if not isinstance(extra, list):
+                raise ToolError("options.picks is a list of {\"at\": [x, y, z]}; give it as picks=[...].")
+            picks = list(picks or []) + extra
+        if isinstance(sketch, dict) and isinstance(sketch.get("plane"), dict) \
+                and any(k in sketch["plane"] for k in ("picks", "at")):   # a sketch on a picked face
+            pl = sketch["plane"]
+            at = pl.get("picks") or [{"at": pl["at"]}]
+            if not isinstance(at, list):
+                raise ToolError('sketch.plane.picks is [{"at": [x, y, z]}]: a point on the flat face to sketch on.')
+            picks = list(picks or []) + at
+            sketch = {**sketch, "plane": {"datum": "XY", "offset": 0}}    # replaced by the picked face's plane
         if kind in modelling.KINDS:
             o = {k: x for k, x in dict(radius=radius, length=length, thickness=thickness, standard=standard or None,
                                         size=size if kind == "hole" else None, fit=fit or None, nominal=nominal, d=d,
@@ -1929,6 +2030,8 @@ def build() -> MCPServer:
             if not preview:
                 act(project, "design", f"Adding {kind}", ctx, draft=draft)
             out = await _run(go_pick)
+            if not verbose:
+                out = _quiet_pick(out)
             if not out["saved"]:
                 return [json.dumps(out, indent=1, default=str)]
             act(project, "commit", f"r{out['head']:02d}: {out['summary']}", ctx, draft=draft)
@@ -1960,7 +2063,7 @@ def build() -> MCPServer:
             rf = _refine_after(st, project, ctx)
             if rf:
                 out["refinement"] = rf
-            out["project"] = await _run(digest, st, project)
+            out["project"] = await _run(build_digest, st, project, verbose)
             return await _with_views(st, project, out)
         if at is None or normal is None:
             raise ToolError(f'kind="{kind}" needs at and normal (a point on a flat face and its outward normal).')
@@ -3121,21 +3224,35 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
                                           open_world_hint=False))
-    async def freecad_partdesign(project: str, out: str = "", edit: dict | None = None, ctx: Context = None) -> dict:
+    async def freecad_partdesign(project: str, out: str = "", edit: dict | None = None, strict: bool = True,
+                                 states: list[dict] | None = None, ctx: Context = None) -> dict:
         """The design as a native FreeCAD PartDesign feature tree (.FCStd) with editable history, built and checked in
         FreeCAD's command line (freecadcmd). Sketches (Sketcher constraints, named dimensions), Pad, Pocket,
         Revolution, Groove, Fillet, Chamfer, Hole (ISO size when it matches), LinearPattern, PolarPattern and
         Thickness; a "Params" spreadsheet holds every parameter and the feature sizes are expressions on its cells.
-        A feature of free code is decomposed into sketch + Pad/Pocket where it is a prism, else it is a frozen solid.
+        A feature of free code is rebuilt natively where it can be: rounded and bevelled edges as Fillet and Chamfer,
+        each added or cut piece as sketch + Pad/Pocket (a prism, or through all), sketch + Revolution/Groove (a
+        solid of revolution about any axis, or a revolved tool the solid trims) or a Loft between two caps.
+        strict (default True): the file is written only when it is native through and through (one Body, one solid,
+        its Shape backed by its Tip, only PartDesign features, sketches and datums); a step with no native form is
+        refused: the error lists refused[] with the feature, why, and the native construction to use (use), and
+        nothing is saved. strict=False (not native) writes such a step, or only its leftover piece, frozen: a Boolean
+        whose tool is a baked solid, reported "frozen" or "partial"; a design of several solids gets one Body per
+        part. states: [{"file": "edited.FCStd", "values": {parameter: value}}] also saves the tree at those values
+        next to it, from the same script, each compared with Form Studio's build. The kept script is
+        self-contained: it rebuilds the file(s) next to itself without the step solids. The Params sheet is written
+        only when a parameter drives a feature (column Drives says which); aliases that read as units or cells
+        (W, T, t, H, C, d1) get a p_ prefix.
         out: the .FCStd path or a folder (default: the project's partdesign folder); the FreeCAD script that made it
         (<name>.py) and the step solids (<name>_steps/) are written next to it. edit: {parameter: value} also sets
         those cells in FreeCAD, recomputes, and compares with Form Studio's build at those values (the file keeps the
-        exported values). Returns per feature: native | decomposed | frozen | failed, editable only when FreeCAD
+        exported values). Returns per feature: native | decomposed | partial | frozen | failed, editable only when FreeCAD
         recomputed it to Form Studio's solid; the parameters bound to cells; volume, bounding box and face count
         parity. FreeCAD's topological naming is still fragile (read the toponaming note)."""
         st = studio()
         from . import partdesign
-        res = await _run(lambda: partdesign.export(st, st.load(project), out or None, edit or None))
+        res = await _run(lambda: partdesign.export(st, st.load(project), out or None, edit or None, strict=strict,
+                                                   states=states or None))
         act(project, "look", f"Exported a FreeCAD PartDesign tree: {len(res['editable'])} editable feature(s), "
                              f"{len(res['non_parametric'])} non-parametric", ctx)
         return res

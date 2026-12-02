@@ -43,6 +43,9 @@ WALL_PARALLEL = 0.866    # cos 30°: analysis.WALL_PARALLEL, the same rule
 PARALLEL_WALL = 0.985    # cos 10°: a "wall" region, not a converging one
 FALLBACK_RAYS = 64      # B-rep rays at most, from the thinnest samples up, for the thinnest wall of a part with no thin region
 ARBITERS = 8             # B-rep rays per region, from its thinnest samples
+MAX_TRIS = 200_000       # coarse samples: long edges are split to H_COARSE, or coarser when that would exceed this
+MAX_FINE_TRIS = 300_000  # fine samples: the same for the refinement near thin walls (a metre-long profile at 0.2 mm
+                         # made 1.5 million samples, 8.5 GB and three minutes; the spacing grows with the part instead)
 SPREAD = 0.1            # mm: corners of a triangle closer than this in thickness need no finer samples (the
                          # 0.05 mm tessellation alone moves a curved wall's samples by up to about this)
 EPS_T = 1e-3             # a hit closer than this is the start face itself (wall_hit's rule)
@@ -72,6 +75,16 @@ def _rows_hash(*arrays) -> np.ndarray:
 def _refine(P, T, h):
     from .analysis import refine
     return refine(P, T, h)
+
+
+def _refine_within(P, T, h: float, budget: int):
+    """_refine to h, or to a longer edge (doubling) when h would make more than budget triangles: a long part is
+    sampled more coarsely instead of by the million. Returns (P, T, parent, the edge length used)."""
+    while True:
+        Pr, Tr, parent = _refine(P, T, h)
+        if len(Tr) <= budget or len(Tr) <= len(T) or h > 1e5:
+            return Pr, Tr, parent, h
+        h *= 2
 
 
 def _vertex_normals_and_samples(P, T):
@@ -243,7 +256,7 @@ class ThicknessField:
         T0 = np.concatenate(Ts) if Ts else np.zeros((0, 3), dtype=np.int64)
         face_v0 = np.concatenate(fo) if fo else np.zeros(0, dtype=np.int64)
         face_t0 = face_v0[T0[:, 0]] if len(T0) else np.zeros(0, dtype=np.int64)
-        Pc, Tc, parent = _refine(P0, T0, H_COARSE)
+        Pc, Tc, parent, h_coarse = _refine_within(P0, T0, H_COARSE, MAX_TRIS)
         face_t = face_t0[parent]
         face_v = np.full(len(Pc), -1, dtype=np.int64)
         face_v[:len(P0)] = face_v0
@@ -289,7 +302,7 @@ class ThicknessField:
         level = np.zeros(len(Pc), dtype=np.int8)
         Tm, V = Tc, Pc
         if flag.any():
-            Pf, Tf, _par = _refine(Pc, Tc[flag], h_fine)
+            Pf, Tf, _par, h_fine = _refine_within(Pc, Tc[flag], h_fine, MAX_FINE_TRIS)
             nf = len(Pf) - len(Pc)
             if nf:
                 Tm = np.concatenate([Tc[~flag], Tf])
@@ -322,7 +335,7 @@ class ThicknessField:
         self.grid = None                                 # the cell index is rebuilt for the next solid, not kept
         self.features = feats
         self.meta = {"version": VERSION, "tol": model.get("tol"), "floor": float(floor), "cap": float(cap),
-                     "h_coarse": H_COARSE, "h_fine": h_fine, "cell": CELL, "samples": int(len(S)),
+                     "h_coarse": h_coarse, "h_fine": h_fine, "cell": CELL, "samples": int(len(S)),
                      "triangles": int(len(Tc)), "reused": int(self._reused)}
         return self
 

@@ -553,7 +553,7 @@ def main(argv=None):
     mo = sub.add_parser("model", help="a picked feature as code: model <project> fillet|chamfer|hole|pattern|shell "
                                       "[--at x,y,z ...] [options] [--preview]")
     mo.add_argument("project")
-    mo.add_argument("kind", choices=["fillet", "chamfer", "hole", "pattern", "shell", "extrude", "cut", "revolve",
+    mo.add_argument("kind", choices=["fillet", "chamfer", "hole", "pattern", "shell", "extrude", "cut", "revolve", "groove",
                                      "sweep", "loft", "rib", "mirror", "draft", "move_face", "thicken", "boolean",
                                      "split", "variable_fillet", "datum_plane", "datum_axis"])
     mo.add_argument("--end", choices=["blind", "through", "next", "face", "vertex", "offset", "mid", "angle"],

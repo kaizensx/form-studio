@@ -96,7 +96,7 @@ Item {
         var a = Store.assembly, n = a ? a.parts.length : 0
         Store.talkOpen = true
         Store.recallChat("This design prints " + n + " separate parts but does not say how they go together. "
-            + "Add assembly() to the design source (design_guide, ASSEMBLIES) so Form Studio can show it assembled and check it: "
+            + "Add assembly() to the design source (design_guide topic \"assemblies\") so Form Studio can show it assembled and check it: "
             + "place each part, give it an exploded offset and an assembly step, and declare the joints and any hardware. "
             + "Keep the print layout as it is.")
     }

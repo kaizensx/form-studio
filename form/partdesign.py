@@ -11,15 +11,22 @@ How it works:
 2. Each feature becomes PartDesign: a sketch (Sketcher geometry, its constraints and its named dimensions) and a Pad,
    Pocket, Revolution or Groove; a Fillet or Chamfer on the edges it picked; a Hole (with the ISO size and fit when
    FreeCAD's table gives the same diameter); a LinearPattern or PolarPattern of the feature it repeats; a Thickness
-   for a shell. A feature written as free code is decomposed where it can be: what it added and what it cut, each
-   recognised as a prism, becomes a sketch of its cap and a Pad or Pocket (the sketch is editable; its sizes are not
-   bound to the parameters). What is not recognised goes in as a frozen solid (PartDesign Booleans with a tool Body).
+   for a shell. A feature written as free code goes through form/partdesign_routes.py: rounded and bevelled edges
+   become a Fillet or Chamfer on those edges, and each piece it added or cut a sketch and a Pad or Pocket (a prism,
+   or through all), a Revolution or Groove (about any axis, or a revolved tool the solid trims) or a Loft between
+   two caps (the sketches are editable; their sizes are not bound to the parameters).
 3. The parameters go into a Spreadsheet ("Params"), one aliased cell each, and every feature size taken directly
    from a parameter is an expression on its cell, so editing the cell edits the model as the parameter does here.
-4. freecadcmd runs the script (form/partdesign_fc.py after the plan). It builds the Body step by step, checks each
-   step against Form Studio's solid for it, takes out a native feature that does not recompute to that solid and puts
-   the step in frozen instead, and saves the .FCStd. Only features that recomputed to the expected solid in FreeCAD
-   are reported editable. The report gives volume, bounding box and face count of both solids and the deviation.
+   The sheet is written only when some parameter drives a feature; its Drives column says which.
+4. freecadcmd runs the script (form/partdesign_fc.py after the plan) twice. The checked run builds the Body step by
+   step, checks each step against Form Studio's solid for it, and takes out a native feature that does not
+   recompute to that solid. Strict (the default): a step with no native form is refused, with the construction to
+   use, and no file is written. Not strict: that step, or only its leftover piece, goes in frozen (a Boolean whose
+   tool is a baked solid, in the one Body, never a second Body). The kept run replays what the checked run kept,
+   with any solid it needs inside the script, and saves the .FCStd (and any edited states next to it): the script
+   rebuilds them with FreeCAD alone. Only features that recomputed to the expected solid are reported editable. The
+   report gives volume, bounding box and face count of both solids, the deviation, and a lint of the file (one Body
+   with a solid, one solid, its Tip, nothing baked).
 
 FreeCAD's topological naming is still fragile: a fillet, chamfer or thickness names edges and faces (Edge12, Face3)
 of the solid before it. They are found by geometry on FreeCAD's own recomputed solid, so they are right for the
@@ -104,10 +111,19 @@ def bindings(source: str) -> dict:
     return out
 
 
+# Names FreeCAD's expression parser reads as a unit or a constant: an alias spelt like one is refused ("Invalid alias")
+UNIT_NAMES = frozenset((
+    "nm um mm cm dm m km mil in ft thou yd mi ml l g mg kg t ug lb oz st cwt s ms us ns min h A mA kA MA K mK uK "
+    "mol cd N kN MN mN Pa kPa MPa GPa J kJ mJ eV keV MeV kWh Ws W mW kW MW V mV kV C F mF uF nF pF Ohm kOhm MOhm "
+    "S mS uS Wb T mT G H mH uH Hz kHz MHz GHz deg rad gon M sqft cft psi ksi mph kmh lbf kgf mmHg torr atm bar mbar "
+    "e pi E PI").split())
+
+
 def alias_of(key: str) -> str:
-    """A spreadsheet alias for a parameter key: FreeCAD refuses names that read as a cell (d1, ab12) or start oddly."""
+    """A spreadsheet alias for a parameter key: FreeCAD refuses names that read as a cell (d1, ab12), as a unit or a
+    constant (W, T, t, H, C, mm, pi) or that start oddly; those get a p_ in front."""
     a = re.sub(r"[^A-Za-z0-9_]", "_", key)
-    if not a or not a[0].isalpha() or re.fullmatch(r"[A-Za-z]{1,3}\d+", a):
+    if not a or not a[0].isalpha() or re.fullmatch(r"[A-Za-z]{1,3}\d+", a) or a in UNIT_NAMES:
         a = "p_" + a
     return a
 
@@ -290,6 +306,18 @@ def _cap_geometry(face, plane) -> list | None:
     out = []
     for e in face.edges():
         g = e.geom_type.name
+        if g not in ("LINE", "CIRCLE"):                  # a section's spline that is a line or an arc after all
+            a, b = e.position_at(0), e.position_at(1)
+            ab = b - a
+            ts = (0.13, 0.31, 0.5, 0.69, 0.87)
+            if ab.length > 1e-9 and all(((e.position_at(t) - a).cross(ab)).length / ab.length < 1e-6 for t in ts):
+                out.append({"t": "line", "a": loc(a), "b": loc(b)})
+                continue
+            arc = _arc_through(loc(a), loc(e.position_at(0.5)), loc(b), [loc(e.position_at(t)) for t in ts])
+            if arc is None:
+                return None
+            out.append(arc)
+            continue
         if g == "LINE":
             out.append({"t": "line", "a": loc(e.position_at(0)), "b": loc(e.position_at(1))})
         elif g == "CIRCLE":
@@ -309,6 +337,31 @@ def _cap_geometry(face, plane) -> list | None:
         else:
             return None
     return out
+
+
+def _arc_through(s, m, t, samples) -> dict | None:
+    """The circle arc from s through m to t (sketch coordinates) when every sample lies on it, else None."""
+    ax, ay, bx, by, cx, cy = s[0], s[1], m[0], m[1], t[0], t[1]
+    closed = math.hypot(ax - cx, ay - cy) < 1e-9
+    if closed:                                           # a whole circle: s, a quarter and the middle
+        cx, cy = samples[1]
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-12:
+        return None
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d
+    r = math.hypot(ax - ux, ay - uy)
+    if any(abs(math.hypot(p[0] - ux, p[1] - uy) - r) > 1e-6 * max(1.0, r) for p in samples):
+        return None
+    if closed:
+        return {"t": "circle", "o": [ux, uy], "r": r}
+    cross = (ax - ux) * (by - uy) - (ay - uy) * (bx - ux)
+    a, b = (s, t) if cross > 0 else (t, s)
+    a0 = math.atan2(a[1] - uy, a[0] - ux)
+    a1 = math.atan2(b[1] - uy, b[0] - ux)
+    while a1 <= a0 + 1e-9:
+        a1 += 2 * math.pi
+    return {"t": "arc", "o": [ux, uy], "r": r, "a0": a0, "a1": a1}
 
 
 def prism(solid, op: str) -> dict | None:
@@ -340,23 +393,6 @@ def prism(solid, op: str) -> dict | None:
     if geo is None:
         return None
     return {"op": op, "length": float(h), "sketch": {"plane": _plane_dict(pl), "geometry": geo, "constraints": []}}
-
-
-def _decompose(before, after) -> list | None:
-    """Pads for what a step added and pockets for what it cut, each a recognised prism; None when one is not."""
-    parts = []
-    for op, sh in (("pad", after - before if before is not None else after),
-                   ("pocket", before - after if before is not None else None)):
-        if sh is None:
-            continue
-        for s in sh.solids():
-            if s.volume < 1e-6:
-                continue
-            got = prism(s, op)
-            if got is None:
-                return None
-            parts.append(got)
-    return parts or None
 
 
 # ---- the kernel op -------------------------------------------------------------------------------------------------
@@ -427,17 +463,6 @@ def op_partdesign_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
         for fid in wrapped:
             recipe.__dict__.pop(fid, None)
     final = stages[-1].shape
-    if len(final.solids()) != 1:                         # one Body per part, each its frozen solid
-        parts = []
-        for k, s in enumerate(final.solids(), 1):
-            parts.append({"i": k - 1, "feature": f"part_{k}", "label": f"Part {k}", "kind": "frozen",
-                          "brep": f"part_{k:02d}.brep", "expect": _stats(s),
-                          "why": f"the design is {len(final.solids())} solids and a PartDesign Body is one: each "
-                                 "part is its own Body holding its solid; its features are not rebuilt"})
-            export_brep(s, str(out / parts[-1]["brep"]))
-        export_brep(final, str(out / "final.brep"))
-        return {"steps": [], "parts": parts, "final": _stats(final), "final_brep": "final.brep",
-                "design": "parts"}
     skipped = {d.get("feature") for d in featureprog._REPORT.get("skipped") or []}
     meta = getattr(type(recipe), "_form_meta", {}) or {}
     labels = {f.id: f.label for f in getattr(recipe, "features", []) or []}
@@ -446,8 +471,15 @@ def op_partdesign_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
         for s in stages:
             feats.append((s.feature, prev, s.shape, []))
             prev = s.shape
+    if len(final.solids()) != 1:                         # one Body per part, each rebuilt from its own history
+        seq = [(f[0], labels.get(f[0], f[0]), f[2]) for f in feats
+               if f[0] not in skipped and not (meta.get(f[0]) or {}).get("suppressed") and f[2] is not None]
+        parts = _parts_plan(seq, final, out, export_brep)
+        export_brep(final, str(out / "final.brep"))
+        return {"steps": [], "parts": parts, "final": _stats(final), "final_brep": "final.brep", "design": "parts"}
     steps = []
     done_ids = set()
+    last_brep = None
     for fid in (type(recipe)._form_steps if is_fd else [f[0] for f in feats]):
         label = labels.get(fid, fid)
         if is_fd and (meta.get(fid) or {}).get("suppressed"):
@@ -470,12 +502,82 @@ def op_partdesign_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
             steps.append(row)
             continue
         st = {"i": len(steps), "feature": fid, "label": label, "brep": f"step_{len(steps):02d}.brep",
-              "expect": _stats(after)}
+              "expect": _stats(after), "before_brep": last_brep}
         export_brep(after, str(out / st["brep"]))
         st.update(_native(fid, label, before, after, cs, binds.get(fid) or {}, recipe, v, steps))
+        _write_pieces(st, out, export_brep)
+        last_brep = st["brep"]
         steps.append(st)
     export_brep(final, str(out / "final.brep"))
     return {"steps": steps, "final": _stats(final), "final_brep": "final.brep", "design": "feature" if is_fd else "recipe"}
+
+
+def _write_pieces(st: dict, out: Path, export_brep) -> None:
+    """Each piece a step was split into is written next to the step's solid: a frozen piece is a Boolean with it as
+    the tool, and FreeCAD checks a native piece against the solid before it with that piece added or cut."""
+    for j, (shape, part) in enumerate(st.pop("_pieces", None) or [], 1):
+        if shape is not None:
+            part["brep"] = f"{st['brep'][:-5]}_p{j:02d}.brep"
+            export_brep(shape, str(out / part["brep"]))
+
+
+def _overlaps(s, part) -> bool:
+    try:
+        return float((s & part).volume) > 1e-6 * max(float(part.volume), 1e-9)
+    except Exception:                                    # noqa: BLE001
+        return False
+
+
+def _restrict(shape, part):
+    """The solids of shape that become this part (they overlap it), as one shape; None when there are none."""
+    from build123d import Compound
+    if shape is None:
+        return None
+    keep = [s for s in shape.solids() if _overlaps(s, part)]
+    if not keep:
+        return None
+    return keep[0] if len(keep) == 1 else Compound(keep)
+
+
+def _parts_plan(seq, final, out: Path, export_brep) -> list:
+    """A design of several solids: one Body per part. Each part's history is every step's solids that become it;
+    each change in it goes through the same routes as a single solid's step (native features, then frozen pieces)."""
+    from . import partdesign_routes as routes
+    parts, i = [], 0
+    for k, whole in enumerate(final.solids(), 1):
+        steps, prev, last_brep = [], None, None
+        for fid, label, after in seq:
+            x = _restrict(after, whole)
+            if x is None or (prev is not None and routes.same(prev, x, 1e-9)):
+                continue
+            st = {"i": i, "feature": f"p{k}_{fid}", "label": f"Part {k}: {label}", "part": f"part_{k}",
+                  "brep": f"step_{i:02d}.brep", "expect": _stats(x), "before_brep": last_brep}
+            export_brep(x, str(out / st["brep"]))
+            st.update(_code_step(prev, x, "free code", "code"))
+            _write_pieces(st, out, export_brep)
+            steps.append(st)
+            last_brep, prev, i = st["brep"], x, i + 1
+        parts.append({"feature": f"part_{k}", "label": f"Part {k}", "steps": steps})
+    return parts
+
+
+def _code_step(before, after, why: str, source: str) -> dict:
+    """A step by the routes of form/partdesign_routes.py: native features, a frozen piece only for what none of them
+    makes, the whole step frozen only when no piece is native."""
+    from . import partdesign_routes as routes
+    try:
+        d = routes.decompose(before, after)
+    except Exception:                                    # noqa: BLE001 - reported as frozen
+        d = None
+    if d and d["parts"] and d["frozen"] < len(d["parts"]):
+        n, fz = len(d["parts"]), d["frozen"]
+        how = sorted({p["route"] for p in d["parts"] if p["op"] != "frozen"})
+        note = (f"{why}: {n - fz} native PartDesign feature(s) ({', '.join(how)})"
+                + (f"; {fz} piece(s) no route makes stay frozen" if fz else "")
+                + "; their sizes are not bound to the parameters")
+        return {"kind": "prism", "source": source, "parts": d["parts"], "_pieces": d["pieces"], "note": note}
+    return {"kind": "frozen", "source": source,
+            "why": f"{why}; no sketch-based feature, fillet or chamfer makes it, so it is a frozen solid"}
 
 
 class _NoPD(Exception):
@@ -692,16 +794,7 @@ def _native(fid, label, before, after, cs, bind, recipe, v, steps) -> dict:
             why = f"its {call} could not be read ({type(e).__name__}: {str(e)[:160]})"
     elif len(cs) > 1:
         why = f"{len(cs)} hand calls in one feature"
-    try:
-        parts = _decompose(before, after)
-    except Exception:                                    # noqa: BLE001
-        parts = None
-    if parts:
-        return {"kind": "prism", "source": "code", "parts": parts,
-                "note": f"{why}: decomposed into {len(parts)} sketch-based Pad/Pocket feature(s); their sizes are "
-                        "not bound to the parameters"}
-    return {"kind": "frozen", "source": "code" if one is None else "hand",
-            "why": f"{why}; not recognised as a sketch and a Pad or Pocket, so it is a frozen solid"}
+    return _code_step(before, after, why, "code" if one is None else "hand")
 
 
 KERNEL_OPS = {"partdesign_plan": op_partdesign_plan}
@@ -771,40 +864,99 @@ def parity(ours: dict, theirs: dict | None) -> dict:
 EDITABLE = {"native", "decomposed"}
 
 
-def summarise(plan: dict, res: dict, params: list) -> dict:
-    rows, editable, frozen = [], [], []
+def all_steps(plan: dict) -> list:
+    """The plan's steps, a design of several parts' steps part after part."""
+    return list(plan.get("steps") or []) + [s for p in plan.get("parts") or [] for s in p.get("steps") or []]
+
+
+ADVICE = {
+    "handmore.rib": "a sketch of the rib's outline on its mid plane, padded Symmetric to the plane by its thickness",
+    "handmore.move_face": "change the dimension of the sketch whose feature made that face",
+    "handmore.thicken": "a sketch of the section and a Pad (or a Thickness of a solid)",
+    "handmore.boolean": "one Body: sketch the second solid's outline on a face of the first and Pad or Pocket it",
+    "handmore.split": "a sketch on the split plane covering the half you remove, pocketed Through all",
+    "handmore.variable_fillet": "a constant-radius Fillet, or a Loft between sections at each radius",
+}
+GENERIC = ("write this step so it maps 1:1: a planar profile extruded straight (a sketch and a Pad or Pocket), a "
+           "profile revolved about an axis (Revolution or Groove), a constant-radius fillet or an equal-distance "
+           "chamfer on edges, a loft between two planar sections, a hole, or a linear or polar pattern of one of "
+           "those (form.handsketch and form.handfeat write each as its PartDesign feature)")
+
+
+def _advice(st: dict, row: dict) -> str:
+    why = (st.get("why") or "") + " " + (st.get("note") or "")
+    for call, use in ADVICE.items():
+        if NO_PD.get(call, "\0") in why:
+            return use
+    frozen = [pc for pc in row.get("pieces") or [] if pc.get("status") == "frozen"]
+    if frozen:
+        return ("the piece(s) " + ", ".join(pc.get("piece") or pc.get("op", "") for pc in frozen) + " have no native "
+                "form: " + GENERIC)
+    return GENERIC
+
+
+def summarise(plan: dict, res: dict, params: list, strict: bool = False) -> dict:
+    rows, editable, frozen, refused = [], [], [], []
     by = {r["i"]: r for r in res.get("steps") or []}
-    for st in plan["steps"] or plan.get("parts") or []:
+    restarts = dict(res.get("restarts") or {})
+    if res.get("restart_at") is not None:
+        restarts.setdefault("", res["restart_at"])
+    for st in all_steps(plan):
         r = by.get(st["i"], {})
         status = r.get("status") or ("not run" if not res.get("ok") else st["kind"])
         row = {"feature": st["feature"], "label": st.get("label", ""), "planned": st["kind"], "status": status,
                "editable": status in EDITABLE}
-        for k in ("objects", "bound", "dev", "tried", "error", "iso"):
+        for k in ("objects", "bound", "dev", "tried", "error", "iso", "pieces"):
             if r.get(k) not in (None, [], ""):
                 row[k] = round(r[k], 8) if k == "dev" else r[k]
         if st.get("why"):
             row["why"] = st["why"]
         if st.get("note"):
             row["note"] = st["note"]
-        if status in EDITABLE and res.get("restart_at") is not None and st["i"] < res["restart_at"]:
+        if st.get("part"):
+            row["part"] = st["part"]
+        at = restarts.get(st.get("part") or "")
+        if status in EDITABLE and at is not None and st["i"] < at:
             status = row["status"] = "superseded"
             row["editable"] = False
-            row["note"] = "in the file, but a later step starts a new Body from its own solid: it no longer drives the part"
+            row.pop("objects", None)
+            row["note"] = ("not in the file: a later step starts the one Body again from its own solid, so the "
+                           "features before it were taken out")
+        if strict and status in ("frozen", "partial", "failed"):
+            row["was"] = status
+            status = row["status"] = "refused"
+            row["use"] = _advice(st, row)
+            refused.append({"feature": st["feature"], "label": st.get("label", ""),
+                            "why": st.get("why") or row.get("error") or "; ".join(row.get("tried") or [])
+                            or "FreeCAD did not make it the same solid", "use": row["use"]})
         if status in EDITABLE:
             editable.append(st["feature"])
-        elif status in ("frozen", "failed", "superseded"):
+        elif status in ("frozen", "partial", "failed", "superseded", "refused"):
             frozen.append(st["feature"])
         rows.append(row)
     bound = sorted(set(res.get("bound") or []))
-    return {"features": rows, "editable": editable, "non_parametric": frozen,
+    return {"features": rows, "editable": editable, "non_parametric": frozen, "refused": refused,
             "params_bound": bound, "params_in_sheet_only": sorted(p["key"] for p in params if p["key"] not in bound)}
 
 
 def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None = None,
-           timeout: float = TIMEOUT) -> dict:
-    """Write <out>.FCStd (a PartDesign Body with a Params spreadsheet), the script that made it and its step solids,
-    built and checked in FreeCAD. edit: {parameter key: value} also opens the file, sets those cells, recomputes and
-    reports what FreeCAD makes of it, next to Form Studio's own build at those values."""
+           timeout: float = TIMEOUT, strict: bool = True, states: list | None = None) -> dict:
+    """Write <out>.FCStd (a PartDesign Body), the script that made it and its step solids, built and checked in
+    FreeCAD. edit: {parameter key: value} also opens the file, sets those cells, recomputes and reports what FreeCAD
+    makes of it, next to Form Studio's own build at those values.
+
+    strict (the default): the file is written only when it is native through and through: one Body with a solid,
+    one solid, its Shape backed by its Tip, and nothing but PartDesign features, sketches and datums making it. A
+    step no native route makes is "refused" (StudioError, status 422) with the feature, the reason and the native
+    construction to use instead; nothing is saved. strict=False writes such a step frozen (a Boolean whose tool is
+    a baked solid) and says so: a file for looking at, not for a reader that wants native features.
+
+    states: [{"file": "name.FCStd", "values": {key: value}}]: the same script also saves the tree at those values,
+    next to itself (set the Params cells, recompute, save), each compared with Form Studio's build at them.
+
+    The script is run twice: once checking every step against Form Studio's solids, then once more as the script
+    that is kept, which replays what the check kept and carries any solid it needs inside itself, so it rebuilds
+    the file(s) with nothing but FreeCAD (the steps folder is only for checking)."""
     from . import cad_bridges, edits
     from .studio import StudioError
     exe = cad_bridges.freecad(st.cfg)
@@ -859,24 +1011,60 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
     plan = {**plan, "doc": re.sub(r"[^A-Za-z0-9_]", "_", p["name"])[:40] or "FormStudio", "label": p["name"],
             "params": params, "fcstd": target.name, "here": "", "steps_dir": steps_dir.name}
     # the B-rep files sit in the steps folder: the plan names them relative to it
-    for s in plan["steps"] + (plan.get("parts") or []):
-        if s.get("brep"):
-            s["brep"] = f"{steps_dir.name}/{s['brep']}"
+    for s in all_steps(plan):
+        for d in [s] + list(s.get("parts") or []):
+            for k in ("brep", "before_brep"):
+                if d.get(k):
+                    d[k] = f"{steps_dir.name}/{d[k]}"
     plan["final_brep"] = f"{steps_dir.name}/{plan['final_brep']}"
     if edit:
         unknown = [k for k in edit if k not in vals]
         if unknown:
             raise StudioError(f"No parameter {', '.join(unknown)}.", "Parameters: " + ", ".join(vals) + ".")
-        plan["edit"] = {alias_of(k): float(x) for k, x in edit.items()}
-    script.write_text(script_text(plan, p["name"]), encoding="utf-8")
-    res = run_freecad(exe, script, timeout)
-    if not res.get("ok"):
+        plan["edit"] = {k: float(x) for k, x in edit.items()}
+    for sv in states or []:
+        unknown = [k for k in (sv.get("values") or {}) if k not in vals]
+        if unknown or not str(sv.get("file") or "").lower().endswith(".fcstd"):
+            raise StudioError(f"A state names {', '.join(unknown) or 'no .FCStd file'}.",
+                              'states: [{"file": "edited.FCStd", "values": {"key": value}}]; parameters: '
+                              + ", ".join(vals) + ".")
+    plan["strict"] = bool(strict)
+
+    def failed(res):
         from . import compat
         why = compat.wrap_message("freecad", cad_bridges.version(exe), res.get("error", ""), res.get("trace", ""))
-        raise StudioError("FreeCAD could not build the PartDesign tree: " + (f"{why[0]} {why[1]}" if why else
-                          res.get("error", "")), "The script is kept next to the file: " + str(script), status=422)
-    summary = summarise(plan, res, params)
-    out_rep = {"fcstd": str(target), "script": str(script), "steps_dir": str(steps_dir),
+        return StudioError("FreeCAD could not build the PartDesign tree: " + (f"{why[0]} {why[1]}" if why else
+                           res.get("error", "")), "The script is kept next to the file: " + str(script), status=422)
+    # 1. the checked run: every step against Form Studio's solid; nothing is saved
+    script.write_text(script_text({**plan, "dry": True}, p["name"]), encoding="utf-8")
+    res = run_freecad(exe, script, timeout)
+    if not res.get("ok"):
+        raise failed(res)
+    summary = summarise(plan, res, params, strict)
+    if strict and (summary["refused"] or not (res.get("lint") or {}).get("native_only", True)):
+        raise StudioError(
+            f"Not written: {len(summary['refused'])} step(s) have no native PartDesign form here "
+            f"({', '.join(r['feature'] for r in summary['refused'])})" if summary["refused"] else
+            "Not written: the file would not be native PartDesign (" + "; ".join(res["lint"]["problems"]) + ")",
+            "Build those steps with the construction named for each (refused[].use), or export with strict=False "
+            "for a file that holds them as frozen solids (not native).", status=422,
+            refused=summary["refused"], lint=res.get("lint"), features=summary["features"], script=str(script))
+    # 2. the script that is kept: the checked run's choices, any solid a frozen step needs inside it; it saves
+    keep = {**plan, "decisions": res.get("decisions") or {}, "states": [
+        {"file": sv["file"], "cells": {k: float(x) for k, x in sv["values"].items()}} for sv in states or []]}
+    keep["inline"] = _inline_solids(keep, script.parent)
+    script.write_text(script_text(keep, p["name"]), encoding="utf-8")
+    res2 = run_freecad(exe, script, timeout)
+    if not res2.get("ok"):
+        raise failed(res2)
+    for k in ("final_dev", "freecad"):                  # the kept file's own numbers
+        if res2.get(k) is not None:
+            res[k] = res2[k]
+    res.update({k: res2[k] for k in ("lint", "sheet", "saved", "states", "edit", "invalid", "aliases") if k in res2})
+    out_rep = {"fcstd": str(target) if res2.get("saved") else None, "script": str(script), "steps_dir": str(steps_dir),
+               "strict": bool(strict), "lint": res.get("lint"), "sheet": res.get("sheet"),
+               "self_contained": "the script rebuilds the file(s) without the steps folder (the folder holds the "
+                                 "solids each step was checked against)",
                "freecad": res.get("version"), "revision": rev["n"], **summary,
                "parity": parity(plan["final"], res.get("freecad")),
                "final_deviation": round(res.get("final_dev", 1.0), 8) if res.get("final_dev") is not None else None,
@@ -885,6 +1073,19 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
                            "Form Studio's B-rep (volume, bounding box, face count, symmetric difference per feature)"}
     if res.get("invalid"):
         out_rep["invalid_in_freecad"] = res["invalid"]
+    for sv, got in zip(states or [], res.get("states") or []):
+        new = {**vals, **{k: float(x) for k, x in sv["values"].items()}}
+        try:
+            mine = st._k("partdesign_solid", key=st.geometry_key(p, rid, new), recipe_id=rid, values=new, p=p)
+        except Exception:                                 # noqa: BLE001
+            mine = None
+        got["parity"] = parity(mine, got.get("freecad")) if mine else None
+        got["values"] = sv["values"]
+        if got.get("missing"):
+            got["note"] = ("these parameters drive no feature in the file, so the saved state does not change with "
+                           "them: " + ", ".join(got["missing"]))
+    if res.get("states"):
+        out_rep["states"] = res["states"]
     if edit:
         theirs = (res.get("edit") or {}).get("freecad")
         new = {**vals, **{k: float(x) for k, x in edit.items()}}
@@ -899,6 +1100,27 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
     return out_rep
 
 
+def _inline_solids(plan: dict, here: Path) -> dict:
+    """The B-rep text of every solid the kept script builds with (a frozen step's solid, a frozen piece), so it
+    rebuilds without the steps folder."""
+    need = set()
+    dec = plan.get("decisions") or {}
+    for st in all_steps(plan):
+        d = dec.get(str(st["i"])) or {}
+        if d.get("how") == "frozen" and st.get("brep"):
+            need.add(st["brep"])
+        for j, part in enumerate(st.get("parts") or []):
+            forced = (d.get("pieces") or [None] * (j + 1))[j] if d.get("how") == "pieces" else None
+            if part.get("brep") and (part.get("op") == "frozen" or forced == "frozen"):
+                need.add(part["brep"])
+    out = {}
+    for name in sorted(need):
+        f = here / name
+        if f.is_file():
+            out[name] = f.read_text(encoding="utf-8", errors="replace")
+    return out
+
+
 def op_partdesign_solid(key, recipe_id, values, tol=0.05):
     """Volume, bounding box and face count of the design at these values (for the edit check)."""
     from . import kernel
@@ -911,7 +1133,8 @@ KERNEL_OPS["partdesign_solid"] = op_partdesign_solid
 # ---- the command line: form export fcstd <project> ----------------------------------------------------------------
 
 def main(argv=None) -> int:
-    """form export fcstd <project> [--out PATH] [--edit key=value ...]: prints the report as JSON."""
+    """form export fcstd <project> [--out PATH] [--edit key=value ...] [--state FILE key=value,...] [--not-strict]:
+    prints the report as JSON."""
     import argparse
 
     from . import config
@@ -923,7 +1146,18 @@ def main(argv=None) -> int:
     ap.add_argument("--out", help="the .FCStd to write, or a folder (default: <project folder>/partdesign/)")
     ap.add_argument("--edit", nargs="*", default=[], metavar="KEY=VALUE",
                     help="also set these spreadsheet cells in FreeCAD, recompute and compare with Form Studio's build")
+    ap.add_argument("--state", nargs=2, action="append", default=[], metavar=("FILE", "KEY=VALUE,..."),
+                    help="also save the tree at these values as FILE next to it (from the same script)")
+    ap.add_argument("--not-strict", action="store_true",
+                    help="write steps with no native form as frozen solids (baked; not a native PartDesign file)")
     a = ap.parse_args(argv)
+    states = []
+    for name, kvs in a.state:
+        try:
+            states.append({"file": name, "values": {k: float(v) for k, v in (x.split("=", 1) for x in kvs.split(","))}})
+        except ValueError:
+            print(json.dumps({"error": {"message": f"--state takes FILE key=value,key=value, not {kvs!r}"}}))
+            return 2
     edit = {}
     for kv in a.edit:
         k, sep, v = kv.partition("=")
@@ -936,7 +1170,8 @@ def main(argv=None) -> int:
             return 2
     st = Studio(config.load())
     try:
-        print(json.dumps(export(st, st.load(a.project), a.out, edit or None), indent=1, ensure_ascii=False, default=str))
+        print(json.dumps(export(st, st.load(a.project), a.out, edit or None, strict=not a.not_strict,
+                                states=states or None), indent=1, ensure_ascii=False, default=str))
         return 0
     except StudioError as e:
         print(json.dumps({"error": e.public()}, ensure_ascii=False))
