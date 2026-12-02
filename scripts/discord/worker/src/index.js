@@ -3,6 +3,9 @@
 // app's public key), plus a cron that counts XP and runs the challenge. Everything it says is plain text: no embeds. Channel names, roles and texts come from config.json, written from
 // scripts/discord/server.py. Secrets: DISCORD_BOT_TOKEN. Vars: APP_ID, PUBLIC_KEY, GUILD_ID. KV: STATE.
 import C from "../config.json" with { type: "json" };
+import D from "../data.json" with { type: "json" };
+import { searchDocs, searchFaq, searchTools, searchRecipes, searchIssues, docsText, toolText, recipeText, statusText,
+         releaseText, issuesText, helpReply, findSpam, clip } from "./features.js";
 
 const API = "https://discord.com/api/v10";
 const EPHEMERAL = 64;
@@ -33,7 +36,7 @@ export async function api(env, method, path, body) {
   throw new Error(`${method} ${path}: rate limited`);
 }
 
-const cache = { at: 0, channels: null, roles: null };
+export const cache = { at: 0, channels: null, roles: null };   // exported for the tests
 async function guild(env) {
   if (!cache.channels || Date.now() - cache.at > 5 * 60 * 1000) {
     const [channels, roles] = await Promise.all([api(env, "GET", `/guilds/${env.GUILD_ID}/channels`),
@@ -43,7 +46,12 @@ async function guild(env) {
   return cache;
 }
 const N = (key) => C.names[key] || key;
-async function chan(env, key) { return (await guild(env)).channels.find((c) => c.name === N(key)); }
+async function chan(env, key) {
+  const names = [N(key), ...(C.aliases[key] || [])];
+  const all = (await guild(env)).channels;
+  for (const n of names) { const c = all.find((x) => x.name === n && x.type !== 4); if (c) return c; }
+  return undefined;
+}
 async function role(env, name) { return (await guild(env)).roles.find((r) => r.name === (C.roles[name] || name)); }
 const mention = async (env, key) => { const c = await chan(env, key); return c ? `<#${c.id}>` : `#${key}`; };
 
@@ -55,7 +63,10 @@ const btn = (label, id, style = 2) => ({ type: 2, style, label, custom_id: id })
 const clean = (text) => String(text || "").replace(/@/g, "@\u200b");       // what a member typed never pings anyone
 const row = (...c) => ({ type: 1, components: c.slice(0, 5) });
 const userOf = (i) => i.member?.user || i.user;
-const opt = (i, name) => (i.data.options || []).find((o) => o.name === name)?.value;
+const sub = (i) => (i.data.options || []).find((o) => o.type === 1)?.name;
+const opts = (i) => { const s = (i.data.options || []).find((o) => o.type === 1); return s ? s.options || [] : i.data.options || []; };
+const opt = (i, name) => opts(i).find((o) => o.name === name)?.value;
+const feed = (env) => env.STATE.get("feed", "json");
 export const xpFor = (level) => 5 * level * level + 50 * level + 100;     // XP from level n to n+1
 export function levelOf(xp) { let lv = 0; while (xp >= xpFor(lv)) { xp -= xpFor(lv); lv++; } return { level: lv, into: xp, next: xpFor(lv) }; }
 const bar = (a, b, n = 14) => "█".repeat(Math.round((a / b) * n)) + "░".repeat(n - Math.round((a / b) * n));
@@ -103,10 +114,122 @@ async function cmdGuide(env, i) {
 }
 
 function cmdDocs(i) {
-  const want = opt(i, "topic");
-  const pages = want ? C.docs_pages.filter(([n]) => n === want) : C.docs_pages;
-  const list = (pages.length ? pages : C.docs_pages).map(([n, u]) => `- [${n}](${u})`).join("\n");
-  return reply({ content: `## Documentation\n${list}\n\nThe guides on this server: \`/guide\`.` }, !want);
+  const want = String(opt(i, "query") || "").trim();
+  if (!want) {
+    const list = C.docs_pages.map(([n, u]) => `- [${n}](${u})`).join("\n");
+    return reply({ content: `## Documentation\n${list}\n\n\`/docs\` with words searches every page; \`/guide\` shows a guide.` });
+  }
+  const pick = want.match(/^i:(\d+)$/);
+  if (pick && D.docs[+pick[1]]) {
+    const [page, heading, url, snippet] = D.docs[+pick[1]];
+    const related = searchDocs(D.docs, heading, 4).filter((r) => r.url !== url).slice(0, 3);
+    return reply({ content: `## ${page === heading ? page : `${page} › ${heading}`}\n${snippet ? clip(snippet, 300) + "\n" : ""}[Read it](${url})` +
+      (related.length ? `\n\n**Related**\n${related.map((r) => `- [${r.page === r.heading ? r.page : `${r.page} › ${r.heading}`}](${r.url})`).join("\n")}` : "") }, false);
+  }
+  return reply({ content: docsText(searchDocs(D.docs, want, 6), want) }, false);
+}
+
+async function cmdFaq(i) {
+  const want = String(opt(i, "question") || "").trim();
+  const exact = C.faq.find(([k]) => k === want);
+  if (exact) return reply({ content: `**${exact[1]}**\n${exact[2]}` }, false);
+  if (!want) return reply({ content: `## Questions people ask first\n${C.faq.map(([, q]) => `- ${q}`).join("\n")}\n\n\`/faq\` with a question shows the answer.` });
+  const found = searchFaq(C.faq, want, 2);
+  if (!found.length) return reply({ content: `No answer for that yet. \`/docs ${clip(want, 60)}\` searches the documentation, or ask in the help forum.` });
+  return reply({ content: found.map((f) => `**${f.q}**\n${f.a}`).join("\n\n") }, false);
+}
+
+function cmdTool(i) {
+  const want = String(opt(i, "name") || "").trim();
+  const t = D.tools.find((x) => x[0] === want) || searchTools(D.tools, want, 1)[0];
+  if (!t) return reply({ content: `No agent tool matches **${clip(want, 60)}**. Every tool: <${C.repo}/blob/main/docs/MCP.md>` });
+  return reply({ content: toolText(t) }, false);
+}
+
+function cmdRecipe(i) {
+  const want = String(opt(i, "name") || "").trim();
+  const r = D.recipes.find((x) => x.id === want) || searchRecipes(D.recipes, want, 1)[0];
+  if (!r) return reply({ content: `No building block matches **${clip(want, 60)}**. The agent designs anything from your words; building blocks are only a head start.` });
+  return reply({ content: recipeText(r) }, false);
+}
+
+async function cmdRelease(env) {
+  return reply({ content: releaseText(await feed(env), C.repo),
+                 components: [row(linkBtn("Download", C.repo + "/releases/latest"), linkBtn("Changelog", C.repo + "/blob/main/CHANGELOG.md"))] }, false);
+}
+
+async function cmdStatus(env) { return reply({ content: statusText(await feed(env)) }, false); }
+
+function cmdSponsor() {
+  return reply({ content: C.sponsor_text, components: [row(linkBtn("GitHub Sponsors", C.sponsors), linkBtn("Contribute", C.repo + "/blob/main/CONTRIBUTING.md"))] }, false);
+}
+
+async function cmdIssue(env, i) {
+  if (sub(i) === "search") {
+    const q = String(opt(i, "query") || "");
+    const f = await feed(env);
+    const found = searchIssues(f?.issues || [], q, 8);
+    return reply({ content: issuesText(found, q, C.repo) }, false);
+  }
+  // open: copy a help or bug post to a GitHub issue, after its author agrees
+  const t = await api(env, "GET", `/channels/${i.channel_id}`);
+  const forums = [await chan(env, "help"), await chan(env, "bugs")].filter(Boolean).map((c) => c.id);
+  if (!forums.includes(t.parent_id)) return reply({ content: "Use `/issue open` inside your post in the help or bug reports forum." });
+  const u = userOf(i).id;
+  if (t.owner_id !== u && !(await isStaff(env, i))) return reply({ content: "Only the person who started this post (or a maintainer) can copy it to GitHub." });
+  const done = await env.STATE.get(`issue-done:${t.id}`);
+  if (done) return reply({ content: `This post is already on GitHub: <${C.repo}/issues/${done}>` });
+  return reply({ content: `**Copy this post to a public GitHub issue?**\nThe issue gets the post's title (**${clip(t.name, 90)}**) and its first message, ` +
+    "with a link back here. Your Discord name is not copied. Anyone can read GitHub issues. The link appears here within half an hour.",
+    components: [row(btn("Yes, open the issue", `issue:confirm:${t.id}`, 1), btn("No", "issue:cancel"))] });
+}
+
+async function issueConfirm(env, i) {
+  const thread = i.data.custom_id.split(":")[2];
+  const t = await api(env, "GET", `/channels/${thread}`);
+  const u = userOf(i).id;
+  if (t.owner_id !== u && !(await isStaff(env, i))) return { type: 7, data: { content: "Only the person who started the post can do this.", components: [] } };
+  const first = await api(env, "GET", `/channels/${thread}/messages/${thread}`).catch(() => null);
+  await env.STATE.put(`issue-req:${thread}`, JSON.stringify({ thread, title: t.name, body: first?.content || "",
+    link: `https://discord.com/channels/${env.GUILD_ID}/${thread}`, at: Date.now() }), { expirationTtl: 7 * 24 * 3600 });
+  return { type: 7, data: { content: "Thank you. The issue is opened within half an hour, and its link is posted here.", components: [] } };
+}
+
+async function cmdSolved(env, i) {
+  const t = await api(env, "GET", `/channels/${i.channel_id}`);
+  const helpF = await chan(env, "help");
+  if (!helpF || t.parent_id !== helpF.id) return reply({ content: "`/solved` works inside your post in the help forum." });
+  const u = userOf(i).id;
+  if (t.owner_id !== u && !(await isStaff(env, i))) return reply({ content: "Only the person who asked (or a maintainer) can mark it solved." });
+  const solved = (helpF.available_tags || []).find((x) => x.name === "Solved");
+  if (solved) await api(env, "PATCH", `/channels/${t.id}`, { applied_tags: [...new Set([...(t.applied_tags || []), solved.id])].slice(0, 5) });
+  return reply({ content: "**Solved.** Thank you. The post is archived after a quiet day; writing in it opens it again." }, false);
+}
+
+async function cmdSpotlight(env, i) {
+  const forum = await chan(env, "showcase");
+  if (!forum) return reply({ content: "The show-and-tell forum is not set up yet." });
+  const active = (await api(env, "GET", `/guilds/${env.GUILD_ID}/threads/active`)).threads.filter((t) => t.parent_id === forum.id);
+  const week = Date.now() - 7 * 864e5;
+  const recent = active.filter((t) => Number((BigInt(t.id) >> 22n) + 1420070400000n) > week).slice(0, 10);
+  const scored = [];
+  for (const t of recent) {
+    const m = await api(env, "GET", `/channels/${t.id}/messages/${t.id}`).catch(() => null);
+    scored.push({ t, n: (m?.reactions || []).reduce((a, r) => a + r.count, 0) });
+  }
+  scored.sort((a, b) => b.n - a.n);
+  if (!scored.length) return reply({ content: `Nothing new in ${await mention(env, "showcase")} this week yet. Be the first: \`/showcase post\`.` });
+  if (opt(i, "announce")) {
+    if (!(await isStaff(env, i))) return reply({ content: "Only maintainers and moderators announce a spotlight." });
+    const top = scored[0].t;
+    const ann = await chan(env, "announcements");
+    const tag = (forum.available_tags || []).find((x) => x.name === "Spotlight");
+    if (tag) await api(env, "PATCH", `/channels/${top.id}`, { applied_tags: [...new Set([...(top.applied_tags || []), tag.id])].slice(0, 5) });
+    if (ann) await api(env, "POST", `/channels/${ann.id}/messages`, { flags: NO_PREVIEWS, allowed_mentions: { users: [top.owner_id] },
+      content: `**Spotlight:** <#${top.id}> by <@${top.owner_id}>. Thank you for showing how you made it.` });
+    return reply({ content: `Announced <#${top.id}> in ${await mention(env, "announcements")}.` });
+  }
+  return reply({ content: `## Spotlight: this week in show-and-tell\n${scored.slice(0, 3).map((x, n) => `${n + 1}. <#${x.t.id}> by <@${x.t.owner_id}> · ${x.n} reactions`).join("\n")}` }, false);
 }
 
 async function cmdBug(env) {
@@ -126,11 +249,23 @@ async function cmdBug(env) {
 }
 
 async function autocomplete(env, i) {
-  const focused = (i.data.options || []).find((o) => o.focused);
-  const q = String(focused?.value || "").toLowerCase();
+  const focused = opts(i).find((o) => o.focused);
+  const q = String(focused?.value || "");
+  const cut = (x) => String(x).slice(0, 100);
   let choices = [];
   if (i.data.name === "docs") {
-    choices = C.docs_pages.filter(([n]) => !q || n.toLowerCase().includes(q)).slice(0, 25).map(([n]) => ({ name: n, value: n }));
+    choices = (q ? searchDocs(D.docs, q, 25).map((r) => ({ name: cut(r.page === r.heading ? r.page : `${r.page} › ${r.heading}`), value: `i:${r.i}` }))
+                 : C.docs_pages.slice(0, 25).map(([n]) => ({ name: cut(n), value: cut(n) })));
+  } else if (i.data.name === "faq") {
+    choices = (q ? searchFaq(C.faq, q, 25).map((f) => [f.key, f.q]) : C.faq.map(([k, qq]) => [k, qq])).slice(0, 25).map(([k, qq]) => ({ name: cut(qq), value: k }));
+  } else if (i.data.name === "tool") {
+    choices = searchTools(D.tools, q, 25).map((t) => ({ name: t[0], value: t[0] }));
+  } else if (i.data.name === "recipe") {
+    choices = searchRecipes(D.recipes, q, 25).map((r) => ({ name: cut(`${r.title} (${r.id})`), value: r.id }));
+  } else if (i.data.name === "issue") {
+    const f = await feed(env);
+    choices = (q ? searchIssues(f?.issues || [], q, 25) : (f?.issues || []).filter((x) => x[2] === "open").slice(0, 25))
+      .map(([n, t]) => ({ name: cut(`#${n} ${t}`), value: String(n) }));
   }
   return { type: 8, data: { choices } };
 }
@@ -321,11 +456,19 @@ export async function handle(env, i) {
       case "rank": return cmdRank(env, i);
       case "leaderboard": return cmdLeaderboard(env);
       case "thanks": return cmdThanks(env, i);
-      case "showcase": return cmdShowcaseModal();
+      case "showcase": return sub(i) === "spotlight" ? cmdSpotlight(env, i) : cmdShowcaseModal();
       case "challenge": return cmdChallenge(env);
       case "poll": return cmdPoll(i);
       case "download": return cmdDownload();
       case "docs": return cmdDocs(i);
+      case "faq": return cmdFaq(i);
+      case "tool": return cmdTool(i);
+      case "recipe": return cmdRecipe(i);
+      case "release": return cmdRelease(env);
+      case "status": return cmdStatus(env);
+      case "sponsor": return cmdSponsor();
+      case "issue": return cmdIssue(env, i);
+      case "solved": return cmdSolved(env, i);
       case "bug": return cmdBug(env);
       case "Report to moderators": return reportMessage(env, i);
       case "roles": return rolePicker(env, i);
@@ -337,19 +480,25 @@ export async function handle(env, i) {
     if (id.startsWith("roles:")) return rolesChosen(env, i);
     if (id === "open:roles") return rolePicker(env, i);
     if (id === "open:start") return startHere(env);
+    if (id.startsWith("issue:confirm:")) return issueConfirm(env, i);
+    if (id === "issue:cancel") return { type: 7, data: { content: "Nothing was sent.", components: [] } };
   }
   if (i.type === 5 && i.data.custom_id === "showcase") return showcaseSubmit(env, i);
   return reply({ content: "That did not work. Try again in a moment." });
 }
 
 // answered at once: PING, autocomplete, the showcase form, and commands that need nothing from Discord
-const INSTANT = new Set(["showcase", "poll", "download", "docs"]);
-function immediate(i) { return i.type === 1 || i.type === 4 || (i.type === 2 && INSTANT.has(i.data.name)); }
-const PUBLIC = new Set(["guide", "rank", "leaderboard", "thanks", "challenge", "Mark as solved", "bug"]);
+const INSTANT = new Set(["poll", "download", "docs", "faq", "tool", "recipe", "sponsor"]);
+function immediate(i) {
+  return i.type === 1 || i.type === 4 || i.data?.custom_id === "issue:cancel" ||
+    (i.type === 2 && (INSTANT.has(i.data.name) || (i.data.name === "showcase" && sub(i) !== "spotlight")));
+}
+const PUBLIC = new Set(["guide", "rank", "leaderboard", "thanks", "Mark as solved", "bug", "release", "status", "solved"]);
 function ephemeral(i) {
-  if (i.type !== 2 || !PUBLIC.has(i.data.name)) return true;
-  if (i.data.name === "challenge") return true;
-  return false;
+  if (i.type !== 2) return true;
+  if (i.data.name === "issue") return sub(i) !== "search";
+  if (i.data.name === "showcase") return !!opt(i, "announce");
+  return !PUBLIC.has(i.data.name);
 }
 
 function hex(s) { return new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16))); }
@@ -373,7 +522,8 @@ async function countXP(env, s) {
   const parents = new Set(g.channels.filter(readable).map((c) => c.id));
   const places = [...textish, ...active.filter((t) => parents.has(t.parent_id))];
   const [lo, hi] = C.xp.message;
-  let budget = 30;                                   // Cloudflare's free plan allows 50 requests per run
+  let budget = 22;                                   // Cloudflare's free plan allows 50 requests per run; the help
+  s.recent = [];                                     // desk, anti-spam and the welcome note use the rest
   for (const c of places) {
     if (!c.last_message_id || s.cursors[c.id] === c.last_message_id) continue;   // nothing new here
     if (budget-- <= 0) break;                        // the rest is read on the next run
@@ -382,6 +532,8 @@ async function countXP(env, s) {
     for (const m of msgs) {
       s.cursors[c.id] = m.id;
       if (m.author.bot || (m.type !== 0 && m.type !== 19 && m.type !== 21)) continue;
+      if (Date.now() - Date.parse(m.timestamp) < (C.antispam.window_s + 900) * 1000)
+        s.recent.push({ id: m.id, channel_id: c.id, author: { id: m.author.id }, content: m.content, timestamp: m.timestamp });
       const u = (s.xp[m.author.id] ||= { xp: 0, msgs: 0, kudos: 0, last: 0 });
       u.msgs++;
       const at = Date.parse(m.timestamp);
@@ -426,7 +578,13 @@ function nextClose(from) {        // the coming Sunday 21:00 UTC
 
 async function closeChallenge(env, s) {
   const c = s.challenge;
-  const msgs = await api(env, "GET", `/channels/${c.thread}/messages?limit=100`);
+  let msgs;
+  try { msgs = await api(env, "GET", `/channels/${c.thread}/messages?limit=100`); }
+  catch (e) {                                        // the post is gone (the server was rebuilt): start afresh
+    if (!/ 404 /.test(String(e))) throw e;
+    s.challenge = { ...c, closed: Date.now() };
+    return;
+  }
   const entries = msgs.filter((m) => !m.author.bot && m.id !== c.thread)
     .map((m) => ({ m, stars: (m.reactions || []).find((r) => r.emoji.name === STAR)?.count || 0 }))
     .sort((a, b) => b.stars - a.stars || (a.m.id < b.m.id ? -1 : 1));
@@ -466,10 +624,92 @@ async function openChallenge(env, s) {
   } catch (e) { console.log("event", String(e)); }
 }
 
+// the help desk's first answer: every new post in the help forum gets the guides for its tags and the docs that match
+async function helpDesk(env, s, active) {
+  const helpF = await chan(env, "help");
+  if (!helpF) return;
+  s.helpSince ||= Date.now();                        // posts from before the bot started are the help desk's (Actions)
+  const fresh = active.filter((t) => t.parent_id === helpF.id && Number((BigInt(t.id) >> 22n) + 1420070400000n) > s.helpSince);
+  let left = 3, guideLinks = null;
+  for (const t of fresh) {
+    if (await env.STATE.get(`answered:${t.id}`)) continue;
+    if (left-- <= 0) break;
+    const msgs = await api(env, "GET", `/channels/${t.id}/messages?limit=20`);
+    if (!msgs.some((m) => m.author.bot)) {
+      if (!guideLinks) guideLinks = Object.fromEntries(Object.entries(await guideThreads(env)).map(([n, id]) => [n, `<#${id}>`]));
+      const tags = (t.applied_tags || []).map((id) => (helpF.available_tags || []).find((x) => x.id === id)?.name).filter(Boolean);
+      const first = msgs.find((m) => m.id === t.id) || msgs[msgs.length - 1];
+      await api(env, "POST", `/channels/${t.id}/messages`, { flags: NO_PREVIEWS, allowed_mentions: { parse: [] },
+        content: helpReply({ tags, title: t.name, body: first?.content || "", guideLinks, helpGuides: C.help_guides, index: D.docs }) });
+    }
+    await env.STATE.put(`answered:${t.id}`, "1", { expirationTtl: 60 * 864e2 });
+  }
+}
+
+// anti-spam: the same text in several channels at once pauses the sender and tells the moderators; nothing is deleted
+async function antiSpam(env, s) {
+  const hits = findSpam(s.recent || [], C.antispam);
+  delete s.recent;
+  if (!hits.length) return;
+  const g = await guild(env);
+  const staffIds = C.staff.map((n) => g.roles.find((r) => r.name === n)?.id).filter(Boolean);
+  const log = await chan(env, "mod-log");
+  for (const h of hits.slice(0, 3)) {
+    const key = `spam:${h.user}:${h.messages[0].id}`;
+    if (await env.STATE.get(key)) continue;
+    await env.STATE.put(key, "1", { expirationTtl: 86400 });
+    const member = await api(env, "GET", `/guilds/${env.GUILD_ID}/members/${h.user}`).catch(() => null);
+    if (!member || (member.roles || []).some((r) => staffIds.includes(r)) || g.owner_id === h.user) continue;
+    const until = new Date(Date.now() + C.antispam.timeout_s * 1000).toISOString();
+    let done = "paused for an hour";
+    try { await api(env, "PATCH", `/guilds/${env.GUILD_ID}/members/${h.user}`, { communication_disabled_until: until }); }
+    catch (e) { done = "could not be paused"; console.log("timeout", String(e)); }
+    if (log) await api(env, "POST", `/channels/${log.id}/messages`, { flags: NO_PREVIEWS, allowed_mentions: { parse: [] },
+      content: `**Anti-spam** · <@${h.user}> posted the same message in ${h.channels.length} channels and was ${done}. ` +
+        `Nothing was deleted.\n${h.messages.slice(0, 5).map((m) => `https://discord.com/channels/${env.GUILD_ID}/${m.channel_id}/${m.id}`).join("\n")}\n` +
+        `The text: ${clip(clean(h.messages[0].content).replace(/\s+/g, " "), 300)}` });
+  }
+}
+
+// one short welcome note in a new member's direct messages (the members list needs the Server Members intent)
+async function welcomeNotes(env, s) {
+  if (!C.welcome_dm || s.welcomeOff) return;
+  s.welcomeSince ||= Date.now();
+  let members;
+  try { members = await api(env, "GET", `/guilds/${env.GUILD_ID}/members?limit=1000`); }
+  catch (e) { if (/ 403 /.test(String(e))) s.welcomeOff = true; console.log("members", String(e)); return; }
+  const fresh = members.filter((m) => !m.user.bot && Date.parse(m.joined_at) > s.welcomeSince &&
+                                      Date.now() - Date.parse(m.joined_at) > 120000 && !m.pending);
+  let left = 3;
+  for (const m of fresh) {
+    if (await env.STATE.get(`welcomed:${m.user.id}`)) continue;
+    if (left-- <= 0) break;
+    await env.STATE.put(`welcomed:${m.user.id}`, "1", { expirationTtl: 400 * 86400 });
+    try {
+      const dm = await api(env, "POST", "/users/@me/channels", { recipient_id: m.user.id });
+      let text = C.welcome_dm_text;
+      for (const [key, name] of Object.entries(C.names)) {
+        const c = await chan(env, key);
+        if (c) text = text.replaceAll(`#${name}`, `<#${c.id}>`);
+      }
+      await api(env, "POST", `/channels/${dm.id}/messages`, { content: text, flags: NO_PREVIEWS, allowed_mentions: { parse: [] },
+        components: [row(linkBtn("Download", C.repo + "/releases/latest"), linkBtn("Docs", C.docs))] });
+    } catch (e) { console.log("welcome note", m.user.id, String(e).slice(0, 120)); }   // direct messages closed: fine
+  }
+}
+
 export async function tick(env) {
   const s = await load(env);
   await countXP(env, s);
   await levelRoles(env, s);
+  const step = async (name, fn) => { try { await fn(); } catch (e) { console.log(name, String(e)); } };
+  await step("anti-spam", () => antiSpam(env, s));
+  await step("help desk", async () => helpDesk(env, s, (await api(env, "GET", `/guilds/${env.GUILD_ID}/threads/active`)).threads));
+  await step("welcome", () => welcomeNotes(env, s));
+  if (s.challenge && !s.challenge.closed && Date.now() - (s.challenge.seen || 0) > 3600e3) {
+    try { await api(env, "GET", `/channels/${s.challenge.thread}`); s.challenge.seen = Date.now(); }
+    catch (e) { if (/ 404 /.test(String(e))) s.challenge = { ...s.challenge, closed: Date.now() }; }   // its post is gone
+  }
   if (s.challenge && !s.challenge.closed && Date.now() >= s.challenge.closes) await closeChallenge(env, s);
   if (!s.challenge || s.challenge.closed) await openChallenge(env, s);
   await save(env, s);

@@ -1,15 +1,17 @@
 // The worker against a fake Discord and a fake KV, with real Ed25519 signatures.  node scripts/discord/worker/test.mjs
 import assert from "node:assert/strict";
-import worker, { levelOf, tick } from "./src/index.js";
+import worker, { levelOf, tick, cache } from "./src/index.js";
 import C from "./config.json" with { type: "json" };
 import { COMMANDS } from "./commands.mjs";
+import D from "./data.json" with { type: "json" };
+import { searchDocs, findSpam, helpReply, searchIssues, words } from "./src/features.js";
 
 const GUILD = "100", BOT = "900";
 const N = (k) => C.names[k];
 const roles = Object.values(C.roles).filter((v, i, a) => a.indexOf(v) === i).map((name, n) => ({ id: `r${n}`, name }));
 const R = (name) => roles.find((r) => r.name === name).id;
 const channels = [
-  ...Object.entries(C.names).map(([k, name], n) => ({ id: `c${n}`, name, type: ["showcase", "guides", "help", "ideas", "challenges"].includes(k) ? 15 : 0,
+  ...Object.entries(C.names).map(([k, name], n) => ({ id: `c${n}`, name, type: ["showcase", "guides", "help", "ideas", "challenges", "bugs"].includes(k) ? 15 : 0,
       permission_overwrites: k === "mod-log" ? [{ id: GUILD, deny: "1024" }] : [] })),
 ];
 const ch = (k) => channels.find((c) => c.name === N(k));
@@ -18,6 +20,8 @@ ch("showcase").available_tags = [{ id: "t3d", name: "3D model" }];
 ch("challenges").available_tags = [{ id: "tOpen", name: "Open" }, { id: "tClosed", name: "Closed" }];
 ch("general").last_message_id = "5000";
 const calls = [];
+const members = [];
+const helpThreads = [];
 const messages = { [ch("general").id]: [
   { id: "4000", type: 0, author: { id: "u1" }, timestamp: "2026-11-19T10:00:00Z" },
   { id: "4500", type: 0, author: { id: "u1" }, timestamp: "2026-11-19T10:00:30Z" },     // inside the cooldown
@@ -33,12 +37,17 @@ globalThis.fetch = async (url, init = {}) => {
   calls.push([method, path, body]);
   if (path === `/guilds/${GUILD}/channels`) return json(channels);
   if (path === `/guilds/${GUILD}/roles`) return json(roles);
-  if (path === `/guilds/${GUILD}/threads/active`) return json({ threads: [{ id: "g1", parent_id: ch("guides").id, name: C.guides[0][0] }] });
+  if (path === `/guilds/${GUILD}/threads/active`) return json({ threads: [{ id: "g1", parent_id: ch("guides").id, name: C.guides[0][0] }, ...helpThreads] });
   if (path.includes("/threads/archived/public")) return json({ threads: [] });
   if (method === "POST" && path.endsWith("/threads")) return json({ id: "th1" });
   const m = path.match(/^\/channels\/(\w+)\/messages\?limit=100&after=(\w+)/);
   if (m) return json((messages[m[1]] || []).filter((x) => BigInt(x.id) > BigInt(m[2])));
-  if (path === "/channels/hthread") return json({ id: "hthread", parent_id: ch("help").id, owner_id: "u1", applied_tags: ["tInstall"] });
+  if (path === "/channels/hthread") return json({ id: "hthread", name: "Export fails on Windows", parent_id: ch("help").id, owner_id: "u1", applied_tags: ["tInstall"] });
+  if (path === "/channels/hthread/messages/hthread") return json({ id: "hthread", content: "STEP export fails with an error", author: { id: "u1" } });
+  if (path.startsWith(`/guilds/${GUILD}/members?`)) return json(members);
+  if (path.match(/^\/guilds\/\w+\/members\/\w+$/) && method === "GET") return json({ roles: [] });
+  if (path === "/users/@me/channels") return json({ id: "dm1" });
+  if (/^\/channels\/\d+\/messages\?limit=20$/.test(path)) return json([{ id: path.split("/")[2], content: "What does Form Studio send about me?", author: { id: "u4" } }]);
   if (path.startsWith("/channels/c") && method === "GET" && !path.includes("/messages")) return json(channels.find((c) => path.endsWith(c.id)));
   if (method === "PUT" || method === "DELETE") return json(null);
   return json({ id: "m1" });
@@ -89,10 +98,13 @@ await t("/help, /download, /docs and /bug answer in plain text", async () => {
   const docs = noEmbeds(await send(cmd("docs")));
   assert.equal((docs.data.content.match(/^- \[/gm) || []).length, C.docs_pages.length);
   assert.ok(docs.data.content.length <= 2000);
-  const one = await send(cmd("docs", [{ name: "topic", value: C.docs_pages[2][0] }]));
-  assert.equal((one.data.content.match(/^- \[/gm) || []).length, 1);
-  const ac = await send({ type: 4, guild_id: GUILD, member: member("u1"), data: { name: "docs", options: [{ name: "topic", value: "mcp", focused: true }] } });
-  assert.ok(ac.data.choices.length >= 1 && ac.data.choices.every((c) => /mcp/i.test(c.name)));
+  const found = noEmbeds(await send(cmd("docs", [{ name: "query", value: "privacy daily count" }])));
+  assert.match(found.data.content, /Privacy/);
+  assert.ok(found.data.content.length <= 2000);
+  const ac = await send({ type: 4, guild_id: GUILD, member: member("u1"), data: { name: "docs", options: [{ name: "query", value: "mesh", focused: true }] } });
+  assert.ok(ac.data.choices.length >= 1 && ac.data.choices.length <= 25 && ac.data.choices.every((c) => c.value.startsWith("i:") && c.name.length <= 100));
+  const picked = noEmbeds(await send(cmd("docs", [{ name: "query", value: ac.data.choices[0].value }])));
+  assert.match(picked.data.content, /\[Read it\]\(https:\/\/github\.com/);
   const bug = noEmbeds(await send(cmd("bug")));
   assert.match(bug.data.content, /form setup --check/);
   assert.match(bug.data.components[0].components[0].url, /template=1-bug\.yml/);
@@ -150,7 +162,7 @@ await t("the shared #roles menu toggles only what was picked", async () => {
   assert.ok(!calls.some(([, p]) => p.endsWith(`/roles/${R(pings[0])}`)));     // the role not picked is left alone
 });
 await t("showcase: a modal, then a forum post with XP", async () => {
-  assert.equal((await send(cmd("showcase"))).type, 9);
+  assert.equal((await send(cmd("showcase", [{ type: 1, name: "post", options: [] }]))).type, 9);
   const v = (id, value) => ({ type: 1, components: [{ custom_id: id, value }] });
   const r = await send({ type: 5, guild_id: GUILD, member: member("u1"), data: { custom_id: "showcase",
     components: [v("title", "Clip"), v("story", "Holds cables"), v("setup", "P1S"), v("image", "https://x/i.png"), v("file", "")] } });
@@ -187,5 +199,125 @@ await t("cron: XP with cooldown, no bots, bonuses folded in, a challenge opened"
 await t("levels follow 5n²+50n+100", async () => {
   assert.deepEqual(levelOf(0), { level: 0, into: 0, next: 100 });
   assert.equal(levelOf(100 + 155).level, 2);
+});
+await t("/faq, /tool, /recipe and /sponsor answer from the repository's own data", async () => {
+  assert.match(noEmbeds(await send(cmd("faq"))).data.content, /Do I need a 3D printer/);
+  assert.match((await send(cmd("faq", [{ name: "question", value: "printer" }]))).data.content, /Printing is optional/);
+  assert.match((await send(cmd("faq", [{ name: "question", value: "is it free" }]))).data.content, /AGPL/);
+  const tool = noEmbeds(await send(cmd("tool", [{ name: "name", value: "create_design" }])));
+  assert.match(tool.data.content, /^## `create_design`/);
+  const fuzzy = await send(cmd("tool", [{ name: "name", value: "render" }]));
+  assert.match(fuzzy.data.content, /`render/);
+  const ac = await send({ type: 4, guild_id: GUILD, member: member("u1"), data: { name: "tool", options: [{ name: "name", value: "brief", focused: true }] } });
+  assert.ok(ac.data.choices.some((c) => c.value === "design_brief"));
+  const rec = noEmbeds(await send(cmd("recipe", [{ name: "name", value: "device_stand" }])));
+  assert.match(rec.data.content, /device_thickness/);
+  assert.ok(rec.data.content.length <= 2000);
+  assert.ok(D.recipes.length >= 10 && D.tools.length >= 100 && D.docs.length >= 100);
+  const sp = noEmbeds(await send(cmd("sponsor")));
+  assert.match(sp.data.components[0].components[0].url, /github\.com\/sponsors\/kaizensx/);
+});
+await t("/release, /status and /issue search read the feed in KV", async () => {
+  assert.match((await send(cmd("release"))).data.content, /releases\/latest/);           // no feed yet: a link
+  assert.match((await send(cmd("status"))).data.content, /not here yet/);
+  kv.set("feed", JSON.stringify({ at: "2026-12-02T10:00:00Z", repo: { stars: 5 }, downloads: 9,
+    release: { tag: "v1.0.0", name: "Form Studio 1.0.0", date: "2026-12-02", url: "https://x/r", notes: "## What is new\n- Everything", downloads: 9 },
+    runs: { Tests: { dev: { conclusion: "success", url: "https://x/1", sha: "abc1234" }, main: { conclusion: "failure", url: "https://x/2", sha: "def5678" } } },
+    issues: [[12, "STEP export fails on Windows", "open", ["bug"]], [3, "Add a knurl texture", "closed", []]] }));
+  const rel = noEmbeds(await send(cmd("release")));
+  assert.match(rel.data.content, /Form Studio 1\.0\.0[\s\S]*Everything/);
+  const st = noEmbeds(await send(cmd("status")));
+  assert.match(st.data.content, /Tests:\*\* main \[failing\][\s\S]*dev \[passing\]/);
+  const is = noEmbeds(await send(cmd("issue", [{ type: 1, name: "search", options: [{ name: "query", value: "export windows" }] }])));
+  assert.match(is.data.content, /#12 STEP export fails/);
+  assert.ok(!/#3 /.test(is.data.content));
+  assert.deepEqual(searchIssues([[7, "x", "open", []]], "#7").map((x) => x[0]), [7]);
+});
+await t("/issue open asks first, then queues the copy for Actions; only the post's author", async () => {
+  const inThread = (who) => ({ ...cmd("issue", [{ type: 1, name: "open", options: [] }]), channel_id: "hthread", member: member(who) });
+  assert.match((await send(inThread("u3"))).data.content, /Only the person/);
+  assert.match((await send(cmd("issue", [{ type: 1, name: "open", options: [] }]))).data.content, /inside your post/);
+  const ask = await send(inThread("u1"));
+  assert.equal(ask.deferred.flags, 64);
+  assert.match(ask.data.content, /public GitHub issue[\s\S]*not copied/);
+  assert.equal(ask.data.components[0].components[0].custom_id, "issue:confirm:hthread");
+  assert.ok(!kv.has("issue-req:hthread"), "nothing is queued before the yes");
+  await send({ type: 3, guild_id: GUILD, channel_id: "hthread", member: member("u1"), message: { flags: 64 }, data: { custom_id: "issue:confirm:hthread" } });
+  const req = JSON.parse(kv.get("issue-req:hthread"));
+  assert.equal(req.title, "Export fails on Windows");
+  assert.match(req.body, /STEP export fails/);
+  kv.set("issue-done:hthread", "44");
+  assert.match((await send(inThread("u1"))).data.content, /already on GitHub/);
+});
+await t("/solved tags the asker's post", async () => {
+  calls.length = 0;
+  assert.match((await send({ ...cmd("solved"), channel_id: "hthread" })).data.content, /Solved/);
+  assert.ok(calls.some(([m, p, b]) => m === "PATCH" && p === "/channels/hthread" && b.applied_tags.includes("tSolved")));
+});
+await t("the help desk's first answer and the docs search", async () => {
+  const r = helpReply({ tags: ["Bug"], title: "Mesh to CAD leaves holes", body: "my STL", guideLinks: { "Mesh to editable CAD": "<#g2>" },
+    helpGuides: { Bug: ["Mesh to editable CAD"] }, index: D.docs });
+  assert.match(r, /<#g2>[\s\S]*Pages of the docs that match[\s\S]*bug reports/);
+  assert.ok(r.length <= 2000 && !/^>/m.test(r));
+  assert.ok(searchDocs(D.docs, "privacy", 3).some((x) => /PRIVACY/.test(x.url)));
+  assert.deepEqual(searchDocs(D.docs, "the and of", 3), []);
+  assert.deepEqual(words("How do I export STEP?"), ["export", "step"]);
+});
+await t("anti-spam: the same text in three channels, not two, and never staff or short hellos", async () => {
+  const at = (s) => new Date(Date.parse("2026-12-02T10:00:00Z") + s * 1000).toISOString();
+  const m = (id, c, s, who = "u9", content = "free stuff at https://spam.example") => ({ id, channel_id: c, author: { id: who }, content, timestamp: at(s) });
+  assert.equal(findSpam([m("1", "a", 0), m("2", "b", 30)]).length, 0);
+  const hit = findSpam([m("1", "a", 0), m("2", "b", 30), m("3", "c", 60)]);
+  assert.deepEqual(hit.map((h) => [h.user, h.channels.length]), [["u9", 3]]);
+  assert.equal(findSpam([m("1", "a", 0), m("2", "b", 30), m("3", "c", 3600)]).length, 0);     // outside the window
+  assert.equal(findSpam([m("1", "a", 0), m("2", "b", 1), m("3", "c", 2)], {}, new Set(["u9"])).length, 0);
+  assert.equal(findSpam([m("1", "a", 0, "u9", "hi"), m("2", "b", 1, "u9", "hi"), m("3", "c", 2, "u9", "hi")]).length, 0);
+});
+await t("cron: spam pauses the sender once and tells #mod-log, deleting nothing", async () => {
+  const iso = (dt) => new Date(Date.now() - dt).toISOString();
+  let n = 9000;
+  for (const k of ["general", "agents", "off-topic"]) {
+    const id = String(++n);
+    ch(k).last_message_id = id;
+    (messages[ch(k).id] ||= []).push({ id, type: 0, author: { id: "u9" }, content: "cheap followers https://spam.example", timestamp: iso(5000) });
+  }
+  calls.length = 0;
+  cache.at = 0;                                                    // the channel list again, with the new messages
+  await tick(env);
+  const timeout = calls.find(([m, p]) => m === "PATCH" && p === `/guilds/${GUILD}/members/u9`);
+  assert.ok(timeout && timeout[2].communication_disabled_until);
+  const alert = calls.find(([m, p, b]) => m === "POST" && p === `/channels/${ch("mod-log").id}/messages` && /Anti-spam/.test(b.content));
+  assert.match(alert[2].content, /3 channels[\s\S]*Nothing was deleted/);
+  assert.ok(!calls.some(([m, p]) => m === "DELETE" && p.includes("/messages/")), "the bot deletes nothing");
+});
+await t("cron: a welcome note once to a member who joined after the bot started", async () => {
+  const s = JSON.parse(kv.get("state"));
+  members.push({ user: { id: "n1" }, joined_at: new Date(s.welcomeSince + 1000).toISOString() },
+               { user: { id: "old" }, joined_at: new Date(s.welcomeSince - 1e6).toISOString() },
+               { user: { id: "b1", bot: true }, joined_at: new Date(s.welcomeSince + 1000).toISOString() });
+  s.welcomeSince -= 10 * 60000; kv.set("state", JSON.stringify(s));
+  members[0].joined_at = new Date(s.welcomeSince + 1000).toISOString();
+  calls.length = 0;
+  await tick(env);
+  const dms = calls.filter(([m, p]) => m === "POST" && p === "/users/@me/channels");
+  assert.deepEqual(dms.map(([, , b]) => b.recipient_id), ["n1"]);
+  const note = calls.find(([m, p]) => m === "POST" && p === "/channels/dm1/messages");
+  assert.match(note[2].content, /Welcome to Form Studio[\s\S]*<#c\d+>/);
+  calls.length = 0;
+  await tick(env);
+  assert.ok(!calls.some(([, p]) => p === "/users/@me/channels"), "only once");
+});
+await t("cron: a new help post gets one first answer with the docs that match", async () => {
+  const s = JSON.parse(kv.get("state"));
+  s.helpSince = 1; kv.set("state", JSON.stringify(s));
+  helpThreads.push({ id: "5000000000000000000", parent_id: ch("help").id, name: "Privacy: what is sent?", applied_tags: ["tInstall"] });
+  calls.length = 0;
+  await tick(env);
+  const ans = calls.filter(([m, p]) => m === "POST" && p === "/channels/5000000000000000000/messages");
+  assert.equal(ans.length, 1);
+  assert.match(ans[0][2].content, /Thanks for the post[\s\S]*Privacy/);
+  calls.length = 0;
+  await tick(env);
+  assert.ok(!calls.some(([m, p]) => m === "POST" && p === "/channels/5000000000000000000/messages"), "answered once");
 });
 console.log(`${ok} worker tests passed`);

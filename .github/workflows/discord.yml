@@ -9,6 +9,9 @@
 # adds what the new layout would keep, rename, delete and make again, and prints a confirmation code;
 # "redesign-apply" does exactly that plan, and only with its code. Snapshots, counts and plans are kept as artifacts,
 # scrubbed of tokens first (scripts/discord/scrub.py).
+# The feed (scripts/discord/feed.py, job "feed"): every half hour, on a release and after a watched run, the latest
+# release, the builds, the issues and the public numbers go to the bot's KV store (for /release, /status, /issue) and to
+# #stats; the /issue open requests members agreed to become GitHub issues (the workflow's own token, issues: write).
 name: Discord
 
 on:
@@ -28,13 +31,13 @@ on:
     types: [started]
   schedule:
     - cron: "0 9 * * 1"              # Monday 09:00 UTC: the week in Form Studio, in #github
-    - cron: "17 */2 * * *"           # every two hours: the help desk (answers new #help posts, reminds quiet ones, archives solved ones)
+    - cron: "7,37 * * * *"           # every half hour: the help desk (reminds quiet #help posts, archives solved ones) and the feed
   workflow_dispatch:
     inputs:
       task:
         description: What to do
         type: choice
-        options: [setup, plan, snapshot, helpdesk, digest, release, retract, audit, redesign-plan, redesign-apply]
+        options: [setup, plan, snapshot, helpdesk, digest, release, retract, feed, audit, redesign-plan, redesign-apply]
         default: setup
       tag:
         description: "For release: the tag to post (v1.0.0). A release goes to #releases and #announcements"
@@ -53,6 +56,10 @@ on:
         description: "For redesign-apply: the code redesign-plan printed"
         type: string
         default: ""
+      refresh_art:
+        description: "For setup: set the icon, banner, emoji and bot art again from brand/upload"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,6 +86,7 @@ jobs:
             docs/community
             docs/readme/banner.png
             form/app/assets
+            brand/upload
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -92,9 +100,11 @@ jobs:
           SCOPE: ${{ github.event.inputs.scope || 'bot-owner' }}
           RECREATE: ${{ github.event.inputs.recreate || 'false' }}
           CONFIRM: ${{ github.event.inputs.confirm }}
+          REFRESH_ART: ${{ github.event.inputs.refresh_art || 'false' }}
         run: |
           if [ -z "$DISCORD_BOT_TOKEN" ]; then echo "DISCORD_BOT_TOKEN is not set; nothing to post"; exit 0; fi
           re=""; if [ "$RECREATE" = "true" ]; then re="--recreate"; fi
+          art=""; if [ "$REFRESH_ART" = "true" ]; then art="--refresh-art"; fi
           case "$TASK" in
             audit) python scripts/discord/audit.py discord-audit.json ;;
             redesign-plan)
@@ -106,7 +116,8 @@ jobs:
               python scripts/discord/redesign.py apply --audit discord-audit-before.json --scope "$SCOPE" $re --no-members --confirm "$CONFIRM"
               python scripts/discord/snapshot.py discord-after.json
               python scripts/discord/audit.py discord-audit-after.json ;;
-            setup) python scripts/discord/snapshot.py discord-before.json && python scripts/discord/setup_server.py && python scripts/discord/snapshot.py discord-after.json ;;
+            setup) python scripts/discord/snapshot.py discord-before.json && python scripts/discord/setup_server.py $art && python scripts/discord/snapshot.py discord-after.json ;;
+            feed) echo "the feed job does this" ;;
             plan) python scripts/discord/setup_server.py --dry-run && python scripts/discord/helpdesk.py --dry-run ;;
             snapshot) python scripts/discord/snapshot.py discord-snapshot.json ;;
             digest) python scripts/discord/post.py digest ;;
@@ -129,3 +140,34 @@ jobs:
           path: discord-*.json
           if-no-files-found: ignore
           retention-days: 90
+
+  feed:
+    # schedule, a release, a watched run finishing, or by hand: never for pull requests, issues or stars
+    if: ${{ vars.DISCORD_GUILD_ID != '' && (github.event_name == 'schedule' || github.event_name == 'release' || github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'feed')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read                # the latest runs of the watched workflows
+      issues: write                # the /issue open requests members agreed to
+    concurrency:
+      group: discord-feed
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/discord
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Feed, #stats and issue requests
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$DISCORD_BOT_TOKEN" ]; then echo "DISCORD_BOT_TOKEN is not set"; exit 0; fi
+          python scripts/discord/feed.py --issues

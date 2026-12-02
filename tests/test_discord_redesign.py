@@ -13,6 +13,8 @@ from unittest import mock
 HERE = Path(__file__).resolve().parents[1] / "scripts" / "discord"
 sys.path.insert(0, str(HERE))
 import audit as A  # noqa: E402
+import export_config  # noqa: E402
+import feed as F  # noqa: E402
 import redesign as R  # noqa: E402
 import scrub  # noqa: E402
 import server as S  # noqa: E402
@@ -162,6 +164,56 @@ class WipeTest(unittest.TestCase):
         groups, single = R.batches(young + old, NOW)
         self.assertEqual([len(g) for g in groups], [100])
         self.assertEqual(sorted(single), sorted(young[100:] + old))           # a group of one goes one by one
+
+
+class FeedTest(unittest.TestCase):
+    def feed(self):
+        rel = lambda tag, pre=False, n=5: {"tag_name": tag, "name": f"Form Studio {tag[1:]}", "prerelease": pre,  # noqa: E731
+                                            "published_at": "2026-12-02T09:00:00Z", "html_url": f"https://x/{tag}",
+                                            "body": "<!-- x -->## What is new\n![p](a.png)\n- STEP export", "assets": [{"download_count": n}]}
+        runs = {"Tests": {"main": {"conclusion": "success", "html_url": "u", "updated_at": "2026-12-02T10:11:12Z",
+                                   "head_sha": "abcdef123"}, "dev": None}}
+        issues = [{"number": 4, "title": "Crash", "state": "open", "labels": [{"name": "bug"}]},
+                  {"number": 5, "title": "A pull request", "state": "open", "labels": [], "pull_request": {}}]
+        return F.build_feed({"stargazers_count": 42, "forks_count": 3}, [rel("v1.1.0-rc1", True, 7), rel("v1.0.0")],
+                            runs, issues, "2026-12-02T10:30:00+00:00")
+
+    def test_the_feed_keeps_the_stable_release_and_public_numbers_only(self):
+        f = self.feed()
+        self.assertEqual(f["release"]["tag"], "v1.0.0")                     # never a pre-release
+        self.assertEqual(f["downloads"], 12)
+        self.assertNotIn("<!--", f["release"]["notes"])
+        self.assertNotIn("![", f["release"]["notes"])
+        self.assertEqual(f["issues"], [[4, "Crash", "open", ["bug"]]])       # pull requests left out
+        self.assertEqual(f["runs"]["Tests"], {"main": {"conclusion": "success", "url": "u", "at": "2026-12-02 10:11",
+                                                       "sha": "abcdef1"}})
+
+    def test_stats_and_the_issue_a_member_asked_for(self):
+        text = F.stats_text(self.feed(), 17)
+        self.assertIn("**GitHub stars:** 42", text)
+        self.assertIn("17 members", text)
+        self.assertIn("github.com/sponsors/kaizensx", text)
+        self.assertLessEqual(len(text), 2000)
+        self.assertNotRegex(text, r"(?m)^>")
+        pay = F.issue_payload({"title": "Export fails", "body": "Hi <@123> it fails", "link": "https://discord.com/channels/1/2"})
+        self.assertEqual(pay["title"], "Export fails")
+        self.assertNotIn("<@123>", pay["body"])
+        self.assertIn("with the author's consent: https://discord.com/channels/1/2", pay["body"])
+        self.assertEqual(pay["labels"], [F.ISSUE_LABEL])
+
+
+class DataTest(unittest.TestCase):
+    def test_the_worker_data_comes_from_the_repository(self):
+        data = export_config.data()
+        self.assertGreater(len(data["tools"]), 100)
+        self.assertIn("create_design", {t[0] for t in data["tools"]})
+        ids = {r["id"] for r in data["recipes"]}
+        self.assertIn("device_stand", ids)
+        stand = next(r for r in data["recipes"] if r["id"] == "device_stand")
+        self.assertEqual(stand["params"][0][:5], ["device_thickness", "Device thickness", 9.5, 5, 25])
+        self.assertTrue(all(len(row) == 4 and row[2].startswith("https://github.com/") for row in data["docs"]))
+        self.assertEqual(export_config.slug("Agents and MCP: Claude Code"), "agents-and-mcp-claude-code")
+        self.assertLess(len(json.dumps(data)), 900_000)                     # well inside a worker's size
 
 
 class ScrubTest(unittest.TestCase):
