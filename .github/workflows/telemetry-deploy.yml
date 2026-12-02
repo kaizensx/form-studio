@@ -117,9 +117,11 @@ jobs:
           # and the tables themselves stay, so the next deploy applies nothing again
           tables="days rate tuning pings tuning_history marketing crash_samples"
           counts() {
-            q=""
-            for t in $tables; do q="$q${q:+ UNION ALL }SELECT '$t' AS tbl, COUNT(*) AS n FROM $t"; done
-            npx --yes "$WRANGLER" d1 execute form-telemetry --remote --command "$q"
+            # one table at a time: D1 refuses a long compound SELECT
+            for t in $tables; do
+              npx --yes "$WRANGLER" d1 execute form-telemetry --remote --json --command "SELECT '$t' AS tbl, COUNT(*) AS n FROM $t" \
+                | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s)[0].results[0];console.log(r.tbl+": "+r.n)})'
+            done
           }
           echo "Rows before the reset:"
           counts
