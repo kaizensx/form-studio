@@ -15,14 +15,34 @@ import zipfile
 from pathlib import Path
 
 
+MAX_XML_BYTES = 64_000_000         # Document.xml unpacked: far above any real document's
+MAX_SHAPE_BYTES = 512_000_000      # one shape file unpacked
+SHAPE_SUFFIXES = (".brp", ".brep", ".bin")   # what FreeCAD names its shape files; nothing else is read as a shape
+
+
 class FcstdError(ValueError):
     pass
+
+
+def _read(z: zipfile.ZipFile, name: str, cap: int) -> bytes:
+    """A member's bytes, never more than cap: the size the zip states is checked first, and the read is bounded
+    too (a zip can state a small size and unpack to far more)."""
+    info = z.getinfo(name)
+    too_big = FcstdError(f"{name} inside the document unpacks to more than {cap // 1_000_000} MB: not read (a "
+                         "damaged or hostile file). Save the document again in FreeCAD, or export the part as STEP.")
+    if info.file_size > cap:
+        raise too_big
+    with z.open(info) as f:
+        data = f.read(cap + 1)
+    if len(data) > cap:
+        raise too_big
+    return data
 
 
 def objects(z: zipfile.ZipFile) -> list:
     """[{"name", "type", "shape_file", "links": [names], "visible": bool | None}] from Document.xml."""
     try:
-        root = ET.fromstring(z.read("Document.xml"))
+        root = ET.fromstring(_read(z, "Document.xml", MAX_XML_BYTES))
     except KeyError:
         raise FcstdError("not a FreeCAD document (no Document.xml inside)") from None
     except ET.ParseError as e:
@@ -64,7 +84,8 @@ def solid_file(path, cache_dir: Path) -> tuple[Path, dict]:
 
         def has(o):
             f = o["shape_file"]
-            return bool(f) and f in names and z.getinfo(f).file_size > 0
+            return (bool(f) and f in names and Path(f).suffix.lower() in SHAPE_SUFFIXES
+                    and z.getinfo(f).file_size > 0)
         bodies = [o for o in objs if o["type"] == "PartDesign::Body" and has(o)]
         if bodies:
             pick, how = bodies, ("the PartDesign Body's shape" if len(bodies) == 1 else
@@ -76,12 +97,12 @@ def solid_file(path, cache_dir: Path) -> tuple[Path, dict]:
             how = "no PartDesign Body: the shapes no other object uses"
         if not pick:
             raise FcstdError(f"{p.name} holds no saved solid (an empty Body, or a document never recomputed)")
-        blobs = [(o["name"], o["shape_file"], z.read(o["shape_file"])) for o in pick]
+        blobs = [(o["name"], o["shape_file"], _read(z, o["shape_file"], MAX_SHAPE_BYTES)) for o in pick]
     key = hashlib.sha256(b"".join(b for _, _, b in blobs)).hexdigest()[:16]
     cache_dir.mkdir(parents=True, exist_ok=True)
     files = []
     for i, (name, f, data) in enumerate(blobs):
-        out = cache_dir / f"{key}-{i}{Path(f).suffix.lower() or '.brp'}"
+        out = cache_dir / f"{key}-{i}{Path(f).suffix.lower()}"      # a shape suffix only (has() checked it)
         if not out.exists():
             out.write_bytes(data)
         files.append(out)

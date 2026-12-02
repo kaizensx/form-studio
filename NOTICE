@@ -6,4 +6,4 @@ The licence text is in LICENSE (the GNU Affero General Public License, version 3
 
 One optional component is not under the AGPL: form/recon/cadfit/ (CADFit) is under CC BY-NC 4.0, non-commercial,
 included with its author's permission (form/recon/cadfit/LICENSE and PERMISSION.md). Other third-party material and
-the libraries the app ships are listed in THIRD_PARTY_NOTICES.md.
+the libraries the app ships are listed in THIRD_PARTY_NOTICES.md, with the optional extras a person installs from PyPI: [ocr] (RapidOCR, Apache-2.0, with ONNX Runtime, MIT, and OpenCV, Apache-2.0).

@@ -83,9 +83,11 @@ def _pages(spec: str, n: int) -> list[int]:
 
 def render(path: Path, pages: str = "1", max_px: int = 2000) -> dict:
     """Returns {"images": [png bytes], "text": str, "pages": [n], "page_count": n}."""
-    from PIL import Image
+    from PIL import Image, ImageOps
     if path.suffix != ".pdf":
-        im = Image.open(path).convert("RGB")
+        from .drawing.raster import depth8
+        im = Image.open(path)
+        im = depth8(ImageOps.exif_transpose(im)).convert("RGB")   # a photo stored sideways turned upright
         im.thumbnail((max_px, max_px))
         buf = io.BytesIO()
         im.save(buf, "PNG")

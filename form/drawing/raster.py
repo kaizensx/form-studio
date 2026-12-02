@@ -36,6 +36,8 @@ import numpy as np
 PDF_BASE_PX = 2000                 # documents.render's max_px: the full page read_document returns
 MAX_OUT_PX = 2400                  # the long side of a crop sent back (a vision model sees about 1600 px anyway)
 CONFIDENT = 0.9                    # an OCR word below this confidence is marked unsure
+MAX_PAGE_EDGE = 8000               # a picture larger than this (long side) is read at a reduced size
+MAX_PAGE_PIXELS = 40_000_000       # ... and so is one with more pixels than this (about 600 dpi on A3)
 RASTER = (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".gif")
 
 
@@ -51,6 +53,15 @@ class Page:
     """One page as an image: a raster file at its own pixels, or a PDF page rendered at PDF_BASE_PX."""
 
     def __init__(self, path: Path, kind: str, number: int, image, pages: int = 1, pt_size=None, base=1.0):
+        self.downscaled = None              # {"factor", "original_px", "page_px"} when the picture was too large
+        was = list(image.size)
+        image, k = _capped(image)
+        if k > 1:
+            self.downscaled = {"factor": round(k, 4), "original_px": was,
+                               "page_px": list(image.size),
+                               "note": "the picture was larger than Form Studio reads at once; it was reduced and "
+                                       "every pixel coordinate is of the reduced page"}
+            base = base / k
         self.path, self.kind, self.number, self.image, self.pages = path, kind, number, image, pages
         self.pt_size = pt_size              # a PDF page's size in points
         self.base = base                    # a PDF page: pixels per point of the page image
@@ -66,8 +77,34 @@ class Page:
         return f"{h}-p{self.number}"
 
 
+def _capped(im):
+    """The image reduced (area average) to at most MAX_PAGE_EDGE on its long side and MAX_PAGE_PIXELS in all,
+    and the factor it was reduced by (1.0 when it fits)."""
+    from PIL import Image
+    W, H = im.size
+    k = max(1.0, max(W, H) / MAX_PAGE_EDGE, math.sqrt(W * H / MAX_PAGE_PIXELS))
+    if k <= 1.0:
+        return im, 1.0
+    w, h = max(1, int(W / k)), max(1, int(H / k))
+    return im.resize((w, h), Image.BOX), max(W / w, H / h)
+
+
+def depth8(im):
+    """A 16-bit or 32-bit grey picture as 8-bit grey, stretched over the values it really holds (a 16-bit scan
+    often uses only part of its range: clipping it at 255 would read the whole sheet as white)."""
+    from PIL import Image
+    if im.mode not in ("I", "F") and not im.mode.startswith("I;16"):
+        return im
+    a = np.asarray(im).astype(np.float64)
+    lo, hi = float(a.min()), float(a.max())
+    if hi <= lo:
+        return Image.new("L", im.size, 255 if hi > 0 else 0)
+    return Image.fromarray(np.round((a - lo) * (255.0 / (hi - lo))).astype(np.uint8), "L")
+
+
 def _flat(im):
     from PIL import Image
+    im = depth8(im)
     if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
         im = im.convert("RGBA")
         bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
@@ -78,7 +115,7 @@ def _flat(im):
 
 def load(path, page: int = 1) -> Page:
     """The page of a PNG, JPEG, WebP, TIFF or BMP file, or of a PDF (rendered as read_document shows it)."""
-    from PIL import Image
+    from PIL import Image, ImageOps
     p = Path(path).expanduser()
     if not p.is_file():
         raise RasterError(f"there is no file at {path}", "Give the absolute path of the drawing.")
@@ -106,6 +143,7 @@ def load(path, page: int = 1) -> Page:
         if page > n:
             raise RasterError(f"the image has {n} page(s), not page {page}")
         im.seek(page - 1)
+    im = ImageOps.exif_transpose(im)           # a phone photo stored sideways: turned as its EXIF says
     return Page(p, "image", page, _flat(im), n)
 
 
@@ -351,6 +389,8 @@ def views(pg: Page) -> dict:
     total = int(work.sum())
     out = {"page_px": [W, H], "frame": {"found": framed, "content_px": content}, "blocks": [], "names": {},
            "evidence": "computed from the picture: ink grouped by the white space between blocks"}
+    if pg.downscaled:
+        out["downscaled"] = pg.downscaled
     if total < 0.0002 * W * H:
         out["empty"] = True
         return out

@@ -22,17 +22,27 @@ and Pocket lengths, pattern occurrences and angles, hole diameters, fillet radii
 (distances between parallel planar faces, cylinder diameters and counts, a hole's axis to a face, axis to axis).
 A value held only by the solid or only by a spreadsheet cell is reported as such: no sketch or feature drives it.
 
-The CLI: form fcstd lint FILE [--dims JSON] (JSON: a list of {"name", "value"} or an object {name: value}).
+The CLI: form fcstd lint FILE [--dims JSON] [--allow-python] (JSON: a list of {"name", "value"} or an object
+{name: value}).
+
+Untrusted files: FreeCAD runs Python code when it opens a document with scripted objects (a FeaturePython's Proxy
+names a module and class that FreeCAD imports). Before FreeCAD starts, the file's Document.xml is read here, without
+FreeCAD, and a file with any Python-backed object is refused unless the caller passes allow_python=True
+(--allow-python).
 """
 from __future__ import annotations
 
+import io
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 TIMEOUT = 180.0
 
@@ -64,6 +74,9 @@ FEATURE_PROPS = ("Length", "Length2", "Offset", "Angle", "Angle2", "Occurrences"
                  "CounterSinkAngle", "TaperedAngle", "Factor")
 ANGLE_PROPS = {"Angle", "Angle2", "DrillPointAngle", "CounterSinkAngle", "TaperedAngle"}
 COUNT_PROPS = {"Occurrences", "Polygon"}
+
+#: the most of Document.xml read before FreeCAD starts (a larger one is refused, not read in part)
+SCAN_CAP = 64 * 1024 * 1024
 
 
 class LintError(Exception):
@@ -313,6 +326,93 @@ def script(path: str, out: str) -> str:
     return SCRIPT.replace("__ARGS__", repr(args), 1)
 
 
+# -- the pre-scan: Python-backed objects, read from Document.xml without FreeCAD --------------------------------------
+def scan_python(path: str | Path, cap: int | None = None) -> list[dict]:
+    """The Python-backed objects in a .FCStd, read from its Document.xml without FreeCAD: objects and extensions whose
+    type is a Python one (Part::FeaturePython, App::FeaturePython, PartDesign::FeaturePython, ...) and every <Python>
+    value that names a module or class (a Proxy FreeCAD would import on open). Each item: {"object", "type",
+    "module", "class"}. Raises LintError when the file cannot be checked (not a zip, no Document.xml, too large, a
+    DTD or entity declaration, not XML)."""
+    path = Path(path)
+    cap = SCAN_CAP if cap is None else cap
+    try:
+        with zipfile.ZipFile(path) as z:
+            try:
+                with z.open("Document.xml") as f:
+                    data = f.read(cap + 1)
+            except KeyError:
+                raise LintError(f"{path.name} has no Document.xml: it is not a FreeCAD document.",
+                                "Save the part from FreeCAD with doc.saveAs('part.FCStd').") from None
+    except (zipfile.BadZipFile, OSError) as e:
+        raise LintError(f"{path.name} is not a readable FreeCAD document (a .FCStd is a zip archive): {e}",
+                        "Save the part from FreeCAD with doc.saveAs('part.FCStd').") from None
+    if len(data) > cap:
+        raise LintError(f"{path.name}'s Document.xml is larger than {cap // (1024 * 1024) or cap} "
+                        f"{'MB' if cap >= 1024 * 1024 else 'bytes'}; it was not checked for scripted objects.",
+                        "Open it only if you trust it: pass allow_python=True (--allow-python).")
+    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+        raise LintError(f"{path.name}'s Document.xml declares a DTD or entities, which FreeCAD never writes; it was "
+                        "not read.", "Open it only if you trust it: pass allow_python=True (--allow-python).")
+    found: list[dict] = []
+    seen = set()
+    current = None                                           # the object whose data is being read
+    in_data = False
+
+    def add(obj, typ, module="", cls=""):
+        key = (obj, typ, module, cls)
+        if key not in seen:
+            seen.add(key)
+            found.append({"object": obj, "type": typ, "module": module, "class": cls})
+    try:
+        for ev, el in ET.iterparse(io.BytesIO(data), events=("start", "end")):
+            tag = el.tag
+            if ev == "start":
+                if tag == "ObjectData":
+                    in_data = True
+                elif tag == "Object":
+                    if in_data:
+                        current = el.get("name") or current
+                    elif "Python" in (el.get("type") or ""):
+                        add(el.get("name") or "?", el.get("type"))
+                elif tag == "Extension" and "Python" in (el.get("type") or ""):
+                    add(current or "?", el.get("type"))
+                elif tag == "Python" and (el.get("module") or el.get("class")):
+                    add(current or "?", "PropertyPythonObject", el.get("module") or "", el.get("class") or "")
+            else:
+                if tag == "ObjectData":
+                    in_data = False
+                elif tag == "Object" and in_data:
+                    current = None
+                el.clear()
+    except ET.ParseError as e:
+        raise LintError(f"{path.name}'s Document.xml is not well-formed XML: {e}",
+                        "Open it in FreeCAD to see whether it loads.") from None
+    # one row per object where a type and a Proxy both name it: merge
+    rows: dict = {}
+    for f in found:
+        r = rows.setdefault(f["object"], {"object": f["object"], "type": "", "module": "", "class": ""})
+        if f["type"] != "PropertyPythonObject" and not r["type"]:
+            r["type"] = f["type"]
+        for k in ("module", "class"):
+            if f[k] and not r[k]:
+                r[k] = f[k]
+    for r in rows.values():
+        r["type"] = r["type"] or "PropertyPythonObject"
+    return list(rows.values())
+
+
+def _python_refusal(path: Path, rows: list[dict]) -> LintError:
+    bits = []
+    for r in rows[:12]:
+        code = ".".join(x for x in (r["module"], r["class"]) if x)
+        bits.append(f"{r['object']} ({r['type']}" + (f", Python {code}" if code else "") + ")")
+    more = f" and {len(rows) - 12} more" if len(rows) > 12 else ""
+    mods = sorted({r["module"] for r in rows if r["module"]})
+    return LintError(f"{path.name} holds Python-backed objects that FreeCAD would run code for when it opens the "
+                     f"file: {', '.join(bits)}{more}." + (f" Modules it would import: {', '.join(mods)}." if mods else ""),
+                     "Not opened. If you trust the file and its source, pass allow_python=True (CLI: --allow-python).")
+
+
 def find_freecad(exe: str | None = None) -> str | None:
     if exe:
         return exe
@@ -325,13 +425,17 @@ def find_freecad(exe: str | None = None) -> str | None:
     return cad_bridges.find_freecad(cfg)
 
 
-def collect(path: str | Path, exe: str | None = None, timeout: float = TIMEOUT) -> dict:
-    """Run freecadcmd on the file and return its raw facts. FreeCAD gets a settings folder of its own."""
+def collect(path: str | Path, exe: str | None = None, timeout: float = TIMEOUT, allow_python: bool = False) -> dict:
+    """Run freecadcmd on the file and return its raw facts. FreeCAD gets a settings folder of its own.
+    A file with Python-backed objects (scan_python) is refused before FreeCAD starts unless allow_python is True."""
     path = Path(path).expanduser().resolve()
     if not path.is_file():
         raise LintError(f"No file at {path}.", "Pass the full path of a .FCStd file.")
     if path.suffix.lower() != ".fcstd":
         raise LintError(f"{path.name} is not a FreeCAD document (.FCStd).", "Save the part with doc.saveAs('part.FCStd').")
+    python = [] if allow_python else scan_python(path)
+    if python:
+        raise _python_refusal(path, python)
     fc = find_freecad(exe)
     if not fc:
         raise LintError("FreeCAD's command line (freecadcmd) was not found.",
@@ -609,8 +713,38 @@ def analyse(facts: dict) -> dict:
 
 
 # -- dimension self-check --------------------------------------------------------------------------------------------
-def _cand(value, kind, source, at, parametric) -> dict:
-    return {"value": float(value), "kind": kind, "source": source, "at": at, "parametric": parametric}
+def _cand(value, kind, source, at, parametric, prio: int = 1) -> dict:
+    """prio orders a group's candidates when the cap cuts it: 0 a value someone set (a constraint, a feature
+    property), 1 the geometry's own sizes, 2 what follows from where things are (centres, corners, offsets)."""
+    return {"value": float(value), "kind": kind, "source": source, "at": at, "parametric": parametric, "_prio": prio}
+
+
+def _fair_cap(groups: list[list[dict]], cap: int) -> list[dict]:
+    """At most `cap` candidates, shared fairly: every group (one per object, one for the solid) gets the same quota
+    and a group that needs less gives the rest to the others; inside a group the highest priority goes first."""
+    sizes = [len(g) for g in groups]
+    if sum(sizes) <= cap:
+        quota = max(sizes, default=0)
+    else:
+        lo, hi = 0, max(sizes)                               # the largest quota whose total fits
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if sum(min(n, mid) for n in sizes) <= cap:
+                lo = mid
+            else:
+                hi = mid - 1
+        quota = lo
+    left = cap - sum(min(n, quota) for n in sizes)
+    out = []
+    for g in groups:
+        take = min(len(g), quota)
+        if take < len(g) and left > 0:                        # the remainder, one each, in object order
+            take += 1
+            left -= 1
+        out += sorted(g, key=lambda c: c["_prio"])[:take]     # stable: build order within a priority
+    for c in out:
+        c.pop("_prio", None)
+    return out
 
 
 def _unit(v) -> list[float]:
@@ -641,8 +775,10 @@ def _norm(a):
 def candidates(facts: dict, cap: int = 4000) -> list[dict]:
     """Every value the model carries: sketches and feature properties (parametric), the solid (measured), cells."""
     objs = facts.get("objects") or []
-    out: list[dict] = []
+    groups: list[list[dict]] = []
     for o in objs:
+        out: list[dict] = []
+        groups.append(out)
         sk = o.get("sketch")
         if sk:
             lab = o["label"]
@@ -665,7 +801,7 @@ def candidates(facts: dict, cap: int = 4000) -> list[dict]:
                 nm = f" '{c['name']}'" if c.get("name") else ""
                 ref = "" if c.get("driving", True) else " (reference)"
                 out.append(_cand(abs(c["value"]), kind, "sketch", f"{lab}: {c['type']} constraint {c['i']}{nm}{ref}",
-                                 True))
+                                 True, prio=0))
             for r, n in radii.items():
                 if n > 1:
                     out.append(_cand(n, "count", "sketch", f"{lab}: {n} circles of Ø{2 * r:g}", True))
@@ -684,20 +820,18 @@ def candidates(facts: dict, cap: int = 4000) -> list[dict]:
                     continue
                 kind = "angle" if k in ANGLE_PROPS else ("count" if k in COUNT_PROPS else "length")
                 out.append(_cand(abs(v), kind, "feature", f"{o['label']} ({t.split('::')[1]}): {k}",
-                                 t.startswith("PartDesign::")))
+                                 t.startswith("PartDesign::"), prio=0))
             if t == "PartDesign::Hole" and pr.get("Diameter"):
                 out.append(_cand(pr["Diameter"] / 2, "length", "feature", f"{o['label']} (Hole): radius", True))
         for c in o.get("cells") or []:
             nm = c["alias"] or c["cell"]
-            out.append(_cand(c["value"], "any", "spreadsheet", f"{o['label']}: cell {nm}", False))
+            out.append(_cand(c["value"], "any", "spreadsheet", f"{o['label']}: cell {nm}", False, prio=0))
     main = main_body(objs)
     if main and main.get("geometry"):
-        out += _geometry_candidates(main)
-        ext = (main.get("obb") or {}).get("extents") or []
-        for i, e in enumerate(ext):
-            out.append(_cand(e, "length", "solid", f"overall size ({['longest', 'middle', 'shortest'][i]} extent)",
-                             False))
-    return out[:cap]
+        solid = [_cand(e, "length", "solid", f"overall size ({['longest', 'middle', 'shortest'][i]} extent)", False,
+                       prio=0) for i, e in enumerate((main.get("obb") or {}).get("extents") or [])]
+        groups.append(solid + _geometry_candidates(main))
+    return _fair_cap(groups, cap)
 
 
 def _sketch_layout(lab: str, sk: dict) -> list[dict]:
@@ -741,6 +875,8 @@ def _sketch_layout(lab: str, sk: dict) -> list[dict]:
                             corners.add(round(ang, 6))
                             out.append(_cand(ang, "angle", "sketch", f"{lab}: corner of lines {g['i']} and {h['i']}",
                                              True))
+    for c in out:                                            # where things are: after the sizes when capped
+        c["_prio"] = 2
     return out
 
 
@@ -863,6 +999,20 @@ def _norm_dims(dimensions) -> list[dict]:
 
 SOURCE_RANK = {"sketch": 0, "feature": 1, "solid": 2, "spreadsheet": 3}
 
+#: words that make a dimension's name an angle ("draft_angle", "PressureAngle")
+ANGLE_WORDS = {"angle", "angles", "deg", "degree", "degrees"}
+#: words that make a dimension's name a count ("hole_count", "n_teeth", "numSlots", "bolts")
+COUNT_WORDS = {"count", "counts", "number", "num", "qty", "quantity", "n", "occurrences", "instances", "copies",
+               "holes", "slots", "teeth", "ribs", "spokes", "bolts", "screws", "pins", "fins", "vents", "legs",
+               "studs", "posts", "bosses", "notches", "tabs", "clips", "magnets", "blades", "lobes", "fingers"}
+
+
+def name_tokens(name: str) -> set[str]:
+    """The words of a dimension's name: split on anything not a letter or digit and on camelCase, lower case
+    ("rectangle_width" is {"rectangle", "width"}; "DraftAngle" is {"draft", "angle"})."""
+    s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", str(name))
+    return {w.lower() for w in re.split(r"[^A-Za-z0-9]+", s) if w}
+
 
 def check_dimensions(facts: dict, dimensions) -> list[dict]:
     dims = _norm_dims(dimensions)
@@ -872,14 +1022,15 @@ def check_dimensions(facts: dict, dimensions) -> list[dict]:
     rows = []
     for d in dims:
         v, want = d["value"], d["kind"]
-        if want == "any" and "angle" in d["name"].lower():
+        words = name_tokens(d["name"])
+        if want == "any" and words & ANGLE_WORDS:
             want = "angle"                                   # "pressure_angle", "draft angle": degrees
-        if want == "any":                                    # a size or a count; an angle only when asked
-            pool = [c for c in cands if c["kind"] != "angle"]
+        elif want == "any" and words & COUNT_WORDS and float(v).is_integer():
+            want = "count"                                   # "hole_count", "n_teeth": a number of things
+        if want == "any":                                    # a size; a count or an angle only when asked
+            pool = [c for c in cands if c["kind"] not in ("angle", "count")]
         else:
             pool = [c for c in cands if c["kind"] in (want, "any")]
-        if want == "any" and not float(v).is_integer():
-            pool = [c for c in pool if c["kind"] != "count"]
         hits = []
         for c in pool:
             tol = _tol(v, c["kind"] if c["kind"] != "any" else "length")
@@ -920,10 +1071,13 @@ def check_dimensions(facts: dict, dimensions) -> list[dict]:
 
 
 # -- the entry points -------------------------------------------------------------------------------------------------
-def inspect(path: str | Path, dimensions=None, exe: str | None = None, timeout: float = TIMEOUT) -> dict:
-    """Lint one .FCStd: structure findings, counts, volume table, and (with dimensions) the self-check."""
+def inspect(path: str | Path, dimensions=None, exe: str | None = None, timeout: float = TIMEOUT,
+            allow_python: bool = False) -> dict:
+    """Lint one .FCStd: structure findings, counts, volume table, and (with dimensions) the self-check.
+    allow_python: open a file with Python-backed objects (FeaturePython, a Proxy naming a module) in FreeCAD anyway;
+    by default such a file is refused before FreeCAD starts, since opening it runs its code."""
     dims = _norm_dims(dimensions)                             # refuse bad input before FreeCAD starts
-    facts = collect(path, exe, timeout)
+    facts = collect(path, exe, timeout, allow_python=allow_python)
     out = {"file": str(Path(path).expanduser().resolve()), "freecad": facts.get("freecad"), **analyse(facts)}
     if dims:
         rows = check_dimensions(facts, dims)
@@ -955,7 +1109,7 @@ def summary(r: dict) -> str:
 
 
 def main(argv=None) -> int:
-    """form fcstd lint FILE [--dims JSON|@file.json]: prints the report as JSON."""
+    """form fcstd lint FILE [--dims JSON|@file.json] [--allow-python]: prints the report as JSON."""
     import argparse
     ap = argparse.ArgumentParser(prog="form fcstd lint",
                                  description="Check a FreeCAD PartDesign file: one Body, one solid, native features, "
@@ -964,16 +1118,25 @@ def main(argv=None) -> int:
     ap.add_argument("--dims", default=None, help='JSON: [{"name": "width", "value": 40}, ...] or {"width": 40}; '
                                                   "@file.json reads it from a file")
     ap.add_argument("--timeout", type=float, default=TIMEOUT)
+    ap.add_argument("--allow-python", action="store_true",
+                    help="open the file even when it holds Python-backed objects (FeaturePython, a Proxy naming a "
+                         "module): FreeCAD runs their code on open, so only for files you trust")
     a = ap.parse_args(argv)
     try:
         dims = None
         if a.dims:
-            text = Path(a.dims[1:]).read_text(encoding="utf-8") if a.dims.startswith("@") else a.dims
+            text = a.dims
+            if a.dims.startswith("@"):
+                try:
+                    text = Path(a.dims[1:]).expanduser().read_text(encoding="utf-8")
+                except (OSError, ValueError) as e:
+                    raise LintError(f"--dims could not read {a.dims[1:]}: {getattr(e, 'strerror', None) or e}",
+                                    "Give the path of a JSON file after @, or the JSON itself.") from None
             try:
                 dims = json.loads(text)
             except ValueError as e:
                 raise LintError(f"--dims is not JSON: {e}", '--dims \'[{"name": "width", "value": 40}]\'') from None
-        print(json.dumps(inspect(a.file, dims, timeout=a.timeout), indent=1, ensure_ascii=False))
+        print(json.dumps(inspect(a.file, dims, timeout=a.timeout, allow_python=a.allow_python), indent=1, ensure_ascii=False))
         return 0
     except LintError as e:
         print(json.dumps({"error": {"message": str(e), "hint": e.hint}}, ensure_ascii=False))

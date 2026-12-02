@@ -19,6 +19,40 @@
 - **Sketches an agent can find.** `design_guide(topic="sketch")` gives the exact sketch schema with worked examples (a revolve's half section, a cut, holes); common spellings (`type`, `a`/`b`, `from`/`to`, `center`, `radius`) are read as the canonical form.
 - **A full specification is built.** A request whose dimensions are given is built with staged advice instead of being refused for a brief and plan; the staged route stays for vague, styled and many-part designs.
 - **Quieter results.** `create_design`, `update_design`, `add_feature` and `edit_design` answer with a short status (`verbose=True` for the whole project), and the core design guide is split into topics (sketch, hardware, assemblies, marks, robust, openscad).
+- **What the short status leaves out.** In the short status of `create_design`, `update_design`, `add_feature` and `edit_design`, `parameters` is a count, and `release_gate` is condensed to the top-level `verdict` and `blocking`. Failed checks, the proof sheet, the STEP path and the next action stay. Pass `verbose=True`, or call `get_project`, for the full project with every parameter, the release gate, files and revisions.
+- **Internal failures say so.** A tool that fails on a full or read-only disk, a timeout, memory or a worker that went away says it failed inside Form Studio and that the same input may work when called again, instead of asking for different input.
+- **Clearer input errors.** A sketch on a picked face with an empty or malformed `sketch.plane.picks` gets the expected form, not `KeyError: 'at'`. The preflight accepts `from form import cam` (any subpackage). Words such as "3 in a row" or "M1" no longer count as dimensions that let a complex request skip the staged route; an inch value, a thread size with its pitch or a fastener word, and the usual mm, Ø, ° and "80 x 60" still do.
+
+### Changed
+
+- **FreeCAD export is strict by default.** `freecad_partdesign` and `form export fcstd` now write a file only when it is native PartDesign through and through. A step with no native form is refused with the feature, the reason and the native construction to use, and nothing is written or replaced. To get the earlier behaviour, where such steps go in as frozen solids, pass `strict=False` (MCP) or `--not-strict` (CLI). A design of several solids is refused before FreeCAD runs: make it one solid, export each part as its own design, or use `strict=False` for one Body per part. Reports list two more statuses, `refused` and `superseded`.
+
+### Fixed
+
+- **FreeCAD export checks every step at its own size.** A step's deviation is measured against the volume it changes, with a small floor, instead of the whole part's. A 2.4 mm pocket in a 200 mm plate used to pass when FreeCAD left it out or turned it into a boss; now it fails, and the right pocket passes.
+- **A step that changes nothing is empty.** A feature that returns an equal solid goes in as an empty step, so strict no longer refuses it as frozen.
+- **A refused export keeps the previous one.** The export is written in a `<name>_pending` folder and moved next to the file only when FreeCAD saved it and it matches the design. A refused or failed export leaves the previous file, its script and its steps folder as they were, and keeps the failing script in the pending folder.
+- **No false success.** An export where FreeCAD saved nothing, or saved a Body with no solid or another solid, is an error, with or without strict. A `states[].file` must be a plain `.FCStd` name next to the export. A project name with a line break no longer breaks the export script.
+- **FreeCAD lint.** A dimension counts as an angle only when its name has the word (no longer "rectangle_width"). A whole number is compared with circle and pattern counts only when its kind or name says count. On large files the candidate limit is shared fairly between objects, keeping constraint and feature values first. `--dims @missing.json` is a clean JSON error.
+- **Drawings.**
+  - A 16-bit greyscale PNG or TIFF scan is read with its lines.
+  - Photos are turned upright by their EXIF orientation, in the drawing reader and `read_document`.
+  - Pages over 8000 px on a side or 40 megapixels are reduced before they are read, and the result says by what factor.
+  - In `compare_drawing`, isometric views no longer pull the shared scale, and a view at another sheet scale is placed at its own and marked so.
+  - Two pages of one PDF no longer share cached tiles.
+- **Workspace memory without a race.** The window lets go of its 3D caches after a design closes only while Home is in front and no design is on its way, never under a design that is being opened.
+
+### Security
+
+- **`inspect_fcstd` does not run a file's code.** Opening a `.FCStd` in FreeCAD runs the Python that its scripted objects carry. A file with FeaturePython objects or Python proxies is now refused before FreeCAD starts, and the refusal names the objects and modules. Pass `allow_python=True` (CLI `--allow-python`) only for a file you trust.
+- **Size limits on FreeCAD files read for drawings.** Each zip member is read with a size cap. Only real shape files (`.brp`, `.brep`, `.bin`) are taken, so a `.list` name can no longer point the kernel at other files.
+- **The benchmark keeps its key out of artifacts.**
+  - Every file a run keeps is scrubbed of the API key's value and of anything shaped like an Anthropic key, in the harness and again in CI before upload.
+  - Credentials reach containers through the environment, never the docker command line.
+  - The egress proxy and its network are removed after every run.
+  - The spending stop reads its inputs from the environment.
+  - The uv image is pinned by digest, and Claude Code by version.
+  - A spend-capped key used only for the bench is recommended (docs/BENCHMARKS.md).
 
 ## 1.0.0 (2026-12-02)
 
@@ -60,7 +94,7 @@ If you installed an earlier test build of Form Studio, download this release onc
 ### Agents
 
 - **Any agent, any model.** Agent apps, model APIs and local models, chosen on Home and per conversation.
-- **MCP and the CLI.** 182 MCP tools and 28 design skills for any agent, and every action as a `form` command that prints JSON.
+- **MCP and the CLI.** 185 MCP tools and 28 design skills for any agent, and every action as a `form` command that prints JSON.
 - **Live progress.** The live line names the tool that runs, the feature being built and the plan's step, with the steps that finished last and their times. A large design's exports and proofs run in the background.
 - **Resume after network drops.** A dropped network is waited for and the request goes on from its last finished step on the same session. Retry continues from where it stopped instead of starting again.
 

@@ -9,6 +9,6 @@ RUN apt-get update -q && apt-get install -y -q --no-install-recommends ca-certif
       libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 libgl1-mesa-dri libglu1-mesa libxrender1 libxi6 libsm6 \
       xvfb xauth prusa-slicer fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=ghcr.io/astral-sh/uv:0.9.5 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.9.5@sha256:f459f6f73a8c4ef5d69f4e6fbbdb8af751d6fa40ec34b39a1ab469acd6e289b7 /uv /usr/local/bin/uv
 ENV UV_LINK_MODE=copy UV_CACHE_DIR=/root/.cache/uv
 WORKDIR /src

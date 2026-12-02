@@ -107,12 +107,16 @@
   form duplicate <project> [--name N]                   copy a project under a new id; the copy is not approved
   form delete <project> --yes                           move a project to .trash inside the projects folder
   form export <project> [--out f.formstudio] [--no-conversations]   project + conversations + design code, one file
-  form export fcstd <project> [--out f.FCStd] [--edit key=value ...]   a FreeCAD PartDesign feature tree (sketches,
-                                     pads, holes, fillets, patterns, a Params spreadsheet), recomputed in FreeCAD and
-                                     compared with Form Studio's solid (JSON)
-  form fcstd lint FILE [--dims JSON|@dims.json]        check any .FCStd: one Body, one solid backed by its Tip, only
-                                     native PartDesign features, features that change the solid, counts, volume,
-                                     boxes; --dims [{"name","value"}] says where each dimension is carried (JSON)
+  form export fcstd <project> [--out f.FCStd] [--edit key=value ...] [--state FILE key=value,...] [--not-strict]
+                                     a FreeCAD PartDesign feature tree (sketches, pads, holes, fillets, patterns, a
+                                     Params spreadsheet), recomputed in FreeCAD and compared with Form Studio's solid
+                                     (JSON); strict by default: a step with no native form is refused and nothing is
+                                     written; --not-strict writes such steps as frozen solids (the old behaviour)
+  form fcstd lint FILE [--dims JSON|@dims.json] [--allow-python]   check any .FCStd: one Body, one solid backed by
+                                     its Tip, only native PartDesign features, features that change the solid,
+                                     counts, volume, boxes; --dims [{"name","value"}] says where each dimension is
+                                     carried (JSON); a file with scripted (FeaturePython) objects is refused unless
+                                     --allow-python, since FreeCAD would run their code
   form import <file.formstudio | file.formproj | conversation.json>   import; a clashing id gets a new one
   form formats                                          every file format Form Studio reads (kind, units), as JSON
   form import-reference <project> FILE [--name N]       keep a part, mesh, scan or zip of them as a reference
