@@ -16,15 +16,19 @@ The conditions, each on the commit the tag points at:
   neutral names  tests/test_neutral_names.py passes
   full suite     CI (ci.yml), which runs the whole unit suite on every push to dev and main, passed on this commit
                  (--wait-ci waits for it, up to 3 hours)
-  nightly        the nightly run's release verdict (status_data.py `release`: the unit suite and the essential
-                 journeys, scripts/ci/ui_shards.py ESSENTIAL, on macOS, Windows and Linux) passed on this commit, or
+  release check  the unit suites and the essential journeys (scripts/ci/ui_shards.py ESSENTIAL) on macOS, Windows
+                 and Linux passed on this commit: the release verdict (status_data.py `release`) of a run of the Nightly
+                 workflow on it. A partial run is enough and is how a release is checked (`gh workflow run nightly.yml
+                 -f ref=<sha> -f shards="essentials:Linux x64,essentials:Windows x64,essentials:macOS arm64"`: the
+                 unit suites always run in full, and the essentials beside them, nothing else). It also passes on
                  on an ancestor whose diff to it (git diff --no-renames) is release bookkeeping only
                  (status_data.beyond_bookkeeping: the changelog, the ledger, the version line of form/__init__.py and
                  pyproject.toml and nothing else in them, and the release tooling by exact name), and no newer nightly
                  of an ancestor failed it. A partial run's carried shards are worked out again (status_data.carry_from)
-                 and the record is refused unless every carry is one the rule makes. The rest of the night
-                 (every other journey, the speed and timing ones too) only reports: its failure is named in the row
-                 and has an item on the operations repository, and never refuses a release
+                 and the record is refused unless every carry is one the rule makes
+  nightly        reported, never refuses: the newest full nightly run (every journey, the speed, timing and memory
+                 ones too) on this commit or an ancestor of it, with its date and what failed. A failure there has
+                 an item on the operations repository; it never holds a release
   compat         the compatibility watch's compat.json (SHA-256 checked) has no ❌ (not_working) new with this release
                  for any program the lock pins, at its pinned version, for this app version (and for dev, which it is
                  cut from); a ❌ the last release published on GitHub has too is noted (a deleted release never
@@ -37,8 +41,8 @@ The conditions, each on the commit the tag points at:
                  FORM_SIGN_WINDOWS: "true" or "false", set by app.yml from the secrets, never the secrets themselves).
                  Never refuses: without them the row says "noted: unsigned" and the release notes say so too
 
-For a patch cut from main, run the Nightly workflow by hand with ref main first: the nightly run tests dev, so the
-patch commit needs a record of its own.
+For a patch cut from main, run the release check (the partial Nightly run above) on the patch commit first: the
+nightly run tests dev, so the patch commit needs a record of its own.
 
 `--bootstrap` exists for one situation only: a repository whose main does not have nightly.yml yet (scheduled
 workflows run only from main, so there is no nightly run and no compat.json to read). It is given by hand to a local
@@ -285,14 +289,14 @@ def _report_only(r: dict) -> str:
     return f"; report only, not holding the release: {', '.join(bad) or 'the full night'} failed (an item is open)"
 
 
-def check_nightly(env: Env, doc: dict | None, bootstrap: bool) -> dict:
+def check_release(env: Env, doc: dict | None, bootstrap: bool) -> dict:
     runs = [r for r in (doc or {}).get("runs", []) if isinstance(r, dict) and r.get("commit")]
     if bootstrap and not any(r["commit"] == env.sha or env.is_ancestor(r["commit"], env.sha) for r in runs):
         s = env.workflow_state("ui.yml")
-        return _row("nightly", s == "passed", "no nightly run yet (it runs once nightly.yml is on main); "
+        return _row("release check", s == "passed", "no nightly run yet (it runs once nightly.yml is on main); "
                                               f"bootstrap: Interface tests on this commit: {s}")
     if doc is None:
-        return _row("nightly", None, "no nightly record (status/nightly.json on ci-assets)")
+        return _row("release check", None, "no nightly record (status/nightly.json on ci-assets)")
     for i in range(len(runs) - 1, -1, -1):
         r = runs[i]
         c = r["commit"]
@@ -302,20 +306,40 @@ def check_nightly(env: Env, doc: dict | None, bootstrap: bool) -> dict:
         how += _report_only(r)
         verdict = release_verdict(r)
         if c == env.sha:
-            return _row("nightly", verdict == "passed" and ok,
+            return _row("release check", verdict == "passed" and ok,
                         f"{verdict} on this commit (unit suites and essential journeys), "
                         f"{str(r.get('date'))[:10]}{how}")
         extra = beyond_bookkeeping(env.changes(c, env.sha))
         if verdict != "passed" or not ok:
-            return _row("nightly", False, f"the newest nightly of an ancestor ({c[:10]}, {str(r.get('date'))[:10]}) "
+            return _row("release check", False, f"the newest nightly of an ancestor ({c[:10]}, {str(r.get('date'))[:10]}) "
                                           f"failed{how}")
         if extra:
-            return _row("nightly", False, f"the newest passing nightly is on {c[:10]}; since then "
+            return _row("release check", False, f"the newest passing nightly is on {c[:10]}; since then "
                                           f"{len(extra)} file(s) beyond release bookkeeping changed "
-                                          f"({', '.join(extra[:3])}): wait for tonight's run")
-        return _row("nightly", True, f"passed on {c[:10]} ({str(r.get('date'))[:10]}); only release bookkeeping "
+                                          f"({', '.join(extra[:3])}): run the release check on this commit")
+        return _row("release check", True, f"passed on {c[:10]} ({str(r.get('date'))[:10]}); only release bookkeeping "
                                      f"changed since{how}")
-    return _row("nightly", False, "no nightly run on this commit or an ancestor of it")
+    return _row("release check", False, "no run of the Nightly workflow on this commit: run the release check (the "
+                                        "unit suites and the essentials, docs/RELEASING.md)")
+
+
+def check_nightly(env: Env, doc: dict | None) -> dict:
+    """Reported, never refused: the newest full nightly (not a partial run) on this commit or an ancestor, its date
+    and what failed in it. The night's every journey and its speed, timing and memory checks inform; they never hold
+    a release."""
+    runs = [r for r in (doc or {}).get("runs", []) if isinstance(r, dict) and r.get("commit") and "partial" not in r]
+    for r in reversed(runs):
+        c = r["commit"]
+        if c != env.sha and not env.is_ancestor(c, env.sha):
+            continue
+        where = "this commit" if c == env.sha else f"an ancestor, {c[:10]}"
+        res = str(r.get("result") or release_verdict(r) or "unknown")
+        bad = sorted({f"{s} {p}" for s, v in (r.get("systems") or {}).items() if isinstance(v, dict)
+                      for p, x in v.items() if p not in ("required",) and x != "passed"})
+        return _row("nightly", "noted", f"report only: {res} on {where} ({str(r.get('date'))[:10]})"
+                                        + (f"; failed: {', '.join(bad)}" if bad and res != "passed" else "")
+                                        + (f"; {r['run_url']}" if r.get("run_url") else ""))
+    return _row("nightly", "noted", "report only: no full nightly run on this commit or an ancestor yet")
 
 
 def check_compat(env: Env, kind: str, version: str, base: str, bootstrap: bool) -> dict:
@@ -391,7 +415,8 @@ def gate(tag: str, env: Env, bootstrap: bool = False) -> dict:
         doc = json.loads(raw) if raw else None
     except ValueError:
         doc = None
-    rows.append(check_nightly(env, doc, bootstrap))
+    rows.append(check_release(env, doc, bootstrap))
+    rows.append(check_nightly(env, doc))
     rows.append(check_compat(env, kind, version, base, bootstrap))
     ok, why = env.mirror()
     rows.append(_row("mirror", ok, why))

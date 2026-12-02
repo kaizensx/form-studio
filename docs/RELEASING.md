@@ -125,8 +125,8 @@ carry out again from the records written before it and refuses the record unless
 its detail names the shards and the commits they were carried from.
 
 **The release gate** (`scripts/ci/release_gate.py`; the *Release gate* job of `app.yml`, which the release job
-needs). Of the tests, only two things block a release: **the unit suite on macOS, Windows and Linux**, and **the
-essential journeys on each of them** (`scripts/ci/ui_shards.py` `ESSENTIAL`: `first_run`, the app opens; `design`, a
+needs). Of the tests, only two things block a release, both on the very commit that is tagged: **the unit suite on
+macOS, Windows and Linux**, and **the essential journeys on each of them** (`scripts/ci/ui_shards.py` `ESSENTIAL`: `first_run`, the app opens; `design`, a
 design is created; `settings_tour`, Settings; `design_only`, a design's checks and exports). Everything else the
 nightly run does, every other journey and the speed and timing ones above all (`nav_speed`, the results' frame rate,
 opening-time bounds, the designing stage's timing), runs every night and **reports**: a failure opens or updates the
@@ -141,13 +141,14 @@ commit it points at:
 | changelog | `## X.Y.Z` exists and `## Unreleased` has no entries |
 | neutral names | `tests/test_neutral_names.py` passes |
 | full suite | CI passed on the commit (it runs the whole suite on every push to `dev` and `main`; the job waits for it) |
-| nightly | the nightly run's release verdict (`release`: the unit suites and the essential journeys on all three systems) passed on the commit, or on an ancestor whose diff to it (`git diff --no-renames`) is release bookkeeping only: `CHANGELOG.md`, `docs/STATUS.md`, the version line of `form/__init__.py` and `pyproject.toml` (nothing else in those two files), and the release tooling by exact name (`status_data.RELEASE_TOOLING`: the gate's own scripts, `scripts/compat/watch.py`, the release tests and this page; not in the app, tested by CI on the commit). A new file under `scripts/ci/` is not tooling. And no newer nightly of an ancestor failed it. A record from before `release` existed is read by its whole night (`result`). The rest of the night is named in the row as report only |
+| release check | the unit suites and the essential journeys on macOS, Windows and Linux passed **on this commit**: the release verdict (`release`) of a run of *Nightly* on it. A partial run is enough and is the usual way: `gh workflow run nightly.yml -f ref=<sha> -f shards="essentials:Linux x64,essentials:Windows x64,essentials:macOS arm64"` runs the unit suites in full and the essentials beside them, nothing else. It also passes on an ancestor's verdict when the diff to this commit (`git diff --no-renames`) is release bookkeeping only: `CHANGELOG.md`, `docs/STATUS.md`, the version line of `form/__init__.py` and `pyproject.toml` (nothing else in those two files), and the release tooling by exact name (`status_data.RELEASE_TOOLING`: the gate's own scripts, `scripts/compat/watch.py`, the release tests and this page; not in the app, tested by CI on the commit). A new file under `scripts/ci/` is not tooling. And no newer run of an ancestor failed it. A record from before `release` existed is read by its whole night (`result`) |
+| nightly | **reported, never refuses**: the newest full nightly (every journey, the speed, timing and memory ones too) on this commit or an ancestor, with its date, run and what failed. The full night need not be on this commit |
 | compat | `compat.json` (its SHA-256 checked, at most 3 days old) has no ❌ new with this release for any program the lock pins, at its pinned version, for this version and for dev. A ❌ the last published release has too (same program, version and platform) is noted in the row for a patch, not refused: holding the release would keep nobody from it. "The last published release" is read from the releases on GitHub now, so the verdicts of a deleted release never count. No verdict at all for this version and dev at the pinned versions is *not available* and refuses, except for the first release of a new line (no release of the same major version is published on GitHub, such as the 1.0.0 launch), where it is noted |
 | mirror | every asset of every released lock, and of this commit's lock, resolves (`watch.py mirror-tags`) |
 | signing | which signing secrets the workflow has (`FORM_SIGN_MACOS`, `FORM_SIGN_NOTARY`, `FORM_SIGN_WINDOWS`, set by `app.yml` as `true` or `false`, never the secrets). It never refuses: without them the row says *noted: unsigned*, and the release notes get a *Signing* section saying which download is unsigned and how to open it. A local run cannot see the secrets and notes that |
 
-There is no override. For a patch cut from `main`, run *Nightly* by hand with `ref: main` first, so the patch commit has
-its own record. `--bootstrap` is kept for one situation only, a repository whose `main` has no `nightly.yml` yet
+There is no override. Before tagging, run the release check on the commit (the partial *Nightly* run in the table), so it has
+its own record; a patch cut from `main` needs one the same way. The full night is not waited for. `--bootstrap` is kept for one situation only, a repository whose `main` has no `nightly.yml` yet
 (scheduled workflows run only from `main`, so there is no nightly record and no `compat.json`): given by hand to a
 local run, the Interface tests workflow (`ui.yml`) passing on the commit stands in for the nightly run and a missing
 `compat.json` is noted. Once `main` has `nightly.yml`, as it does now, `--bootstrap` is refused. The release workflow
