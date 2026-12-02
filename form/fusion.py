@@ -370,6 +370,10 @@ def map_step(st: dict, names: dict, units: dict, native: set) -> tuple[dict, lis
     return op, bound
 
 
+# A design of several solids: the PartDesign plan gives each part its own history; the Fusion script brings each part
+# in as one STEP component of its finished solid.
+PART_WHY = "one of several solids: it comes in as one STEP component of its finished solid; its features are not rebuilt"
+
 UNMAPPED = {"empty": "changes no solid", "suppressed": "suppressed in Form Studio",
             "skipped": "left out of the build in Form Studio too"}
 
@@ -382,11 +386,15 @@ def fusion_plan(plan: dict, params: list, step_dir: str) -> tuple[dict, list]:
     ops, rows, native = [], [], set()
     for k, part in enumerate(plan.get("parts") or []):     # several solids: one component each, from STEP
         name = re.sub(r"[^A-Za-z0-9_]", "_", part["feature"])
+        if not part.get("brep"):                          # a part no step of the design made a solid for
+            rows.append({"feature": part["feature"], "label": part.get("label", ""), "form": "part",
+                         "status": "not mapped", "fusion": "", "why": "changes no solid", "params": []})
+            continue
+        why = part.get("why") or PART_WHY
         ops.append({"op": "step", "feature": part["feature"], "name": name, "replace": False,
-                    "step": f"{step_dir}/{Path(part['brep']).stem}.step",
-                    "comment": "NOT NATIVE: " + part.get("why", "")})
+                    "step": f"{step_dir}/{Path(part['brep']).stem}.step", "comment": "NOT NATIVE: " + why})
         rows.append({"feature": part["feature"], "label": part.get("label", ""), "form": "part", "status": "not native",
-                     "fusion": "STEP import", "why": part.get("why", ""), "params": []})
+                     "fusion": "STEP import", "why": why, "params": []})
     for st in plan.get("steps") or []:
         row = {"feature": st["feature"], "label": st.get("label", ""), "form": st["kind"]}
         if st["kind"] in UNMAPPED or not st.get("brep"):
@@ -480,11 +488,16 @@ def op_fusion_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
     from build123d import export_step, import_brep
     plan = partdesign.op_partdesign_plan(key, recipe_id, values, out_dir, binds, tol)
     out = Path(out_dir)
+    for part in plan.get("parts") or []:
+        # each part carries its own history (steps); Fusion gets the part's finished solid, its last step's
+        if not part.get("brep") and part.get("steps"):
+            part["brep"] = part["steps"][-1]["brep"]
+        part.pop("steps", None)
     for s in (plan.get("steps") or []) + (plan.get("parts") or []):
-        if s.get("brep"):
+        if s.get("brep") and (out / s["brep"]).is_file():
             export_step(import_brep(str(out / s["brep"])), str(out / (Path(s["brep"]).stem + ".step")))
-            (out / s["brep"]).unlink()
-    (out / plan["final_brep"]).unlink(missing_ok=True)
+    for f in out.glob("*.brep"):                           # every solid the script uses is STEP now
+        f.unlink()
     return plan
 
 
