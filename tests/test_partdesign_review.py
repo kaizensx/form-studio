@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -206,6 +207,27 @@ class Studio(unittest.TestCase):
         self.assertTrue(kept.is_file())
         self.assertNotEqual(kept, out.with_suffix(".py"))
 
+    def test_the_kept_scripts_own_failure_is_respected(self):
+        """REVIEW: the kept script exits 1 with `failed` (a state file that does not open, an edit not applied): the
+        export is an error, nothing is moved next to the file."""
+        from form.studio import StudioError
+        p = self.design("Review failed", BLOCK)
+        out = self.out / "failed" / "f.FCStd"
+
+        def saved(script):
+            (script.parent / "f.FCStd").write_bytes(b"PK")
+            return {"ok": True, "saved": True, "file": str(script.parent / "f.FCStd"), "steps": [],
+                    "final_dev": 0.0, "freecad": {"volume": 12000.0, "bbox": [[0, 0, 0], [40, 30, 10]], "faces": 6,
+                                                  "solids": 1, "valid": True},
+                    "lint": {"native_only": True, "problems": []}, "failed": ["s.FCStd holds no solid"]}
+        with self.exe(), self.fake(self.checked(), saved):
+            with self.assertRaises(StudioError) as cm:
+                partdesign.export(self.st, p, out)
+        self.assertIn("s.FCStd holds no solid", str(cm.exception))
+        self.assertEqual(cm.exception.extra.get("failed"), ["s.FCStd holds no solid"])
+        self.assertFalse(out.exists())
+        self.assertFalse(out.with_suffix(".py").exists())
+
     def test_a_state_file_stays_next_to_the_export(self):
         from form.studio import StudioError
         p = self.design("Review states", BLOCK)
@@ -231,6 +253,60 @@ class Script(unittest.TestCase):
     def test_freecad_side_keeps_a_state_next_to_the_file(self):
         src = (ROOT / "form" / "partdesign_fc.py").read_text(encoding="utf-8")
         self.assertIn("os.path.basename(str(state[\"file\"])", src)
+
+
+class FakeDoc:
+    def __init__(self, name, path):
+        self.Name, self.FileName, self.Objects = name, path, []
+
+    def recompute(self):
+        pass
+
+    def getObject(self, name):
+        return None
+
+
+class InFreeCADWindow(unittest.TestCase):
+    """REVIEW: run as a macro in FreeCAD's window, the export's own document is still open; checking the saved file
+    again must neither close nor change it (a copy is opened and closed instead)."""
+
+    def test_check_file_never_closes_a_document_it_did_not_open(self):
+        from form import partdesign_fc as fc
+        d = Path(tempfile.mkdtemp(prefix="form-pd-gui-"))
+        self.addCleanup(shutil.rmtree, d, True)
+        path = d / "part.FCStd"
+        path.write_bytes(b"PK saved")
+        mine = FakeDoc("Mine", str(path))
+        opened, closed = [], []
+        docs = {"Mine": mine}
+
+        def open_document(p):
+            opened.append(p)
+            doc = FakeDoc(f"Doc{len(opened)}", p)
+            docs[doc.Name] = doc
+            return doc
+
+        def close_document(name):
+            closed.append(name)
+            docs.pop(name)
+
+        app = types.SimpleNamespace(listDocuments=lambda: dict(docs), openDocument=open_document,
+                                    closeDocument=close_document, GuiUp=1)
+        shape = mock.Mock(Solids=[1], Volume=10.0)
+        shape.isNull.return_value, shape.isValid.return_value = False, True
+        with mock.patch.dict(sys.modules, {"FreeCAD": app}), mock.patch.object(fc, "_solid_of", return_value=shape):
+            self.assertEqual(fc.check_file(str(path)), [])
+        self.assertNotIn("Mine", closed)
+        self.assertIn("Mine", docs)
+        self.assertEqual(len(opened), 1)
+        self.assertNotEqual(Path(opened[0]).resolve(), path.resolve())       # a copy, not the open file
+        self.assertFalse(Path(opened[0]).exists())                            # and the copy is gone
+        self.assertEqual(closed, ["Doc1"])
+        opened.clear(), closed.clear()
+        docs.pop("Mine")                                                      # not open: the file itself
+        with mock.patch.dict(sys.modules, {"FreeCAD": app}), mock.patch.object(fc, "_solid_of", return_value=shape):
+            self.assertEqual(fc.check_file(str(path)), [])
+        self.assertEqual((opened, closed), ([str(path)], ["Doc1"]))
 
 
 @unittest.skipUnless(FREECAD, "FreeCAD's command line (freecadcmd) is not installed")

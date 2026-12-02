@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TMP = tempfile.mkdtemp(prefix="form-partdesign-")
 atexit.register(shutil.rmtree, TMP, True)
@@ -150,15 +151,84 @@ class Plain(unittest.TestCase):
         from form.studio import StudioError
         with tempfile.TemporaryDirectory() as d:
             pending = Path(d) / "a_pending"
+            partdesign._make_pending(pending)
             (pending / "__pycache__").mkdir(parents=True)
             (pending / "__pycache__" / "a.cpython-312.pyc").write_bytes(b"\x00")
             (pending / "a.py").write_text("# " + partdesign.MARK + "\n", encoding="utf-8")
             partdesign._clear_pending(pending, Path(d) / "a.FCStd", StudioError)
             self.assertFalse(pending.exists())
-            (pending).mkdir()
+            partdesign._make_pending(pending)
             (pending / "notes.txt").write_text("mine", encoding="utf-8")
             with self.assertRaises(StudioError):                         # a person's own file still stops it
                 partdesign._clear_pending(pending, Path(d) / "a.FCStd", StudioError)
+
+    def test_a_persons_own_pending_folder_is_never_deleted(self):
+        """REVIEW M2: a folder named <name>_pending that this export did not make (no marker) is left alone, even
+        when it holds only files an export could have written."""
+        from form.studio import StudioError
+        with tempfile.TemporaryDirectory() as d:
+            pending = Path(d) / "a_pending"
+            pending.mkdir()
+            (pending / "a.FCStd").write_bytes(b"mine")
+            (pending / "part.brep").write_text("mine", encoding="utf-8")
+            with self.assertRaises(StudioError) as e:
+                partdesign._clear_pending(pending, Path(d) / "a.FCStd", StudioError)
+            self.assertEqual(e.exception.status, 409)
+            self.assertEqual(sorted(f.name for f in pending.iterdir()), ["a.FCStd", "part.brep"])
+
+    def _swap_dirs(self, d):
+        here = Path(d)
+        target, script, steps = here / "a.FCStd", here / "a.py", here / "a_steps"
+        target.write_text("old file", encoding="utf-8")
+        script.write_text("old script", encoding="utf-8")
+        steps.mkdir()
+        (steps / "s1.brep").write_text("old step", encoding="utf-8")
+        pending = here / "a_pending"
+        partdesign._make_pending(pending)
+        (pending / "a.FCStd").write_text("new file", encoding="utf-8")
+        (pending / "a.py").write_text("new script", encoding="utf-8")
+        (pending / "a_steps").mkdir()
+        (pending / "a_steps" / "s1.brep").write_text("new step", encoding="utf-8")
+        return here, target, script, steps, pending
+
+    def test_swap_in_is_all_or_nothing(self):
+        """REVIEW M2: a replace that fails (a file open in FreeCAD on Windows) puts everything back as it was."""
+        from form.studio import StudioError
+        real = os.replace
+        with tempfile.TemporaryDirectory() as d:
+            here, target, script, steps, pending = self._swap_dirs(d)
+
+            def flaky(a, b):
+                if Path(a) == script:                    # the script is open elsewhere: it cannot move
+                    raise PermissionError(13, "The process cannot access the file")
+                return real(a, b)
+
+            with mock.patch.object(partdesign.os, "replace", flaky), self.assertRaises(StudioError) as e:
+                partdesign._swap_in(pending, target, steps, script, [], StudioError)
+            self.assertEqual(e.exception.status, 409)
+            self.assertIn("a.py could not be replaced", str(e.exception))
+            self.assertIn("Close a.py", e.exception.hint)
+            self.assertIn("as it was", str(e.exception))
+            self.assertEqual(target.read_text(encoding="utf-8"), "old file")
+            self.assertEqual(script.read_text(encoding="utf-8"), "old script")
+            self.assertEqual((steps / "s1.brep").read_text(encoding="utf-8"), "old step")
+            partdesign._swap_in(pending, target, steps, script, [], StudioError)   # and then it goes through
+            self.assertEqual(target.read_text(encoding="utf-8"), "new file")
+            self.assertEqual((steps / "s1.brep").read_text(encoding="utf-8"), "new step")
+            self.assertFalse(pending.exists())
+
+    def test_two_exports_to_one_name_never_run_at_once(self):
+        from form.studio import StudioError
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / "a.FCStd"
+            with partdesign._export_lock(target, StudioError):
+                with self.assertRaises(StudioError) as e, partdesign._export_lock(target, StudioError):
+                    pass
+                self.assertIn("Another export to a.FCStd is running", str(e.exception))
+                with partdesign._export_lock(Path(d) / "b.FCStd", StudioError):
+                    pass                                 # another name is free
+            with partdesign._export_lock(target, StudioError):
+                pass                                     # and the name is free again afterwards
 
     def test_a_run_that_writes_nothing_is_a_failure(self):
         """verdict(): what makes the kept script exit 1 (the checks that need no FreeCAD)."""
