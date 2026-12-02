@@ -162,6 +162,8 @@ def runtime_layers(claude_version: str) -> str:
 
 
 def agent_dockerfile(env_dockerfile: str, claude_version: str) -> str:
+    """The agent's base image: the task's environment, then Form Studio's runtime and the agent's user. The source
+    goes on top of it in its own small image (source_dockerfile), so a code change never rebuilds this one."""
     body, _ = split_dockerfile(env_dockerfile)
     if not re.search(r"^\s*FROM\s+(\S+)", body, re.M | re.I):
         raise ContainerError("The task's environment Dockerfile has no FROM line.")
@@ -169,37 +171,53 @@ def agent_dockerfile(env_dockerfile: str, claude_version: str) -> str:
             + body
             + "\n# ---- Form Studio beside it, and the agent's user\n"
             + runtime_layers(claude_version)
-            + "COPY form-src /opt/form/src\n"
-            "RUN /opt/form/venv/bin/python -c \"import form, mcp, build123d\" \\\n"
-            " && (useradd -m -u 1000 -s /bin/bash agent 2>/dev/null || useradd -m -s /bin/bash agent) \\\n"
+            + "RUN (useradd -m -u 1000 -s /bin/bash agent 2>/dev/null || useradd -m -s /bin/bash agent) \\\n"
             " && chown -R agent:agent /app \\\n"
             " && ln -sf /opt/form/claude/bin/claude /usr/local/bin/claude\n"
             "WORKDIR /app\n")
 
 
+def source_dockerfile(base: str) -> str:
+    return (f"FROM {base}\n"
+            "COPY form-src /opt/form/src\n"
+            "RUN /opt/form/venv/bin/python -c \"import form, mcp, build123d\"\n"
+            "WORKDIR /app\n")
+
+
+def _build(tag: str, ctx: Path, dockerfile: str, log=None) -> None:
+    (ctx / "Dockerfile").write_text(dockerfile, encoding="utf-8")
+    if log:
+        log(f"building {tag}")
+    r = _dk("build", "-q", "-t", tag, "--label", "form.cadbench=agent", str(ctx), check=False, timeout=7200)
+    if r.returncode != 0:
+        raise ContainerError(f"Building {tag} failed: " + (r.stderr or r.stdout)[-2000:])
+
+
 def agent_image(task: Path, claude_version: str = "", rebuild: bool = False, log=None) -> str:
-    """Build (or reuse) the agent image for this task's environment Dockerfile. claude_version: the npm version of
-    Claude Code to install ("" leaves it out: enough for the stand-in, a replay and the oracle)."""
+    """Build (or reuse) the agent image for this task's environment Dockerfile: a base image named by what it is
+    built from (form-cadbench-base), and Form Studio's source on top (form-cadbench-agent). claude_version: the npm
+    version of Claude Code to install ("" leaves it out)."""
     env = Path(task) / "environment"
     text = (env / "Dockerfile").read_text(encoding="utf-8")
-    body, _ = split_dockerfile(text)
     licences = b"".join(p.read_bytes() for p in sorted((env / "LICENSES").rglob("*")) if p.is_file()) \
         if (env / "LICENSES").is_dir() else b""
-    tag = f"form-cadbench-agent:{_sha(agent_dockerfile(text, claude_version), licences)}-{_src_hash()}"
+    base_hash = _sha(agent_dockerfile(text, claude_version), licences)
+    base = f"form-cadbench-base:{base_hash}"
+    tag = f"form-cadbench-agent:{base_hash}-{_src_hash()}"
     if not rebuild and _dk("image", "inspect", tag, check=False).returncode == 0:
         return tag
     with tempfile.TemporaryDirectory(prefix="form-bench-agent-") as ctx:
         ctx = Path(ctx)
-        if (env / "LICENSES").is_dir():
-            shutil.copytree(env / "LICENSES", ctx / "LICENSES")
+        if rebuild or _dk("image", "inspect", base, check=False).returncode != 0:
+            if (env / "LICENSES").is_dir():
+                shutil.copytree(env / "LICENSES", ctx / "LICENSES")
+            (ctx / "form-src").mkdir()
+            shutil.copy2(ROOT / "requirements.lock", ctx / "form-src" / "requirements.lock")
+            shutil.copy2(ROOT / "scripts" / "headless" / "lib3mf_standin.py", ctx / "lib3mf_standin.py")
+            _build(base, ctx, agent_dockerfile(text, claude_version), log)
+            shutil.rmtree(ctx / "form-src")
         _copy_src(ctx / "form-src")
-        shutil.copy2(ROOT / "scripts" / "headless" / "lib3mf_standin.py", ctx / "lib3mf_standin.py")
-        (ctx / "Dockerfile").write_text(agent_dockerfile(text, claude_version), encoding="utf-8")
-        if log:
-            log(f"building {tag} (the task's environment + Form Studio)")
-        r = _dk("build", "-q", "-t", tag, "--label", "form.cadbench=agent", str(ctx), check=False, timeout=7200)
-        if r.returncode != 0:
-            raise ContainerError("Building the agent image failed: " + (r.stderr or r.stdout)[-2000:])
+        _build(tag, ctx, source_dockerfile(base), log)
     _drop_older(tag)
     return tag
 
