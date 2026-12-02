@@ -293,14 +293,18 @@ def _cap_geometry(face, plane) -> list | None:
     out = []
     for e in face.edges():
         g = e.geom_type.name
-        if g not in ("LINE", "CIRCLE"):                  # a section's spline that is a straight line after all
+        if g not in ("LINE", "CIRCLE"):                  # a section's spline that is a line or an arc after all
             a, b = e.position_at(0), e.position_at(1)
             ab = b - a
-            if ab.length > 1e-9 and all(((e.position_at(t) - a).cross(ab)).length / ab.length < 1e-6
-                                        for t in (0.13, 0.31, 0.5, 0.69, 0.87)):
+            ts = (0.13, 0.31, 0.5, 0.69, 0.87)
+            if ab.length > 1e-9 and all(((e.position_at(t) - a).cross(ab)).length / ab.length < 1e-6 for t in ts):
                 out.append({"t": "line", "a": loc(a), "b": loc(b)})
                 continue
-            return None
+            arc = _arc_through(loc(a), loc(e.position_at(0.5)), loc(b), [loc(e.position_at(t)) for t in ts])
+            if arc is None:
+                return None
+            out.append(arc)
+            continue
         if g == "LINE":
             out.append({"t": "line", "a": loc(e.position_at(0)), "b": loc(e.position_at(1))})
         elif g == "CIRCLE":
@@ -320,6 +324,31 @@ def _cap_geometry(face, plane) -> list | None:
         else:
             return None
     return out
+
+
+def _arc_through(s, m, t, samples) -> dict | None:
+    """The circle arc from s through m to t (sketch coordinates) when every sample lies on it, else None."""
+    ax, ay, bx, by, cx, cy = s[0], s[1], m[0], m[1], t[0], t[1]
+    closed = math.hypot(ax - cx, ay - cy) < 1e-9
+    if closed:                                           # a whole circle: s, a quarter and the middle
+        cx, cy = samples[1]
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-12:
+        return None
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d
+    r = math.hypot(ax - ux, ay - uy)
+    if any(abs(math.hypot(p[0] - ux, p[1] - uy) - r) > 1e-6 * max(1.0, r) for p in samples):
+        return None
+    if closed:
+        return {"t": "circle", "o": [ux, uy], "r": r}
+    cross = (ax - ux) * (by - uy) - (ay - uy) * (bx - ux)
+    a, b = (s, t) if cross > 0 else (t, s)
+    a0 = math.atan2(a[1] - uy, a[0] - ux)
+    a1 = math.atan2(b[1] - uy, b[0] - ux)
+    while a1 <= a0 + 1e-9:
+        a1 += 2 * math.pi
+    return {"t": "arc", "o": [ux, uy], "r": r, "a0": a0, "a1": a1}
 
 
 def prism(solid, op: str) -> dict | None:
@@ -351,149 +380,6 @@ def prism(solid, op: str) -> dict | None:
     if geo is None:
         return None
     return {"op": op, "length": float(h), "sketch": {"plane": _plane_dict(pl), "geometry": geo, "constraints": []}}
-
-
-def _section(solid, plane, half: bool):
-    """The faces where plane cuts solid: the half plane x >= 0 (a revolve's profile) or the whole plane."""
-    from build123d import Face, Vector, Wire
-    bb = solid.bounding_box()
-    big = 4 * (bb.diagonal + (Vector(bb.center()) - plane.origin).length + 1)
-    x, y, o = plane.x_dir, plane.y_dir, plane.origin
-    x0 = 0.0 if half else -big
-    rect = Face(Wire.make_polygon([o + x * x0 - y * big, o + x * big - y * big, o + x * big + y * big,
-                                   o + x * x0 + y * big], close=True))
-    got = solid.intersect(rect)
-    return list(got.faces()) if got is not None else []
-
-
-def _geometry_of(faces, plane) -> list | None:
-    geo = []
-    for f in faces:
-        g = _cap_geometry(f, plane)
-        if g is None:
-            return None
-        geo += g
-    return geo or None
-
-
-def revolved(solid, op: str) -> dict | None:
-    """{"op": revolution | groove, "sketch", "axis_ref", "angle"} when every face of the solid is a surface of
-    revolution about one axis (a counterbore, a countersink, a drill point, a stepped boss): its half section is
-    the profile, revolved a full turn about the sketch's vertical axis."""
-    from build123d import Plane, Vector
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus
-    surf = [(f, BRepAdaptor_Surface(f.wrapped)) for f in solid.faces()]
-    axis = None
-    for _f, s in surf:
-        t = s.GetType()
-        ax = (s.Cylinder().Axis() if t == GeomAbs_Cylinder else s.Cone().Axis() if t == GeomAbs_Cone
-              else s.Torus().Axis() if t == GeomAbs_Torus else None)
-        if ax is not None:
-            loc, d = ax.Location(), ax.Direction()
-            axis = (Vector(loc.X(), loc.Y(), loc.Z()), Vector(d.X(), d.Y(), d.Z()).normalized())
-            break
-    if axis is None:
-        return None
-    p0, d = axis
-
-    def on_axis(p) -> bool:
-        r = Vector(p.X(), p.Y(), p.Z()) - p0
-        return (r - d * r.dot(d)).length < 1e-6
-
-    def same_axis(ax) -> bool:
-        a = ax.Direction()
-        return abs(abs(a.X() * d.X + a.Y() * d.Y + a.Z() * d.Z) - 1) < 1e-7 and on_axis(ax.Location())
-    for f, s in surf:
-        t = s.GetType()
-        if t == GeomAbs_Plane:
-            ok = abs(abs(_normal(f).dot(d)) - 1) < 1e-7
-        elif t == GeomAbs_Cylinder:
-            ok = same_axis(s.Cylinder().Axis())
-        elif t == GeomAbs_Cone:
-            ok = same_axis(s.Cone().Axis())
-        elif t == GeomAbs_Torus:
-            ok = same_axis(s.Torus().Axis())
-        elif t == GeomAbs_Sphere:
-            ok = on_axis(s.Sphere().Location())
-        else:
-            ok = False
-        if not ok:
-            return None
-    c = solid.center()
-    p0 = p0 + d * (Vector(c) - p0).dot(d)                # the sketch's origin on the axis, level with the solid
-    x = d.cross(Vector(1, 0, 0))
-    if x.length < 1e-6:
-        x = d.cross(Vector(0, 1, 0))
-    x = x.normalized()
-    pl = Plane(origin=p0, x_dir=x, z_dir=x.cross(d))    # y = z x x = d: the sketch's V_Axis is the axis
-    geo = _geometry_of(_section(solid, pl, half=True), pl)
-    if geo is None:
-        return None
-    return {"op": "revolution" if op == "pad" else "groove", "axis_ref": "V_Axis", "angle": 360.0,
-            "sketch": {"plane": _plane_dict(pl), "geometry": geo, "constraints": []}}
-
-
-def through(solid, before) -> dict | None:
-    """{"op": "pocket", "through": True, "sketch"} when a cut is what a profile pocketed through everything, both
-    ways, removes from the solid before it (a bore through a curved wall): the profile is the cut's section across
-    a cylinder's axis, and the claim is checked on the kernel (before x the profile extruded far both ways)."""
-    from build123d import Location, Plane, Vector, extrude
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Cylinder
-    if before is None:
-        return None
-    dirs = []
-    for f in solid.faces():
-        s = BRepAdaptor_Surface(f.wrapped)
-        if s.GetType() == GeomAbs_Cylinder:
-            a = s.Cylinder().Axis().Direction()
-            dirs.append(Vector(a.X(), a.Y(), a.Z()).normalized())
-    vol = float(solid.volume)
-    bb = before.bounding_box()
-    far = 2 * bb.diagonal + 1
-    for d in dirs[:4]:
-        pl = Plane(origin=solid.center(), z_dir=d)
-        faces = _section(solid, pl, half=False)
-        geo = _geometry_of(faces, pl)
-        if geo is None:
-            continue
-        try:
-            tool = None
-            for f in faces:
-                t = extrude(f.moved(Location(-d * far)), amount=2 * far, dir=d)
-                tool = t if tool is None else tool + t
-            got = before & tool
-            if abs(float(got.volume) - vol) > 1e-5 * max(vol, 1.0) or \
-                    abs(float((got & solid).volume) - vol) > 1e-5 * max(vol, 1.0):
-                continue
-        except Exception:                                # noqa: BLE001 - not this direction
-            continue
-        return {"op": "pocket", "through": True, "length": 0.0,
-                "sketch": {"plane": _plane_dict(pl), "geometry": geo, "constraints": []}}
-    return None
-
-
-def _decompose(before, after) -> list | None:
-    """Pads for what a step added and pockets for what it cut, each a recognised prism, a solid of revolution
-    (Revolution or Groove) or a profile pocketed through all; None when one is none of these."""
-    parts = []
-    for op, sh in (("pad", after - before if before is not None else after),
-                   ("pocket", before - after if before is not None else None)):
-        if sh is None:
-            continue
-        for s in sh.solids():
-            if s.volume < 1e-6:
-                continue
-            got = prism(s, op)
-            if got is None:
-                got = revolved(s, op)
-            if got is None and op == "pocket":
-                got = through(s, before)
-            if got is None:
-                return None
-            parts.append(got)
-    return parts or None
 
 
 # ---- the kernel op -------------------------------------------------------------------------------------------------
@@ -564,17 +450,6 @@ def op_partdesign_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
         for fid in wrapped:
             recipe.__dict__.pop(fid, None)
     final = stages[-1].shape
-    if len(final.solids()) != 1:                         # one Body per part, each its frozen solid
-        parts = []
-        for k, s in enumerate(final.solids(), 1):
-            parts.append({"i": k - 1, "feature": f"part_{k}", "label": f"Part {k}", "kind": "frozen",
-                          "brep": f"part_{k:02d}.brep", "expect": _stats(s),
-                          "why": f"the design is {len(final.solids())} solids and a PartDesign Body is one: each "
-                                 "part is its own Body holding its solid; its features are not rebuilt"})
-            export_brep(s, str(out / parts[-1]["brep"]))
-        export_brep(final, str(out / "final.brep"))
-        return {"steps": [], "parts": parts, "final": _stats(final), "final_brep": "final.brep",
-                "design": "parts"}
     skipped = {d.get("feature") for d in featureprog._REPORT.get("skipped") or []}
     meta = getattr(type(recipe), "_form_meta", {}) or {}
     labels = {f.id: f.label for f in getattr(recipe, "features", []) or []}
@@ -583,8 +458,15 @@ def op_partdesign_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
         for s in stages:
             feats.append((s.feature, prev, s.shape, []))
             prev = s.shape
+    if len(final.solids()) != 1:                         # one Body per part, each rebuilt from its own history
+        seq = [(f[0], labels.get(f[0], f[0]), f[2]) for f in feats
+               if f[0] not in skipped and not (meta.get(f[0]) or {}).get("suppressed") and f[2] is not None]
+        parts = _parts_plan(seq, final, out, export_brep)
+        export_brep(final, str(out / "final.brep"))
+        return {"steps": [], "parts": parts, "final": _stats(final), "final_brep": "final.brep", "design": "parts"}
     steps = []
     done_ids = set()
+    last_brep = None
     for fid in (type(recipe)._form_steps if is_fd else [f[0] for f in feats]):
         label = labels.get(fid, fid)
         if is_fd and (meta.get(fid) or {}).get("suppressed"):
@@ -607,12 +489,82 @@ def op_partdesign_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
             steps.append(row)
             continue
         st = {"i": len(steps), "feature": fid, "label": label, "brep": f"step_{len(steps):02d}.brep",
-              "expect": _stats(after)}
+              "expect": _stats(after), "before_brep": last_brep}
         export_brep(after, str(out / st["brep"]))
         st.update(_native(fid, label, before, after, cs, binds.get(fid) or {}, recipe, v, steps))
+        _write_pieces(st, out, export_brep)
+        last_brep = st["brep"]
         steps.append(st)
     export_brep(final, str(out / "final.brep"))
     return {"steps": steps, "final": _stats(final), "final_brep": "final.brep", "design": "feature" if is_fd else "recipe"}
+
+
+def _write_pieces(st: dict, out: Path, export_brep) -> None:
+    """Each piece a step was split into is written next to the step's solid: a frozen piece is a Boolean with it as
+    the tool, and FreeCAD checks a native piece against the solid before it with that piece added or cut."""
+    for j, (shape, part) in enumerate(st.pop("_pieces", None) or [], 1):
+        if shape is not None:
+            part["brep"] = f"{st['brep'][:-5]}_p{j:02d}.brep"
+            export_brep(shape, str(out / part["brep"]))
+
+
+def _overlaps(s, part) -> bool:
+    try:
+        return float((s & part).volume) > 1e-6 * max(float(part.volume), 1e-9)
+    except Exception:                                    # noqa: BLE001
+        return False
+
+
+def _restrict(shape, part):
+    """The solids of shape that become this part (they overlap it), as one shape; None when there are none."""
+    from build123d import Compound
+    if shape is None:
+        return None
+    keep = [s for s in shape.solids() if _overlaps(s, part)]
+    if not keep:
+        return None
+    return keep[0] if len(keep) == 1 else Compound(keep)
+
+
+def _parts_plan(seq, final, out: Path, export_brep) -> list:
+    """A design of several solids: one Body per part. Each part's history is every step's solids that become it;
+    each change in it goes through the same routes as a single solid's step (native features, then frozen pieces)."""
+    from . import partdesign_routes as routes
+    parts, i = [], 0
+    for k, whole in enumerate(final.solids(), 1):
+        steps, prev, last_brep = [], None, None
+        for fid, label, after in seq:
+            x = _restrict(after, whole)
+            if x is None or (prev is not None and routes.same(prev, x, 1e-9)):
+                continue
+            st = {"i": i, "feature": f"p{k}_{fid}", "label": f"Part {k}: {label}", "part": f"part_{k}",
+                  "brep": f"step_{i:02d}.brep", "expect": _stats(x), "before_brep": last_brep}
+            export_brep(x, str(out / st["brep"]))
+            st.update(_code_step(prev, x, "free code", "code"))
+            _write_pieces(st, out, export_brep)
+            steps.append(st)
+            last_brep, prev, i = st["brep"], x, i + 1
+        parts.append({"feature": f"part_{k}", "label": f"Part {k}", "steps": steps})
+    return parts
+
+
+def _code_step(before, after, why: str, source: str) -> dict:
+    """A step by the routes of form/partdesign_routes.py: native features, a frozen piece only for what none of them
+    makes, the whole step frozen only when no piece is native."""
+    from . import partdesign_routes as routes
+    try:
+        d = routes.decompose(before, after)
+    except Exception:                                    # noqa: BLE001 - reported as frozen
+        d = None
+    if d and d["parts"] and d["frozen"] < len(d["parts"]):
+        n, fz = len(d["parts"]), d["frozen"]
+        how = sorted({p["route"] for p in d["parts"] if p["op"] != "frozen"})
+        note = (f"{why}: {n - fz} native PartDesign feature(s) ({', '.join(how)})"
+                + (f"; {fz} piece(s) no route makes stay frozen" if fz else "")
+                + "; their sizes are not bound to the parameters")
+        return {"kind": "prism", "source": source, "parts": d["parts"], "_pieces": d["pieces"], "note": note}
+    return {"kind": "frozen", "source": source,
+            "why": f"{why}; no sketch-based feature, fillet or chamfer makes it, so it is a frozen solid"}
 
 
 class _NoPD(Exception):
@@ -829,16 +781,7 @@ def _native(fid, label, before, after, cs, bind, recipe, v, steps) -> dict:
             why = f"its {call} could not be read ({type(e).__name__}: {str(e)[:160]})"
     elif len(cs) > 1:
         why = f"{len(cs)} hand calls in one feature"
-    try:
-        parts = _decompose(before, after)
-    except Exception:                                    # noqa: BLE001
-        parts = None
-    if parts:
-        return {"kind": "prism", "source": "code", "parts": parts,
-                "note": f"{why}: decomposed into {len(parts)} sketch-based Pad, Pocket, Revolution or Groove feature(s); their sizes are "
-                        "not bound to the parameters"}
-    return {"kind": "frozen", "source": "code" if one is None else "hand",
-            "why": f"{why}; not recognised as a sketch and a Pad or Pocket, so it is a frozen solid"}
+    return _code_step(before, after, why, "code" if one is None else "hand")
 
 
 KERNEL_OPS = {"partdesign_plan": op_partdesign_plan}
@@ -908,22 +851,33 @@ def parity(ours: dict, theirs: dict | None) -> dict:
 EDITABLE = {"native", "decomposed"}
 
 
+def all_steps(plan: dict) -> list:
+    """The plan's steps, a design of several parts' steps part after part."""
+    return list(plan.get("steps") or []) + [s for p in plan.get("parts") or [] for s in p.get("steps") or []]
+
+
 def summarise(plan: dict, res: dict, params: list) -> dict:
     rows, editable, frozen = [], [], []
     by = {r["i"]: r for r in res.get("steps") or []}
-    for st in plan["steps"] or plan.get("parts") or []:
+    restarts = dict(res.get("restarts") or {})
+    if res.get("restart_at") is not None:
+        restarts.setdefault("", res["restart_at"])
+    for st in all_steps(plan):
         r = by.get(st["i"], {})
         status = r.get("status") or ("not run" if not res.get("ok") else st["kind"])
         row = {"feature": st["feature"], "label": st.get("label", ""), "planned": st["kind"], "status": status,
                "editable": status in EDITABLE}
-        for k in ("objects", "bound", "dev", "tried", "error", "iso"):
+        for k in ("objects", "bound", "dev", "tried", "error", "iso", "pieces"):
             if r.get(k) not in (None, [], ""):
                 row[k] = round(r[k], 8) if k == "dev" else r[k]
         if st.get("why"):
             row["why"] = st["why"]
         if st.get("note"):
             row["note"] = st["note"]
-        if status in EDITABLE and res.get("restart_at") is not None and st["i"] < res["restart_at"]:
+        if st.get("part"):
+            row["part"] = st["part"]
+        at = restarts.get(st.get("part") or "")
+        if status in EDITABLE and at is not None and st["i"] < at:
             status = row["status"] = "superseded"
             row["editable"] = False
             row.pop("objects", None)
@@ -931,7 +885,7 @@ def summarise(plan: dict, res: dict, params: list) -> dict:
                            "features before it were taken out")
         if status in EDITABLE:
             editable.append(st["feature"])
-        elif status in ("frozen", "failed", "superseded"):
+        elif status in ("frozen", "partial", "failed", "superseded"):
             frozen.append(st["feature"])
         rows.append(row)
     bound = sorted(set(res.get("bound") or []))
@@ -998,9 +952,11 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
     plan = {**plan, "doc": re.sub(r"[^A-Za-z0-9_]", "_", p["name"])[:40] or "FormStudio", "label": p["name"],
             "params": params, "fcstd": target.name, "here": "", "steps_dir": steps_dir.name}
     # the B-rep files sit in the steps folder: the plan names them relative to it
-    for s in plan["steps"] + (plan.get("parts") or []):
-        if s.get("brep"):
-            s["brep"] = f"{steps_dir.name}/{s['brep']}"
+    for s in all_steps(plan):
+        for d in [s] + list(s.get("parts") or []):
+            for k in ("brep", "before_brep"):
+                if d.get(k):
+                    d[k] = f"{steps_dir.name}/{d[k]}"
     plan["final_brep"] = f"{steps_dir.name}/{plan['final_brep']}"
     if edit:
         unknown = [k for k in edit if k not in vals]

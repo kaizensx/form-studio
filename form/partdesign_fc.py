@@ -125,6 +125,7 @@ def run(plan, here, out_path):
     origin = {f.Role: f for f in body.Origin.OriginFeatures}
     objs = {}
     bound_now = []
+    current = {"part": None}                 # the part whose Body the steps go into (None: the one Body)
 
     def bind(obj, prop, key, scale=""):
         if key and key in alias:
@@ -136,6 +137,12 @@ def run(plan, here, out_path):
             return None
         s = Part.Shape()
         s.read(os.path.join(here, name))
+        if not s.Placement.isIdentity():
+            # a solid written with a location (build123d's Pos()) keeps it as its Placement, which a Body's
+            # BaseFeature drops: the geometry is moved there instead, so the solid stays where it was built
+            solids = [Part.Solid(x) for x in s.Solids]
+            if solids:
+                s = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
         return s
 
     def placement(o, x, z):
@@ -492,23 +499,106 @@ def run(plan, here, out_path):
         if k == "prism":
             last = None
             for j, part in enumerate(st["parts"]):
-                name = "%s_%s%d" % (fid, part["op"], j + 1)
-                if part["op"] in ("revolution", "groove"):
-                    s = sketch(name + "_sketch", part["sketch"], made)
-                    last = body.newObject("PartDesign::Revolution" if part["op"] == "revolution"
-                                          else "PartDesign::Groove", name)
-                    made.append(last)
-                    last.Profile = s
-                    last.ReferenceAxis = (s, [part["axis_ref"]])
-                    last.Angle = float(part["angle"])
-                else:
-                    last = pad_or_pocket(st, made, None, part["sketch"], part["length"], None, part["op"],
-                                         through=bool(part.get("through")), mid=bool(part.get("through")),
-                                         name=name)
-                body.Tip = last
-                doc.recompute()
+                last = build_part(st, part, j, made)
             return last
         raise RuntimeError("no FreeCAD feature for kind " + k)
+
+    def piece_mode(part):
+        return part.get("mode") or ("fuse" if part["op"] in ("pad", "revolution", "loft") else "cut")
+
+    def build_part(st, part, j, made):
+        """One part of a step of free code: a sketch-based feature, a fillet or chamfer on edges found on the tip
+        by their geometry, a loft between two sketches, or (op frozen) a Boolean whose tool is that piece."""
+        fid, op = st["feature"], part["op"]
+        name = "%s_%s%d" % (fid, op, j + 1)
+        if op in ("revolution", "groove"):
+            s = sketch(name + "_sketch", part["sketch"], made)
+            last = body.newObject("PartDesign::Revolution" if op == "revolution" else "PartDesign::Groove", name)
+            made.append(last)
+            last.Profile = s
+            last.ReferenceAxis = (s, [part["axis_ref"]])
+            last.Angle = float(part["angle"])
+        elif op in ("pad", "pocket"):
+            last = pad_or_pocket(st, made, None, part["sketch"], part["length"], None, op,
+                                 through=bool(part.get("through")), mid=bool(part.get("through")), name=name)
+        elif op in ("fillet", "chamfer"):
+            doc.recompute()
+            prev = body.Tip
+            names = match_edges(prev.Shape, part["edges"])
+            last = body.newObject("PartDesign::Fillet" if op == "fillet" else "PartDesign::Chamfer", name)
+            made.append(last)
+            last.Base = (prev, names)
+            if op == "fillet":
+                last.Radius = float(part["size"])
+            else:
+                last.ChamferType = "Equal distance"
+                last.Size = float(part["size"])
+        elif op in ("loft", "subloft"):
+            secs = [sketch("%s_s%d" % (name, i + 1), sk, made) for i, sk in enumerate(part["sections"])]
+            last = body.newObject("PartDesign::AdditiveLoft" if op == "loft" else "PartDesign::SubtractiveLoft", name)
+            made.append(last)
+            last.Profile = secs[0]
+            last.Sections = secs[1:]
+            last.Ruled = bool(part.get("ruled"))
+        elif op == "frozen":
+            tool = doc.addObject("Part::Feature", name + "_solid")
+            tool.Shape = load(part["brep"])
+            tool.Visibility = False
+            tool.Label = TOOL + fid
+            last = body.newObject("PartDesign::Boolean", name)
+            last.Type = "Fuse" if piece_mode(part) == "fuse" else "Cut"
+            last.addObject(tool)
+            made += [last, tool]
+        else:
+            raise RuntimeError("no FreeCAD feature for a piece made by " + op)
+        body.Tip = last
+        return last
+
+    def piecewise(st, made):
+        """The parts of a step one at a time, each checked against the solid before it with its piece added or cut;
+        a native part that FreeCAD does not make the same is taken out and its piece goes in frozen, that piece
+        only. Returns a row per piece."""
+        cur = load(st.get("before_brep")) if st.get("before_brep") else None
+        rows = []
+        for j, part in enumerate(st["parts"]):
+            piece = load(part.get("brep"))
+            if piece is None:
+                raise RuntimeError("a %s part has no piece of its own to check against" % part["op"])
+            mode = piece_mode(part)
+            want = piece if cur is None else (cur.fuse(piece) if mode == "fuse" else cur.cut(piece))
+            status, why = None, ""
+            if part["op"] != "frozen":
+                pm = []
+                try:
+                    build_part(st, part, j, pm)
+                    doc.recompute()
+                    bad = broken(pm)
+                    if bad:
+                        raise RuntimeError("did not recompute: " + ", ".join(bad))
+                    dev = _dev(body.Tip.Shape, want)
+                    if dev > TOL:
+                        raise RuntimeError("recomputed to another solid (%.4f%%)" % (dev * 100))
+                    made += pm
+                    status = "native"
+                except Exception as e:
+                    why = str(e)[:200]
+                    remove(pm)
+            if status is None:
+                pm = []
+                build_part(st, dict(part, op="frozen", mode=mode), j, pm)
+                doc.recompute()
+                if _dev(body.Tip.Shape, want) > TOL:
+                    remove(pm)
+                    raise RuntimeError("piece %s does not combine with the solid before it" % part.get("piece"))
+                made += pm
+                status = "frozen"
+            row = {"piece": part.get("piece") or part["op"], "op": part["op"], "route": part.get("route", ""),
+                   "status": status}
+            if why:
+                row["why"] = why
+            rows.append(row)
+            cur = want
+        return rows
 
     def datum_plane(st):
         pl = st["plane"]
@@ -583,7 +673,7 @@ def run(plan, here, out_path):
             except Exception:
                 pass
         objs.clear()
-        body = doc.addObject("PartDesign::Body", "Body")
+        body = doc.addObject("PartDesign::Body", current["part"] or "Body")
         body.Label = label
         origin = {f.Role: f for f in body.Origin.OriginFeatures}
         f = doc.addObject("Part::Feature", st["feature"] + "_solid")
@@ -591,7 +681,10 @@ def run(plan, here, out_path):
         f.Visibility = False
         body.BaseFeature = f
         doc.recompute()
-        rep["restart_at"] = st["i"]
+        if current["part"]:
+            rep.setdefault("restarts", {})[current["part"]] = st["i"]
+        else:
+            rep["restart_at"] = st["i"]
         rep["notes"].append("%s: FreeCAD could not combine this step's solid with the features before it, so the "
                             "Body starts again from it; the features before it are not in the file" % st["feature"])
         return [body, f]
@@ -643,71 +736,93 @@ def run(plan, here, out_path):
                 made = restart(st, expected)
         return made
 
-    for part in plan.get("parts") or []:             # a design of several solids: one Body each, frozen
-        pb = doc.addObject("PartDesign::Body", part["feature"])
-        pb.Label = part["label"]
-        f = doc.addObject("Part::Feature", part["feature"] + "_solid")
-        f.Shape = load(part["brep"])
-        pb.BaseFeature = f
-        doc.recompute()
-        rep["steps"].append({"i": part["i"], "feature": part["feature"], "label": part["label"], "kind": "frozen",
-                             "status": "frozen", "dev": _dev(pb.Shape, f.Shape), "objects": [pb.Name, f.Name]})
-    if plan.get("parts"):
-        doc.removeObject(body.Name)
-        body = None
-    for st in plan["steps"]:
-        row = {"i": st["i"], "feature": st["feature"], "label": st.get("label", ""), "kind": st["kind"],
-               "source": st.get("source", "")}
-        if st["kind"] in ("suppressed", "skipped", "empty"):
-            row["status"] = st["kind"]
-            rep["steps"].append(row)
-            continue
-        if st["kind"] == "datum_plane":
-            bound_now.clear()
-            try:
-                row.update(datum_plane(st))
-            except Exception as e:
-                row.update(status="failed", error=str(e)[:300])
-            rep["steps"].append(row)
-            continue
-        expected = load(st.get("brep"))
-        made, tried = [], []
-        ok = False
-        if st["kind"] != "frozen":
-            for vi, variant in enumerate(st.get("variants") or [{}]):
+    def run_steps(steps, part=None):
+        for st in steps:
+            row = {"i": st["i"], "feature": st["feature"], "label": st.get("label", ""), "kind": st["kind"],
+                   "source": st.get("source", "")}
+            if part:
+                row["part"] = part
+            if st["kind"] in ("suppressed", "skipped", "empty"):
+                row["status"] = st["kind"]
+                rep["steps"].append(row)
+                continue
+            if st["kind"] == "datum_plane":
                 bound_now.clear()
                 try:
-                    main = build(st, variant, made)
-                    if body.Tip is not main:            # a pattern made by script does not move the tip itself
-                        body.Tip = main
-                    doc.recompute()
-                    bad = broken(made)
-                    if bad:
-                        raise RuntimeError("did not recompute: " + ", ".join(bad))
-                    dev = _dev(body.Tip.Shape, expected) if expected is not None else 0.0
-                    if dev > TOL:
-                        raise RuntimeError("recomputed to another solid (%.4f%% of the volume differs)" % (dev * 100))
-                    ok = True
-                    objs[st["feature"]] = main
-                    row.update(status="decomposed" if st["kind"] == "prism" else "native", variant=vi, dev=dev,
-                               objects=[o.Name for o in made], bound=sorted(set(bound_now)))
-                    if (variant or {}).get("iso"):
-                        row["iso"] = variant["iso"]
-                    rep["bound"] += [b for b in bound_now if b not in rep["bound"]]
-                    break
+                    row.update(datum_plane(st))
                 except Exception as e:
-                    tried.append(str(e)[:300])
+                    row.update(status="failed", error=str(e)[:300])
+                rep["steps"].append(row)
+                continue
+            expected = load(st.get("brep"))
+            made, tried = [], []
+            ok = False
+            if st["kind"] != "frozen":
+                for vi, variant in enumerate(st.get("variants") or [{}]):
+                    bound_now.clear()
+                    try:
+                        main = build(st, variant, made)
+                        if body.Tip is not main:            # a pattern made by script does not move the tip itself
+                            body.Tip = main
+                        doc.recompute()
+                        bad = broken(made)
+                        if bad:
+                            raise RuntimeError("did not recompute: " + ", ".join(bad))
+                        dev = _dev(body.Tip.Shape, expected) if expected is not None else 0.0
+                        if dev > TOL:
+                            raise RuntimeError("recomputed to another solid (%.4f%% of the volume differs)" % (dev * 100))
+                        ok = True
+                        objs[st["feature"]] = main
+                        row.update(status="decomposed" if st["kind"] == "prism" else "native", variant=vi, dev=dev,
+                                   objects=[o.Name for o in made], bound=sorted(set(bound_now)))
+                        if st["kind"] == "prism":
+                            row["pieces"] = [{"piece": pt.get("piece") or pt["op"], "op": pt["op"],
+                                              "route": pt.get("route", ""),
+                                              "status": "frozen" if pt["op"] == "frozen" else "native"}
+                                             for pt in st["parts"]]
+                        if (variant or {}).get("iso"):
+                            row["iso"] = variant["iso"]
+                        rep["bound"] += [b for b in bound_now if b not in rep["bound"]]
+                        break
+                    except Exception as e:
+                        tried.append(str(e)[:300])
+                        remove(made)
+            if not ok and st["kind"] == "prism":
+                try:                                   # one part at a time: only what FreeCAD does not make freezes
+                    made = []
+                    pieces = piecewise(st, made)
+                    dev = _dev(body.Tip.Shape, expected)
+                    if dev > TOL:
+                        raise RuntimeError("the parts together are another solid (%.4f%%)" % (dev * 100))
+                    ok = True
+                    row.update(status="decomposed", dev=dev, objects=[o.Name for o in made], pieces=pieces)
+                except Exception as e:
+                    tried.append("one part at a time: " + str(e)[:300])
                     remove(made)
-        if not ok:
-            try:
-                made = frozen(st, expected)
-                dev = _dev(body.Tip.Shape, expected)
-                row.update(status="frozen" if dev <= TOL else "failed", dev=dev, objects=[o.Name for o in made])
-            except Exception as e:
-                row.update(status="failed", error=str(e)[:300])
-        if tried:
-            row["tried"] = tried
-        rep["steps"].append(row)
+            if ok and any(pc["status"] == "frozen" for pc in row.get("pieces") or []):
+                row["status"] = "partial" if any(pc["status"] == "native" for pc in row["pieces"]) else "frozen"
+            if not ok:
+                try:
+                    made = frozen(st, expected)
+                    dev = _dev(body.Tip.Shape, expected)
+                    row.update(status="frozen" if dev <= TOL else "failed", dev=dev, objects=[o.Name for o in made])
+                except Exception as e:
+                    row.update(status="failed", error=str(e)[:300])
+            if tried:
+                row["tried"] = tried
+            rep["steps"].append(row)
+
+    if plan.get("parts"):                            # a design of several solids: one Body per part
+        doc.removeObject(body.Name)
+        for pt in plan["parts"]:
+            body = doc.addObject("PartDesign::Body", pt["feature"])
+            body.Label = pt["label"]
+            origin = {f.Role: f for f in body.Origin.OriginFeatures}
+            objs.clear()
+            current["part"] = pt["feature"]
+            run_steps(pt.get("steps") or [], pt["feature"])
+    else:
+        run_steps(plan["steps"])
     doc.recompute()
     final = _solid_of(doc)
     rep["freecad"] = _stats(final) if not final.isNull() else None
