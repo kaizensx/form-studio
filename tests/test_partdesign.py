@@ -244,28 +244,49 @@ class InFreeCAD(unittest.TestCase):
                     self.assertIn(f["feature"], r["non_parametric"])
         self.assertTrue({"decomposed", "frozen"} <= seen)
 
-    def bodies(self, fcstd):
-        """Every PartDesign Body of a saved export, opened again in a fresh FreeCAD: (name, volume after recompute)."""
+    def reopened(self, fcstd):
+        """The saved export opened again in a fresh FreeCAD and recomputed: every object as (name, type, volume of
+        its shape or None)."""
         import json
         import subprocess
-        probe = Path(TMP) / "probe_bodies.py"
+        probe = Path(TMP) / "probe_objects.py"
         probe.write_text(
             "import json, FreeCAD as App\n"
             f"doc = App.openDocument({str(fcstd)!r})\n"
             "doc.recompute()\n"
-            "out = [(o.Name, 0.0 if o.Shape.isNull() else o.Shape.Volume) for o in doc.Objects"
-            " if o.TypeId == 'PartDesign::Body']\n"
-            "print('BODIES ' + json.dumps(out))\n", encoding="utf-8")
+            "def vol(o):\n"
+            "    try:\n"
+            "        return None if o.Shape.isNull() else o.Shape.Volume\n"
+            "    except Exception:\n"
+            "        return None\n"
+            "out = [(o.Name, o.TypeId, vol(o)) for o in doc.Objects]\n"
+            "print('OBJECTS ' + json.dumps(out))\n", encoding="utf-8")
         run = subprocess.run([FREECAD, "-c", f"exec(open({str(probe)!r}).read())"], capture_output=True, text=True,
                              timeout=300)
-        line = next(x for x in run.stdout.splitlines() if x.startswith("BODIES "))
-        return json.loads(line[len("BODIES "):])
+        line = next(x for x in run.stdout.splitlines() if x.startswith("OBJECTS "))
+        return json.loads(line[len("OBJECTS "):])
 
-    def test_free_code_cuts_keep_one_body(self):
-        """Free-code cuts that are not prisms: a counterbore goes in as a Groove, a bore through a curved wall as a
-        Pocket through all, a spherical dimple frozen, and the file still has exactly one PartDesign Body with a solid (a frozen step's tool is no second Body)."""
+    def solid_bodies(self, objs):
+        return [(n, v) for n, t, v in objs if t == "PartDesign::Body" and (v or 0) > 1e-6]
+
+    def baked(self, objs):
+        """Geometry held as a plain Part solid (a frozen tool or base), not made by a PartDesign feature."""
+        return [n for n, t, _v in objs if t == "Part::Feature"]
+
+    def export_rows(self, name, src):
+        p = self.st.create_design(name, src, purpose="model")
+        out = self.out / (name.replace(" ", "_") + ".FCStd")
+        r = partdesign.export(self.st, p, out)
+        return r, {f["feature"]: f for f in r["features"]}, self.reopened(out)
+
+    def test_free_code_routes_are_native_with_one_body(self):
+        """Free code that is no prism still comes back native, one route each: a counterbore as a Groove, a bore
+        through a curved wall as a Pocket through all, a spherical dimple as a Groove about an axis through its
+        centre, a cone cut part way into the top as a Groove the solid trims, a tapered boss as a loft between its
+        caps, rounded corners as a Fillet and a bevelled frame around the bottom as a Chamfer. The reopened file has
+        one PartDesign Body with a solid and no baked Part solid at all."""
         src = '''
-from build123d import Box, Cylinder, Pos, Rot, Sphere
+from build123d import Axis, Box, Cone, Cylinder, Plane, Pos, Rectangle, Rot, Sphere, chamfer, fillet, loft
 from form.featureprog import FeatureDesign, feature
 from form.recipes.base import Param
 
@@ -276,6 +297,16 @@ class Design(FeatureDesign):
     @feature("Plate")
     def plate(self, v, body):
         return Pos(30, 20, 5) * Box(60, 40, 10)
+
+    @feature("Round")
+    def round(self, v, body):
+        es = [e for e in body.edges().filter_by(Axis.Z) if abs(e.center().X - 30) > 29 and abs(e.center().Y - 20) > 19]
+        return fillet(es, 3)
+
+    @feature("Frame")
+    def frame(self, v, body):
+        es = [e for e in body.edges() if abs(e.center().Z) < 1e-6]
+        return chamfer(es, 0.8)
 
     @feature("Bores")
     def bores(self, v, body):
@@ -294,22 +325,91 @@ class Design(FeatureDesign):
     @feature("Dimple")
     def dimple(self, v, body):
         return body - Pos(30, 20, 12) * Sphere(5)
+
+    @feature("Cradle")
+    def cradle(self, v, body):
+        return body - Pos(30, 8, 10) * Rot(90, 0, 0) * Cone(4, 2, 12)
+
+    @feature("Boss")
+    def boss(self, v, body):
+        return body + loft([Plane.XY.offset(10) * Pos(45, 8) * Rectangle(10, 8),
+                            Plane.XY.offset(16) * Pos(45, 8) * Rectangle(6, 4)], ruled=True)
 '''
-        p = self.st.create_design("One body", src, purpose="model")
-        out = self.out / "onebody.FCStd"
-        r = partdesign.export(self.st, p, out)
-        solid = [(n, v) for n, v in self.bodies(out) if v > 1e-6]
-        self.assertEqual(len(solid), 1, solid)
-        self.assertFalse(any(n.endswith("_tool") for n, _ in self.bodies(out)))
-        rows = {f["feature"]: f for f in r["features"]}
-        self.assertEqual(rows["bores"]["status"], "decomposed", rows["bores"])
-        self.assertEqual(rows["rod"]["status"], "decomposed", rows["rod"])
-        self.assertEqual(rows["cross"]["status"], "decomposed", rows["cross"])   # through a curved wall: through all
-        self.assertEqual(rows["dimple"]["status"], "frozen", rows["dimple"])     # said, never claimed native
-        self.assertFalse(rows["dimple"]["editable"])
-        self.assertIn("dimple", r["non_parametric"])
+        r, rows, objs = self.export_rows("Native routes", src)
+        self.assertEqual(len(self.solid_bodies(objs)), 1, self.solid_bodies(objs))
+        self.assertEqual(self.baked(objs), [], objs)
+        want = {"round": "fillet", "frame": "chamfer", "bores": "groove", "rod": "pad", "cross": "pocket",
+                "dimple": "groove", "cradle": "groove", "boss": "loft"}
+        for fid, op in want.items():
+            self.assertEqual(rows[fid]["status"], "decomposed", rows[fid])
+            self.assertTrue(rows[fid]["editable"])
+            self.assertIn(op, {pc["op"] for pc in rows[fid]["pieces"]}, rows[fid])
+        self.assertEqual(r["non_parametric"], [])
         self.same(r)
 
+    def test_a_piece_no_route_makes_stays_frozen_alone(self):
+        """One step cuts a hole and an ellipsoid: the hole is a native Pocket, the ellipsoid alone stays frozen (a
+        Boolean in the one Body whose tool is that piece), and the step is reported partial, never editable."""
+        src = '''
+from build123d import Box, Cylinder, Pos, Sphere, scale
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+
+class Design(FeatureDesign):
+    params = [Param("hole_d", "Hole", 4, 2, 6, 0.1, "mm")]
+
+    @feature("Plate")
+    def plate(self, v, body):
+        return Pos(30, 20, 5) * Box(60, 40, 10)
+
+    @feature("Mixed")
+    def mixed(self, v, body):
+        return body - Pos(12, 20, 5) * Cylinder(v["hole_d"] / 2, 10) - Pos(40, 20, 10) * scale(Sphere(5), (1, 2, 0.6))
+'''
+        r, rows, objs = self.export_rows("Partial piece", src)
+        self.assertEqual(len(self.solid_bodies(objs)), 1, self.solid_bodies(objs))
+        self.assertFalse(any(t == "PartDesign::Body" and n.endswith("_tool") for n, t, _v in objs))
+        m = rows["mixed"]
+        self.assertEqual(m["status"], "partial", m)
+        self.assertFalse(m["editable"])
+        self.assertIn("mixed", r["non_parametric"])
+        self.assertEqual(sorted(pc["status"] for pc in m["pieces"]), ["frozen", "native"], m)
+        self.assertEqual(len(self.baked(objs)), 1, objs)                       # the ellipsoid's piece, only it
+        self.same(r)
+
+    def test_several_parts_each_native_in_its_own_body(self):
+        """A design of two solids: one Body per part, each rebuilt from its own history (a pad, a hole, a fillet),
+        not a frozen solid."""
+        src = '''
+from build123d import Axis, Box, Cylinder, Pos, fillet
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+
+class Design(FeatureDesign):
+    solids = 2
+    params = [Param("gap", "Gap", 10, 5, 20, 1, "mm")]
+
+    @feature("Blocks")
+    def blocks(self, v, body):
+        return Pos(10, 10, 5) * Box(20, 20, 10) + Pos(40 + v["gap"], 10, 5) * Box(20, 20, 10)
+
+    @feature("Holes")
+    def holes(self, v, body):
+        return body - Pos(10, 10, 5) * Cylinder(3, 10) - Pos(40 + v["gap"], 10, 5) * Cylinder(2, 10)
+
+    @feature("Round")
+    def round(self, v, body):
+        return fillet([e for e in body.edges().filter_by(Axis.Z) if e.center().X < 1e-6], 2)
+'''
+        r, rows, objs = self.export_rows("Two parts", src)
+        self.assertEqual(len(self.solid_bodies(objs)), 2, self.solid_bodies(objs))
+        self.assertEqual(self.baked(objs), [], objs)
+        self.assertEqual({f["status"] for f in r["features"]}, {"decomposed"}, r["features"])
+        self.assertEqual({f["part"] for f in r["features"]}, {"part_1", "part_2"})
+        self.assertEqual(r["non_parametric"], [])
+        self.same(r)
 
 if __name__ == "__main__":
     unittest.main()
