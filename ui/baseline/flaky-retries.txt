@@ -1,1 +1,1 @@
-flaky retry: test_designing_stage_wide (designing_stage.py) passed on the retry; the first run: 
+flaky retry: test_smooth_slides (smooth_slides.py) failed again; the first run: FAIL journey_bounds (0.4s)  screenshot: /home/runner/work/_temp/ui-shots/fail-smooth_slides-journey_bounds.png  tree: /home/runner/work/_temp/ui-shots/fail-smooth_slides-journey_bounds.json
