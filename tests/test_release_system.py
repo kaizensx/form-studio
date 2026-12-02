@@ -195,8 +195,8 @@ class Gate(unittest.TestCase):
         res = release_gate.gate("v1.2.0", FakeEnv())
         self.assertTrue(res["passed"], release_gate.report(res))
         self.assertEqual({r["name"] for r in res["conditions"]},
-                         {"on main", "version", "changelog", "neutral names", "full suite", "nightly", "compat", "mirror",
-                          "signing"})
+                         {"on main", "version", "changelog", "neutral names", "full suite", "release check", "nightly",
+                          "compat", "mirror", "signing"})
 
     def test_each_condition_alone_refuses(self):
         cases = {
@@ -221,16 +221,16 @@ class Gate(unittest.TestCase):
 
     def test_nightly_on_an_ancestor_counts_only_across_release_bookkeeping(self):
         env = FakeEnv(urls={**FakeEnv().urls, release_gate.NIGHTLY_URL: nightly_doc((OLD, "passed"))})
-        self.assertTrue(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"])
+        self.assertTrue(cond(release_gate.gate("v1.2.0", env), "release check")["ok"])
         env.diff = ["CHANGELOG.md", "form/app/qml/Main.qml"]
-        r = cond(release_gate.gate("v1.2.0", env), "nightly")
+        r = cond(release_gate.gate("v1.2.0", env), "release check")
         self.assertFalse(r["ok"])
         self.assertIn("Main.qml", r["detail"])
         # the release tooling is not in the app and CI on the commit tests it: it keeps the ancestor's nightly
         env.diff = ["CHANGELOG.md", "scripts/ci/release_gate.py", "scripts/compat/watch.py"]
-        self.assertTrue(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"])
+        self.assertTrue(cond(release_gate.gate("v1.2.0", env), "release check")["ok"])
         env.diff = ["scripts/ci/release_gate.py", "form/studio.py"]
-        self.assertFalse(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"])
+        self.assertFalse(cond(release_gate.gate("v1.2.0", env), "release check")["ok"])
 
     def test_the_bookkeeping_exemption_is_narrow(self):
         env = FakeEnv(urls={**FakeEnv().urls, release_gate.NIGHTLY_URL: nightly_doc((OLD, "passed"))})
@@ -238,17 +238,17 @@ class Gate(unittest.TestCase):
         env.diff = ["form/__init__.py", "pyproject.toml"]
         env.patches = {"form/__init__.py": VERSION_PATCH,
                        "pyproject.toml": '@@ -3 +3 @@\n-version = "1.1.0"\n+version = "1.2.0"\n'}
-        self.assertTrue(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"])
+        self.assertTrue(cond(release_gate.gate("v1.2.0", env), "release check")["ok"])
         env.patches["form/__init__.py"] = VERSION_PATCH + '@@ -9 +9 @@\n-DEBUG = False\n+DEBUG = True\n'
-        r = cond(release_gate.gate("v1.2.0", env), "nightly")
+        r = cond(release_gate.gate("v1.2.0", env), "release check")
         self.assertFalse(r["ok"])
         self.assertIn("form/__init__.py", r["detail"])
         env.patches = {"pyproject.toml": '@@ -20 +20 @@\n-  "numpy<3",\n+  "numpy<4",\n'}
-        self.assertFalse(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"])
+        self.assertFalse(cond(release_gate.gate("v1.2.0", env), "release check")["ok"])
         # tooling by exact name: a new file under scripts/ci/ or scripts/compat/ is not tooling
         for path in ("scripts/ci/ui_shards.py", "scripts/ci/sign_macos.sh", "scripts/compat/new_adapter.py"):
             env.diff, env.patches = ["CHANGELOG.md", path], {}
-            self.assertFalse(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"], path)
+            self.assertFalse(cond(release_gate.gate("v1.2.0", env), "release check")["ok"], path)
         self.assertEqual(release_gate.beyond_bookkeeping({"docs/RELEASING.md": None, "CHANGELOG.md": None}), [])
         self.assertEqual(release_gate.beyond_bookkeeping(None), ["(the diff could not be read)"])
 
@@ -269,25 +269,55 @@ class Gate(unittest.TestCase):
                            "journeys:macOS arm64:2/6": {"commit": OLD, "run_url": "u"}}}
         env = FakeEnv(urls={**FakeEnv().urls,
                             release_gate.NIGHTLY_URL: json.dumps({"schema": 1, "runs": [old, rec]}).encode()})
-        r = cond(release_gate.gate("v1.2.0", env), "nightly")
+        r = cond(release_gate.gate("v1.2.0", env), "release check")
         self.assertTrue(r["ok"], r)
         self.assertIn(f"Linux x64:1/6, macOS arm64:2/6 from {OLD[:10]}", r["detail"])
         env.ancestors = set()                                   # carried from a commit that is not an ancestor
-        r = cond(release_gate.gate("v1.2.0", env), "nightly")
+        r = cond(release_gate.gate("v1.2.0", env), "release check")
         self.assertFalse(r["ok"])
         self.assertIn("not an ancestor", r["detail"])
 
     def test_a_failed_newer_nightly_refuses(self):
         env = FakeEnv(urls={**FakeEnv().urls, release_gate.NIGHTLY_URL: nightly_doc((OLD, "passed"), (OLD, "failed"))})
-        self.assertFalse(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"])
+        self.assertFalse(cond(release_gate.gate("v1.2.0", env), "release check")["ok"])
         env = FakeEnv(urls={**FakeEnv().urls, release_gate.NIGHTLY_URL: nightly_doc((SHA, "failed"))})
         self.assertFalse(release_gate.gate("v1.2.0", env)["passed"])
+
+    def test_the_nightly_row_reports_and_never_refuses(self):
+        """The full night (every journey, timing and memory too) is reported from this commit or an ancestor; a
+        release needs only the release check on its own commit (the unit suites and the essentials)."""
+        full = {"commit": OLD, "result": "failed", "release": "passed", "date": "2026-12-08T01:20:00Z",
+                "run_url": "https://github.com/x/actions/runs/1",
+                "systems": {"Linux x64": {"unit": "passed", "essentials": "passed", "journeys": "failed",
+                                          "required": ["unit", "essentials", "journeys"]}}}
+        check = {"commit": SHA, "result": "failed", "release": "passed", "date": "2026-12-09T01:20:00Z",
+                 "partial": ["essentials:Linux x64", "essentials:Windows x64", "essentials:macOS arm64"], "carried": {}}
+        env = FakeEnv(urls={**FakeEnv().urls,
+                            release_gate.NIGHTLY_URL: json.dumps({"schema": 1, "runs": [full, check]}).encode()},
+                      diff=["form/app/qml/Main.qml"])
+        res = release_gate.gate("v1.2.0", env)
+        self.assertTrue(res["passed"], release_gate.report(res))
+        self.assertTrue(cond(res, "release check")["ok"])
+        n = cond(res, "nightly")
+        self.assertEqual(n["ok"], "noted")
+        self.assertIn(f"failed on an ancestor, {OLD[:10]}", n["detail"])
+        self.assertIn("Linux x64 journeys", n["detail"])
+        self.assertIn("runs/1", n["detail"])
+        # no full night anywhere: still noted, never a refusal
+        env.urls[release_gate.NIGHTLY_URL] = json.dumps({"schema": 1, "runs": [check]}).encode()
+        self.assertEqual(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"], "noted")
+        # but the release check is this commit's own: an ancestor's pass does not carry across code changes
+        env.urls[release_gate.NIGHTLY_URL] = json.dumps({"schema": 1, "runs": [{**full, "result": "passed"}]}).encode()
+        res = release_gate.gate("v1.2.0", env)
+        self.assertFalse(res["passed"])
+        self.assertFalse(cond(res, "release check")["ok"])
+        self.assertEqual(cond(res, "nightly")["ok"], "noted")
 
     def test_no_nightly_record_refuses(self):
         env = FakeEnv(urls={k: v for k, v in FakeEnv().urls.items() if k != release_gate.NIGHTLY_URL})
         res = release_gate.gate("v1.2.0", env)
         self.assertFalse(res["passed"])
-        self.assertIsNone(cond(res, "nightly")["ok"])
+        self.assertIsNone(cond(res, "release check")["ok"])
 
     def test_a_not_working_pinned_program_refuses(self):
         env = FakeEnv()
@@ -334,7 +364,7 @@ class Gate(unittest.TestCase):
         res = release_gate.gate("v1.2.0", env, bootstrap=True)
         self.assertTrue(res["passed"], release_gate.report(res))
         self.assertEqual(cond(res, "compat")["ok"], "noted")
-        self.assertIn("Interface tests", cond(res, "nightly")["detail"])
+        self.assertIn("Interface tests", cond(res, "release check")["detail"])
         env.states["ui.yml"] = "failed"                                       # the stand-in must pass too
         self.assertFalse(release_gate.gate("v1.2.0", env, bootstrap=True)["passed"])
         env = FakeEnv(urls=dict(missing), main_nightly=True)                  # the bootstrap is over
@@ -443,12 +473,12 @@ class Laundering(unittest.TestCase):
         doc = {"schema": 1, "runs": [dict(a, date="2026-12-08T01:00:00Z"), dict(b, date="2026-12-09T01:00:00Z"),
                                      dict(part, date="2026-12-09T05:00:00Z")]}
         env = FakeEnv(urls={**FakeEnv().urls, release_gate.NIGHTLY_URL: json.dumps(doc).encode()}, ancestors={self.A})
-        self.assertFalse(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"])
+        self.assertFalse(cond(release_gate.gate("v1.2.0", env), "release check")["ok"])
         forged = dict(part, release="passed", result="passed",
                       carried={**part["carried"], "essentials:Linux x64": {"commit": self.A, "run_url": "u-a"}})
         doc["runs"][-1] = forged
         env.urls[release_gate.NIGHTLY_URL] = json.dumps(doc).encode()
-        r = cond(release_gate.gate("v1.2.0", env), "nightly")
+        r = cond(release_gate.gate("v1.2.0", env), "release check")
         self.assertFalse(r["ok"])
         self.assertIn("essentials:Linux x64", r["detail"])
 
@@ -949,7 +979,7 @@ class SlimGate(unittest.TestCase):
         doc = json.dumps({"schema": 1, "runs": [rec]}).encode()
         env = FakeEnv(urls={**FakeEnv().urls, release_gate.NIGHTLY_URL: doc})
         res = release_gate.gate("v1.2.0", env)
-        return res, cond(res, "nightly")
+        return res, cond(res, "release check")
 
     def test_a_speed_or_timing_journey_that_fails_only_reports(self):
         rec = status_data.nightly_record(_jobs(**{"journeys (Windows x64, 1/4)": "failure"}), SHA, "1.2.0-dev", "u")
@@ -987,7 +1017,7 @@ class SlimGate(unittest.TestCase):
         for rec, ok in ((bad, False), (rep, True)):
             doc = json.dumps({"schema": 1, "runs": [rec]}).encode()
             env = FakeEnv(urls={**FakeEnv().urls, release_gate.NIGHTLY_URL: doc})
-            self.assertEqual(cond(release_gate.gate("v1.2.0", env), "nightly")["ok"], ok)
+            self.assertEqual(cond(release_gate.gate("v1.2.0", env), "release check")["ok"], ok)
 
     def test_a_partial_run_reruns_a_failed_essentials_job_and_carries_the_rest(self):
         n = 4
