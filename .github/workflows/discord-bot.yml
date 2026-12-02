@@ -1,6 +1,8 @@
 # The interactive Form Studio bot: a Cloudflare Worker (scripts/discord/worker) that answers slash commands, buttons
-# and the role picker, counts XP and runs the weekly challenge. This deploys it, registers the commands and points
-# the Discord application's Interactions Endpoint URL at it.
+# and the role picker, and runs a cron every ten minutes (XP and levels, the weekly challenge, the help desk's first
+# answer, anti-spam, the welcome note). This deploys it with its data (export_config.py: the server's names, the docs'
+# headings, the agent tools and the building blocks), registers the commands, points the Discord application's
+# Interactions Endpoint URL at it, and fills its feed from GitHub once (scripts/discord/feed.py).
 # Needs: secrets DISCORD_BOT_TOKEN, CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers");
 #        variables DISCORD_GUILD_ID, CLOUDFLARE_ACCOUNT_ID.
 name: Discord bot
@@ -8,7 +10,9 @@ name: Discord bot
 on:
   push:
     branches: [dev]
-    paths: ["scripts/discord/worker/**", "scripts/discord/server.py", ".github/workflows/discord-bot.yml"]
+    paths: ["scripts/discord/worker/**", "scripts/discord/server.py", "scripts/discord/export_config.py",
+            "scripts/discord/feed.py", ".github/workflows/discord-bot.yml", "docs/*.md", "docs/community/**",
+            "form/recipes/**", "AGENTS.md", "CONTRIBUTING.md"]
   workflow_dispatch:
     inputs:
       tick:
@@ -18,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  actions: read                  # the feed reads the latest runs
 
 concurrency:
   group: discord-bot
@@ -47,7 +52,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Config from server.py
+      - name: Config from server.py, data from the docs
         run: python ../export_config.py
       - name: The Discord application
         run: |
@@ -109,3 +114,8 @@ jobs:
           echo "diag:"; curl -s --max-time 30 -H "Authorization: Bot $DISCORD_BOT_TOKEN" "$WORKER_URL/diag"; echo
           curl -s --max-time 90 -w "\nHTTP %{http_code}\n" -X POST -H "Authorization: Bot $DISCORD_BOT_TOKEN" "$WORKER_URL/tick" | tee tick.txt
           grep -q "HTTP 200" tick.txt
+      - name: The feed (release, builds, issues, numbers) and #stats
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+        run: python ../feed.py

@@ -618,6 +618,8 @@ class WorkerTest(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node is not installed")
+        import export_config
+        export_config.write_data()                       # worker/data.json: the docs, tools and building blocks
         r = subprocess.run([node, str(HERE / "worker" / "test.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
 
