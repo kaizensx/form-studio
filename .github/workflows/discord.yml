@@ -3,8 +3,12 @@
 #   variable DISCORD_GUILD_ID   the server's id
 # Without them every job here is skipped. "Set up the server" (Actions › Discord › Run workflow) builds the roles,
 # channels, onboarding, moderation and the posts from scripts/discord/server.py and the guides from docs/community;
-# the other jobs post what happens: a release (vX.Y.Z, the one release line) in #releases and #announcements, the rest
-# in #github.
+# the other jobs post what happens: a release (vX.Y.Z, the one release line) in #releases and #announcements, benchmark
+# runs in #cad-bench, the rest in #github.
+# The redesign (scripts/discord/redesign.py): "audit" counts the messages per channel (reads only); "redesign-plan"
+# adds what the new layout would keep, rename, delete and make again, and prints a confirmation code;
+# "redesign-apply" does exactly that plan, and only with its code. Snapshots, counts and plans are kept as artifacts,
+# scrubbed of tokens first (scripts/discord/scrub.py).
 name: Discord
 
 on:
@@ -17,7 +21,8 @@ on:
   pull_request_target:
     types: [opened, closed]
   workflow_run:
-    workflows: [CI, Interface tests, Desktop app, Real slicers, Website, Nightly, Mirror integrity]   # failures only, in #github
+    workflows: [CI, Interface tests, Desktop app, Real slicers, Website, Nightly, Mirror integrity,   # failures, in #github
+                Parametric CAD Bench, Benchmark suites]                                            # every run, in #cad-bench
     types: [completed]
   watch:
     types: [started]
@@ -29,10 +34,23 @@ on:
       task:
         description: What to do
         type: choice
-        options: [setup, plan, snapshot, helpdesk, digest, release, retract]
+        options: [setup, plan, snapshot, helpdesk, digest, release, retract, audit, redesign-plan, redesign-apply]
         default: setup
       tag:
         description: "For release: the tag to post (v1.0.0). A release goes to #releases and #announcements"
+        type: string
+        default: ""
+      scope:
+        description: "For the redesign: whose messages a kept channel loses (bot-owner, or all)"
+        type: choice
+        options: [bot-owner, all]
+        default: bot-owner
+      recreate:
+        description: "For the redesign: delete and make again every channel but #welcome, #rules and #mod-log"
+        type: boolean
+        default: false
+      confirm:
+        description: "For redesign-apply: the code redesign-plan printed"
         type: string
         default: ""
 
@@ -49,7 +67,7 @@ jobs:
     # (tests/test_release_line.py)
     if: ${{ vars.DISCORD_GUILD_ID != '' && !(github.event_name == 'release' && (github.event.release.prerelease || contains(github.event.release.tag_name, '-'))) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       # pull_request_target: only the base branch's scripts run; nothing from the pull request is checked out
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,9 +89,23 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.inputs.tag }}
           TASK: ${{ github.event.inputs.task || (github.event.schedule == '0 9 * * 1' && 'digest') || (github.event_name == 'schedule' && 'helpdesk') || 'event' }}
+          SCOPE: ${{ github.event.inputs.scope || 'bot-owner' }}
+          RECREATE: ${{ github.event.inputs.recreate || 'false' }}
+          CONFIRM: ${{ github.event.inputs.confirm }}
         run: |
           if [ -z "$DISCORD_BOT_TOKEN" ]; then echo "DISCORD_BOT_TOKEN is not set; nothing to post"; exit 0; fi
+          re=""; if [ "$RECREATE" = "true" ]; then re="--recreate"; fi
           case "$TASK" in
+            audit) python scripts/discord/audit.py discord-audit.json ;;
+            redesign-plan)
+              python scripts/discord/audit.py discord-audit.json
+              python scripts/discord/redesign.py plan --audit discord-audit.json --scope "$SCOPE" $re --out discord-plan.json ;;
+            redesign-apply)
+              python scripts/discord/snapshot.py discord-before.json
+              python scripts/discord/audit.py discord-audit-before.json
+              python scripts/discord/redesign.py apply --audit discord-audit-before.json --scope "$SCOPE" $re --no-members --confirm "$CONFIRM"
+              python scripts/discord/snapshot.py discord-after.json
+              python scripts/discord/audit.py discord-audit-after.json ;;
             setup) python scripts/discord/snapshot.py discord-before.json && python scripts/discord/setup_server.py && python scripts/discord/snapshot.py discord-after.json ;;
             plan) python scripts/discord/setup_server.py --dry-run && python scripts/discord/helpdesk.py --dry-run ;;
             snapshot) python scripts/discord/snapshot.py discord-snapshot.json ;;
@@ -83,9 +115,15 @@ jobs:
             helpdesk) python scripts/discord/helpdesk.py ;;
             *) python scripts/discord/post.py event ;;
           esac
-      # the server before and after a setup (or a plain snapshot), kept 90 days: compare or roll back from it
+      - name: Scrub tokens from what is kept
+        if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: python scripts/discord/scrub.py discord-*.json
+      # the server before and after a setup or the redesign (or a plain snapshot), the counts and the plan, kept 90
+      # days: compare or roll back from them
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && (github.event.inputs.task == 'setup' || github.event.inputs.task == 'snapshot') }}
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && github.event.inputs.task != 'release' && github.event.inputs.task != 'retract' && github.event.inputs.task != 'digest' && github.event.inputs.task != 'helpdesk' }}
         with:
           name: discord-snapshot-${{ github.run_number }}
           path: discord-*.json

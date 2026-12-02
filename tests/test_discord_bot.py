@@ -41,6 +41,7 @@ class FakeDiscord:
         self.guild = {"id": GUILD, "name": "Form Studio", "owner_id": "u-owner", "features": ["COMMUNITY"],
                       "verification_level": 1, "icon": "x"}
         self.onboarding, self.screening, self.members = {"prompts": []}, {"form_fields": []}, {}
+        self.welcome_screen, self.emojis = {}, []
         if seed:
             self.guild = seed["guild"]
             self.roles = seed["roles"]
@@ -131,6 +132,19 @@ class FakeDiscord:
                 return self.automod
             if rest == ["invites"]:
                 return [{"code": S.INVITE_CODE}]
+            if rest == ["welcome-screen"]:
+                if method == "PATCH":
+                    self.welcome_screen = body
+                return self.welcome_screen
+            if rest[0] == "emojis":
+                if method == "POST":
+                    e = {"id": self.new_id(), **body}
+                    self.emojis.append(e)
+                    return e
+                if method == "DELETE":
+                    self.emojis = [e for e in self.emojis if e["id"] != rest[1]]
+                    return None
+                return self.emojis
             if rest[0] == "members":
                 have = self.members.setdefault(rest[1], [])
                 if method == "PUT":
@@ -252,7 +266,7 @@ class SetupTest(Base):
 
     def test_every_post_is_plain_text_and_the_guides_are_whole(self):
         self.setup_server()
-        for key in ("welcome", "rules", "roles", "contributing", "mod-log"):
+        for key in ("welcome", "rules", "contributing", "mod-log"):
             msgs = self.fake.messages[self.fake.named(key)["id"]]
             self.assertTrue(msgs, key)
             self.assert_plain(msgs)
@@ -260,7 +274,8 @@ class SetupTest(Base):
         self.assertEqual(welcome[0]["attachments"][0]["filename"], "form-studio.png")
         self.assertIn(f"<#{self.fake.named('guides')['id']}>", "".join(m["content"] for m in welcome))
         self.assertNotIn("{", "".join(m["content"] for m in welcome))
-        self.assertEqual(len(self.fake.messages[self.fake.named("roles")["id"]][-1]["components"]), len(S.ROLE_PICKER))
+        self.assertEqual(len(self.fake.welcome_screen["welcome_channels"]), len(S.WELCOME_SCREEN["channels"]))
+        self.assertEqual({e["name"] for e in self.fake.emojis}, set(S.EMOJI))
         guides = self.fake.named("guides")
         posts = {t["name"]: t for t in self.fake.threads if t["parent_id"] == guides["id"]}
         self.assertEqual(set(posts), {g[1] for g in S.GUIDES})
@@ -293,7 +308,7 @@ class SetupTest(Base):
         self.assertFalse([c for c in self.fake.log if c[0] in ("POST", "DELETE")])
 
     def test_channels_with_history_are_archived_and_empty_ones_removed(self):
-        old = [("🧯・ci", True), ("📅・events", True), ("🙋・introductions", False), ("🎲・off-topic", True)]
+        old = [("🧯・ci", True), ("📅・events", True), ("🙋・introductions", False), ("🎭・roles", True)]
         for name, has_history in old:
             c = {"id": self.fake.new_id(), "name": name, "type": S.TEXT, "permission_overwrites": [], "topic": "t"}
             self.fake.channels.append(c)
@@ -303,7 +318,7 @@ class SetupTest(Base):
         names = {c["name"]: c for c in self.fake.channels}
         self.assertNotIn("🙋・introductions", names)                          # empty: removed
         archive = names[S.ARCHIVE_CATEGORY]
-        for name in ("archive-ci", "archive-events", "archive-off-topic"):   # history: kept, hidden, read-only
+        for name in ("archive-ci", "archive-events", "archive-roles"):       # history: kept, hidden, read-only
             c = names[name]
             self.assertEqual(c["parent_id"], archive["id"])
             everyone = next(o for o in c["permission_overwrites"] if o["id"] == GUILD)
@@ -575,7 +590,7 @@ class LayoutTest(unittest.TestCase):
             self.assertIn("alert", actions)
 
     def test_posts_fit_and_say_nothing_about_who_wrote_them(self):
-        for text in (S.WELCOME, S.RULES_POST, S.ROLES_POST, S.CONTRIBUTING_POST, S.STAFF_POST):
+        for text in (S.WELCOME, S.RULES_POST, S.CONTRIBUTING_POST, S.STAFF_POST):
             for seg in text.split("\n===\n"):
                 for part in d.split_text(seg):
                     self.assertLessEqual(len(part), d.LIMIT)

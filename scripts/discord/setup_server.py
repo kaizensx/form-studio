@@ -4,8 +4,9 @@
 
 Idempotent. Roles, categories and channels are matched by name and created, renamed, moved or updated. Nothing with
 history is deleted: a channel that is no longer used moves to the hidden ARCHIVE category, and only an empty one is
-removed. The posts (#welcome, #rules, #roles, #contributing, the staff handbook) and the forum posts (#guides)
-are plain messages, edited in place when their text changes. Runs in GitHub Actions
+removed. The posts (#welcome, #rules, #development, the staff handbook) and the forum posts (#guides) are plain
+messages, edited in place when their text changes. --refresh-art sets the server's icon, banner and emoji from the
+brand pipeline again (brand/upload/) even when they are already set. Runs in GitHub Actions
 (.github/workflows/discord.yml, "setup"), between a before and an after snapshot.
 """
 from __future__ import annotations
@@ -46,6 +47,11 @@ def log(*a):
     print(*a, flush=True)
 
 
+def data_uri(path: Path) -> str:
+    kind = {"png": "image/png", "gif": "image/gif", "jpg": "image/jpeg"}[path.suffix.lstrip(".").lower()]
+    return f"data:{kind};base64," + base64.b64encode(path.read_bytes()).decode()
+
+
 def comp_sig(components) -> list:
     """What a message's buttons and menus are, without the ids and defaults Discord adds."""
     out = []
@@ -79,8 +85,8 @@ def guide_parts(text: str, mention) -> list[str]:
 
 
 class Setup:
-    def __init__(self, guild: str, dry: bool):
-        self.g, self.dry = guild, dry
+    def __init__(self, guild: str, dry: bool, refresh_art: bool = False):
+        self.g, self.dry, self.refresh_art = guild, dry, refresh_art
         self.me = d.call("GET", "/users/@me")
         self.guild = d.call("GET", f"/guilds/{guild}?with_counts=true")
         self.roles = {r["name"]: r for r in d.call("GET", f"/guilds/{guild}/roles")}
@@ -365,11 +371,14 @@ class Setup:
                 "explicit_content_filter": S.EXPLICIT_CONTENT_FILTER, "description": S.GUILD_DESCRIPTION}
         if "COMMUNITY" not in feats:
             body["features"] = sorted(feats | {"COMMUNITY"})
-        icon = ART / "icon.png"
-        if icon.exists() and not self.guild.get("icon"):
-            body["icon"] = "data:image/png;base64," + base64.b64encode(icon.read_bytes()).decode()
-        if any(self.guild.get(k) != v for k, v in body.items() if k not in ("features", "icon")) or "features" in body \
-                or "icon" in body:
+        art = {k: ROOT / v for k, v in S.ART.items()}
+        if art["icon"].exists() and (self.refresh_art or not self.guild.get("icon")):
+            icon = art["icon_animated"] if "ANIMATED_ICON" in feats and art["icon_animated"].exists() else art["icon"]
+            body["icon"] = data_uri(icon)
+        if "BANNER" in feats and art["banner"].exists() and (self.refresh_art or not self.guild.get("banner")):
+            body["banner"] = data_uri(art["banner"])
+        if any(self.guild.get(k) != v for k, v in body.items() if k not in ("features", "icon", "banner")) \
+                or "features" in body or "icon" in body or "banner" in body:
             g = self._try("community settings", lambda: self._do(
                 "PATCH", f"/guilds/{self.g}", body, "community settings: verification, media filter, rules and update channels"))
             if g and not self.dry:
@@ -507,10 +516,10 @@ class Setup:
 
     def ensure_profile(self):
         body = {}
-        if not self.me.get("avatar") and (ART / "icon.png").exists():
-            body["avatar"] = "data:image/png;base64," + base64.b64encode((ART / "icon.png").read_bytes()).decode()
-        if not self.me.get("banner") and (ART / "profile-banner.png").exists():
-            body["banner"] = "data:image/png;base64," + base64.b64encode((ART / "profile-banner.png").read_bytes()).decode()
+        if (self.refresh_art or not self.me.get("avatar")) and (ART / "icon.png").exists():
+            body["avatar"] = data_uri(ART / "icon.png")
+        if (self.refresh_art or not self.me.get("banner")) and (ART / "profile-banner.png").exists():
+            body["banner"] = data_uri(ART / "profile-banner.png")
         if body:
             self._try("profile", lambda: self._do("PATCH", "/users/@me", body, "bot avatar and banner"))
         app = self._try("application", lambda: d.call("GET", "/applications/@me")) or {}
@@ -608,16 +617,39 @@ class Setup:
         self.sync(self.channel("mod-log")["id"], "#mod-log handbook", self.text_parts(S.STAFF_POST), pinned_only=True,
                   pin=True)
 
-    def roles_post(self):
-        """#roles: the text, then one select menu per group; the bot (worker) gives and removes the roles."""
-        rows = []
-        for key, placeholder, names in S.ROLE_PICKER:
-            opts = [{"label": n, "value": self.roles[n]["id"], "emoji": {"name": S.ROLE_EMOJI[n]}}
-                    for n in names if n in self.roles and (self.dry or self.roles[n].get("id", "0") != "0")]
-            if opts:
-                rows.append({"type": 1, "components": [{"type": 3, "custom_id": f"roles:{key}", "placeholder": placeholder,
-                                                        "min_values": 0, "max_values": len(opts), "options": opts}]})
-        self.sync(self.channel("roles")["id"], "#roles", self.text_parts(S.ROLES_POST), components=rows[:5])
+    # ---- the welcome screen and the emoji ------------------------------------------------------------------
+    def ensure_welcome_screen(self):
+        want = {"enabled": True, "description": S.WELCOME_SCREEN["description"],
+                "welcome_channels": [{"channel_id": self.channel(k)["id"], "description": desc, "emoji_name": emoji}
+                                     for k, desc, emoji in S.WELCOME_SCREEN["channels"] if self.find(k)]}
+        try:
+            have = d.call("GET", f"/guilds/{self.g}/welcome-screen")
+        except d.DiscordError:
+            have = {}
+        sig = lambda w: (w.get("description"), [(c.get("channel_id"), c.get("description"), c.get("emoji_name"))  # noqa: E731
+                                                for c in w.get("welcome_channels") or []])
+        if sig(have) != sig(want) or (have and have.get("enabled") is False):
+            self._try("welcome screen", lambda: self._do("PATCH", f"/guilds/{self.g}/welcome-screen", want,
+                                                         f"welcome screen: {len(want['welcome_channels'])} channels"))
+
+    def ensure_emoji(self):
+        try:
+            have = {e["name"]: e for e in d.call("GET", f"/guilds/{self.g}/emojis")}
+        except d.DiscordError:
+            have = {}
+        for name, rel in S.EMOJI.items():
+            path = ROOT / rel
+            if not path.exists():
+                continue
+            e = have.get(name)
+            if e and not self.refresh_art:
+                continue
+            if e:
+                self._try(f"emoji {name}", lambda: self._do("DELETE", f"/guilds/{self.g}/emojis/{e['id']}", None,
+                                                            f"replace the emoji :{name}:"))
+            self._try(f"emoji {name}", lambda: self._do("POST", f"/guilds/{self.g}/emojis",
+                                                        {"name": name, "image": data_uri(path), "roles": []},
+                                                        f"emoji :{name}: from {rel}"))
 
     # ---- forum posts ---------------------------------------------------------------------------------------
     def forum_threads(self, forum_id):
@@ -698,11 +730,12 @@ class Setup:
         self.ensure_community()
         self.ensure_screening()
         self.ensure_onboarding()
+        self.ensure_welcome_screen()
+        self.ensure_emoji()
         self.ensure_automod()
         self.ensure_members()
         self.welcome()
         self.rules()
-        self.roles_post()
         self.contributing()
         self.staff_post()
         self.guides()
@@ -719,11 +752,12 @@ class Setup:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--refresh-art", action="store_true", help="set the icon, banner and emoji again from brand/upload")
     a = ap.parse_args()
     guild = os.environ.get("DISCORD_GUILD_ID", "").strip()
     if not guild:
         raise SystemExit("DISCORD_GUILD_ID is not set")
-    Setup(guild, a.dry_run).run()
+    Setup(guild, a.dry_run, a.refresh_art).run()
 
 
 if __name__ == "__main__":
