@@ -42,6 +42,7 @@ import hashlib
 import json
 import os
 import platform
+import posixpath
 import re
 import shutil
 import stat
@@ -345,16 +346,28 @@ def denials(trajectory: Path) -> list[dict]:
     return out
 
 
+def _absolute(p: str) -> bool:
+    return p.startswith("/") or bool(re.match(r"^[A-Za-z]:/", p))
+
+
+def _agent_path(p: str) -> str:
+    """A path as the agent names it, compared the same way on every host: forward slashes, `..` folded (posixpath,
+    never the host's os.path, which on Windows turns a container's /app into \\app), a drive letter in lower case."""
+    p = posixpath.normpath(str(p).replace("\\", "/"))
+    return p[0].lower() + p[1:] if re.match(r"^[A-Za-z]:/", p) else p
+
+
 def denials_inside(found: list[dict], folder: str, cwd: str | None = None, shell_free: bool = False) -> list[dict]:
     """The denials that break the harness's promise: a file tool refused for a path inside the trial folder (a relative
     path is read from the agent's folder), and, where the shell is meant to be unrestricted (shell_free), any refused
     shell command."""
-    base = os.path.normpath(folder)
+    base = _agent_path(folder)
+    here = _agent_path(cwd or folder)
     bad = []
     for d in found:
         if d.get("path"):
-            p = str(d["path"])
-            p = os.path.normpath(p if p.startswith("/") else f"{(cwd or folder).rstrip('/')}/{p}")
+            p = str(d["path"]).replace("\\", "/")
+            p = _agent_path(p if _absolute(p) else f"{here.rstrip('/')}/{p}")
             if p == base or p.startswith(base.rstrip("/") + "/"):
                 bad.append(d)
         elif shell_free and d.get("tool") == "Bash":
@@ -476,8 +489,12 @@ def run_agent(meta: dict, task: Path, trial: Path, agent: str, model: str, effor
 
 def rules_for(ws: Path, freecad: str | None) -> list[str]:
     """Permission rules for the host path: the trial folder by its absolute path ("//abs/**" is how Claude Code writes
-    an absolute path in a rule; a relative --out once gave "/out/trials/<id>/app/**", which matched nothing)."""
-    root = "/" + Path(ws).resolve().as_posix().rstrip("/")
+    an absolute path in a rule; a relative --out once gave "/out/trials/<id>/app/**", which matched nothing). On
+    Windows the drive is the first folder, as Claude Code normalises it: C:\\x is //c/x."""
+    p = Path(ws).resolve().as_posix().rstrip("/")
+    if re.match(r"^[A-Za-z]:/", p):                 # Windows: Claude Code writes C:/Users as /c/Users
+        p = "/" + p[0].lower() + p[2:]
+    root = "/" + p
     return [f"Read({root}/**)", f"Write({root}/**)", f"Edit({root}/**)"] + ([f"Bash({freecad}:*)"] if freecad else [])
 
 
