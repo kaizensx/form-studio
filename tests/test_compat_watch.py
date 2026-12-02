@@ -467,6 +467,108 @@ class Watch(unittest.TestCase):
         self.assertEqual(upstream.program("slicer.orca", t)["version"], "2.5.1")   # the input is not changed
         self.assertEqual(watch.next_tag("modules-1.1.0"), "modules-1.1.1")
 
+    # OpenSCAD's source is pinned by commit: the 1.1.1 bump renamed the 2026.10.11 archive (21780e09) to 2026.11.30
+    # and kept its URL and checksum. The binaries report edbc49b3 (`openscad --info`).
+    OLD_SCAD = "21780e0987e72f6ea9ceaa5a8e2d41f58fe66b96"
+    NEW_SCAD = "edbc49b3e4" + "0" * 30
+
+    def scad_tools(self) -> dict:
+        t = upstream.tools()
+        t["programs"] = [p for p in t["programs"] if p["id"] == "openscad"]
+        p = t["programs"][0]
+        p["version"] = "2026.10.11"
+        p["sources"] = [{"url": f"https://github.com/openscad/openscad/archive/{self.OLD_SCAD}.tar.gz",
+                         "name": "SOURCE-OpenSCAD-2026.10.11-21780e09.tar.gz"},
+                        {"url": "https://github.com/openscad/openscad/archive/c0ac8289f1c9db6f70891da5df3b4085b7eaf8b6.tar.gz",
+                         "name": "SOURCE-OpenSCAD-2026.10.05-c0ac8289.tar.gz"}]
+        p["platforms"]["windows-x86_64"].update(version="2026.10.05", note="the newest Windows snapshot (git c0ac8289)")
+        return t
+
+    def scad_promo(self, commits: dict | None) -> list[dict]:
+        plats = ["linux-x86_64", "macos-arm64", "macos-x86_64", "windows-x86_64"]
+        files = {x: {"url": f"https://files.openscad.org/snapshots/OpenSCAD-2026.11.30-{x}", "name": "",
+                     "sha256": "ef" * 32} for x in plats if x != "macos-x86_64"}
+        pr = {"program": "openscad", "from": "2026.10.11", "to": "2026.11.30", "platforms": plats, "files": files}
+        if commits is not None:
+            pr["commits"] = commits
+        return [pr]
+
+    def github(self, known: dict):
+        """api.github.com/repos/openscad/openscad/commits/<ref> answering from `known` (ref -> full sha)."""
+        def fetch(url, accept=None):
+            pre = "https://api.github.com/repos/openscad/openscad/commits/"
+            ref = url[len(pre):] if url.startswith(pre) else None
+            if ref in known:
+                return json.dumps({"sha": known[ref]}).encode()
+            raise upstream.UpstreamError(f"{url}: HTTP 422")
+        return fetch
+
+    def bump_scad(self, promo, known):
+        fetched = []
+        orig = getattr(watch, "source_sha256", None)
+        watch.source_sha256 = lambda url: (fetched.append(url), hashlib.sha256(url.encode()).hexdigest())[1]
+        upstream.set_fetcher(self.github(known))
+        try:
+            return watch.bump_tools(self.scad_tools(), promo), fetched
+        finally:
+            if orig is None:
+                del watch.source_sha256
+            else:
+                watch.source_sha256 = orig
+            upstream.set_fetcher(None)
+
+    def test_a_source_pinned_by_commit_moves_to_the_commit_of_the_new_build(self):
+        commits = {x: "edbc49b3" for x in ("linux-x86_64", "macos-arm64", "macos-x86_64", "windows-x86_64")}
+        t, fetched = self.bump_scad(self.scad_promo(commits), {"edbc49b3": self.NEW_SCAD})
+        p = upstream.program("openscad", t)
+        url = f"https://github.com/openscad/openscad/archive/{self.NEW_SCAD}.tar.gz"
+        self.assertEqual(p["sources"], [{"url": url, "name": "SOURCE-OpenSCAD-2026.11.30-edbc49b3.tar.gz",
+                                         "sha256": hashlib.sha256(url.encode()).hexdigest()}])
+        self.assertEqual(fetched, [url])                       # the new archive itself was fetched and hashed
+        self.assertFalse(any(self.OLD_SCAD[:8] in json.dumps(s) for s in p["sources"]))
+        win = p["platforms"]["windows-x86_64"]
+        self.assertNotIn("note", win)                          # it described the 2026.10.05 file this one replaced
+        self.assertNotIn("version", win)
+
+    def test_a_tag_names_the_commit_when_the_program_reported_none(self):
+        t, _ = self.bump_scad(self.scad_promo(None), {"refs/tags/openscad-2026.11.30": self.NEW_SCAD})
+        self.assertIn(self.NEW_SCAD, upstream.program("openscad", t)["sources"][0]["url"])
+
+    def test_no_commit_for_the_new_version_refuses_the_bump(self):
+        # no tag and nothing reported: never the old source under the new name
+        with self.assertRaises(watch.SourceUnresolved):
+            self.bump_scad(self.scad_promo(None), {})
+        # one platform did not say what it was built from
+        with self.assertRaises(watch.SourceUnresolved):
+            self.bump_scad(self.scad_promo({"macos-arm64": "edbc49b3"}), {"edbc49b3": self.NEW_SCAD})
+        # a reported commit GitHub does not know
+        with self.assertRaises(watch.SourceUnresolved):
+            self.bump_scad(self.scad_promo({x: "deadbeef" for x in ("linux-x86_64", "macos-arm64", "macos-x86_64",
+                                                                     "windows-x86_64")}), {})
+        # with a list, only that program is refused and left as it was
+        refused = []
+        upstream.set_fetcher(self.github({}))
+        try:
+            t = watch.bump_tools(self.scad_tools(), self.scad_promo(None), refused=refused)
+        finally:
+            upstream.set_fetcher(None)
+        self.assertEqual([x for x, _ in refused], ["openscad"])
+        self.assertEqual(upstream.program("openscad", t)["version"], "2026.10.11")
+        self.assertIn(self.OLD_SCAD, upstream.program("openscad", t)["sources"][0]["url"])
+
+    def test_the_build_commit_travels_from_the_smoke_test_to_the_promotion(self):
+        lock = {"apps": {"openscad": {"platforms": {"macos-arm64": {}, "linux-x86_64": {}}}}}
+        plan_ = {"programs": {"openscad": {"pinned": "2026.10.11", "candidates": [{"version": "2026.11.30"}]}},
+                 "jobs": [{"program": "openscad", "version": "2026.11.30", "platform": x, "url": f"https://x/{x}",
+                           "name": x, "format": "dmg", "exe": ["a"], "sha256": ""} for x in ("macos-arm64", "linux-x86_64")]}
+        job = {"program": "openscad", "version": "2026.11.30", "platform": "macos-arm64"}
+        fr = watch.fragment(job, _apps()[0], {"verdict": "works", "build_commit": "edbc49b3"})
+        self.assertEqual(fr["build_commit"], "edbc49b3")
+        frags = [self.frag(program="openscad", version="2026.11.30", platform=x, build_commit="edbc49b3")
+                 for x in ("macos-arm64", "linux-x86_64")]
+        pr = watch.promotable(watch.merge(frags, None, _apps(), None, {}), plan_, lock)
+        self.assertEqual(pr[0]["commits"], {"linux-x86_64": "edbc49b3", "macos-arm64": "edbc49b3"})
+
     def test_failures_become_one_issue_per_version(self):
         out = watch.issues([self.frag(verdict="not_working", step="cube20: layers", message="140"),
                             self.frag(verdict="not_working", platform="linux-x86_64", step="install", message="x"),
@@ -690,6 +792,17 @@ class SingleFilePrograms(unittest.TestCase):
 
 
 class Smoke(unittest.TestCase):
+    @unittest.skipIf(sys.platform == "win32", "a shell script stands in for the program")
+    def test_the_build_commit_is_read_from_the_programs_own_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = Path(d) / "openscad"
+            exe.write_text("#!/bin/sh\necho 'OpenSCAD Version: 2026.11.30 (git edbc49b3)'\n", encoding="utf-8")
+            exe.chmod(0o755)
+            self.assertEqual(smoke.build_commit(str(exe)), "edbc49b3")
+            exe.write_text("#!/bin/sh\necho 'OpenSCAD Version: 2021.01'\n", encoding="utf-8")
+            self.assertEqual(smoke.build_commit(str(exe)), "")
+        self.assertEqual(smoke.build_commit(str(Path(d) / "gone")), "")
+
     def test_reference_parts_are_closed_prisms(self):
         d = Path(tempfile.mkdtemp(prefix="compat-parts-"))
         self.addCleanup(shutil.rmtree, d, True)
