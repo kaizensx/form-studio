@@ -1,1 +1,1 @@
-flaky retry: test_chat_alive (chat_alive.py) failed again; the first run: 
+flaky retry: test_workspace_freed (workspace_freed.py) failed again; the first run: FAIL run (117.0s)  screenshot: /home/runner/work/_temp/ui-shots/fail-workspace_freed-run.png  tree: /home/runner/work/_temp/ui-shots/fail-workspace_freed-run.json
