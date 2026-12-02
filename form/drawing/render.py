@@ -169,3 +169,106 @@ def _qt_job(payload: dict) -> dict:
     if r.returncode != 0:
         raise RuntimeError("Qt could not draw the sheet: " + (r.stderr or r.stdout)[-800:])
     return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def pil(sheet: dict, png: str | None = None, px_per_mm: float = 4.0):
+    """The sheet as a picture drawn by Pillow (no Qt): ISO line widths and dashes, text in Pillow's own font. A
+    stand-in for a scanned or exported raster drawing (tests, examples); the PDF and PNG of record are Qt's.
+    Returns the PIL image (and writes it when png is given)."""
+    import math
+
+    from PIL import Image, ImageDraw, ImageFont
+    W, H = sheet["size"]
+    k = float(px_per_mm)
+    im = Image.new("RGB", (max(1, round(W * k)), max(1, round(H * k))), _color(sheet, "paper"))
+    d = ImageDraw.Draw(im)
+    fonts = {}
+
+    def font(px):
+        px = max(6, int(round(px)))
+        if px not in fonts:
+            try:
+                fonts[px] = ImageFont.load_default(size=px)
+            except TypeError:                       # Pillow before 10.1: one bitmap size
+                fonts[px] = ImageFont.load_default()
+        return fonts[px]
+
+    def T(p):
+        return (p[0] * k, (H - p[1]) * k)
+
+    def width(layer):
+        return max(1, round(STD.LINES.get(layer, 0.18) * k))
+
+    def seg(a, b, layer):
+        dash = STD.DASH.get(layer)
+        A, B = T(a), T(b)
+        if not dash:
+            d.line([A, B], fill=_color(sheet, layer), width=width(layer))
+            return
+        L = math.dist(A, B)
+        if L < 1e-9:
+            return
+        ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
+        pat = [v * k for v in dash]
+        t, i = 0.0, 0
+        while t < L:
+            n = min(L, t + pat[i % len(pat)])
+            if i % 2 == 0:
+                d.line([(A[0] + ux * t, A[1] + uy * t), (A[0] + ux * n, A[1] + uy * n)], fill=_color(sheet, layer),
+                       width=width(layer))
+            t, i = n, i + 1
+
+    def curve(c, r, a0, a1, layer):
+        span = (a1 - a0) % 360 or 360
+        n = max(8, int(span / 360 * 2 * math.pi * r * k / 2))
+        pts = [(c[0] + r * math.cos(math.radians(a0 + span * j / n)), c[1] + r * math.sin(math.radians(a0 + span * j / n)))
+               for j in range(n + 1)]
+        for a, b in zip(pts, pts[1:]):
+            seg(a, b, layer)
+
+    def node(n):
+        kd = n["kind"]
+        if kd == "group":
+            for ch in n["children"]:
+                node(ch)
+        elif kd == "line":
+            seg(n["a"], n["b"], n["layer"])
+        elif kd == "polyline":
+            pts = list(n["pts"]) + ([n["pts"][0]] if n.get("closed") and n["pts"] else [])
+            for a, b in zip(pts, pts[1:]):
+                seg(a, b, n["layer"])
+        elif kd == "polygon":
+            if len(n["pts"]) >= 3:
+                d.polygon([T(p) for p in n["pts"]], fill=_color(sheet, n["layer"]))
+        elif kd == "circle":
+            if n.get("fill"):
+                c, r = T(n["c"]), n["r"] * k
+                d.ellipse([c[0] - r, c[1] - r, c[0] + r, c[1] + r], fill=_color(sheet, n["layer"]))
+            else:
+                curve(n["c"], n["r"], 0.0, 360.0, n["layer"])
+        elif kd == "arc":
+            curve(n["c"], n["r"], n["a0"], n["a1"], n["layer"])
+        elif kd == "text":
+            f = font(n["h"] / 0.72 * k)
+            l, t, r, b = d.textbbox((0, 0), n["s"], font=f)
+            tw, th = r - l, b - t
+            tile = Image.new("L", (max(1, tw + 4), max(1, th + 4)), 0)
+            ImageDraw.Draw(tile).text((2 - l, 2 - t), n["s"], fill=255, font=f)
+            rot = round(n.get("rot", 0.0)) % 360
+            if rot:
+                tile = tile.rotate(rot, expand=True)
+            x, y = T(n["at"])
+            # the tile's centre from the anchor in the text's own frame (x along the text, y down), then rotated
+            ax = {"start": 0.0, "middle": -tw / 2, "end": -tw}[n.get("anchor", "middle")]
+            ay = {"baseline": -th, "middle": -th / 2, "top": 0.0}[n.get("valign", "baseline")]
+            cx, cy = ax + tw / 2, ay + th / 2
+            ca, sa = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+            px_, py_ = x + cx * ca + cy * sa, y - cx * sa + cy * ca
+            im.paste(Image.new("RGB", tile.size, _color(sheet, n["layer"])),
+                     (round(px_ - tile.size[0] / 2), round(py_ - tile.size[1] / 2)), tile)
+
+    for ch in sheet["children"]:
+        node(ch)
+    if png:
+        im.save(png, "PNG")
+    return im

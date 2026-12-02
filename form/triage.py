@@ -629,11 +629,34 @@ def assess_views(path: Path) -> dict | None:
             "prepare": [], "alternates": ["profile", "document"], "ask": None,
             "why": f"An engineering drawing with {len(d['views'])} views ({', '.join(d['views'])}) and "
                    f"{d['dimensions']} dimensions read from its text.",
-            "cannot": ["Raster drawings and PDFs without a text layer (no OCR).",
+            "cannot": ["Building from raster drawings and PDFs without a text layer: those are read view by view "
+                       "(drawing_views, read_document with a region).",
                        "Features no view shows: they are reported as assumed or asked for."],
             "steps": ["drawing_to_cad(path): views, dimensions, features, a design with every size a parameter, "
                       "verified by drawing it again",
                       "report verification.overlap and verification.dimensions as measured; on status ask, ask_user"]}
+
+
+def assess_raster_drawing(path: Path) -> dict | None:
+    """A picture of an engineering drawing (line art on plain paper, two or more views): read view by view."""
+    try:
+        from .drawing import raster
+        d = raster.looks_like_drawing(path)
+    except Exception:  # noqa: BLE001  (a picture the reader cannot take keeps the photo route)
+        return None
+    if not d:
+        return None
+    facts = {"file": path.name, "bytes": path.stat().st_size, "format": "picture", "page_px": d["page_px"],
+             "views": d["views"], "evidence": "computed from the picture: blocks of line art on plain paper"}
+    return {"input": {"kind": "drawing", "path": str(path)}, "facts": facts, "class": None, "route": "drawing",
+            "prepare": [], "alternates": ["photo_reference"], "ask": None,
+            "why": f"A picture of an engineering drawing with {d['views']} views: its sizes are read view by view.",
+            "cannot": ["Building the design from pixels on its own: the dimensions are read from the tiles, then checked "
+                       "against the model."],
+            "steps": ["drawing_views(path): the views, the title block and a readable tile of each",
+                      "read_document(path, region=box, scale=3) for every dimension you cannot read for certain",
+                      "design_guide -> create_design with every size a parameter (specified when written on the sheet)",
+                      "compare_drawing(path, project, rows=[the dimensions you typed]): fix what disagrees"]}
 
 
 def triage(source, intent: str = "", tolerance: float = 0.02) -> dict:
@@ -666,6 +689,8 @@ def triage(source, intent: str = "", tolerance: float = 0.02) -> dict:
                     out = assess_archive(p, tolerance)
                 except (OSError, ValueError) as e:
                     out = _unreadable(p, e, "Unpack it and send the files, or zip them again.")
+            elif ext in PHOTO and (sheet := assess_raster_drawing(p)) is not None:
+                out = sheet
             elif ext in PHOTO:
                 out = {"input": {"kind": "photo", "path": str(p)}, "facts": {"file": p.name, "bytes": p.stat().st_size},
                        "class": None, "route": "photo_reference", "prepare": [], "alternates": [],
