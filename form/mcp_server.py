@@ -945,24 +945,159 @@ def build() -> MCPServer:
         return await _run(intent_api.table, st, project, rows, scales, save)
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True), structured_output=False)
-    async def read_document(source: str, pages: str = "1") -> list:
+    async def read_document(source: str, pages: str = "1", region: list[float] | None = None, scale: float = 0,
+                            grid: bool = False) -> list:
         """Read a document such as a datasheet or drawing. Look at a datasheet or mechanical drawing: an https URL or a local file (PDF, PNG, JPEG, WebP). PDF pages come
         back as images, because a drawing's dimensions are graphics that text extraction loses, plus any text on the page.
-        pages: "1", "1-3", "2,5" (at most 4). Use this for official dimensions of boards, devices and hardware."""
+        pages: "1", "1-3", "2,5" (at most 4). Use this for official dimensions of boards, devices and hardware.
+        Look closer: region=[x0, y0, x1, y1] returns that part of the first page enlarged, in pixels of the page image
+        (its size is in the reply) or as fractions 0-1 from the top left; scale 1-6 (default 3 with a region). A PDF is
+        rendered again at that resolution (real detail, plus the text inside the region); a picture is enlarged.
+        Small dimension text on a whole sheet is not readable: crop each view (drawing_views lists them). grid=True draws
+        a labelled pixel grid on the page so a region can be picked by eye."""
         st = studio()
         def go():
             from . import documents
             try:
                 f = documents.fetch(source, st.root / ".references")
+                if region is not None:
+                    from .drawing import raster
+                    pg = raster.load(f, documents._pages(pages, 10_000)[0] if f.suffix == ".pdf" else 1)
+                    im, info = raster.crop(pg, region, scale or 3.0)
+                    return f, {"crop": raster.png(im), "info": info}
                 r = documents.render(f, pages)
-            except Exception as e:                       # network, format, size
-                raise StudioError(f"Could not read {source}: {e}", "Try the document's direct PDF link, or a local copy.")
-            return f, r
+                from .drawing import raster
+                try:                                     # the pixels a region is given in (a picture: its own)
+                    if f.suffix == ".pdf":
+                        import pypdfium2 as pdfium
+                        doc = pdfium.PdfDocument(str(f))
+                        sizes = []
+                        for n in r["pages"]:
+                            w, h = doc[n - 1].get_size()
+                            b = min(3.0, raster.PDF_BASE_PX / max(w, h))
+                            sizes.append((round(w * b), round(h * b)))
+                    else:
+                        from PIL import Image as PImage
+                        with PImage.open(f) as _im:
+                            sizes = [_im.size]
+                except Exception:                        # noqa: BLE001 - only a hint
+                    sizes = []
+                r["sizes"] = sizes
+                if grid and sizes:
+                    from PIL import Image as PImage
+                    import io as _io
+                    r["images"] = [raster.png(raster.with_grid(PImage.open(_io.BytesIO(b)), sizes[i]))
+                                   for i, b in enumerate(r["images"])]
+                return f, r
+            except Exception as e:                       # network, format, size, a region off the page
+                raise StudioError(f"Could not read {source}: {e}", getattr(e, "hint", "") or
+                                  "Try the document's direct PDF link, or a local copy.")
         f, r = await _run(go)
         act(None, "look", f"Reading {source.split('/')[-1][:60]}", None)
+        if "crop" in r:
+            i = r["info"]
+            txt = (f"Region {i['region_px']} px (fractions {i['region_frac']}) of page {i['page']} "
+                   f"({i['page_px'][0]} x {i['page_px'][1]} px) from {source}, shown {i['scale']}x: {i['how']}.")
+            if i.get("scale_note"):
+                txt += f" {i['scale_note']}."
+            if i.get("text"):
+                txt += f"\n\nText in the region (PDF text layer):\n{i['text']}"
+            return [Image(data=r["crop"], format="png"), txt]
         out: list = [Image(data=b, format="png") for b in r["images"]]
-        out.append(f"Pages {r['pages']} of {r['page_count']} from {source} (saved as {f.name})."
+        size = ""
+        if r.get("sizes"):
+            w, h = r["sizes"][0]
+            size = (f" Page {r['pages'][0]} is {w} x {h} px: give region=[x0, y0, x1, y1] in these pixels (or as "
+                    "fractions) to look closer.")
+        out.append(f"Pages {r['pages']} of {r['page_count']} from {source} (saved as {f.name})." + size
                    + (f"\n\nText on the page:\n{r['text'][:4000]}" if r["text"] else ""))
+        return out
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False), structured_output=False)
+    async def drawing_views(source: str, page: int = 1, ocr: str = "auto", projection: str = "",
+                            images: str = "tiles") -> list:
+        """Find the views on a drawing sheet. A picture or PDF page of an engineering drawing: the blocks on it (each
+        orthographic view, isometric, hatched section, the title block, tables and notes) with their boxes in page
+        pixels and fractions, names read from the layout (front, top, side; for first and third angle unless
+        projection says which; always marked as read from the layout), and a tile per block at a scale that makes
+        its dimension text readable, plus a 3 x 2 grid of the page. images: "tiles" (the overview with numbered boxes
+        and every block's tile), "overview" or "none"; tiles are also saved as files. ocr: "auto" (when the optional
+        OCR module is installed), "on" or "off": each word with its box and confidence, dimensions parsed, unsure ones
+        marked; diameter, plus-minus and degree signs are often lost, so check each number on its tile. Then
+        read_document(source, region=box) for any closer look."""
+        st = studio()
+        def go():
+            import hashlib
+
+            from .drawing import raster
+            try:
+                pg = raster.load(source, page)
+            except raster.RasterError as e:
+                raise StudioError(f"Could not read {source}: {e}", e.hint or "Give a local PNG, JPEG, WebP or PDF.")
+            d = st.root / ".references" / "tiles" / f"{hashlib.sha256(Path(source).expanduser().read_bytes()).hexdigest()[:12]}-p{page}"
+            want = {"on": True, "off": False}.get(str(ocr).lower(), "auto")
+            return raster.read_sheet(pg, d, want, projection or None)
+        r = await _run(go)
+        act(None, "look", f"Finding the views on {Path(source).name[:60]}", None)
+        out: list = []
+        if images in ("tiles", "overview") and r.get("overview_file"):
+            out.append(Image(path=r["overview_file"]))
+        if images == "tiles":
+            for t in r["tiles"]:
+                if t.get("file") and t["kind"] in ("view", "section", "isometric", "title_block", "table", "notes"):
+                    out.append(Image(path=t["file"]))
+                    out.append(f"{t['id']} ({t['kind'].replace('_', ' ')}): region {t['region_px']} px at {t['scale']}x")
+        ocr_r = r.get("ocr") or {}
+        if ocr_r.get("words"):
+            ocr_r = dict(ocr_r, words=[{k: w[k] for k in ("text", "box", "confidence", "unsure", "why", "rotated")}
+                                       for w in ocr_r["words"]][:300],
+                         dimensions=[{"text": w["text"], "box": w["box"], "box_frac": w["box_frac"],
+                                      "value": w["dimension"]["value"], "kind": w["dimension"]["kind"],
+                                      "unsure": w["unsure"], "why": w["why"]} for w in ocr_r.get("dimensions", [])])
+        summary = {k: r[k] for k in ("page_px", "frame", "blocks", "names", "tiles", "page", "pages") if k in r}
+        summary["ocr"] = ocr_r
+        if r.get("mm_per_px"):
+            summary["mm_per_px"] = r["mm_per_px"]
+        summary["next"] = ("read_document(source, region=a box above, scale=3) to read any part closely; when the "
+                           "model exists, compare_drawing(source, model) lays it over these views")
+        out.append(json.dumps(summary, default=str))
+        return out
+
+    @mcp.tool(annotations=RW, structured_output=False)
+    async def compare_drawing(source: str, model: str, page: int = 1, rows: list[dict] | None = None,
+                              regions: dict[str, list[float]] | None = None, projection: str = "", sheet: str = "",
+                              general: str = "", rev: int | None = None, images: str = "both") -> list:
+        """Compare a model with the drawing it was made from. model: a Form Studio design (project id or name) or a CAD
+        file (.FCStd: its PartDesign Body's saved solid, read without FreeCAD; .step; .brep). The model's views are
+        drawn by hidden-line removal in every direction, each view found on the sheet (drawing_views) gets the
+        direction and quarter turn that fits it best, at the scale and place where its lines land on the drawing's
+        ink; one scale is then shared by all views. Per view: the share of the model's visible and hidden lines found
+        on the drawing, the share of the drawing's ink inside the outline that a model line explains, boxes (page px)
+        where either is missing, and pictures: an overlay (drawing grey; model lines green where the drawing has them,
+        red where it does not; hidden lines teal/orange; drawing ink the model does not explain purple) and the two
+        side by side. regions={"front": [x0, y0, x1, y1], ...} compares those views as named instead. rows: the
+        dimensions you typed from the drawing ([{"text": "Ø8 H7"}, {"text": "2x Ø6.6"}, {"text": "45"}]) are judged
+        against the model's B-rep sizes (PASS, FAIL, UNSURE with the measured value). sheet="A3" (a picture) turns
+        pixels into the drawing's scale. Nothing is graded: you decide which disagreement is the model's fault, fix
+        it and compare again. images: "both", "overlay" or "none"."""
+        st = studio()
+        def go():
+            from .drawing import compare, raster
+            try:
+                return compare.run(st, source, model, page, regions, rows, general or None, projection or None,
+                                   sheet or None, rev)
+            except (raster.RasterError, ValueError) as e:
+                raise StudioError(f"Could not compare: {e}", getattr(e, "hint", "") or
+                                  "Give the drawing as PNG, JPEG, WebP or PDF and the model as a design, .FCStd, "
+                                  ".step or .brep.")
+        r = await _run(go)
+        act(None, "look", f"Comparing {Path(str(model)).name[:40]} with {Path(source).name[:40]}", None)
+        out: list = []
+        for im in r.get("images", []):
+            if images == "both" or (images == "overlay" and im["kind"] == "overlay"):
+                out.append(Image(path=im["file"]))
+                out.append(f"{im['view']}: {im['kind'].replace('_', ' ')}")
+        out.append(json.dumps(r, default=str))
         return out
 
     # -- links and big meshes (form/sources, form/start.py, form/meshprep.py) ------------------------------------
@@ -2668,7 +2803,7 @@ def build() -> MCPServer:
         """Check a drawing against the part. One row per dimension on a person's drawing (PDF, DXF or image): expected value and
         tolerance, the size measured on the B-rep, PASS, FAIL or UNSURE, a crop of the sheet where it is printed and a
         render with the measured feature lit. A PDF text layer and DXF dimensions are read exactly; for an image or a
-        scan, read it with read_document and pass rows=[{"text": "Ø8 H7", "box": [x0, y0, x1, y1] (page fractions from
+        scan, read it with drawing_views and read_document(region=...) and pass rows=[{"text": "Ø8 H7", "box": [x0, y0, x1, y1] (page fractions from
         the top left), "page": 1, "unsure": false}]. Mark a row unsure whenever you are not certain of a digit; never
         guess. The verdict is computed here (ISO 286 classes, written limits, or the sheet's ISO 2768 class)."""
         st = studio()
@@ -2691,8 +2826,11 @@ def build() -> MCPServer:
         (share of line length matched within 0.1 mm, both ways) and verification.dimensions (every dimension read,
         judged against the rebuilt B-rep). Report those numbers as measured. status "ask": missing views, views
         that do not line up, a dimension no drawn length carries, a scale that disagrees: put the questions to the
-        person (ask_user); nothing was made. status "unreadable": a raster image or a PDF without text: say the
-        reason and the hint. create=False returns the source without making a design."""
+        person (ask_user); nothing was made. status "raster": a picture of a drawing (or a PDF page without a text
+        layer): nothing is built from pixels; it returns the views found on the sheet with tiles to read
+        (drawing_views) and OCR candidates when that module is installed: read each view with read_document(region=...),
+        write the design with create_design, then compare_drawing. status "unreadable": say the reason and the hint.
+        create=False returns the source without making a design."""
         st = studio()
         def go():
             from .drawing import tocad

@@ -5,6 +5,13 @@
 ### Added
 
 - **A check for any FreeCAD PartDesign file.** `inspect_fcstd` (and `form fcstd lint FILE`) opens a `.FCStd` in FreeCAD and says, in plain words with the native fix for each: how many Bodies carry geometry, whether the part is one valid solid backed by its Tip, every baked or non-PartDesign shape (Part::Feature, Part primitives, binders, a base feature, a Boolean of Bodies), features after the Tip, and any feature that changed nothing, such as a Pocket that cuts air. It reports face, edge and vertex counts, volume, area and the boxes, and with a list of dimensions it says where each one is held (a sketch, a feature, only the solid, only a spreadsheet cell) or the nearest values when the model lacks it.
+- **Read drawings sent as pictures.** `read_document` looks closer: a region of the page enlarged up to six times (a
+  PDF rendered again at that resolution). `drawing_views` finds the views, the title block and the notes on a sheet,
+  names the views from their layout and returns a readable tile of each, with text and its confidence when the
+  optional OCR module is installed. `drawing_to_cad` answers a picture with its views to read instead of refusing it.
+- **Compare a model with its drawing.** `compare_drawing` lays a design or an .FCStd, STEP or BREP file over the
+  drawing's views at one shared scale, shows where lines agree and where they do not, and judges the dimensions you
+  typed against the model.
 
 ### For agents
 

@@ -190,8 +190,8 @@ class FailurePaths(unittest.TestCase):
         from PIL import Image
         Image.new("RGB", (64, 64), "white").save(png)
         out = tocad.convert(str(png))
-        self.assertEqual(out["status"], "unreadable")
-        self.assertIn("OCR", out["reason"])
+        self.assertEqual(out["status"], "unreadable")            # a picture is read as one only when it holds views
+        self.assertIn("no drawing", out["reason"])
         self.assertTrue(out["hint"])
 
     def test_not_a_drawing(self):

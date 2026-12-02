@@ -89,4 +89,47 @@ def op_drawing_assembly(key, recipe_id, values, details=True):
     return A.collect(parts, details=details)
 
 
-KERNEL_OPS = {"drawing_views": op_drawing_views, "drawing_pmi": op_drawing_pmi, "drawing_assembly": op_drawing_assembly}
+def load_solid(path: str):
+    """A solid from a STEP or OCCT BRep file (text or binary), or a .list of BRep files (several FreeCAD Bodies,
+    taken together as one compound)."""
+    from pathlib import Path
+
+    from build123d import Compound, Shape
+    p = Path(path)
+    ext = p.suffix.lower()
+    if ext == ".list":
+        parts = [load_solid(line.strip()) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return Compound(children=parts) if len(parts) > 1 else parts[0]
+    if ext in (".step", ".stp"):
+        from build123d import import_step
+        return import_step(str(p))
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepTools import BRepTools
+    from OCP.TopoDS import TopoDS_Shape
+    shape = TopoDS_Shape()
+    ok = False
+    try:
+        ok = BRepTools.Read_s(shape, str(p), BRep_Builder())
+    except Exception:  # noqa: BLE001  (OCCT raises Standard_Failure on a binary file)
+        ok = False
+    if not ok or shape.IsNull():
+        from OCP.BinTools import BinTools
+        shape = TopoDS_Shape()
+        BinTools.Read_s(shape, str(p))
+    if shape.IsNull():
+        raise ValueError(f"no shape could be read from {p.name}")
+    return Shape.cast(shape)
+
+
+def op_drawing_views_file(path, views=("front", "top", "right", "iso")):
+    """The views and measurements of a solid in a file (STEP, BRep, a FreeCAD Body's saved shape)."""
+    from . import views as V
+    shape = load_solid(path)
+    out = {"views": {}, "measure": V.measure(shape)}
+    for v in views:
+        out["views"][v] = V.project(shape, v, hidden=(v != "iso"))
+    return out
+
+
+KERNEL_OPS = {"drawing_views": op_drawing_views, "drawing_pmi": op_drawing_pmi, "drawing_assembly": op_drawing_assembly,
+              "drawing_views_file": op_drawing_views_file}
