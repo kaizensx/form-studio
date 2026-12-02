@@ -5,8 +5,9 @@ foot is written by `python scripts/status.py` from git and must never be edited 
 [WORKFLOW.md](WORKFLOW.md); the plan is [plans/2026-11-27-beyond-studio.md](plans/2026-11-27-beyond-studio.md);
 what the window shows is direction I's table, [design/directions/i/IA.md](design/directions/i/IA.md) (*Built so far*).
 
-Last read by hand: 2026-12-01, `launch-d2-version` (launch row D2 on `dev`), version `1.0.0`: the launch release,
-not yet tagged (docs/plans/2026-12-01-launch-1.0.md).
+Last read by hand: 2026-12-02, the launch fixes merged into `dev` (`launch-fix-fcstd-onebody` with
+`launch-mcp-usability`, `launch-fcstd-lint`, `launch-drawing-reader`, `launch-fix-slides`, `launch-fix-workspace-freed`,
+`launch-bench-harness`, `cadbench-run`), 185 MCP tools; version `1.0.0`, not yet tagged (docs/plans/2026-12-01-launch-1.0.md).
 
 ## Waves
 
@@ -131,20 +132,21 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `1165f939e` (2026-12-02). 2 merged, 0 superseded, 9 to read by hand, 1 with a separate history.
+Base `dev` at `023da1967` (2026-12-02). 10 merged, 0 superseded, 2 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `cadbench-run` | ahead | `936a31db1` 2026-12-02 `CAD Bench: retry a lost shard one task per job, each in a memory cg...` | **2 commits not in the base (2 without a patch twin); would change `.github/workflows/cadbench-retry.yml`, `.github/workflows/cadbench.yml`, `form/bench/__init__.py`, `form/bench/cadbench.py`, `tests/test_bench.py`; 8 of 409 added lines stand in the base** |
-| `ci-assets` | separate | `04ebde8f8` 2026-12-02 `Nightly on 7c001ae18e` | its own history (91 commits, no common ancestor with the base): not meant to merge |
+| `cadbench-run` | merged | `936a31db1` 2026-12-02 `CAD Bench: retry a lost shard one task per job, each in a memory cg...` | merged into dev at `85ad599bf` on 2026-12-02 |
+| `ci-assets` | separate | `3bf6e8df6` 2026-12-02 `ci-assets as of 2026-12-02` | its own history (1 commits, no common ancestor with the base): not meant to merge |
 | `cla-signatures` | ahead | `d9a496994` 2026-12-02 `CLA: start the signature record` | **1 commits not in the base (1 without a patch twin); would change `signatures/cla.json`; 0 of 3 added lines stand in the base** |
 | `compat-bump-1.1.1` | ahead | `646601e50` 2026-12-02 `Modules: move to the newest versions that pass the compatibility wa...` | **1 commits not in the base (1 without a patch twin); would change `form/modules/lock.json`, `scripts/modules/tools.json`; 142 of 1251 added lines stand in the base** |
 | `dev` | merged | `1165f939e` 2026-12-02 `CI: Bump the actions group with 4 updates (#9)` | merged into dev at `1165f939e` on 2026-12-02 |
-| `launch-drawing-reader` | ahead | `1d0436cbe` 2026-12-02 `Read drawings sent as pictures, and lay a model over its drawing` | **1 commits not in the base (1 without a patch twin); would change `AGENTS.md`, `CHANGELOG.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `docs/MCP.md` and 20 more; 60 of 2075 added lines stand in the base** |
-| `launch-fcstd-lint` | ahead | `ad2924aa9` 2026-12-02 `A check for any FreeCAD PartDesign file: inspect_fcstd and form fcs...` | **1 commits not in the base (1 without a patch twin); would change `AGENTS.md`, `CHANGELOG.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `docs/MCP.md` and 11 more; 9 of 1224 added lines stand in the base** |
-| `launch-fix-fcstd-onebody` | ahead | `7488fdb9d` 2026-12-02 `Sketch features: kind groove, a revolve that cuts` | **5 commits not in the base (5 without a patch twin); would change `AGENTS.md`, `CHANGELOG.md`, `docs/FEATURES.md`, `docs/MCP.md`, `form/__main__.py`, `form/app/qml/Form/Workspace.qml` and 41 more; 200 of 2764 added lines stand in the base** |
-| `launch-fix-slides` | ahead | `31f165a6a` 2026-12-02 `Back: the pane goes at once where there is no fade, and Home is dra...` | **1 commits not in the base (1 without a patch twin); would change `form/app/qml/Main.qml`, `tests/journeys/smooth_slides.py`; 0 of 18 added lines stand in the base** |
-| `launch-fix-workspace-freed` | ahead | `c2736e054` 2026-12-02 `Free the 3D renderer's caches when a workspace is gone (workspace_f...` | **1 commits not in the base (1 without a patch twin); would change `form/app/bridge.py`, `form/app/qml/Main.qml`, `form/app/qmlfree.py`, `form/app/uitest.py`, `tests/journeys/workspace_freed.py`, `tests/test_qmlfree.py`; 6 of 66 added lines stand in the base** |
-| `launch-mcp-usability` | ahead | `7efcf6ab8` 2026-12-02 `MCP usability: refusals that name the input, a sketch guide, staged...` | **1 commits not in the base (1 without a patch twin); would change `AGENTS.md`, `CHANGELOG.md`, `docs/MCP.md`, `form/app/qml/Form/Workspace.qml`, `form/design_guide.py`, `form/digest.py` and 28 more; 38 of 1381 added lines stand in the base** |
+| `launch-bench-harness` | merged | `f4a45d4e7` 2026-12-02 `CAD Bench harness: the container stand-in test runs on a real task ...` | merged into dev at `365292bde` on 2026-12-02 |
+| `launch-drawing-reader` | merged | `3230dce42` 2026-12-02 `Status: the drawing reader branch` | merged into dev at `b55f4b3d9` on 2026-12-02 |
+| `launch-fcstd-lint` | merged | `ad2924aa9` 2026-12-02 `A check for any FreeCAD PartDesign file: inspect_fcstd and form fcs...` | merged into dev at `7dcbd6030` on 2026-12-02 |
+| `launch-fix-fcstd-onebody` | merged | `7488fdb9d` 2026-12-02 `Sketch features: kind groove, a revolve that cuts` | merged into dev at `214d76324` on 2026-12-02 |
+| `launch-fix-slides` | merged | `31f165a6a` 2026-12-02 `Back: the pane goes at once where there is no fade, and Home is dra...` | merged into dev at `7cf946274` on 2026-12-02 |
+| `launch-fix-workspace-freed` | merged | `c2736e054` 2026-12-02 `Free the 3D renderer's caches when a workspace is gone (workspace_f...` | merged into dev at `66aea4713` on 2026-12-02 |
+| `launch-mcp-usability` | merged | `7efcf6ab8` 2026-12-02 `MCP usability: refusals that name the input, a sketch guide, staged...` | merged into dev at `214d76324` on 2026-12-02 |
 | `main` | merged | `7c001ae18` 2026-12-02 `Form Studio 1.0.0` | merged into dev at `7c001ae18` on 2026-12-02 |
 <!-- branches:end -->
