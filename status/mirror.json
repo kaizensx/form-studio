@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "updated": "2026-12-01T22:51:15Z",
+ "checks": [
+  {
+   "date": "2026-12-01T22:43:34Z",
+   "seed": "2026-12-01",
+   "per_tag": 3,
+   "tags": [
+    {
+     "tag": "modules-1.0.0",
+     "files": 346,
+     "sampled": [
+      "transformers-4.57.6-py3-none-any.whl",
+      "embreex-4.4.0.post1-cp312-cp312-win_amd64.whl",
+      "jsonschema-4.26.0-py3-none-any.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.0",
+     "files": 430,
+     "sampled": [
+      "uv-aarch64-apple-darwin.tar.gz",
+      "ezdxf-1.4.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "LICENCE-parso-0.8.7.txt"
+     ],
+     "bad": []
+    }
+   ],
+   "sampled": 6,
+   "verified": 6,
+   "index": "ok",
+   "compat": "ok",
+   "problems": [],
+   "result": "passed",
+   "assets": 430,
+   "resolved": 430,
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/46759737691"
+  },
+  {
+   "date": "2026-12-01T22:51:15Z",
+   "seed": "2026-12-01",
+   "per_tag": 3,
+   "tags": [
+    {
+     "tag": "modules-1.0.0",
+     "files": 346,
+     "sampled": [
+      "transformers-4.57.6-py3-none-any.whl",
+      "embreex-4.4.0.post1-cp312-cp312-win_amd64.whl",
+      "jsonschema-4.26.0-py3-none-any.whl"
+     ],
+     "bad": []
+    },
+    {
+     "tag": "modules-1.1.0",
+     "files": 430,
+     "sampled": [
+      "uv-aarch64-apple-darwin.tar.gz",
+      "ezdxf-1.4.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "LICENCE-parso-0.8.7.txt"
+     ],
+     "bad": []
+    }
+   ],
+   "sampled": 6,
+   "verified": 6,
+   "index": "ok",
+   "compat": "ok",
+   "problems": [],
+   "result": "passed",
+   "assets": 430,
+   "resolved": 430,
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/46763447740"
+  }
+ ]
+}

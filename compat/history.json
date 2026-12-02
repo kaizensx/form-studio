@@ -1,0 +1,119 @@
+[
+{
+"date": "2026-11-19T12:09:20+00:00",
+"ok": 80,
+"sliced": 88,
+"cells": 132,
+"slicers": 6,
+"recipes": 22,
+"commit": "5634e93462"
+},
+{
+"date": "2026-11-20T12:20:14+00:00",
+"ok": 100,
+"sliced": 110,
+"cells": 154,
+"slicers": 7,
+"recipes": 22,
+"commit": "5634e93462"
+},
+{
+"date": "2026-11-21T11:19:21+00:00",
+"ok": 100,
+"sliced": 110,
+"cells": 154,
+"slicers": 7,
+"recipes": 22,
+"commit": "5634e93462"
+},
+{
+"date": "2026-11-22T11:38:34+00:00",
+"ok": 100,
+"sliced": 110,
+"cells": 154,
+"slicers": 7,
+"recipes": 22,
+"commit": "5634e93462"
+},
+{
+"date": "2026-11-23T13:06:21+00:00",
+"ok": 100,
+"sliced": 110,
+"cells": 154,
+"slicers": 7,
+"recipes": 22,
+"commit": "5634e93462"
+},
+{
+"date": "2026-11-24T13:58:01+00:00",
+"ok": 100,
+"sliced": 110,
+"cells": 154,
+"slicers": 7,
+"recipes": 22,
+"commit": "5634e93462"
+},
+{
+"date": "2026-11-25T13:09:23+00:00",
+"ok": 100,
+"sliced": 110,
+"cells": 154,
+"slicers": 7,
+"recipes": 22,
+"commit": "5634e93462"
+},
+{
+"date": "2026-11-26T12:49:11+00:00",
+"ok": 0,
+"sliced": 0,
+"cells": 147,
+"slicers": 7,
+"recipes": 21,
+"commit": "02838fae4b"
+},
+{
+"date": "2026-11-27T12:37:25+00:00",
+"ok": 0,
+"sliced": 0,
+"cells": 147,
+"slicers": 7,
+"recipes": 21,
+"commit": "02838fae4b"
+},
+{
+"date": "2026-11-28T11:59:04+00:00",
+"ok": 0,
+"sliced": 0,
+"cells": 147,
+"slicers": 7,
+"recipes": 21,
+"commit": "24c366ce42"
+},
+{
+"date": "2026-11-29T12:09:13+00:00",
+"ok": 0,
+"sliced": 0,
+"cells": 147,
+"slicers": 7,
+"recipes": 21,
+"commit": "24c366ce42"
+},
+{
+"date": "2026-11-30T14:18:46+00:00",
+"ok": 0,
+"sliced": 0,
+"cells": 147,
+"slicers": 7,
+"recipes": 21,
+"commit": "fbfff1d9e4"
+},
+{
+"date": "2026-12-01T21:34:46+00:00",
+"ok": 0,
+"sliced": 0,
+"cells": 147,
+"slicers": 7,
+"recipes": 21,
+"commit": "969cf65586"
+}
+]
