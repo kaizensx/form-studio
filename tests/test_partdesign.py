@@ -146,6 +146,20 @@ class Plain(unittest.TestCase):
         self.assertEqual(partdesign.parse("noise\nFORM_PARTDESIGN_RESULT {\"ok\": true}\n"), {"ok": True})
         self.assertFalse(partdesign.parse("no result")["ok"])
 
+    def test_a_run_that_writes_nothing_is_a_failure(self):
+        """verdict(): what makes the kept script exit 1 (the checks that need no FreeCAD)."""
+        from form import partdesign_fc as fc
+        plan = {"fcstd": "a.FCStd"}
+        self.assertIn("could not build", fc.verdict(plan, {"ok": False, "error": "x"}, "/t/a.FCStd")[0])
+        steps = {"ok": True, "saved": False, "steps": [{"feature": "cut_1", "status": "failed"}]}
+        got = fc.verdict(plan, steps, "/t/a.FCStd")
+        self.assertTrue(any("cut_1" in g for g in got) and any("was not written" in g for g in got), got)
+        strict = {"ok": True, "saved": False, "strict_failed": True, "steps": [],
+                  "lint": {"problems": ["2 PartDesign Bodies"]}}
+        self.assertIn("2 PartDesign Bodies", fc.verdict(plan, strict, "/t/a.FCStd")[0])
+        self.assertEqual(fc.verdict({**plan, "dry": True}, {"ok": True, "steps": []}, "/t/a.FCStd"), [])
+        self.assertIn("raise SystemExit(1)", partdesign.script_text({"fcstd": "a.FCStd", "steps": []}))
+
     def test_a_construction_line_is_valid_python_in_the_source(self):
         lit = handsketch.literal({**RECT, "entities": RECT["entities"] + [{"k": "line", "p": [0, 2], "construction": True}]})
         self.assertIn('"construction": True', lit)
@@ -481,6 +495,42 @@ class Design(FeatureDesign):
         self.assertAlmostEqual(res["states"][0]["freecad"]["bbox"][1][0], 80.0, places=4)
         self.assertEqual(self.baked(self.reopened(out)), [])
 
+
+    def test_kept_script_exits_non_zero_when_it_writes_nothing(self):
+        """The kept script is the answer some readers run on their own (freecadcmd answer.py). When it cannot write
+        and verify its file, or a state file, it must fail loudly: exit status 1 and the reasons on stderr. FreeCAD's
+        command line exits 0 after an uncaught error, so the script says it itself."""
+        import subprocess
+        from form import modelling
+        p = modelling.start_from_sketch(self.st, "Plate exit", RECT, "extrude", depth=8)
+        out = self.out / "exit" / "plate.FCStd"
+        r = partdesign.export(self.st, p, out, states=[{"file": "plate_w80.FCStd", "values": {"extrude_1_w": 80}}])
+        script = Path(r["script"])
+        ok = subprocess.run([FREECAD, str(script)], capture_output=True, text=True, timeout=300, cwd=str(out.parent))
+        self.assertEqual(ok.returncode, 0, ok.stdout[-800:] + ok.stderr[-800:])
+        self.assertTrue(partdesign.parse(ok.stdout + "\n" + ok.stderr).get("saved"))
+        cases = {
+            # the file cannot be written: its folder would have to be inside a file
+            "no file": lambda t: t.replace('"fcstd": "plate.FCStd"', '"fcstd": "plate.FCStd/plate.FCStd"'),
+            # the part built is not the design (a parameter changed in the plan): strict, so nothing is written
+            "wrong part": lambda t: t.replace('"value": 60.0', '"value": 70.0', 1),
+            # a state whose values break the part: FreeCAD saves it, but with no valid solid in it
+            "broken state": lambda t: t.replace('"extrude_1_w": 80.0', '"extrude_1_w": -5.0'),
+        }
+        for name, change in cases.items():
+            with self.subTest(name):
+                bad = script.with_name(f"bad_{name.replace(' ', '_')}.py")
+                text = script.read_text(encoding="utf-8")
+                text = change(text)
+                self.assertNotEqual(text, script.read_text(encoding="utf-8"))
+                bad.write_text(text, encoding="utf-8")
+                for cmd in ([FREECAD, str(bad)],
+                            [FREECAD, "-c", f"import runpy; runpy.run_path({str(bad)!r}, run_name='__main__')"]):
+                    run = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=str(out.parent))
+                    said = partdesign.parse(run.stdout + "\n" + run.stderr)
+                    self.assertNotEqual(run.returncode, 0, f"{name}: exited 0 ({said.get('failed') or said.get('error')})")
+                    self.assertIn("PartDesign export FAILED", run.stderr)
+                    self.assertTrue(said.get("failed") or not said.get("ok"), said)
 
     def test_a_sketch_groove_exports_as_one_native_groove(self):
         """add_feature(kind="groove"): a half section turned about an axis and cut from the part, built in the kernel

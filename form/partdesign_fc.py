@@ -988,6 +988,63 @@ def edit(path, cells):
     return out
 
 
+def check_file(path, parts=1):
+    """Open a saved .FCStd again and say what is wrong with it: missing or empty, no solid, an invalid solid, objects
+    FreeCAD marks invalid. [] when it is a file with a valid solid in it."""
+    import FreeCAD as App
+    if not os.path.isfile(path):
+        return ["%s was not written" % os.path.basename(path)]
+    if os.path.getsize(path) == 0:
+        return ["%s is empty" % os.path.basename(path)]
+    problems = []
+    doc = App.openDocument(path)
+    try:
+        doc.recompute()
+        shape = _solid_of(doc)
+        if shape.isNull() or not shape.Solids or shape.Volume <= 1e-9:
+            problems.append("%s holds no solid" % os.path.basename(path))
+        elif not shape.isValid():
+            problems.append("%s holds an invalid solid" % os.path.basename(path))
+        bad = [o.Name for o in doc.Objects if not o.isValid()]
+        if bad:
+            problems.append("%s: FreeCAD marks %s invalid" % (os.path.basename(path), ", ".join(bad[:8])))
+    finally:
+        App.closeDocument(doc.Name)
+    return problems
+
+
+def verdict(plan, rep, out_path, edit_cells=None):
+    """Why this run did not produce what it was asked for: [] when every step built, the file (and every state file)
+    is written, opens again with a valid solid, and matches Form Studio's solid when that is next to the script."""
+    problems = []
+    if not rep.get("ok"):
+        return ["FreeCAD could not build the part: %s" % (rep.get("error") or "unknown error")]
+    failed = [r.get("feature") or str(r.get("i")) for r in rep.get("steps") or [] if r.get("status") == "failed"]
+    if failed:
+        problems.append("step(s) failed: %s" % ", ".join(failed))
+    if plan.get("dry"):
+        return problems
+    if not rep.get("saved"):
+        problems.append("%s was not written%s" % (os.path.basename(out_path), " (strict: it would not be native "
+                        "PartDesign: %s)" % "; ".join((rep.get("lint") or {}).get("problems") or []) if
+                        rep.get("strict_failed") else ""))
+        return problems
+    parts = max(1, len(plan.get("parts") or []))
+    problems += check_file(out_path, parts)
+    fd = rep.get("final_dev")
+    if fd is not None and fd > float(plan.get("final_tol") or 1e-3):
+        problems.append("%s is not the design: %.3g%% of the volume differs" % (os.path.basename(out_path), fd * 100))
+    want = plan.get("states") or []
+    got = rep.get("states") or []
+    if len(got) < len(want):
+        problems.append("%d of %d state file(s) written" % (len(got), len(want)))
+    for st in got:
+        problems += check_file(st["file"], parts)
+    if edit_cells and not (rep.get("edit") or {}).get("ok"):
+        problems.append("the edit could not be applied")
+    return problems
+
+
 def main(plan, edit_cells=None):
     here = os.path.dirname(os.path.abspath(globals().get("__file__") or plan.get("script") or "."))
     if plan.get("here"):
@@ -1000,5 +1057,30 @@ def main(plan, edit_cells=None):
     except Exception as e:
         import traceback
         rep = {"ok": False, "error": "%s: %s" % (type(e).__name__, e), "trace": traceback.format_exc()[-1500:]}
+    try:
+        problems = verdict(plan, rep, out, edit_cells)
+    except Exception as e:                          # the check itself failed: that is a failure too
+        problems = ["the written file could not be checked: %s: %s" % (type(e).__name__, e)]
+    if problems:
+        rep["failed"] = problems
     _say(rep)
+    if problems:
+        fail(problems)
     return rep
+
+
+def fail(problems):
+    """A run that did not produce its file(s) never looks like a success: the reasons on stderr and, from FreeCAD's
+    command line, exit status 1 (freecadcmd itself exits 0 after an uncaught error). Inside FreeCAD's window an
+    exception instead, so a failed macro never closes FreeCAD."""
+    msg = "Form Studio PartDesign export FAILED:\n" + "\n".join("  - " + p for p in problems) + "\n"
+    sys.stderr.write(msg)
+    sys.stderr.flush()
+    try:
+        import FreeCAD as App
+        gui = bool(getattr(App, "GuiUp", 0))
+    except Exception:
+        gui = False
+    if gui:
+        raise RuntimeError(msg)
+    raise SystemExit(1)
