@@ -132,14 +132,14 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `cc2e9ff3d` (2026-12-02). 12 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
+Base `origin/dev` at `076f09fcc` (2026-12-02). 12 merged, 0 superseded, 1 to read by hand, 1 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
 | `cadbench-run` | merged | `936a31db1` 2026-12-02 `CAD Bench: retry a lost shard one task per job, each in a memory cg...` | merged into dev at `85ad599bf` on 2026-12-02 |
-| `ci-assets` | separate | `c50f84168` 2026-12-02 `Interface baselines from dev 17397fd291` | its own history (22 commits, no common ancestor with the base): not meant to merge |
+| `ci-assets` | separate | `a755afee2` 2026-12-02 `Interface baselines from dev a033f394a9` | its own history (26 commits, no common ancestor with the base): not meant to merge |
 | `cla-signatures` | ahead | `d9a496994` 2026-12-02 `CLA: start the signature record` | **1 commits not in the base (1 without a patch twin); would change `signatures/cla.json`; 0 of 3 added lines stand in the base** |
-| `dev` | merged | `cc2e9ff3d` 2026-12-02 `Merge launch-d7-release: the 1.0.0 release notes and Freerouting's exe` | merged into dev at `cc2e9ff3d` on 2026-12-02 |
+| `dev` | merged | `076f09fcc` 2026-12-02 `Discord bot deploy: print only how many Cloudflare accounts the tok...` | merged into dev at `076f09fcc` on 2026-12-02 |
 | `launch-bench-harness` | merged | `f4a45d4e7` 2026-12-02 `CAD Bench harness: the container stand-in test runs on a real task ...` | merged into dev at `365292bde` on 2026-12-02 |
 | `launch-d7-release` | merged | `1c601d966` 2026-12-02 `Form Studio 1.0.0: the release notes take everything since the laun...` | merged into dev at `cc2e9ff3d` on 2026-12-02 |
 | `launch-drawing-reader` | merged | `3230dce42` 2026-12-02 `Status: the drawing reader branch` | merged into dev at `b55f4b3d9` on 2026-12-02 |
@@ -149,5 +149,5 @@ Base `origin/dev` at `cc2e9ff3d` (2026-12-02). 12 merged, 0 superseded, 1 to rea
 | `launch-fix-slides` | merged | `31f165a6a` 2026-12-02 `Back: the pane goes at once where there is no fade, and Home is dra...` | merged into dev at `7cf946274` on 2026-12-02 |
 | `launch-fix-workspace-freed` | merged | `c2736e054` 2026-12-02 `Free the 3D renderer's caches when a workspace is gone (workspace_f...` | merged into dev at `66aea4713` on 2026-12-02 |
 | `launch-mcp-usability` | merged | `7efcf6ab8` 2026-12-02 `MCP usability: refusals that name the input, a sketch guide, staged...` | merged into dev at `214d76324` on 2026-12-02 |
-| `main` | merged | `7c001ae18` 2026-12-02 `Form Studio 1.0.0` | merged into dev at `7c001ae18` on 2026-12-02 |
+| `main` | merged | `a033f394a` 2026-12-02 `Status: launch-d7-release merged` | merged into dev at `a033f394a` on 2026-12-02 |
 <!-- branches:end -->
