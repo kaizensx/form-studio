@@ -146,6 +146,20 @@ class Plain(unittest.TestCase):
         self.assertEqual(partdesign.parse("noise\nFORM_PARTDESIGN_RESULT {\"ok\": true}\n"), {"ok": True})
         self.assertFalse(partdesign.parse("no result")["ok"])
 
+    def test_a_python_cache_in_the_pending_folder_is_not_a_foreign_file(self):
+        from form.studio import StudioError
+        with tempfile.TemporaryDirectory() as d:
+            pending = Path(d) / "a_pending"
+            (pending / "__pycache__").mkdir(parents=True)
+            (pending / "__pycache__" / "a.cpython-312.pyc").write_bytes(b"\x00")
+            (pending / "a.py").write_text("# " + partdesign.MARK + "\n", encoding="utf-8")
+            partdesign._clear_pending(pending, Path(d) / "a.FCStd", StudioError)
+            self.assertFalse(pending.exists())
+            (pending).mkdir()
+            (pending / "notes.txt").write_text("mine", encoding="utf-8")
+            with self.assertRaises(StudioError):                         # a person's own file still stops it
+                partdesign._clear_pending(pending, Path(d) / "a.FCStd", StudioError)
+
     def test_a_run_that_writes_nothing_is_a_failure(self):
         """verdict(): what makes the kept script exit 1 (the checks that need no FreeCAD)."""
         from form import partdesign_fc as fc
@@ -447,6 +461,28 @@ class Design(FeatureDesign):
         self.assertIn("cut 2", refused[0]["use"])                               # the ellipsoid's piece, named
         self.assertTrue(refused[0]["why"])
         self.assertFalse(out.exists())
+
+    def test_a_refused_export_never_locks_its_name(self):
+        """A strict refusal keeps its script in <name>_pending; the next export to the same name clears it and is
+        written. FreeCAD's run leaves no Python cache next to the person's files, and a cache that is there anyway
+        (FreeCAD run by hand on the kept script) never counts as a file the export did not write."""
+        from form.studio import StudioError
+        p = self.st.create_design("Strict retry", PARTIAL, purpose="model")
+        out = self.out / "retry" / "strict_retry.FCStd"
+        with self.assertRaises(StudioError):
+            partdesign.export(self.st, p, out)
+        self.assertEqual(list(out.parent.rglob("__pycache__")) + list(out.parent.rglob("*.pyc")), [])
+        pending = out.parent / "strict_retry_pending"
+        self.assertTrue(pending.is_dir())
+        (pending / "__pycache__").mkdir(exist_ok=True)                  # as a run by hand would leave it
+        (pending / "__pycache__" / "strict_retry.cpython-312.pyc").write_bytes(b"\x00")
+        with self.assertRaises(StudioError) as again:                    # still refused, but for its own reason
+            partdesign.export(self.st, p, out)
+        self.assertIn("refused", again.exception.extra)
+        r = partdesign.export(self.st, p, out, strict=False)
+        self.assertTrue(Path(r["fcstd"]).is_file())
+        self.assertFalse(pending.exists())
+        self.assertEqual(list(out.parent.rglob("__pycache__")) + list(out.parent.rglob("*.pyc")), [])
 
     def test_strict_refuses_a_design_of_several_solids(self):
         from form.studio import StudioError
