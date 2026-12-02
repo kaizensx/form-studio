@@ -1,71 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Added
-
-- **A check for any FreeCAD PartDesign file.** `inspect_fcstd` (and `form fcstd lint FILE`) opens a `.FCStd` in FreeCAD and says, in plain words with the native fix for each: how many Bodies carry geometry, whether the part is one valid solid backed by its Tip, every baked or non-PartDesign shape (Part::Feature, Part primitives, binders, a base feature, a Boolean of Bodies), features after the Tip, and any feature that changed nothing, such as a Pocket that cuts air. It reports face, edge and vertex counts, volume, area and the boxes, and with a list of dimensions it says where each one is held (a sketch, a feature, only the solid, only a spreadsheet cell) or the nearest values when the model lacks it.
-- **Read drawings sent as pictures.** `read_document` looks closer: a region of the page enlarged up to six times (a
-  PDF rendered again at that resolution). `drawing_views` finds the views, the title block and the notes on a sheet,
-  names the views from their layout and returns a readable tile of each, with text and its confidence when the
-  optional OCR module is installed. `drawing_to_cad` answers a picture with its views to read instead of refusing it.
-- **Compare a model with its drawing.** `compare_drawing` lays a design or an .FCStd, STEP or BREP file over the
-  drawing's views at one shared scale, shows where lines agree and where they do not, and judges the dimensions you
-  typed against the model.
-
-### Changed
-
-- **Newer programs.** The programs Form Studio installs move to the newest versions that passed the compatibility
-  watch on every system: Bambu Studio 02.09.02.62, OrcaSlicer 2.5.3, OpenSCAD 2026.11.30, Blender 5.3.0 and
-  Freerouting 2.6.0 (module set `modules-1.1.1`; earlier sets stay on the mirror for the versions that pin them).
-- **OpenSCAD's source matches its program.** The module set moves to `modules-1.1.2`: the same files as `modules-1.1.1`,
-  with the OpenSCAD 2026.11.30 source archive of the commit its builds report (git `edbc49b3`) in place of an older
-  commit's archive under the new name, and a correct Windows note. `modules-1.1.1` stays on the mirror; 1.1.2 replaces
-  it for every Form Studio version.
-
-### For agents
-
-- **Refusals that name the input.** A tool no longer fails with a bare "Error executing tool": a sketch, a revolve's axis, an import or a missing parameter is refused with the field to change and the form it takes.
-- **Sketches an agent can find.** `design_guide(topic="sketch")` gives the exact sketch schema with worked examples (a revolve's half section, a cut, holes); common spellings (`type`, `a`/`b`, `from`/`to`, `center`, `radius`) are read as the canonical form.
-- **A full specification is built.** A request whose dimensions are given is built with staged advice instead of being refused for a brief and plan; the staged route stays for vague, styled and many-part designs.
-- **Quieter results.** `create_design`, `update_design`, `add_feature` and `edit_design` answer with a short status (`verbose=True` for the whole project), and the core design guide is split into topics (sketch, hardware, assemblies, marks, robust, openscad).
-- **What the short status leaves out.** In the short status of `create_design`, `update_design`, `add_feature` and `edit_design`, `parameters` is a count, and `release_gate` is condensed to the top-level `verdict` and `blocking`. Failed checks, the proof sheet, the STEP path and the next action stay. Pass `verbose=True`, or call `get_project`, for the full project with every parameter, the release gate, files and revisions.
-- **Internal failures say so.** A tool that fails on a full or read-only disk, a timeout, memory or a worker that went away says it failed inside Form Studio and that the same input may work when called again, instead of asking for different input.
-- **Clearer input errors.** A sketch on a picked face with an empty or malformed `sketch.plane.picks` gets the expected form, not `KeyError: 'at'`. The preflight accepts `from form import cam` (any subpackage). Words such as "3 in a row" or "M1" no longer count as dimensions that let a complex request skip the staged route; an inch value, a thread size with its pitch or a fastener word, and the usual mm, Ø, ° and "80 x 60" still do.
-
-### Changed
-
-- **FreeCAD export is strict by default.** `freecad_partdesign` and `form export fcstd` now write a file only when it is native PartDesign through and through. A step with no native form is refused with the feature, the reason and the native construction to use, and nothing is written or replaced. To get the earlier behaviour, where such steps go in as frozen solids, pass `strict=False` (MCP) or `--not-strict` (CLI). A design of several solids is refused before FreeCAD runs: make it one solid, export each part as its own design, or use `strict=False` for one Body per part. Reports list two more statuses, `refused` and `superseded`.
-
-### Fixed
-
-- **A refused FreeCAD export no longer locks its file name.** A strict refusal keeps its script in `<name>_pending`; FreeCAD's run of it left a Python cache (`__pycache__`) there, which the next export to the same name took for a file of yours and refused for good. Form Studio now runs the script without writing a cache, and a cache that is there anyway is cleared with the rest.
-- **A FreeCAD export script that fails says so.** The script Form Studio writes with a PartDesign export (`freecadcmd answer.py`) now exits with status 1 and lists the reasons on stderr when a step fails, the file or a state file is not written, or a written file does not open again with a valid solid that matches the design. FreeCAD's command line exits 0 after an error, so a failed rebuild used to look like a success. In FreeCAD's window the script raises an error instead of closing FreeCAD.
-- **FreeCAD export checks every step at its own size.** A step's deviation is measured against the volume it changes, with a small floor, instead of the whole part's. A 2.4 mm pocket in a 200 mm plate used to pass when FreeCAD left it out or turned it into a boss; now it fails, and the right pocket passes.
-- **A step that changes nothing is empty.** A feature that returns an equal solid goes in as an empty step, so strict no longer refuses it as frozen.
-- **A refused export keeps the previous one.** The export is written in a `<name>_pending` folder and moved next to the file only when FreeCAD saved it and it matches the design. A refused or failed export leaves the previous file, its script and its steps folder as they were, and keeps the failing script in the pending folder.
-- **No false success.** An export where FreeCAD saved nothing, or saved a Body with no solid or another solid, is an error, with or without strict. A `states[].file` must be a plain `.FCStd` name next to the export. A project name with a line break no longer breaks the export script.
-- **FreeCAD lint.** A dimension counts as an angle only when its name has the word (no longer "rectangle_width"). A whole number is compared with circle and pattern counts only when its kind or name says count. On large files the candidate limit is shared fairly between objects, keeping constraint and feature values first. `--dims @missing.json` is a clean JSON error.
-- **Drawings.**
-  - A 16-bit greyscale PNG or TIFF scan is read with its lines.
-  - Photos are turned upright by their EXIF orientation, in the drawing reader and `read_document`.
-  - Pages over 8000 px on a side or 40 megapixels are reduced before they are read, and the result says by what factor.
-  - In `compare_drawing`, isometric views no longer pull the shared scale, and a view at another sheet scale is placed at its own and marked so.
-  - Two pages of one PDF no longer share cached tiles.
-- **Workspace memory without a race.** The window lets go of its 3D caches after a design closes only while Home is in front and no design is on its way, never under a design that is being opened.
-
-### Security
-
-- **`inspect_fcstd` does not run a file's code.** Opening a `.FCStd` in FreeCAD runs the Python that its scripted objects carry. A file with FeaturePython objects or Python proxies is now refused before FreeCAD starts, and the refusal names the objects and modules. Pass `allow_python=True` (CLI `--allow-python`) only for a file you trust.
-- **Size limits on FreeCAD files read for drawings.** Each zip member is read with a size cap. Only real shape files (`.brp`, `.brep`, `.bin`) are taken, so a `.list` name can no longer point the kernel at other files.
-- **The benchmark keeps its key out of artifacts.**
-  - Every file a run keeps is scrubbed of the API key's value and of anything shaped like an Anthropic key, in the harness and again in CI before upload.
-  - Credentials reach containers through the environment, never the docker command line.
-  - The egress proxy and its network are removed after every run.
-  - The spending stop reads its inputs from the environment.
-  - The uv image is pinned by digest, and Claude Code by version.
-  - A spend-capped key used only for the bench is recommended (docs/BENCHMARKS.md).
-
 ## 1.0.0 (2026-12-02)
 
 Form Studio is an open-source AI CAD studio for macOS, Windows and Linux. Describe a part or a product in words, a
@@ -98,7 +32,10 @@ If you installed an earlier test build of Form Studio, download this release onc
 
 ### Engineering and making
 
-- **Drawings.** Engineering drawings with ISO 286 fits, GD&T and STEP with PMI.
+- **Drawings.** Engineering drawings with ISO 286 fits, GD&T and STEP with PMI. A drawing sent as a picture or a PDF
+  is read view by view, and a model laid over its drawing shows where lines and dimensions agree.
+- **Native FreeCAD.** A design exports as native PartDesign, strict by default: a step with no native form is refused
+  with the native construction to use. `inspect_fcstd` checks any `.FCStd` and names each fix.
 - **CAM.** 3-axis CNC toolpaths run on a stock model, sheet metal with flat patterns, and cost per process.
 - **Studies.** Strength with a stated error and a second solver, tolerance stack-ups through the mates, topology optimisation, lattices, textures, scan checks and mass properties.
 - **Printing, when you want it.** Off until you turn it on. Your own slicer slices every revision with your printer's presets, the print plays back from the G-code, and every printer you have is compared side by side.
@@ -108,6 +45,8 @@ If you installed an earlier test build of Form Studio, download this release onc
 - **Any agent, any model.** Agent apps, model APIs and local models, chosen on Home and per conversation.
 - **MCP and the CLI.** 185 MCP tools and 28 design skills for any agent, and every action as a `form` command that prints JSON.
 - **Live progress.** The live line names the tool that runs, the feature being built and the plan's step, with the steps that finished last and their times. A large design's exports and proofs run in the background.
+- **Refusals that name the input.** A refused call says which field to change and the form it takes, and a full
+  specification is built with staged advice instead of being refused.
 - **Resume after network drops.** A dropped network is waited for and the request goes on from its last finished step on the same session. Retry continues from where it stopped instead of starting again.
 
 ### Privacy and licence
@@ -119,3 +58,66 @@ If you installed an earlier test build of Form Studio, download this release onc
 - **Community tuning.** A small signed pack of what shared statistics teach (time limits, routes, guide topics), used beside what your own computer learned. Fetching it sends nothing about you.
 - **The privacy page.** Every field that can be sent is listed on the [privacy page](https://github.com/kaizensx/form-studio/blob/main/docs/PRIVACY.md).
 - **AGPL-3.0-or-later with a design exception.** What you design and export is yours. Contributions are accepted under a one-time Contributor Licence Agreement.
+
+### Details
+
+#### Added
+
+- **A check for any FreeCAD PartDesign file.** `inspect_fcstd` (and `form fcstd lint FILE`) opens a `.FCStd` in FreeCAD and says, in plain words with the native fix for each: how many Bodies carry geometry, whether the part is one valid solid backed by its Tip, every baked or non-PartDesign shape (Part::Feature, Part primitives, binders, a base feature, a Boolean of Bodies), features after the Tip, and any feature that changed nothing, such as a Pocket that cuts air. It reports face, edge and vertex counts, volume, area and the boxes, and with a list of dimensions it says where each one is held (a sketch, a feature, only the solid, only a spreadsheet cell) or the nearest values when the model lacks it.
+- **Read drawings sent as pictures.** `read_document` looks closer: a region of the page enlarged up to six times (a
+  PDF rendered again at that resolution). `drawing_views` finds the views, the title block and the notes on a sheet,
+  names the views from their layout and returns a readable tile of each, with text and its confidence when the
+  optional OCR module is installed. `drawing_to_cad` answers a picture with its views to read instead of refusing it.
+- **Compare a model with its drawing.** `compare_drawing` lays a design or an .FCStd, STEP or BREP file over the
+  drawing's views at one shared scale, shows where lines agree and where they do not, and judges the dimensions you
+  typed against the model.
+
+#### Changed
+
+- **Newer programs.** The programs Form Studio installs are the newest versions that passed the compatibility
+  watch on every system: Bambu Studio 02.09.02.62, OrcaSlicer 2.5.3, OpenSCAD 2026.11.30, Blender 5.3.0 and
+  Freerouting 2.6.0 (module set `modules-1.1.2`; earlier sets stay on the mirror for the versions that pin them).
+- **OpenSCAD's source matches its program.** The module set moves to `modules-1.1.2`: the same files as `modules-1.1.1`,
+  with the OpenSCAD 2026.11.30 source archive of the commit its builds report (git `edbc49b3`) in place of an older
+  commit's archive under the new name, and a correct Windows note. `modules-1.1.1` stays on the mirror; 1.1.2 replaces
+  it for every Form Studio version.
+- **FreeCAD export is strict by default.** `freecad_partdesign` and `form export fcstd` now write a file only when it is native PartDesign through and through. A step with no native form is refused with the feature, the reason and the native construction to use, and nothing is written or replaced. To get the earlier behaviour, where such steps go in as frozen solids, pass `strict=False` (MCP) or `--not-strict` (CLI). A design of several solids is refused before FreeCAD runs: make it one solid, export each part as its own design, or use `strict=False` for one Body per part. Reports list two more statuses, `refused` and `superseded`.
+
+#### For agents
+
+- **Refusals that name the input.** A tool no longer fails with a bare "Error executing tool": a sketch, a revolve's axis, an import or a missing parameter is refused with the field to change and the form it takes.
+- **Sketches an agent can find.** `design_guide(topic="sketch")` gives the exact sketch schema with worked examples (a revolve's half section, a cut, holes); common spellings (`type`, `a`/`b`, `from`/`to`, `center`, `radius`) are read as the canonical form.
+- **A full specification is built.** A request whose dimensions are given is built with staged advice instead of being refused for a brief and plan; the staged route stays for vague, styled and many-part designs.
+- **Quieter results.** `create_design`, `update_design`, `add_feature` and `edit_design` answer with a short status (`verbose=True` for the whole project), and the core design guide is split into topics (sketch, hardware, assemblies, marks, robust, openscad).
+- **What the short status leaves out.** In the short status of `create_design`, `update_design`, `add_feature` and `edit_design`, `parameters` is a count, and `release_gate` is condensed to the top-level `verdict` and `blocking`. Failed checks, the proof sheet, the STEP path and the next action stay. Pass `verbose=True`, or call `get_project`, for the full project with every parameter, the release gate, files and revisions.
+- **Internal failures say so.** A tool that fails on a full or read-only disk, a timeout, memory or a worker that went away says it failed inside Form Studio and that the same input may work when called again, instead of asking for different input.
+- **Clearer input errors.** A sketch on a picked face with an empty or malformed `sketch.plane.picks` gets the expected form, not `KeyError: 'at'`. The preflight accepts `from form import cam` (any subpackage). Words such as "3 in a row" or "M1" no longer count as dimensions that let a complex request skip the staged route; an inch value, a thread size with its pitch or a fastener word, and the usual mm, Ø, ° and "80 x 60" still do.
+
+#### Fixed
+
+- **A refused FreeCAD export no longer locks its file name.** A strict refusal keeps its script in `<name>_pending`; FreeCAD's run of it left a Python cache (`__pycache__`) there, which the next export to the same name took for a file of yours and refused for good. Form Studio now runs the script without writing a cache, and a cache that is there anyway is cleared with the rest.
+- **A FreeCAD export script that fails says so.** The script Form Studio writes with a PartDesign export (`freecadcmd answer.py`) now exits with status 1 and lists the reasons on stderr when a step fails, the file or a state file is not written, or a written file does not open again with a valid solid that matches the design. FreeCAD's command line exits 0 after an error, so a failed rebuild used to look like a success. In FreeCAD's window the script raises an error instead of closing FreeCAD.
+- **FreeCAD export checks every step at its own size.** A step's deviation is measured against the volume it changes, with a small floor, instead of the whole part's. A 2.4 mm pocket in a 200 mm plate used to pass when FreeCAD left it out or turned it into a boss; now it fails, and the right pocket passes.
+- **A step that changes nothing is empty.** A feature that returns an equal solid goes in as an empty step, so strict no longer refuses it as frozen.
+- **A refused export keeps the previous one.** The export is written in a `<name>_pending` folder and moved next to the file only when FreeCAD saved it and it matches the design. A refused or failed export leaves the previous file, its script and its steps folder as they were, and keeps the failing script in the pending folder.
+- **No false success.** An export where FreeCAD saved nothing, or saved a Body with no solid or another solid, is an error, with or without strict. A `states[].file` must be a plain `.FCStd` name next to the export. A project name with a line break no longer breaks the export script.
+- **FreeCAD lint.** A dimension counts as an angle only when its name has the word (no longer "rectangle_width"). A whole number is compared with circle and pattern counts only when its kind or name says count. On large files the candidate limit is shared fairly between objects, keeping constraint and feature values first. `--dims @missing.json` is a clean JSON error.
+- **Drawings.**
+  - A 16-bit greyscale PNG or TIFF scan is read with its lines.
+  - Photos are turned upright by their EXIF orientation, in the drawing reader and `read_document`.
+  - Pages over 8000 px on a side or 40 megapixels are reduced before they are read, and the result says by what factor.
+  - In `compare_drawing`, isometric views no longer pull the shared scale, and a view at another sheet scale is placed at its own and marked so.
+  - Two pages of one PDF no longer share cached tiles.
+- **Workspace memory without a race.** The window lets go of its 3D caches after a design closes only while Home is in front and no design is on its way, never under a design that is being opened.
+
+#### Security
+
+- **`inspect_fcstd` does not run a file's code.** Opening a `.FCStd` in FreeCAD runs the Python that its scripted objects carry. A file with FeaturePython objects or Python proxies is now refused before FreeCAD starts, and the refusal names the objects and modules. Pass `allow_python=True` (CLI `--allow-python`) only for a file you trust.
+- **Size limits on FreeCAD files read for drawings.** Each zip member is read with a size cap. Only real shape files (`.brp`, `.brep`, `.bin`) are taken, so a `.list` name can no longer point the kernel at other files.
+- **The benchmark keeps its key out of artifacts.**
+  - Every file a run keeps is scrubbed of the API key's value and of anything shaped like an Anthropic key, in the harness and again in CI before upload.
+  - Credentials reach containers through the environment, never the docker command line.
+  - The egress proxy and its network are removed after every run.
+  - The spending stop reads its inputs from the environment.
+  - The uv image is pinned by digest, and Claude Code by version.
+  - A spend-capped key used only for the bench is recommended (docs/BENCHMARKS.md).
