@@ -1,0 +1,269 @@
+{
+ "about": "Aesthetic rubric scores (form/critique.py AESTHETIC, 0-5) for the game bench, refinement off: three new blind passes. The bench takes each item's median and caps it by the asset's game evidence. These are a model's judgement, not a measurement, and not a person's: a person should look and replace them.",
+ "scored_by": "three blind passes by an AI model, not a person",
+ "method": "Each pass saw only fourteen anonymous review sheets (LOD0 lit from four views and its 64 px outline): the seven assets of the refinement-on run and the seven of the refinement-off run, shuffled together with a fixed seed, the control among them, no names, briefs, numbers or key; each pass read them in its own order. The letters were mapped back to run and brief afterwards.",
+ "date": "2026-11-25",
+ "passes": {
+  "treasure_chest": [
+   {
+    "silhouette": 3.0,
+    "proportion": 3.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 3.5,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 2.5,
+    "proportion": 3.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 2.0,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 3.0,
+    "proportion": 3.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 3.5,
+    "would_sell": 3.0
+   }
+  ],
+  "wall_kit": [
+   {
+    "silhouette": 1.5,
+    "proportion": 2.0,
+    "continuity": 2.5,
+    "radius_hierarchy": 1.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.5,
+    "material": 3.0,
+    "would_sell": 2.0
+   },
+   {
+    "silhouette": 1.5,
+    "proportion": 2.5,
+    "continuity": 3.0,
+    "radius_hierarchy": 1.5,
+    "break_up": 2.5,
+    "detail_rhythm": 3.0,
+    "material": 2.5,
+    "would_sell": 1.5
+   },
+   {
+    "silhouette": 1.5,
+    "proportion": 2.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 1.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 2.0
+   }
+  ],
+  "scifi_helmet": [
+   {
+    "silhouette": 3.0,
+    "proportion": 2.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 2.5,
+    "material": 3.5,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 3.0,
+    "proportion": 2.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.5,
+    "detail_rhythm": 2.5,
+    "material": 3.5,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 2.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 2.5,
+    "material": 3.5,
+    "would_sell": 2.0
+   }
+  ],
+  "vehicle_wheel": [
+   {
+    "silhouette": 3.0,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.5,
+    "detail_rhythm": 4.0,
+    "material": 3.5,
+    "would_sell": 3.5
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 3.5,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 3.0,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 4.0,
+    "would_sell": 3.0
+   }
+  ],
+  "tv_remote": [
+   {
+    "silhouette": 2.0,
+    "proportion": 2.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 2.0,
+    "proportion": 3.0,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.0,
+    "detail_rhythm": 3.5,
+    "material": 3.0,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 2.0,
+    "proportion": 3.0,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.5,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 3.0,
+    "would_sell": 2.5
+   }
+  ],
+  "fantasy_sword": [
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.5,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.5,
+    "would_sell": 2.5
+   }
+  ],
+  "control_blob": [
+   {
+    "silhouette": 0.5,
+    "proportion": 1.0,
+    "continuity": 2.0,
+    "radius_hierarchy": 0.5,
+    "break_up": 0.0,
+    "detail_rhythm": 0.0,
+    "material": 0.5,
+    "would_sell": 0.0
+   },
+   {
+    "silhouette": 0.5,
+    "proportion": 0.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 0.5,
+    "break_up": 0.0,
+    "detail_rhythm": 0.0,
+    "material": 0.5,
+    "would_sell": 0.0
+   },
+   {
+    "silhouette": 0.5,
+    "proportion": 1.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 1.0,
+    "break_up": 0.0,
+    "detail_rhythm": 0.0,
+    "material": 0.5,
+    "would_sell": 0.5
+   }
+  ]
+ },
+ "notes": {
+  "treasure_chest": [
+   "Domed wooden chest with iron straps, plank grooves, a brass hasp and a base band; the body is a straight box and the edges are soft but uniform.",
+   "Domed chest built as a straight box with plank lines, two iron straps, a riveted base band and a brass lock; reads clearly but the edges are hard and the form is generic.",
+   "Domed wooden chest with iron straps, plank grooves, a rivet row and a brass lock; the box body reads plain."
+  ],
+  "wall_kit": [
+   "Flat brick wall panel with coping and plinth; the outline is a slab, the back is a different grey block face, and the edges are hard.",
+   "Flat wall slab with a brick face, a coping strip and a base strip; the edges are sharp, the back face is plain block, and the silhouette is a rectangle.",
+   "Flat brick wall slab with coping and base strip; the back is cinderblock, the edges are hard and the outline is a rectangle."
+  ],
+  "scifi_helmet": [
+   "Helmet with a crest fin, dark visor and orange ear pads; the shell is lumpy and blobby in the side views, and the crest reads as stuck on.",
+   "Helmet with a white shell, a dark visor, orange ear pods, a crest fin and a trim seam; the material pairing is good, but the shell is lumpy and blobby and the masses feel unresolved.",
+   "Helmet with dark visor, orange ear cups and a fin crest; the white shell is lumpy and unresolved."
+  ],
+  "vehicle_wheel": [
+   "Identical to G: a five-spoke rim with tyre and a consistent tread pitch.",
+   "Wheel with a five-spoke alloy rim, a hub cap and a chevron tread on a regular pitch; good tyre and metal contrast, but the spokes and tread are shallow.",
+   "Tyre and five-spoke alloy rim with even chevron tread and hub cap; solid but generic, and the inner rim is sparse."
+  ],
+  "tv_remote": [
+   "Identical to D: a slab remote with a button grid and a soft uniform fillet.",
+   "TV remote with a rounded bar body, a parting seam, a keypad grid, a d-pad and a red button; neat but slab-like with a generic silhouette.",
+   "Rounded remote slab with parting line, gridded keypad, d-pad and red button; the outline stays a generic bar."
+  ],
+  "fantasy_sword": [
+   "Identical to B: a fullered longsword with a brass guard and wrapped grip.",
+   "Longsword with a fullered blade, curved brass guard, wrapped grip and round pommel; clean and readable but the blade is thin edge-on and the hilt details are simple.",
+   "Longsword with fuller, curved brass guard, wrapped grip and round pommel; it is very thin edge-on and the guard ends are crude."
+  ],
+  "control_blob": [
+   "A featureless grey pebble blob with one material and no detail.",
+   "Featureless grey pebble or egg blob with one material and no breaks or details.",
+   "Featureless grey pebble blob with no breaks, details or material change."
+  ]
+ }
+}

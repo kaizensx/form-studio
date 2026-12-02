@@ -1,0 +1,166 @@
+name: Desktop app
+
+# Builds the FORM desktop app for macOS (Apple Silicon and Intel), Windows and Linux (the jobs are app-build.yml).
+# Every push to main builds and uploads the bundles as workflow artifacts. There is one release line: a tag vX.Y.Z
+# (a fix is a patch release, vX.Y.Z+1) attaches them to a draft release; no other tag builds or publishes anything
+# (docs/RELEASING.md). The release job (tags only) also writes the notes from the tag's CHANGELOG.md
+# section, attaches SHA256SUMS and an SPDX SBOM of the source tree, and signs build provenance and SBOM attestations
+# for the four bundles (verify with `gh attestation verify <file> --repo kaizensx/form-studio`), and a CycloneDX SBOM
+# of the app as built plus the module lock it pins (scripts/ci/sbom.py), attested too.
+# A version tag is published only when the release gate passes on its commit (scripts/ci/release_gate.py, job
+# "Release gate"): the release job needs it, so a refused tag builds but publishes nothing.
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]      # releases are X.Y.Z only: no preview or dev tags
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  gate:
+    name: Release gate
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 220          # it waits for CI on the commit (up to 3 hours) when the tag was pushed with it
+    permissions:
+      contents: read
+      actions: read               # CI, nightly and interface-test runs of the commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0          # the release tags (the mirror check reads every released lock) and the ancestry
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Every condition of docs/RELEASING.md on this commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          # which signing secrets are set, as true/false (the gate's "signing" row); the secrets stay with the build
+          FORM_SIGN_MACOS: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+          FORM_SIGN_NOTARY: ${{ secrets.APPLE_NOTARY_KEY_P8 != '' }}
+          FORM_SIGN_WINDOWS: ${{ secrets.WINDOWS_CERTIFICATE_PFX != '' }}
+        run: |
+          # never --bootstrap: main has nightly.yml, and the gate refuses the flag once it does (docs/RELEASING.md)
+          python scripts/ci/release_gate.py --tag "$TAG" --sha "$SHA" --wait-ci --out "$RUNNER_TEMP/gate.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: release-gate
+          path: ${{ runner.temp }}/gate.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+  build:
+    name: Build
+    uses: ./.github/workflows/app-build.yml
+    permissions:
+      contents: read
+    secrets:
+      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+      APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+      APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+      APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+      WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+
+  release:
+    name: Release
+    needs: [gate, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write          # create the release and attach files
+      id-token: write          # sign the attestations
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: FORM-*
+          merge-multiple: true
+          path: dist
+      - name: Checksums
+        working-directory: dist
+        run: |
+          ls -la
+          test "$(find . -maxdepth 1 -name 'FORM-*' | wc -l)" -eq 4
+          sha256sum FORM-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Build provenance attestations
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Software bill of materials
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/form-studio-sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: SBOM attestations
+        # binds the SBOM to each of the four bundles (verify with `gh attestation verify <file> --repo
+        # kaizensx/form-studio --predicate-type https://spdx.dev/Document/v2.3`)
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-checksums: dist/SHA256SUMS
+          sbom-path: dist/form-studio-sbom.spdx.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: freeze-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/freeze
+      - name: CycloneDX SBOM of the app as built and the module lock it pins
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 scripts/ci/sbom.py --version "${TAG#v}" --freeze "$RUNNER_TEMP/freeze" --out "dist/form-studio-${TAG#v}.cdx.json"
+          python3 scripts/ci/sbom.py --check "dist/form-studio-${TAG#v}.cdx.json"
+          echo "CDX=dist/form-studio-${TAG#v}.cdx.json" >> "$GITHUB_ENV"
+      - name: CycloneDX SBOM attestations
+        # verify with `gh attestation verify <file> --repo kaizensx/form-studio --predicate-type
+        # https://cyclonedx.org/bom`
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-checksums: dist/SHA256SUMS
+          sbom-path: ${{ env.CDX }}
+      - name: Release notes from the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+          # an unsigned download is said in the notes (release_notes.py signing_note)
+          FORM_SIGN_MACOS: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+          FORM_SIGN_NOTARY: ${{ secrets.APPLE_NOTARY_KEY_P8 != '' }}
+          FORM_SIGN_WINDOWS: ${{ secrets.WINDOWS_CERTIFICATE_PFX != '' }}
+        run: python3 scripts/ci/release_notes.py changelog --tag "$TAG" --out "$RUNNER_TEMP/notes.md"
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # One release line: a tag vX.Y.Z makes a draft release, which the owner publishes. Any other tag is refused.
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a release tag (vX.Y.Z)"; exit 1; }
+          VERSION="${TAG#v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # only a draft (this workflow's own, from an earlier run of the tag) is updated; a published release of
+            # the same tag is never touched: it is deleted by hand first, or the version is a new one
+            DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+            [ "$DRAFT" = "true" ] || { echo "::error::$TAG is already a published release; nothing was uploaded"; exit 1; }
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "Form Studio $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --draft
+          fi

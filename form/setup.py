@@ -1,0 +1,498 @@
+"""`form setup`: find what is missing, offer to fix it, fix only what the user picks, verify each fix.
+
+Every fix states its exact command or file change before it runs. Config files
+are backed up before they are edited. Nothing is downloaded or installed unless
+the user selects it (or passes --yes, which applies the recommended fixes and then
+installs what form/installer.py marks recommended and missing, printing each command first).
+"""
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import tempfile
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+HOME = Path.home()
+BAMBU_URL = "https://bambulab.com/en/download/studio"
+
+
+@dataclass
+class Fix:
+    summary: str
+    commands: list[str] = field(default_factory=list)     # shown to the user, run in order
+    action: Callable[[], str] | None = None               # or a Python action (file edit), returns what it did
+    recommended: bool = True
+    note: str = ""
+
+
+@dataclass
+class Item:
+    id: str
+    label: str
+    status: str            # ok | missing | warn | info
+    detail: str
+    fix: Fix | None = None
+
+    def public(self) -> dict:
+        out = {"id": self.id, "label": self.label, "status": self.status, "detail": self.detail}
+        if self.fix:
+            out["fix"] = {"summary": self.fix.summary, "commands": self.fix.commands, "recommended": self.fix.recommended,
+                          **({"note": self.fix.note} if self.fix.note else {})}
+        return out
+
+
+def mcp_args() -> list[str]:
+    """Arguments after mcp_command(). The packaged app is one program that is also the MCP server."""
+    return ["-m", "form.mcp_server"] if getattr(sys, "frozen", False) else []
+
+
+def mcp_command() -> str:
+    """Absolute path of the form-mcp launcher for this installation.
+
+    The packaged app has no form-mcp next to it. It used to fall back to whatever form-mcp was on PATH, which is a
+    separate (often older) command-line install: chats in the app then ran an old copy of Form Studio's tools."""
+    if getattr(sys, "frozen", False):
+        return sys.executable
+    exe = Path(sys.executable).parent
+    names = ("form-mcp.exe", "form-mcp") if sys.platform.startswith("win") else ("form-mcp",)
+    for d in (exe, exe / "Scripts"):            # Windows venvs keep launchers in Scripts\
+        for n in names:
+            if (d / n).exists():
+                return str(d / n)
+    return shutil.which("form-mcp") or str(exe / names[0])
+
+
+def _run(cmd: list[str], timeout=30) -> tuple[int, str]:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
+                           cwd=tempfile.gettempdir())   # a tool started from a deleted folder can abort (OpenSCAD does)
+        return r.returncode, (r.stdout + r.stderr).strip()
+    except (OSError, subprocess.SubprocessError) as e:
+        return 127, str(e)
+
+
+def _json_register(path: Path, key: str = "mcpServers") -> Callable[[], str]:
+    """Add {"form": {"command": ...}} to a JSON MCP config, with a backup. Refuses to touch unreadable files."""
+    def act() -> str:
+        data = {}
+        if path.exists():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8") or "{}")
+            except ValueError:
+                raise RuntimeError(f"{path} is not valid JSON (comments?). Add Form Studio by hand: "
+                                   f'"{key}": {{"form": {{"command": "{mcp_command()}"}}}}')
+        backup = None
+        if path.exists():
+            backup = path.with_name(path.name + f".bak-form-{int(time.time())}")
+            shutil.copyfile(path, backup)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data.setdefault(key, {})["form"] = {"command": mcp_command(), **({"args": mcp_args()} if mcp_args() else {})}
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        return f"added “form” to {path}" + (f" (backup: {backup.name})" if backup else "")
+    return act
+
+
+def _json_has(path: Path, key: str = "mcpServers") -> bool:
+    try:
+        return "form" in json.loads(path.read_text(encoding="utf-8")).get(key, {})
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _claude_command() -> str | None:
+    """Read Claude Code's user config directly. `claude mcp get` health-checks the server and can time out on a cold start."""
+    try:
+        srv = json.loads((HOME / ".claude.json").read_text(encoding="utf-8")).get("mcpServers", {}).get("form")
+    except (OSError, ValueError):
+        return None
+    return srv.get("command") if srv else None
+
+
+def _codex_command() -> str | None:
+    import tomllib
+    path = Path(os.environ.get("CODEX_HOME", HOME / ".codex")) / "config.toml"
+    try:
+        srv = tomllib.loads(path.read_text(encoding="utf-8")).get("mcp_servers", {}).get("form")
+    except (OSError, ValueError):
+        return None
+    return srv.get("command") if srv else None
+
+
+def _same(a: str, b: str) -> bool:
+    try:
+        return Path(a).resolve() == Path(b).resolve()
+    except OSError:
+        return a == b
+
+
+def _agent_item(iid, label, current, mcp, summary, add_cmds, replace_cmds) -> Item:
+    if not current:
+        return Item(iid, label, "missing", "Installed; Form Studio is not registered", Fix(summary, add_cmds))
+    if not Path(current).exists():
+        return Item(iid, label, "warn", f"Registered, but {current} no longer exists",
+                    Fix(f"Point {label} at this installation", replace_cmds))
+    if not _same(current, mcp):
+        return Item(iid, label, "warn", f"Registered to another Form Studio installation: {current}",
+                    Fix(f"Point {label} at this installation", replace_cmds, recommended=False))
+    return Item(iid, label, "ok", "Form Studio is registered")
+
+
+def agent_items(mcp: str | None = None) -> list[Item]:
+    """One item per MCP-capable agent found on this computer: is FORM registered, and the fix if not.
+    Shared by `form setup` and the installer registry (form/installer.py)."""
+    mcp = mcp or mcp_command()
+    tail = "".join(" " + shlex.quote(a) for a in mcp_args())
+    items: list[Item] = []
+    if shutil.which("claude"):
+        add = f"claude mcp add --scope user form -- {shlex.quote(mcp)}{tail}"
+        items.append(_agent_item("agent.claude", "Claude Code", _claude_command(), mcp, "Register Form Studio with Claude Code (user scope)",
+                                 [add], ["claude mcp remove --scope user form", add]))
+    if shutil.which("codex"):
+        add = f"codex mcp add form -- {shlex.quote(mcp)}{tail}"
+        items.append(_agent_item("agent.codex", "Codex", _codex_command(), mcp, "Register Form Studio with Codex", [add],
+                                 ["codex mcp remove form", add]))
+    gem = HOME / ".gemini" / "settings.json"
+    if shutil.which("gemini") or gem.parent.exists():
+        ok = _json_has(gem)
+        items.append(Item("agent.gemini", "Gemini CLI", "ok" if ok else "missing",
+                          "Form Studio is registered" if ok else f"Form Studio is not in {gem}",
+                          None if ok else Fix(f"Add Form Studio to {gem}", action=_json_register(gem))))
+    cur = HOME / ".cursor" / "mcp.json"
+    if cur.parent.exists() or Path("/Applications/Cursor.app").exists():
+        ok = _json_has(cur)
+        items.append(Item("agent.cursor", "Cursor", "ok" if ok else "missing",
+                          "Form Studio is registered" if ok else f"Form Studio is not in {cur}",
+                          None if ok else Fix(f"Add Form Studio to {cur}", action=_json_register(cur))))
+    desk = (HOME / "Library/Application Support/Claude/claude_desktop_config.json" if sys.platform == "darwin"
+            else Path(os.environ.get("APPDATA", HOME / "AppData/Roaming")) / "Claude/claude_desktop_config.json"
+            if sys.platform.startswith("win") else HOME / ".config/Claude/claude_desktop_config.json")
+    if desk.parent.exists() and (Path("/Applications/Claude.app").exists() or sys.platform != "darwin"):
+        ok = _json_has(desk)
+        items.append(Item("agent.desktop", "Claude Desktop", "ok" if ok else "missing",
+                          "Form Studio is registered" if ok else f"Form Studio is not in {desk.name}",
+                          None if ok else Fix(f"Add Form Studio to {desk.name} (restart Claude Desktop afterwards)",
+                                              action=_json_register(desk), recommended=False)))
+    return items
+
+
+def check(cfg: dict | None = None, studio=None) -> list[Item]:
+    from . import config, slicer
+    cfg = cfg or config.load()
+    items: list[Item] = []
+    mcp = mcp_command()
+
+    # --- engine -----------------------------------------------------------
+    v = sys.version_info
+    items.append(Item("python", "Python 3.12", "ok" if (v.major, v.minor) == (3, 12) else "warn",
+                      f"Running {v.major}.{v.minor}.{v.micro} at {sys.executable}",
+                      None if (v.major, v.minor) == (3, 12) else
+                      Fix("Reinstall Form Studio with uv's managed Python 3.12", ["uv tool upgrade --reinstall form-studio"])))
+    try:
+        if studio is not None:                                     # the app: reuse its running kernel
+            kid = studio.kernel_id()
+        else:
+            from .worker import Kernel
+            k = Kernel()
+            kid = k.call("ping", timeout=120)["kernel"]
+            k.stop()
+        items.append(Item("kernel", "CAD kernel", "ok", kid))
+    except Exception as e:                                         # broken wheel, missing OCP
+        items.append(Item("kernel", "CAD kernel", "missing", f"build123d/OCP did not start: {e}",
+                          Fix("Reinstall Form Studio and its CAD kernel", ["uv tool upgrade --reinstall form-studio"])))
+    data = Path(cfg["data"]["dir"])
+    try:
+        data.mkdir(parents=True, exist_ok=True)
+        probe = data / ".write-test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        items.append(Item("data", "Project folder", "ok", str(data)))
+    except OSError as e:
+        items.append(Item("data", "Project folder", "missing", f"{data} is not writable: {e}",
+                          Fix("Choose another folder", note="Set FORM_DATA=/some/folder or [data].dir in studio.toml.")))
+
+    # --- slicer -----------------------------------------------------------
+    from . import purpose as purpose_mod
+    if not purpose_mod.printing(cfg):                              # 3D printing is off: nothing to set up
+        items.append(Item("slicer", "Slicer", "info", "Not needed: 3D printing is off. Turn it on in Settings › General › Set up for to slice designs."))
+    else:
+        s = slicer.resolve(cfg)
+        name = s.get("label") or "Bambu Studio"
+        if s.get("available"):
+            m = s["presets"]["machine"]["name"]
+            env = s.get("envelope_mm")
+            items.append(Item("slicer", f"Slicer ({name})", "ok",
+                              f"{slicer.version(s['app'], s.get('kind', 'bambu'))} · {m} · " + " / ".join(v["name"] for k, v in s["presets"].items() if k != "machine")))
+            if env and [round(x) for x in env] != [round(x) for x in cfg["printer"]["envelope_mm"]] \
+                    and not (cfg["printer"].get("machine") or "").strip():
+                items.append(Item("printer", "Printer size", "warn",
+                                  f"The checks use {cfg['printer']['envelope_mm']} mm but {name} slices on {m} ({env[0]:.0f} × {env[1]:.0f} × {env[2]:.0f} mm)",
+                                  Fix(f"Use the slicer's printer ({m}, {env[0]:.0f}×{env[1]:.0f}×{env[2]:.0f} mm)",
+                                      action=_write_printer(cfg, m, env))))
+            else:
+                items.append(Item("printer", "Printer size", "ok", f"{cfg['printer']['name']} {cfg['printer']['envelope_mm']} mm"))
+        else:
+            installed = Path(s.get("app") or "/nonexistent").exists()
+            if installed:
+                items.append(Item("slicer", f"Slicer ({name})", "warn", s.get("reason", ""),
+                                  Fix(f"Open {name} once and select your printer, filament and process",
+                                      [f"open -a {name.replace(' ', '')}"] if sys.platform == "darwin" else [],
+                                      recommended=False,
+                                      note="Form Studio follows whatever is selected there. Re-run `form setup` afterwards.")))
+            elif s.get("kind", "bambu") == "bambu":
+                cmds, note = [], f"Download from {BAMBU_URL}"
+                if sys.platform == "darwin" and shutil.which("brew"):
+                    cmds = ["brew install --cask bambu-studio"]
+                elif shutil.which("flatpak"):
+                    cmds = ["flatpak install -y flathub com.bambulab.BambuStudio"]
+                    note = "Then set [slicer].app to the AppImage or a wrapper script; flatpak apps need `flatpak run`."
+                if s.get("chosen") == "auto":
+                    note += " OrcaSlicer or PrusaSlicer work too; Form Studio uses the first one it finds."
+                items.append(Item("slicer", "Slicer (Bambu Studio)", "missing",
+                                  "Not found. Everything except slicing works without it; slices show as BLOCKED.",
+                                  Fix("Install Bambu Studio (about 200 MB)", cmds, recommended=False, note=note)))
+            else:
+                hint = slicer.adapter(s["kind"]).install_hint()
+                items.append(Item("slicer", f"Slicer ({name})", "missing",
+                                  f"{s.get('reason') or 'Not found.'} Everything except slicing works without it; slices show as BLOCKED.",
+                                  Fix(f"Install {name}", hint["cmds"], recommended=False, note=hint["note"])))
+        # Other slicers on this machine (slicer workstream): listed so you can switch with [slicer].kind.
+        try:
+            for d in slicer.detect_all(cfg):
+                if d["active"] or not d["installed"]:
+                    continue
+                what = (f"{d['version']} · would use " + " / ".join(d["presets"].values())) if d["available"] else d["reason"]
+                items.append(Item(f"slicer.{d['kind']}", d["label"], "info",
+                                  f"Installed, not in use. {what}. To use it, set [slicer].kind = \"{d['kind']}\" in studio.toml "
+                                  "or pick it in the app (Brief, Printer context, Slicer)."))
+        except Exception as e:                                         # detection must never break setup
+            items.append(Item("slicer.detect", "Other slicers", "info", f"Could not check for other slicers: {e}"))
+
+    # --- other CAD tools (optional bridges) ---------------------------------
+    from . import cad_bridges
+    osc = cad_bridges.find_openscad(cfg)
+    items.append(Item("cad.openscad", "OpenSCAD (optional)", "ok" if osc else "info",
+                      f"{cad_bridges.version(osc)} at {osc}. Designs can be written in OpenSCAD (mesh designs: no STEP)." if osc else
+                      "Not found. Only needed for designs written in OpenSCAD; get it from https://openscad.org/downloads.html."))
+    fc = cad_bridges.find_freecad(cfg)
+    items.append(Item("cad.freecad", "FreeCAD (optional)", "ok" if fc else "info",
+                      f"FreeCADCmd at {fc}. Each exported STEP is re-imported in FreeCAD as an extra check." if fc else
+                      "Not found. Only needed for “Open in FreeCAD” and the FreeCAD re-import check; "
+                      "get it from https://www.freecad.org/downloads.php."))
+
+    # --- Blender (optional): illustrative renders; its 3D-Print Toolbox if installed ---------------------
+    from .adapters import blender as bl
+    b = bl.resolve(cfg)
+    if b["available"]:
+        tb = bl.print_toolbox(b["app"])
+        items.append(Item("blender", "Blender (optional)", "ok", f"Blender {b['version']} found, used for illustrative renders · {b['app']}"))
+        items.append(Item("blender.print3d", "Blender print checks", "ok" if tb["available"] else "info", tb["reason"]))
+    else:
+        items.append(Item("blender", "Blender (optional)", "info" if not b["app"] else "warn",
+                          b["reason"] + " Only illustrative renders need it.",
+                          Fix("Install Blender (about 400 MB, optional)", [], recommended=False,
+                              note=f"Download from {bl.DOWNLOAD_URL}, or set [blender].app in studio.toml.")))
+
+    # --- agents -----------------------------------------------------------
+    items += agent_items(mcp)
+    # --- chat in the desktop app (app setup workstream) ------------------------
+    from . import installer
+    if not installer.find_claude(cfg):
+        m = installer.plan(installer.get("claude"))
+        items.append(Item("chat.claude", "Claude Code (chat)", "missing",
+                          "Not found. Chat in the app can run Claude Code on your account, or any other agent you choose "
+                          "(Settings, Agents); everything else works without one.",
+                          Fix("Install Claude Code", list(m.commands) if m else [], recommended=False,
+                              note="Then sign in: the app does it under Settings, Modules; in a terminal run `claude auth login`. "
+                                   f"Other ways to install: {installer.CLAUDE_DOCS}")))
+    if not any(i.id.startswith("agent.") for i in items):
+        items.append(Item("agent.none", "Coding agent", "info",
+                          "No MCP-capable agent found. Install one (Claude Code, Codex, Gemini CLI, Cursor, …), then re-run "
+                          "`form setup`. Chat in the app can also use a model provider's API or a local model. Without any, the "
+                          "`form` CLI still works."))
+    return items
+
+
+def _write_printer(cfg, name, env):
+    def act():
+        path = Path(cfg["_path"]) if Path(cfg["_path"]).exists() else Path("~/.config/form-studio/studio.toml").expanduser()
+        text = path.read_text(encoding="utf-8") if path.exists() else "# Form Studio configuration (written by `form setup`)\n"
+        if path.exists():
+            shutil.copyfile(path, path.with_name(path.name + f".bak-form-{int(time.time())}"))
+        block = f'[printer]\nname = "{name}"\nenvelope_mm = [{env[0]:g}, {env[1]:g}, {env[2]:g}]\nplate_margin_mm = 2.0\n'
+        import re
+        if re.search(r"(?m)^\[printer\]", text):
+            text = re.sub(r"(?ms)^\[printer\]\n.*?(?=^\[|\Z)", block + "\n", text)
+        else:
+            text = text.rstrip() + "\n\n" + block
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return f"wrote [printer] to {path}"
+    return act
+
+
+# ---- terminal UI ------------------------------------------------------------
+
+def _c(code, s):
+    out = sys.stdout                     # None in a windowed build with no console
+    tty = out is not None and hasattr(out, "isatty") and out.isatty()
+    return f"\033[{code}m{s}\033[0m" if tty and not os.environ.get("NO_COLOR") else s
+
+
+MARK = {"ok": _c("32", "✔"), "missing": _c("31", "✘"), "warn": _c("33", "▲"), "info": _c("36", "i")}
+
+
+def _apply(item: Item, dry: bool) -> tuple[bool, str]:
+    f = item.fix
+    if f.action:
+        if dry:
+            return True, "(dry run) would edit a config file"
+        try:
+            return True, f.action()
+        except Exception as e:
+            return False, str(e)
+    if not f.commands:
+        return False, f.note or "Nothing to run automatically."
+    for cmd in f.commands:
+        print("   $", cmd)
+        if dry:
+            continue
+        # no terminal stdin: Bun-based CLIs (claude) crash on /dev/tty with "EINVAL: invalid argument, kqueue" on macOS
+        code = subprocess.call(cmd, shell=True, stdin=subprocess.DEVNULL)
+        if code != 0:
+            return False, f"exited with {code}"
+    return True, "done" if not dry else "(dry run)"
+
+
+def main(argv=None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(prog="form setup", description="Find what Form Studio needs, and fix what you choose.")
+    ap.add_argument("--check", action="store_true", help="report as JSON, change nothing")
+    ap.add_argument("--yes", action="store_true", help="apply recommended fixes and install recommended software without asking")
+    ap.add_argument("--dry-run", action="store_true", help="show what would run")
+    ap.add_argument("--auto", action="store_true", help="hands-free: install everything needed, wait where you must act "
+                                                       "(sign in, a download page) and continue by itself")
+    ap.add_argument("--no-wait", action="store_true", help="with --auto: skip what needs you instead of waiting")
+    a = ap.parse_args(argv)
+    if a.auto:
+        return _auto(not a.no_wait, a.dry_run)
+    items = check()
+    if a.check:
+        print(json.dumps({"items": [i.public() for i in items], "mcp_command": mcp_command(),
+                          "ready": all(i.status in ("ok", "info") for i in items if i.id in ("kernel", "data"))}, indent=1))
+        return 0
+    print(_c("1", "\nFORM setup") + _c("2", f"   ({mcp_command()})\n"))
+    fixable = []
+    for i in items:
+        line = f" {MARK[i.status]} {i.label:<24} {i.detail}"
+        if i.fix:
+            fixable.append(i)
+            line += _c("2", f"   [{len(fixable)}]")
+        print(line)
+    if not fixable:
+        if a.yes:
+            return _install_recommended(a.dry_run)
+        print(_c("32", "\nEverything Form Studio uses is set up.") + " Ask your agent for a part, or run `form serve` for the bench.\n")
+        return 0
+    print()
+    for n, i in enumerate(fixable, 1):
+        tag = "" if i.fix.recommended else _c("2", " (optional)")
+        print(f"  [{n}] {i.fix.summary}{tag}")
+        for c in i.fix.commands:
+            print(_c("2", f"        $ {c}"))
+        if i.fix.note:
+            print(_c("2", f"        {i.fix.note}"))
+    rec = [n for n, i in enumerate(fixable, 1) if i.fix.recommended]
+    if a.yes:
+        pick = rec
+    else:
+        try:
+            ans = input(f"\nSet up which? [Enter = recommended {','.join(map(str, rec)) or 'none'} · a = all · 1,3 · n = none] ").strip().lower()
+        except EOFError:
+            ans = "n"
+        pick = rec if ans == "" else (list(range(1, len(fixable) + 1)) if ans in ("a", "all") else
+                                      [] if ans in ("n", "no", "none", "q") else
+                                      [int(x) for x in ans.replace(" ", "").split(",") if x.isdigit() and 1 <= int(x) <= len(fixable)])
+    if not pick:
+        print("Nothing changed.")
+        return 0
+    failed = 0
+    for n in pick:
+        i = fixable[n - 1]
+        print(f"\n→ {i.fix.summary}")
+        ok, msg = _apply(i, a.dry_run)
+        print(f"  {MARK['ok'] if ok else MARK['missing']} {msg}")
+        failed += not ok
+    if not a.dry_run:
+        after = {i.id: i for i in check()}
+        print(_c("1", "\nAfter setup"))
+        for n in pick:
+            i = after.get(fixable[n - 1].id)
+            if i:
+                print(f" {MARK[i.status]} {i.label:<24} {i.detail}")
+    if a.yes:
+        failed += _install_recommended(a.dry_run)
+    print("\nRestart your agent so it loads Form Studio. Then ask it: “design me a Gridfinity bin for my screwdrivers”.\n")
+    return 1 if failed else 0
+
+
+def _auto(wait: bool, dry: bool) -> int:
+    """`form setup --auto`: the app's hands-free first start, in a terminal (form/installer.py AutoJob)."""
+    from . import config, installer
+    cfg = config.load()
+    ids = installer.auto_ids(installer.survey(cfg))
+    print(_c("1", "\nForm Studio setup") + _c("2", "   (hands-free; every command is printed before it runs)\n"))
+    if not ids:
+        print(_c("32", "Everything Form Studio needs is already here.\n"))
+        return 0
+    if dry:
+        for i in ids:
+            print(f"  would set up: {installer.get(i).label}")
+        return 0
+    def echo(line):
+        print("   " + line)
+    job = installer.run_auto(cfg, echo=echo, wait=wait)
+    failed = 0
+    for st in job.steps:
+        ok = st["state"] == "done"
+        mark = MARK["ok"] if ok else MARK["info"] if st["state"] == "skipped" else MARK["missing"]
+        print(f" {mark} {st['label']:<28} {st['message']}")
+        failed += st["state"] in ("failed", "cancelled")
+    return 1 if failed else 0
+
+
+def _install_recommended(dry: bool) -> int:
+    """`form setup --yes`: install what the registry (form/installer.py) marks recommended and missing. No questions;
+    each command is printed before it runs. Sign-in is never automatic."""
+    from . import config, installer
+    cfg = config.load()
+    rows = installer.survey(cfg)
+    ids = installer.recommended_ids(rows)
+    by = {r["id"]: r for r in rows}
+    if not ids:
+        print(_c("32", "\nNothing recommended is missing."))
+    else:
+        print(_c("1", "\nInstalling recommended software"))
+        for i in ids:
+            print(f"  {by[i]['label']}" + (f" ({by[i]['size']})" if by[i]["size"] else ""))
+            for c in by[i]["plan"]["commands"]:
+                print(_c("2", f"        $ {c}"))
+    failed = 0
+    if ids and not dry:
+        job = installer.run_blocking(cfg, ids, echo=lambda line: print("   " + line))
+        for st in job.steps:
+            ok = st["state"] == "done"
+            print(f" {MARK['ok'] if ok else MARK['missing']} {st['label']:<24} {st['message']}")
+            failed += not ok
+    elif ids:
+        print("  (dry run: nothing was installed)")
+    sign = by.get("claude.signin")
+    if sign and sign["status"] == "missing":
+        print("\nClaude Code is not signed in. Sign in from the Form Studio app (Settings, Modules), or run: claude auth login")
+    return failed

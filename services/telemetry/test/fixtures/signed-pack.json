@@ -1,0 +1,6 @@
+{
+ "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+ "public": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+ "body": "{\"schema\":1,\"generated\":\"2026-12-01\",\"min_samples\":50,\"deadlines\":{\"faces\":{\"100-999\":{\"p90\":9000,\"n\":240,\"coef\":1.0}},\"solids\":{}},\"routes\":{\"prismatic\":{\"route\":\"kernel\",\"rate\":0.93,\"n\":120}},\"refine_off\":{\"parting_line\":{\"undo_rate\":0.62,\"n\":80}},\"hints\":{\"KernelTimeout\":{\"n\":300}}}",
+ "sig": "a81693a90cdb59e5ca3625c09dadb8b8168c06d860249d972ef50221a45c060fe4e86119197a710815eea55e94815b87750c8c664df644b3c012689f3085c00a"
+}

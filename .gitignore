@@ -1,0 +1,29 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.DS_Store
+*.formproj
+# your designs and their outputs; examples ship in form/examples/
+projects/
+.dev/
+.claude/worktrees/
+.venv-x64/
+
+# test coverage
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# native speed-ups: the Rust ports' sources are kept (.fast/ports/<id>/), the rest is per machine
+# (scripts/build_native.py builds .fast/lib; fast-anything keeps its recordings and state here)
+.fast/*
+!.fast/ports/
+.fast/ports/*/*
+!.fast/ports/*/src/
+!.fast/ports/*/Cargo.toml
+!.fast/ports/*/Cargo.lock
+!.fast/ports/*/.cargo/

@@ -1,0 +1,3689 @@
+{
+ "rev": 37,
+ "checks": [
+  {
+   "id": "solid",
+   "label": "13 valid parts",
+   "status": "PASS",
+   "value": "13 solids",
+   "detail": "OCCT validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "79,550 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.022% volume",
+   "detail": "CAD 687.32 cm\u00b3, mesh 687.17 cm\u00b3. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "235.0 \u00d7 110.0 \u00d7 248.5 mm",
+   "detail": "Bounding box of the solid as modelled (X \u00d7 Y \u00d7 Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "PASS",
+   "value": "0.80 mm",
+   "detail": "Smallest opposing-wall distance over 315,839 surface samples. CNC machining usually needs at least 0.8 mm. Thin walls chatter and deflect under the cutter; about 0.8 mm in metal, more in plastics.",
+   "evidence": "heuristic",
+   "feature": "cover_holes",
+   "at": [
+    -35.4865,
+    36.2198,
+    4.2
+   ],
+   "to": [
+    -35.4865,
+    36.2198,
+    5.0
+   ]
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm\u00b3",
+   "detail": "No overlap between any pair of parts (70 pairs) in the assembled state: compared on the mesh (\u00b10.10 mm), touching or overlapping pairs by boolean intersection of the solids. 8 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pairs": [
+    {
+     "pair": "Base housing / Bottom cover",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Base housing / Lower spindle bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Base housing / Upper spindle bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Base housing / Yoke",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base housing / Spindle collar DIN 705 8",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 1.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base housing / Pan coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 1.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base housing / Left trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 100.133,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base housing / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 100.106,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base housing / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 95.741,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base housing / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 50.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base housing / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 103.673,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Bottom cover",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 4.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Lower spindle bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 23.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Upper spindle bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 35.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Yoke",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Spindle collar DIN 705 8",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 15.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Left trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 148.507,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 148.483,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 148.041,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 92.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan motor (NEMA 17) / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 153.701,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Lower spindle bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 93.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Upper spindle bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 105.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Yoke",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 71.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Spindle collar DIN 705 8",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 85.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Pan coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 58.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Left trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 211.812,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 211.786,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 204.348,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 162.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Bottom cover / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 214.554,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower spindle bearing 608-2Z / Upper spindle bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 5.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower spindle bearing 608-2Z / Pan coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 10.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower spindle bearing 608-2Z / Left trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 124.36,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower spindle bearing 608-2Z / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 124.327,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower spindle bearing 608-2Z / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 128.009,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower spindle bearing 608-2Z / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 62.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower spindle bearing 608-2Z / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 130.816,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper spindle bearing 608-2Z / Spindle collar DIN 705 8",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 12.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper spindle bearing 608-2Z / Pan coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 22.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper spindle bearing 608-2Z / Left trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 113.723,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper spindle bearing 608-2Z / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 113.689,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper spindle bearing 608-2Z / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 118.719,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper spindle bearing 608-2Z / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 50.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper spindle bearing 608-2Z / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 120.549,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke / Spindle collar DIN 705 8",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Yoke / Pan coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Yoke / Left trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Yoke / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Yoke / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Yoke / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 1.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Yoke / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 1.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Spindle collar DIN 705 8 / Pan coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Spindle collar DIN 705 8 / Left trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 131.955,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Spindle collar DIN 705 8 / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 131.933,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Spindle collar DIN 705 8 / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 135.4,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Spindle collar DIN 705 8 / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 69.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Spindle collar DIN 705 8 / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 138.384,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan coupling / Left trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 140.607,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan coupling / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 140.575,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan coupling / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 142.976,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan coupling / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 79.5,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Pan coupling / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 146.716,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Left trunnion bearing 608-2Z / Right trunnion bearing 608-2Z",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 132.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Left trunnion bearing 608-2Z / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 155.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Left trunnion bearing 608-2Z / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 142.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Right trunnion bearing 608-2Z / Tilt motor (NEMA 17)",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 16.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Right trunnion bearing 608-2Z / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 3.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Tilt motor (NEMA 17) / Cradle",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Cradle / Tilt coupling",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    }
+   ]
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.50 mm",
+   "detail": "Closest approach: Base housing / Yoke, 0.500 mm (mesh distance, \u00b10.10 mm). Resting contact (0 mm): Base housing / Bottom cover, Base housing / Lower spindle bearing 608-2Z, Base housing / Upper spindle bearing 608-2Z, Yoke / Spindle collar DIN 705 8, Yoke / Pan coupling, Yoke / Left trunnion bearing 608-2Z, Yoke / Right trunnion bearing 608-2Z, Yoke / Tilt motor (NEMA 17), Cradle / Tilt coupling.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "at": [
+    -14.66103743659655,
+    -13.603454755418362,
+    117.0
+   ],
+   "to": [
+    -14.66103743659655,
+    -13.603454755418362,
+    117.5
+   ]
+  },
+  {
+   "id": "asm_fit_pan_bearing_lo_yoke",
+   "label": "Spindle in the lower 608: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Lower spindle bearing 608-2Z / Yoke are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -4.525,
+    -4.525,
+    98.0
+   ],
+   "to": [
+    4.525,
+    4.525,
+    105.0
+   ]
+  },
+  {
+   "id": "asm_fit_pan_bearing_hi_yoke",
+   "label": "Spindle in the upper 608, yoke on its inner ring: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Upper spindle bearing 608-2Z / Yoke are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -6.1,
+    -6.1,
+    110.0
+   ],
+   "to": [
+    6.1,
+    6.1,
+    117.0
+   ]
+  },
+  {
+   "id": "asm_fit_pan_bearing_lo_collar",
+   "label": "Collar under the lower 608: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Lower spindle bearing 608-2Z / Spindle collar DIN 705 8 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -6.1,
+    -6.1,
+    98.0
+   ],
+   "to": [
+    6.1,
+    6.1,
+    98.3
+   ]
+  },
+  {
+   "id": "asm_fit_pan_coupling_pan_motor",
+   "label": "Coupling on the pan motor shaft: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Pan coupling / Pan motor (NEMA 17) are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -2.5,
+    -0.855050358314182,
+    74.71875
+   ],
+   "to": [
+    2.5,
+    2.5,
+    75.5
+   ]
+  },
+  {
+   "id": "asm_fit_pan_motor_base",
+   "label": "Pan motor pilot in the deck: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Pan motor (NEMA 17) / Base housing are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -21.0,
+    -21.0,
+    47.75
+   ],
+   "to": [
+    21.0,
+    21.0,
+    49.000000000000014
+   ]
+  },
+  {
+   "id": "asm_fit_tilt_bearing_l_cradle",
+   "label": "Left trunnion in its 608: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Left trunnion bearing 608-2Z / Cradle are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -66.0,
+    -5.574999999999999,
+    221.925
+   ],
+   "to": [
+    -65.99999999999999,
+    5.574999999999999,
+    233.075
+   ]
+  },
+  {
+   "id": "asm_fit_tilt_bearing_r_cradle",
+   "label": "Right trunnion in its 608: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Right trunnion bearing 608-2Z / Cradle are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    65.99999999999999,
+    -5.574999999999999,
+    221.925
+   ],
+   "to": [
+    73.0,
+    5.574999999999999,
+    233.075
+   ]
+  },
+  {
+   "id": "asm_fit_tilt_coupling_tilt_motor",
+   "label": "Coupling on the tilt motor shaft: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Tilt coupling / Tilt motor (NEMA 17) are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    88.5,
+    -2.5,
+    225.0
+   ],
+   "to": [
+    89.28125,
+    2.5,
+    230.0
+   ]
+  },
+  {
+   "id": "asm_motion_pan",
+   "label": "Pan moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 160 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at -180\u00b0 (Yoke / Base housing). Yoke (carrying Spindle collar DIN 705 8, Pan coupling, Left trunnion bearing 608-2Z, Right trunnion bearing 608-2Z, Tilt motor (NEMA 17), Cradle, Tilt coupling) swept -180\u2013180\u00b0 about its axis: 160 positions (25 declared, 135 added where it matters); between -180\u2013180\u00b0 the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there). Not compared (joined by design): Yoke / Lower spindle bearing 608-2Z, Yoke / Upper spindle bearing 608-2Z, Spindle collar DIN 705 8 / Lower spindle bearing 608-2Z, Pan coupling / Pan motor (NEMA 17).",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -180.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -178.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -176.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -174.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -172.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -170.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -168.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -166.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -165.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -163.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -161.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -159.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -157.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -155.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -153.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -151.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -150.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -148.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -146.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -144.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -142.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -140.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -138.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -136.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -135.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -133.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -131.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -129.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -127.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -125.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -123.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -121.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -120.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -118.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -116.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -114.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -112.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -110.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -108.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -106.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -105.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -103.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -101.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -99.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -97.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -95.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -93.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -91.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -90.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -88.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -86.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -84.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -82.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -80.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -78.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -76.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -75.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -73.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -71.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -69.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -67.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -65.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -63.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -61.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -60.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -58.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -56.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -54.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -52.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -50.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -48.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -46.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -45.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -43.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -41.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -39.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -35.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -33.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -31.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -28.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -24.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -20.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -18.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -16.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": -13.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -11.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -9.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -5.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": -1.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 1.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 5.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 9.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 11.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 13.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 16.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 18.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 20.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 24.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 28.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 31.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 33.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 35.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 39.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 41.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 43.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 45.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 46.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 48.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 50.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 52.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 54.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 56.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 60.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 63.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 67.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 71.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 75.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 78.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 82.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 86.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 90.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 93.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 97.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 101.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 105.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 108.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 112.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 116.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 120.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 123.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 127.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 131.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 135.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 138.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 142.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 146.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 150.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 153.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 157.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 161.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 165.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    },
+    {
+     "value": 168.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 172.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 176.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": true
+    },
+    {
+     "value": 180.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.5,
+     "clearance_at_least_mm": null,
+     "with": "Base housing",
+     "refined": false
+    }
+   ],
+   "joint": "pan",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "yoke",
+    "collar",
+    "pan_coupling",
+    "tilt_bearing_l",
+    "tilt_bearing_r",
+    "tilt_motor",
+    "cradle",
+    "tilt_coupling"
+   ],
+   "partial": false,
+   "checked": [
+    -180.0,
+    180.0
+   ],
+   "proven": [],
+   "unproven": [
+    [
+     -180.0,
+     180.0
+    ]
+   ],
+   "seconds": 61.94
+  },
+  {
+   "id": "asm_motion_tilt",
+   "label": "Tilt moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 119 positions",
+   "detail": "No overlap at any checked position; closest approach 1.00 mm at -90\u00b0 (Cradle / Tilt motor (NEMA 17)). Cradle (carrying Tilt coupling) swept -90\u201390\u00b0 about its axis: free over the whole range: at 119 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Cradle / Left trunnion bearing 608-2Z, Cradle / Right trunnion bearing 608-2Z, Tilt coupling / Tilt motor (NEMA 17).",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -90.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -87.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -85.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -82.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -80.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -77.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -75.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -72.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -70.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -67.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -65.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -62.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -60.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -57.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -56.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -55.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -53.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -52.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -51.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -50.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -48.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -47.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -46.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -45.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -43.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -42.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -41.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -40.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -38.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -36.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -35.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -33.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -32.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -31.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -28.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -27.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -25.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -23.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -21.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -20.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -18.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -16.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -13.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -12.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -11.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -10.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": -8.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -6.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -2.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": -1.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 1.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 2.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 6.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 8.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 10.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 11.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 12.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 13.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 16.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 18.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 20.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 21.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 23.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 25.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 27.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 28.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 31.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 32.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 33.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 35.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 36.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 38.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 40.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 41.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 42.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 43.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 45.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 46.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 47.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 48.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 50.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 51.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 52.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 53.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 55.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 56.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 57.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 60.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 62.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 65.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 67.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 70.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 72.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 75.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 77.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 80.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    },
+    {
+     "value": 82.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 85.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 87.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": true
+    },
+    {
+     "value": 90.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 1.0,
+     "clearance_at_least_mm": null,
+     "with": "Tilt motor (NEMA 17)",
+     "refined": false
+    }
+   ],
+   "joint": "tilt",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "cradle",
+    "tilt_coupling"
+   ],
+   "partial": false,
+   "checked": [
+    -90.0,
+    90.0
+   ],
+   "proven": [
+    [
+     -90.0,
+     90.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 51.76
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "116.1 s of 300 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 0.3 s, rest 1.44 s, fits 0.69 s, joint pan 61.95 s, joint tilt 51.76 s, access 0 s.",
+   "evidence": "computed",
+   "frame": null,
+   "seconds": {
+    "mesh": 0.3,
+    "rest": 1.44,
+    "fits": 0.69,
+    "joint pan": 61.95,
+    "joint tilt": 51.76,
+    "access": 0.0
+   },
+   "budget_s": 300.0,
+   "partial": false
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "PASS",
+   "value": "valid \u00b7 \u0394 0.012% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 13 solid(s), volume 687.234 cm\u00b3 (Form Studio 687.318 cm\u00b3), bounding box within 0.0000 mm. Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ]
+}

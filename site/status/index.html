@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status · Form Studio</title>
+<meta name="description" content="Form Studio's released versions, last night's full tests of dev on macOS, Windows and Linux, the compatibility watch and the modules mirror's health, each with the date it was checked.">
+<meta name="theme-color" content="#1c1d20" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eeece8" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://kaizensx.github.io/form-studio/status/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Form Studio">
+<meta property="og:title" content="Status · Form Studio">
+<meta property="og:description" content="The versions, the nightly tests, compatibility and the mirror, each with the date it was checked.">
+<meta property="og:image" content="https://kaizensx.github.io/form-studio/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico?v=fe6b609d" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=b53cfb82">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png?v=4507d35d">
+<link rel="manifest" href="../manifest.webmanifest?v=51bed737">
+<link rel="preload" href="../fonts/Geist.woff2?v=9b6f5ff4" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/site.css?v=f10c8131">
+<link rel="stylesheet" href="../css/ci.css?v=f10c8131">
+<script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script type="module" src="../js/status.js?v=f10c8131"></script>
+<link rel="stylesheet" href="../css/pages.css?v=f10c8131">
+<script type="module" src="../js/page.js?v=f10c8131"></script>
+</head>
+<body>
+<!--nav-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></symbol>
+<symbol id="ic-chev" viewBox="0 0 24 24"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></symbol>
+<symbol id="ic-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z"/></symbol>
+<symbol id="ic-gh" viewBox="0 0 24 24"><path d="M9 19c-4 1.3-4-2-6-2.5m12 4.5v-3.4a3 3 0 00-.8-2.3c2.7-.3 5.5-1.3 5.5-6a4.6 4.6 0 00-1.3-3.2 4.3 4.3 0 00-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 00-6 0C6.5 2.6 5.5 2.9 5.5 2.9a4.3 4.3 0 00-.1 3.2A4.6 4.6 0 004 9.3c0 4.6 2.8 5.6 5.5 6a3 3 0 00-.8 2.3V21"/></symbol>
+<symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.3C1.7 7.6 3.8 4.5 7 4.5c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3.2 0 5.3 3.1 4.2 6.2C19.5 15.4 12 20 12 20z"/></symbol>
+<symbol id="ic-dc" viewBox="0 0 24 24"><path d="M8.5 7.5a12 12 0 017 0M7 17c3 1.3 7 1.3 10 0M8.6 4.8A16 16 0 004.5 6.5C2.8 9.4 2 12.5 2.3 16.2a15.6 15.6 0 004.8 2.3l1.1-1.9M15.4 4.8a16 16 0 014.1 1.7c1.7 2.9 2.5 6 2.2 9.7a15.6 15.6 0 01-4.8 2.3l-1.1-1.9"/><circle cx="9" cy="12.5" r="1.2"/><circle cx="15" cy="12.5" r="1.2"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg?v=563c46f5" alt="Form Studio" width="115" height="24"><img class="lk-l" src="../assets/lockup-light.svg?v=50d4d46d" alt="" width="115" height="24"></a>
+    <nav class="nav-links" aria-label="Site"><ul><li><a href="../#drawing">Drawing</a></li><li><a href="../showcase/">Showcase</a></li><li><a href="../#demos">See it work</a></li><li><a href="../#capabilities">Capabilities</a></li><li><a href="../#agent">Agents</a></li><li><a href="../docs/">Docs</a></li></ul></nav>
+    <div class="end">
+      <button class="theme" type="button" id="theme" aria-label="Switch between light and dark"><svg class="ic sun" aria-hidden="true"><use href="#ic-sun"/></svg><svg class="ic moon" aria-hidden="true"><use href="#ic-moon"/></svg></button>
+      <a class="gh" href="https://discord.gg/b6ZgyndkmS"><svg class="ic" aria-hidden="true"><use href="#ic-dc"/></svg><span>Discord</span></a>
+      <a class="gh" href="https://github.com/kaizensx/form-studio"><svg class="ic" aria-hidden="true"><use href="#ic-gh"/></svg><span>GitHub</span></a>
+      <a class="btn primary small dl-btn" href="../#download">Download</a>
+      <button class="menu-btn" type="button" id="menu-btn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i></button>
+    </div>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <ul><li><a href="../#drawing">Drawing</a></li><li><a href="../showcase/">Showcase</a></li><li><a href="../#demos">See it work</a></li><li><a href="../#capabilities">Capabilities</a></li><li><a href="../#agent">Agents</a></li><li><a href="../docs/">Docs</a></li><li><a href="https://discord.gg/b6ZgyndkmS">Discord</a></li><li><a href="https://github.com/kaizensx/form-studio">GitHub</a></li><li><a href="https://github.com/sponsors/kaizensx">Sponsor</a></li></ul>
+  </div>
+  <span class="scrolled-bar" id="scroll-bar" aria-hidden="true"></span>
+</header>
+<!--/nav-->
+
+<main id="main" class="wrap gallery ci-page">
+  <div class="gallery-head">
+    <h1>Status</h1>
+    <p class="lead">What Form Studio's automation found, each part with the date it was checked: the released versions, last night's full tests of dev on Linux, macOS and Windows (the whole unit suite and every interface journey), the compatibility watch's verdicts and the modules mirror's weekly check. A part that has not run for a while says so and is never shown as current. A release is cut only when all of them are green on its commit.</p>
+  </div>
+  <section class="ci-modules" aria-label="Status" aria-live="polite">
+    <div id="status">
+<!--status-->
+<p class="ci-stamp" id="st-generated">Published data as of 2026-11-29.</p>
+<section class="st-card" aria-labelledby="versions"><h2 class="ci-sub" id="versions">Versions</h2><div class="ci-versions" id="st-versions"><div class="none"><span class="k">Release</span><b>Not published</b><span class="d">No release yet</span></div><div><span class="k">Next</span><b>1.0.0</b><span class="d">The version being worked on</span></div></div></section>
+<section class="st-card empty" aria-labelledby="nightly"><h2 class="ci-sub" id="nightly">Nightly tests of dev</h2><p class="ci-stamp" id="st-nightly-stamp">The nightly run has not run yet. It tests dev on Linux, macOS and Windows every night once it is part of a release.</p></section>
+<section class="st-card empty" aria-labelledby="compat"><h2 class="ci-sub" id="compat">Compatibility</h2><p class="ci-stamp" id="st-compat-stamp">The compatibility watch has not published results yet. <a href="../compat/">Compatibility</a> shows the pinned versions.</p></section>
+<section class="st-card" aria-labelledby="mirror"><h2 class="ci-sub" id="mirror">Modules mirror</h2><p class="ci-stamp" id="st-mirror-stamp">The weekly mirror check has not run yet. It runs once it is part of a release.</p></section>
+<!--/status-->
+    </div>
+  </section>
+  <section class="contribute" aria-labelledby="how-title">
+    <div>
+      <h2 id="how-title">How this is made</h2>
+      <p>The nightly run, the weekly mirror check and the compatibility watch are GitHub Actions workflows in the repository. Each keeps its record on GitHub, and this page is rebuilt when one of them finishes. The release gate reads the same records.</p>
+    </div>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/kaizensx/form-studio/blob/main/.github/workflows/nightly.yml">The nightly run</a>
+      <a class="btn" href="https://github.com/kaizensx/form-studio/blob/main/docs/RELEASING.md">How releases are made</a>
+    </div>
+  </section>
+</main>
+
+<!--foot-->
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="../"><img class="lk-d" src="../assets/lockup.svg?v=563c46f5" alt="Form Studio" width="115" height="24"><img class="lk-l" src="../assets/lockup-light.svg?v=50d4d46d" alt="" width="115" height="24"></a>
+        <p>Describe a part, get editable CAD. Open source, AGPL-3.0 licence.</p>
+      </div>
+      <nav aria-label="Product"><span class="cap">Product</span><a href="../#top">Overview</a><a href="../#drawing">Drawing</a><a href="../showcase/">Showcase</a><a href="../#designs">Designs</a><a href="../#demos">See it work</a><a href="../#capabilities">Capabilities</a><a href="../#agent">Agents</a><a href="../#download">Download</a><a href="../#faq">Questions</a></nav>
+      <nav aria-label="Measured"><span class="cap">Measured</span><a href="../measure/">How we measure</a><a href="../benchmarks.html">Benchmarks</a><a href="../bench/">Build timings</a><a href="../compat/">Compatibility</a><a href="../status/">Status</a></nav>
+      <nav aria-label="Docs"><span class="cap">Docs</span><a href="../docs/features.html">Features</a><a href="../docs/app.html">The app</a><a href="../docs/cli.html">Command line</a><a href="../docs/mcp.html">MCP tools</a><a href="../docs/changelog.html">Changelog</a></nav>
+      <nav aria-label="Community"><span class="cap">Community</span><a class="sponsor" href="https://github.com/sponsors/kaizensx"><svg class="ic" aria-hidden="true"><use href="#ic-heart"/></svg>Sponsor</a><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="https://github.com/kaizensx/form-studio/discussions">Discussions</a><a href="https://github.com/kaizensx/form-studio/issues/new/choose">Report an issue</a><a href="https://github.com/kaizensx/form-studio/blob/main/CONTRIBUTING.md">Contributing</a></nav>
+    </div>
+    <p class="foot-note">No cookies or trackers. Visits are counted by Cloudflare Web Analytics, cookieless and in aggregate. Form Studio runs on your computer and never uploads your files or sends them to a machine on its own.</p>
+    <p class="foot-note"><a href="../docs/privacy.html">Privacy</a> · <a href="https://github.com/kaizensx/form-studio/blob/main/THIRD_PARTY_NOTICES.md">Open-source licences</a></p>
+  </div>
+</footer>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "7a0fd7ab26464893928f41a7b0e842fc"}'></script>
+<!--/foot-->
+</body>
+</html>

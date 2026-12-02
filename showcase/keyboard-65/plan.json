@@ -1,0 +1,189 @@
+{
+ "features": [
+  {
+   "id": "case_bottom",
+   "label": "Bottom case",
+   "how": "build123d and form.craft sections: Bottom case"
+  },
+  {
+   "id": "ledges",
+   "label": "Gasket ledges",
+   "how": "build123d and form.craft sections: Gasket ledges"
+  },
+  {
+   "id": "usb_port",
+   "label": "USB-C port",
+   "how": "build123d and form.craft sections: USB-C port"
+  },
+  {
+   "id": "foot_pockets",
+   "label": "Foot pockets",
+   "how": "build123d and form.craft sections: Foot pockets"
+  },
+  {
+   "id": "pad_recesses",
+   "label": "Front pad recesses",
+   "how": "build123d and form.craft sections: Front pad recesses"
+  },
+  {
+   "id": "badge_recess",
+   "label": "Badge recess",
+   "how": "build123d and form.craft sections: Badge recess"
+  },
+  {
+   "id": "case_top",
+   "label": "Top case",
+   "how": "build123d and form.craft sections: Top case"
+  },
+  {
+   "id": "key_opening",
+   "label": "Key opening with a rounded mouth",
+   "how": "build123d and form.craft sections: Key opening with a rounded mouth"
+  },
+  {
+   "id": "plate",
+   "label": "Plate",
+   "how": "build123d and form.craft sections: Plate"
+  },
+  {
+   "id": "switch_cutouts",
+   "label": "Switch cutouts",
+   "how": "build123d and form.craft sections: Switch cutouts"
+  },
+  {
+   "id": "stab_cutouts",
+   "label": "Stabiliser cutouts",
+   "how": "build123d and form.craft sections: Stabiliser cutouts"
+  },
+  {
+   "id": "pcb",
+   "label": "PCB",
+   "how": "build123d and form.craft sections: PCB"
+  },
+  {
+   "id": "receptacle",
+   "label": "USB-C receptacle",
+   "how": "build123d and form.craft sections: USB-C receptacle"
+  },
+  {
+   "id": "gaskets_bottom",
+   "label": "Bottom gaskets",
+   "how": "build123d and form.craft sections: Bottom gaskets"
+  },
+  {
+   "id": "gaskets_top",
+   "label": "Top gaskets",
+   "how": "build123d and form.craft sections: Top gaskets"
+  },
+  {
+   "id": "switches",
+   "label": "Switches (MX-style envelope)",
+   "how": "build123d and form.craft sections: Switches (MX-style envelope)"
+  },
+  {
+   "id": "stabilisers",
+   "label": "Plate stabilisers",
+   "how": "build123d and form.craft sections: Plate stabilisers"
+  },
+  {
+   "id": "keycaps_alpha",
+   "label": "Alpha keycaps",
+   "how": "build123d and form.craft sections: Alpha keycaps"
+  },
+  {
+   "id": "keycaps_mod",
+   "label": "Modifier keycaps",
+   "how": "build123d and form.craft sections: Modifier keycaps"
+  },
+  {
+   "id": "keycaps_accent",
+   "label": "Accent keycaps",
+   "how": "build123d and form.craft sections: Accent keycaps"
+  },
+  {
+   "id": "spacebar",
+   "label": "Spacebar",
+   "how": "build123d and form.craft sections: Spacebar"
+  },
+  {
+   "id": "feet",
+   "label": "Flip-out feet",
+   "how": "build123d and form.craft sections: Flip-out feet"
+  },
+  {
+   "id": "pads",
+   "label": "Front pads",
+   "how": "build123d and form.craft sections: Front pads"
+  },
+  {
+   "id": "badge",
+   "label": "Badge",
+   "how": "build123d and form.craft sections: Badge"
+  }
+ ],
+ "parts": [
+  {
+   "id": "case_bottom",
+   "label": "Bottom case"
+  },
+  {
+   "id": "case_top",
+   "label": "Top case"
+  },
+  {
+   "id": "plate",
+   "label": "Plate"
+  },
+  {
+   "id": "pcb",
+   "label": "PCB"
+  },
+  {
+   "id": "switches",
+   "label": "68 switches"
+  },
+  {
+   "id": "keycaps",
+   "label": "68 keycaps"
+  },
+  {
+   "id": "stabilisers",
+   "label": "4 stabilisers"
+  },
+  {
+   "id": "gaskets",
+   "label": "4 gasket strips"
+  },
+  {
+   "id": "feet",
+   "label": "2 feet"
+  },
+  {
+   "id": "pads",
+   "label": "2 pads"
+  },
+  {
+   "id": "badge",
+   "label": "Badge"
+  }
+ ],
+ "key_dimensions": {
+  "pitch": 19.05,
+  "plate_t": 1.5,
+  "plate_over_pcb": 5.0
+ },
+ "mechanisms": [
+  "Flip-out feet on 2 mm pivot pins, 0.05 mm radial clearance, 0 to 90 degrees"
+ ],
+ "clearances": {
+  "keycap/keycap": 0.95,
+  "keycap/case opening": 0.85,
+  "plate/case": 1.6,
+  "foot pin/hole": 0.05
+ },
+ "risks": [
+  "Keycap lofts and dish cuts: rounding is in the sections, no fillets on the skins",
+  "153 parts: assembly checks budget raised to 600 s"
+ ],
+ "approach": "Prismatic stack with lofted superellipse surfaces for the case and keycaps; the rounding of every visible edge is in the loft sections."
+}

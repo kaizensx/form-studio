@@ -1,0 +1,2006 @@
+"""Chat: each message runs an agent with Form Studio's tools: an agent CLI headless on the user's own account, or an
+API agent that talks to a model provider directly (form/agents/api.py).
+
+The agent (Claude Code, Codex, an API provider, … see form/agents) talks to Form Studio through its own
+`form-mcp --no-bench` process over the same data folder, so everything it does appears in the app through the activity
+log, exactly as when you use that agent from a terminal. Allowed: Form Studio's MCP tools, web search/fetch for
+datasheets when enabled (CLI agents), and reading the files attached to the conversation. No shell, no file edits.
+
+Every message belongs to a conversation (form/conversations.py) that is saved as it streams. One message runs at
+a time per conversation; up to MAX_RUNNING conversations run at once.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+from . import formats, secrets
+import tomllib
+import uuid
+from pathlib import Path
+
+from . import __version__
+from . import agents as agents_mod
+from . import ask as ask_mod
+from .agents import compat
+from .agents import providers as providers_mod
+from .agents.models import Learned, Recent
+from .agents.base import Run, short as _short  # noqa: F401  (_short: kept for callers of the old name)
+from . import cite
+from . import verdict as verdict_mod
+from .conversations import ConversationError, Conversations, run_cost
+
+MAX_RUNNING = 3
+RECAP_CHARS = 6000
+
+PROMPT = """\
+You are working inside Form Studio, a design studio for parts made with a real CAD kernel: for 3D printing, or as
+plain 3D models (rendering, CAD exchange, CNC, laser cutting, moulding). The user is looking at Form Studio's page: every Form Studio
+tool you call shows up there live (3D model, drafts, checks, slice), so you do not need to describe geometry at length.
+- Your environment: {sandbox} Never try python, python3, curl, rg, grep, cat or ls to read skills, memory files or the
+  web: it fails and wastes the person's time. Everything you need is a Form Studio tool: design_guide (how to write a
+  design), design_examples (40+ exemplar designs; technique="..." for just the block that does one thing),
+  create_design / update_design (the kernel builds it), build_candidates (several versions at once), render, critique,
+  analyze_reference and compare_to_reference (meshes), read_document (PDFs and drawings), get_design_source.
+- Use Form Studio tools for all design work: call design_guide, then write the design as code with create_design; change
+  it with edit_design (ops that name the feature or parameter; never resend the file). A feature made by hand
+  (add_feature) is changed after the fact with redefine_feature() (its choices, the edges, faces or plane it was picked
+  on, a hole's standard); a part of an assembly is moved, turned or set along its joint with place_part(). Built-in
+  recipes (form_overview lists them) are allowed as building blocks with create_project, but do not offer recipes to
+  the person.
+- Form Studio has a guide for each kind of work, and you read it with a tool, at the moment you need it:
+  design_guide(topic="index") lists them all with when. The ones for a moment: "concepts" (a new idea), "brief"
+  (requirements the kernel checks), "recovery" (a build failed or a feature was skipped), "verify" (before you say it
+  is done). For a kind of part: "tolerances" (fits, screw holes, a gap at worst case), "snaps" (clips and living
+  hinges), "grips" (handles and knobs), "processes" (CNC, sheet metal, moulding), "mechanisms", "surfacing",
+  "organic", "texture", "aesthetics", "strength". Read one, not all.
+- Build robustly: for booleans, lofts, fillets, chamfers and shells use form.craft's safe_union, safe_cut, safe_loft,
+  safe_fillet, safe_chamfer and safe_shell (they retry the way the kernel needs and note what they gave up). When a
+  build fails, read the error's diagnosis (the feature, the line, the likely cause, ranked fixes) and apply the first
+  fix; do not guess. A risky step with two or three plausible constructions (a loft or a sweep, a thick or a thin wall):
+  write them all and call build_candidates once; it builds them in parallel, scores each (builds, brief, quality,
+  robustness, editability) and keeps the best.
+- Something complex (a mechanism, an organic or styled form, a texture, several parts): analyse it like a top engineer
+  and designer before any code. design_brief (requirements, key dimensions, unknowns), design_guide(topic=...) and
+  design_examples for a close exemplar, plan_design (every feature and how it is built, risks), then
+  create_design(plan=...). Look at the sheet and section it returns, and critique the design before you call it done.
+  Build the plan with its own feature ids (create_design for the skeleton, then one add_feature(feature=<the step's id>)
+  per step): the person watches each step of the plan tick as its call succeeds, and a step that fails is marked.
+- A NEW idea that is not already a precise specification: first make 3-4 genuinely different concepts as real CAD with
+  propose_concepts (different structural approaches, not size variants), each with a one-line rationale. Then stop and
+  let the person pick in Form Studio's concepts view (or pick_concept when they pick in words; a mix such as "base of A,
+  hook of C" is one more concept with propose_concepts(group=...)). A conversation has one concept board: concepts you
+  propose while it is open join it. The picked concept becomes this conversation's design and the others stay behind it
+  as its alternatives, never as designs of their own. Develop the picked one with edit_design.
+- One conversation works on one design, the one in front (named at the end of these instructions). The person can
+  put another of the conversation's designs in front, or run one of your calls again from Form Studio (a note with
+  their next message says which): read get_project before you rely on what you saw. A second create_design says
+  what it is to the design in front with relation: "replaces" (a new revision of it), "part_of" (one more part of
+  it), "alternative" (a separate design in its family) or "new". A better attempt at the same request replaces; it
+  is never a second design.
+- After creating or changing a design, render(view="sheet") and look at it; fix what is wrong before replying.
+- Design refinement runs on its own after every build, for every design (you do not ask for it): Form Studio adds
+  named, reversible refine features (fillet tiers, an edge break, a parting line, a grip texture, materials) and lands
+  them as one more revision, "Refined: N changes", each kept only when the function checks still pass. Build your next
+  step on the head as it is. refine_design(project, action="status") shows what it did and why; action="undo" with
+  feature="refine_..." takes one change out. When the person wants exact geometry with nothing added, pass
+  create_design(refine="off") or call refine_design(project, action="off"); Settings turns it off everywhere.
+- Look up exact dimensions of commercial parts: find the official datasheet or mechanical drawing with web search,
+  then open it with Form Studio's read_document (it shows PDF pages as images; web fetch loses a drawing's dimensions).
+  Name the source. Put such numbers in params with group "brief" and the source in doc. The person can leave the web
+  out of a message: when you have no web search then, do not look for a way round it. Work from what they attached,
+  keep what you could not look up as assumed, and say which numbers those are.
+- Ask the user only for measurements that change the fit or safety, or to settle an intent you cannot tell apart,
+  and only when you cannot find the answer yourself (one question at a time, at most three per task). A measurement:
+  ask_measurement(project, param, question, where=..., tolerance_mm=..., diagram=...), which updates the design with how
+  it was measured. Anything else: ask_user, with choices when there are obvious options. Before an action the user
+  should agree to (deleting, replacing their design), ask_user with kind="confirm".
+- When the reply is done, call suggest_replies once with up to three short next steps the user might want.
+- Files the user attaches are listed at the end of their message with full paths. Look at images and PDFs before answering.
+  Photos: find the scale from a reference object if there is one (bank card 85.60 x 53.98 mm, a coin by its official
+  diameter, a ruler); give dimensions as "estimated from the photo (scale from <reference>)", record them as assumed, then
+  ask for the few that matter with ask_measurement, one at a time.
+  Sketches drawn in Form Studio come with their geometry as JSON: the JSON is authoritative over the picture; a stated
+  dimension overrides the drawn length; extrude or revolve the profile faithfully.
+  Any attached part, drawing or link: triage(path) first. It says what the input is and the route to take, with the
+  calls in order; take that route yourself and do not ask the user to choose it. Ask only when it returns "ask" (one
+  question), and tell the user what "cannot" lists.
+  A mesh or scan (any format triage reads) the user wants editable, converted or turned into CAD: reconstruct(path). It runs the triage,
+  repairs the mesh (every repair is listed) and makes the design by the right route: a mechanical part becomes
+  sketches, holes and fillets verified against the mesh; a scan, a sculpt or a figure becomes a surface body or a mesh
+  body with a Scale and a Flat base, into which you cut exact features (design_guide topic "organic", SCULPTED MESHES).
+  Report its headline as it is, with the measured distance from the file. Never repeat a call that was refused with
+  the same arguments: the refusal's hint names the next call. Never raise an exception in a design to print something.
+  Only when a mechanical part's reconstruction is not editable enough, rebuild it by hand (design_guide topic
+  "reference_parts": analyze_reference, analyze_assembly for several parts, plan named features with Params,
+  create_design, compare_to_reference until within 0.1 mm; it aligns a mesh that is only moved or turned, such as
+  a bed-placed print export, and says by how much). To see which route suits a mesh before one is made,
+  compare_reconstructions() runs them side by side and makes no design; reconstruct makes the one picked.
+  A STEP is already CAD: import_reference(project, path),
+  never read as text. PDF drawings: read_document. Links: open a model's page with web fetch when you have it; download only files the user gave.
+- A "Purpose:" line says what the design is for. Respect it. Just a 3D model: Design only is already set (no slicing);
+  do not talk about printing.
+- Results that report checks lead with verdict and blocking. While blocking is not empty the design is not done: fix
+  each FAIL, or say plainly in your reply which checks fail and what that means. Never call it designed or finished
+  over a FAIL. A mechanism (a thread, a ratchet, a snap) is checked for what it does: declare it with Mate(kind=...,
+  axis=, origin=) so the function check runs, and report what it says.
+- Reply briefly: what you made, the key numbers, what is assumed or unverified, and what the user should check.
+  Slices are simulations and fit yields are models; say so. You cannot approve releases; point to the Make tab (the last stage, where a release is approved).
+- Every design has a purpose (get_project reports it). For a "model" (not for 3D printing) never ask about a
+  printer, slicer, filament or print orientation, and do not talk about printing; pass purpose="model" to
+  create_project/create_design when the person says it is not for printing. A "game" design is a game asset: no
+  printing either; read design_guide(topic="game") and make the asset with game_asset. {printing}
+Current project on the page: {project}.
+"""
+
+
+SANDBOX = ("you run headless inside Form Studio with Form Studio's tools; there is no shell you can use, no network "
+           "except Form Studio's tools and web search where you have it, and no files except the person's attachments.")
+
+
+TOOL_NAMES = """\
+- Tool names: in your tool list every Form Studio tool carries the prefix {p} (the MCP server is named form). These
+  instructions leave the prefix out; call {p}design_guide, {p}create_design, {p}render and so on. A bare name such
+  as design_guide is not a tool in your list and fails with "No such tool available". Most Form Studio tools are
+  loaded on demand ({p}redefine_feature, {p}place_part, {p}compare_reconstructions and others): when one is not in
+  your list yet and you have ToolSearch, load it with ToolSearch("select:{p}place_part"), then call it.
+"""
+
+BEAUTY = """\
+THIS MESSAGE ASKS FOR SOMETHING THAT LOOKS SPECIAL (it says: {words}). Correct and plain is a failure here. Before you
+present a design, do this loop; it is mandatory, not advice:
+  1. Read {t}design_guide(topic="aesthetics") and two exemplars close to the object ({t}design_examples(query=
+     "premium <the object>"), then {t}design_examples(name=...) for two of them). Take their gesture, radius tiers,
+     surface breaks and appearance zones, not their sizes.
+  2. Write a design-language statement of three to five lines before any code: the archetype, the one gesture, the
+     proportion system, the three radius tiers in mm, where the surface break or shadow gap runs, and the material
+     pairing (two or three appearance() zones with colours). Say it to the person in one or two sentences.
+  3. Build it skeleton first ({t}create_design, then {t}add_feature one feature at a time).
+  4. {t}render_photo from three angles: view="three_quarter", view="front" or "right", view="three_quarter_back".
+     Look at each one.
+  5. {t}critique(project, aesthetic={{silhouette, proportion, continuity, radius_hierarchy, break_up, detail_rhythm,
+     material, would_sell}} each 0-5, reads_as=...). Score honestly from the photos; the geometry caps what it cannot
+     support. The rubric passes at a mean of 4 or more with nothing under 3.
+  6. Fix the lowest items with {t}update_design, then render_photo and critique again. At least two critique passes
+     before you present it, and keep going while it does not pass (three passes at most, then say which items are
+     still under 4 and why).
+  Never drop edge rounding because a fillet failed: use craft.safe_fillet with a smaller radius, fillet the edge
+  groups one at a time, or round the profile before the boolean. A premium object without its radii is not done.
+  When the request is a new idea, propose_concepts first as usual, then run this loop on the one the person picks.
+  Automatic refinement still runs after each build (it does not wait for this loop); critique the refined head.
+"""
+
+
+def tool_ref(adapter, name: str) -> str:
+    """A Form Studio tool as this agent's tool list names it (mcp__form__render for Claude Code, render elsewhere)."""
+    return (getattr(adapter, "tool_prefix", "") or "") + name
+
+
+def beauty_protocol(message: str, adapter=None) -> str:
+    """The beauty loop for a message that asks for something beautiful (staged.aesthetic_intent), or ""."""
+    from . import staged
+    hit = staged.aesthetic_intent(message or "")
+    if not hit["aesthetic"]:
+        return ""
+    return BEAUTY.format(words=", ".join(f"“{w}”" for w in hit["words"][:5]), t=tool_ref(adapter, ""))
+
+
+def system_prompt(cfg: dict, project: str | None, adapter=None, message: str = "") -> str:
+    """The instructions every in-app agent gets: its sandbox (said plainly, so it does not spend steps finding out),
+    the project on the page, and whether this person prints at all. Claude Code also gets the prefix its tool list
+    puts on Form Studio's tools; a message that asks for something beautiful adds the beauty protocol."""
+    from . import purpose
+    if not purpose.printing(cfg):
+        note = ("This person does not 3D print: new designs are 3D models (pass purpose=\"model\"), and never suggest "
+                "a printer or a slicer.")
+    elif purpose.default(cfg) == "print":
+        note = ("This person has a 3D printer and chose, in Settings, that new designs are made for printing: they "
+                "are for printing unless the request says it is just a 3D model.")
+    else:
+        note = ("New designs are 3D models (purpose=\"model\") unless the request says they are for printing (then "
+                "pass purpose=\"print\"). For context only: this person also has a 3D printer, so do not bring up "
+                "printing, slicing or filament unless they ask.")
+    box = getattr(adapter, "sandbox", "") or SANDBOX
+    text = PROMPT.format(project=project or "none (start a new one if asked)", printing=note, sandbox=box)
+    text += knowledge_lines(cfg, project)
+    if getattr(adapter, "tool_prefix", ""):
+        text += TOOL_NAMES.format(p=adapter.tool_prefix)
+    return text + beauty_protocol(message, adapter)
+
+
+def knowledge_lines(cfg: dict, project: str | None) -> str:
+    """The design's knowledge (form/knowledge.py) for the agent's instructions: notes, decisions and open questions
+    the person or an earlier conversation recorded, each with its evidence class. "" when there are none."""
+    if not project or not cfg.get("data", {}).get("dir"):
+        return ""
+    try:
+        from . import knowledge
+        lines = knowledge.for_agent(_KnowStudio(cfg), project)
+    except Exception:                                    # noqa: BLE001 - a missing or unreadable store adds nothing
+        return ""
+    if not lines:
+        return ""
+    return ("\n\nWhat is known about this design (its knowledge, kept across conversations; an assumed note is not a "
+            "fact, and only the person measures):\n" + "\n".join("- " + x for x in lines) + "\n")
+
+
+class _KnowStudio:
+    """Just enough of a Studio for knowledge.read(): the project folder and a load that says whether it exists."""
+    def __init__(self, cfg: dict):
+        self.root = Path(cfg["data"]["dir"])
+
+    def dir(self, pid: str) -> Path:
+        if not re.fullmatch(r"[a-z0-9-]+", pid or ""):
+            raise ValueError("bad id")
+        return self.root / pid
+
+    def load(self, pid: str) -> dict:
+        if not (self.dir(pid) / "project.json").exists():
+            raise ValueError("unknown project")
+        return {"id": pid}
+
+
+def _adapters(cfg: dict) -> dict:
+    return cfg.get("_adapters") or agents_mod.ADAPTERS
+
+
+def defaults(cfg: dict, agent_status: list[dict] | None = None) -> dict:
+    """The agent, model and effort a new conversation starts with ([chat] in studio.toml)."""
+    c = cfg.get("chat", {})
+    agent = c.get("agent") or ""
+    st = agent_status if agent_status is not None else [a.status(cfg) for a in _adapters(cfg).values()]
+    ok = [a["id"] for a in st if a["available"]]
+    if agent not in ok and ok:
+        agent = ok[0]
+    return {"agent": agent, "model": str(c.get("model") or "default"), "effort": str(c.get("effort") or "")}
+
+
+def status(cfg: dict) -> dict:
+    c = cfg.get("chat", {})
+    on = c.get("enabled", True)
+    if on and c.get("api_agents", True):
+        agents_mod.refresh(_adapters(cfg))               # providers the person added, edited or removed
+    ads = list(_adapters(cfg).values()) if on else []
+    if any(getattr(a, "inline", False) for a in ads) and c.get("api_agents", True):
+        providers_mod.warm(cfg, {a.id for a in ads if getattr(a, "inline", False)})     # all at once, not one by one
+    if not c.get("api_agents", True):
+        ads = [a for a in ads if not getattr(a, "inline", False)]
+    learned = recent = None
+    if cfg.get("data", {}).get("dir"):                    # the versions each alias resolved to on its last run
+        learned, recent = Learned(Path(cfg["data"]["dir"])), Recent(Path(cfg["data"]["dir"]))
+        learned.seed()
+        recent.seed(learned)                              # before the statuses: a provider's Default is its last-used model
+    ags = [a.status(cfg) for a in ads]
+    if learned is not None:
+        ags = [learned.decorate(a, recent) for a in ags]
+    d = defaults(cfg, ags)
+    cur = next((a for a in ags if a["id"] == d["agent"] and a["available"]), None)
+    note = None
+    if not on:
+        note = "Chat is off in studio.toml."
+    elif not cur:
+        note = ("Connect an agent to chat here: an agent CLI such as Claude Code, Codex or Gemini CLI, an API key from a "
+                "model provider, or a local model server such as Ollama. Everything else works without one.")
+    return {"available": bool(cur), "cli": cur["cli"] if cur else None, "model": d["model"], "web": bool(c.get("web", True)),
+            "note": note, "agents": ags, "default": d, "max_running": MAX_RUNNING,
+            "label": cur["label"] if cur else "your agent"}
+
+
+def set_defaults_text(text: str, values: dict) -> str:
+    """Set keys in the [chat] table of TOML text; every other line stays as it was."""
+    lines = text.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    start = next((i for i, ln in enumerate(lines) if re.match(r"^\s*\[chat\]\s*(#.*)?$", ln)), None)
+    if start is None:
+        if lines and lines[-1].strip():
+            lines.append("\n")
+        lines.append("[chat]\n")
+        start = len(lines) - 1
+    for key, val in values.items():
+        end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*\[", lines[i])), len(lines))
+        new = f"{key} = {json.dumps(str(val), ensure_ascii=False)}"
+        for i in range(start + 1, end):
+            m = re.match(rf"^(\s*){re.escape(key)}\s*=\s*(\"[^\"]*\"|'[^']*'|[^#\s]+)(\s*#.*)?(\r?\n)?$", lines[i])
+            if m:
+                lines[i] = f"{m.group(1)}{new}{m.group(3) or ''}{m.group(4) or chr(10)}"
+                break
+        else:
+            lines.insert(start + 1, new + "\n")
+    return "".join(lines)
+
+
+def set_defaults(cfg: dict, agent: str | None = None, model: str | None = None, effort: str | None = None) -> dict:
+    """Remember the choice for new conversations: in memory at once, and in [chat] of studio.toml when it can be
+    written (the file is backed up once, as studio.toml.bak-form-chat; nothing else in it changes)."""
+    vals = {k: str(v) for k, v in (("agent", agent), ("model", model), ("effort", effort)) if v is not None}
+    if "agent" in vals and vals["agent"] not in _adapters(cfg):
+        raise ValueError(f"Unknown agent “{vals['agent']}”.")
+    cfg.setdefault("chat", {}).update(vals)
+    from .slicer import config_target
+    path, saved, why = config_target(cfg), False, None
+    try:
+        old = path.read_text(encoding="utf-8") if path.exists() else ""
+        new = set_defaults_text(old or "# Form Studio configuration (written by Form Studio)\n", vals)
+        before, after = (tomllib.loads(old) if old else {}), tomllib.loads(new)
+        a, b = dict(after), dict(before)
+        a_c, b_c = dict(a.pop("chat", {})), dict(b.pop("chat", {}))
+        for k in vals:
+            a_c.pop(k, None), b_c.pop(k, None)
+        if a != b or a_c != b_c or any(after["chat"].get(k) != v for k, v in vals.items()):
+            raise ValueError("the file would change in other places")
+        backup = path.with_name(path.name + ".bak-form-chat")
+        if path.exists() and not backup.exists():
+            shutil.copyfile(path, backup)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(new, encoding="utf-8")
+        saved = True
+    except (OSError, ValueError) as e:
+        why = f"Kept for this session only: {path} could not be updated ({e})."
+    return {"default": defaults(cfg), "saved": saved, "path": str(path), "note": why}
+
+
+
+_UNAVAILABLE = re.compile(r"model_not_found|model[^.]{0,80}\b(is not supported|does not exist|not available|not found|"
+                          r"no access|not have access)|unknown model|invalid model", re.I)
+
+
+_BUDGET = re.compile(r"error_max_budget_usd|max[_ -]?budget|budget[_ ]exceeded|exceeded (?:the )?(?:usd |spending )?budget", re.I)
+
+#: where the cap lives in the app (form/config_edit.py SCHEMA "chat.budget_usd_per_message")
+BUDGET_SETTING = "Settings › Chat › Spending cap per message"
+
+
+def is_budget_stop(err: str) -> bool:
+    """The agent stopped because the reply reached the per-message spending cap (Claude Code: error_max_budget_usd)."""
+    return bool(_BUDGET.search(err or ""))
+
+
+def _tokens(ev: dict):
+    """Tokens a run used, when its agent reports them (input + output), else None."""
+    u = ev.get("usage") if isinstance(ev.get("usage"), dict) else {}
+    n = [u.get(k) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")]
+    n = [x for x in n if isinstance(x, (int, float))]
+    if n:
+        return int(sum(n))
+    return ev.get("tokens") if isinstance(ev.get("tokens"), (int, float)) else None
+
+
+def budget_card(cap_usd: float | None, cost_usd: float | None = None, made: list | None = None,
+                change: dict | None = None) -> dict:
+    """The per-message spending cap, said plainly: what stopped, what was kept, where to change the cap."""
+    cap = f"${float(cap_usd):.2f}" if cap_usd else "the cap"
+    spent = f" (this reply cost ${float(cost_usd):.2f})" if isinstance(cost_usd, (int, float)) and cost_usd else ""
+    kept = []
+    if made:
+        kept.append(("the new design " if len(made) == 1 else "the new designs ") + ", ".join(made))
+    if change and change.get("project") and change.get("to") is not None:
+        kept.append(f"{change['project']} at revision {change['to']}")
+    what = ("Everything it saved is kept: " + " and ".join(kept) + "." if kept else
+            "Everything it saved before that point is kept in the project.")
+    return {"message": f"This reply stopped at the spending cap of {cap} per message{spent}. {what}",
+            "hint": f"Send “continue” to carry on from there, or raise the cap in {BUDGET_SETTING}.",
+            "kind": "budget"}
+
+
+def _model_unavailable(err: str) -> bool:
+    """The agent refused the model itself (not the account, the network or the request): a different model works."""
+    return bool(_UNAVAILABLE.search(err or ""))
+
+
+# A run that ended because the computer could not reach the model's server (Claude Code: "API Error: Can't reach the
+# API server (ENOTFOUND)" after its own ~3 min of retries; Node, Python and curl say it in their own words).
+_NETWORK = re.compile(r"ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|ENETDOWN"
+                      r"|can'?t reach the (?:api )?server|could not resolve host|getaddrinfo|name or service not known"
+                      r"|nodename nor servname|temporary failure in name resolution|network is unreachable"
+                      r"|no route to host|connection (?:error|reset|refused|timed out|aborted)|fetch failed"
+                      r"|socket hang ?up|failed to connect|internet connection|you(?:'re| are) offline"
+                      r"|APIConnectionError|ConnectError|ConnectTimeout", re.I)
+NET_BACKOFF_S = (5, 10, 20, 40, 60)     # then every 60 s
+NET_WAIT_MAX_S = 600.0                  # about ten minutes of waiting for the network per message, then the error card
+NET_RESUMES_MAX = 6                     # agent restarts after a network drop per message (each one costs a respawn)
+
+
+def is_network_error(text: str) -> bool:
+    """The run ended because the model's server could not be reached (not the account, a limit or the request)."""
+    return bool(_NETWORK.search(text or ""))
+
+
+_HEAD_RE = re.compile(r'"head"\s*:\s*(\d+)')
+
+
+def turn_events(events: list[dict]) -> list[dict]:
+    """The events of the last request: everything after the last message the person wrote (a "Resumed" message,
+    which only continues that request, does not start a new one)."""
+    for i in range(len(events) - 1, -1, -1):
+        e = events[i]
+        if e.get("t") == "user" and not e.get("resume"):
+            return events[i + 1:]
+    return list(events)
+
+
+def last_request(events: list[dict]) -> dict | None:
+    """The last message the person wrote (not a resume), with its attachments."""
+    return next((e for e in reversed(events) if e.get("t") == "user" and not e.get("resume")), None)
+
+
+def continue_prompt(events: list[dict], head: int | None = None) -> tuple[str, dict] | None:
+    """(prompt, info) that continues the last request from where it stopped, when tool calls already ran in it; None
+    when nothing ran (then the request itself is sent again). info: {"step": the last completed tool, "head": the
+    revision it left, "plan": "N/M" when a plan ticks, "calls": how many calls ran}. Read only from the stream
+    contract (tool, result, end.change, step), never guessed."""
+    turn = turn_events(events)
+    tools = [e for e in turn if e.get("t") == "tool"]
+    if not tools:
+        return None
+    done = [e for e in turn if e.get("t") == "result" and e.get("ok")]
+    last = done[-1] if done else None
+    step = (last or {}).get("name") or tools[-1].get("name") or "a tool call"
+    if head is None:
+        for e in reversed(turn):
+            ch = e.get("change") if e.get("t") == "end" else None
+            if isinstance(ch, dict) and isinstance(ch.get("to"), int):
+                head = ch["to"]
+                break
+            if e.get("t") == "result" and e.get("ok"):
+                m = _HEAD_RE.search(str(e.get("text") or ""))
+                if m:
+                    head = int(m.group(1))
+                    break
+    plan_n = plan_of = None
+    for e in turn:
+        if e.get("t") == "result" and e.get("plan_steps"):
+            plan_of = len(e["plan_steps"])
+        st = e.get("step") if e.get("t") == "result" else None
+        if isinstance(st, dict) and st.get("status") == "done" and isinstance(st.get("n"), int):
+            plan_n = max(plan_n or 0, st["n"])
+    prompt = "Continue from where you stopped. Last completed step: " + step + (f" → r{head:02d}." if head else ".")
+    if plan_n and plan_of:
+        prompt += f" The plan is at step {plan_n} of {plan_of}; go on with the next step."
+    prompt += (" Do not start over and do not repeat finished steps: everything committed is saved. Read get_project "
+               "if you need the design's state.")
+    info = {"step": step, "calls": len(tools)}
+    if head:
+        info["head"] = head
+    if plan_n and plan_of:
+        info["plan"] = f"{plan_n}/{plan_of}"
+    return prompt, info
+
+class ChatJob:
+    def __init__(self, message: str, project: str | None, session: str | None, conversation: str | None = None,
+                 agent: str = "claude", model: str = "default", effort: str = ""):
+        self.id = uuid.uuid4().hex[:10]
+        self.message, self.project, self.session, self.conversation = message, project, session, conversation
+        self.agent, self.model, self.effort = agent, model, effort
+        self.events: list[dict] = [{"t": "user", "text": message, "ts": time.time()}]
+        self.state, self.cost, self.proc, self.error = "running", None, None, None
+        self.started = time.time()
+        self.live: dict | None = None          # what the agent is producing right now (streamed), for the page
+        self.parser = None
+        self.tools: dict = {}                  # tool call id -> name, to recognise what a result belongs to
+        self.steps = 0
+        self.inputs: dict = {}                 # tool call id -> its input, as the agent's parser shortened it
+        self.plan: list | None = None          # the plan's steps (cite.plan_rows), read from the conversation when first needed
+        self.plan_done: set = set()            # the steps a call of this run has finished
+        self.step_of: dict = {}                # tool call id -> the step it serves, {"n", "id"}
+        self.before: set | None = None         # project ids that existed when the message was sent
+        self.attachments: list[dict] = []
+        self.stop_asked = False
+        self.thread: threading.Thread | None = None
+        self.ask = False                       # someone can answer ask_user (the app, or a terminal)
+        self.asked: set = set()                # question ids already shown in the conversation
+        self.waiting: dict | None = None       # the open question, while the agent waits for an answer
+        self.unread = 0                        # output lines that were not the CLI's event format
+        self.model_id: str | None = None       # the model the CLI reported for this run
+        self.head0: int | None = None          # the project's head revision when the message was sent
+        self.purpose: str | None = None        # "print" | "model" | "game": what the design is for (form/start.py)
+        self.session0: str | None = None       # the session this run resumed (its total before the run: cost)
+        # end-of-run gate (form/verdict.py): {project: [FAIL rows]} from the latest report of each design's checks,
+        # and the agent text said after each report; one continuation at most when a reply ends on unreported FAILs
+        self.fails: dict = {}
+        self.said_since: dict = {}
+        self.gated = False
+        self.gating = False
+        self.bare = False                      # the message is a continue prompt: no purpose, note or attachments again
+        self.net_waited = 0.0                  # seconds this message has waited for the network (NET_WAIT_MAX_S)
+        self.net_error = ""                    # the network error that ended the last run, while it waits
+        self.waiting_net: dict | None = None   # {"since", "next", "attempt"} while it waits for the network
+        self.net_attempts = 0                  # network waits so far for this message: the backoff step, never reset
+        self.net_resumes = 0                   # agent restarts after a network drop for this message (NET_RESUMES_MAX)
+        self.call_started: dict = {}           # tool call id -> when it started (the live block's elapsed time)
+        self.recent: list = []                 # the last finished calls: {"name", "s", "ok"}
+
+    def public(self, start: int = 0) -> dict:
+        return {"id": self.id, "state": self.state, "session": self.session, "cost_usd": self.cost,
+                "events": self.events[start:], "next": len(self.events), "error": self.error, "live": self.live,
+                "conversation": self.conversation, "agent": self.agent, "asking": self.waiting,
+                "seconds": round(time.time() - self.started, 1)}
+
+    def open_call(self) -> dict | None:
+        """The tool call running now (called, no result yet): {"id", "name", "s"}."""
+        if not self.call_started:
+            return None
+        cid, t0 = max(self.call_started.items(), key=lambda kv: kv[1])
+        return {"id": cid, "name": self.tools.get(cid, ""), "s": round(time.time() - t0, 1)}
+
+
+class Chat:
+    def __init__(self, cfg: dict, data_dir: Path, mcp_command: str, adapters: dict | None = None):
+        self.cfg, self.data, self.mcp = cfg, Path(data_dir), mcp_command
+        self.adapters = adapters or _adapters(cfg)
+        self.store = Conversations(self.data)
+        self.learned = Learned(self.data)
+        self.recent = Recent(self.data)
+        self.jobs: dict[str, ChatJob] = {}
+        self._lock = threading.Lock()
+        self.studio = None                     # the app's engine, when there is one: names the printer for "Purpose:"
+
+    # ---- state -------------------------------------------------------------------------------------------------
+    def status(self) -> dict:
+        return status(dict(self._cfgd(), _adapters=self.adapters))
+
+    def _cfgd(self) -> dict:
+        """The configuration with this chat's data folder, where models.json and recent.json are read from."""
+        return dict(self.cfg, data=dict(self.cfg.get("data") or {}, dir=str(self.data)))
+
+    def running(self, cid: str | None = None) -> list[ChatJob]:
+        return [j for j in self.jobs.values() if j.state == "running" and (cid is None or j.conversation == cid)]
+
+    def job_for(self, cid: str) -> ChatJob | None:
+        """The conversation's running job, or else its most recent one in this process."""
+        js = [j for j in self.jobs.values() if j.conversation == cid]
+        return next((j for j in js if j.state == "running"), js[-1] if js else None)
+
+    def conversation(self, cid: str, start: int = 0) -> dict:
+        """A conversation with its events from `start`, plus what is streaming right now."""
+        out = self.store.get(cid, start)
+        out["designs"] = self.store.designs(cid)        # each with its state now (live, trashed, gone) and name
+        j = self.job_for(cid)
+        run = bool(j and j.state == "running")
+        out.update({"state": "running" if run else "idle", "live": j.live if run else None, "job": j.id if run else None,
+                    "seconds": round(time.time() - j.started, 1) if run else None,
+                    "asking": j.waiting if run else None,
+                    "progress": self.progress(j) if run else None})
+        ad = self.adapters.get(out.get("agent"))
+        for ev in out.get("items", []):                  # conversations saved before model names were shown
+            if ev.get("t") == "start" and ev.get("model") and not ev.get("label"):
+                ev["label"] = ad.model_label(ev["model"]) if ad else ev["model"]
+        if out.get("resolved_model") and not out.get("resolved_agent"):     # saved before the agent was recorded with it
+            out["resolved_agent"] = next((e.get("agent") for e in reversed(self.store.events(cid))
+                                          if e.get("t") in ("start", "end") and e.get("model")), None)
+        if out.get("resolved_model") and (out.get("resolved_agent") or out.get("agent")) != out.get("agent"):
+            out["resolved_model"] = None              # saved under the agent used before; not this one's model
+        if out.get("resolved_model"):
+            out["resolved_label"] = ad.model_label(out["resolved_model"]) if ad else out["resolved_model"]
+        return out
+
+    def progress(self, j: ChatJob) -> dict:
+        """What a running message is doing, for the live block, the error card and `form chat`: the tool call now
+        and its time, what it waits on (a feature being built, an export, a proof, a kernel worker, the model, the
+        network), the plan's step N of M, and the calls that finished last with their times."""
+        out: dict = {"seconds": round(time.time() - j.started, 1), "calls": j.steps}
+        call = j.open_call()
+        if call:
+            out["tool"] = call
+        if j.waiting_net:
+            w = j.waiting_net
+            out["waiting"] = {"kind": "network", "text": "Waiting for the network… resumes on its own",
+                              "s": round(time.time() - w["since"], 1),
+                              "next_s": max(0, round(w["next"] - time.time())), "attempt": w.get("attempt", 1)}
+        elif j.waiting:
+            out["waiting"] = {"kind": "person", "text": "Waiting for your answer"}
+        elif call:
+            from . import progress as progress_mod
+            now = progress_mod.read(self.store.dir(j.conversation)) if j.conversation else None
+            w = (now or {}).get("waiting")
+            if w:
+                out["waiting"] = w
+            elif (now or {}).get("step"):
+                out["waiting"] = {"kind": "pipeline", "text": now["step"]["label"], "s": now["step"]["s"]}
+            else:
+                out["waiting"] = {"kind": "tool", "text": "Running " + call["name"], "s": call["s"]}
+            if (now or {}).get("features_done"):
+                out["features_done"] = now["features_done"]
+        else:
+            L = j.live or {}
+            kind = L.get("kind")
+            out["waiting"] = {"kind": "model", "text": "Writing" if kind == "text" else "Model thinking",
+                              **({"chars": L["chars"]} if L.get("chars") else {})}
+        if j.plan and (j.step_of or j.plan_done):          # only a plan this request works on
+            n = max([s["n"] for s in j.step_of.values() if s.get("n") is not None] + [0])
+            out["plan"] = {"n": n or (len(j.plan_done) or 1), "of": len(j.plan), "done": len(j.plan_done)}
+        if j.recent:
+            out["recent"] = j.recent[-4:]
+        return out
+
+    def list(self, project: str | None = None, q: str | None = None, thread: str | None = None,
+             involving: str | None = None) -> list[dict]:
+        busy = {j.conversation: ("asking" if j.waiting else "running") for j in self.running()}
+        return [dict(m, state=busy.get(m["id"], "idle"))
+                for m in self.store.list(project, q, thread=thread, involving=involving)]
+
+    def delete(self, cid: str) -> None:
+        for j in self.running(cid):
+            self.stop(j.id)
+        self.store.delete(cid)
+
+    # ---- sending -----------------------------------------------------------------------------------------------
+    def send(self, message: str, conversation: str | None = None, project: str | None = None, agent: str | None = None,
+             model: str | None = None, effort: str | None = None, attachments: list[str] | None = None,
+             ask: bool = True, purpose: str | None = None, note: str = "", web: bool | None = None,
+             resume: dict | None = None) -> ChatJob:
+        """ask: a person can answer the agent's questions (the app; `form chat` in a terminal).
+        resume: the message is a continue prompt (continue_prompt): it is saved with "resume" set, so the transcript
+        shows a "Resumed" marker instead of the request again, and it goes without the purpose line, notes or files.
+        purpose: "print", "model" or "game" (form/start.py); kept in the conversation, so later messages keep it.
+        note: for the agent only, not shown as part of the person's message (what the engine fetched from links)."""
+        message = (message or "").strip()
+        if not message:
+            raise RuntimeError("Write a message first.")
+        from .start import PURPOSES
+        if purpose is not None and purpose not in PURPOSES:
+            raise RuntimeError(f"Unknown purpose “{purpose}”: use print, model or game.")
+        st = self.status()
+        if not self.cfg.get("chat", {}).get("enabled", True):
+            raise RuntimeError(st["note"])
+        with self._lock:
+            if conversation:
+                meta = self.store.meta(conversation)
+                if self.running(conversation):
+                    raise RuntimeError("This conversation is still answering the previous message. Wait, or press Stop.")
+            else:
+                meta = None
+            if len(self.running()) >= MAX_RUNNING:
+                raise RuntimeError(f"{MAX_RUNNING} conversations are already running. Wait for one to finish, or stop one.")
+            d = st["default"]
+            agent = agent or (meta["agent"] if meta else d["agent"])
+            adapter = self.adapters.get(agent)
+            if not adapter:
+                raise RuntimeError(f"Unknown agent “{agent}”. Known: {', '.join(self.adapters)}.")
+            exe = adapter.executable(self.cfg)
+            if not exe:
+                raise RuntimeError(adapter.install_hint or f"{adapter.label} is not installed.")
+            # the configured default model and effort belong to the default agent: "opus" means nothing to Codex
+            mine = agent == d["agent"]
+            model = model or (meta["model"] if meta else (d["model"] if mine else "")) or "default"
+            effort = effort if effort is not None else (meta["effort"] if meta else (d["effort"] if mine else ""))
+            if meta is None:
+                meta = self.store.create(project, agent, model, effort or "")
+            fields = {"agent": agent, "model": model, "effort": effort or ""}
+            if project and not meta.get("project"):
+                fields["project"] = project
+            if purpose:
+                fields["purpose"] = purpose
+            meta = self.store.update(meta["id"], **fields)
+            cid = meta["id"]
+            session = meta.get("session") if meta.get("session_agent") == agent else None
+            job = ChatJob(message, meta.get("project") or project, session, cid, agent, model, effort or "")
+            job.attachments = self.store.attachments(cid, attachments or [])
+            job.note = note or ""
+            try:                               # what the person changed by hand since the last reply goes with the message
+                by_hand = cite.hand_note(self.store.events(cid))
+            except ConversationError:
+                by_hand = ""
+            if by_hand:
+                job.note = (job.note + "\n\n" if job.note else "") + by_hand
+            try:                               # and the calls they ran again from the conversation
+                again = cite.retry_note(self.store.events(cid))
+            except ConversationError:
+                again = ""
+            if again:
+                job.note = (job.note + "\n\n" if job.note else "") + again
+            job.before = self._project_ids()
+            job.ask = bool(ask)
+            # what the agent may use for this message (the composer's chips): the web only when chat allows it at all;
+            # None keeps the setting. Written into the transcript with the message.
+            job.web = None if web is None else bool(web)
+            job.head0 = self._head(job.project)
+            job.purpose = meta.get("purpose") if meta.get("purpose") in PURPOSES else None
+            user = {"t": "user", "text": message}
+            if resume:
+                user["resume"] = resume
+                job.bare = True
+            if job.web is not None:
+                user["reach"] = {"web": job.web}
+            if job.attachments:
+                user["attachments"] = job.attachments
+            job.events[0] = self.store.append(cid, user)
+            self.jobs[job.id] = job
+        job.thread = threading.Thread(target=self._run, args=(job, adapter, exe), daemon=True, name=f"form-chat-{job.id}")
+        job.thread.start()
+        return job
+
+    def shutdown(self, seconds: float = 15.0) -> None:
+        """The app is quitting: stop every running message and wait (up to `seconds`) until each has ended with the
+        agent and its tool server, so nothing keeps running in a conversation's folder after Form Studio is gone."""
+        jobs = list(self.jobs.values())
+        for j in jobs:
+            if j.state == "running":
+                self.stop(j.id)
+        end = time.time() + seconds
+        for j in jobs:
+            t = getattr(j, "thread", None)
+            if t is not None and t.is_alive():
+                t.join(max(0.0, end - time.time()))
+
+    def resume(self, cid: str, agent: str | None = None, model: str | None = None, effort: str | None = None,
+               ask: bool = True) -> ChatJob:
+        """Retry the last request of a conversation. When tool calls already ran in it, the agent gets a continue
+        prompt from the last finished step (continue_prompt) on the same session, so a long request is not started
+        again from its brief; when nothing ran, the request itself is sent again, with its files. Used by the app's
+        Retry, `form chat --resume` and POST /api/conversations/<id>/resume."""
+        evs = self.store.events(cid)
+        req = last_request(evs)
+        if req is None:
+            raise RuntimeError("There is no message to retry in this conversation.")
+        meta = self.store.meta(cid)
+        got = continue_prompt(evs, None)
+        if got is not None:
+            prompt, info = got
+            if info.get("head") is None:
+                h = self._head(meta.get("project"))
+                if h:
+                    info["head"] = h
+                    prompt = prompt.replace("Last completed step: " + info["step"] + ".",
+                                            "Last completed step: " + info["step"] + f" → r{h:02d}.")
+            return self.send(prompt, cid, None, agent, model, effort, ask=ask, resume=dict(info, of=req.get("ts")))
+        ids = [a.get("id") for a in req.get("attachments") or [] if a.get("id")]
+        return self.send(str(req.get("text") or ""), cid, None, agent, model, effort, ids, ask=ask)
+
+    def start(self, message: str, project: str | None = None, session: str | None = None) -> ChatJob:
+        """The older entry point (web bench): continue the conversation that owns `session`, or start a new one."""
+        cid = None
+        if session:
+            cid = next((m["id"] for m in self.store.list() if m.get("session") == session), None)
+        try:
+            return self.send(message, cid, project)
+        except ConversationError as e:
+            raise RuntimeError(str(e))
+
+    def stop(self, jid: str) -> bool:
+        """Stop a running message, by job id or conversation id."""
+        j = self.jobs.get(jid) or next(iter(self.running(jid)), None)
+        if not j or j.state != "running":
+            return False
+        j.stop_asked = True
+        if j.conversation:
+            ask_mod.close_all(self.ask_dir(j.conversation), "stopped")
+        if j.proc and j.proc.poll() is None:
+            try:
+                j.proc.terminate()
+            except OSError:
+                pass
+        return True
+
+    # ---- one call, again ----------------------------------------------------------------------------------------
+    # The stream contract for a plan that ticks and a call that can be run again (the conversation draws both):
+    #   result of plan_design   "plan": [line, ...] and "plan_steps": [{"n", "id", "label", "tool"}, ...]
+    #   tool                    "step": {"n", "id", "status": "active"} when the call serves a step of the plan
+    #                           (cite.step_for: it names the step's feature, or it is the plan's first create_design);
+    #                           "retry": true when the call can be run again by itself (cite.RETRYABLE, arguments kept)
+    #   result                  "step": {"n", "id", "status": "done" | "failed"} for such a call;
+    #                           "plan_marks": [{"n", "id", "status": "failed", "why"}] for features a partial build left out
+    #   tool run again          "retry_of": the id of the call it repeats, "by": "you"
+    # A step no call has served is pending: nothing here guesses.
+    CALL_MAX = 400_000                       # a call's arguments are kept up to this many bytes of JSON
+
+    def _calls_dir(self, cid: str) -> Path:
+        return self.store.dir(cid) / "calls"
+
+    @staticmethod
+    def _call_file(folder: Path, call_id: str) -> Path:
+        return folder / (re.sub(r"[^A-Za-z0-9_.-]", "_", str(call_id))[:120] + ".json")
+
+    def _keep_call(self, cid: str | None, call_id, name: str, args) -> bool:
+        """Keep a call's arguments beside the conversation, so that one call can be run again. False when it is not
+        a call that may be (cite.RETRYABLE) or its arguments are not a JSON object of a sane size."""
+        if not cid or not call_id or name not in cite.RETRYABLE:
+            return False
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                return False
+        if args is None:
+            args = {}
+        if not isinstance(args, dict):
+            return False
+        try:
+            text = json.dumps({"name": name, "args": args}, ensure_ascii=False)
+            if len(text.encode("utf-8")) > self.CALL_MAX:
+                return False
+            folder = self._calls_dir(cid)
+            folder.mkdir(parents=True, exist_ok=True)
+            self._call_file(folder, call_id).write_text(text, encoding="utf-8")
+            return True
+        except (OSError, TypeError, ValueError, ConversationError):
+            return False
+
+    def _plan_of(self, cid: str | None) -> list:
+        """The newest plan of the conversation (the plan_steps of its last plan_design result), or []."""
+        if not cid:
+            return []
+        try:
+            for e in reversed(self.store.events(cid)):
+                if e.get("t") == "result" and e.get("plan_steps"):
+                    return list(e["plan_steps"])
+        except ConversationError:
+            pass
+        return []
+
+    def retry_call(self, cid: str, call_id: str, timeout: float = 600) -> dict:
+        """Run one tool call of the conversation again, with the arguments it had: that call alone, not the message.
+        It is recorded as a call made by the person ("retry_of"), its result beside it, and a line the agent reads with
+        the next message. Refused while the agent works, and for a call that may not be repeated."""
+        self.store.meta(cid)
+        if self.running(cid):
+            raise ConversationError("The agent is still working. Run the call again when it has finished.")
+        f = self._call_file(self._calls_dir(cid), call_id)
+        try:
+            spec = json.loads(f.read_text(encoding="utf-8"))
+            name, args = str(spec["name"]), spec["args"]
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ConversationError("This call's arguments were not kept, so it cannot be run again by itself.")
+        if name not in cite.RETRYABLE or not isinstance(args, dict):
+            raise ConversationError("This call is not one that can be run again by itself.")
+        new_id = "again-" + uuid.uuid4().hex[:10]
+        plan = self._plan_of(cid)
+        done = {e["step"]["n"] for e in self.store.events(cid)
+                if e.get("t") == "result" and isinstance(e.get("step"), dict) and e["step"].get("status") == "done"}
+        step = cite.step_for(plan, name, args, done)
+        tool = {"t": "tool", "id": new_id, "name": name, "input": _short(args), "retry_of": str(call_id), "by": "you"}
+        if step:
+            tool["step"] = dict(step, status="active")
+        if self._keep_call(cid, new_id, name, args):
+            tool["retry"] = True
+        self.store.append(cid, tool)
+        mcp = self._mcp(None)
+        env = dict(os.environ, **mcp["env"], FORM_CONVERSATION=cid, PYTHONIOENCODING="utf-8")
+        cmd = [sys.executable, "-m", "form.retry_call", str(self._call_file(self._calls_dir(cid), new_id) if tool.get("retry") else f)]
+        try:
+            r = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                               cwd=str(Path(__file__).resolve().parent.parent) if not getattr(sys, "frozen", False) else None)
+            line = next((ln for ln in reversed(r.stdout.splitlines()) if ln.startswith("{")), "")
+            out = json.loads(line) if line else {"ok": False, "text": (r.stderr or "The call did not answer.").strip()[-600:]}
+        except subprocess.TimeoutExpired:
+            out = {"ok": False, "text": f"The call did not finish in {int(timeout)} s and was stopped."}
+        except (OSError, ValueError) as e:
+            out = {"ok": False, "text": f"The call could not be run: {e}"}
+        full = str(out.get("text") or "")
+        ev = {"t": "result", "id": new_id, "ok": bool(out.get("ok")), "image": False, "text": full[:300]}
+        job = ChatJob("", self.store.meta(cid).get("project"), None, cid)
+        job.tools[new_id] = name
+        job.inputs[new_id] = tool["input"]
+        self._enrich(job, ev, full)
+        src = cite.source_of(name, tool["input"], full, ev["ok"])
+        if src:
+            ev["source"] = src
+        if name == "plan_design" and ev["ok"]:
+            if cite.plan_steps(full):
+                ev["plan"], ev["plan_steps"] = cite.plan_steps(full), cite.plan_rows(full)
+        if step:
+            ev["step"] = dict(step, status="done" if ev["ok"] else "failed")
+            self._plan_marks(ev, plan)
+        self.store.append(cid, ev)
+        self.store.append(cid, {"t": "act", "by": "You", "retried": new_id,
+                                "text": f"Ran {name} again: " + ("it went through." if ev["ok"] else "it failed again. " + full[:160])})
+        return {"id": new_id, "ok": ev["ok"], "text": ev["text"]}
+
+    @staticmethod
+    def _plan_marks(ev: dict, plan: list) -> None:
+        """Features a partial build left out are steps that failed: named on the result (plan_marks)."""
+        by_id = {r["id"]: r for r in plan if r.get("id")}
+        marks = [{"n": by_id[x["feature"]]["n"], "id": x["feature"], "status": "failed", "why": str(x.get("reason") or "")[:200]}
+                 for x in ev.get("left_out") or [] if isinstance(x, dict) and x.get("feature") in by_id]
+        if marks:
+            ev["plan_marks"] = marks
+
+    def note(self, cid: str, by: str, text: str) -> dict:
+        """Record what another agent did while this conversation was open (shown as a quiet line)."""
+        return self.store.append(cid, {"t": "act", "by": str(by)[:60], "text": str(text)[:400]})
+
+    # ---- questions from the agent (ask_user) -------------------------------------------------------------------
+    def ask_dir(self, cid: str) -> Path:
+        return self.store.dir(cid) / "ask"
+
+    def ask_image(self, cid: str, qid: str) -> Path:
+        """The picture a measurement question points at (copied into the ask folder by ask_measurement)."""
+        folder = self.ask_dir(cid)
+        q = ask_mod.read_question(folder, qid)
+        name = (q or {}).get("image")
+        f = folder / name if name and re.fullmatch(r"[0-9a-f]{10}\.(png|jpg|jpeg)", name) else None
+        if f is None or not f.is_file():
+            raise ConversationError("That question has no picture.")
+        return f
+
+    def answer(self, cid: str, qid: str, text: str = "", choices: list | None = None, extra: dict | None = None) -> dict:
+        """The person's answer to the agent's question: handed to the waiting tool and kept in the conversation.
+        extra: what answering did besides words (a measurement: value, method, source, rev; form/start.answer)."""
+        try:
+            a = ask_mod.answer(self.ask_dir(cid), qid, text, choices, extra)
+        except ask_mod.AskError as e:
+            raise ConversationError(str(e))
+        j = self.job_for(cid)
+        ev = {"t": "answer", "id": qid, "text": a["text"], "choices": a["choices"], **(extra or {})}
+        if j and j.state == "running":
+            if j.waiting and j.waiting.get("id") == qid:
+                j.waiting = None
+            self._add(j, ev)
+            return ev
+        return self.store.append(cid, ev)
+
+    def _watch_asks(self, job: ChatJob) -> None:
+        """While the agent runs: show each new question in the conversation, and close the ones nobody answered."""
+        folder = self.ask_dir(job.conversation)
+        while job.state == "running":
+            try:
+                for q in ask_mod.questions(folder):
+                    if q["id"] not in job.asked and q["state"] == "open":
+                        job.asked.add(q["id"])
+                        ev = {"t": "ask", "id": q["id"], "question": q["question"], "choices": q["choices"],
+                              "multi": q["multi"], "free": q["free"], "why": q["why"], "kind": q["kind"],
+                              "timeout": q.get("timeout")}
+                        if q["kind"] == "measure":              # a guided measurement card (ask_measurement)
+                            ev.update({k: q.get(k) for k in ask_mod.MEASURE_FIELDS})
+                            if q.get("image"):
+                                ev["image_url"] = f"/api/conversations/{job.conversation}/ask/{q['id']}/image"
+                        self._add(job, ev)
+                        job.waiting = {k: v for k, v in ev.items() if k not in ("t", "timeout")}
+                    elif q["id"] in job.asked and q["state"] == "closed" and job.waiting and job.waiting["id"] == q["id"]:
+                        job.waiting = None
+                        self._add(job, {"t": "answer", "id": q["id"], "closed": q.get("reason") or "timeout"})
+            except (OSError, ConversationError):
+                pass
+            time.sleep(0.2)
+
+    def _close_asks(self, job: ChatJob) -> None:
+        if not job.conversation:
+            return
+        reason = "stopped" if job.stop_asked else "ended"
+        ask_mod.close_all(self.ask_dir(job.conversation), reason)
+        if job.waiting:
+            self._add(job, {"t": "answer", "id": job.waiting["id"], "closed": reason})
+            job.waiting = None
+
+    # ---- one run -----------------------------------------------------------------------------------------------
+    def _head(self, pid: str | None) -> int | None:
+        if not pid:
+            return None
+        try:
+            return int(json.loads((self.data / pid / "project.json").read_text(encoding="utf-8")).get("head"))
+        except (OSError, ValueError, TypeError):
+            return None
+
+    def _project_ids(self) -> set:
+        try:
+            return {d.name for d in self.data.iterdir() if (d / "project.json").exists()}
+        except OSError:
+            return set()
+
+    def _mcp(self, job: ChatJob | None = None) -> dict:
+        # the launcher path may contain spaces ("Application Support"): never split it
+        if getattr(sys, "frozen", False):           # the packaged app is its own MCP server; never a form-mcp on PATH
+            cmd0, args0 = sys.executable, ["-m", "form.mcp_server"]
+        else:
+            cmd0, args0 = (self.mcp, []) if Path(self.mcp).exists() else (sys.executable, ["-m", "form.mcp_server"])
+        env = {"FORM_DATA": str(self.data)}
+        if self.cfg.get("_path") and Path(str(self.cfg["_path"])).exists():
+            env["FORM_CONFIG"] = self.cfg["_path"]
+        if job is not None and job.ask and job.conversation:          # ask_user reaches this conversation
+            env[ask_mod.ENV_DIR] = str(self.ask_dir(job.conversation))
+            env[ask_mod.ENV_TIMEOUT] = str(int(self._ask_timeout()))
+        if job is not None and job.conversation:                      # what the agent saves can name its conversation
+            env["FORM_CONVERSATION"] = job.conversation
+        if job is not None and job.purpose:                           # designs created in this run get this purpose
+            from .start import ENV_PURPOSE
+            env[ENV_PURPOSE] = job.purpose
+        return {"command": cmd0, "args": args0 + ["--no-bench"], "env": env}
+
+    def _ask_timeout(self) -> float:
+        try:
+            return max(30.0, float(self.cfg.get("chat", {}).get("ask_timeout_s", ask_mod.DEFAULT_TIMEOUT)))
+        except (TypeError, ValueError):
+            return ask_mod.DEFAULT_TIMEOUT
+
+    def _system(self, job: ChatJob) -> str:
+        return system_prompt(self.cfg, job.project, self.adapters.get(job.agent), job.message)
+
+    def _prompt(self, job: ChatJob, with_recap: bool) -> str:
+        parts = []
+        if with_recap and job.conversation:
+            lines = []
+            for e in self.store.events(job.conversation)[:-1]:
+                if e.get("t") == "user" and not e.get("resume"):
+                    lines.append("User: " + str(e.get("text", "")))
+                elif e.get("t") == "text":
+                    lines.append("Assistant: " + str(e.get("text", "")))
+            recap = "\n".join(lines)[-RECAP_CHARS:]
+            try:
+                forked = bool(self.store.meta(job.conversation).get("parent"))
+            except ConversationError:
+                forked = False
+            if recap.strip() and forked:
+                parts.append("This conversation continues from an earlier one (a branch of it; its agent session is not "
+                             "carried over, so this is a transcript; check the project with Form Studio's tools rather "
+                             "than trusting it):\n" + recap + "\n\nNow:")
+            elif recap.strip():
+                parts.append("Earlier in this conversation (the earlier agent session is not available, so this is a "
+                             "transcript; check the project with Form Studio's tools rather than trusting it):\n" + recap + "\n\nNow:")
+        parts.append(job.message)
+        if job.gating or job.bare:             # a continuation (the gate's, a resume): its message only, no files again
+            return "\n\n".join(parts)
+        line = self._purpose_line(job.purpose)
+        if line:
+            parts.append(line)
+        if getattr(job, "note", ""):
+            parts.append(job.note)
+        if job.attachments:
+            d = self.store.files_dir(job.conversation)
+            what = {"image": "image", "pdf": "PDF; read_document(path) also opens it page by page",
+                    "cad": "CAD part, mesh or scan; triage(path) says what it is and the route; reconstruct(path) makes "
+                           "a mesh editable; import_reference(project, path) keeps it as a reference",
+                    "sketch": "sketch drawn in Form Studio; its geometry is below"}
+
+            def hint(a):
+                h = what.get(a["kind"], a["kind"])
+                k = formats.kind_of(a["file"])
+                if a["file"].lower().endswith(".3mf"):          # read with lib3mf: named parts, placed as in the slicer
+                    h = "3MF with named parts, Bambu, Orca and MakerWorld layouts included; use import_reference(project, path)"
+                elif k == "pointcloud":
+                    h = ("point cloud from a scanner; triage(path) makes a surface from the points first and routes it "
+                         "like a mesh; reconstruct(path) and import_reference(project, path) take it as it is")
+                elif k == "2d":
+                    h = "2D drawing; triage(path) gives its outlines and sizes (route profile)"
+                elif k == "archive":
+                    h = "zip; triage(path) unpacks it safely and gives each file inside its route and path"
+                if a["kind"] == "cad" and (a.get("mesh") or {}).get("class") in ("heavy", "very heavy"):
+                    h += f"; a {a['mesh']['class']} mesh: triage(path) and reconstruct(path) handle its size themselves"
+                src = a.get("source") or {}
+                if src.get("url"):
+                    h += f"; from {src['url']}" + (f", licence: {src['license']}" if src.get("license") else "")
+                return h
+            parts.append("Attached files:\n" + "\n".join(f"- {d / a['file']} ({hint(a)})" for a in job.attachments))
+            for a in job.attachments:
+                if a["kind"] == "sketch":
+                    parts.append(self._sketch_block(d / a["file"]))
+        return "\n\n".join(parts)
+
+    SKETCH_HEADING = "Sketch drawn in Form Studio (structured geometry, mm, y up):"
+    SKETCH_CHARS = 12000
+
+    def _sketch_block(self, f: Path) -> str:
+        """A sketch's JSON inline, compact, so the agent reads exact numbers; cut by whole primitives when long."""
+        from . import sketch as sketch_mod
+        try:
+            s = sketch_mod.validate(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as e:
+            return f"{self.SKETCH_HEADING} {f.name}\n(could not be read: {e})"
+        try:
+            summary = sketch_mod.summarize(s)["text"]
+        except ValueError:
+            summary = ""
+        dump = lambda o: json.dumps(o, separators=(",", ":"), ensure_ascii=False)  # noqa: E731
+        text = dump(s)
+        if len(text) > self.SKETCH_CHARS:
+            n, total = len(s["primitives"]), len(s["primitives"])
+            while n > 0 and len(text) > self.SKETCH_CHARS:
+                n = n * 3 // 4
+                text = dump(dict(s, primitives=s["primitives"][:n], truncated=True, primitives_total=total))
+        return f"{self.SKETCH_HEADING} {f.name}\n{text}" + (f"\nSummary: {summary}" if summary else "")
+
+    def _purpose_line(self, purpose: str | None) -> str:
+        if not purpose:
+            return ""
+        from . import start
+        printer = None
+        if purpose == "print":
+            st = getattr(self, "studio", None)
+            try:
+                printer = start.state(st)["printer"]["name"] if st is not None else start.printer_name_cfg(self.cfg)
+            except Exception:
+                printer = None
+        return start.purpose_line(purpose, printer)
+
+    def _run(self, job: ChatJob, adapter, exe: str) -> None:
+        if getattr(adapter, "inline", False):
+            return self._run_inline(job, adapter)
+        c = self.cfg.get("chat", {})
+        cwd = self.store.dir(job.conversation) if job.conversation else self.data
+        had_history = bool(job.conversation) and self.store.meta(job.conversation).get("messages", 0) > 1
+        if job.conversation:
+            threading.Thread(target=self._watch_asks, args=(job,), daemon=True, name=f"form-ask-{job.id}").start()
+        try:
+            while True:                                 # a second pass only for the end-of-run gate
+                for attempt in (1, 2):
+                    job.session0 = job.session
+                    tmp = Path(tempfile.mkdtemp(prefix="form-chat-"))
+                    fdir = self.store.files_dir(job.conversation) if job.conversation else cwd
+                    files = [fdir / a["file"] for a in job.attachments]
+                    run = Run(message=self._prompt(job, with_recap=had_history and not job.session),
+                              system=self._system(job),
+                              model=job.model, effort=self._effort(job, adapter, exe), session=job.session, cwd=cwd, scratch=tmp, mcp=self._mcp(job),
+                              tool_timeout_s=self._ask_timeout() + 300, tool_search=str(c.get("tool_search", "auto")),
+                              web=bool(c.get("web", True)) and getattr(job, "web", None) is not False, budget_usd=float(c.get("budget_usd_per_message", 3.0)),
+                              images=[f for f, a in zip(files, job.attachments) if a["kind"] == "image"], files=files)
+                    job.parser = adapter.parser()
+                    n0, err_text = len(job.events), ""
+                    saved0 = self.store.meta(job.conversation).get("events", 0) if job.conversation else 0
+                    try:
+                        cmd = adapter.command(run, exe)
+                        job.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                                                    text=True, encoding="utf-8", errors="replace", cwd=str(cwd), bufsize=1,
+                                                    env=dict(os.environ, **getattr(adapter, "env", {}), **secrets.agent_env(adapter.id),
+                                                             **adapter.run_env(run)))
+                        if job.stop_asked:                  # Stop pressed while this run was being started (after a
+                            try:                            # network wait): stop() saw the previous process
+                                job.proc.terminate()
+                            except OSError:
+                                pass
+                        err_buf: list[str] = []
+                        drain = threading.Thread(target=lambda p=job.proc: err_buf.extend(p.stderr), daemon=True)
+                        drain.start()
+                        for line in job.proc.stdout:
+                            if line.strip() and not line.lstrip().startswith(("{", "[")):
+                                job.unread += 1
+                            self._event(job, line)
+                        job.proc.wait()
+                        self._event(job, None)                      # what the parser still owes (CLIs without an end event)
+                        drain.join(timeout=2)
+                        err_text = "".join(err_buf)
+                        for pipe in (job.proc.stdout, job.proc.stderr):
+                            try:
+                                pipe.close()
+                            except (OSError, ValueError):
+                                pass
+                    finally:
+                        shutil.rmtree(tmp, ignore_errors=True)
+                    rc = job.proc.returncode
+                    said = any(e["t"] in ("text", "tool") for e in job.events[n0:])
+                    if (attempt == 1 and job.session and not job.stop_asked and rc != 0 and not said
+                            and adapter.resume_failed(err_text + " " + (job.error or ""), job.events[n0:])):
+                        # the CLI no longer has that session: say so, then send again with a transcript instead
+                        job.session, job.error = None, None
+                        del job.events[n0:]
+                        if job.conversation:
+                            self.store.truncate(job.conversation, saved0)
+                            self.store.update(job.conversation, session=None, session_agent=None)
+                        continue
+                    break
+                self._close_asks(job)                           # before the state changes: a reader sees it with the end
+                ended = any(e["t"] == "end" for e in job.events[n0:])
+                # Save the last events first and only then say the job is over: a reader that sees "failed" or
+                # "stopped" must also find its error or end event (found on a slow Windows runner).
+                if job.stop_asked:
+                    if not ended:
+                        self._add(job, {"t": "end", "stopped": True, "cost_usd": None, "steps": job.steps,
+                                        "seconds": round(time.time() - job.started, 1), "agent": job.agent})
+                    job.state = "stopped"
+                elif rc == 0 and not job.error:
+                    if self._gate(job):
+                        had_history = True
+                        continue
+                    job.state = "done"
+                elif self._network_failed(job, err_text) and self._wait_network(job, adapter):
+                    had_history = True                          # resumed: the same session, from the last step
+                    continue
+                else:
+                    if job.stop_asked:                           # stopped while it waited for the network
+                        self._add(job, {"t": "end", "stopped": True, "cost_usd": None, "steps": job.steps,
+                                        "seconds": round(time.time() - job.started, 1), "agent": job.agent})
+                        job.state, job.net_error = "stopped", ""
+                        break
+                    if (not job.net_error and job.net_resumes >= NET_RESUMES_MAX
+                            and is_network_error(job.error or (err_text or "")[-2000:])):
+                        job.net_error = job.error or _short(err_text.strip(), 800)   # dropped again after the last resume
+                    if job.net_error:                            # the wait ended without the network: say it once
+                        job.error = job.net_error
+                        self._add(job, {"t": "error", "text": job.error, "kind": "network",
+                                        "hint": "Retry continues from the last finished step."})
+                        job.net_error = ""
+                        job.state = "failed"
+                        break
+                    if not job.error:
+                        job.error = err_text.strip()[-800:] or f"{adapter.label} exited with code {rc}"
+                        known = self._limit(job, job.error + " " + err_text) or adapter.explain(job.error) or compat.diagnose(
+                            adapter.id, adapter.label, exe, rc, err_text, job.unread,
+                            sum(1 for e in job.events[n0:] if e["t"] in ("start", "text", "tool", "end")), __version__)
+                        if known:                                   # a known failure, said plainly with the fix inside FORM
+                            job.error = known["message"]
+                            self._add(job, {"t": "error", "text": known["message"], "hint": known.get("hint", ""),
+                                            **({k: known[k] for k in ("kind", "agent", "until") if known.get(k)}
+                                               if known.get("kind") == "usage_limit" else {})})
+                        else:
+                            self._add(job, {"t": "error", "text": job.error})
+                    job.state = "failed"
+                break
+        except (OSError, ConversationError) as e:
+            job.error = str(e)
+            self._add(job, {"t": "error", "text": job.error})
+            job.state = "failed"
+        finally:
+            job.live = None
+            self._close_asks(job)
+
+    # ---- the network ------------------------------------------------------------------------------------------------
+    def _can_wait(self, job: ChatJob) -> bool:
+        return not job.stop_asked and job.net_waited < NET_WAIT_MAX_S and job.net_resumes < NET_RESUMES_MAX
+
+    def _network_failed(self, job: ChatJob, err_text: str = "") -> bool:
+        """The run ended because the network went. A run that already said why it ended (job.error: a usage limit,
+        a sign-in, a budget) is judged by that alone; the agent's stderr is read only when it said nothing, so a
+        limit is never mistaken for a drop because a retry line on stderr mentions the connection."""
+        if not self._can_wait(job):
+            return False
+        if job.net_error:
+            return True
+        if job.error:
+            return is_network_error(job.error)
+        return is_network_error((err_text or "")[-2000:])
+
+    @staticmethod
+    def _online(adapter, timeout: float = 4.0) -> bool | None:
+        """Whether the agent's server can be reached: a name lookup and a TCP connection to the host it talks to
+        (Adapter.network_host; nothing is sent). None when the adapter names no host: the next try is the test."""
+        import socket
+        host = getattr(adapter, "network_host", "") or ""
+        if callable(host):
+            try:
+                host = host()
+            except Exception:                       # noqa: BLE001
+                host = ""
+        if not host:
+            return None
+        h, _, port = str(host).partition(":")
+        try:
+            with socket.create_connection((h, int(port or 443)), timeout=timeout):
+                return True
+        except (OSError, ValueError):
+            return False
+
+    def _wait_network(self, job: ChatJob, adapter) -> bool:
+        """A run ended because the network was gone: say so calmly, wait for it with backoff (NET_BACKOFF_S, up to
+        NET_WAIT_MAX_S for this message; Stop ends the wait), then continue the same session from the last finished
+        step (continue_prompt), or send the request again when nothing had run. False: stopped, or no network."""
+        since = time.time()
+        err = job.net_error or job.error or ""
+        job.net_error = job.net_error or err
+        self._add(job, {"t": "wait", "kind": "network", "text": "Waiting for the network… resumes on its own",
+                        "detail": _short(err, 200), "max_s": round(NET_WAIT_MAX_S - job.net_waited)})
+        online = False
+        while self._can_wait(job):                   # the attempt count lives on the job: a drop right after a
+            attempt = job.net_attempts               # resume waits longer, never the first backoff step again
+            pause = NET_BACKOFF_S[min(attempt, len(NET_BACKOFF_S) - 1)]
+            pause = min(pause, max(1.0, NET_WAIT_MAX_S - job.net_waited))
+            job.waiting_net = {"since": since, "next": time.time() + pause, "attempt": attempt + 1}
+            job.live = {"kind": "wait", "name": "network", "chars": 0, "text": ""}
+            end = time.time() + pause
+            while time.time() < end and not job.stop_asked:
+                time.sleep(min(0.25, max(0.0, end - time.time())))
+            job.net_waited += pause
+            job.net_attempts += 1
+            if job.stop_asked:
+                break
+            ok = self._online(adapter)
+            if ok is not False:                       # reachable, or no host to test: try the agent again
+                online = True
+                break
+        job.waiting_net = None
+        job.live = None
+        if job.stop_asked or not online:
+            return False
+        job.net_resumes += 1
+        job.call_started.clear()                      # the dropped run's calls never answer: no stale "Running <tool>"
+        got = continue_prompt(job.events, self._head(job.project)) if any(
+            e.get("t") == "tool" for e in job.events) else None
+        job.error, job.net_error = None, ""
+        if got is not None:
+            prompt, info = got
+            job.message, job.bare = prompt, True
+            self._add(job, {"t": "user", "text": prompt, "resume": dict(info, auto=True, why="network",
+                                                                         waited_s=round(time.time() - since))})
+        else:                                         # nothing ran: the request itself again (marked, not shown twice)
+            self._add(job, {"t": "user", "text": job.message, "resume": {"auto": True, "why": "network", "again": True,
+                                                                          "waited_s": round(time.time() - since)}})
+        return True
+
+    def _run_inline(self, job: ChatJob, adapter, again: bool = False) -> None:
+        """An API agent: the loop runs in this thread (form/agents/api.py); its events take the same path as a CLI's.
+        again: the end-of-run gate's continuation (the question watcher is already running)."""
+        from .agents.api import Control, SessionGone
+        c = self.cfg.get("chat", {})
+        cwd = self.store.dir(job.conversation) if job.conversation else self.data
+        had_history = again or (bool(job.conversation) and self.store.meta(job.conversation).get("messages", 0) > 1)
+        if job.conversation and not again:
+            threading.Thread(target=self._watch_asks, args=(job,), daemon=True, name=f"form-ask-{job.id}").start()
+        failure = None
+        try:
+            for attempt in (1, 2):
+                fdir = self.store.files_dir(job.conversation) if job.conversation else cwd
+                files = [fdir / a["file"] for a in job.attachments]
+                run = Run(message=self._prompt(job, with_recap=had_history and not job.session),
+                          system=self._system(job),
+                          model=job.model, effort=job.effort, session=job.session, cwd=cwd, scratch=cwd, mcp=self._mcp(job),
+                          tool_timeout_s=self._ask_timeout() + 300, web=False,
+                          budget_usd=float(c.get("budget_usd_per_message", 3.0)),
+                          images=[f for f, a in zip(files, job.attachments) if a["kind"] == "image"], files=files)
+                job.parser = None
+                job.proc = Control()
+                try:
+                    failure = adapter.execute(run, self._cfgd(), lambda evs: self._events(job, evs), job.proc)
+                except SessionGone:
+                    if attempt == 1 and job.session:      # the saved history is gone: send again with a transcript
+                        job.session = None
+                        if job.conversation:
+                            self.store.update(job.conversation, session=None, session_agent=None)
+                        continue
+                    raise
+                break
+            self._close_asks(job)
+            if job.stop_asked:
+                if not any(e["t"] == "end" for e in job.events[1:]):
+                    self._add(job, {"t": "end", "stopped": True, "cost_usd": None, "steps": job.steps,
+                                    "seconds": round(time.time() - job.started, 1), "agent": job.agent})
+                job.state = "stopped"
+            elif failure and is_network_error(str(failure.get("message", "")) + " " + str(failure.get("detail", "")))\
+                    and self._can_wait(job):
+                job.net_error = str(failure["message"])
+                if self._wait_network(job, adapter):
+                    return self._run_inline(job, adapter, again=True)
+                if job.stop_asked:
+                    self._add(job, {"t": "end", "stopped": True, "cost_usd": None, "steps": job.steps,
+                                    "seconds": round(time.time() - job.started, 1), "agent": job.agent})
+                    job.state = "stopped"
+                else:
+                    job.error = job.net_error
+                    self._add(job, {"t": "error", "text": job.error, "kind": "network",
+                                    "hint": "Retry continues from the last finished step."})
+                    job.state = "failed"
+                job.net_error = ""
+            elif failure:
+                job.error = failure["message"]
+                self._add(job, {"t": "error", "text": failure["message"], "hint": failure.get("hint", "")})
+                job.state = "failed"
+            elif self._gate(job):
+                return self._run_inline(job, adapter, again=True)
+            else:
+                job.state = "done"
+        except (OSError, ConversationError, RuntimeError, ValueError) as e:
+            job.error = str(e) or type(e).__name__
+            self._add(job, {"t": "error", "text": job.error})
+            job.state = "failed"
+        finally:
+            job.live = None
+            self._close_asks(job)
+
+    def _add(self, job: ChatJob, ev: dict) -> None:
+        if job.conversation:
+            try:
+                ev = self.store.append(job.conversation, ev)
+            except ConversationError:
+                ev = dict(ev, ts=time.time())       # the conversation was deleted while it ran
+        else:
+            ev = dict(ev, ts=time.time())
+        job.events.append(ev)
+
+    def _event(self, job: ChatJob, line: str) -> None:
+        """One line of the CLI's output: update what is live, save what is finished."""
+        if job.parser is None:
+            job.parser = self.adapters[job.agent].parser()
+        self._events(job, job.parser.finish() if line is None else job.parser.feed(line))
+
+    def _events(self, job: ChatJob, evs: list[dict]) -> None:
+        """FORM events from an agent (a CLI's parsed output, or an API agent directly): update what is live, save the rest."""
+        adapter = self.adapters[job.agent]
+        for ev in evs:
+            t = ev["t"]
+            if t == "live":
+                job.live = ev["live"]
+                continue
+            if ev.get("session"):
+                if job.session != ev["session"]:
+                    job.session = ev["session"]
+                    if job.conversation:
+                        try:
+                            self.store.update(job.conversation, session=job.session, session_agent=job.agent)
+                        except ConversationError:
+                            pass
+            if t == "session":
+                continue
+            ev = {k: v for k, v in ev.items() if k != "session"}
+            if t == "start":
+                ev["agent"] = job.agent
+                ev["asked"] = job.model
+                if getattr(job, "_effort_why", ""):
+                    ev["effort"], ev["effort_why"] = job._effort_picked, job._effort_why
+                if ev.get("model"):               # learned once the reply finishes: a model that fails is not kept
+                    job.model_id = ev["model"]
+                    ev["label"] = adapter.model_label(ev["model"])
+            elif t == "tool":
+                job.steps += 1
+                job.tools[ev.get("id")] = ev.get("name", "")
+                job.call_started[ev.get("id")] = time.time()
+                job.inputs[ev.get("id")] = ev.get("input", "")
+                args = ev.pop("args", None)        # whole, from the adapter: kept beside the conversation, never in the event
+                if job.plan is None:
+                    job.plan = self._plan_of(job.conversation)
+                step = cite.step_for(job.plan, ev.get("name", ""), args if args is not None else ev.get("input", ""), job.plan_done)
+                if step:
+                    job.step_of[ev.get("id")] = step
+                    ev["step"] = dict(step, status="active")
+                if self._keep_call(job.conversation, ev.get("id"), ev.get("name", ""), args):
+                    ev["retry"] = True
+            elif t == "result":
+                full = ev.pop("full", "") or ""
+                t0 = job.call_started.pop(ev.get("id"), None)
+                if t0 is not None:                # how long it took: the live block's recent steps, and the record
+                    ev["s"] = round(time.time() - t0, 1)
+                    job.recent.append({"name": ev.get("name") or job.tools.get(ev.get("id"), ""), "s": ev["s"],
+                                       "ok": bool(ev.get("ok"))})
+                    del job.recent[:-8]
+                self._enrich(job, ev, full)
+                # what the reply rests on is read here, from the call and its result (form/cite.py)
+                src = cite.source_of(ev.get("name", ""), job.inputs.get(ev.get("id")), full, bool(ev.get("ok")))
+                if src:
+                    ev["source"] = src
+                if ev.get("name") == "plan_design" and ev.get("ok"):
+                    steps = cite.plan_steps(full)
+                    if steps:
+                        ev["plan"] = steps
+                        ev["plan_steps"] = job.plan = cite.plan_rows(full)      # a new plan: its steps start over
+                        job.plan_done, job.step_of = set(), {}
+                step = job.step_of.get(ev.get("id"))
+                if step:                          # the call served a step of the plan: done, or failed
+                    ev["step"] = dict(step, status="done" if ev.get("ok") else "failed")
+                    if ev.get("ok"):
+                        job.plan_done.add(step["n"])
+                    self._plan_marks(ev, job.plan or [])
+                if ev.get("name") == "design_brief" and ev.get("ok"):
+                    reqs = cite.brief_requirements(full)      # what the contract will check (Designing.qml)
+                    if reqs:
+                        ev["brief"] = reqs
+                self._note_verdicts(job, ev, full)
+                if ev.get("name") == "suggest_replies" and ev.get("ok"):
+                    opts = self._suggestions(full)
+                    self._add(job, ev)
+                    if opts:
+                        self._add(job, {"t": "suggest", "options": opts})
+                    continue
+            elif t == "error" and self._limit(job, str(ev.get("text", ""))):
+                card = self._limit(job, str(ev.get("text", "")))   # the CLI's own words carry an upsell: replace them
+                job.error = card["message"]
+                ev = {"t": "error", "text": card["message"], "hint": card["hint"], "kind": "usage_limit",
+                      "agent": card["agent"], "until": card["until"], "again": card.get("again")}
+            elif t == "end":
+                if ev.get("cost_scope") == "session" and ev.get("cost_total_usd") is not None:
+                    # a running session total: the store keeps each session's last total and saves this run's own
+                    ev["cost_session"], ev["cost_resumed"] = job.session, job.session0
+                    if not job.conversation:
+                        ev["cost_usd"] = run_cost(ev["cost_total_usd"], None)
+                job.cost = ev.get("cost_usd")
+                err = ev.pop("error", None)
+                ev.update({"steps": job.steps, "seconds": round(time.time() - job.started, 1), "agent": job.agent})
+                self._end_model(job, adapter, ev)
+                pid = job.project
+                h1 = self._head(pid)
+                if pid and h1 is not None and h1 != job.head0:
+                    ev["change"] = {"project": pid, "from": job.head0, "to": h1}
+                if job.conversation and not err:          # what the Sources say beyond the numbered rows (form/cite.py)
+                    try:
+                        rows = cite.extra_rows(self.store.events(job.conversation))
+                    except ConversationError:
+                        rows = []
+                    if rows:
+                        ev["cite_rows"] = rows
+                self._add(job, ev)
+                job.cost = job.events[-1].get("cost_usd")       # the run's own spend, worked out by the store
+                from . import usage_signal                     # agent, model, effort, cost (form/usage_signal.py)
+                usage_signal.on_chat(job.project, job.agent, getattr(job, "model_id", None) or job.model, job.effort,
+                                     job.cost, _tokens(ev))
+                if err and _model_unavailable(str(err)):
+                    job.error = self._drop_model(job, str(err))
+                    self._add(job, {"t": "error", "text": job.error})
+                elif err and is_budget_stop(str(err)):         # never the raw "error_max_budget_usd"
+                    card = self._budget(job, ev)
+                    job.error = card["message"]
+                    self._add(job, {"t": "error", "text": card["message"], "hint": card["hint"], "kind": "budget"})
+                elif err and is_network_error(str(err)) and self._can_wait(job):
+                    job.error = str(err)                     # _run waits for the network and resumes (no card yet)
+                    job.net_error = str(err)
+                elif err and self._limit(job, str(err)):       # a usage limit: a calm card, no upsell text
+                    card = self._limit(job, str(err))
+                    said = job.error == card["message"]          # the stream already said it as an error event
+                    job.error = card["message"]
+                    if not said:
+                        self._add(job, {"t": "error", "text": card["message"], "hint": card["hint"], "kind": "usage_limit",
+                                    "agent": card["agent"], "until": card["until"], "again": card.get("again")})
+                elif err:
+                    job.error = str(err)
+                    self._add(job, {"t": "error", "text": job.error})
+                else:
+                    if job.model_id and job.model_id != job.model:
+                        self.learned.learn(job.agent, job.model, job.model_id, adapter.model_label(job.model_id))                          # a reply came: this model goes first in the menu and is the agent's last
+                    used = job.model or "default"
+                    if used == "default" and getattr(adapter, "inline", False) and job.model_id:
+                        used = job.model_id           # an API provider's Default is its last-used model: name it
+                    self.recent.use(job.agent, used)
+                continue
+            if t == "text":
+                for pid in job.said_since:
+                    job.said_since[pid] += "\n" + str(ev.get("text", ""))
+            self._add(job, ev)
+
+    # ---- end-of-run gate ---------------------------------------------------------------------------------------
+    def _note_verdicts(self, job: ChatJob, ev: dict, full: str) -> None:
+        """A tool result that reports checks: remember each design's FAIL rows (the latest report wins, so a fix
+        clears them) and start listening for the agent to report them."""
+        if not ev.get("ok"):
+            return
+        for rep in verdict_mod.fails(full):
+            pid = rep["project"] or job.project or ""
+            if rep["rows"]:
+                job.fails[pid] = rep["rows"]
+                job.said_since[pid] = ""
+                ev.setdefault("verdict", {"project": pid, "verdict": rep["verdict"], "blocking": rep["rows"]})
+            else:
+                job.fails.pop(pid, None)
+                job.said_since.pop(pid, None)
+
+    def unreported(self, job: ChatJob) -> dict:
+        """{project: FAIL rows} the agent's reply has not reported since the result that showed them."""
+        return {pid: rows for pid, rows in job.fails.items()
+                if not verdict_mod.acknowledged(rows, job.said_since.get(pid, ""))}
+
+    def _gate(self, job: ChatJob) -> bool:
+        """A reply that ends on FAIL rows it did not report gets one continuation that asks the agent to fix them or
+        say so; never a second one ([chat] fail_gate = false turns the gate off). True when the continuation starts:
+        the caller runs the agent again with job.message."""
+        if job.gated or job.stop_asked or not self.cfg.get("chat", {}).get("fail_gate", True):
+            return False
+        open_ = self.unreported(job)
+        if not open_:
+            return False
+        job.gated = job.gating = True
+        job.message = verdict_mod.continuation(open_)
+        n = sum(len(r) for r in open_.values())
+        self._add(job, {"t": "gate", "fails": open_, "text": job.message,
+                        "note": f"The reply ended with {n} failing check{'s' if n != 1 else ''} it did not report; "
+                                "Form Studio asked the agent once to fix or report them."})
+        for pid in open_:                      # what the agent says now is what counts
+            job.said_since[pid] = ""
+        return True
+
+    def _effort(self, job: ChatJob, adapter, exe: str) -> str:
+        """The effort this message runs at: the conversation's, raised for a hard task (a mesh to make editable, a
+        mechanism, a styled form, several parts) when [chat] auto_effort is on (the default). Said in the
+        reply's start event when it changes."""
+        if not self.cfg.get("chat", {}).get("auto_effort", True) or getattr(job, "_effort_picked", None) is not None:
+            return getattr(job, "_effort_picked", None) or job.effort
+        from .agents import effort as effort_mod
+        try:
+            levels = adapter.efforts(self.cfg, exe) or []
+        except Exception:
+            levels = []
+        eff, why = effort_mod.pick(job.message, job.attachments, job.effort, levels)
+        job._effort_picked = eff
+        job._effort_why = why                          # shown on the reply's start event
+        return eff
+
+    def _budget(self, job: ChatJob, end: dict | None = None) -> dict:
+        try:
+            cap = float(self.cfg.get("chat", {}).get("budget_usd_per_message", 3.0))
+        except (TypeError, ValueError):
+            cap = None
+        try:
+            made = sorted(self._project_ids() - (job.before or set())) if getattr(job, "before", None) is not None else []
+        except Exception:
+            made = []
+        return budget_card(cap, job.cost, made, (end or {}).get("change"))
+
+    def _limit(self, job: ChatJob, text: str) -> dict | None:
+        """The agent hit its plan's usage limit: {kind, agent, until, message, hint} without the CLI's upsell text,
+        naming the designs this run made (they are kept). None when the error is something else."""
+        from .agents import limits
+        if not limits.is_usage_limit(text):
+            return None
+        who = getattr(self.adapters.get(job.agent), "label", None) or job.agent
+        try:
+            made = sorted(self._project_ids() - (job.before or set()))
+        except Exception:
+            made = []
+        return limits.usage_limit(text, who, made)
+
+    def _drop_model(self, job: ChatJob, err: str) -> str:
+        """The account cannot use the model this conversation asked for. Forget it (so it is no one's default) and
+        switch the conversation to Default, so the next message is answered instead of failing the same way."""
+        bad = job.model if job.model and job.model != "default" else job.model_id
+        self.learned.forget(job.agent, job.model or "default")
+        if bad:
+            self.recent.drop(job.agent, bad)
+        if job.conversation and job.model and job.model != "default":
+            try:
+                self.store.update(job.conversation, model="default")
+            except ConversationError:
+                pass
+        who = getattr(self.adapters.get(job.agent), "label", None) or job.agent
+        return (f"{who} cannot use the model “{bad}” with this account, so nothing was sent to it. "
+                "This conversation now uses Default; send the message again, or pick another model in the menu.")
+
+    def _end_model(self, job: ChatJob, adapter, ev: dict) -> None:
+        """Name the model on the reply's footer: from the stream, or from the CLI's own files when it did not say."""
+        model = ev.pop("model", None) or job.model_id
+        if not model:
+            try:
+                model = adapter.resolve_model(job.session)
+            except Exception:
+                model = None
+            if model and job.conversation:
+                try:
+                    self.store.update(job.conversation, resolved_model=model, resolved_agent=job.agent)
+                except ConversationError:
+                    pass
+        if model:
+            job.model_id = model
+            ev["model"], ev["label"] = model, adapter.model_label(model)
+
+    @staticmethod
+    def _suggestions(full: str) -> list[str]:
+        try:
+            d = json.loads(full)
+            opts = d.get("shown") if isinstance(d, dict) else None
+        except ValueError:
+            opts = None
+        if opts is None:
+            m = re.search(r"\[.*\]", full, re.S)
+            try:
+                opts = json.loads(m.group(0)) if m else []
+            except ValueError:
+                opts = []
+        return ask_mod.clean_suggestions(opts if isinstance(opts, list) else [])
+
+    def _enrich(self, job: ChatJob, ev: dict, full: str) -> None:
+        """Make a tool result useful to the page: the render it produced, the project it created."""
+        name = job.tools.get(ev.get("id"), "")
+        ev["name"] = name
+        m = re.search(r"File: (.+?\.png)\s*$", full.strip())
+        if m and ev.get("ok"):
+            try:
+                f = Path(m.group(1)).resolve()
+                rel = f.relative_to(self.data.resolve())
+                if len(rel.parts) == 4 and rel.parts[1:3] == ("artifacts", "renders") and f.is_file():
+                    ev["img"] = {"project": rel.parts[0], "file": rel.parts[3]}
+            except (OSError, ValueError):
+                pass
+        if name in ("create_design", "update_design", "build_candidates") and ev.get("ok"):
+            left = left_out(full)                   # features a partial build left out: a calm line, not an error
+            if left:
+                ev["left_out"] = left
+        if name == "propose_concepts" and ev.get("ok"):         # the app opens the concepts view for this group
+            m = re.search(r'"id"\s*:\s*"([0-9a-f]{10})"', full)
+            if m:
+                ev["concepts"] = {"group": m.group(1)}
+                if job.conversation:            # the pick (form/concepts.py) finds this conversation by the group
+                    try:
+                        groups = list(self.store.meta(job.conversation).get("concepts") or [])
+                        if m.group(1) not in groups:
+                            self.store.update(job.conversation, concepts=groups + [m.group(1)])
+                    except ConversationError:
+                        pass
+        if job.conversation:
+            # Form Studio's MCP server records every design a tool makes, picks, copies or reconstructs in this
+            # conversation the moment it does (conversations.made, from $FORM_CONVERSATION) and puts it in front. The
+            # result that did it carries the project, and the conversation follows it: the next message is about
+            # that design (the ones before stay listed in `designs` and `projects`).
+            try:
+                front = self.store.meta(job.conversation).get("project")
+            except ConversationError:
+                front = None
+            if front and front != job.project:
+                ev["project"] = front
+                job.project = front
+
+
+def left_out(full: str) -> list:
+    """The features a design tool's result says it left out (a partial build, form/featureprog.py), each with the
+    reason the build measured: [{"feature", "reason"}]. Read from the result's JSON; [] when there is none."""
+    i = full.find("{")
+    if i < 0 or '"partial"' not in full:
+        return []
+    try:
+        d, _ = json.JSONDecoder().raw_decode(full[i:])
+    except ValueError:
+        return []
+    part = d.get("partial") if isinstance(d, dict) else None
+    if not isinstance(part, dict) and isinstance(d, dict) and isinstance(d.get("project"), dict):
+        part = d["project"].get("partial")
+    if not isinstance(part, dict):
+        return []
+
+    def why(x: dict) -> str:
+        diag = x.get("diagnosis") if isinstance(x.get("diagnosis"), dict) else {}
+        r = " ".join(str(diag.get("summary") or x.get("message") or "").split())
+        if len(r) <= 240:
+            return r
+        cut = r[:240]                              # whole sentences: never stop mid-sentence
+        end = max(cut.rfind(". "), cut.rfind("; "))
+        return cut[:end + 1] if end > 40 else cut[:cut.rfind(" ")].rstrip(" ,;:") + "\u2026"
+    rows = [{"feature": str(x.get("feature") or ""), "reason": why(x)} for x in part.get("skipped") or [] if isinstance(x, dict)]
+    if not rows and part.get("failed"):
+        rows = [{"feature": str(part["failed"]), "reason": why(part)}]
+    return [r for r in rows if r["feature"]][:8]
+
+
+# ---- command line: `form chat …`, `form conversations …` ----------------------------------------------------------
+
+def main_chat(argv: list[str]) -> int:
+    """form chat "message" [--project ID] [--conversation ID] [--model X] [--agent ID] [--effort L]
+    [--attach FILE ...] [--json]: send one message, stream the reply, save the conversation.
+    form chat --resume --conversation ID: retry its last request from the last finished step (Chat.resume)."""
+    import argparse
+    from . import config
+    ap = argparse.ArgumentParser(prog="form chat", description="Send one message to an agent with Form Studio's tools; the conversation is saved.")
+    ap.add_argument("message", nargs="?", default="")
+    ap.add_argument("--resume", action="store_true",
+                    help="retry the conversation's last request: continue from the last finished step when tool calls "
+                         "already ran (the request is not sent again), else send it again")
+    ap.add_argument("--project")
+    ap.add_argument("--conversation", help="continue this conversation (id from `form conversations list`)")
+    ap.add_argument("--agent", help="an agent CLI (claude, codex, gemini, cursor, opencode, qwen, copilot) or an API provider "
+                                    "(anthropic, openai, google, openrouter, mistral, xai, deepseek, groq, ollama, lmstudio, "
+                                    "llamacpp), or a provider you added (custom-<name>, see `form providers list`); default: [chat] agent")
+    ap.add_argument("--model", help="a model alias or id the agent accepts (default: [chat] model)")
+    ap.add_argument("--effort")
+    ap.add_argument("--attach", action="append", default=[], metavar="FILE", help="image, PDF, part, mesh, scan or zip (any format `form formats` lists; repeat)")
+    ap.add_argument("--json", action="store_true", help="print one JSON event per line instead of text")
+    a = ap.parse_args(argv)
+    cfg = config.load()
+    from .setup import mcp_command
+    chat = Chat(cfg, Path(cfg["data"]["dir"]), mcp_command())
+
+    def fail(msg: str) -> int:
+        print(json.dumps({"error": {"message": msg}}, ensure_ascii=False), file=sys.stderr if not a.json else sys.stdout)
+        return 2
+    try:
+        cid = a.conversation
+        if a.resume:
+            if not cid:
+                return fail("--resume needs --conversation ID (from `form conversations list`).")
+            interactive = not a.json and sys.stdin.isatty()
+            job = chat.resume(cid, a.agent, a.model, a.effort, ask=interactive)
+            return stream(chat, job, a.json, interactive)
+        if not a.message.strip():
+            return fail("Write a message, or pass --resume --conversation ID.")
+        if a.attach:
+            if not cid:
+                d = chat.status()["default"]
+                ag = a.agent or d["agent"]
+                mine = ag == d["agent"]                    # defaults for model and effort are the default agent's
+                cid = chat.store.create(a.project, ag, a.model or (d["model"] if mine else "default"),
+                                        a.effort or (d["effort"] if mine else ""))["id"]
+            ids = [chat.store.attach(cid, Path(f))["id"] for f in a.attach]
+        else:
+            ids = []
+        interactive = not a.json and sys.stdin.isatty()     # someone at this terminal can answer the agent's questions
+        job = chat.send(a.message, cid, a.project, a.agent, a.model, a.effort, ids, ask=interactive)
+    except (RuntimeError, ConversationError) as e:
+        return fail(str(e))
+    return stream(chat, job, a.json, interactive)
+
+
+def stream(chat: "Chat", job: ChatJob, as_json: bool, interactive: bool) -> int:
+    """Print a running message until it ends: text as it streams, steps and questions on stderr; or JSON events.
+    Shared by `form chat` and `form start`."""
+    seen, shown_live = 1, 0
+    shown_at, last_line = time.time(), ""
+    if as_json:
+        print(json.dumps({"t": "conversation", "id": job.conversation, "job": job.id, "agent": job.agent, "model": job.model}), flush=True)
+    try:
+        while True:
+            running = job.state == "running"
+            evs = job.events[seen:]
+            seen += len(evs)
+            for ev in evs:
+                if as_json:
+                    print(json.dumps(ev, ensure_ascii=False, default=str), flush=True)
+                    continue
+                t = ev["t"]
+                if t == "start":
+                    name = ev.get("label") or ev.get("model") or "not reported"
+                    print(f"[{ev.get('agent')} · model {name}]", file=sys.stderr, flush=True)
+                elif t == "ask" and interactive:
+                    _ask_terminal(chat, job, ev)
+                elif t == "suggest":
+                    print("  next: " + " | ".join(ev.get("options", [])), file=sys.stderr, flush=True)
+                elif t == "text":
+                    print(ev["text"][shown_live:] if shown_live else ev["text"], flush=True)
+                    shown_live = 0
+                elif t == "tool":
+                    print(f"  · {ev['name']} {ev.get('input', '')}", file=sys.stderr, flush=True)
+                elif t == "error":
+                    print(f"error: {ev['text']}", file=sys.stderr, flush=True)
+                elif t == "wait":
+                    print(f"  … {ev.get('text', 'Waiting')}", file=sys.stderr, flush=True)
+                elif t == "user" and ev.get("resume"):
+                    r = ev["resume"]
+                    print("  ↻ resumed" + (f" after {r['step']}" if r.get("step") else "")
+                          + (f" (r{int(r['head']):02d})" if r.get("head") else ""), file=sys.stderr, flush=True)
+                elif t == "end":
+                    cost = ("cost not reported" if ev.get("cost_usd") is None else "under $0.01" if ev["cost_usd"] < 0.01 else f"${ev['cost_usd']:.2f}")
+                    print(f"[{ev.get('steps', 0)} steps · {cost} · {ev.get('seconds')} s"
+                          + (" · stopped" if ev.get("stopped") else "") + f" · conversation {job.conversation}]", file=sys.stderr, flush=True)
+            if not as_json and running and time.time() - shown_at >= 15:     # a long wait says what it waits on
+                shown_at = time.time()
+                line = progress_line(chat.progress(job))
+                if line and line != last_line:
+                    print(f"  … {line}", file=sys.stderr, flush=True)
+                    last_line = line
+            L = job.live
+            if not as_json and L and L.get("kind") == "text" and len(L.get("text", "")) > shown_live and len(L["text"]) < 20000:
+                sys.stdout.write(L["text"][shown_live:])
+                sys.stdout.flush()
+                shown_live = len(L["text"])
+            if not running and seen >= len(job.events):
+                break
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        chat.stop(job.id)
+        time.sleep(0.5)
+    if as_json:
+        print(json.dumps({"t": "done", "state": job.state, "conversation": job.conversation, "session": job.session,
+                          "cost_usd": job.cost, "error": job.error}, ensure_ascii=False), flush=True)
+    return 0 if job.state == "done" else 1
+
+
+def progress_line(pr: dict | None) -> str:
+    """Chat.progress in one line: "edit_design 41 s · Exporting STEP and STL 38 s of up to 412 s · plan 5/12"."""
+    if not pr:
+        return ""
+    parts = []
+    tool, w = pr.get("tool"), pr.get("waiting") or {}
+    if tool:
+        parts.append(f"{tool['name']} {tool['s']:.0f} s")
+    if w:
+        t = w.get("text") or w.get("kind") or ""
+        if w.get("of") and w.get("i") is not None:
+            t += f" ({int(w['i']) + 1} of {w['of']})"
+        if isinstance(w.get("s"), (int, float)) and w.get("kind") not in ("model", "person"):
+            t += f" {w['s']:.0f} s" + (f" of up to {w['limit']:.0f} s" if w.get("limit") else "")
+        if w.get("kind") == "network" and w.get("next_s") is not None:
+            t += f" (next try in {w['next_s']} s)"
+        parts.append(t)
+    if pr.get("plan"):
+        parts.append(f"plan {pr['plan']['n']}/{pr['plan']['of']}")
+    return " · ".join(p for p in parts if p)
+
+
+def ask_parse(reply: str, q: dict) -> tuple[list[str], str]:
+    """A terminal answer: numbers pick choices ("1" or "1,3"), anything else is the answer in words."""
+    cs, r = q.get("choices") or [], reply.strip()
+    nums = [x for x in re.split(r"[,\s]+", r) if x]
+    if cs and nums and all(x.isdigit() and 1 <= int(x) <= len(cs) for x in nums):
+        picked = [cs[int(x) - 1] for x in nums]
+        return (picked if q.get("multi") else picked[:1]), ""
+    if cs and r in cs:
+        return [r], ""
+    return [], r
+
+
+def _ask_terminal(chat: "Chat", job: ChatJob, q: dict) -> None:
+    if q.get("kind") == "measure":
+        return _measure_terminal(chat, job, q)
+    print("\n? " + q.get("question", ""), file=sys.stderr, flush=True)
+    if q.get("why"):
+        print("  (" + q["why"] + ")", file=sys.stderr, flush=True)
+    for i, c in enumerate(q.get("choices") or [], 1):
+        print(f"  {i}. {c}", file=sys.stderr, flush=True)
+    hint = ("numbers, comma-separated" if q.get("multi") else "a number") if q.get("choices") else ""
+    hint += (" or " if hint else "") + "your answer" if q.get("free") else ""
+    while True:
+        try:
+            reply = input(f"  answer ({hint}): ")
+        except EOFError:
+            return
+        picked, text = ask_parse(reply, q)
+        if not picked and not text:
+            continue
+        try:
+            chat.answer(job.conversation, q["id"], text, picked)
+            return
+        except ConversationError as e:
+            print(f"  {e}", file=sys.stderr, flush=True)
+            if "Pick" not in str(e):
+                return
+
+
+def _measure_terminal(chat: "Chat", job: ChatJob, q: dict) -> None:
+    """A measurement question in a terminal: the number, then how it was measured. The MCP tool commits it."""
+    unit = q.get("unit") or "mm"
+    print("\n? " + q.get("question", ""), file=sys.stderr, flush=True)
+    for line in (q.get("where"), q.get("why")):
+        if line:
+            print("  (" + line + ")", file=sys.stderr, flush=True)
+    if q.get("tolerance_mm"):
+        print(f"  to within ±{q['tolerance_mm']:g} mm", file=sys.stderr, flush=True)
+    while True:
+        try:
+            value = ask_mod.parse_number(input(f"  value ({unit}): "))
+            if value is None:
+                continue
+            m = input("  measured with (calipers, ruler, tape, estimate): ").strip().lower()
+        except EOFError:
+            return
+        if m not in ask_mod.METHODS:
+            continue
+        try:
+            chat.answer(job.conversation, q["id"], f"{value:g}", [m], extra={"value": value, "method": m})
+            return
+        except ConversationError as e:
+            print(f"  {e}", file=sys.stderr, flush=True)
+            return
+
+
+def main_conversations(argv: list[str]) -> int:
+    """form conversations list [--project ID] [--thread ID] [--search TEXT] | show ID | delete ID | rename ID TITLE
+    | pin ID [--off] | fork ID [--at N] [--project ID] [--reason TEXT] | designs ID | migrate [--dry-run] [--no-families]"""
+    import argparse
+    from . import config
+    ap = argparse.ArgumentParser(prog="form conversations", description="Saved conversations (JSON).")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    ls = sub.add_parser("list")
+    ls.add_argument("--project")
+    ls.add_argument("--involving", help="every conversation that made or touched this design")
+    ls.add_argument("--search")
+    ls.add_argument("--thread")
+    ds = sub.add_parser("designs", help="the designs a conversation made or touched, in order, with role and state")
+    ds.add_argument("id")
+    mg = sub.add_parser("migrate", help="rebuild `designs` for older conversations, clear empty ones, join each "
+                                        "request's designs into one family")
+    mg.add_argument("--dry-run", action="store_true", help="say what would change; write nothing")
+    mg.add_argument("--no-families", action="store_true", help="leave the designs' families as they are")
+    fk = sub.add_parser("fork")
+    fk.add_argument("id")
+    fk.add_argument("--at", type=int)
+    fk.add_argument("--project")
+    fk.add_argument("--reason", default="")
+    for name in ("show", "delete", "pin"):
+        p = sub.add_parser(name)
+        p.add_argument("id")
+        if name == "pin":
+            p.add_argument("--off", action="store_true")
+    rn = sub.add_parser("rename")
+    rn.add_argument("id")
+    rn.add_argument("title")
+    a = ap.parse_args(argv)
+    cfg = config.load()
+    store = Conversations(Path(cfg["data"]["dir"]))
+
+    def out(obj):
+        print(json.dumps(obj, indent=1, default=str, ensure_ascii=False))
+    try:
+        if a.cmd == "list":
+            out(store.list(a.project, a.search, thread=a.thread, involving=a.involving))
+        elif a.cmd == "designs":
+            out({"conversation": a.id, "project": store.meta(a.id).get("project"), "designs": store.designs(a.id)})
+        elif a.cmd == "migrate":
+            out(store.migrate(dry_run=a.dry_run, families=not a.no_families))
+        elif a.cmd == "fork":
+            out(store.fork(a.id, a.at, a.project, a.reason))
+        elif a.cmd == "show":
+            out(store.get(a.id))
+        elif a.cmd == "delete":
+            store.delete(a.id)
+            out({"deleted": a.id})
+        elif a.cmd == "rename":
+            out(store.rename(a.id, a.title))
+        elif a.cmd == "pin":
+            out(store.pin(a.id, not a.off))
+    except ConversationError as e:
+        out({"error": {"message": str(e)}})
+        return 2
+    return 0

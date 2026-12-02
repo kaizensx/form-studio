@@ -1,0 +1,363 @@
+{
+ "site": "https://kaizensx.github.io/form-studio/",
+ "docs": "https://kaizensx.github.io/form-studio/docs/",
+ "repo": "https://github.com/kaizensx/form-studio",
+ "icon": "https://raw.githubusercontent.com/kaizensx/form-studio/main/form/app/assets/icon-64.png",
+ "invite": "https://discord.gg/b6ZgyndkmS",
+ "names": {
+  "welcome": "welcome",
+  "rules": "rules",
+  "guides": "guides",
+  "roles": "roles",
+  "general": "general",
+  "showcase": "show-and-tell",
+  "help": "help",
+  "ideas": "ideas",
+  "challenges": "weekly-challenge",
+  "lounge": "Lounge",
+  "agents": "agents-and-models",
+  "mesh-to-cad": "mesh-to-cad",
+  "game-assets": "game-assets",
+  "printers": "printing",
+  "announcements": "announcements",
+  "releases": "releases",
+  "github": "github",
+  "contributing": "contributing",
+  "mod-log": "mod-log"
+ },
+ "roles": {
+  "Maintainer": "Maintainer",
+  "Moderator": "Moderator",
+  "Contributor": "Contributor",
+  "Recipe author": "Recipe author",
+  "Challenge winner": "Challenge winner",
+  "Architect": "Architect",
+  "Assembly": "Assembly",
+  "Solid": "Solid",
+  "Extrude": "Extrude",
+  "Sketch": "Sketch",
+  "macOS": "macOS",
+  "Windows": "Windows",
+  "Linux": "Linux",
+  "Claude Code": "Claude Code",
+  "Codex": "Codex",
+  "Gemini CLI": "Gemini CLI",
+  "Model API": "Model API",
+  "Local models": "Local models",
+  "Game dev": "Game dev",
+  "3D printing": "3D printing",
+  "Release pings": "Release pings",
+  "Challenge pings": "Challenge pings",
+  "🛠️ Maintainer": "Maintainer",
+  "🧑‍💻 Contributor": "Contributor",
+  "🧩 Recipe author": "Recipe author",
+  "🏆 Challenge winner": "Challenge winner",
+  "🏗️ Architect": "Architect",
+  "⚙️ Assembly": "Assembly",
+  "🧊 Solid": "Solid",
+  "🧱 Extrude": "Extrude",
+  "📐 Sketch": "Sketch",
+  "🍎 macOS": "macOS",
+  "🪟 Windows": "Windows",
+  "🐧 Linux": "Linux",
+  "🧡 Claude Code": "Claude Code",
+  "⚪ Codex": "Codex",
+  "🔷 Gemini CLI": "Gemini CLI",
+  "🔑 Model API": "Model API",
+  "🖥️ Local models": "Local models",
+  "🔔 Release pings": "Release pings",
+  "🏁 Challenge pings": "Challenge pings",
+  "🖨️ Other printer": "3D printing",
+  "Other printer": "3D printing"
+ },
+ "role_emoji": {
+  "macOS": "🍎",
+  "Windows": "🪟",
+  "Linux": "🐧",
+  "Claude Code": "🧡",
+  "Codex": "⚪",
+  "Gemini CLI": "🔷",
+  "Model API": "🔑",
+  "Local models": "🖥️",
+  "Game dev": "🎮",
+  "3D printing": "🖨️",
+  "Release pings": "🔔",
+  "Challenge pings": "🏁"
+ },
+ "staff": [
+  "Maintainer",
+  "Moderator"
+ ],
+ "levels": [
+  [
+   3,
+   "Sketch"
+  ],
+  [
+   8,
+   "Extrude"
+  ],
+  [
+   15,
+   "Solid"
+  ],
+  [
+   25,
+   "Assembly"
+  ],
+  [
+   40,
+   "Architect"
+  ]
+ ],
+ "picker": [
+  [
+   "system",
+   "Your system",
+   [
+    "macOS",
+    "Windows",
+    "Linux"
+   ]
+  ],
+  [
+   "agent",
+   "Your agent or model",
+   [
+    "Claude Code",
+    "Codex",
+    "Gemini CLI",
+    "Model API",
+    "Local models"
+   ]
+  ],
+  [
+   "make",
+   "What you make",
+   [
+    "Game dev",
+    "3D printing"
+   ]
+  ],
+  [
+   "pings",
+   "Notifications",
+   [
+    "Release pings",
+    "Challenge pings"
+   ]
+  ]
+ ],
+ "guides": [
+  [
+   "Getting started",
+   "Start",
+   "Install on macOS, Windows or Linux, the first start, and your first design from description to release.",
+   "https://github.com/kaizensx/form-studio/blob/dev/docs/community/getting-started.md"
+  ],
+  [
+   "Agents and MCP: Claude Code, Codex and others",
+   "Agents",
+   "Use Form Studio from Claude Code, Codex, Gemini CLI, Cursor or any MCP client, with a model API or a local model.",
+   "https://github.com/kaizensx/form-studio/blob/dev/docs/community/agents-and-mcp.md"
+  ],
+  [
+   "Mesh to editable CAD",
+   "Create",
+   "Turn an STL, OBJ or 3MF into CAD you can change, read the report, and know what it cannot do yet.",
+   "https://github.com/kaizensx/form-studio/blob/dev/docs/community/mesh-to-cad.md"
+  ],
+  [
+   "Game assets",
+   "Create",
+   "LODs, UVs, baked maps and collision for Unreal, Unity, Godot and glTF (Beta).",
+   "https://github.com/kaizensx/form-studio/blob/dev/docs/community/game-assets.md"
+  ],
+  [
+   "Optional engines and programs",
+   "Reference",
+   "CAD-Recode, CADFit, CoACD, the CADEvolve corpus, Blender, FreeCAD, OpenSCAD and slicers: what each does, its size and its licence.",
+   "https://github.com/kaizensx/form-studio/blob/dev/docs/community/optional-engines.md"
+  ],
+  [
+   "3D printing (optional)",
+   "3D printing",
+   "Your slicer and presets, checks for printed parts, fit, print simulation and comparing printers.",
+   "https://github.com/kaizensx/form-studio/blob/dev/docs/community/printing.md"
+  ],
+  [
+   "Troubleshooting and reporting bugs",
+   "Help",
+   "Fix the common problems, ask for help well, and write a bug report that gets fixed.",
+   "https://github.com/kaizensx/form-studio/blob/dev/docs/community/troubleshooting.md"
+  ],
+  [
+   "Contributing",
+   "Project",
+   "Where contributions go, the development setup, the engineering principles and pull requests.",
+   "https://github.com/kaizensx/form-studio/blob/dev/docs/community/contributing.md"
+  ]
+ ],
+ "help_guides": {
+  "Setup": [
+   "Getting started",
+   "Troubleshooting and reporting bugs"
+  ],
+  "Agents & models": [
+   "Agents and MCP: Claude Code, Codex and others"
+  ],
+  "Designing": [
+   "Getting started"
+  ],
+  "Mesh to CAD": [
+   "Mesh to editable CAD",
+   "Optional engines and programs"
+  ],
+  "Game assets": [
+   "Game assets",
+   "Optional engines and programs"
+  ],
+  "Export & CAD exchange": [
+   "Optional engines and programs"
+  ],
+  "3D printing": [
+   "3D printing (optional)"
+  ],
+  "Bug": [
+   "Troubleshooting and reporting bugs"
+  ]
+ },
+ "docs_pages": [
+  [
+   "Features: everything Form Studio does",
+   "https://github.com/kaizensx/form-studio/blob/main/docs/FEATURES.md"
+  ],
+  [
+   "The desktop app",
+   "https://github.com/kaizensx/form-studio/blob/main/docs/APP.md"
+  ],
+  [
+   "CLI: every form command",
+   "https://github.com/kaizensx/form-studio/blob/main/docs/CLI.md"
+  ],
+  [
+   "MCP: every agent tool",
+   "https://github.com/kaizensx/form-studio/blob/main/docs/MCP.md"
+  ],
+  [
+   "AGENTS.md: the guide for coding agents",
+   "https://github.com/kaizensx/form-studio/blob/main/AGENTS.md"
+  ],
+  [
+   "Architecture",
+   "https://github.com/kaizensx/form-studio/blob/main/docs/ARCHITECTURE.md"
+  ],
+  [
+   "Compatibility and testing",
+   "https://github.com/kaizensx/form-studio/blob/main/docs/VERIFICATION.md"
+  ],
+  [
+   "Releasing: channels and versions",
+   "https://github.com/kaizensx/form-studio/blob/main/docs/RELEASING.md"
+  ],
+  [
+   "Changelog",
+   "https://github.com/kaizensx/form-studio/blob/main/CHANGELOG.md"
+  ],
+  [
+   "Contributing",
+   "https://github.com/kaizensx/form-studio/blob/main/CONTRIBUTING.md"
+  ],
+  [
+   "Licences of everything shipped or installed",
+   "https://github.com/kaizensx/form-studio/blob/dev/THIRD_PARTY_NOTICES.md"
+  ],
+  [
+   "The website and its docs",
+   "https://kaizensx.github.io/form-studio/docs/"
+  ]
+ ],
+ "xp": {
+  "message": [
+   15,
+   25
+  ],
+  "cooldown_s": 60,
+  "thanks": 25,
+  "thanks_per_day": 3,
+  "solved": 40,
+  "showcase": 30
+ },
+ "challenges": [
+  [
+   "Desk-edge cable clip",
+   "A clip that holds three cables along the edge of a desk 18–25 mm thick.",
+   "Show it on a desk, rendered or real, with the fit you chose."
+  ],
+  [
+   "A planetary gear stage",
+   "A planetary stage with a 1:4 or 1:5 ratio that a hand crank can turn.",
+   "Post the ratio, the tooth counts and the critique's numbers."
+  ],
+  [
+   "A textured grip",
+   "A handle or grip with a texture you would want to hold: knurl, ribs or a fine mesh texture.",
+   "Say which tier the texture is (CAD geometry or mesh texture) and why."
+  ],
+  [
+   "A product shell",
+   "The housing of a small product: a remote, a speaker, a mouse. Lofted, not boxy.",
+   "Show the six-view sheet and the section."
+  ],
+  [
+   "Mesh to CAD",
+   "Take an STL you own and rebuild it as editable CAD with Make editable.",
+   "Post the layer reached, the Hausdorff distance and one edit you made."
+  ],
+  [
+   "A print-in-place hinge",
+   "A case or a box with a hinge that works straight out of the build.",
+   "Show it opening, rendered or real. Say the clearance you used."
+  ],
+  [
+   "A replacement knob",
+   "A knob for something you own whose knob broke or went missing.",
+   "Measure the shaft and say how you measured it."
+  ],
+  [
+   "A camera mount",
+   "An Arca-type plate or a clamp for a camera or a phone.",
+   "Name the interface dimensions and where they come from."
+  ],
+  [
+   "A lamp",
+   "A table lamp or a shade: a revolve, a loft or a lattice.",
+   "A photoreal render counts as much as a photo."
+  ],
+  [
+   "A four-bar mechanism",
+   "Anything that moves on a four-bar linkage: a gripper, a lid, a toy.",
+   "Post the Grashof class and the transmission angle from form.craft."
+  ],
+  [
+   "A helmet or visor",
+   "A shell for a head, a model or a toy: lofted from sections.",
+   "Show the critique's symmetry and fillet numbers."
+  ],
+  [
+   "A drawer organiser from one number",
+   "Dividers for a drawer, made from its inside width alone.",
+   "Say the one number you measured."
+  ],
+  [
+   "A snap-fit enclosure",
+   "An enclosure for a small board that closes with snap fits, no screws.",
+   "Post the snap's strain from form.craft."
+  ],
+  [
+   "Something you fixed",
+   "Free brief: a part that fixed something broken in your home.",
+   "Tell the story: what broke, what you measured, how it fits now."
+  ]
+ ]
+}

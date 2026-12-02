@@ -1,0 +1,154 @@
+"""Studio configuration.
+
+Where the config file is looked for, first match wins:
+  1. $FORM_CONFIG
+  2. studio.toml in a source checkout (next to the `form` package)
+  3. ~/.config/form-studio/studio.toml
+
+Relative paths in the file resolve against the file's own folder. Without any
+file, projects live in $FORM_DATA or ~/FORM.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+USER_CONFIG = Path("~/.config/form-studio/studio.toml").expanduser()
+
+if sys.platform == "darwin":
+    _BAMBU_APP = "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
+    _BAMBU_CONF = "~/Library/Application Support/BambuStudio"
+elif sys.platform.startswith("linux"):
+    _BAMBU_APP = "bambu-studio"
+    _BAMBU_CONF = "~/.config/BambuStudio"
+else:
+    _BAMBU_APP = r"C:\Program Files\Bambu Studio\bambu-studio.exe"
+    _BAMBU_CONF = "~/AppData/Roaming/BambuStudio"
+
+DEFAULTS = {
+    # capabilities: what Form Studio is set up for (form/capabilities.py), chosen in the launcher and in Settings ›
+    # Set up for. Unset: parametric CAD, mechanical parts and mesh to CAD. 3D printing ("print") is opt-in.
+    "general": {"new_designs": "model"},  # a new design is a 3D model unless said (form/purpose.py default)
+    "server": {"host": "127.0.0.1", "port": 4173},
+    "data": {"dir": "~/FORM"},
+    # slicer/machine/process/filament: the default printer (form/printers.py); empty = the slicer's own selection.
+    "printer": {"name": "Bambu Lab A1 mini", "envelope_mm": [180, 180, 180], "plate_margin_mm": 2.0,
+                "slicer": "", "machine": "", "process": "", "filament": "",
+                "plate_spacing_mm": 6.0},             # gap between parts when a design is laid out on plates (form/plates.py)
+    "slicer": {
+        # "auto" uses the first installed of Bambu Studio, OrcaSlicer, PrusaSlicer (form/adapters AUTO_ORDER).
+        # app/config_dir/machine/process/filament here are Bambu Studio's; other slicers read [slicer.orca],
+        # [slicer.prusa], … (see form/adapters/orca.py and prusa.py).
+        "kind": "auto",
+        "enabled": True,                    # false: Design only for every design (no slicing; form/studio.py slice_mode)
+        "app": _BAMBU_APP,
+        "config_dir": _BAMBU_CONF,
+        "machine": "auto", "process": "auto", "filament": "auto",
+        "timeout_s": 600,
+    },
+    # Apps that `open_in` may hand files to. Values are application names (macOS)
+    # or commands (Linux/Windows). Empty means the system default for the file type.
+    "apps": {"slicer": "BambuStudio", "cad": "", "viewer": ""},
+    # Other CAD tools (optional). Empty = look in the usual places. OpenSCAD builds `language="openscad"` designs;
+    # FreeCADCmd, when found, re-imports each exported STEP as an extra check. KiCad's kicad-cli runs board checks
+    # and makes board fab files for a design made around a circuit board (form/board). kicad_symbols and
+    # kicad_footprints: KiCad's library folders, when they are not where its installer puts them. freerouting: the
+    # path of your own Freerouting (.jar or launcher), a separate GPL program used only when [use] freerouting is on.
+    "cad": {"openscad": "", "freecad": "", "kicad_cli": "", "kicad_symbols": "", "kicad_footprints": "",
+            "freerouting": "", "timeout_s": 120},
+    # Chat runs the agent you choose with Form Studio's tools: an agent CLI headless on your account, or a model
+    # provider's API (key in Settings › Agents & models), or a local model server. agent / model / effort are what a new
+    # conversation starts with (the app's model picker writes them here); agent "" = the first one available.
+    # model: an alias or id that agent accepts, or "default". effort: "" = the agent's own. cli: Claude Code's command.
+    "chat": {"enabled": True, "cli": "claude", "model": "default", "web": True, "budget_usd_per_message": 3.0, "ask_timeout_s": 900,
+             "agent": "", "effort": "", "auto_effort": True,
+             # Claude Code: "auto" lets it defer Form Studio's tools behind its ToolSearch tool; "false" loads every
+             # tool up front
+             "tool_search": "auto"},
+    # Optional: Blender, run headless for illustrative renders (render_photo). Empty app = look in the usual places.
+    "blender": {"app": "", "timeout_s": 180, "samples": 128},
+    # Assembly checks (interference, fits, joint sweeps): seconds of work before they stop and report what they reached.
+    "assembly": {"budget_s": 45},
+    # Mesh to CAD. cadfit: also try CADFit's IoU search as a candidate (form/recon/cadfit; CC BY-NC 4.0 code included
+    # with its author's permission, needs `pip install form-studio[cadfit]`). Off by default.
+    # learned: also ask CAD-Recode (form/recon/learned, CC BY-NC 4.0 weights) when it is installed. On by default.
+    # Both are the "Use in Form Studio" switches of Settings › Modules (form/use.py).
+    "recon": {"cadfit": False, "learned": True},
+    # "Use in Form Studio" for the other optional engines and apps (form/use.py): false = installed but never called.
+    "use": {"coacd": True, "mujoco": True, "corpus": True, "library": False, "blender": True, "freecad": True, "openscad": True, "kicad": True,
+            "freerouting": False, "bambu": True, "orca": True, "prusa": True, "superslicer": True, "qidi": True, "elegoo": True,
+            "snapmaker": True},
+    # "Use my own copy" (form/modules/apps.py, Settings › Modules): true runs the person's own installation of that
+    # program instead of the tested copy Form Studio installed in its folder. Off: the tested copy, when installed.
+    "own": {"blender": False, "freecad": False, "openscad": False, "kicad": False, "freerouting": False, "bambu": False,
+            "orca": False, "prusa": False, "superslicer": False, "qidi": False, "elegoo": False, "snapmaker": False},
+    # Design refinement (form/refine): after every build, named and reversible refine features (fillet tiers, parting
+    # lines, grip zones, materials; cage ops for game assets) kept only when the function checks hold, as one more
+    # revision. Off here, per design (refine_design action="off"), per call (create_design refine="off") or with
+    # `refine = False` on a design class. game: game assets (Beta) are refined only when this is true or when it is
+    # asked for one design (refine_design action="on"); CAD designs follow enabled.
+    "refine": {"enabled": True, "game": False},
+    # Standard parts (form/catalog.py, form/bom.py). catalogue: an optional supplier catalogue service, off by
+    # default; before each search it says what is sent and to whom. catalogue_provider: its id (none ships yet).
+    "parts": {"catalogue": False, "catalogue_provider": ""},
+    # Backups of every design and conversation (form/backup.py): to a folder you choose (outside the project folder),
+    # and optionally pushed to a Git repository you created, with your own Git credentials. every: hourly | daily |
+    # weekly; keep: how many backup files stay in the folder; built: include STEP, STL, renders and slices (they are
+    # made again from the revisions; the Git copy never has them). Off until a destination is chosen and enabled.
+    "backup": {"enabled": False, "every": "daily", "folder": "", "keep": 10, "conversations": True, "built": True,
+               "git_remote": "", "git_branch": "main"},
+    # Open the bench in your browser when an agent starts working (MCP server).
+    "bench": {"auto_open": True},
+    # Look for a newer FORM release on GitHub at most once a day (public release metadata only; nothing is
+    # downloaded or installed). Off: check = false, or set FORM_NO_UPDATE_CHECK=1. There is one release line, the
+    # releases on main; channel stays "stable" for older files and readers (an old "preview" or "dev" reads as stable).
+    "updates": {"check": True, "channel": "stable"},
+    "network": {"proxy": "", "no_proxy": "", "ca_file": ""},
+    # Usage statistics (form/telemetry.py, docs/PRIVACY.md): off until you say yes. share: send a daily summary of the
+    # local timings and failures (never geometry, text, paths or names). asked: the version that asked, so the card shows
+    # once. endpoint: the statistics service; the placeholder means nothing is sent. tuning: use the signed community
+    # tuning pack beside what this computer learned (form/tuning.py). FORM_NO_TELEMETRY=1 / FORM_NO_TUNING=1 turn them off.
+    # count: the anonymous daily count (form/ping.py: version, OS, processor family, started cleanly; no id), on by default.
+    "stats": {"share": False, "asked": "", "endpoint": "https://form-telemetry.form-studio-bot.workers.dev", "tuning": True,
+              "count": True, "kinds": ""},
+    "setup": {"printer_brand": ""},
+    # Optional in-app model consultation through a local `claude` CLI. Off by
+    # default: when FORM is used over MCP, the calling agent is the intelligence.
+    "models": {
+        "cli": "",
+        "default": "opus",
+        "specialist": "",
+        "specialist_budget_usd": 0.5,
+        "timeout_s": 120,
+    },
+}
+
+
+def _find_config() -> Path | None:
+    if os.environ.get("FORM_CONFIG"):
+        return Path(os.environ["FORM_CONFIG"]).expanduser()
+    for cand in (ROOT / "studio.toml", USER_CONFIG):
+        if cand.exists():
+            return cand
+    return None
+
+
+def load() -> dict:
+    cfg = {k: dict(v) for k, v in DEFAULTS.items()}
+    path = _find_config()
+    base = Path.home()
+    if path and path.exists():
+        with open(path, "rb") as f:
+            user = tomllib.load(f)
+        for section, values in user.items():
+            if section in cfg and isinstance(values, dict):
+                cfg[section].update(values)
+        base = path.parent
+    cfg["updates"]["channel"] = "stable"          # one release line: an old "preview" or "dev" reads as stable
+    cfg["_path"] = str(path) if path else "(defaults; no studio.toml found)"
+    d = Path(os.environ.get("FORM_DATA", cfg["data"]["dir"])).expanduser()
+    cfg["data"]["dir"] = str(d if d.is_absolute() else (base / d).resolve())
+    return cfg

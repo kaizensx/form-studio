@@ -1,0 +1,34 @@
+# zizmor (workflow security analysis, .github/workflows/zizmor.yml) settings.
+# Every ignore below was reviewed by hand; each says why the flagged pattern is safe in this repository.
+rules:
+  # every action, ours and GitHub's own, is pinned by commit SHA with its version in a comment; Dependabot moves the
+  # pins (.github/dependabot.yml) and tests/test_release_system.py checks every `uses:` the same way
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin
+  dangerous-triggers:
+    ignore:
+      # pull_request_target: labels and a welcome note; runs only base-branch scripts on the event's own fields and
+      # never checks out or executes the pull request.
+      - triage.yml
+      # pull_request_target and workflow_run: posts to Discord from base-branch scripts; nothing from the pull
+      # request is checked out (sparse checkout of the default branch only).
+      - discord.yml
+      # workflow_run: rebuilds the site from main after the compatibility matrix or benchmarks finish.
+      - pages.yml
+      # workflow_run: the privileged half of the split PR preview; reads the other run's artifacts as data only.
+      - pr-preview-comment.yml
+      # pull_request_target and issue_comment: the CLA bot comments and sets a status; it runs only the pinned
+      # CLA Assistant Lite action on the event's fields and never checks out or executes the pull request.
+      - cla.yml
+  archived-uses:
+    ignore:
+      # CLA Assistant Lite (contributor-assistant/github-action) is archived upstream; v2.6.1 is its last release and
+      # still runs on node20. Pinned by SHA, it only comments, sets a status and commits signatures to the
+      # cla-signatures branch with GITHUB_TOKEN. Replace it if GitHub retires node20 actions or a maintained fork
+      # takes over.
+      - cla.yml
+  self-repository:
+    # Local actions use the long-standing `./.github/actions/...` form, which actionlint also checks.
+    disable: true

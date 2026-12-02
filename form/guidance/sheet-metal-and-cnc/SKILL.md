@@ -1,0 +1,37 @@
+---
+name: sheet-metal-and-cnc
+description: Design a Form Studio model for a process other than 3D printing — CNC milling, bent sheet metal, laser, waterjet or router cutting, injection moulding — so it can be made as drawn, with the process's rules checked on the solid, flat patterns and cut files proved, toolpaths simulated and cost compared across quantities. Use when the person says the part will be machined, milled, laser cut, bent, moulded or "made in metal", when a design's purpose is model with a process, or when asked "can this be made" or "what will it cost to make". For printing use fdm-engineering.
+---
+
+# Sheet metal, CNC and other processes
+
+FORM tools: `create_design()`, `set_print_setup()`, `design_rules()`, `manufacturability()`, `apply_fix()`,
+`flat_pattern()`, `cut_file_check()`, `bend_order()`, `service_preflight()`, `service_specs()`, `cam_plan()`,
+`cam_post()`, `cam_simulate()`, `analyze()`, `estimate_cost()`, `cost_compare()`, `drawing()`, `commit_change()`.
+
+The process shapes the part from the first feature. Rules per process, the calls in order and two worked parts:
+`references/processes.md`, the same text as `design_guide(topic="processes")`.
+
+1. **State the process on the design:** `create_design(purpose="model", process="cnc" | "sheet_metal" | "laser" |
+   "injection" | "casting")`, or `set_print_setup(purpose="model", process=...)` on one that exists. Never talk
+   about printers, filament or print orientation for these.
+2. **Read the rules before writing code:** `design_rules(process=..., material=...)` returns what to design to,
+   each rule with its published source.
+3. **Model the way it is made.** CNC: features reachable from few directions, inside corners at the cutter's radius
+   as a `process` parameter, no knife edges. Sheet metal: one thickness, flat faces joined by cylindrical bends
+   with an inside radius, holes clear of bends. Moulding: one pull direction, draft on every wall along it, even
+   walls. Flat-cut: one profile, inside corners rounded for the cutter.
+4. **Check it on the solid:** `manufacturability(project, process=, options={...})`. Read `rows` (one per rule, with
+   its status and source), `findings` (where) and `fixes`. A rule whose input is missing is "not proven", never a
+   pass: CNC needs `tool_d`.
+5. **Fix by parameter first.** When the design has the parameter (a corner radius, a wall), change it with
+   `commit_change()`; otherwise `apply_fix(project, process=, fix=)` writes the fix as a feature and proves it by
+   checking the new head. Run the check again either way.
+6. **Prove the output of that process:** sheet metal `flat_pattern()` (folded back to within 0.01 mm), then
+   `bend_order()`, `cut_file_check()` and, when a service is named, `service_preflight()`; CNC `cam_plan()` then
+   `cam_post(machine=...)`, which simulates the posted file: gouge, leftover, collisions, cycle time.
+7. **Cost when asked:** `cost_compare(project, quantities=[1, 10, 100, 1000])` says which process is cheapest at
+   each quantity and where they cross; every rate is sourced, the person's or assumed.
+
+Say what each result is: a check is computed on the model, a CAM run is "simulated, not proven on a machine", a
+cost is a quote-style estimate and not a quote. Nothing is uploaded or ordered.

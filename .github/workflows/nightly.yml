@@ -1,0 +1,344 @@
+name: Nightly
+
+# Every night, one commit of dev is tested in full on macOS, Windows and Linux, and the result is published for the
+# release gate (scripts/ci/release_gate.py) and the website's Status page:
+#   the unit suite   Linux and macOS: CI's own sharded jobs (ci.yml, called with the commit); Windows: the same shard
+#                    planner here (scripts/ci/test_shards.py), five shards
+#   the essentials   the essential journeys (scripts/ci/ui_shards.py ESSENTIAL: the app opens, a design is created,
+#                    Settings, checks and exports), one job per system: "essentials (<system>)"
+#   the journeys     every interface journey (tests/test_ui_journeys.py), six shards per system: Linux in a container
+#                    with a virtual screen (scripts/ui_headless.sh), Windows in the runner's own desktop session, macOS
+#                    as a ghost window (FORM_WINDOW_GHOST=1: the real window, never shown and never given the keyboard;
+#                    Qt is told it has focus, so menus and shortcuts work without the session's foreground window)
+# What blocks a release (scripts/ci/release_gate.py): the unit suite and the essentials on all three systems (the
+# record's `release`). Every other journey, the speed and timing ones too, reports: a failure opens the operations
+# issue and is posted in Discord, and never holds a release.
+# The record (status/nightly.json on ci-assets: the commit, per system the unit suite, the essentials and the journeys)
+# is kept for every run. A failure is reported once in Discord #github (discord.yml listens to this workflow, failures only) and as
+# an issue on the private operations repository, updated while it keeps failing and closed by the next passing night.
+#
+# Scheduled and manual runs use the copy of this file on main, so it runs from the release that brings it to main.
+# Repository variable NIGHTLY_MACOS_JOURNEYS=advisory keeps the macOS journeys in the record without counting them
+# towards the result (for a runner image whose window server stops them); unset, they count like the others.
+# Secret FORM_OPS_TOKEN (Issues: write on kaizensx/form-studio-ops): without it the issue is not written.
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch, tag or commit to test
+        type: string
+        default: dev
+      shards:
+        description: >-
+          Only these shards, after a run that failed in them, e.g. "journeys:Windows x64:6,essentials:Linux x64"
+          (unit:<system> entries are accepted: the unit suites always run in full). Empty: everything. The record
+          carries every shard not run from the newest passing run of this commit or an ancestor (status_data.py).
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  # a CI runner's desktop is nobody's: the app may open its window here (tests/test_ui_journeys.py, form/app/main.py)
+  FORM_UI_HOST: "1"
+
+jobs:
+  target:
+    name: Which commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.t.outputs.sha }}
+      version: ${{ steps.t.outputs.version }}
+      journeys: ${{ steps.m.outputs.journeys }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || 'dev' }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: form/__init__.py
+      - id: t
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$(sed -nE 's/^__version__ = "([^"]+)"/\1/p' form/__init__.py)" >> "$GITHUB_OUTPUT"
+          echo "Testing $(git rev-parse HEAD) ($(sed -nE 's/^__version__ = "([^"]+)"/\1/p' form/__init__.py))"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: wf
+          sparse-checkout-cone-mode: false
+          sparse-checkout: scripts/ci/status_data.py
+      - id: m
+        name: Which journey shards and essentials (all of them, or the shards input)
+        env:
+          SHARDS: ${{ inputs.shards || '' }}
+        run: |
+          python3 - "$SHARDS" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          sys.path.insert(0, "wf/scripts/ci")
+          import status_data as sd
+          N = 6
+          OS = {"Linux x64": "ubuntu-latest", "Windows x64": "windows-latest", "macOS arm64": "macos-latest"}
+          sel = sd.parse_selection(sys.argv[1], N)
+          keys = sd.all_rerun_keys(N) if sel is None else sel
+          # shard 0 is a system's essential journeys (the job "essentials (<system>)"), 1..N its journey shards
+          inc = [{"name": k.split(":")[1], "os": OS[k.split(":")[1]],
+                  "shard": 0 if k.startswith("essentials:") else int(k.split(":")[2].split("/")[0])} for k in keys]
+          print(("Partial run: " + ", ".join(keys)) if sel is not None else "Every journey shard and the essentials",
+                file=sys.stderr)
+          print("journeys=" + json.dumps({"include": inc}))
+          PY
+
+  unit:
+    name: unit
+    needs: target
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ needs.target.outputs.sha }}
+
+  unit-windows:
+    name: shard (windows-latest, ${{ matrix.shard }}/5)
+    needs: target
+    runs-on: windows-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    env:
+      SHARDS: 5
+      OS: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.target.outputs.sha }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Environment
+        env:
+          UV_HTTP_TIMEOUT: "120"
+          UV_LINK_MODE: copy
+        run: |
+          uv venv --python 3.12 .venv
+          for i in 1 2 3; do uv pip install --python .venv/Scripts/python.exe -r requirements.lock && break
+            [ "$i" = 3 ] && exit 1; echo "Install failed; retrying in 20 s."; sleep 20; done
+          uv pip install --python .venv/Scripts/python.exe --no-deps -e .
+      - name: Tests (no slicer on CI runners; slicing tests skip)
+        env:
+          FORM_CONFIG: ${{ github.workspace }}/.github/ci-studio.toml
+          FORM_NO_STATS_THREAD: "1"        # never the statistics service (docs/PRIVACY.md)
+          FORM_STATS_ENDPOINT: "off"
+          FORM_TEST_TIMEOUT: "900"
+          SHARD: ${{ matrix.shard }}
+        run: |
+          export FORM_DATA="$RUNNER_TEMP/form-ci"
+          .venv/Scripts/python.exe scripts/ci/test_shards.py plan --shards "$SHARDS" --scope full
+          .venv/Scripts/python.exe -X faulthandler scripts/ci/test_shards.py run --shards "$SHARDS" --scope full \
+            --index "$SHARD" --times "times-$OS-$SHARD.json"
+      - name: Keep the unit times
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: times-windows-latest-${{ matrix.shard }}
+          path: times-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  test-windows:
+    name: test (windows-latest)
+    needs: unit-windows
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every shard for this OS passed
+        env:
+          RESULT: ${{ needs.unit-windows.result }}
+        run: |
+          echo "Shards: $RESULT"
+          test "$RESULT" = success
+
+  journeys:
+    # shard 0: the essential journeys of the system (what a release needs); 1..6: every journey, in shards
+    name: ${{ matrix.shard == 0 && format('essentials ({0})', matrix.name) || format('journeys ({0}, {1}/6)', matrix.name, matrix.shard) }}
+    needs: target
+    if: ${{ fromJSON(needs.target.outputs.journeys).include[0] != null }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      # every shard of every system, or only those the shards input names (target: Which journey shards)
+      matrix: ${{ fromJSON(needs.target.outputs.journeys) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.target.outputs.sha }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Linux, in a container with a virtual screen (scripts/ui_headless.sh)
+        if: runner.os == 'Linux'
+        env:
+          SHARD: ${{ matrix.shard }}
+          FORM_UI_RETRY: "1"      # passed into the container (scripts/ui_headless.sh), as on Windows and macOS
+        run: |
+          if [ "$SHARD" = 0 ]; then TESTS=$(python3 scripts/ci/ui_shards.py --essential)
+          else TESTS=$(python3 scripts/ci/ui_shards.py --shards 6 --index "$SHARD"); fi
+          echo "$TESTS" | tr ' ' '\n'
+          # shellcheck disable=SC2086
+          scripts/ui_headless.sh $TESTS
+          mkdir -p "$RUNNER_TEMP/ui-shots" && cp -R .dev/ui-headless/shots/. "$RUNNER_TEMP/ui-shots/" 2>/dev/null || true
+      - name: Install (Windows and macOS)
+        if: runner.os != 'Linux'
+        env:
+          UV_HTTP_TIMEOUT: "120"
+        run: |
+          uv venv --python 3.12 .venv
+          for i in 1 2 3; do uv pip install --python .venv -e ".[all]" && break
+            [ "$i" = 3 ] && exit 1; echo "Install failed; retrying in 20 s."; sleep 20; done
+      - name: A slicer, so the journeys slice for real
+        if: runner.os != 'Linux'
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            for i in 1 2 3 4; do choco install prusaslicer -y --no-progress && break; echo "Chocolatey failed (attempt $i), retrying"; sleep $((i * 20)); done
+          else
+            brew install --cask prusaslicer
+          fi
+      - name: A screen large enough for the window
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: A screen large enough for the window (macOS)
+        # the macOS runner's virtual display starts at 1024x768, where AppKit moves and shrinks the 1440x900 window the
+        # journeys ask for to 1024x646; 1920x1080 is one of its listed modes (displayplacer list)
+        if: runner.os == 'macOS'
+        run: |
+          brew install displayplacer
+          ID=$(displayplacer list | sed -nE 's/^Persistent screen id: (.*)/\1/p' | head -n 1)
+          displayplacer "id:$ID res:1920x1080 scaling:off origin:(0,0) degree:0"
+          displayplacer list | grep -q 'res:1920x1080.*current mode' || { echo "::error::the display is not 1920x1080"; exit 1; }
+      - name: Use the app (Windows in the desktop session, macOS as a ghost window)
+        if: runner.os != 'Linux'
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          PY=.venv/bin/python; [ -f "$PY" ] || PY=.venv/Scripts/python.exe
+          export FORM_UI_TESTS=1 FORM_UI_SHOTS="$RUNNER_TEMP/ui-shots" FORM_UI_STUDIO_TOML="$PWD/.github/ci-prusa.toml" FORM_NO_UPDATE_CHECK=1 FORM_NO_STATS_THREAD=1 FORM_STATS_ENDPOINT=off
+          [ "$RUNNER_OS" = "macOS" ] && export FORM_WINDOW_GHOST=1
+          # as ui.yml: one more run of a failed journey, said as "flaky retry" in the log and the job summary (runner
+          # noise only, the failure stays visible); on Windows wall-clock animations, since its software renderer
+          # draws frames of 200 to 800 ms and Qt's threaded loop would step a 180 ms fade by one refresh per frame
+          export FORM_UI_RETRY=1
+          if [ "$RUNNER_OS" = "Windows" ]; then export QSG_USE_SIMPLE_ANIMATION_DRIVER=1; fi
+          if [ "$SHARD" = 0 ]; then TESTS=$("$PY" scripts/ci/ui_shards.py --essential | tr -d '\r')
+          else TESTS=$("$PY" scripts/ci/ui_shards.py --shards 6 --index "$SHARD" | tr -d '\r'); fi
+          echo "$TESTS" | tr ' ' '\n'
+          # shellcheck disable=SC2086
+          "$PY" -m unittest -v $TESTS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nightly-shots-${{ matrix.name }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/ui-shots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  record:
+    name: Record and report
+    needs: [target, unit, test-windows, journeys]
+    if: ${{ !cancelled() && needs.target.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write          # status/ on the ci-assets branch
+      actions: read            # this run's jobs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/ci
+            form/__init__.py
+            form/modules/lock.json
+            pyproject.toml
+      - name: The night's record (status/nightly.json) and the status summary (status/status.json)
+        id: rec
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.target.outputs.sha }}
+          VERSION: ${{ needs.target.outputs.version }}
+          MACOS_JOURNEYS: ${{ vars.NIGHTLY_MACOS_JOURNEYS }}
+          SHARDS: ${{ inputs.shards || '' }}
+        run: |
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          mkdir -p "$RUNNER_TEMP/status"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --paginate --jq '.jobs[] | {name, conclusion, status}' | jq -s . > "$RUNNER_TEMP/jobs.json"
+          python3 scripts/ci/assets.py get --path status/nightly.json --out "$RUNNER_TEMP/prev.json" || echo '{}' > "$RUNNER_TEMP/prev.json"
+          REQ=true; [ "$MACOS_JOURNEYS" = "advisory" ] && REQ=false
+          python3 scripts/ci/status_data.py nightly --jobs "$RUNNER_TEMP/jobs.json" --sha "$SHA" --version "$VERSION" \
+            --run-url "$RUN_URL" --prev "$RUNNER_TEMP/prev.json" --out "$RUNNER_TEMP/status/nightly.json" \
+            --record "$RUNNER_TEMP/record.json" --required-macos-journeys "$REQ" --shards "$SHARDS" --journey-shards 6 \
+            | tee "$RUNNER_TEMP/summary.txt"
+          python3 scripts/ci/status_data.py refresh --nightly "$RUNNER_TEMP/status/nightly.json" --out "$RUNNER_TEMP/status/status.json"
+          python3 scripts/ci/assets.py put --src "$RUNNER_TEMP/status" --dest status --message "Nightly on ${SHA::10}"
+          echo "result=$(jq -r .result "$RUNNER_TEMP/record.json")" >> "$GITHUB_OUTPUT"
+          echo "release=$(jq -r .release "$RUNNER_TEMP/record.json")" >> "$GITHUB_OUTPUT"
+          { echo '### Nightly'; echo; echo '```'; cat "$RUNNER_TEMP/summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The operations repository's issue (opened or updated on failure, closed on a pass)
+        env:
+          GH_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          RESULT: ${{ steps.rec.outputs.result }}
+          RELEASE: ${{ steps.rec.outputs.release }}
+          SHA: ${{ needs.target.outputs.sha }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "FORM_OPS_TOKEN is not set: no issue written."; exit 0; fi
+          OPS=kaizensx/form-studio-ops
+          # a token that cannot see the repository (not granted to it, or expired) writes no issue; the night's
+          # result is still recorded above and decided by the next step
+          if ! gh repo view "$OPS" --json name > /dev/null 2>&1; then
+            echo "::warning::FORM_OPS_TOKEN cannot read $OPS (grant it Issues: write there): no issue written."; exit 0
+          fi
+          TITLE="Nightly: dev fails its full tests"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          NUM=$(gh issue list --repo "$OPS" --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$RESULT" = "failed" ]; then
+            if [ "$RELEASE" = passed ]; then HOLD="Report only: the unit suites and the essential journeys passed, so this does not hold a release."
+            else HOLD="This holds a release: the unit suites or the essential journeys failed."; fi
+            # shellcheck disable=SC2016  # the backticks are a Markdown code fence, not a command
+            BODY=$(printf 'Commit %s of dev, [run](%s). %s\n\n```\n%s\n```\n' "$SHA" "$RUN_URL" "$HOLD" "$(cat "$RUNNER_TEMP/summary.txt")")
+            if [ -n "$NUM" ]; then gh issue comment "$NUM" --repo "$OPS" --body "$BODY"
+            else gh issue create --repo "$OPS" --title "$TITLE" --body "$BODY"; fi
+          elif [ -n "$NUM" ]; then
+            gh issue close "$NUM" --repo "$OPS" --comment "Passing again on $SHA: [run]($RUN_URL)."
+          fi
+      - name: The run fails when the night failed (Discord #github hears of it)
+        env:
+          RESULT: ${{ steps.rec.outputs.result }}
+        run: test "$RESULT" = passed

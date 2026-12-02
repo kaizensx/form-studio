@@ -1,0 +1,1597 @@
+{
+ "schema": 1,
+ "slug": "desk-lamp",
+ "name": "Articulated desk lamp",
+ "summary": "Desk lamp with a weighted turned base, a swivelling turret, two tapering lofted arms on forked pivots with torsion springs and knurled knobs, and a sculpted head with an LED board and a recessed diffuser.",
+ "rev": 1,
+ "project": "desk-lamp",
+ "source": "showcase/desk-lamp/design.py",
+ "units": "mm",
+ "up": [
+  0,
+  0,
+  1
+ ],
+ "glb": "desk-lamp.glb",
+ "kernel": "CAD kernel",
+ "faces": 3307,
+ "triangles": 103575,
+ "volume_mm3": 728095.6,
+ "bbox": [
+  [
+   -85.42378893961349,
+   -85.51738835042595,
+   -2.5
+  ],
+  [
+   349.1818555402144,
+   85.51738835042595,
+   315.85386082292996
+  ]
+ ],
+ "glb_bbox": [
+  [
+   -86.42,
+   -86.49,
+   -3.5
+  ],
+  [
+   350.17,
+   86.45,
+   316.85
+  ]
+ ],
+ "build_s": 8.37,
+ "parts": [
+  {
+   "id": "pad",
+   "label": "Base pad",
+   "explode": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 55249.3,
+   "bbox": [
+    [
+     -84.0,
+     -84.0,
+     -2.5
+    ],
+    [
+     84.0,
+     84.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "base",
+   "label": "Weighted base",
+   "explode": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "AL-6061",
+   "volume_mm3": 340776.2,
+   "bbox": [
+    [
+     -85.42378893961349,
+     -85.51738835042595,
+     -1e-07
+    ],
+    [
+     85.51738835042595,
+     85.51738835042595,
+     32.0000001
+    ]
+   ]
+  },
+  {
+   "id": "weight",
+   "label": "Steel weight",
+   "explode": [
+    0.0,
+    0.0,
+    35.0
+   ],
+   "parent": "base",
+   "joint": "",
+   "attach": "base",
+   "material": "STEEL-4140",
+   "volume_mm3": 171125.9,
+   "bbox": [
+    [
+     -63.44060214090027,
+     -63.6,
+     0.1999999999999993
+    ],
+    [
+     63.6,
+     63.6,
+     14.0
+    ]
+   ]
+  },
+  {
+   "id": "turret",
+   "label": "Turret",
+   "explode": [
+    0.0,
+    0.0,
+    115.0
+   ],
+   "parent": "",
+   "joint": "swivel",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 36517.2,
+   "bbox": [
+    [
+     -25.4,
+     -25.4,
+     14.0
+    ],
+    [
+     25.4,
+     25.4,
+     80.0
+    ]
+   ]
+  },
+  {
+   "id": "knob_shoulder",
+   "label": "Shoulder knob",
+   "explode": [
+    -15.0,
+    35.0,
+    160.0
+   ],
+   "parent": "lower_arm",
+   "joint": "",
+   "attach": "lower_arm",
+   "material": "BRASS",
+   "volume_mm3": 3650.7,
+   "bbox": [
+    [
+     -11.0,
+     13.4,
+     59.007338667927364
+    ],
+    [
+     11.0,
+     23.400000000000002,
+     80.99266133207264
+    ]
+   ]
+  },
+  {
+   "id": "spring_shoulder",
+   "label": "Shoulder spring",
+   "explode": [
+    -15.0,
+    -35.0,
+    160.0
+   ],
+   "parent": "lower_arm",
+   "joint": "",
+   "attach": "lower_arm",
+   "material": "",
+   "volume_mm3": 404.7,
+   "bbox": [
+    [
+     -8.80000010000003,
+     -24.39909227598291,
+     61.199999899998865
+    ],
+    [
+     8.800067655876655,
+     -13.20090772401712,
+     78.80000010000109
+    ]
+   ]
+  },
+  {
+   "id": "lower_arm",
+   "label": "Lower arm",
+   "explode": [
+    -15.0,
+    0.0,
+    160.0
+   ],
+   "parent": "turret",
+   "joint": "shoulder",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 37318.8,
+   "bbox": [
+    [
+     -51.17556274006328,
+     -25.0000001,
+     58.9999999
+    ],
+    [
+     11.0000001,
+     13.000577870310604,
+     315.85386082292996
+    ]
+   ]
+  },
+  {
+   "id": "knob_elbow",
+   "label": "Elbow knob",
+   "explode": [
+    -15.0,
+    35.0,
+    160.0
+   ],
+   "parent": "lower_arm",
+   "joint": "",
+   "attach": "lower_arm",
+   "material": "BRASS",
+   "volume_mm3": 2704.9,
+   "bbox": [
+    [
+     -51.175562640063276,
+     13.4,
+     296.8624205439855
+    ],
+    [
+     -32.175562640063276,
+     23.400000000000002,
+     315.8453009018744
+    ]
+   ]
+  },
+  {
+   "id": "spring_elbow",
+   "label": "Elbow spring",
+   "explode": [
+    -15.0,
+    -35.0,
+    160.0
+   ],
+   "parent": "lower_arm",
+   "joint": "",
+   "attach": "lower_arm",
+   "material": "",
+   "volume_mm3": 404.7,
+   "bbox": [
+    [
+     -50.47556274006332,
+     -24.39909227598289,
+     297.55386062292865
+    ],
+    [
+     -32.87549498418664,
+     -13.200907724017101,
+     315.1538608229314
+    ]
+   ]
+  },
+  {
+   "id": "upper_arm",
+   "label": "Upper arm",
+   "explode": [
+    25.0,
+    0.0,
+    185.0
+   ],
+   "parent": "lower_arm",
+   "joint": "elbow",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 28201.8,
+   "bbox": [
+    [
+     -50.67556274006328,
+     -6.6000001,
+     249.73237087618944
+    ],
+    [
+     242.070608303355,
+     6.6000001,
+     315.35386082292996
+    ]
+   ]
+  },
+  {
+   "id": "knob_head",
+   "label": "Head knob",
+   "explode": [
+    60.0,
+    35.0,
+    150.0
+   ],
+   "parent": "head",
+   "joint": "",
+   "attach": "head",
+   "material": "BRASS",
+   "volume_mm3": 1900.4,
+   "bbox": [
+    [
+     226.070608203355,
+     10.8,
+     249.742638918821
+    ],
+    [
+     242.070608203355,
+     20.800000000000004,
+     265.72210303355786
+    ]
+   ]
+  },
+  {
+   "id": "head",
+   "label": "Head",
+   "explode": [
+    60.0,
+    0.0,
+    150.0
+   ],
+   "parent": "upper_arm",
+   "joint": "tilt",
+   "attach": "",
+   "material": "",
+   "volume_mm3": 30997.6,
+   "bbox": [
+    [
+     208.5565771013818,
+     -30.24204573032849,
+     211.73237087618944
+    ],
+    [
+     349.1818555402144,
+     30.2420457303285,
+     265.73237107618945
+    ]
+   ]
+  },
+  {
+   "id": "led",
+   "label": "LED board",
+   "explode": [
+    60.0,
+    0.0,
+    110.0
+   ],
+   "parent": "head",
+   "joint": "",
+   "attach": "head",
+   "material": "",
+   "volume_mm3": 7039.1,
+   "bbox": [
+    [
+     221.470608103355,
+     -22.2000001,
+     223.93237097618942
+    ],
+    [
+     336.2731312124542,
+     22.2000001,
+     226.33237107618942
+    ]
+   ]
+  },
+  {
+   "id": "diffuser",
+   "label": "Diffuser",
+   "explode": [
+    60.0,
+    0.0,
+    75.0
+   ],
+   "parent": "head",
+   "joint": "",
+   "attach": "head",
+   "material": "PC",
+   "volume_mm3": 11804.2,
+   "bbox": [
+    [
+     211.02770589303827,
+     -27.842902310316717,
+     212.73237087618944
+    ],
+    [
+     346.7163214988035,
+     27.842902310316717,
+     214.73237107618942
+    ]
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "swivel",
+   "label": "Swivel",
+   "part": "turret",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -150.0,
+    150.0
+   ],
+   "samples": 25,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "turret",
+    "knob_shoulder",
+    "spring_shoulder",
+    "lower_arm",
+    "knob_elbow",
+    "spring_elbow",
+    "upper_arm",
+    "knob_head",
+    "head",
+    "led",
+    "diffuser"
+   ]
+  },
+  {
+   "id": "shoulder",
+   "label": "Shoulder",
+   "part": "lower_arm",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "range": [
+    -30.0,
+    20.0
+   ],
+   "samples": 17,
+   "parent": "turret",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "knob_shoulder",
+    "spring_shoulder",
+    "lower_arm",
+    "knob_elbow",
+    "spring_elbow",
+    "upper_arm",
+    "knob_head",
+    "head",
+    "led",
+    "diffuser"
+   ]
+  },
+  {
+   "id": "elbow",
+   "label": "Elbow",
+   "part": "upper_arm",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    -41.675562640063276,
+    0.0,
+    306.35386072292994
+   ],
+   "range": [
+    -35.0,
+    35.0
+   ],
+   "samples": 17,
+   "parent": "lower_arm",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "upper_arm",
+    "knob_head",
+    "head",
+    "led",
+    "diffuser"
+   ]
+  },
+  {
+   "id": "tilt",
+   "label": "Head tilt",
+   "part": "head",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    234.070608203355,
+    0.0,
+    257.73237097618943
+   ],
+   "range": [
+    -40.0,
+    40.0
+   ],
+   "samples": 17,
+   "parent": "upper_arm",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "knob_head",
+    "head",
+    "led",
+    "diffuser"
+   ]
+  }
+ ],
+ "couplings": [],
+ "mates": [
+  {
+   "a": "turret",
+   "b": "base",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Turret on the base",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "weight",
+   "b": "base",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Weight in its pocket",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pad",
+   "b": "base",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Pad under the base",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "led",
+   "b": "head",
+   "kind": "contact",
+   "clearance": null,
+   "label": "LED board on its posts",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "diffuser",
+   "b": "head",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Diffuser on its ledge",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "hardware": [],
+ "bbox_exploded": [
+  [
+   -85.42378893961349,
+   -85.51738835042595,
+   -2.5
+  ],
+  [
+   409.1818555402144,
+   85.51738835042595,
+   500.35386082292996
+  ]
+ ],
+ "features": [
+  {
+   "n": 1,
+   "id": "base",
+   "label": "Weighted base",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "base/base"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.005,
+   "dvol_mm3": 530540.17
+  },
+  {
+   "n": 2,
+   "id": "base_cavity",
+   "label": "Weight pocket and spigot bore",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "base/base_cavity",
+    "weight/base_cavity",
+    "turret/base_cavity"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.065,
+   "dvol_mm3": -188738.242
+  },
+  {
+   "n": 3,
+   "id": "cable_exit",
+   "label": "Cable exit",
+   "role": "access",
+   "kind": "cut",
+   "nodes": [
+    "base/cable_exit"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.019,
+   "dvol_mm3": -1025.762
+  },
+  {
+   "n": 4,
+   "id": "weight",
+   "label": "Steel weight",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "weight/weight",
+    "turret/weight"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.01,
+   "dvol_mm3": 171125.921
+  },
+  {
+   "n": 5,
+   "id": "pad",
+   "label": "Base pad",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "pad/pad"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.008,
+   "dvol_mm3": 55249.339
+  },
+  {
+   "n": 6,
+   "id": "turret",
+   "label": "Turret",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "turret/turret"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.023,
+   "dvol_mm3": 38095.108
+  },
+  {
+   "n": 7,
+   "id": "turret_bore",
+   "label": "Turret cable bore",
+   "role": "access",
+   "kind": "cut",
+   "nodes": [
+    "turret/turret_bore"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.014,
+   "dvol_mm3": -1577.865
+  },
+  {
+   "n": 8,
+   "id": "lower_arm",
+   "label": "Lower arm",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "lower_arm/lower_arm"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 1.821,
+   "dvol_mm3": 35635.839
+  },
+  {
+   "n": 9,
+   "id": "lower_channel",
+   "label": "Cable guides through the spacers",
+   "role": "access",
+   "kind": "cut",
+   "nodes": [
+    "lower_arm/lower_channel"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.202,
+   "dvol_mm3": -856.821
+  },
+  {
+   "n": 10,
+   "id": "shoulder_post",
+   "label": "Spring posts",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "lower_arm/shoulder_post"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.228,
+   "dvol_mm3": 2539.799
+  },
+  {
+   "n": 11,
+   "id": "upper_arm",
+   "label": "Upper arm",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "upper_arm/upper_arm"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.146,
+   "dvol_mm3": 29695.347
+  },
+  {
+   "n": 12,
+   "id": "upper_channel",
+   "label": "Upper arm cable channel",
+   "role": "access",
+   "kind": "cut",
+   "nodes": [
+    "upper_arm/upper_channel"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.103,
+   "dvol_mm3": -1493.52
+  },
+  {
+   "n": 13,
+   "id": "head",
+   "label": "Head shell",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "head/head"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.32,
+   "dvol_mm3": 28730.719
+  },
+  {
+   "n": 14,
+   "id": "head_neck",
+   "label": "Head cheeks",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "head/head_neck"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.613,
+   "dvol_mm3": 2692.152
+  },
+  {
+   "n": 15,
+   "id": "head_ledge",
+   "label": "Diffuser ledge and board posts",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "head/head_ledge"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 1.526,
+   "dvol_mm3": 432.95
+  },
+  {
+   "n": 16,
+   "id": "vents",
+   "label": "Vent slots",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "head/vents"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.454,
+   "dvol_mm3": -858.189
+  },
+  {
+   "n": 17,
+   "id": "led",
+   "label": "LED board",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "led/led"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.355,
+   "dvol_mm3": 7039.108
+  },
+  {
+   "n": 18,
+   "id": "diffuser",
+   "label": "Diffuser",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "diffuser/diffuser"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.203,
+   "dvol_mm3": 11804.153
+  },
+  {
+   "n": 19,
+   "id": "knob_shoulder",
+   "label": "Shoulder knob (knurled)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "knob_shoulder/knob_shoulder"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.426,
+   "dvol_mm3": 3650.722
+  },
+  {
+   "n": 20,
+   "id": "knob_elbow",
+   "label": "Elbow knob (knurled)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "knob_elbow/knob_elbow"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.474,
+   "dvol_mm3": 2704.875
+  },
+  {
+   "n": 21,
+   "id": "knob_head",
+   "label": "Head knob (knurled)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "knob_head/knob_head"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.489,
+   "dvol_mm3": 1900.399
+  },
+  {
+   "n": 22,
+   "id": "spring_shoulder",
+   "label": "Shoulder spring",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "spring_shoulder/spring_shoulder"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.417,
+   "dvol_mm3": 404.687
+  },
+  {
+   "n": 23,
+   "id": "spring_elbow",
+   "label": "Elbow spring",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "spring_elbow/spring_elbow"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.449,
+   "dvol_mm3": 404.686
+  }
+ ],
+ "params": [
+  {
+   "key": "base_r",
+   "label": "Base radius",
+   "value": 85,
+   "unit": "mm",
+   "min": 70,
+   "max": 110,
+   "group": "brief",
+   "feature": "base",
+   "source": "assumed"
+  },
+  {
+   "key": "base_h",
+   "label": "Base height",
+   "value": 32,
+   "unit": "mm",
+   "min": 24,
+   "max": 45,
+   "group": "form",
+   "feature": "base",
+   "source": "assumed"
+  },
+  {
+   "key": "shoulder_z",
+   "label": "Shoulder pivot height",
+   "value": 70,
+   "unit": "mm",
+   "min": 60,
+   "max": 90,
+   "group": "form",
+   "feature": "turret",
+   "source": "assumed"
+  },
+  {
+   "key": "lower_l",
+   "label": "Lower arm length",
+   "value": 240,
+   "unit": "mm",
+   "min": 180,
+   "max": 320,
+   "group": "brief",
+   "feature": "lower_arm",
+   "source": "assumed"
+  },
+  {
+   "key": "lower_deg",
+   "label": "Lower arm angle at rest",
+   "value": 100,
+   "unit": "deg",
+   "min": 70,
+   "max": 115,
+   "group": "brief",
+   "feature": "lower_arm",
+   "source": "assumed"
+  },
+  {
+   "key": "upper_l",
+   "label": "Upper arm length",
+   "value": 280,
+   "unit": "mm",
+   "min": 200,
+   "max": 360,
+   "group": "brief",
+   "feature": "upper_arm",
+   "source": "assumed"
+  },
+  {
+   "key": "upper_deg",
+   "label": "Upper arm angle at rest",
+   "value": -10,
+   "unit": "deg",
+   "min": -40,
+   "max": 20,
+   "group": "brief",
+   "feature": "upper_arm",
+   "source": "assumed"
+  },
+  {
+   "key": "hub_r",
+   "label": "Fork radius",
+   "value": 11,
+   "unit": "mm",
+   "min": 9,
+   "max": 14,
+   "group": "form",
+   "feature": "turret",
+   "source": "assumed"
+  },
+  {
+   "key": "head_l",
+   "label": "Head length",
+   "value": 140,
+   "unit": "mm",
+   "min": 110,
+   "max": 180,
+   "group": "brief",
+   "feature": "head",
+   "source": "assumed"
+  },
+  {
+   "key": "head_w",
+   "label": "Head width",
+   "value": 60,
+   "unit": "mm",
+   "min": 45,
+   "max": 80,
+   "group": "brief",
+   "feature": "head",
+   "source": "assumed"
+  },
+  {
+   "key": "head_h",
+   "label": "Head height",
+   "value": 26,
+   "unit": "mm",
+   "min": 18,
+   "max": 36,
+   "group": "form",
+   "feature": "head",
+   "source": "assumed"
+  },
+  {
+   "key": "head_wall",
+   "label": "Head wall",
+   "value": 2,
+   "unit": "mm",
+   "min": 1.5,
+   "max": 3,
+   "group": "form",
+   "feature": "head",
+   "source": "assumed"
+  },
+  {
+   "key": "yaw",
+   "label": "Swivel each way",
+   "value": 150,
+   "unit": "deg",
+   "min": 90,
+   "max": 180,
+   "group": "brief",
+   "feature": "turret",
+   "source": "assumed"
+  },
+  {
+   "key": "sh_lo",
+   "label": "Shoulder back",
+   "value": -30,
+   "unit": "deg",
+   "min": -45,
+   "max": 0,
+   "group": "brief",
+   "feature": "lower_arm",
+   "source": "assumed"
+  },
+  {
+   "key": "sh_hi",
+   "label": "Shoulder forward",
+   "value": 20,
+   "unit": "deg",
+   "min": 0,
+   "max": 45,
+   "group": "brief",
+   "feature": "lower_arm",
+   "source": "assumed"
+  },
+  {
+   "key": "el_lo",
+   "label": "Elbow down",
+   "value": -35,
+   "unit": "deg",
+   "min": -60,
+   "max": 0,
+   "group": "brief",
+   "feature": "upper_arm",
+   "source": "assumed"
+  },
+  {
+   "key": "el_hi",
+   "label": "Elbow up",
+   "value": 35,
+   "unit": "deg",
+   "min": 0,
+   "max": 60,
+   "group": "brief",
+   "feature": "upper_arm",
+   "source": "assumed"
+  },
+  {
+   "key": "hd_lo",
+   "label": "Head tilt down",
+   "value": -40,
+   "unit": "deg",
+   "min": -70,
+   "max": 0,
+   "group": "brief",
+   "feature": "head",
+   "source": "assumed"
+  },
+  {
+   "key": "hd_hi",
+   "label": "Head tilt up",
+   "value": 40,
+   "unit": "deg",
+   "min": 0,
+   "max": 70,
+   "group": "brief",
+   "feature": "head",
+   "source": "assumed"
+  }
+ ],
+ "checks": [
+  {
+   "id": "solid",
+   "label": "14 valid parts",
+   "status": "PASS",
+   "value": "14 solids",
+   "detail": "CAD kernel validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "996,024 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.042% volume",
+   "detail": "CAD 728.10 cm³, mesh 727.79 cm³. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "434.6 × 171.0 × 318.4 mm",
+   "detail": "Bounding box of the solid as modelled (X × Y × Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "N/A",
+   "value": "0.84 mm",
+   "detail": "Smallest opposing-wall distance over 327,464 surface samples. No manufacturing process is stated for this model, so there is no minimum to compare it with. Name one in the design's purpose to check it.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm³",
+   "detail": "No overlap between any pair of parts (86 pairs) in the assembled state: compared on the mesh (±0.10 mm), touching or overlapping pairs by boolean intersection of the solids. 5 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.20 mm",
+   "detail": "Closest approach: Base pad / Steel weight, 0.200 mm (mesh distance, ±0.10 mm). Resting contact (0 mm): Steel weight / Turret.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_turret_base",
+   "label": "Turret on the base: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Turret / Weighted base are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_weight_base",
+   "label": "Weight in its pocket: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Steel weight / Weighted base are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pad_base",
+   "label": "Pad under the base: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Base pad / Weighted base are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_led_head",
+   "label": "LED board on its posts: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "LED board / Head are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_diffuser_head",
+   "label": "Diffuser on its ledge: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Diffuser / Head are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_swivel",
+   "label": "Swivel moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 25 positions",
+   "detail": "No overlap at any checked position. Turret (carrying Shoulder knob, Shoulder spring, Lower arm, Elbow knob, Elbow spring, Upper arm, Head knob, Head, LED board, Diffuser) swept -150–150° about its axis: sampled at 25 positions; does not prove continuous freedom between samples. Not compared (joined by design): Turret / Weighted base.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_shoulder",
+   "label": "Shoulder moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 33 positions",
+   "detail": "No overlap at any checked position; closest approach 0.40 mm at -30° (Lower arm / Turret). Lower arm (carrying Shoulder knob, Shoulder spring, Elbow knob, Elbow spring, Upper arm, Head knob, Head, LED board, Diffuser) swept -30–20° about its axis: free over the whole range: at 33 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_elbow",
+   "label": "Elbow moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 65 positions",
+   "detail": "No overlap at any checked position; closest approach 0.40 mm at -35° (Upper arm / Lower arm). Upper arm (carrying Head knob, Head, LED board, Diffuser) swept -35–35° about its axis: free over the whole range: at 65 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_tilt",
+   "label": "Head tilt moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 65 positions",
+   "detail": "No overlap at any checked position; closest approach 0.40 mm at -40° (Head / Upper arm). Head (carrying Head knob, LED board, Diffuser) swept -40–40° about its axis: free over the whole range: at 65 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "6.8 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 1.12 s, rest 0.25 s, fits 0.64 s, joint swivel 0.95 s, joint shoulder 1.23 s, joint elbow 1.57 s, joint tilt 1.08 s, access 0 s.",
+   "evidence": "computed"
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "WARN",
+   "value": "valid · Δ 1.881% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 14 solid(s), volume 741.790 cm³ (Form Studio 728.096 cm³), bounding box within 0.0000 mm. Integration validation: FreeCAD and the CAD kernel come from the same kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ],
+ "exports": {
+  "rev": 1,
+  "files": {
+   "step": {
+    "name": "desk-lamp_r01.step",
+    "bytes": 16854716,
+    "sha256": "961d5bdb35531b80a52cb69915c51fdb524e0104a958d0af525ad2e7e90d3a8d"
+   },
+   "stl": {
+    "name": "desk-lamp_r01.stl",
+    "bytes": 49801284,
+    "sha256": "bcbfcf5b135e5dba61446af0af49308b68576762bdcf3bbc1d803179d1a0daad"
+   },
+   "obj": {
+    "name": "desk-lamp_r01.obj",
+    "bytes": 35629179,
+    "sha256": "e1e26be29b91b6ae87671087cfd76edda87f7d845474b3f8e78a623bb9b07099"
+   },
+   "glb": {
+    "name": "desk-lamp_r01.glb",
+    "bytes": 23905564,
+    "sha256": "63bdc9dcaf989871122d73f36dadb2fce164773471ea82a84920eab1551bbd35"
+   }
+  },
+  "orientation": "as_modelled",
+  "stl_tolerance_mm": 0.01,
+  "print_bbox": [
+   434.6056444798279,
+   171.03477670085192,
+   318.35386082292996
+  ],
+  "units": "mm",
+  "source": "recipe src:2d652f71a9025d3f@7ae09cc4b9a85c1a",
+  "kernel": "CAD kernel",
+  "geometry_key": "b0c3e27361d6820e",
+  "closure": {
+   "closed": true,
+   "solids": 14,
+   "rung": "finer",
+   "deviation_mm": 0.01,
+   "seconds": 10.6,
+   "per_solid": [
+    {
+     "solid": 0,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 73530,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.2
+      }
+     ]
+    },
+    {
+     "solid": 1,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1500,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.2
+      }
+     ]
+    },
+    {
+     "solid": 2,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1722,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.21
+      }
+     ]
+    },
+    {
+     "solid": 3,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 5186,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.21
+      }
+     ]
+    },
+    {
+     "solid": 4,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 245930,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.71
+      }
+     ]
+    },
+    {
+     "solid": 5,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 117386,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.93
+      }
+     ]
+    },
+    {
+     "solid": 6,
+     "closed": true,
+     "rung": "finer",
+     "deviation_mm": 0.005,
+     "triangles": 242840,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 96,
+       "at_s": 6.19
+      },
+      {
+       "rung": "finer",
+       "open_edges": 0,
+       "at_s": 9.88,
+       "note": {
+        "tolerance": 0.005
+       }
+      }
+     ],
+     "tolerance": 0.005
+    },
+    {
+     "solid": 7,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 17704,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 9.92
+      }
+     ]
+    },
+    {
+     "solid": 8,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 34732,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 9.98
+      }
+     ]
+    },
+    {
+     "solid": 9,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1372,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 9.98
+      }
+     ]
+    },
+    {
+     "solid": 10,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1180,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 9.98
+      }
+     ]
+    },
+    {
+     "solid": 11,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 988,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 9.98
+      }
+     ]
+    },
+    {
+     "solid": 12,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 126616,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 10.3
+      }
+     ]
+    },
+    {
+     "solid": 13,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 125338,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 10.59
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

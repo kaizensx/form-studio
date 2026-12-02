@@ -1,0 +1,121 @@
+"""A workspace let go of is freed (launch B8): into a design and Home again, CYCLES times, with its conversation.
+
+After each return to Home, once Home is in front and the old workspace has been taken down:
+
+- Store.workspacesAlive (Workspace.qml counts itself in Component.onCompleted and out in onDestruction) is 0: the
+  workspace was destroyed, not only hidden or unparented; Store.homesAlive (Home.qml, the same way) is 0 in a design
+  and 1 on Home;
+- the window's item tree is the size it was the first time (no workspace items left in it);
+- the Python objects of the types QML makes from Python (the viewport's geometry, the code highlighter: form/app
+  qmlfree.py) are as many as after the second cycle: none is left behind;
+- the process's resident memory grows at most GROW_MB a cycle after the first two (caches, shaders, fonts and the
+  kernel's first answers are made in those), by a least-squares line through cycles 3 to CYCLES.
+
+The design is opened and left with run_js_queued, from the event loop as a click is handled: run from the journey's
+own frame (run_js), everything Qt deletes later because of it stays alive until the journey ends, which once read as
+220 Text items, 300 QML objects and 6-7 MB a cycle that the app never keeps.
+
+GROW_MB is the noise floor measured on a Mac (M-series, 12-01, 12 to 40 cycles): 1.0 to 1.7 MB a cycle with nothing
+left behind, all of it the allocator keeping freed pages (macOS `heap`: the bytes in use fall from cycle 3 to the
+last). With the Python geometry left behind it was 2.3 to 2.5 MB. The numbers go to workspace-freed.txt.
+FORM_FREED_LAX=1 reports without holding; FORM_FREED_HEAP=<folder> writes macOS `heap -s` and `vmmap -summary` at
+cycle 3 and the last.
+"""
+import gc
+import os
+import resource
+import subprocess
+import sys
+from pathlib import Path
+
+from _lib import make
+
+DATA = "fresh"
+CYCLES = max(10, int(os.environ.get("FORM_FREED_CYCLES", "12")))
+GROW_MB = 2.0
+
+
+def rss_mb() -> float:
+    """The resident memory of this process now, in MB (ps; getrusage gives only the peak)."""
+    try:
+        out = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, timeout=5).stdout
+        return int(out.strip()) / 1024.0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return r / (1024.0 * 1024.0) if sys.platform == "darwin" else r / 1024.0
+
+
+def items(ui) -> int:
+    return sum(1 for _ in ui._walk(ui.win.contentItem()))
+
+
+def qml_made(ui) -> int:
+    """Python objects of the types QML makes from Python (@QmlElement in form/app), alive or left behind."""
+    from form.app import codesyntax, geometry, resultgeo
+    kinds = (geometry.MeshGeometry, geometry.LineGeometry, geometry.WideLineGeometry, geometry.GameGeometry,
+             geometry.ToolpathGeometry, resultgeo.ResultGeometry, resultgeo.PathGeometry, codesyntax.CodeHighlighter)
+    gc.collect()
+    return sum(1 for o in gc.get_objects() if type(o) in kinds)
+
+
+def slope(ys) -> float:
+    """MB a cycle: the least-squares line through ys (one a cycle)."""
+    n = len(ys)
+    if n < 2:
+        return 0.0
+    mx, my = (n - 1) / 2, sum(ys) / n
+    return sum((i - mx) * (y - my) for i, y in enumerate(ys)) / sum((i - mx) ** 2 for i in range(n))
+
+
+def settle_home(ui):
+    ui.wait_until(lambda: ui.store.get("screen") == "home" and not ui.js("Store.workHeld"), 20, "Home")
+    ui.wait_until(lambda: ui.js("Store.workspacesAlive") == 0, 10, "the old workspace destroyed")
+    ui.engine.collectGarbage()
+    ui.settle(1200)
+    ui.engine.collectGarbage()
+    ui.settle(300)
+
+
+def run(ui):
+    ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
+    pid = make(ui, "dock", "Freed dock", open=False)
+    store = ui.studio.chat.store
+    c = store.create(project=pid, title="Freed dock")
+    for i in range(6):
+        store.append(c["id"], {"t": "user", "text": f"Make the lip {6 + i} mm"})
+        store.append(c["id"], {"t": "text", "text": "Changed the lip and rebuilt it; the fit check passes."})
+    ui.run_js("Store.reloadStudio(); Store.loadConvs()")
+    ui.settle(800)
+    rows = []
+    for i in range(CYCLES):
+        ui.run_js_queued("Store.talkOpen = true; Store.openConv(%r)" % c["id"])
+        ui.wait_until(lambda: ui.js("Store.screen === 'work' && !!Store.viewer && !!Store.view && !!Store.data") is True, 60, "the design")
+        ui.wait_until(lambda: ui.js("Store.workspacesAlive") == 1, 10, "one workspace")
+        homes_in_design = ui.js("Store.homesAlive")
+        ui.idle(60)
+        ui.settle(700)
+        ui.run_js_queued("Store.home()")
+        settle_home(ui)
+        rows.append((i + 1, round(rss_mb(), 1), items(ui), ui.js("Store.workspacesAlive"), homes_in_design,
+                     ui.js("Store.homesAlive"), qml_made(ui)))
+        if os.environ.get("FORM_FREED_HEAP") and i + 1 in (3, CYCLES):      # malloc'd objects by class (macOS)
+            folder = Path(os.environ["FORM_FREED_HEAP"])
+            for tool, args in (("heap", ["-s"]), ("vmmap", ["-summary"])):
+                out = subprocess.run([tool, *args, str(os.getpid())], capture_output=True, text=True, timeout=600).stdout
+                (folder / f"{tool}-{i + 1}.txt").write_text(out, encoding="utf-8")
+    lines = [f"cycle {n}: resident {m} MB, {k} items in the window, workspaces alive {a}; Homes alive in the design {hd}, "
+             f"on Home {hh}; Python objects QML made {q}" for n, m, k, a, hd, hh, q in rows]
+    after = [r[1] for r in rows[2:]]
+    per = slope(after)
+    lines.append(f"growth after the first two cycles: {per:+.2f} MB a cycle, least squares over {len(after)} cycles "
+                 f"({after[0]} to {after[-1]} MB; at most {GROW_MB})")
+    print("measure " + "\nmeasure ".join(lines), flush=True)
+    ui.out.mkdir(parents=True, exist_ok=True)
+    (ui.out / "workspace-freed.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    ui.check(all(r[3] == 0 for r in rows), f"every workspace destroyed once Home is in front: {[r[3] for r in rows]}")
+    ui.check(all(r[4] == 0 and r[5] == 1 for r in rows), f"Home is destroyed in a design and made once on Home: {[(r[4], r[5]) for r in rows]}")
+    ui.check(len({r[2] for r in rows}) == 1, f"the item tree on Home is the same size every time: {[r[2] for r in rows]}")
+    ui.check(len({r[6] for r in rows[1:]}) == 1, f"no Python object QML made is left behind: {[r[6] for r in rows]}")
+    if os.environ.get("FORM_FREED_LAX") != "1":
+        ui.check(per <= GROW_MB, f"resident memory grows {per:.2f} MB a cycle after the first two (at most {GROW_MB})")
+    ui.no_warnings()

@@ -1,0 +1,2498 @@
+{
+ "frame": "assembled, mm",
+ "parts": [
+  {
+   "part": "case_bottom",
+   "label": "Bottom case",
+   "parent": "",
+   "explode_declared_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "note": "Start from the bottom case."
+  },
+  {
+   "part": "pad_l",
+   "label": "Front pad, left",
+   "parent": "case_bottom",
+   "explode_declared_mm": [
+    0,
+    -30,
+    0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    -30.0,
+    0.0
+   ],
+   "note": "Stick the front pads into their recesses."
+  },
+  {
+   "part": "pad_r",
+   "label": "Front pad, right",
+   "parent": "case_bottom",
+   "explode_declared_mm": [
+    0,
+    -30,
+    0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    -30.0,
+    0.0
+   ],
+   "note": "Stick the front pads into their recesses."
+  },
+  {
+   "part": "badge",
+   "label": "Badge",
+   "parent": "case_bottom",
+   "explode_declared_mm": [
+    0,
+    30,
+    0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    30.0,
+    0.0
+   ],
+   "note": "Press the badge into the back."
+  },
+  {
+   "part": "foot_l",
+   "label": "Flip-out foot, left",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    45,
+    0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    45.0,
+    0.0
+   ],
+   "note": "Clip the feet into their pockets."
+  },
+  {
+   "part": "foot_r",
+   "label": "Flip-out foot, right",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    45,
+    0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    45.0,
+    0.0
+   ],
+   "note": "Clip the feet into their pockets."
+  },
+  {
+   "part": "gasket_bottom_left",
+   "label": "Bottom gasket, left",
+   "parent": "case_bottom",
+   "explode_declared_mm": [
+    0,
+    0,
+    30
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    30.0
+   ],
+   "note": "Lay the bottom gaskets on the ledges."
+  },
+  {
+   "part": "gasket_bottom_right",
+   "label": "Bottom gasket, right",
+   "parent": "case_bottom",
+   "explode_declared_mm": [
+    0,
+    0,
+    30
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    30.0
+   ],
+   "note": "Lay the bottom gaskets on the ledges."
+  },
+  {
+   "part": "pcb",
+   "label": "PCB",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    55
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    55.0
+   ],
+   "note": "Solder the switches into the PCB."
+  },
+  {
+   "part": "plate",
+   "label": "Plate",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    85
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    85.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "case_top",
+   "label": "Top case",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    235
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    235.0
+   ],
+   "note": "Close with the top case."
+  },
+  {
+   "part": "gasket_top_left",
+   "label": "Top gasket, left",
+   "parent": "case_top",
+   "explode_declared_mm": [
+    0,
+    0,
+    -35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    200.0
+   ],
+   "note": "Lay the top gaskets on the plate."
+  },
+  {
+   "part": "gasket_top_right",
+   "label": "Top gasket, right",
+   "parent": "case_top",
+   "explode_declared_mm": [
+    0,
+    0,
+    -35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    200.0
+   ],
+   "note": "Lay the top gaskets on the plate."
+  },
+  {
+   "part": "sw_r0_0",
+   "label": "Switch Esc",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_0",
+   "label": "Keycap Esc",
+   "parent": "sw_r0_0",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_1",
+   "label": "Switch 1",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_1",
+   "label": "Keycap 1",
+   "parent": "sw_r0_1",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_2",
+   "label": "Switch 2",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_2",
+   "label": "Keycap 2",
+   "parent": "sw_r0_2",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_3",
+   "label": "Switch 3",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_3",
+   "label": "Keycap 3",
+   "parent": "sw_r0_3",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_4",
+   "label": "Switch 4",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_4",
+   "label": "Keycap 4",
+   "parent": "sw_r0_4",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_5",
+   "label": "Switch 5",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_5",
+   "label": "Keycap 5",
+   "parent": "sw_r0_5",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_6",
+   "label": "Switch 6",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_6",
+   "label": "Keycap 6",
+   "parent": "sw_r0_6",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_7",
+   "label": "Switch 7",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_7",
+   "label": "Keycap 7",
+   "parent": "sw_r0_7",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_8",
+   "label": "Switch 8",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_8",
+   "label": "Keycap 8",
+   "parent": "sw_r0_8",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_9",
+   "label": "Switch 9",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_9",
+   "label": "Keycap 9",
+   "parent": "sw_r0_9",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_10",
+   "label": "Switch 0",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_10",
+   "label": "Keycap 0",
+   "parent": "sw_r0_10",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_11",
+   "label": "Switch -",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_11",
+   "label": "Keycap -",
+   "parent": "sw_r0_11",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_12",
+   "label": "Switch =",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_12",
+   "label": "Keycap =",
+   "parent": "sw_r0_12",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r0_13",
+   "label": "Switch Backspace",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_13",
+   "label": "Keycap Backspace",
+   "parent": "sw_r0_13",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "stab_r0_13",
+   "label": "Stabiliser Backspace",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    20
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    105.0
+   ],
+   "note": "Clip the stabilisers into the plate."
+  },
+  {
+   "part": "sw_r0_14",
+   "label": "Switch Home",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r0_14",
+   "label": "Keycap Home",
+   "parent": "sw_r0_14",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_0",
+   "label": "Switch Tab",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_0",
+   "label": "Keycap Tab",
+   "parent": "sw_r1_0",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_1",
+   "label": "Switch Q",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_1",
+   "label": "Keycap Q",
+   "parent": "sw_r1_1",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_2",
+   "label": "Switch W",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_2",
+   "label": "Keycap W",
+   "parent": "sw_r1_2",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_3",
+   "label": "Switch E",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_3",
+   "label": "Keycap E",
+   "parent": "sw_r1_3",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_4",
+   "label": "Switch R",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_4",
+   "label": "Keycap R",
+   "parent": "sw_r1_4",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_5",
+   "label": "Switch T",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_5",
+   "label": "Keycap T",
+   "parent": "sw_r1_5",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_6",
+   "label": "Switch Y",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_6",
+   "label": "Keycap Y",
+   "parent": "sw_r1_6",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_7",
+   "label": "Switch U",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_7",
+   "label": "Keycap U",
+   "parent": "sw_r1_7",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_8",
+   "label": "Switch I",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_8",
+   "label": "Keycap I",
+   "parent": "sw_r1_8",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_9",
+   "label": "Switch O",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_9",
+   "label": "Keycap O",
+   "parent": "sw_r1_9",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_10",
+   "label": "Switch P",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_10",
+   "label": "Keycap P",
+   "parent": "sw_r1_10",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_11",
+   "label": "Switch [",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_11",
+   "label": "Keycap [",
+   "parent": "sw_r1_11",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_12",
+   "label": "Switch ]",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_12",
+   "label": "Keycap ]",
+   "parent": "sw_r1_12",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_13",
+   "label": "Switch \\",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_13",
+   "label": "Keycap \\",
+   "parent": "sw_r1_13",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r1_14",
+   "label": "Switch PgUp",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r1_14",
+   "label": "Keycap PgUp",
+   "parent": "sw_r1_14",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_0",
+   "label": "Switch Caps",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_0",
+   "label": "Keycap Caps",
+   "parent": "sw_r2_0",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_1",
+   "label": "Switch A",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_1",
+   "label": "Keycap A",
+   "parent": "sw_r2_1",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_2",
+   "label": "Switch S",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_2",
+   "label": "Keycap S",
+   "parent": "sw_r2_2",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_3",
+   "label": "Switch D",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_3",
+   "label": "Keycap D",
+   "parent": "sw_r2_3",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_4",
+   "label": "Switch F",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_4",
+   "label": "Keycap F",
+   "parent": "sw_r2_4",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_5",
+   "label": "Switch G",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_5",
+   "label": "Keycap G",
+   "parent": "sw_r2_5",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_6",
+   "label": "Switch H",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_6",
+   "label": "Keycap H",
+   "parent": "sw_r2_6",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_7",
+   "label": "Switch J",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_7",
+   "label": "Keycap J",
+   "parent": "sw_r2_7",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_8",
+   "label": "Switch K",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_8",
+   "label": "Keycap K",
+   "parent": "sw_r2_8",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_9",
+   "label": "Switch L",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_9",
+   "label": "Keycap L",
+   "parent": "sw_r2_9",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_10",
+   "label": "Switch ;",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_10",
+   "label": "Keycap ;",
+   "parent": "sw_r2_10",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_11",
+   "label": "Switch '",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_11",
+   "label": "Keycap '",
+   "parent": "sw_r2_11",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r2_12",
+   "label": "Switch Enter",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_12",
+   "label": "Keycap Enter",
+   "parent": "sw_r2_12",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "stab_r2_12",
+   "label": "Stabiliser Enter",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    20
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    105.0
+   ],
+   "note": "Clip the stabilisers into the plate."
+  },
+  {
+   "part": "sw_r2_13",
+   "label": "Switch PgDn",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r2_13",
+   "label": "Keycap PgDn",
+   "parent": "sw_r2_13",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_0",
+   "label": "Switch Shift",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_0",
+   "label": "Keycap Shift",
+   "parent": "sw_r3_0",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "stab_r3_0",
+   "label": "Stabiliser Shift",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    20
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    105.0
+   ],
+   "note": "Clip the stabilisers into the plate."
+  },
+  {
+   "part": "sw_r3_1",
+   "label": "Switch Z",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_1",
+   "label": "Keycap Z",
+   "parent": "sw_r3_1",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_2",
+   "label": "Switch X",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_2",
+   "label": "Keycap X",
+   "parent": "sw_r3_2",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_3",
+   "label": "Switch C",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_3",
+   "label": "Keycap C",
+   "parent": "sw_r3_3",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_4",
+   "label": "Switch V",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_4",
+   "label": "Keycap V",
+   "parent": "sw_r3_4",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_5",
+   "label": "Switch B",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_5",
+   "label": "Keycap B",
+   "parent": "sw_r3_5",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_6",
+   "label": "Switch N",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_6",
+   "label": "Keycap N",
+   "parent": "sw_r3_6",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_7",
+   "label": "Switch M",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_7",
+   "label": "Keycap M",
+   "parent": "sw_r3_7",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_8",
+   "label": "Switch ,",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_8",
+   "label": "Keycap ,",
+   "parent": "sw_r3_8",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_9",
+   "label": "Switch .",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_9",
+   "label": "Keycap .",
+   "parent": "sw_r3_9",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_10",
+   "label": "Switch /",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_10",
+   "label": "Keycap /",
+   "parent": "sw_r3_10",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_11",
+   "label": "Switch Shift R",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_11",
+   "label": "Keycap Shift R",
+   "parent": "sw_r3_11",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_12",
+   "label": "Switch Up",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_12",
+   "label": "Keycap Up",
+   "parent": "sw_r3_12",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r3_13",
+   "label": "Switch End",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r3_13",
+   "label": "Keycap End",
+   "parent": "sw_r3_13",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_0",
+   "label": "Switch Ctrl",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_0",
+   "label": "Keycap Ctrl",
+   "parent": "sw_r4_0",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_1",
+   "label": "Switch Super",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_1",
+   "label": "Keycap Super",
+   "parent": "sw_r4_1",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_2",
+   "label": "Switch Alt",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_2",
+   "label": "Keycap Alt",
+   "parent": "sw_r4_2",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_3",
+   "label": "Switch Space",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_3",
+   "label": "Keycap Space",
+   "parent": "sw_r4_3",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "stab_r4_3",
+   "label": "Stabiliser Space",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    20
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    105.0
+   ],
+   "note": "Clip the stabilisers into the plate."
+  },
+  {
+   "part": "sw_r4_4",
+   "label": "Switch Alt R",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_4",
+   "label": "Keycap Alt R",
+   "parent": "sw_r4_4",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_5",
+   "label": "Switch Fn",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_5",
+   "label": "Keycap Fn",
+   "parent": "sw_r4_5",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_6",
+   "label": "Switch Ctrl R",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_6",
+   "label": "Keycap Ctrl R",
+   "parent": "sw_r4_6",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_7",
+   "label": "Switch Left",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_7",
+   "label": "Keycap Left",
+   "parent": "sw_r4_7",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_8",
+   "label": "Switch Down",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_8",
+   "label": "Keycap Down",
+   "parent": "sw_r4_8",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  },
+  {
+   "part": "sw_r4_9",
+   "label": "Switch Right",
+   "parent": "plate",
+   "explode_declared_mm": [
+    0,
+    0,
+    35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "note": "Clip the switches through the plate onto the PCB."
+  },
+  {
+   "part": "kc_r4_9",
+   "label": "Keycap Right",
+   "parent": "sw_r4_9",
+   "explode_declared_mm": [
+    0,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    165.0
+   ],
+   "note": "Press the keycaps on."
+  }
+ ],
+ "joints": [
+  {
+   "id": "foot_l",
+   "label": "Left foot",
+   "part": "foot_l",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    50.225,
+    2.1
+   ],
+   "range": [
+    0.0,
+    90.0
+   ],
+   "parent": ""
+  },
+  {
+   "id": "foot_r",
+   "label": "Right foot",
+   "part": "foot_r",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    50.225,
+    2.1
+   ],
+   "range": [
+    0.0,
+    90.0
+   ],
+   "parent": ""
+  }
+ ],
+ "couplings": []
+}

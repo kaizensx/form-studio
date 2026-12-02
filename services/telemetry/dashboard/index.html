@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<title>Form Studio statistics</title>
+<!-- The owner's private dashboard, served by the statistics Worker at /dashboard (services/telemetry). This page holds
+     no data: app.js asks the Worker's /v1/stats* routes with the token the owner pastes, kept in this browser's
+     localStorage and sent only as a bearer header. No inline script or style (the Worker's CSP forbids both). -->
+<link rel="icon" href="/dashboard/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/dashboard/app.css">
+<script type="module" src="/dashboard/app.js"></script>
+</head>
+<body>
+<noscript><p class="noscript">This private dashboard needs JavaScript.</p></noscript>
+
+<section id="signin" class="signin" hidden>
+  <form id="signin-form" class="signin-card" method="post" autocomplete="off">
+    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mk-p" fill-rule="evenodd" d="M11 0L21 0L24 3L24 24L3 24L0 21L0 11ZM7 6L19 6L19 10L12 10L12 12L16 12L16 15L12 15L12 19L7 19Z"/><rect class="mk-o" x="0" y="0" width="4" height="4"/></svg>Form Studio <span>Statistics</span></span>
+    <h1>Private dashboard</h1>
+    <p>Paste the stats token to open it. Only the owner has it.</p>
+    <label>Stats token
+      <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" required>
+    </label>
+    <button class="btn primary" type="submit">Open the dashboard</button>
+    <p id="signin-error" class="err" role="alert"></p>
+    <p class="fine">The token stays in this browser (localStorage) until you sign out, and is sent only to this service's statistics routes as a header, never in an address. The page itself holds no data.</p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/dashboard/"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mk-p" fill-rule="evenodd" d="M11 0L21 0L24 3L24 24L3 24L0 21L0 11ZM7 6L19 6L19 10L12 10L12 12L16 12L16 15L12 15L12 19L7 19Z"/><rect class="mk-o" x="0" y="0" width="4" height="4"/></svg>Form Studio <span>Statistics</span></a>
+      <nav class="tabs" id="tabs" aria-label="Pages"></nav>
+      <div class="ctl">
+        <div class="seg" id="range" role="group" aria-label="Days shown"></div>
+        <button class="icon-btn" id="print" type="button" aria-label="Print or save as PDF" title="Print or save as PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17.5H4.5v-7a1.5 1.5 0 011.5-1.5h12a1.5 1.5 0 011.5 1.5v7H17M7 14h10v6.5H7z"/></svg></button>
+        <button class="icon-btn" id="theme" type="button" aria-label="Switch between light and dark" title="Light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 3v18"/><path d="M12 3a9 9 0 010 18z" fill="currentColor" stroke="none"/></svg></button>
+        <button class="btn ghost" id="signout" type="button">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <div class="wrap"><p id="status" class="status" role="status" aria-live="polite"></p></div>
+  <main id="main" class="wrap"></main>
+  <footer class="foot wrap">
+    <span>Private: opened with the owner's token. Aggregates only; no person can be picked out.</span>
+    <span>Opt-in numbers cover installs that share statistics. The daily count is anonymous.</span>
+  </footer>
+</div>
+</body>
+</html>

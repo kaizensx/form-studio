@@ -1,0 +1,5 @@
+# Every text file is checked out with LF line ends on every system, so a Windows checkout has the same bytes as the
+# others: sources, skills and recipes are hashed (cache keys, release manifests, skill topics) and shell scripts run
+# under Git's bash.
+* text=auto eol=lf
+tests/fixtures/recipes/** -text

@@ -1,0 +1,33 @@
+# Form Studio usage statistics service (services/telemetry/README.md). No secrets here: STATS_TOKEN and
+# TUNING_SIGNING_KEY are Worker secrets (wrangler secret put), and the deploy workflow fills in database_id.
+name = "form-telemetry"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Privacy: no request logs, no Logpush. The Worker itself never reads the client's IP address.
+logpush = false
+
+[observability]
+enabled = false
+
+# The owner's dashboard page (GET /dashboard, /dashboard/algorithm): static files, no data. Every request goes to the
+# Worker first, which serves only the files it lists (DASHBOARD_FILES) under /dashboard, with strict headers.
+[assets]
+directory = "./dashboard"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+not_found_handling = "none"
+
+# 03:17 UTC every day: delete rows older than 12 months, then build and sign the tuning pack
+[triggers]
+crons = ["17 3 * * *"]
+
+# D1 in the EU jurisdiction (created with --jurisdiction eu, location hint weur). database_id is a placeholder: the
+# workflow (.github/workflows/telemetry-deploy.yml) writes the real one from `wrangler d1 list` before it deploys.
+[[d1_databases]]
+binding = "DB"
+database_name = "form-telemetry"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

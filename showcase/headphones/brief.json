@@ -1,0 +1,34 @@
+{
+ "name": "Over-ear headphones",
+ "purpose": "model",
+ "goal": "Wireless over-ear headphones of original design: sculpted ear cups lofted through soft superellipse sections with an inlaid cap and a shadow gap, pillow ear cushions, a baffle and driver inside each cup, a power button and a USB-C port in the right cup, cups that tilt in arc yokes, sliders for size, fold hinges at the headband ends, and a lofted headband with a soft pad.",
+ "requirements": [
+  "Ear opening 62 x 46 mm in each cushion; cushion faces 140 mm apart at rest",
+  "Each cup tilts in its yoke, each slider extends, each side folds inward at its hinge, without touching anything",
+  "The exploded view shows the inner stack: cushion, driver, baffle, cup, cap",
+  "19 separate parts in an assembly; no interference"
+ ],
+ "constraints": [
+  "Purpose: a 3D model for rendering; moulded PC cups and headband, anodised caps, protein leather cushions",
+  "Stated assumption: the driver is an envelope of a 40 mm-class driver, not a vendor model"
+ ],
+ "assertions": [
+  {
+   "kind": "part_count",
+   "count": 19
+  },
+  {
+   "kind": "cylinder",
+   "d": 40,
+   "of": "boss",
+   "feature": "driver"
+  },
+  {
+   "kind": "cylinder",
+   "d": 3.1,
+   "of": "bore",
+   "feature": "pivot_holes"
+  }
+ ],
+ "style": "Warm sand matte shells, champagne metal caps and button, satin metal yokes, charcoal cushions; soft superellipse forms, one shadow gap round each cap"
+}

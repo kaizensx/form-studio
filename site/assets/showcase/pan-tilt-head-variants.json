@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "slug": "pan-tilt-head",
+ "part": "yoke",
+ "param": {
+  "key": "span",
+  "label": "Yoke inside width",
+  "unit": "mm",
+  "min": 110,
+  "max": 200
+ },
+ "base": 132,
+ "variants": [
+  {
+   "value": 110,
+   "rev": 2,
+   "volume_mm3": 180761.6,
+   "faces": 268,
+   "size": [
+    173.0,
+    56.0,
+    172.5
+   ]
+  },
+  {
+   "value": 132,
+   "rev": 1,
+   "volume_mm3": 193068.8,
+   "faces": 269,
+   "size": [
+    195.0,
+    56.0,
+    172.5
+   ]
+  },
+  {
+   "value": 155,
+   "rev": 3,
+   "volume_mm3": 205934.4,
+   "faces": 269,
+   "size": [
+    218.0,
+    56.0,
+    172.5
+   ]
+  },
+  {
+   "value": 178,
+   "rev": 4,
+   "volume_mm3": 218800.2,
+   "faces": 265,
+   "size": [
+    241.0,
+    56.0,
+    172.5
+   ]
+  },
+  {
+   "value": 200,
+   "rev": 5,
+   "volume_mm3": 231106.4,
+   "faces": 265,
+   "size": [
+    263.0,
+    56.0,
+    172.5
+   ]
+  }
+ ],
+ "glb": "pan-tilt-head-variants.glb",
+ "bytes": 469932
+}

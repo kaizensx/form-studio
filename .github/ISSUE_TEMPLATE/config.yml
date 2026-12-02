@@ -1,0 +1,26 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and setup help
+    url: https://github.com/kaizensx/form-studio/discussions/categories/q-a
+    about: Ask how to do something, or get help installing Form Studio, a slicer or an agent.
+  - name: Ideas
+    url: https://github.com/kaizensx/form-studio/discussions/categories/ideas
+    about: Talk through an idea before it becomes a feature request.
+  - name: Printers and slicers
+    url: https://github.com/kaizensx/form-studio/discussions/categories/printers-slicers
+    about: Presets, filaments and slicer questions, answered by people who print.
+  - name: Agents and models
+    url: https://github.com/kaizensx/form-studio/discussions/categories/agents-models
+    about: Which agents, models and providers work well, and how to connect them.
+  - name: Show and tell
+    url: https://github.com/kaizensx/form-studio/discussions/categories/show-and-tell
+    about: Share something you designed and printed with Form Studio.
+  - name: Documentation
+    url: https://kaizensx.github.io/form-studio/docs/
+    about: The guide, the MCP reference, compatibility and the changelog.
+  - name: Sponsor the project
+    url: https://github.com/sponsors/kaizensx
+    about: Support Form Studio's development through GitHub Sponsors.
+  - name: Security vulnerability
+    url: https://github.com/kaizensx/form-studio/security/advisories/new
+    about: Report a vulnerability privately. Please do not open a public issue.

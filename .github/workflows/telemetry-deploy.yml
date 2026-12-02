@@ -1,0 +1,148 @@
+# The opt-in usage statistics service (services/telemetry): a Cloudflare Worker with D1 in the EU jurisdiction.
+# Tests run on every change under services/telemetry. A push to dev or main then deploys it, but only when the
+# repository has the secrets CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers", plus D1 edit) and
+# CLOUDFLARE_ACCOUNT_ID; without them the deploy job says so in a notice and stops. Optional secrets
+# TELEMETRY_STATS_TOKEN (the dashboard's bearer token) and TELEMETRY_TUNING_KEY (the tuning pack's Ed25519 seed, hex)
+# are copied to the Worker's own secrets when present. Run by hand with reset ticked (and only by kaizensx), it deletes
+# every row of every data table before the deploy and keeps the schema, printing the row counts before and after.
+# docs/PRIVACY.md and services/telemetry/README.md say the rest.
+name: Telemetry service
+
+on:
+  push:
+    branches: [dev, main]
+    paths: ["services/telemetry/**", ".github/workflows/telemetry-deploy.yml"]
+  pull_request:
+    paths: ["services/telemetry/**", ".github/workflows/telemetry-deploy.yml"]
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: "Delete every row of the statistics database (the schema is kept). Only kaizensx can run it."
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: telemetry-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Worker tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: services/telemetry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  deploy:
+    name: Deploy
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: telemetry          # repository or environment secrets both reach it; protection rules can be added there
+    permissions:
+      contents: read
+    env:
+      WRANGLER: wrangler@4.166.0
+    defaults:
+      run:
+        working-directory: services/telemetry
+    steps:
+      - name: Cloudflare credentials present?
+        id: creds
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        working-directory: .
+        run: |
+          if [ "$HAS_TOKEN" = "true" ] && [ "$HAS_ACCOUNT" = "true" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Telemetry not deployed::Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy the statistics Worker. Until then the app keeps its statistics locally."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          node-version: "24"
+      - name: D1 database in the EU jurisdiction (created once)
+        if: steps.creds.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          find_id() { npx --yes "$WRANGLER" d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="form-telemetry");process.stdout.write(d?d.uuid:"")})'; }
+          id="$(find_id)"
+          if [ -z "$id" ]; then
+            npx --yes "$WRANGLER" d1 create form-telemetry --jurisdiction eu --location weur
+            id="$(find_id)"
+          fi
+          if ! printf '%s' "$id" | grep -Eq '^[0-9a-f-]{36}$'; then
+            echo "::error::Could not find or create the D1 database form-telemetry."
+            exit 1
+          fi
+          sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+          npx --yes "$WRANGLER" d1 migrations apply form-telemetry --remote
+      - name: Reset refused (not the owner)
+        if: github.event_name == 'workflow_dispatch' && inputs.reset && (github.actor != 'kaizensx' || github.triggering_actor != 'kaizensx')
+        working-directory: .
+        run: echo "::warning title=Reset not run::Only kaizensx can reset the statistics data. Nothing was deleted."
+      - name: Reset the statistics data (owner only, schema kept)
+        if: >-
+          steps.creds.outputs.ok == 'true' && github.event_name == 'workflow_dispatch' && inputs.reset
+          && github.actor == 'kaizensx' && github.triggering_actor == 'kaizensx'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # every data table in migrations/ (tests/test_telemetry.py checks this list against them); d1_migrations
+          # and the tables themselves stay, so the next deploy applies nothing again
+          tables="days rate tuning pings tuning_history marketing crash_samples"
+          counts() {
+            q=""
+            for t in $tables; do q="$q${q:+ UNION ALL }SELECT '$t' AS tbl, COUNT(*) AS n FROM $t"; done
+            npx --yes "$WRANGLER" d1 execute form-telemetry --remote --command "$q"
+          }
+          echo "Rows before the reset:"
+          counts
+          del=""
+          for t in $tables; do del="$del DELETE FROM $t;"; done
+          npx --yes "$WRANGLER" d1 execute form-telemetry --remote --command "$del"
+          echo "Rows after the reset:"
+          counts
+      - name: Deploy the Worker
+        if: steps.creds.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes "$WRANGLER" deploy
+      - name: Worker secrets (when the repository has them)
+        if: steps.creds.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STATS_TOKEN: ${{ secrets.TELEMETRY_STATS_TOKEN }}
+          TUNING_SIGNING_KEY: ${{ secrets.TELEMETRY_TUNING_KEY }}
+        run: |
+          if [ -n "$STATS_TOKEN" ]; then printf '%s' "$STATS_TOKEN" | npx --yes "$WRANGLER" secret put STATS_TOKEN; fi
+          if [ -n "$TUNING_SIGNING_KEY" ]; then printf '%s' "$TUNING_SIGNING_KEY" | npx --yes "$WRANGLER" secret put TUNING_SIGNING_KEY; fi
+          if [ -z "$STATS_TOKEN" ]; then echo "::notice::No TELEMETRY_STATS_TOKEN: the dashboard endpoint refuses every request until STATS_TOKEN is set."; fi
+          if [ -z "$TUNING_SIGNING_KEY" ]; then echo "::notice::No TELEMETRY_TUNING_KEY: no tuning pack is built until TUNING_SIGNING_KEY is set."; fi

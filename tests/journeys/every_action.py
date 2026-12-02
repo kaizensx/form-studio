@@ -1,0 +1,385 @@
+"""Every action does something (owner-fix-1): every ribbon tool of every mode, every Bench row's button (Run, Start,
+Open, a setup, an install), the strength setup on the part, every command of the palette and every item of the
+viewport's context menu, driven in the window on three designs:
+
+    a single part            a shelf bracket made for 3D printing
+    a multi-part print       the double badge holder (two frames, a lid and four pins, a print layout)
+    an assembly with joints  the chained arm (a base, an arm and a cup hinged in a chain, a pin)
+
+For each control the journey records what the window looked like (the state a person sees: the sheet open, the tool
+in hand, the mode, the toasts, a job on the activity bar, a draft, a setup open, what a row says in place, the camera,
+what was handed to the desktop) and presses it. It must change something visible within a few seconds: a sheet
+opens, a job starts, a result shows, a draft is made, a setup opens, or an explanation is shown. A control that
+changes nothing fails the journey. Each control and its outcome is printed (ACTION lines); FORM_ACTION_OUT writes them
+as JSON. Install buttons are checked by what they say (they would download a module) and are not pressed; controls
+that leave the design (New, Home, another design) are pressed and the design opened again."""
+import json
+import os
+
+from _lib import open_project, printing_on, tool, toasts_gone, wait_job
+from frame_fit import picture
+from assembly_chain import SOURCE as CHAIN
+from pick_independent import BADGE
+
+DATA = "fresh"
+OUT = []
+FAIL = []
+
+# the state a person sees, as one object; a control did something when this changes
+SIG = r"""(function(){
+var w=null;(function f(x){if(w||!x)return;if(x.objectName==='workspace'){w=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);
+var v=Store.viewer, b=Store.bench, run=0, ent={}, cmp=null;
+(function g(x){if(cmp||!x)return;if(x.objectName==='composer'&&x.text!==undefined){cmp=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)g(k[i])})(win.contentItem);
+if(b&&b.entries)b.entries.forEach(function(e){if(e.state==='running')run++;ent[e.id]=e.state});
+return JSON.stringify({screen:Store.screen,pid:Store.pid,stage:Store.stage,sheet:Store.sheet?Store.sheet.kind+(Store.sheet.tab?':'+Store.sheet.tab:''):'',
+bench:Store.benchOpen,overview:Store.overview,palette:Store.paletteOpen,tool:Ws.tool,want:Ws.want,mass:Store.massOn,dims:Store.dims,
+section:Store.section?JSON.stringify(Store.section):'',map:Store.analysisMap,timeline:Store.timelineOpen,asm:Store.asmMode,layers:!!Store.layers,
+sel:JSON.stringify(Store.benchSel),results:Results.on+':'+Results.id,setup:Store.strengthSetup?Store.strengthSetup.entry:'',toast:Store._toastId,toastText:Store.toasts.length?Store.toasts[Store.toasts.length-1].msg:'',
+job:Store.job||'',running:run,states:JSON.stringify(ent),said:JSON.stringify(Store.benchSaid),focus:Store.focusView,talk:Store.talkOpen,
+draft:Store.hasDraft,selecting:Store.selecting,measuring:Store.measuring,feature:Store.feature||'',hidden:Store.hidden.length,
+companions:!!Store.companions,view:Store.viewName,cam:v?[Math.round(v.az),Math.round(v.el),Math.round(v.dist)].join(','):'',
+seed:Store.startSeed,welcome:Store.welcome,firstRun:Store.firstRunOn,rail:Frame.railOpen,ctx:!!Store.ctxMenu,
+compose:(Store.chatRecall||'').length+':'+(cmp?cmp.text.length:0),scrub:!!Store.scrub,slicing:Store.slicerOpenBusy,asked:(Store.chatItems||[]).filter(function(t){return t.t==='user'}).length,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false})})()"""
+
+# two points on the part, on faces that face different ways, as fractions of the viewport (for a click)
+SPOTS = """(function(){var v=Store.viewer,out=[],ns=[];for(var j=3;j<18&&out.length<2;j++)for(var i=3;i<18&&out.length<2;i++){
+var x=v.width*i/20,y=v.height*j/20,h=v.hitAt(x,y);if(!h)continue;var n=h.normal,seen=false;
+for(var k=0;k<ns.length;k++)if(Math.abs(ns[k][0]*n[0]+ns[k][1]*n[1]+ns[k][2]*n[2])>0.9)seen=true;
+if(!seen){ns.push(n);out.push([i/20,j/20])}}return out})()"""
+
+WS = "(function(){var w=null;(function f(x){if(w||!x)return;if(x.objectName==='workspace'){w=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);return w})()"
+
+
+def sig(ui):
+    return json.loads(ui.js(SIG)), len(getattr(ui.bridge, "outside", []) or [])
+
+
+# what changes by itself while a journey waits (a study that was started earlier ends): never counted as an effect
+NOISE = ("running", "states", "ctx")      # (ctx: the menu closing is the menu, not what its item did)
+
+
+def diff(a, b):
+    (sa, oa), (sb, ob) = a, b
+    out = []
+    # a row that starts running is its button's doing (the row shows it): a study that ends by itself is noise
+    try:
+        was, now = json.loads(sa.get("states") or "{}"), json.loads(sb.get("states") or "{}")
+        out += [f"{i} started" for i, st in now.items() if st == "running" and was.get(i) != "running"]
+    except ValueError:
+        pass
+    for k in sb:
+        if k in NOISE or sa.get(k) == sb.get(k):
+            continue
+        if k in ("job", "slicing") and not sb.get(k):    # a job (or a slice for the slicer) that ended is not this press
+            continue
+        if k == "toast":
+            out.append(f"toast “{sb.get('toastText', '')}”")
+            continue
+        if k == "toastText":
+            continue
+        out.append(f"{k}: {sa.get(k)!r} -> {sb.get(k)!r}")
+    if ob > oa:
+        out.append(f"handed to the desktop: {ui_outside_last[0]}")
+    return out
+
+
+ui_outside_last = [""]
+
+
+def press(ui, where, what, do, timeout=5.0, expect=None):
+    """Do one action and wait for something visible to change. Returns the changes (empty: it did nothing)."""
+    before = sig(ui)
+    try:
+        do()
+    except Exception as e:                       # noqa: BLE001 - a control that cannot be pressed is a failure, said
+        rec(where, what, [], f"could not press: {e}")
+        return []
+    ch = []
+
+    def changed():
+        nonlocal ch
+        now = sig(ui)
+        o = getattr(ui.bridge, "outside", None) or []
+        if o:
+            ui_outside_last[0] = str(o[-1])[:80]
+        ch = diff(before, now)
+        return bool(ch)
+    try:
+        ui.wait_until(changed, timeout, f"{what} to do something")
+    except Exception:                            # noqa: BLE001 - nothing changed: recorded as a failure below
+        pass
+    rec(where, what, ch, None if ch else "did nothing visible")
+    return ch
+
+
+def rec(where, what, ch, err):
+    line = {"where": where, "control": what, "outcome": "; ".join(ch[:4]) if ch else "", "ok": err is None}
+    if err:
+        line["error"] = err
+        FAIL.append(f"{where} · {what}: {err}")
+    OUT.append(line)
+    print("ACTION " + json.dumps(line), flush=True)
+    if os.environ.get("FORM_ACTION_OUT"):
+        with open(os.environ["FORM_ACTION_OUT"] + ".log", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(line) + "\n")
+
+
+def calm(ui, pid):
+    """Back to the design at rest: no sheet, no palette, Select in hand, the setup closed."""
+    ui.run_js("Store.paletteOpen = false; Store.ctxMenu = null; Store.benchOpen = false; Store.overview = false; Store.openSheet(null); "
+              "Store.strengthSetup = null; Store.endPick(); if (Store.layers) Store.showLayers(false); Store.welcome = false; "
+              "if (Store.firstRunOn) Store.finishFirstRun('skipped')")
+    if ui.store.get("screen") != "work" or ui.store.get("pid") != pid:
+        open_project(ui, pid)
+    ui.js(WS + ".setTool('select') || 1")
+    ui.settle(250)
+
+
+def ribbon_tools(ui):
+    return ui.js("""(function(){var r=null;(function f(x){if(r||!x)return;if(x.objectName==='toolRibbon'){r=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);
+        if(!r)return [];var out=[];r.plan.shown.forEach(function(g){g.forEach(function(t){out.push(t.id)})});r.plan.more.forEach(function(m){out.push(m.tool.id)});return out})()""") or []
+
+
+def do_ribbon(ui, name, pid):
+    ui.resize(1440, 900)
+    for mode in ("shape", "prove", "release", "document"):
+        calm(ui, pid)
+        ui.run_js("Store.setStage(%r)" % mode)
+        ui.settle(500)
+        for tid in ribbon_tools(ui):
+            calm(ui, pid)
+            if ui.js("Store.mode") != mode:
+                ui.run_js("Store.setStage(%r)" % mode)
+                ui.settle(400)
+            # a tool already in hand (Select at rest): another one first, so pressing it has something to do
+            if ui.js(WS + ".toolState(%r).active" % tid) is True:
+                ui.js(WS + ".setTool('measure') || 1")
+                ui.settle(200)
+            press(ui, f"{name} · ribbon {mode}", tid, lambda: tool(ui, tid))
+            ui.key("Escape")
+            ui.settle(150)
+
+
+def do_bench(ui, name, pid):
+    """Every entry of the Bench sheet: selected, then its foot's button pressed (Run, Start, a setup, Settings)."""
+    calm(ui, pid)
+    ui.run_js("Store.loadBench()")
+    ui.wait_until(lambda: ui.js("!!Store.bench && Store.bench.project === Store.pid"), 20, "the Bench")
+    ids = ui.js("Store.bench.entries.map(function(e){return e.id})")
+    for eid in ids:
+        calm(ui, pid)
+        e = ui.js("Store.benchEntry(%r)" % eid)
+        if e is None:
+            continue
+        nxt = e.get("next") or {"kind": "run"}
+        if e["state"] == "running":
+            rec(f"{name} · Bench", e["label"], ["still running from an earlier press"], None)
+            continue
+        ui.run_js("Store.benchOpen = true; Store.benchSheetSel = %r" % eid)
+        ui.wait_until(lambda: ui.exists("benchFoot"), 5, "the sheet's foot")
+        ui.settle(250)
+        where = f"{name} · Bench {e['state']}"
+        if nxt["kind"] == "install":
+            btn = ui.find(name="benchFootRun")
+            ok = btn is not None and "Install the" in (btn.property("text") or "")
+            rec(where, e["label"], [f"offers “{btn.property('text') if btn else ''}”: {nxt.get('why', '')[:80]}"] if ok else [],
+                None if ok else "an install step with no button")
+            continue
+        if nxt["kind"] == "none":
+            foot = ui.find(name="benchFoot")
+            words = " ".join(ui.texts(foot)) if foot is not None else ""
+            ok = bool(nxt.get("why")) and nxt["why"][:24] in words
+            rec(where, e["label"], [f"explains: {nxt.get('why', '')[:90]}"] if ok else [], None if ok else "no button and no reason shown")
+            continue
+        btn = "benchFootStart" if nxt["kind"] == "start" else "benchFootRun"
+        if not ui.exists(btn):
+            rec(where, e["label"], [], f"no {btn} for next={nxt}")
+            continue
+        press(ui, where, e["label"] + " · " + (ui.item(btn).property("text") or ""), lambda: ui.click(btn), timeout=8)
+        ui.settle(200)
+
+
+def do_strength_setup(ui, name, pid):
+    """Strength, and Strength as printed, with no study defined: the row's button opens the setup on the part; a held
+    face and a loaded face are picked on the part, a force set, and Save writes the study into the design."""
+    for eid in ("print.strength", "strength"):
+        calm(ui, pid)
+        e = ui.js("Store.benchEntry(%r)" % eid)
+        if not e or e["state"] == "n/a":
+            continue
+        nxt = e.get("next") or {}
+        if nxt.get("kind") != "setup":
+            rec(f"{name} · setup", e["label"], [f"next is {nxt.get('kind')}: a study is defined"], None)
+            continue
+        ui.run_js("Store.setStage('prove')")
+        ui.settle(300)
+        ui.run_js("Store.benchPick(Store.benchChapter(Store.benchEntry(%r)), Store.benchEntry(%r))" % (eid, eid))
+        ui.wait_until(lambda: ui.exists("cardRun"), 8, "the row's card")
+        ui.scroll_to(ui.item("cardRun"), 0.5)          # a long list keeps the opened card below the fold: it is scrolled to, as a hand does
+        ui.settle(300)
+        ch = press(ui, f"{name} · card", e["label"] + " · " + ui.item("cardRun").property("text"), lambda: ui.click("cardRun"))
+        if not ch or not ui.exists("strengthSetup"):
+            FAIL.append(f"{name}: the strength setup did not open for {eid}")
+            continue
+        press(ui, f"{name} · setup", "Pick a held face", lambda: ui.click("strengthPickHeld"))
+        n0 = len(ui.find_all(name="strengthHeld"))
+        spots = ui.js(SPOTS)
+        if len(spots) < 2:
+            FAIL.append(f"{name}: no two faces of the part found on screen")
+            continue
+        ui.click("viewport", spots[0][0], spots[0][1])
+        ui.wait_until(lambda: len(ui.find_all(name="strengthHeld")) > n0, 10, "the held face to be listed")
+        rec(f"{name} · setup", "click on the part (held)", ["a held face listed"], None)
+        press(ui, f"{name} · setup", "Pick a loaded face", lambda: ui.click("strengthPickLoad"))
+        ui.click("viewport", spots[1][0], spots[1][1])
+        ui.wait_until(lambda: ui.exists("strengthLoad"), 10, "the load to be listed")
+        rec(f"{name} · setup", "click on the part (load)", ["a load listed"], None)
+        ui.fill("strengthForce", "250")
+        ui.settle(150)
+        # a design with no material of its own: the setup asks for one before Save (PETG, from the library)
+        if ui.item("strengthSetup").property("needMaterial"):
+            ui.click("strengthMaterial")
+            ui.wait_until(lambda: ui.exists(text="PETG", exact=False), 4, "the materials")
+            ui.click_text("PETG", exact=False)
+            ui.settle(200)
+        picture(ui, f"strength-setup-{eid}-{name.replace(' ', '-')}")         # the setup in its card, and the part
+        press(ui, f"{name} · setup", "Save the study", lambda: ui.click("strengthSave"), timeout=10)
+        defs = ui.api("/projects/" + pid)["project"].get("strength") or {}
+        ok = any((d.get("layers") is not None) == (eid == "print.strength") for d in defs.values())
+        rec(f"{name} · setup", f"{eid} saved in the design", [f"{len(defs)} studies defined"] if ok else [], None if ok else "not saved")
+        ui.run_js("Store.loadBench()")
+        ui.wait_until(lambda: (ui.js("Store.benchEntry(%r)" % eid) or {}).get("next", {}).get("kind") != "setup", 15, "the row to move on")
+        e2 = ui.js("Store.benchEntry(%r)" % eid)
+        rec(f"{name} · setup", f"{eid} after saving", [f"state {e2['state']}, next {e2.get('next', {}).get('kind')}: {e2.get('next', {}).get('label', '')}"], None)
+
+
+# palette commands that leave the design or the app's first run; pressed once on the first design only
+LEAVES = ("home", "new", "sketch", "replace", "blank", "block", "onboard", "tour")
+SKIP = ("export.", "import", "importpart", "folder", "updates", "p.", "c.", "chat.", "agent.", "model.", "settings.use", "purpose",
+        "prompt.", "concepts", "morph", "freecad")
+PREP = {"view.": "Store.setView('front')", "frame": "Store.setView('front'); Store.viewer.dist *= 1.6", "resetview": "Store.setView('front')",
+        "stage.shape": "Store.setStage('prove')", "stage.": "Store.setStage('shape')", "hand.tree": "Store.setStage('prove')"}
+
+
+def palette_ids(ui):
+    ui.run_js("Store.paletteOpen = true")
+    ui.wait_until(lambda: ui.exists("palette"), 5, "the palette")
+    ui.settle(200)
+    ids = ui.js("(function(){var p=null;(function f(x){if(p||!x)return;if(x.objectName==='palette'){p=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);return p.all.map(function(c){return c.id})})()")
+    ui.run_js("Store.paletteOpen = false")
+    return ids
+
+
+def run_cmd(ui, cid):
+    ui.run_js("Store.paletteOpen = true")
+    ui.wait_until(lambda: ui.exists("palette"), 5, "the palette")
+    ui.js("(function(){var p=null;(function f(x){if(p||!x)return;if(x.objectName==='palette'){p=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);"
+          "var c=p.all.filter(function(c){return c.id===%r})[0];Store.paletteOpen=false;if(c){Store.notePaletteRun(c.id);c.run()};return !!c})()" % cid)
+
+
+def _camera_still(ui, limit=5):
+    """Wait until the camera stands still (two looks 150 ms apart agree). On a runner drawing in software the glide
+    to the view a command is prepared with was still on its way after a fixed settle, and the command's own change
+    of view was then read as nothing (view.iso on Windows)."""
+    seen = {"v": None}
+
+    def still():
+        was = seen["v"]
+        seen["v"] = ui.js("Store.viewer ? [Math.round(Store.viewer.az * 10), Math.round(Store.viewer.el * 10), Math.round(Store.viewer.dist)] : null")
+        ui.wait(150)
+        return was is not None and was == seen["v"]
+    try:
+        ui.wait_until(still, limit, "the camera at rest")
+    except Exception:                    # noqa: BLE001 - the press below says what it did
+        pass
+
+
+def do_palette(ui, name, pid, first):
+    for cid in palette_ids(ui):
+        if any(cid.startswith(s) if s.endswith(".") else cid == s for s in SKIP):
+            continue
+        if cid in LEAVES and not first:
+            continue
+        if cid.startswith("bench."):                     # an install step would download a module: said, not pressed
+            e = ui.js("Store.benchEntry(%r)" % cid[6:]) or {}
+            n = e.get("next") or {}
+            if n.get("kind") == "install":
+                rec(f"{name} · palette", cid, [f"offers “{n.get('label')}” (an install: not pressed)"], None)
+                continue
+        calm(ui, pid)
+        for k, v in PREP.items():
+            if cid.startswith(k):
+                ui.run_js(v)
+                ui.settle(500)
+                break
+        if cid in ("view.front",):
+            ui.run_js("Store.setView('top')")
+            ui.settle(500)
+        if cid.startswith(("view.", "frame", "resetview")):
+            # the view set up above has arrived, and stays: a design opened again by calm() (after a command that left
+            # it) finishes its reveal by framing the part from iso, which on a slow runner came after the set-up view
+            # and left the camera at iso for view.iso to press (Windows: "did nothing visible")
+            want = "top" if cid == "view.front" else "front" if cid.startswith(("view.", "resetview")) else None
+            ui.wait_until(lambda: not ui.js("Store.viewer && Store.viewer.revealing"), 20, "the reveal to end")
+            for _ in range(3):
+                _camera_still(ui)
+                if want is None or ui.store.get("viewName") == want:
+                    break
+                ui.run_js("Store.setView(%r)" % want)
+        press(ui, f"{name} · palette", cid, lambda: run_cmd(ui, cid), timeout=6)
+        ui.key("Escape")
+
+
+def do_context(ui, name, pid):
+    feats = ui.js("Store.recipe.features.map(function(f){return f.id})")
+    for f in (feats[0] if feats else "", ""):
+        calm(ui, pid)
+        ui.run_js("Store.setStage('shape')")
+        ui.settle(300)
+        ui.run_js("Store.ctxMenu = { feature: %r, x: 420, y: 320 }" % f)
+        ui.settle(250)
+        n = len([it for it in ui.find_all() if (it.objectName() or "").startswith("ctxItem-")])
+        for i in range(n):
+            calm(ui, pid)
+            ui.run_js("Store.setView('front'); Store.viewer.dist *= 1.6; Store.ctxMenu = { feature: %r, x: 420, y: 320 }" % f)
+            ui.wait_until(lambda: ui.exists("ctxItem-%d" % i), 4, "the menu")
+            ui.settle(400)
+            label = " ".join(ui.texts(ui.item("ctxItem-%d" % i)))
+            press(ui, f"{name} · context menu{' on ' + f if f else ''}", label, lambda: ui.click("ctxItem-%d" % i))
+
+
+def design(ui, name, pid, first=False):
+    open_project(ui, pid)
+    toasts_gone(ui)
+    # FORM_ACTION_PARTS picks the places to drive (a developer's shortcut; the journey drives them all)
+    parts = os.environ.get("FORM_ACTION_PARTS", "setup,ribbon,bench,context,palette").split(",")
+    for part, fn in (("setup", do_strength_setup), ("ribbon", do_ribbon), ("bench", do_bench), ("context", do_context)):
+        if part in parts:
+            fn(ui, name, pid)
+    if "palette" in parts:
+        do_palette(ui, name, pid, first)
+
+
+def run(ui):
+    ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
+    printing_on(ui)
+    r = ui.api("/projects", {"name": "Shelf bracket", "recipe": "shelf_bracket", "brief": "", "values": None, "purpose": "print"})
+    single = r["id"]
+    wait_job(ui, single)
+    badge = ui.studio.create_design("Double badge holder", BADGE, purpose="print")["id"]
+    ui.api("/projects/" + badge + "/run", {"nodes": [], "force": False})
+    wait_job(ui, badge)
+    arm = ui.studio.create_design("Chained arm", CHAIN, purpose="model")["id"]
+    ui.api("/projects/" + arm + "/run", {"nodes": [], "force": False})
+    wait_job(ui, arm)
+    only = os.environ.get("FORM_ACTION_ONLY", "")
+    for name, pid, first in (("single part", single, True), ("badge holder", badge, False), ("chained arm", arm, False)):
+        if only and only not in name:
+            continue
+        design(ui, name, pid, first)
+    out = os.environ.get("FORM_ACTION_OUT")
+    if out:
+        with open(out, "w", encoding="utf-8") as fh:
+            json.dump(OUT, fh, indent=1)
+    print(f"EVERY-ACTION: {len(OUT)} controls, {len(FAIL)} did nothing", flush=True)
+    ui.check(not FAIL, "every control does something visible:\n  " + "\n  ".join(FAIL[:40]))

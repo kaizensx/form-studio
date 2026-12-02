@@ -1,0 +1,93 @@
+# The Form Studio bot on Discord. It needs two settings on the repository:
+#   secret   DISCORD_BOT_TOKEN  the bot's token (Developer Portal › the application › Bot › Reset Token)
+#   variable DISCORD_GUILD_ID   the server's id
+# Without them every job here is skipped. "Set up the server" (Actions › Discord › Run workflow) builds the roles,
+# channels, onboarding, moderation and the posts from scripts/discord/server.py and the guides from docs/community;
+# the other jobs post what happens: a release (vX.Y.Z, the one release line) in #releases and #announcements, the rest
+# in #github.
+name: Discord
+
+on:
+  release:
+    types: [published]
+  discussion:
+    types: [created]
+  issues:
+    types: [opened, closed]
+  pull_request_target:
+    types: [opened, closed]
+  workflow_run:
+    workflows: [CI, Interface tests, Desktop app, Real slicers, Website, Nightly, Mirror integrity]   # failures only, in #github
+    types: [completed]
+  watch:
+    types: [started]
+  schedule:
+    - cron: "0 9 * * 1"              # Monday 09:00 UTC: the week in Form Studio, in #github
+    - cron: "17 */2 * * *"           # every two hours: the help desk (answers new #help posts, reminds quiet ones, archives solved ones)
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to do
+        type: choice
+        options: [setup, plan, snapshot, helpdesk, digest, release, retract]
+        default: setup
+      tag:
+        description: "For release: the tag to post (v1.0.0). A release goes to #releases and #announcements"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-${{ github.event_name }}-${{ github.event.inputs.task || 'event' }}
+  cancel-in-progress: false
+
+jobs:
+  post:
+    # one release line: only a release vX.Y.Z is announced; a pre-release or a tag with a suffix never is
+    # (tests/test_release_line.py)
+    if: ${{ vars.DISCORD_GUILD_ID != '' && !(github.event_name == 'release' && (github.event.release.prerelease || contains(github.event.release.tag_name, '-'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # pull_request_target: only the base branch's scripts run; nothing from the pull request is checked out
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/discord
+            docs/community
+            docs/readme/banner.png
+            form/app/assets
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Post
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.inputs.tag }}
+          TASK: ${{ github.event.inputs.task || (github.event.schedule == '0 9 * * 1' && 'digest') || (github.event_name == 'schedule' && 'helpdesk') || 'event' }}
+        run: |
+          if [ -z "$DISCORD_BOT_TOKEN" ]; then echo "DISCORD_BOT_TOKEN is not set; nothing to post"; exit 0; fi
+          case "$TASK" in
+            setup) python scripts/discord/snapshot.py discord-before.json && python scripts/discord/setup_server.py && python scripts/discord/snapshot.py discord-after.json ;;
+            plan) python scripts/discord/setup_server.py --dry-run && python scripts/discord/helpdesk.py --dry-run ;;
+            snapshot) python scripts/discord/snapshot.py discord-snapshot.json ;;
+            digest) python scripts/discord/post.py digest ;;
+            release) python scripts/discord/post.py release "$RELEASE_TAG" ;;
+            retract) python scripts/discord/post.py retract "$RELEASE_TAG" ;;
+            helpdesk) python scripts/discord/helpdesk.py ;;
+            *) python scripts/discord/post.py event ;;
+          esac
+      # the server before and after a setup (or a plain snapshot), kept 90 days: compare or roll back from it
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && (github.event.inputs.task == 'setup' || github.event.inputs.task == 'snapshot') }}
+        with:
+          name: discord-snapshot-${{ github.run_number }}
+          path: discord-*.json
+          if-no-files-found: ignore
+          retention-days: 90

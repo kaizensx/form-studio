@@ -1,0 +1,4093 @@
+"""FORM over the Model Context Protocol.
+
+Any MCP client (Claude Code, Codex, Gemini CLI, Cursor, ...) drives the same
+deterministic engine the app uses. The agent proposes; Form Studio builds, measures,
+checks, exports (and, for a design made for printing, slices) and keeps the record. Release approval is
+deliberately not a tool: it needs a person, in the app.
+
+Run:  form-mcp            (stdio; what agents launch)
+      form-mcp --no-bench (no local web page)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import uuid
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+import anyio
+from mcp.server.mcpserver import Context, Image, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import ToolAnnotations
+
+from . import __version__, advisor, config
+from . import render as rendering
+from .digest import impact_digest, job_digest
+from .digest import digest as _digest
+from .studio import H, Studio, StudioError
+from .formats import extensions as _format_exts
+
+MESH_EXTS = _format_exts("mesh", "pointcloud")      # meshes and scans: preflighted when fetched (form/formats.py)
+
+INSTRUCTIONS = """\
+Form Studio is an AI CAD studio: it designs parts, products and mechanisms as real, editable CAD and keeps an honest
+record of what is known. 3D printing is optional: off unless form_overview says has_printer.
+
+Workflow: form_overview -> create_design from your own code (design_guide), or create_project from a recipe
+(describe_recipe) -> render -> preview_change -> commit_change, or edit_design (ops on one feature or parameter;
+update_design: a whole file) -> get_project (checks, the brief's proof sheet, next actions). Only for purpose "print":
+run_pipeline (exports, print checks, a slice) -> request_release. After a build, background refinement lands as one
+more revision (refine_design undoes it). Rules: design_rules; a failing feature: repair_feature. Background jobs
+(exports, checks, proof): get_job.
+
+Rules:
+- Units: mm, degrees, grams. Change only parameters describe_recipe lists; commit with expect_head.
+- Provenance is evidence: "measured" only for a number the user measured and gave. Never invent physical results;
+  record_physical_result is only for what the user reports.
+- A slice is a simulation; fit yield is a model.
+- You cannot approve a release: request_release returns a link for the user. Nothing here starts a print or sends
+  files anywhere.
+- Every design has a purpose, "print" or "model" (get_project says). For a model never ask about a
+  printer, slicer, filament or orientation. Pass purpose to create_project/create_design when the person says it; a
+  "Purpose:" line in the message is binding.
+- Ask only what changes fit, load or safety and you cannot look up: ask_user, one question at a time, at
+  most three a task; ask_measurement for a dimension.
+- A new idea, not a precise specification: propose_concepts with 3-4 structurally different real designs, a line
+  each; then stop: the person picks. Do not offer recipes.
+- Anything the person brings (mesh, STEP, photo, sketch, PDF, link): triage(source) first; take its route. Ask
+  the person only when it returns "ask"; say what "cannot" lists.
+- A mesh to make editable: reconstruct(path): it triages, repairs what is safe and takes the route (features verified
+  against the mesh; a surface or mesh body for a sculpt or scan, design_guide(topic="organic")). Report its measured
+  distance as is.
+- A refusal's hint names the next call; never repeat a failed call unchanged.
+- After the fact: redefine_feature() re-picks a hand feature or a hole's standard; place_part() moves a part or sets
+  its joint; compare_reconstructions() shows a mesh's routes side by side (reconstruct makes the pick).
+- One feature per independent operation, never "X and Y": edit_design op split separates them. Numbers in features
+  become parameters (lift).
+- get_project's knowledge holds what earlier conversations settled. Record what the person settles:
+  project_knowledge(action="add", kind="decision"), their words as source; never "measured".
+- Rebuilding a mesh by hand: never embed it. design_guide(topic="reference_parts"): analyze_reference
+  -> features with Params -> compare_to_reference.
+- Photos: scale from a reference (bank card 85.60 x 53.98 mm, coin, ruler); sizes stay assumed until measured.
+  A sketch's JSON overrides the picture. STEP: import_reference. PDFs: read_document. Links: fetch_link.
+  Download only what they gave.
+- One request makes one design. Several files of one product: one design, several parts (reconstruct files=[...],
+  create_design relation="part_of"). A second create_design says its relation (replaces, part_of, alternative,
+  new).
+- "Will it hold?": strength_study, then get_strength_study. Quote its evidence and lower safety factor; not
+  converged means none. Lighter, still holding: inverse_design or topology_optimise.
+- Complex designs (mechanisms, organic or styled forms, textures, several parts) are staged: design_brief ->
+  design_examples -> plan_design -> create_design(plan=...) -> look -> critique.
+- A guide per kind of work: design_guide(topic="index") says which and when; "recovery" when a build fails,
+  "verify" before you say done.
+"""
+
+#: form_overview's "workflow": which calls a kind of request starts with. Only tools that are always loaded or that
+#: INSTRUCTIONS already names; everything longer is a guide (design_guide(topic="index")).
+OVERVIEW_WORKFLOW = {
+    "a new idea, construction open": "propose_concepts with 3-4 structurally different concepts, then stop: the "
+                                     "person picks; the others stay as the picked design's alternatives",
+    "a specification": "design_brief (read its contract and audit) -> plan_design -> create_design(plan=...) with "
+                       "the skeleton -> one feature per call, with the plan's feature ids",
+    "a file, photo, drawing or link": "triage(source), then the route it names",
+    "a change to a design": "get_project, get_design_source once, then edit_design ops (values: preview_change, "
+                            "commit_change); pass expect_head",
+    "a build that failed": 'the diagnosis\' first fix, or repair_feature; design_guide(topic="recovery")',
+    "before saying it is done": 'look at render(view="sheet"), measure, read get_project\'s proof and checks; '
+                                'design_guide(topic="verify")',
+    "one design per conversation": "a second create_design says its relation to the design in front: replaces, "
+                                   "part_of, alternative or new",
+    "a large design's exports and checks": "they run in the background after a change (a newer change replaces "
+                                           "them): keep working, then get_job or run_pipeline when you need them",
+    "guides": 'design_guide(topic="index") lists every guide with when to read it',
+}
+
+S: dict[str, Any] = {"studio": None, "bench": {"url": None}, "lock": threading.Lock()}
+
+
+MEASURE_EXAMPLE = ('Each point is [x, y, z] in millimetres in the design frame. Examples: measure(project="p1", '
+                   'from_point=[0, -55.75, 0], to_point=[0, 55.75, 0]) for the distance between two points; '
+                   'measure(project="p1", at=[-18, -43.25, 4]) for what is at one point (face, edge, a hole\'s diameter). '
+                   'For a reference mesh, use analyze_reference instead.')
+
+
+def _measure_usage(from_point, to_point) -> str:
+    """What was wrong with a measure call, said so the next call is right."""
+    if (from_point is None) != (to_point is None):
+        given = "from_point" if from_point is not None else "to_point"
+        return f"measure got {given} but not the other point: give both from_point and to_point, or only at."
+    return "measure needs a point: at=[x, y, z] (what is there), or from_point and to_point (the distance between them)."
+
+
+def _where() -> tuple:
+    """What the cached Studio was made from: the data folder and the config file the environment names."""
+    return os.environ.get("FORM_DATA"), os.environ.get("FORM_CONFIG")
+
+
+def studio() -> Studio:
+    """The server's one Studio. It is made again when FORM_DATA or FORM_CONFIG names another place than the one it
+    was made for (`form tool` and tests in one process point the same module at different data folders), so a call
+    never reaches a folder that is not the one configured, or one that was deleted."""
+    with S["lock"]:
+        if S["studio"] is not None and S.get("where") != _where():
+            old, S["studio"] = S["studio"], None
+            try:
+                old.kernel.stop()
+            except Exception:  # noqa: BLE001  (a worker that already ended)
+                pass
+        if S["studio"] is None:
+            S["studio"] = Studio(config.load())
+            S["where"] = _where()
+        return S["studio"]
+
+
+def _bench(path: str = "") -> str | None:
+    url = S["bench"].get("url")
+    return f"{url}/{path}" if url else None
+
+
+MESSAGE_MAX = 1200          # characters of an error's message a tool returns: a refusal is short and names what to do
+REPEAT_S = 900.0            # the same refusal again within this time is said to be the same
+
+
+def _fail(e: StudioError) -> ToolError:
+    """An engine error as a tool error: the message, the hint, the details. A message longer than MESSAGE_MAX is cut
+    (a design that raises its own long text does not fill the conversation), and a refusal that comes back unchanged
+    says so, so the same call is not tried a third time."""
+    pub = e.public()
+    msg = str(pub.pop("message"))
+    hint = pub.pop("hint", "")
+    if len(msg) > MESSAGE_MAX:
+        cut = len(msg) - MESSAGE_MAX
+        msg = msg[:MESSAGE_MAX].rstrip() + f"… ({cut:,} more characters cut)"
+        hint = (hint + " " if hint else "") + ("An exception is not a way to print from a design: return the solid, and "
+                                              "read what the build says in the tool's result (notes, checks, proof). "
+                                              "For an API, read design_guide(topic=...).")
+    extra = {k: v for k, v in pub.items() if v not in (None, [], "")}
+    details = json.dumps(extra, default=str) if extra else ""
+    if len(details) > 4 * MESSAGE_MAX:
+        details = details[:4 * MESSAGE_MAX] + "…"
+    seen = S.setdefault("refusals", {})
+    now = time.time()
+    for k in [k for k, (_n, t) in seen.items() if now - t > REPEAT_S]:
+        del seen[k]
+    n = seen.get(msg, (0, now))[0] + 1
+    seen[msg] = (n, now)
+    again = (f"\nThis is the same refusal as {'before' if n == 2 else f'the last {n - 1} times'}: the same call will fail "
+             "again. Do what the hint says, or change the input.") if n > 1 else ""
+    return ToolError(msg + (f"\nHint: {hint}" if hint else "") + again + (f"\nDetails: {details}" if details else ""))
+
+
+async def _run(fn, *a, **kw):
+    """Run blocking engine work off the event loop; turn engine errors into tool errors."""
+    def call():
+        try:
+            return fn(*a, **kw)
+        except StudioError as e:
+            raise _fail(e)
+        except Exception as e:
+            from . import crash                       # an unexpected error: a problem report (form/crash.py)
+            crash.record_exception(e, "mcp")
+            raise
+    return await anyio.to_thread.run_sync(call)
+
+
+def _origin(ctx: Context | None) -> str:
+    """Who made a change: "agent:<client name>". On 2026-07-28 every request carries the client's info in its own
+    `_meta` (there is no session to remember it); a handshake-era client said it once in `initialize`. Neither:
+    "agent"."""
+    from mcp_types import CLIENT_INFO_META_KEY
+    from mcp_types.version import MODERN_PROTOCOL_VERSIONS
+    try:
+        info = (ctx.request_context.meta or {}).get(CLIENT_INFO_META_KEY)
+        name = info.get("name") if isinstance(info, dict) else getattr(info, "name", None)
+        if isinstance(name, str) and name.strip():
+            _client(name)
+            return f"agent:{name.strip()}"
+    except Exception:
+        pass
+    try:
+        if ctx.protocol_version not in MODERN_PROTOCOL_VERSIONS:      # handshake era: the initialize request said it
+            _client(ctx.session.client_params.client_info.name)
+            return f"agent:{ctx.session.client_params.client_info.name}"
+    except Exception:
+        pass
+    return "agent"
+
+
+def _client(name) -> None:
+    """The MCP client by product id, once per process (form/usage_app.py MCP_CLIENTS); never its name."""
+    try:
+        from . import usage_app
+        usage_app.mcp_client(str(name or ""))
+    except Exception:
+        pass
+
+
+def act(pid, kind: str, text: str, ctx=None, **extra):
+    """Tell the bench what the agent is doing; open it the first time there is something to show."""
+    st = studio()
+    st.activity(pid, kind, text, by=_origin(ctx).replace("agent:", "") or "agent", **extra)
+    url = S["bench"].get("url")
+    if url and pid and not str(pid).startswith("draft-") and not S.get("opened") and st.cfg.get("bench", {}).get("auto_open", True):
+        S["opened"] = True
+        try:
+            webbrowser.open(f"{url}/#p={pid}")
+        except Exception:
+            pass
+
+
+def _partial_line(info: dict) -> str:
+    from .studio import _partial_text
+    return _partial_text(info)
+
+
+def _refine_after(st, pid: str | None, ctx=None, refine: str | None = None) -> dict | None:
+    """Start the background refinement of a design that was just built (form/refine/jobs.py), and say so in the
+    result. None when it is off for this design (the reason is in refine_design(action="status"))."""
+    if not pid:
+        return None
+    from .refine import jobs
+    jid = jobs.after_design(st, pid, _origin(ctx), refine)
+    if not jid:
+        return None
+    return {"state": "running", "job": jid,
+            "note": "Refinement runs in the background: named, reversible refine features (fillet tiers, parting "
+                    "lines, grip zones, materials) kept only when the function checks hold, landing as one new "
+                    "revision \"Refined: N changes\". refine_design(project, action=\"status\") follows it; "
+                    "action=\"off\" turns it off for this design."}
+
+
+def _made(pid: str | None, tool: str, role: str = "made", group: str | None = None, family: bool = True) -> None:
+    """Record a design this tool made, picked, copied or reconstructed in the conversation this server works for
+    ($FORM_CONVERSATION, set by Form Studio's chat): it is listed in the conversation's designs and put in front, and
+    the second and later designs one request makes join the first one's family. Outside Form Studio's chat (no
+    conversation) nothing is recorded. Every tool in conversations.CREATOR_TOOLS calls this."""
+    from . import conversations
+    try:
+        conversations.made(studio().root, pid, role, tool, group=group, family=family)
+    except Exception:                               # the design exists either way; linking never fails a tool
+        pass
+
+
+def _front() -> str | None:
+    """The live design in front of this server's conversation, if any."""
+    from . import conversations
+    cid = conversations.env_conversation()
+    if not cid:
+        return None
+    try:
+        meta = conversations.Conversations(studio().root).meta(cid)
+    except conversations.ConversationError:
+        return None
+    pid = meta.get("project")
+    return pid if pid and (studio().root / pid / "project.json").is_file() else None
+
+
+RELATIONS = ("replaces", "part_of", "alternative", "new")
+
+
+def _purpose(purpose: str | None) -> str | None:
+    """The purpose a design gets: the agent's, else the one the person chose on Home for this chat run (FORM_PURPOSE),
+    else None (the person's default, form/purpose.py)."""
+    if purpose:
+        return purpose
+    from . import start
+    return start.env_purpose()
+
+
+# Tools that only make sense for someone who prints (form/capabilities.py "print"). With printing off they are left out
+# of form_overview and refuse with PRINTING_OFF: Form Studio is for making things; printing is opt-in.
+PRINT_TOOLS = ("choose_printer", "plate_plan", "pack_plate", "print_simulation", "slice_test_piece", "set_print_setup",
+               "open_in_slicer")
+PRINTING_OFF = ("printing is off; enable it in Settings (Set up for › 3D printing). Form Studio still designs, checks "
+                "and exports this as a 3D model (STEP, STL, 3MF, OBJ, GLB).")
+
+
+def _printing_on() -> bool:
+    from . import purpose as purpose_mod
+    return purpose_mod.printing(studio().cfg)
+
+
+def _need_printing() -> None:
+    if not _printing_on():
+        raise ToolError(PRINTING_OFF)
+
+
+PROVE_WAIT_S = 3.0          # a tool waits this long for the proof of a brief; longer proofs finish in the background
+
+
+def digest(st: Studio, pid: str) -> dict:
+    """get_project's view of a design. The proof of its brief is measured once per revision (kept under its key), in
+    the background: a tool waits PROVE_WAIT_S for it, then answers with "being measured" (a 257-solid assembly took
+    longer than its limit on every call and made each commit wait 160 s). A design too large to prove in its sized
+    limit is not proved again at that size (form/contract.py too_large); its sheet says so."""
+    state = "current"
+    try:
+        from . import contract
+        _sheet, state = contract.prove_soon(st, st.load(pid), PROVE_WAIT_S)
+    except StudioError:
+        pass
+    out = _digest(st, pid, S["bench"].get("url"))
+    if state == "running" and isinstance(out.get("proof"), dict) and not out["proof"].get("rows"):
+        out["proof"] = {"summary": "Being measured in the background; get_project shows the proof sheet when it is "
+                                   "done.", "green": False, "rows": [], "pending": True}
+    return out
+
+
+def _preflight(source: str, values: dict | None, mode: str, before: str | None = None, project: dict | None = None,
+               before_values: dict | None = None) -> list:
+    strict = before is None
+    """Run form/preflight.py on a source before any kernel time. mode "block": errors refuse the call, every one
+    listed (for an update: only the errors this source introduces); "warn": they are returned; "off": nothing.
+    Returns the findings that did not block, compact."""
+    if mode not in ("block", "warn", "off"):
+        raise ToolError('preflight is "block" (the default), "warn" or "off".')
+    if mode == "off":
+        return []
+    from . import preflight as pf
+    found = pf.check(source, values=values, project=project, strict_values=strict)["findings"]
+    errs = [f for f in found if f["severity"] == "error"]
+    if before is not None:
+        errs = pf.new_findings(errs, pf.check(before, values=before_values, project=project,
+                                              strict_values=False)["findings"])
+    if errs and mode == "block":
+        raise ToolError(pf.message(errs) + "\nHint: nothing was built. Fix every one in the same call; "
+                        'preflight="warn" builds anyway.')
+    return [{k: f[k] for k in ("rule", "severity", "line", "message", "hint") if f.get(k)} for f in found
+            if f["severity"] != "note"]
+
+
+def _proof(st: Studio, pid: str) -> dict | None:
+    """The proof sheet of the head as a tool result carries it: one row per requirement."""
+    from . import contract
+    try:
+        sheet = contract.prove(st, st.load(pid))
+    except StudioError:
+        return None
+    if not sheet:
+        return None
+    return {"summary": contract.summary(sheet), "green": sheet["green"], "rows": contract.table(sheet)}
+
+
+async def _wait_job(st: Studio, jid: str, wait_s: float) -> dict:
+    t0 = time.time()
+    while time.time() - t0 < wait_s:
+        if st.jobs[jid]["state"] != "running":
+            break
+        await anyio.sleep(0.25)
+    return st.jobs[jid]
+
+
+QUICK_PIPELINE_S = 20.0     # a pipeline predicted to take at most this long is waited for after a commit
+
+
+def _quiet_s() -> float:
+    """Seconds a commit's pipeline waits for the agent to stop committing (FORM_PIPELINE_QUIET_S, default 20)."""
+    try:
+        return max(0.0, float(os.environ.get("FORM_PIPELINE_QUIET_S", "20")))
+    except ValueError:
+        return 20.0
+
+
+async def _pipeline_after(st: Studio, pid: str, wait: bool = False) -> dict:
+    """Exports and checks after a commit, without making the tool wait for a long one.
+
+    The pipeline replaces any earlier run of this design (an export of an older head is stopped in the kernel). A
+    design whose pipeline is predicted short (QUICK_PIPELINE_S, from its size and what such work took on this
+    computer: form/metrics.py) runs at once and the tool waits for it. A larger one starts once the agent has been
+    quiet for _quiet_s() (another commit within it replaces it, so a burst of edits exports only the last head) and
+    the tool returns its job at once: get_job or run_pipeline wait for it. wait=True: a caller that needs the outputs
+    waits up to the prediction (at most 300 s)."""
+    p = await _run(st.load, pid)
+    est = await _run(st.pipeline_estimate, p)
+    quick = est <= QUICK_PIPELINE_S
+    jid = st.run(pid, supersede=True, quiet_s=0.0 if (quick or wait) else _quiet_s())
+    w = min(300.0, est * 2 + 5) if wait else (min(QUICK_PIPELINE_S + 2, est * 2 + 2) if quick else 0.0)
+    out = job_digest(await _wait_job(st, jid, w))
+    if out["state"] == "running":
+        out["estimate_s"] = round(est)
+        out["next"] = (f"Exports and checks run in the background (about {est:.0f} s for this design here): "
+                       f"get_job(project='{pid}', job='{jid}') waits for them, or run_pipeline(project='{pid}'). A newer "
+                       "commit replaces this run, so keep working; ask for the job when you need its files or checks.")
+    return out
+
+
+# ---- server ---------------------------------------------------------------
+
+# Tools Claude Code loads up front when tool search defers the rest (the others are found by searching their
+# descriptions, so each description's first sentence names its verb and object). Every tool INSTRUCTIONS tells an
+# agent to call before it has searched for anything is here: a deferred one answers "No such tool available" when
+# called by name. Kept small: each one costs context in every run.
+ALWAYS_LOAD = ("form_overview", "get_project", "create_design", "update_design", "render", "preview_change",
+               "commit_change", "design_guide", "design_brief", "ask_user", "get_job", "edit_design", "triage")
+ALWAYS = {"anthropic/alwaysLoad": True}
+
+
+def extensions() -> list:
+    """The MCP extensions this server offers, each only when its module is part of this build:
+    io.modelcontextprotocol/skills (form/mcp_skills.py: skills_extension()) and io.modelcontextprotocol/tasks
+    (form/mcp_tasks.py: tasks_extension(studio)). A missing module is skipped; any other import error is raised."""
+    out = []
+    try:
+        from .mcp_skills import skills_extension
+    except ModuleNotFoundError as e:
+        if e.name != f"{__package__}.mcp_skills":
+            raise
+    else:
+        out.append(skills_extension())
+    try:
+        from .mcp_tasks import tasks_extension
+    except ModuleNotFoundError as e:
+        if e.name != f"{__package__}.mcp_tasks":
+            raise
+    else:
+        out.append(tasks_extension(studio))
+    return out
+
+
+def _timed_tools(mcp) -> None:
+    """Register every tool through form/usage_log.wrap_tool: its time, whether it finished and the class of a failure
+    go to the local log (<data>/.metrics). The log stays on this computer; a daily summary of it leaves only when the
+    person opted in (form/telemetry.py)."""
+    from . import usage_log
+    plain = mcp.tool
+
+    def tool(*a, **kw):
+        if a and callable(a[0]) and not kw:              # @mcp.tool without parentheses
+            return plain(usage_log.wrap_tool(a[0]))
+        deco = plain(*a, **kw)
+        return lambda fn: deco(usage_log.wrap_tool(fn))
+    mcp.tool = tool
+
+
+def build() -> MCPServer:
+    import secrets as _secrets
+    from mcp.server.request_state import RequestStateSecurity
+    from . import elicit
+    # requestState (a 2026-07-28 form's round trip) is sealed with a key of this process; a person may take up to
+    # elicit.STATE_TTL_S to answer
+    security = RequestStateSecurity(keys=[_secrets.token_bytes(32)], ttl=elicit.STATE_TTL_S)
+    mcp = MCPServer("form", title="Form Studio AI CAD studio", version=__version__, instructions=INSTRUCTIONS,
+                    extensions=extensions(), request_state_security=security)
+    _timed_tools(mcp)                     # each tool call's time and outcome in the local log (form/usage_log.py)
+    RO = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+    RW = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
+
+    @mcp.tool(annotations=RO, meta=ALWAYS)
+    async def form_overview() -> dict:
+        """Get an overview of Form Studio: engine, slicer, printer, available recipes, existing projects, the bench
+        URL, and workflow: the calls each kind of request starts with. Start here."""
+        st = studio()
+        def go():
+            env = st.environment()
+            out = {
+                "version": env["version"], "kernel": env["kernel"], "printer": env["printer"],
+                "slicer": {k: env["slicer"].get(k) for k in ("kind", "available", "reason", "version")} |
+                          {"presets": {k: v["name"] for k, v in env["slicer"].get("presets", {}).items()}},
+                "calibration_profile": env["profile"],
+                "recipes": [{"id": r.id, "title": r.title, "summary": r.summary} for r in st.recipes.builtins().values()],
+                "projects": [{k: q.get(k) for k in ("id", "name", "recipe", "head", "approved_rev", "purpose")} for q in st.list()],
+                "data_dir": env["data_dir"], "bench": _bench(),
+                "has_printer": env["purpose"]["printing"], "purpose_default": env["purpose"]["default"],
+                "capabilities": env["purpose"].get("capabilities", []),
+                "print_tools": list(PRINT_TOOLS),
+                "workflow": OVERVIEW_WORKFLOW,
+            }
+            if not env["purpose"]["printing"]:      # printing is off (the default): no printer talk at all
+                out.pop("printer"); out.pop("calibration_profile"); out.pop("print_tools")
+                out["slicer"] = {"needed": False, "note": "3D printing is off. Do not suggest a printer, a slicer, filament "
+                                                          "or print orientation; the print tools refuse until the person "
+                                                          "turns 3D printing on in Settings."}
+            return out
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def setup_status() -> dict:
+        """Check this machine's setup. What FORM can use on this machine (kernel, slicer, printer, agents) and the exact command that fixes each gap.
+        Never run a fix without asking the user; the simplest path is to ask them to run `form setup` in a terminal."""
+        def go():
+            from . import installer, setup
+            rows = installer.survey(studio().cfg)
+            return {"items": [i.public() for i in setup.check(studio().cfg)],
+                    # the installer registry: what each thing is for, whether it was found, and the exact commands
+                    "software": [{k: r[k] for k in ("id", "label", "why", "level", "status", "detail", "size", "installable", "manual")}
+                                 | {"commands": (r["plan"] or {}).get("commands", [])} for r in rows],
+                    **installer.summary(rows),
+                    "tell_the_user": "Form Studio's app installs these under Settings, Modules. Headless: `form install <id>`, "
+                                     "or install_software(id, confirm=True) after the user agrees to the command shown."}
+        return await _run(go)
+
+    @mcp.tool()
+    async def install_software(id: str, confirm: bool = False, method: str | None = None, ctx: Context = None) -> dict:
+        """Install one thing from FORM's registry (ids come from setup_status → software), e.g. "parts", "claude",
+        "slicer.orca". Without confirm=True nothing runs: you get the exact commands to show the user. Ask the user
+        first, then call again with confirm=True. Never asks for a password; sign-in is not an install.
+        Outside Form Studio's chat, a client with its own forms (MCP elicitation) shows the command and the licence
+        and asks the person instead (always for a non-commercial licence, even with confirm=True)."""
+        from . import elicit
+        from . import installer
+        cfg = studio().cfg
+
+        def prepare():
+            inst = installer.Installer(cfg)
+            try:
+                pairs = inst.prepare([id], None, {id: method} if method else None)
+            except installer.InstallError as e:
+                return None, {"installed": False, "error": e.public()}
+            sw, m = pairs[0]
+            plan = {"id": sw.id, "label": sw.label, "why": sw.why, "size": sw.size, "method": m.label, "commands": m.commands,
+                    **({"edits_a_file": m.note} if m.kind == "action" else {})}
+            return sw, plan
+
+        def install(plan):
+            job = installer.run_blocking(cfg, [id], {id: method} if method else None)
+            lines = [l["text"] for l in job.public(0)["log"]]
+            return {"installed": job.state == "done", "state": job.state, "ran": plan, "steps": job.steps,
+                    "log_tail": lines[-40:], "after": {k: {"status": v["status"], "detail": v["detail"]} for k, v in job.after.items()}}
+
+        sw, plan = await _run(prepare)
+        if sw is None:
+            return plan
+        if elicit.available(ctx) and (confirm is not True or sw.noncommercial):
+            r = await elicit.form(ctx, "install", elicit.install_message(plan, sw.licence, sw.licence_url, sw.noncommercial),
+                                  elicit.install_schema(sw.licence))
+            if elicit.pending(r):
+                return r
+            if r is not None:
+                if not (r.accepted and r.content.get("accept_licence") is True):
+                    return {"installed": False, "refused": "The person did not accept the install.", "would_run": plan,
+                            "note": "Nothing was installed. Do not ask again unless the person brings it up."}
+                return await _run(install, plan)
+        if confirm is not True:
+            return {"installed": False, "refused": "confirm=True is required.", "would_run": plan,
+                    "tell_the_user": "Show these commands and ask before installing."}
+        return await _run(install, plan)
+
+    @mcp.tool(annotations=RO)
+    async def describe_recipe(recipe: str) -> dict:
+        """Describe a recipe's parameters. Parameters (unit, range, group, the feature each one drives), features and what the recipe checks."""
+        st = studio()
+        if recipe not in st.recipes:
+            raise ToolError(f"Unknown recipe “{recipe}”. Known: {', '.join(st.recipes.builtins())}.")
+        r = st.recipes[recipe]
+        pub = r.public()
+        return {"id": r.id, "title": r.title, "summary": r.summary, "category": r.category, "tags": list(r.tags),
+                **({"legacy": "Retired from the library; kept so designs that use it still build. Prefer a listed recipe for new designs."}
+                   if r.legacy else {}),
+                "parameters": [{k: pp[k] for k in ("key", "label", "unit", "default", "min", "max", "group", "feature", "doc") if k in pp}
+                               for pp in pub["params"]],
+                "features": [{"id": f.id, "label": f.label, "role": f.role} for f in r.features],
+                "fit_interface": r.fit,
+                "groups": {"brief": "facts about the world (measure these)", "interface": "how parts meet",
+                           "form": "free design choices"}}
+
+    @mcp.tool(annotations=RO, meta=ALWAYS)
+    async def design_guide(topic: str = "core", purpose: str | None = None) -> dict:
+        """Read the design guide for code designs. Read this before designing anything the built-in recipes do not cover (any enclosure, bracket, adapter,
+        holder, mechanism...). topic="core" (default) returns the contract for a design written as code, the rules,
+        the staged workflow and a complete example that builds; it leads with skeleton first, one validated feature
+        at a time (a FeatureDesign, 2 retries per feature, then defer). topic="index" lists every guide with when
+        to read it: read the one for the work in front of you. Other topics, for complex designs: surfacing,
+        mechanisms, organic, texture, aesthetics, dfm (design for printing; not applicable when purpose="model"),
+        reference_parts (meshes to rebuild as clean editable CAD: analyze, plan, write, compare, refine),
+        hybrid (a construction route per feature: kernel, subd_cage, sculpt_recon or procedural, and when to model a
+        cage in Blender with model_mesh), game (purpose "game": budgets, LODs, UVs, bakes, collision and engine
+        presets, built with game_asset), strength (strength studies: supports and loads on picked faces, reading
+        convergence, singularities and the safety factor). By the moment: concepts (a new idea: three or four
+        structurally different concepts, then stop for the pick), brief (requirements the kernel checks, the
+        audit, the proof sheet), recovery (a build that failed or a feature that was skipped: the retry ladder),
+        verify (look, measure and prove before saying it is done). By the kind of part: tolerances (fits, screw
+        holes, provenance, tolerance stacks, drawings), snaps (snap hooks and living hinges by strain), grips
+        (handles, knobs and grip surfaces from the hand), processes (CNC, sheet metal, moulding: rules, flat
+        patterns, toolpaths, cost). A skill's name is a topic too ("intake", "release", ...).
+        They document form.craft, the helper library for lofts, shells, hinges, snaps, gears, organic bodies and
+        textures. Then design_examples for a close exemplar, and create_design."""
+        from . import design_guide as dg
+        from . import purpose as purpose_mod
+        pur = purpose_mod.normalise(_purpose(purpose)) or purpose_mod.default(studio().cfg)
+        try:
+            out = dg.topic(topic, pur)
+        except KeyError:
+            raise ToolError(f"Unknown topic “{topic}”. Topics: {', '.join(dg.TOPICS)}.\nHint: {dg.INDEX_HINT}")
+        from .exemplars import library as lib
+        seen = await _run(lib.seen_in_library, out["topic"]) if out["topic"] in lib.SEEN else []
+        if seen:
+            out["seen_in_library"] = seen
+        if out["topic"] == "core":
+            out["built_in_recipes"] = ", ".join(studio().recipes.builtins()) + " (use create_project for these)"
+        return out
+
+    @mcp.tool(annotations=RW, meta=ALWAYS)
+    async def design_brief(name: str, goal: str, requirements: list[str] | None = None,
+                           dimensions: dict[str, Any] | None = None, constraints: list[str] | None = None,
+                           unknowns: list[str] | None = None, style: str = "", purpose: str | None = None,
+                           references: list[str] | None = None, project: str | None = None,
+                           assertions: list[dict] | None = None, ctx: Context = None) -> dict:
+        """Write a design brief. Stage 1 of a complex design: store the structured brief before any geometry. goal: what it is and does.
+        requirements: what it must do. dimensions: {name: {value, unit, source}} where source is measured, specified
+        (datasheet, standard) or assumed. constraints: limits (bed size, material, process). unknowns: what you could
+        not settle; list them, never guess them (ask_user / ask_measurement for ones that change fit, load or
+        safety). style: the design language. project: attach to an existing project instead of a new design.
+        The brief becomes a contract: requirements the kernel can check, each with a tolerance and where it came
+        from. Numbers in goal, requirements and constraints are read ("4 x Ø5.2 on a 60 mm bolt circle", "2.4 mm
+        wall", "80 x 60 x 20 mm", "M6 thread", "two-part", "Ø30 bore"); add what words cannot say as assertions:
+        [{"kind": "bolt_circle", "count": 4, "hole_d": 5.2, "circle_d": 60}] with kind bbox (size [x, y, z]),
+        volume (mm3, op), part_count (count), face_count (count, of), hole_count (count, d), cylinder (d, of
+        any|boss|bore), bolt_circle, pattern (count, pitch, hole_d), min_wall (t), thread (major, pitch); each may
+        carry tol (mm; 0.1 when not given, said to be assumed), axis and feature (the feature that must meet it).
+        Returns contract.assertions and contract.audit: what is missing, conflicting or impossible in the numbers
+        themselves (arithmetic, nothing measured). When audit.ask is there, put it to the person once with ask_user
+        before any code; a brief with conflicting or impossible numbers cannot be planned or built from.
+        After a build, get_project and every commit return the proof sheet: one row per requirement with what the
+        kernel measured, the tolerance, the evidence class and PASS, FAIL or UNPROVEN.
+        Also returns the brief id, whether it is complex (heuristic), which design_guide topics and exemplars to
+        read, and the route (prismatic, revolve, skin+features or mechanism) with how its skeleton is built."""
+        st = studio()
+        from . import exemplars, staged
+        b = await _run(staged.save_brief, st, name, goal, requirements, dimensions, constraints, unknowns, style,
+                       _purpose(purpose), references, project, assertions)
+        from . import contract as contract_mod
+        con = b.get("contract") or {}
+        au = dict(con.get("audit") or {})
+        ask = contract_mod.audit_text(au)
+        if ask:
+            au["ask"] = ask
+        a = b["assessment"]
+        act(project, "design", f"Brief: {name}", ctx)
+        hits = exemplars.search(" ".join([name, goal, style]), 3)
+        ex = [{"name": e["name"], "title": e["title"]} for e in hits]
+        if ex:                                         # the closest one's lessons up front: they are what gets skipped
+            ex[0]["lessons"] = hits[0].get("lessons", [])
+        words = " ".join([name, goal, " ".join(map(str, requirements or [])), " ".join(map(str, constraints or [])),
+                          style])
+        adv = staged.advice(" ".join([name, goal, " ".join(map(str, requirements or [])), style]))
+        from . import tuning                          # the community tuning pack's hint for this kind of part, if any
+        community = tuning.brief_hint(studio().cfg, words)
+        return {"brief": b["id"] if not project else project, "complex": a["complex"], "reasons": a["reasons"],
+                **({"community": community} if community else {}),
+                "evidence": a["evidence"], "read_topics": staged.topics_for(a["families"], words),
+                "examples": ex, **adv,
+                "unknowns": b["unknowns"],
+                "contract": {"assertions": [{k: a[k] for k in ("id", "kind", "text", "tol", "provenance") if k in a}
+                                            for a in con.get("assertions") or []], "audit": au},
+                "next": "design_guide(topic=...) for each topic, design_examples(name=...) for the closest exemplar, then "
+                        "plan_design(brief=...)."}
+
+    @mcp.tool(annotations=RW)
+    async def plan_design(brief: str, features: list[dict], parts: list[dict] | None = None,
+                          key_dimensions: dict[str, Any] | None = None, mechanisms: list[str] | None = None,
+                          textures: list[str] | None = None, risks: list[str] | None = None, approach: str = "",
+                          references_used: list[str] | None = None, product_class: str = "",
+                          clearances: dict[str, float] | None = None, magnets: list[dict] | None = None) -> dict:
+        """Plan a design's features. Stage 2: store the feature plan for a brief (the id design_brief returned, or a project id).
+        features: [{id, label, how, part?, dims?}] in build order; id becomes the Feature id in the code, how names
+        the construction (e.g. "craft.loft_sections through 9 superellipse sections", "craft.pin_hinge 0.35 mm").
+        parts: [{id, label, material?}]. key_dimensions: {name: value or {value, unit, why}}. mechanisms: each with its
+        clearance and motion. textures: each with its tier (B-rep or mesh texture). risks: what could make it fail and
+        how you will check it. A complex brief needs at least 3 features and named risks. Every craft.x, parts.x and
+        patterns.x a how names must exist (an unknown one is refused with the closest real names). Several parts
+        (magnets, a lid, a faceplate, separate parts): parts, clearances ({"faceplate/shell": 0.3}, mm per side) and
+        magnets ([{stock: "8x3", count, retention: press|glue|printed}]) are required.
+        Returns the plan as ordered steps: the skeleton first (create_design with that feature only), then one
+        add_feature(kind="code") per feature, each with its risk class, a fallback and the retry cap.
+        Each feature may name its construction route (route: kernel | subd_cage | sculpt_recon | procedural); without
+        one it is read from the feature's words (heuristic, said so). feature_routes gives each with the words that
+        chose it; a mechanical interface on a mesh-only route is warned about; mesh routes point at model_mesh.
+        product_class: what critique compares the silhouette with (helmet_fullface, helmet_open, mouse, bottle);
+        empty: detected from the brief's words, or none. The design faces +X with Z up for the comparison.
+        Then create_design(..., plan=<brief id>)."""
+        st = studio()
+        from . import staged
+        r = await _run(staged.save_plan, st, brief, features, parts, key_dimensions, mechanisms, textures, risks,
+                       approach, references_used, product_class, clearances, magnets)
+        return {**r, "steps": r["plan"]["steps"], "route": r["plan"]["route"],
+                "next": f"Step 1: create_design(..., plan='{brief}') with a FeatureDesign holding only the first feature "
+                        "(or update_design for an existing project); look at the sheet; then one add_feature(kind=\"code\") "
+                        "per step. Defer a feature after 2 retries and list the deferred ones at the end."}
+
+    @mcp.tool(annotations=RO)
+    async def design_examples(query: str = "", name: str = "", technique: str = "", category: str = "",
+                              pattern: str = "", licence: str = "ship") -> dict:
+        """Search example designs and their code. Complete, high-quality example designs (build123d + form.craft) to learn construction from, over 40 of
+        them: mechanical parts (linear slide, shaft coupler, pillow block, cam follower, gearbox), consumer products
+        (mouse, earbud case, bottle and cap, game controller), organic forms (horn, handle), textured parts
+        (knurl, hex relief, woven, fluted), assemblies (hinged case, ratchet wrench, robot head), helmets (full-face,
+        open-face) and enclosures (electronics box with bosses, sliding battery box, handheld shell).
+        query: words to search (ranked); name: one exemplar with its full source; technique: just the code block that
+        does one thing ("hollow a lofted shell", "snap-fit lid", "two-view opening"); category: mechanical, consumer,
+        organic, textured, assembly, helmet or enclosure. They are references for you, never projects, and never
+        shown to the person as designs.
+        When a local CAD study library is installed, query hits end with up to 3 of its models (tier "library"), and
+        pattern: words searches the library alone (assemblies when the words name a mechanism). Each carries its
+        licence and status; licence "ship" (default) keeps only models whose licence allows copying, "any" adds
+        study_only and copyleft ones as a pattern and notes, without code."""
+        from . import exemplars
+        from .exemplars import library as lib
+        ship = (licence or "ship").strip().lower() != "any"
+        nxt = ("design_examples(name=...) returns the full source and the lessons; technique=... returns just the "
+               "block that does one thing.")
+        lib_next = (" Library hits are study references: learn the construction, then write it with the Form API "
+                    "(form.craft). Only a hit with may_copy true may be adapted, with its attribution; never paste "
+                    "study_only or copyleft code into a project.")
+        if name:
+            try:
+                return exemplars.get(name)
+            except KeyError:
+                raise ToolError(f"Unknown exemplar “{name}”. Known: {', '.join(e['name'] for e in exemplars.retrievable())}.")
+        if technique:
+            return {"snippets": exemplars.snippets(technique, 4),
+                    "next": "design_examples(name=...) returns the whole design a snippet comes from."}
+        if pattern:
+            if not lib.enabled():
+                return {"library": [], "installed": False,
+                        "next": f"No study library on this computer ({lib.library_dir()}); use query=... instead."}
+            kind = "assembly" if lib.is_mechanism(pattern) else None
+            got = await _run(lib.hits, pattern, 5, ship, kind)
+            if not got and kind:
+                got = await _run(lib.hits, pattern, 5, ship, None)
+            return {"library": got, "licence": "ship" if ship else "any", "next": lib_next.strip()}
+        if query:
+            hits = await _run(exemplars.search, query, 5, category or None, 2, 3, ship)
+        else:
+            keep = ("name", "title", "category", "summary", "tags", "snippets")
+            hits = [{k: e.get(k) for k in keep} for e in exemplars.retrievable() if not category or e["category"] == category]
+        out = {"examples": hits, "next": nxt}
+        if any(h.get("tier") == "library" for h in hits):
+            out["next"] += lib_next
+        return out
+
+    @mcp.tool(annotations=RW, structured_output=False)
+    async def critique(project: str, notes: str = "", reads_as: str = "", product_class: str = "",
+                       aesthetic: dict[str, float] | None = None, ctx: Context = None) -> list:
+        """Critique a design with close-ups and metrics. Stage 5: look closely and measure. Returns a close-up render of each feature, computed metrics (smallest
+        fillet, sharp-edge fraction, symmetry, proportions, surface mix, sliver faces, planned features missing, folds
+        in lofted skins, wall thickness by rays with break-through spots, silhouette kinks) and a checklist to answer
+        by looking. When the brief names a product class (helmet_fullface, helmet_open, mouse, bottle; or pass
+        product_class), the side, front and top silhouettes are compared with the class outline, the proportions
+        with the class range (with sources) and its signature is checked (an eye port, a neck opening, a palm hump...);
+        the design must face +X with Z up. Then look at the views and answer "does it read as a <class>?" in
+        reads_as (what makes it read as one, what gives it away); the checklist keeps asking until you do.
+        aesthetic: after render_photo from three angles, your 0-5 scores for silhouette, proportion, continuity,
+        radius_hierarchy, break_up, detail_rhythm, material, would_sell. The rubric caps each by what the geometry and
+        the appearance() zones support and reports the gate (mean >= 4, none under 3); run it on every request for
+        something beautiful, at least twice.
+        All of it is heuristic evidence: numbers to prompt a look, not a verdict. Records one critique pass for the
+        head revision (with your notes: what you saw, what you will change); a briefed or planned design cannot be
+        released before its head revision has one."""
+        st = studio()
+        from . import critique as crit
+        r = await _run(crit.run, st, project, notes, reads_as, product_class or None, aesthetic or None)
+        act(project, "look", "Critiquing the design: close-ups, metrics, checklist", ctx)
+        out: list = []
+        if r.get("closeups"):
+            out.append(Image(path=r["closeups"]))
+        out.append(json.dumps({k: v for k, v in r.items() if k != "closeups"}, indent=1, default=str))
+        return out
+
+    @mcp.tool(annotations=RW)
+    async def design_rules(project: str = "", process: str = "", material: str = "", purpose: str = "",
+                           measure: bool = True, apply: bool = False, undo: str = "",
+                           expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Design rules from the design's intent, a self-critique score, and fixes as edit_design ops.
+        Without a project: the rules to design to before writing code, for a process (fdm, injection, cnc...),
+        purpose and material, each with its guidance and published source. With a project: every rule checked on
+        its parameters (read through the intent graph: walls, ribs, bosses, rounds, clearances, holes, snap hooks),
+        scores for manufacturability, strength proxies, aesthetics and editability (ergonomics is not scored: no
+        sourced table), each deduction with its cause and evidence class, and ranked fixes. A safe fix moves a free
+        "form" parameter toward a source's limit inside its range and passes the design's own constraints.
+        apply=True keeps every safe fix as one revision and scores it again; undo="<rule id>" or "all" puts the
+        values back as a new revision. Pass expect_head when you apply."""
+        st = studio()
+        from .intent import api as intent_api
+        if not project:
+            return await _run(intent_api.guidance, process, purpose, material)
+        if undo:
+            r = await _run(intent_api.undo, st, project, undo, expect_head)
+            act(project, "design", "Undid design-rule fixes", ctx)
+            return r
+        r = await _run(intent_api.rules, st, project, process, material, measure, apply, expect_head)
+        if r.get("applied"):
+            act(project, "design", f"Applied design-rule fixes (r{r['applied']['rev']})", ctx)
+        return r
+
+    @mcp.tool(annotations=RW)
+    async def intent_edit(project: str, text: str, keep: str = "ratios", apply: bool = False,
+                          expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Change a design from words: "a little taller", "stronger", "lighter", "20 % wider", "height to 50 mm".
+        Reads which parameters drive that direction from the design's intent graph (sizes along Z for taller, the
+        structural walls and ribs for stronger or lighter, rounds for rounder) and moves the related ones with them:
+        keep="ratios" (default) keeps walls, ribs and rounds in proportion to the size they follow; keep="sizes"
+        moves the driver alone. Fits, clearances and holes stay unless the words name them ("looser fit"). Lighter
+        never goes under the process floor. Returns edit_design ops, each change with why, what was kept, and any rule
+        the new values miss. apply=True commits them as one revision (preview_change first to look)."""
+        st = studio()
+        from .intent import api as intent_api
+        r = await _run(intent_api.edit, st, project, text, keep, apply, expect_head)
+        if r.get("applied"):
+            act(project, "design", f"Edit: {text[:60]}", ctx)
+        return r
+
+    @mcp.tool(annotations=RO)
+    async def explain_design(project: str, process: str = "", material: str = "") -> dict:
+        """Explain a design in words: what it is, its size, how it is built feature by feature (and the parameters
+        each reads), where it meets other parts (the fits and holes edits keep), its walls, and how the design rules
+        for its process stand. Read from the code (static); it never claims more than the source holds."""
+        st = studio()
+        from .intent import api as intent_api
+        return await _run(intent_api.explain, st, project, process, material)
+
+    @mcp.tool(annotations=RW)
+    async def repair_feature(project: str, feature: str = "", code: str = "", apply: bool = False,
+                             expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Repair a feature that does not build. Diagnoses the failure (fillet too large, a boolean that grazes or
+        misses, a loft that twists, a shell that folds) and tries the known rewrites for that cause in order, each
+        built by the kernel: craft.safe_fillet then half and quarter radius; craft.safe_cut / safe_union /
+        safe_intersect; craft.safe_loft; craft.safe_shell. feature + code: the method you sent that failed; without
+        code, the head's skipped feature. Returns the first rewrite that builds as an edit_design op (every one tried,
+        with its result), or says none did. Never deletes a feature. apply=True keeps it as a revision."""
+        st = studio()
+        from .intent import api as intent_api
+        r = await _run(intent_api.repair, st, project, feature, code, apply, expect_head)
+        if r.get("applied"):
+            act(project, "design", f"Repaired {r.get('feature')}: {r.get('strategy')}", ctx)
+        return r
+
+    @mcp.tool(annotations=RW)
+    async def design_table(project: str, rows: list[dict] | None = None, scales: dict[str, float] | None = None,
+                           save: bool = False) -> dict:
+        """A design table: a family of variants of one design. rows: [{name, values: {param: value}}]; scales:
+        {"S": 0.8, "M": 1.0, "L": 1.25}, each made like "20 % bigger" (free sizes scale, walls and rounds keep
+        their ratios, fits stay). Every row is checked against the design's own constraints (a dry run of its numbers)
+        and the design rules before anything is built; a row that breaks one is marked, never dropped. save=True keeps
+        the good rows as named variants (list_variants), each built by the kernel when it is saved."""
+        st = studio()
+        from .intent import api as intent_api
+        return await _run(intent_api.table, st, project, rows, scales, save)
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True), structured_output=False)
+    async def read_document(source: str, pages: str = "1") -> list:
+        """Read a document such as a datasheet or drawing. Look at a datasheet or mechanical drawing: an https URL or a local file (PDF, PNG, JPEG, WebP). PDF pages come
+        back as images, because a drawing's dimensions are graphics that text extraction loses, plus any text on the page.
+        pages: "1", "1-3", "2,5" (at most 4). Use this for official dimensions of boards, devices and hardware."""
+        st = studio()
+        def go():
+            from . import documents
+            try:
+                f = documents.fetch(source, st.root / ".references")
+                r = documents.render(f, pages)
+            except Exception as e:                       # network, format, size
+                raise StudioError(f"Could not read {source}: {e}", "Try the document's direct PDF link, or a local copy.")
+            return f, r
+        f, r = await _run(go)
+        act(None, "look", f"Reading {source.split('/')[-1][:60]}", None)
+        out: list = [Image(data=b, format="png") for b in r["images"]]
+        out.append(f"Pages {r['pages']} of {r['page_count']} from {source} (saved as {f.name})."
+                   + (f"\n\nText on the page:\n{r['text'][:4000]}" if r["text"] else ""))
+        return out
+
+    # -- links and big meshes (form/sources, form/start.py, form/meshprep.py) ------------------------------------
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True))
+    async def fetch_link(url: str, conversation: str = "", ctx: Context = None) -> dict:
+        """Download what a link the person gave points to, from Form Studio's engine (use this instead of a shell: it
+        works where your sandbox has no network). A file link (any part, mesh, scan, drawing or zip triage reads, a PDF or
+        an image; also a signed
+        MakerWorld download link, fetched at once before it expires) is downloaded; a Printables model page has its
+        part files downloaded with title, author and licence; a Thingiverse or MakerWorld page returns why its files
+        cannot be fetched and what the person can do; any other page is not read (resolve_model_page reads its title).
+        In a Form Studio chat the files are attached to the conversation; otherwise they are saved under the data
+        folder. Each mesh comes with its preflight (triangles, size, closed or not, class). Only fetch links the
+        person gave you. Outside Form Studio's chat, a client with its own forms (MCP elicitation) asks the person
+        before a download over 100 MB; declined: {fetched: false, refused}."""
+        import hashlib
+        import os
+        st = studio()
+        from . import elicit, meshprep
+        from . import start as start_mod
+        cid = conversation or os.environ.get("FORM_CONVERSATION", "")
+        if not cid and elicit.available(ctx):
+            size = await anyio.to_thread.run_sync(elicit.link_size, url)
+            if size and size > elicit.FETCH_CONFIRM_BYTES:
+                r = await elicit.form(ctx, "download", elicit.download_message(url, size), elicit.DOWNLOAD_SCHEMA)
+                if elicit.pending(r):
+                    return r
+                if r is not None and not (r.accepted and r.content.get("download") is True):
+                    return {"fetched": False, "url": url, "size_bytes": size,
+                            "refused": "The person did not want this download.",
+                            "note": "Nothing was downloaded. Ask for a smaller file, or for the person to drop it here."}
+
+        def go():
+            if cid:
+                from .conversations import Conversations
+                store = Conversations(st.root)
+                got = start_mod.fetch(st, cid, url)
+                for a in got.get("attachments", []):
+                    a["path"] = str(store.attachment(cid, a["file"]))
+            else:
+                key = hashlib.sha256(url.encode()).hexdigest()[:12]
+                got = start_mod.fetch_to_folder(url, st.root / ".references" / "links" / key)
+            for a in got.get("attachments", []):
+                if a["path"].lower().endswith(MESH_EXTS):
+                    try:
+                        pf = meshprep.preflight(Path(a["path"]), cache=st.root / ".cache" / "meshprep")
+                        a["preflight"] = {k: pf.get(k) for k in ("triangles", "size_mm", "closed", "class", "estimate_s",
+                                                                 "parts", "warning") if pf.get(k) is not None}
+                    except (OSError, ValueError) as e:
+                        a["preflight"] = {"error": str(e)}
+            return got
+        got = await _run(go)
+        act(None, "look", f"Fetching {url[:80]}", None)
+        if got.get("attachments"):
+            got["next"] = ("Import a part with import_reference(project, path), or analyze_reference(path) to understand "
+                           "it. Keep the licence in mind when the design copies a published model.")
+        return got
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True))
+    async def resolve_model_page(url: str) -> dict:
+        """Resolve a model page link. What a model link is, without downloading files: site, title, author, licence, pictures and the file list
+        (Printables, Thingiverse with an app token), or why the files cannot be fetched and how the person gets them
+        (MakerWorld, Thingiverse without a token). Any other page: its OpenGraph title, description and pictures as a
+        visual reference. Then fetch_link(url) downloads what can be downloaded."""
+        from . import sources
+
+        def go():
+            try:
+                r = sources.resolve(url)
+            except sources.SourceError as e:
+                raise StudioError(str(e), e.hint)
+            r.pop("model_id", None)
+            return r
+        return await _run(go)
+
+    @mcp.tool(annotations=RO, meta=ALWAYS)
+    async def triage(source: str, intent: str = "", tolerance: float = 0.02) -> dict:
+        """Assess anything the person brings and choose the route: call this first for a file, a link or a request
+        in words. source: an absolute file path, a link, or the person's words. Files: meshes (STL, OBJ, 3MF, PLY, OFF,
+        AMF, glTF/GLB, Collada DAE, X3D, VRML, VTK/VTP/VTU), scans (XYZ, PTS, LAS, E57, a PLY of vertices: a surface is
+        made from the points first, facts.surface_from_points), CAD (STEP, IGES, BREP), drawings (DXF, SVG: route
+        profile), a zip of these (route archive: unpacked safely, each file with its own route and path), a photo, a
+        PDF, a sketch; anything else gets one message naming what is read. For a mesh it reads the file, repairs a copy and measures it: triangles, size, a guess at
+        the units, open and non-manifold edges before and after the safe repairs, bodies, genus, and the share of the
+        surface that is flat or ruled (what CAD makes) against sculpted. It returns the class (mechanical, organic,
+        mixed), the route (parametric, surface_body, mesh_body, assembly, reference_only; cad_reference, drawing (a multi-view engineering drawing: drawing_to_cad), profile,
+        archive, photo_reference, sketch, document, link, describe, concepts), why, the calls to make in order ("steps"),
+        what will be prepared first (repair, working_copy), "cannot" (what this route will not give: say it), and
+        "ask": one question, present only when the answer changes the result and is not in the file. Take the route
+        without asking the person to choose it. reconstruct runs this itself; call triage alone to explain or to
+        decide before a larger plan. Reads only; nothing is changed, moved or sent."""
+        from . import triage as tri
+
+        def go():
+            return tri.triage(source, intent=intent, tolerance=tolerance)
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def mesh_preflight(path: str) -> dict:
+        """Preflight a mesh file. Before working on a large mesh or scan (any format triage reads): triangles, vertices, bounds, closed or not, its class
+        (light, medium, heavy, very heavy), estimated seconds for reading and analysing it, and a decimated display
+        proxy for a heavy one. The proxy is for display only; analysis and import always use the file itself.
+        path: absolute local path. Cached by path, size and time, so asking again is instant."""
+        st = studio()
+        from . import meshprep
+
+        def go():
+            try:
+                return meshprep.preflight(Path(path).expanduser(), cache=st.root / ".cache" / "meshprep")
+            except (OSError, ValueError) as e:
+                from .formats import supported_text
+                raise StudioError(f"Could not read {Path(path).name} as a mesh: {e}",
+                                  "Give the absolute path of a mesh or scan: " + supported_text("mesh", "pointcloud") + ".")
+        return await _run(go)
+
+    async def _with_views(st, pid: str, payload: dict) -> list:
+        """The tool's result as text plus the six-view sheet and the section (form/critique.py design_views)."""
+        from . import critique as crit
+        out: list = [json.dumps(payload, indent=1, default=str)]
+        try:
+            v = await _run(crit.design_views, st, pid)
+        except Exception as e:                             # a design that built but cannot be drawn says so
+            out.append(f"Views could not be rendered: {e}")
+            return out
+        out += [Image(path=v["sheet"]), v["caption"]]
+        if v.get("section"):
+            out += [Image(path=v["section"]), "Section through the centre (cut face picked out). Check walls, voids and "
+                    "clearances."]
+        elif v.get("section_error"):
+            out.append(v["section_error"])
+        return out
+
+    @mcp.tool(annotations=RW, structured_output=False, meta=ALWAYS)
+    async def create_design(name: str, source: str, brief: str = "", values: dict[str, float] | None = None,
+                            run: bool = True, language: str = "python", references: list[str] | None = None,
+                            purpose: str | None = None, process: str | None = None, plan: str = "",
+                            relation: str = "", partial: bool = True, refine: str = "auto", preflight: str = "block",
+                            ctx: Context = None) -> list:
+        """Create a project from your own design code (see design_guide): one Python file defining one Recipe subclass,
+        built with build123d. Form Studio builds it and returns a six-view sheet and a section to look at; with
+        run=True it also exports STEP and STL and runs the checks (and, for a design whose purpose is "print", the
+        print checks and a slice). Load errors come back with the line and a hint; fix and call again.
+        Skeleton first: create the main body, then add one feature per call. partial=True (default): when a later
+        feature fails, the stages that built before it are saved as a partial revision (flagged, release blocked)
+        and shown, and the result names the failed feature with its diagnosis; fix it with update_design. partial=False
+        refuses the whole design instead. Each stage is shown in Form Studio as it builds. A FeatureDesign
+        (`from form.featureprog import FeatureDesign, feature`; one `@feature("Label")` method per feature,
+        `def eyes(self, v, body): return body_after`, the first gets body=None) skips a failing feature and goes on,
+        and keeps a checkpoint per feature, so update_design(feature=, code=) rebuilds only that feature and later ones.
+        Several parts: declare assembly() (design_guide, ASSEMBLIES): parts with attach=, joints with parent= (chains: a
+        joint moves everything attached below it), Mate() for pins and threads. A declaration that cannot be used
+        (unknown part, a loop, two parents) is refused with the reason; the assembly checks then run in their own time
+        budget and say which joint ranges they reached.
+        language="openscad": source is an OpenSCAD file; parameters come from Customizer comments (`w = 40; // [20:1:120]`).
+        OpenSCAD output is a mesh: no STEP, no B-rep checks (reported as not available, never faked).
+        references: absolute paths of parts to import first (STEP, IGES, BREP, any mesh or scan triage reads), so a
+        Python design can use self.reference("name.step").
+        purpose: "print" (for 3D printing) or "model" (just a 3D model; not sliced, no print checks). Omitted: the
+        person's default. process (models only): cnc, laser, injection, casting, sheet_metal, render, cad, other.
+        plan: the brief id from design_brief/plan_design. A complex brief (a mechanism, an organic or styled form, a
+        texture, several parts) is refused without one; one brief serves every design of the request.
+        relation: in Form Studio's chat, when the conversation already has a design in front, say what this code is to
+        it: "replaces" (a new revision of that design), "part_of" (one more part of that design, e.g. the lid of a
+        box), "alternative" (a separate design in its family) or "new" (an unrelated design). One request makes one
+        design: use part_of for the parts of one product.
+        refine: "auto" (default): after the build, design refinement runs in the background and lands as one more
+        revision, "Refined: N changes", each change a named refine feature you can undo (refine_design); "off": not
+        for this design; "on": also for a game asset, which is not refined unless asked.
+        preflight: before the kernel is asked for anything, the source is checked without it and every problem comes
+        back at once (a constraint its own values violate, a name or keyword build123d and form.craft do not have,
+        a parameter that is read but not declared, a Polygon wound clockwise and extruded upward, a thread pair
+        that does not engage); "block" (default) refuses on errors, "warn" builds anyway, "off" skips it.
+        Returns the project (with the proof sheet when the brief has a contract), a six-view sheet and a section: look."""
+        st = studio()
+        from . import staged
+        if refine not in ("auto", "off", "on", ""):
+            raise ToolError("refine is \"auto\" (the default), \"off\" or \"on\" (also refine a game asset).")
+        if relation and relation not in RELATIONS:
+            raise ToolError(f"Unknown relation “{relation}”: use {', '.join(RELATIONS)}.")
+        front = _front()
+        if front and not relation:
+            raise ToolError(f"This conversation already has a design in front: {front}. Say what this code is to it: "
+                            "relation=\"replaces\" (a new revision of it), \"part_of\" (one more part of it), "
+                            "\"alternative\" (a separate design in its family) or \"new\" (an unrelated design). "
+                            "One request makes one design: the parts of one product are part_of.")
+        if relation in ("replaces", "part_of") and not front:
+            raise ToolError(f"relation=\"{relation}\" needs a design in front of this conversation, and there is none. "
+                            "Leave relation out.")
+        if language == "python":
+            await _run(staged.require_plan, st, f"{name}. {brief}", source, plan)
+        pre = await _run(_preflight, source, values, preflight) if language == "python" else []
+        if relation in ("replaces", "part_of"):
+            if relation == "replaces":
+                act(front, "design", f"Replacing the design's code: {name}", ctx)
+                p = await _run(lambda: st.update_design(st.load(front), source, f"Replaced: {name}", values,
+                                                        _origin(ctx), None, language))
+                note = f"r{p['head']:02d}: replaced with {name}"
+            else:
+                from . import multipart
+                act(front, "design", f"Adding a part: {name}", ctx)
+                r = await _run(multipart.add_part, st, front, name, source, values, _origin(ctx))
+                p = st.load(front)
+                note = f"r{p['head']:02d}: added part {r['part']} ({name})"
+            act(front, "commit", note, ctx)
+            if plan:
+                await _run(staged.attach_pending, st, front, plan)
+            _made(front, "create_design", role="continued")
+            res: dict[str, Any] = {"relation": relation, "head": p["head"]}
+            if refine == "off":
+                from .refine import jobs
+                await _run(jobs.set_project, st, front, "off")
+            rf = _refine_after(st, front, ctx)
+            if rf:
+                res["refinement"] = rf
+            if run:
+                res["pipeline"] = await _pipeline_after(st, front)
+            res["project"] = await _run(digest, st, front)
+            return await _with_views(st, front, res)
+        draft = "draft-" + uuid.uuid4().hex[:10]
+        act(None, "design", f"Writing a new design: {name}", ctx, draft=draft)
+        p = await _run(st.create_design, name, source, brief, values, language, references, _purpose(purpose), process,
+                       partial, draft)
+        part = st.rev(p).get("partial")
+        act(p["id"], "commit", f"Created {name} (r01" + (", partial" if part else "") + ")", ctx, draft=draft)
+        if relation == "alternative" and front:
+            await _run(st.adopt, p["id"], front, "alternative")
+        _made(p["id"], "create_design", family=relation != "new")
+        if plan:
+            await _run(staged.attach_pending, st, p["id"], plan)
+        if refine == "off":
+            from .refine import jobs
+            await _run(jobs.set_project, st, p["id"], "off")
+        rf = _refine_after(st, p["id"], ctx)
+        job = None
+        if run:
+            job = await _pipeline_after(st, p["id"])
+        res = await _run(digest, st, p["id"])
+        if rf:
+            res = {**res, "refinement": rf}
+        if pre:
+            res = {**res, "preflight": pre}
+        if part and not part.get("failed") and part.get("parts"):
+            res = {**res, "partial": part,
+                   "next": f"Saved: {_partial_line(part)}. Add the next part or feature with add_feature(project="
+                           f"'{p['id']}', kind=\"code\", feature=..., code=...); release waits until every part is "
+                           "there."}
+        elif part:
+            res = {**res, "partial": part,
+                   "next": f"Saved as a partial design: {_partial_line(part)}. Fix that feature and send it with "
+                           f"update_design(project='{p['id']}', source=...) (or feature=, code= for a FeatureDesign); "
+                           "the shown solid is what built."}
+        if job is not None and job["state"] == "running":     # a heavy design's exports and checks run on: say so
+            nxt = job.pop("next", "")
+            res = {**res, "pipeline": job, "next": nxt + " Look at the sheet meanwhile."}
+        return await _with_views(st, p["id"], res)
+
+    @mcp.tool(annotations=RW, structured_output=False, meta=ALWAYS)
+    async def update_design(project: str, source: str = "", note: str = "", values: dict[str, float] | None = None,
+                            expect_head: int | None = None, run: bool = True, language: str | None = None,
+                            feature: str = "", code: str = "", partial: bool = False, preflight: str = "block",
+                            ctx: Context = None) -> list:
+        """Replace a design's code as a new revision (history keeps every version). To change one feature, a helper or
+        a parameter, use edit_design: it sends only what changes. Existing parameter values carry over;
+        changing a default does not change a saved value, so pass values={...} to change them. New parameters start at
+        their defaults. Use preview_change/commit_change instead when only values change. language defaults to the
+        project's current one ("python" or "openscad"). An unusable assembly() declaration is refused with the reason,
+        and no revision is made. Returns the result with a six-view sheet and a section of the new revision: look.
+        One feature of a FeatureDesign: feature="eyes", code="def eyes(self, v, body): ..." (no source) replaces that
+        method only; features before it load from their checkpoints. A feature that fails makes no revision (the head
+        stays) and returns its diagnosis, unless partial=True, which saves the revision with it left out (release
+        blocked). result.build_log says per feature whether it was built, loaded from its checkpoint or skipped.
+        preflight: as create_design (an update is refused only for errors this source introduces).
+        For a briefed design, critique(project) the revision before asking for release."""
+        st = studio()
+        if bool(feature) != bool(code) or (feature and source):
+            raise ToolError("Send either source (the whole file) or feature and code (one feature method).")
+        if not feature and not source:
+            raise ToolError("Send source, or feature and code.")
+        draft = "draft-" + uuid.uuid4().hex[:10]
+        act(project, "design", f"Building {'feature ' + feature if feature else 'new code'}", ctx, draft=draft)
+
+        pre: list = []
+
+        def go():
+            from . import featureprog
+            p0 = st.load(project)
+            py = (language or ("openscad" if st.rid(p0).startswith("scad:") else "python")) == "python"
+            if feature:
+                src = featureprog.replace_feature(featureprog._source(st, p0), feature, code)
+            else:
+                src = source
+            if py:
+                vals = {**st.rev(p0)["values"], **(values or {})}
+                pre.extend(_preflight(src, vals, preflight, st.source_text(p0) or "", p0, st.rev(p0)["values"]))
+            if feature:
+                return featureprog.update_feature(st, p0, feature, code, note, values, _origin(ctx),
+                                                  expect_head, partial, draft)
+            return st.update_design(p0, source, note, values, _origin(ctx), expect_head, language,
+                                    partial=partial, draft=draft)
+        p = await _run(go)
+        head = st.rev(p)
+        act(project, "commit", f"r{p['head']:02d}: {note or (('feature ' + feature) if feature else 'design code updated')}"
+            + (" (partial)" if head.get("partial") else ""), ctx, draft=draft)
+        res: dict[str, Any] = {"head": p["head"]}
+        if head.get("build_log"):
+            res["build_log"] = head["build_log"]
+        if head.get("partial"):
+            res["partial"] = head["partial"]
+        if pre:
+            res["preflight"] = pre
+        rf = _refine_after(st, project, ctx)
+        if rf:
+            res["refinement"] = rf
+        if run:
+            res["pipeline"] = await _pipeline_after(st, project)
+            if res["pipeline"]["state"] == "running":
+                res["next"] = res["pipeline"].pop("next") + " Look at the sheet meanwhile."
+        res["project"] = await _run(digest, st, project)
+        return await _with_views(st, project, res)
+
+    @mcp.tool(annotations=RW, structured_output=False, meta=ALWAYS)
+    async def edit_design(project: str, ops: list[dict], expect_head: int | None = None, note: str = "",
+                          run: bool = True, partial: bool = False, preflight: str = "block", look: bool = True,
+                          ctx: Context = None) -> list:
+        """Edit a design's code by naming what changes: one build, one revision. Send ops, not the file.
+        ops, applied in order, all checked before any is applied (every problem comes back at once):
+        {"op": "replace", "feature": "holes", "code": "def holes(self, v, body): ..."}  one feature method;
+        {"op": "replace", "def": "poly", "code": "def poly(pts, L): ..."}  a helper or another method (constraints,
+        derived, setup); {"op": "replace", "find": "exact text", "with": "new text"}  text found exactly once;
+        {"op": "insert", "feature": "ribs", "code": "...", "after": "body", "label": "Ribs", "role": "structure"};
+        {"op": "insert", "def": "ring", "code": "def ring(r): ..."}; {"op": "insert", "param": {"key": "rib_t",
+        "label": "Rib thickness", "default": 2, "min": 1, "max": 4}}; {"op": "delete", "feature" | "def" | "param": name};
+        {"op": "set_param", "param": "wall", "value": 2.4}  this revision's value; with default, min, max, step,
+        label or doc it changes the declaration too (a new default is also the value).
+        The feature tree: {"op": "suppress" | "restore", "feature": "ribs"} (kept in the source, not built);
+        {"op": "move", "feature": "ribs", "after" | "before": "body"} (refused when a feature would come before one it
+        reads); {"op": "rename", "feature": "ribs", "label": "Stiffeners", "id": "stiffeners"} (a new id is carried
+        to every place the source names it).
+        One feature per operation: {"op": "split", "feature": "lid_and_pins"} makes one method per operation (a
+        group of new parts, or each cut of one body); {"op": "lift"} turns the numbers left in features into
+        parameters (create and update do it on their own); {"op": "unlift", "params": [...]} puts them back as
+        written. All three are accepted only when the design builds the same solid (volume, faces, box: computed).
+        A design written as a plain Recipe is edited in its canonical form: its build() is lifted into one method
+        per Stage, built once and accepted only when volume, face count and bounding box are unchanged (computed);
+        get_design_source returns that form, and its feature ids are what ops name.
+        Only what changed is built: features before the first changed one load from their checkpoints. The source
+        is checked without the kernel first (preflight: "block" refuses on errors the edit introduces, "warn",
+        "off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
+        Returns head, source_sha, changed (only the features built again: status, seconds, volume change), reused
+        (how many loaded from checkpoints), the proof sheet (requirement, measured, tolerance, evidence, status)
+        when the design has a contract or expects=, failing checks, and with look=True the six-view sheet."""
+        st = studio()
+        if preflight not in ("block", "warn", "off"):
+            raise ToolError('preflight is "block" (the default), "warn" or "off".')
+        draft = "draft-" + uuid.uuid4().hex[:10]
+        act(project, "design", f"Editing: {len(ops or [])} op(s)", ctx, draft=draft)
+
+        def go():
+            from . import edits
+            return edits.edit(st, st.load(project), ops, expect_head, note, _origin(ctx), partial, draft, preflight)
+        r = await _run(go)
+        p = r.pop("project")
+        head = st.rev(p)
+        act(project, "commit", f"r{p['head']:02d}: {head.get('note') or 'edited'}"
+            + (" (partial)" if head.get("partial") else ""), ctx, draft=draft)
+        res: dict[str, Any] = {"head": r["head"], "source_sha": r["source_sha"], "changed": r["changed"],
+                               "reused": len(r["reused"]), "edit": r["edit"]}
+        for k in ("canonical", "partial"):
+            if r.get(k):
+                res[k] = r[k]
+        if r.get("preflight"):
+            res["preflight"] = [{k: f[k] for k in ("rule", "severity", "line", "message", "hint") if f.get(k)}
+                                for f in r["preflight"] if f["severity"] != "note"]
+        rf = _refine_after(st, project, ctx)
+        if rf:
+            res["refinement"] = rf
+        if run:
+            res["pipeline"] = await _pipeline_after(st, project)
+            if res["pipeline"]["state"] == "running":
+                res["next"] = res["pipeline"].pop("next")
+        d = await _run(digest, st, project)
+        if d.get("proof"):
+            res["proof"] = d["proof"]
+        bad = [c for c in d.get("checks", []) if c.startswith(("FAIL", "WARN"))]
+        if bad:
+            res["checks_to_look_at"] = bad
+        res["release_gate"] = {"ready": d["release_gate"]["ready"], "blocking": d["release_gate"]["blocking"]}
+        if not look:
+            return [json.dumps(res, indent=1, default=str)]
+        return await _with_views(st, project, res)
+
+    @mcp.tool(annotations=RW, structured_output=False)
+    async def build_candidates(candidates: list[dict], name: str = "", project: str = "", brief: str = "",
+                               targets: dict | None = None, product_class: str = "", keep: str = "best",
+                               purpose: str | None = None, plan: str = "", expect_head: int | None = None,
+                               sweep: bool = True, ctx: Context = None) -> list:
+        """Build 2-6 versions of a risky design or step at the same time (one kernel worker each), verify and score
+        every one, and keep the best. candidates: [{label, source}] or, after the first, {label, values} to try other
+        values on the first one's source. Use it when there are two or three plausible constructions (a loft or a
+        sweep, one shell or two halves, a thick or a thin wall) instead of trying them one by one.
+        One risky feature of a FeatureDesign: {label, feature, code} entries are versions of that one method on the
+        project's head source (project=...) or on a first {label, source}; they share the checkpoints of the
+        features before it, so only the feature under test is built per version.
+        Scores (0-100, heuristic, the parts are returned): builds (a valid solid with the declared count; a failure
+        carries its diagnosis), brief (targets: {"size_mm": [x, y, z], "tolerance_mm": 1, "solids": n,
+        "derived": {key: value}}), quality (critique metrics; the product class silhouette with product_class),
+        robust (fewer form.craft fallbacks) and editable (the share of parameters that still build at both ends of
+        their range). keep="best": create the design `name` from the winner (or a new revision of `project`, with
+        expect_head); keep="none": only compare. A candidate that fails never sinks the others. Returns the ranking
+        and, when a design was kept, its six-view sheet: look."""
+        st = studio()
+        from . import candidates as cand, staged
+        if keep == "best" and name and not project:
+            first = next((c.get("source") for c in candidates if isinstance(c, dict) and c.get("source")), "")
+            await _run(staged.require_plan, st, f"{name}. {brief}", first, plan)
+        act(project or None, "design", f"Building {len(candidates)} candidates" + (f" for {name}" if name else ""), ctx)
+        r = await _run(cand.run, st, candidates, name, project, brief, targets, product_class or None, keep,
+                       _purpose(purpose), sweep, 25.0, "", expect_head, _origin(ctx))
+        pid = r.get("project")
+        if not pid:
+            return [json.dumps(r, indent=1, default=str)]
+        if not project:
+            _made(pid, "build_candidates")
+            if plan:
+                await _run(staged.attach_pending, st, pid, plan)
+        act(pid, "commit", f"r{r['head']:02d}: best of {len(candidates)} candidates ({r['best']})", ctx)
+        rf = _refine_after(st, pid, ctx)
+        if rf:
+            r["refinement"] = rf
+        r["project"] = await _run(digest, st, pid)
+        return await _with_views(st, pid, r)
+
+    @mcp.tool(annotations=RW)
+    async def refine_design(project: str, action: str = "status", feature: str = "", wait: float = 0,
+                            expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Show, rerun, undo or turn off design refinement of a project. It runs on its own after every build (create_design, update_design,
+        add_feature, a kept candidate): named, reversible refine features (fillet tiers, an edge break, a parting
+        line, a grip texture, a recessed panel, button pads, ribs; materials and contrast; for game assets cage ops
+        such as support loops, panel lines and silhouette breakers), each kept only when the function checks still
+        pass, the faces of fit, access, mechanism and interface features are unchanged and the walls hold. What it
+        keeps lands as one new revision, "Refined: N changes", each change with its reason and measured change.
+        action: "status" (the job's stage and events, and the refine changes the head carries; wait=s waits up to s
+        seconds for a running job), "rerun" (refine the head again now), "undo" (feature="refine_..." takes one change
+        out, no feature takes all of them out, as a new revision; expect_head guards it), "off" (no automatic
+        refinement for this design from now on; "on" turns it back on). Game assets (Beta) are not refined unless
+        asked: "on" or "rerun" for this design, or Settings › Refine game assets for all. Measures are computed
+        heuristics (form/refine/analyze.py); the checks are the kernel's."""
+        st = studio()
+        from .refine import engine, jobs
+        if action not in ("status", "rerun", "undo", "off", "on"):
+            raise ToolError("action is status, rerun, undo, off or on.")
+        if action == "status":
+            if wait and wait > 0:
+                return await _run(jobs.wait, st, project, min(float(wait), 300.0))
+            return await _run(jobs.status, st, project)
+        if action == "rerun":
+            jid = await _run(jobs.start, st, project, "on")
+            act(project, "refine", "Refining again" if jid else "Refinement is off for this design", ctx)
+            return {**(await _run(jobs.status, st, project)), "job": jid}
+        if action == "undo":
+            jobs.cancel(project)
+            p = await _run(engine.undo, st, project, feature or None, expect_head)
+            act(project, "commit", f"r{p['head']:02d}: undid refinement" + (f" ({feature})" if feature else ""), ctx)
+            return {"head": p["head"], "changes": await _run(engine.changes, st, p)}
+        await _run(jobs.set_project, st, project, "off" if action == "off" else "on")
+        if action == "off":
+            jobs.cancel(project)
+        return await _run(jobs.status, st, project)
+
+    @mcp.tool(annotations=RO)
+    async def get_design_source(project: str, rev: int | None = None, feature: str = "", canonical: bool = True) -> dict:
+        """Get a design's source code: the code a revision was built from (built-in recipes return their recipe file).
+        Read it once; then change it with edit_design ops, which name features, and never send it back whole.
+        The head comes in canonical form, one method per feature: a FeatureDesign as it is, a plain Recipe lifted
+        (form: "features" when its build() split into feature methods, "skeleton" when it is one feature, "none"
+        with the reason when it stays as written), kernel-checked to be the same solid. features lists the ids
+        edit_design addresses; source_sha names this text. feature="holes" returns only that method (and the
+        parameters it reads). canonical=False, or a rev, returns the stored text. tree: per feature its place in the build order,
+        whether it is suppressed, and what it depends on (parameters it reads, features it names, helpers, members)."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            if rev is not None or not canonical:
+                return {"project": project, "rev": rev or p["head"], "recipe": st.rid(p, rev),
+                        "source": st.source_text(p, rev)}
+            from . import edits, featureprog
+            c = edits.canonical(st, p)
+            out = {"project": project, "rev": p["head"], "recipe": st.rid(p), "form": c["mode"],
+                   "features": c["features"], "source_sha": c["rid"].split(":", 1)[-1], "source": c["source"]}
+            if c.get("why"):
+                out["why"] = c["why"]
+            from . import modelling
+            tree = modelling.tree_of(c["source"])
+            if tree:                                  # build order, suppressed, and what each feature depends on
+                out["tree"] = [{k: r[k] for k in ("id", "label", "suppressed", "after", "reads", "used_by")} for r in tree]
+            if feature:
+                spans = featureprog.method_spans(c["source"])
+                if feature not in spans:
+                    raise StudioError(f"No feature “{feature}” in this design.", "Features: " + ", ".join(spans) + ".")
+                a, b = spans[feature]
+                import re as _re
+                import textwrap as _tw
+                code = _tw.dedent("\n".join(c["source"].splitlines()[a - 1:b]))
+                keys = sorted(set(_re.findall(r"\[\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']\s*\]", code)))
+                vals = st.rev(p)["values"]
+                out["source"] = code
+                out["feature"] = feature
+                out["reads"] = {k: vals[k] for k in keys if k in vals}
+            return out
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def create_project(name: str, recipe: str, brief: str = "", values: dict[str, float] | None = None,
+                             run: bool = True, purpose: str | None = None, process: str | None = None,
+                             ctx: Context = None) -> dict:
+        """Create a project from a built-in recipe (form_overview lists them: gridfinity_bin, storage_box, pegboard, device_stand, ...).
+        For anything else, write a design: design_guide, then create_design. values override recipe defaults (all start as 'assumed').
+        With run=True the solid, exports and checks are built (and sliced if a slicer is available and it is for printing).
+        purpose: "print" or "model" (just a 3D model); omitted: the person's default. process: see create_design."""
+        st = studio()
+        p = await _run(lambda: st.create(name, recipe, brief, values, purpose=_purpose(purpose), process=process))
+        act(p["id"], "commit", f"Created {name} from the {recipe} recipe", ctx)
+        _made(p["id"], "create_project")
+        if run:
+            jid = st.run(p["id"])
+            await _wait_job(st, jid, 50)
+        return await _run(digest, st, p["id"])
+
+    @mcp.tool(annotations=RO, meta=ALWAYS)
+    async def get_project(project: str) -> dict:
+        """Get a project's state: current revision with every parameter and its provenance, output status (current/stale/failed/missing),
+        checks, fit model, next best actions, simulated slice, file paths, release gate and bench link."""
+        st = studio()
+        return await _run(digest, st, project)
+
+    @mcp.tool(annotations=RO, meta=ALWAYS)
+    async def preview_change(project: str, values: dict[str, float], ctx: Context = None) -> dict:
+        """Build a candidate change for real and report what it would touch, without saving anything:
+        changed features, interface dimensions, stability, fit yield, which outputs it would invalidate.
+        Invalid candidates come back as an error naming the feature, parameters and a fix."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            v = st.preview(p, values)
+            out = {"buildable": True, "base_rev": p["head"], **impact_digest(v["impact"]),
+                   "built_in_s": v["round_trip_s"]}
+            if v.get("fit"):
+                out["fit_after"] = f"{v['fit']['yield'] * 100:.0f}% modelled yield, expected gap {v['fit']['expected_gap']:.2f} mm"
+            out["next"] = f"render(project, values=...) to look; commit_change(..., expect_head={p['head']}) to keep."
+            return out
+        res = await _run(go)
+        act(project, "draft", "Trying " + ", ".join(res["changes"]), ctx, values=values)
+        return res
+
+    @mcp.tool(annotations=RW, meta=ALWAYS)
+    async def commit_change(project: str, values: dict[str, float], note: str = "", expect_head: int | None = None,
+                            provenance: dict[str, dict] | None = None, run: bool = True, ctx: Context = None) -> dict:
+        """Save a change as a new revision (history is never rewritten). Pass expect_head from get_project/preview_change
+        so a concurrent edit is refused instead of overwritten.
+        provenance: {param: {"source": "measured"|"specified"|"calibrated"|"assumed", "sigma": mm, "instrument": str, "note": str}}.
+        Use "measured" only for numbers the user measured and gave you. With run=True outputs are regenerated."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            st.commit(p, values, note, _origin(ctx), provenance, expect_head=expect_head)
+            return st.load(project)["head"]
+        head = await _run(go)
+        act(project, "commit", f"r{head:02d}: {note or ', '.join(f'{k}={v:g}' for k, v in values.items())}", ctx)
+        res: dict[str, Any] = {"head": head}
+        if run:
+            res["pipeline"] = await _pipeline_after(st, project)
+        res["project"] = await _run(digest, st, project)
+        return res
+
+    @mcp.tool(annotations=RW)
+    async def run_pipeline(project: str, force: bool = False, wait_s: float = 45) -> dict:
+        """Regenerate whatever is not current: solid -> STEP+STL -> checks -> slice. Cached outputs are reused unless
+        force=True. Returns when done or after wait_s; then poll get_job."""
+        st = studio()
+        jid = st.run(project, None, force, supersede=True)    # now: it also takes the place of a run waiting for quiet
+        job = await _wait_job(st, jid, max(1.0, min(wait_s, 300)))
+        return job_digest(job) | ({"project": await _run(digest, st, project)} if job["state"] != "running" else
+                                  {"next": f"get_job(project='{project}', job='{jid}')"})
+
+    @mcp.tool(annotations=RO, meta=ALWAYS)
+    async def get_job(project: str, job: str, wait_s: float = 30) -> dict:
+        """Get a job's status: a pipeline job started by run_pipeline/commit_change; waits up to wait_s for it to finish."""
+        st = studio()
+        if job not in st.jobs:
+            raise ToolError("Unknown job. Jobs are kept on disk under the data folder; check the id from the call that started it.")
+        asked, seen = job, set()
+        while (job in st.jobs and st.jobs[job].get("superseded_by") and job not in seen      # a newer commit's run
+               and st.jobs[job].get("kind", "pipeline") == "pipeline"):  # a photo or study keeps its own result
+            seen.add(job)
+            job = st.jobs[job]["superseded_by"]
+        rec = st.jobs[job]
+        if rec.get("quiet_until") and wait_s > 0:
+            rec["quiet_until"] = time.time()               # someone is waiting for it: start now
+        out = job_digest(await _wait_job(st, job, max(0.0, min(wait_s, 300))))
+        if job != asked:
+            out["replaces"] = asked
+            out["note"] = (f"Job {asked} was replaced by {job}, which runs for a newer revision; this is that job.")
+        if out["state"] == "running":
+            from . import progress
+            w = progress.now().get("waiting")
+            if w and (not w.get("project") or w.get("project") == project):
+                out["waiting_on"] = w
+        return out
+
+    @mcp.tool(annotations=RO, structured_output=False, meta=ALWAYS)
+    async def render(project: str, view: str = "iso", highlight: str | None = None, rev: int | None = None,
+                     values: dict[str, float] | None = None, upto: str = "", ctx: Context = None) -> list:
+        """Render the part as an image. Look at the part. Returns a PNG rendered from the real kernel geometry, coloured by feature.
+        view: iso, iso_back, front, back, left, right, top, bottom, "sheet" (four views at once), or for a design with
+        several parts "assembled" (put together) and "exploded" (pulled apart along its explode offsets).
+        highlight: a feature id to pick out. values: render an uncommitted candidate (same as preview_change).
+        upto: a feature id: the head as it stood after that feature (the rollback bar; the features up to it load from
+        their checkpoints, nothing is saved)."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            recipe = st.recipe(p, rev)
+            feats = [{"id": f.id, "label": f.label} for f in recipe.features]
+            if highlight and highlight not in [f["id"] for f in feats]:
+                raise StudioError(f"Unknown feature “{highlight}”.", "Features: " + ", ".join(f["id"] for f in feats))
+            # the picture's name first: a render made before needs no view (no kernel call at all)
+            if upto:
+                from . import modelling
+                uv = modelling.view_upto(st, p, upto)
+                lab = next((f["label"] for f in feats if f["id"] == upto), upto)
+                title = f"{p['name']} - r{p['head']:02d} up to {lab} (rollback, not saved)"
+                key = "upto-" + H(st.rid(p), upto)
+            elif values:
+                draft = {**st.rev(p)["values"], **{k: float(x) for k, x in values.items()}}
+                title, key = f"{p['name']} - r{p['head']:02d} + DRAFT (not saved)", "pv-" + H(st.rid(p), draft)
+            else:
+                n = rev or p["head"]
+                title, key = f"{p['name']} - r{n:02d}", st.keys(p, n)["geometry"]
+            cache = st.dir(p["id"]) / "artifacts" / "renders"
+            cache.mkdir(parents=True, exist_ok=True)
+            f = cache / f"{key}-{view}-{highlight or 'all'}-v{rendering.VERSION}.png"
+            said = f.with_suffix(".caption.txt")
+            if f.exists() and said.is_file():
+                return f, said.read_text(encoding="utf-8")
+            v = uv if upto else st.preview(p, values) if values else st.view(p, n)
+            if view in rendering.POSES:
+                try:
+                    v = rendering.posed(v, view)
+                except ValueError as e:
+                    raise StudioError(str(e))
+            views = ["iso", "front", "top", "right"] if view == "sheet" else ["iso"] if view in rendering.POSES else [view]
+            if not f.exists():
+                size = (640, 460) if view == "sheet" else (960, 680)
+                try:
+                    pngs = [rendering.render_png(v, feats, vw, highlight, size=size, title=title) for vw in views]
+                except ValueError as e:
+                    raise StudioError(str(e))
+                f.write_bytes(pngs[0] if len(pngs) == 1 else rendering.contact_sheet(pngs))
+            caption = (f"{title}. Rendered from the kernel tessellation ({v['triangles']} triangles), "
+                       f"bounding box {' x '.join(f'{b - a:.1f}' for a, b in zip(*v['bbox']))} mm. File: {f}")
+            try:
+                said.write_text(caption, encoding="utf-8")
+            except OSError:
+                pass
+            return f, caption
+        f, caption = await _run(go)
+        act(project, "look", f"Looking at the {view} view" + (f", {highlight}" if highlight else "")
+            + (" of a draft" if values else ""), ctx, view=view, highlight=highlight, values=values)
+        return [Image(path=f), caption]
+
+    @mcp.tool(annotations=RO, structured_output=False)
+    async def animate(project: str, kind: str = "turntable", from_rev: int | None = None, to_rev: int | None = None,
+                      to_values: dict[str, float] | None = None, frames: int = 24, fmt: str = "gif") -> list:
+        """Animate a design. Make motion from real geometry. kind="turntable" spins the head revision. kind="morph" builds every in-between
+        design from from_rev (default: head) to to_rev or to_values, so you can show how a change transforms the part.
+        kind="motion" plays the mechanism (motion_study's default driver, loops solved) as an MP4 film (ffmpeg; frames
+        is the frame count). Returns the file path and a still. fmt: gif or webp (turntable and morph)."""
+        st = studio()
+        def go():
+            from . import animate as anim
+            p = st.load(project)
+            d = st.dir(project) / "artifacts" / "motion"
+            if kind == "turntable":
+                out = d / f"r{p['head']:02d}-turntable.{fmt}"
+                info = anim.turntable(st, p, out, frames=max(12, min(frames, 72)))
+            elif kind == "morph":
+                a = st.rev(p, from_rev)["values"]
+                if to_values:
+                    b = {**a, **{k: float(v) for k, v in to_values.items()}}
+                elif to_rev:
+                    b = st.rev(p, to_rev)["values"]
+                else:
+                    raise StudioError("A morph needs to_rev or to_values.")
+                out = d / f"morph-{H(a, b)[:8]}.{fmt}"
+                try:
+                    info = anim.morph(st, p, a, b, out, frames=max(8, min(frames, 48)), title=p["name"])
+                except ValueError as e:
+                    raise StudioError(str(e))
+            elif kind == "motion":
+                from . import motion
+                r = motion.run(st, p, frames=max(12, min(frames, motion.MAX_FRAMES)), video=True)
+                v = r.get("video") or {}
+                if not v.get("file"):
+                    raise StudioError(v.get("error") or "The motion film could not be made.")
+                return v, Path(v["still"])
+            else:
+                raise StudioError("kind is turntable, morph or motion.")
+            from PIL import Image as PImage
+            still = out.with_suffix(".png")
+            im = PImage.open(out)
+            im.seek(min(im.n_frames - 1, im.n_frames // 3))
+            im.convert("RGB").save(still)
+            return info, still
+        info, still = await _run(go)
+        return [Image(path=still), f"{info['kind']}: {info['file']} ({info['frames']} frames, {info['bytes'] // 1024} kB)"
+                + (f". Frames that did not build: {info['skipped']}" if info.get("skipped") else "")]
+
+    @mcp.tool(annotations=RO)
+    async def compare_revisions(project: str, a: int, b: int) -> dict:
+        """Compare two revisions. What changed between two revisions: parameters, features, interfaces, stability, fit."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            cand = st.head_summary(p, b)
+            return {"a": a, "b": b, "note_a": st.rev(p, a)["note"], "note_b": st.rev(p, b)["note"],
+                    **impact_digest(st.impact(p, st.rev(p, b)["values"], cand, base_rev=a))}
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def geometry_diff(project: str, a: int, b: int | None = None) -> dict:
+        """Diff the geometry of two revisions. What changed in the solid between revision a and b (default the head): material added (b minus a) and removed
+        (a minus b), each with its volume in mm³, number of separate regions and bounding box, computed with booleans on
+        the B-rep. Also writes a picture (added green, removed red, the rest grey); look at it with the returned path."""
+        st = studio()
+        def go():
+            from . import geomdiff
+            p = st.load(project)
+            d = geomdiff.compute(st, p, a, b)
+            return {**d, "png": str(geomdiff.png_path(st, p, d))}
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def manufacturability(project: str, process: str = "", options: dict | None = None, rev: int | None = None,
+                                view: str = "") -> dict:
+        """Check a design for a manufacturing process. Every rule of the process measured on the exact solid, each
+        limit with the published guide it comes from (title, publisher, the date it was read) or "computed" when it
+        is geometry: process cnc (3/4/5-axis access for a flat end mill, internal corners against the tool and the
+        cavity depth, tool reach, thin walls, holes, setups), injection (a proposed pull direction and parting line,
+        undercuts with the side action or lifter each needs, draft per face, wall range per resin, projected area,
+        clamp tonnage), fdm, sla, sls, mjf, lpbf (walls, overhangs, holes, enclosed voids, build volume), sheet_metal
+        (the part unfolded and folded back, flange length, holes to edge and bend, hems; flat_pattern has the rest).
+        Default process: the design's own (purpose print: fdm).
+        options: cnc {tool_d (mm, needed), material: metal|plastic, axes: 3|4|5, flute_l, holder_d, rotary_axis};
+        injection {resin: abs|pc|pp|nylon|..., pull: [x,y,z] or "auto", cavities, textured}; printing {up: [x,y,z],
+        machine: [x,y,z] mm, alloy for lpbf}; sheet_metal {material, k, method: table|din6935, forming}; any process {overrides: {rule_id: {fail, warn}}} for a shop's limits
+        (recorded as specified). A rule whose input is missing is not checked, and the verdict is then "not proven",
+        never a pass. Returns rows (one per rule), findings (where, value, limit), the proposed fixes (apply_fix),
+        the overlay file the viewport draws (form-dfm-overlay/1) and, with view (iso, top, ...), a picture."""
+        st = studio()
+        def go():
+            from . import dfm
+            p = st.load(project)
+            res = dfm.check(st, p, process or None, options or {}, rev)
+            out = dfm.summary(res)
+            out["fixes"] = [{k: v for k, v in f.items() if k != "attempts"} for f in res.get("fixes", [])]
+            if view and res.get("overlay_file"):
+                out["png"] = dfm.render(st, p, res, view)
+            return out
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def apply_fix(project: str, process: str = "", fix: str = "", options: dict | None = None, apply: bool = True,
+                        accept_trades: bool = False, expect_head: int | None = None) -> dict:
+        """Fix a manufacturability finding and prove it. Takes a fix id or rule id from manufacturability (default the
+        first fix proposed): draft on the faces along the pull, internal corners raised to the tool radius, escape
+        holes from enclosed voids, a wall or hole set by a parameter. The edit is written into the design's source
+        as edit_design ops (a parameter and a feature, or set_param), built and checked without saving (the preview),
+        then saved as a new revision and checked again on the new head from a fresh measurement. Returns fixed (true
+        only when that second check passes the rule), the ops, the rows before and after, any other rule the change
+        made worse (a trade: not applied unless accept_trades), and before and after pictures. apply=false stops
+        after the preview. Pass the same options as manufacturability and expect_head."""
+        st = studio()
+        def go():
+            from . import dfm
+            p = st.load(project)
+            return dfm.apply_fix(st, p, process or None, fix or None, options or {}, apply=apply,
+                                 accept_trades=accept_trades, expect_head=expect_head)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def flat_pattern(project: str, kind: str = "auto", options: dict | None = None, kerf: float = 0.0,
+                           rev: int | None = None, out: str = "") -> dict:
+        """Lay a part flat for cutting and write the DXF. kind "flat" (a bent sheet-metal part): the solid's skin
+        recognised (flat faces and cylindrical bends of one thickness), unfolded with a bend allowance θ·(r + K·t)
+        whose K-factor comes from a sourced table (options: material al_5052_h32|al_6061_t6|steel_mild|steel_304|
+        copper, method table|din6935, forming air|bottoming|coining, or k for your shop's own value, recorded as
+        specified), then folded back from the flat pattern's own numbers and compared with the solid (verify.max_mm
+        against 0.01 mm). The DXF has CUT (closed contours), BEND_UP and BEND_DOWN (centre lines), ETCH (label as
+        outlines: options.label) and NOTES (angle, radius, K, allowance per bend). What cannot be unfolded is named
+        with the face and why (a louvre, an edge round, two thicknesses). kind "profile" (any flat part for laser,
+        waterjet or router): the outline of its largest flat face, with kerf (mm) offsetting the cutter's path half
+        the kerf away from the material. "auto": flat when the part has bends, else profile. Returns the summary,
+        the bends, the verification, dxf and png paths. out: write the DXF there too."""
+        st = studio()
+        def go():
+            from . import sheet
+            p = st.load(project)
+            o = dict(options or {})
+            if kind not in ("auto", "flat", "profile"):
+                raise StudioError("kind is auto, flat or profile.")
+            if kind in ("auto", "flat"):
+                res = sheet.flat_pattern(st, p, o, rev, out=out or None)
+                if kind == "flat" or res.get("bends") or not res.get("entities"):
+                    if kind == "auto" and not res.get("entities"):
+                        pr = sheet.profile(st, p, kerf, o.get("label"), rev, out=out or None)
+                        if pr.get("entities"):
+                            return {"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")}}
+                    return {"kind": "flat pattern", **sheet.summary(res), "dxf": res.get("dxf"), "png": res.get("png")}
+            pr = sheet.profile(st, p, kerf, o.get("label"), rev, out=out or None)
+            return {"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")}}
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def cut_file_check(path: str = "", project: str = "", process: str = "laser", options: dict | None = None) -> dict:
+        """Check a DXF before a shop cuts it, or a design's own flat pattern or profile (written to DXF and read
+        back). process laser|waterjet|router. Layers are read by intent from their names (cut, bend, etch, ignore;
+        an unknown layer is taken as cut and listed). Rules, each with the fabricator page it came from (SendCutSend,
+        Protolabs) or marked unsourced: closed contours, duplicate and overlapping lines, crossing contours, tiny
+        segments, text not converted to outlines, cut geometry on one layer, units, the smallest hole or slot (per
+        process; laser 50 % of t), hole to edge, hole to bend line, inside corner radius (waterjet, router), part
+        size (router). options: t (thickness, mm; needed for the rules in multiples of t), units (mm|in, overrides
+        the file), material (router size limit). Returns rows, findings with places, and the layers it read."""
+        st = studio()
+        def go():
+            from . import sheet
+            from .sheet import cutcheck
+            proc = cutcheck.process_id(process)
+            if path:
+                return sheet.cut_check(path, proc, options or {})
+            if not project:
+                raise StudioError("Give path (a DXF) or project.")
+            return sheet.cut_check(None, proc, options or {}, st, st.load(project))
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def bend_order(project: str, options: dict | None = None, rev: int | None = None) -> dict:
+        """Find an order in which a press brake can form every bend of a sheet-metal part, with a stated tool model:
+        a V-die of 8 × t (Bystronic's rule, cited), an 88° groove, a gooseneck punch of stated dimensions sectioned to
+        the bend's length, the part air-bent and checked at 25, 50, 75 and 100 % of each bend against punch, ram,
+        die and bed, turned end for end when that helps. Returns the sequence (or that none exists with these
+        tools, or that the search budget ran out), each bend's collisions alone and after all others, the model with
+        its dimensions and evidence, and its limits (2D cross-section, no springback, hems need other tools).
+        options: punch gooseneck|straight, die_v (mm), and the flat_pattern K-factor options."""
+        st = studio()
+        def go():
+            from . import sheet
+            return sheet.bend_order(st, st.load(project), options or {}, rev)
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def service_preflight(project: str = "", path: str = "", service: str = "sendcutsend", material: str = "",
+                                thickness: float | None = None, fetched: bool = False) -> dict:
+        """Check a part's flat pattern or DXF against a cut service's dated rule tables before a person sends it:
+        material and thickness offered, part size per material and thickness, bending offered, bend angle, the
+        service's bend radius and K-factor, minimum flange, bend length, smallest hole, hole to edge, and the cut-file
+        rules. Each row is pass/fail/warn/not_checked with a mark (✅ ❌ ❓) and the page and date it was read; a table
+        read over 90 days ago says so. Nothing is uploaded and nothing is ordered. project or path (a DXF; give
+        thickness in mm). service: sendcutsend. material: al_5052_h32 or steel_mild. fetched=True: the tables the
+        person last fetched (service_specs)."""
+        st = studio()
+        def go():
+            from . import sheet
+            if path:
+                return sheet.service_preflight(st, None, service=service, material=material or None, t=thickness,
+                                               path=path, fetched=fetched)
+            if not project:
+                raise StudioError("Give project or path.")
+            return sheet.service_preflight(st, st.load(project), service, material or None, thickness, fetched=fetched)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def cam_plan(project: str, tools: list | None = None, material: str = "", options: dict | None = None,
+                       rev: int | None = None) -> dict:
+        """Plan the CNC machining of a design on a 3-axis mill or router. Operations come from the part's shape:
+        facing, drilling (pecking when deep) and helical boring, adaptive clearing at constant engagement, 2.5D
+        finishing of floors and walls, 3D finishing (parallel and waterline, by drop-cutter), chamfering, and the
+        outline cut through with tabs. tools: short names ("6mm-flat", "3mm-ball", "6mm-bull-r1", "5mm-drill",
+        "6mm-chamfer-90") or {kind: flat|ball|bull|drill|chamfer, d, flutes, flute_l, length, holder_d, holder_l,
+        corner_r, angle}; a tool whose flute length or stick-out was not given is "assumed". material: a row of the
+        speeds table (aluminum, brass, steel, stainless, acrylic, polycarbonate, ...); speed and feed are
+        chip load x flutes x RPM from a cited table, each number marked sourced/computed, specified or assumed.
+        options: {machine: {rapid, accel, junction_deviation, max_feed, max_rpm}, stock: {margin_xy, margin_top} or
+        {size: [x, y, z]}, setups: "auto" (from the manufacturability check's access analysis) or ["+Z", "-Z", ...],
+        origin: corner|center, zero: top|bottom, ops: [{op: face|adaptive|finish|contour|drill|bore|chamfer|raster|
+        waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge}, ...}], feeds: {tool_id: {rpm, feed,
+        plunge}} (the person's own numbers: specified), tolerance, chamfer (mm), tabs, cutout}. Returns the setups
+        with their operations, speeds and feeds with sources, what is assumed (each blocks a release) and notes.
+        A plan is not checked: cam_post writes the G-code and simulates it."""
+        st = studio()
+        def go():
+            from . import cam
+            p = st.load(project)
+            o = dict(options or {})
+            if tools:
+                o["tools"] = tools
+            if material:
+                o["material"] = material
+            return cam.plan_summary(cam.plan(st, p, o, rev))
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def cam_post(project: str, machine: str = "", units: str = "", wcs: str = "", include: bool | None = None,
+                       options: dict | None = None, line_numbers: bool = False) -> dict:
+        """Write the G-code of the design's CAM plan for a controller, read it back and simulate it from the file.
+        machine: grbl, linuxcnc, fanuc (generic), haas or marlin (Marlin with a spindle). units mm or inch; wcs G54
+        to G59. Each dialect gets its own modal codes, tool changes (M6 and G43 where the controller has them, a
+        pause where it does not), drilling cycles (G81/G83 or written out) and ending. The posted file is parsed as
+        that controller reads it, compared with the plan move for move, and run on a stock model with the tools'
+        real shapes: gouge (exact distance of the part's surface into the cutter), leftover volume and places,
+        rapids through stock, shank and holder collisions, cycle time under the machine's stated limits. Every
+        result is "simulated, not proven on a machine". include=true asks for the program to go into the next
+        release: that needs a current simulation with no gouge or collision, no assumed tool, speed or feed, and
+        the person's approval (request_release). options: plan first with these (as cam_plan). Returns the files,
+        the first lines, the simulation and the release status."""
+        st = studio()
+        def go():
+            from . import cam
+            p = st.load(project)
+            return cam.post(st, p, machine or None, options, units or None, wcs or None, include, line_numbers)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def cam_simulate(project: str, cell: float | None = None, force: bool = False) -> dict:
+        """Simulate the design's posted CNC program again from its file and say where it stands. The stock is a
+        height field (cell: mm, default a quarter of the smallest tool radius, at most 0.25); the tool's real shape
+        is swept along the motion parsed from the G-code. Returns per setup: gouge (max mm, where, which
+        operation), leftover (volume, max, regions), collisions, removed volume and cycle time per operation, with
+        the machine limits used; the file the viewport draws (form-cam-view/1: toolpaths coloured by operation, the
+        stock with gouge and leftover marked); and status: current, or stale and why (the design, tools, options,
+        speeds table or post changed, or the file was edited). Simulated, not proven on a machine."""
+        st = studio()
+        def go():
+            from . import cam
+            p = st.load(project)
+            out = cam.simulate(st, p, sim_cell=cell, force=force)
+            out["status"] = cam.status(st, p)
+            return out
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def add_text(project: str, text: str, at: list[float], normal: list[float], height: float = 6.0,
+                       depth: float = 0.6, sunk: bool = False, up: list[float] | None = None,
+                       expect_head: int | None = None) -> dict:
+        """Put raised (or, with sunk, cut-in) lettering on a flat face of a Python design, as a real feature of its source:
+        a new revision whose build adds a stage text_N with Form Studio's bundled font. at: a point on the face and
+        normal: its outward normal, both in design millimetres (analyze_selection on a face returns them). height is the
+        cap height, depth how far the letters stand out or sink in. Returns the new head, the marks and printability
+        (stroke width against the nozzle, computed on the glyphs). Remove one with remove_text."""
+        st = studio()
+        def go():
+            from . import engrave
+            p = st.load(project)
+            out = engrave.add(st, p, text, at, normal, height, depth, sunk, up, expect_head, origin="agent")
+            out["printability"] = engrave.printability(text, height, depth, sunk, st.slicer_info(p=p).get("nozzle_mm"))
+            return out
+        return await _run(go)
+
+    @mcp.tool(annotations=RW, structured_output=False)
+    async def add_feature(project: str, kind: str, at: list[float] | None = None, normal: list[float] | None = None,
+                          size: str = "M3",
+                          hole: str = "tapped", height: float | None = None, outer_d: float | None = None,
+                          hole_d: float | None = None, hole_depth: float | None = None, length: float | None = None,
+                          thickness: float | None = None, width: float | None = None, lip: float | None = None,
+                          lip_height: float | None = None, up: list[float] | None = None, allow_strain: float | None = None,
+                          expect_head: int | None = None, feature: str = "", code: str = "", label: str = "",
+                          role: str = "structure", after: str = "", partial: bool = False,
+                          picks: list[dict] | None = None, radius: float | None = None, standard: str = "",
+                          fit: str = "", nominal: float | None = None, d: float | None = None, style: str = "",
+                          depth: float | None = None, of: str = "", mode: str = "", count: int | None = None,
+                          pitch: float | None = None, angle: float | None = None, axis: Any = None,
+                          origin: list[float] | None = None, preview: bool = False, sketch: dict | None = None,
+                          axis_entity: int | None = None, options: dict | None = None, ctx: Context = None):
+        """Add a feature to a Python design as a new revision, built in the kernel; returns the head, build_log and
+        a six-view sheet and a section: look. A failure makes no revision and returns the diagnosis (partial=True
+        saves it left out, release blocked). preview=True builds and reports, saves nothing. Remove: remove_feature.
+        kind="code" (a FeatureDesign): feature = id, code = `def <feature>(self, v, body): return body_after`,
+        label/role, after (default: last); earlier features load from checkpoints. Parts it adds:
+        `@feature("Lenses", parts=2)`; while parts are to come the revision is partial.
+        On a flat face (at / normal from analyze_selection): "boss" (size M2..M5; hole tapped = ISO tap drill,
+        clearance = ISO 273, insert; height, outer_d, hole_d, hole_depth), "snap_hook" (length, thickness, width,
+        lip, lip_height, up); checked: boss wall vs nozzle, hook strain 1.5·t·y/L² vs allow_strain.
+        Picked (one named method plus parameters; refused with the reason when it cannot be made):
+        "fillet" (radius), "chamfer" (length), "hole" (one face pick; standard clearance (size M2..M6, fit
+        close|normal|loose), tapped, iso286 (nominal, fit e.g. H7, mid-tolerance) or plain (d); style
+        plain|counterbore|countersink; depth 0 = through), "pattern" (of = feature id; linear: axis, count, pitch;
+        polar: axis, origin, count, angle; or from a picked edge), "shell" (thickness; pick the open face or none).
+        picks: [{"at": [x, y, z]}] in mm, kept as stable queries, not indexes.
+        From a sketch: "extrude" | "cut" | "revolve", sketch = {plane, points, entities, constraints} (get_sketch;
+        plane {"datum": "XY"|"XZ"|"YZ", "offset"}, {"ref": datum id} or picks on a face), depth (cut 0 = through),
+        angle, axis_entity. Named dimensions become parameters "<feature>_<name>".
+        options= end conditions, extrude/cut: end blind|through|next|face|vertex|offset|mid; to_at (face point),
+        to (vertex), offset, reverse, draft; end2, depth2, to2_at, offset2, draft2; thin, thin_mode one|mid|two,
+        thin2; new_body. Revolve: end angle|face, angle2, mid, reverse.
+        options= for: "sweep" (sketch profile; path sketch or path_picks; twist; cut, new_body), "loft" (sections:
+        2+ sketches or {"at": [x, y, z]} for a flat face of the part; ruled), "rib" (open line; thickness; direction parallel|normal; flip), "mirror" (plane
+        XY|XZ|YZ + plane_offset, datum id or {"at"}; of = ids, none = body), "draft" (face picks, angle, neutral,
+        flip), "move_face" (picks, distance), "thicken" (face pick or sketch; thickness, both, new_body),
+        "boolean" (op combine|subtract|intersect; target, tools: points inside), "split" (plane, keep
+        both|above|below), "variable_fillet" (picks, r_start, r_end, start), "datum_plane" (base, offset, angle,
+        about; a face pick; or through 3 points), "datum_axis" (through 2 points; base + origin; edge_at; planes)."""
+        st = studio()
+        from . import modelling
+        if kind in modelling.KINDS:
+            o = {k: x for k, x in dict(radius=radius, length=length, thickness=thickness, standard=standard or None,
+                                        size=size if kind == "hole" else None, fit=fit or None, nominal=nominal, d=d,
+                                        style=style or None, depth=depth, of=of or None, mode=mode or None, count=count,
+                                        pitch=pitch, angle=angle, axis=axis, origin=origin, after=after or None,
+                                        feature_id=feature or None, sketch=sketch, axis_entity=axis_entity,
+                                        label=label or None).items() if x is not None}
+            o.update({k: x for k, x in (options or {}).items() if x is not None})
+            draft = "draft-" + uuid.uuid4().hex[:10]
+
+            def go_pick():
+                p = st.load(project)
+                pl = modelling.plan(st, p, kind, picks or [], **o)
+                if preview:
+                    pv = modelling.preview(st, p, pl["ops"])
+                    pv.pop("rid", None)
+                    return {"saved": False, "feature": pl["feature"], "summary": pl["summary"], "ops": pl["ops"],
+                            "picked": pl["picked"], "preview": pv}
+                r = modelling.commit(st, p, pl["ops"], expect_head, _origin(ctx), planned=pl)
+                return {"saved": True, "head": r["head"], "feature": pl["feature"], "summary": r["said"],
+                        "picked": pl["picked"], "preview": r["preview"], "changed": r["changed"],
+                        "reused": len(r["reused"])}
+            if not preview:
+                act(project, "design", f"Adding {kind}", ctx, draft=draft)
+            out = await _run(go_pick)
+            if not out["saved"]:
+                return [json.dumps(out, indent=1, default=str)]
+            act(project, "commit", f"r{out['head']:02d}: {out['summary']}", ctx, draft=draft)
+            out["pipeline"] = await _pipeline_after(st, project)
+            dg = await _run(digest, st, project)
+            bad = [c for c in dg.get("checks", []) if c.startswith(("FAIL", "WARN"))]
+            if bad:
+                out["checks_to_look_at"] = bad
+            return await _with_views(st, project, out)
+        if kind == "code":
+            if not feature or not code:
+                raise ToolError('kind="code" needs feature (its id) and code (one method).')
+
+            draft = "draft-" + uuid.uuid4().hex[:10]
+            act(project, "design", f"Building feature {feature}", ctx, draft=draft)
+
+            def go_code():
+                from . import featureprog
+                p = featureprog.add_code_feature(st, st.load(project), feature, code, label, role, after,
+                                                 _origin(ctx), expect_head, partial, draft)
+                head = st.rev(p)
+                return {"head": p["head"], "feature": feature, "build_log": head.get("build_log", []),
+                        **({"partial": head["partial"]} if head.get("partial") else {})}
+            out = await _run(go_code)
+            act(project, "commit", f"r{out['head']:02d}: added feature {feature}"
+                + (" (partial)" if out.get("partial") else ""), ctx, draft=draft)
+            if out.get("partial"):
+                out["next"] = f"Saved as a partial design: {_partial_line(out['partial'])}."
+            rf = _refine_after(st, project, ctx)
+            if rf:
+                out["refinement"] = rf
+            out["project"] = await _run(digest, st, project)
+            return await _with_views(st, project, out)
+        if at is None or normal is None:
+            raise ToolError(f'kind="{kind}" needs at and normal (a point on a flat face and its outward normal).')
+        o = {k: v for k, v in dict(size=size, hole=hole, height=height, outer_d=outer_d, hole_d=hole_d, hole_depth=hole_depth,
+                                   length=length, thickness=thickness, width=width, lip=lip, lip_height=lip_height, up=up).items()
+             if v is not None}
+        def go():
+            from . import feature_helpers as fh
+            p = st.load(project)
+            out = fh.add(st, p, kind, at, normal, expect_head, "agent", **o)
+            out["checks"] = fh.checks(out["features"][-1], st.slicer_info(p=p).get("nozzle_mm"), allow_strain)
+            return out
+        out = await _run(go)
+        rf = _refine_after(st, project, ctx)
+        if rf and isinstance(out, dict):
+            out["refinement"] = rf
+        return out
+
+    @mcp.tool(annotations=RO)
+    async def get_sketch(project: str, feature: str) -> dict:
+        """Get the sketch of a feature made from one (extrude, cut, revolve): its plane, points, entities (line, circle,
+        arc) and constraints, solved by form.sketch2d: point positions, the profile, degrees of freedom left, and the
+        named dimensions with their values (each is a parameter "<feature>_<name>"). Change it with edit_sketch."""
+        st = studio()
+
+        def go():
+            from . import modelling
+            return modelling.get_sketch(st, st.load(project), feature)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW, structured_output=False)
+    async def edit_sketch(project: str, feature: str, ops: list[dict] | None = None, sketch: dict | None = None,
+                          expect_head: int | None = None, preview: bool = False, ctx: Context = None) -> list:
+        """Edit a feature's sketch with ops (or send the whole sketch), as one revision. Ops, in order:
+        {"op": "add_point", "at": [x, y]}; {"op": "add_line", "from": i | [x, y], "to": ...};
+        {"op": "add_polyline", "points": [...], "close": true} (lines within 2 degrees of horizontal or vertical get that
+        constraint); {"op": "add_rect", "at": [x, y], "size": [w, h]}; {"op": "add_circle", "center": i | [x, y], "r": 5};
+        {"op": "add_arc", "center", "start", "end"}; {"op": "constrain", "kind": coincident|horizontal|vertical|parallel|
+        perpendicular|tangent|equal|midpoint|on|symmetric|fix, "entities": [...], "points": [...]};
+        {"op": "dimension", "kind": length|distance|hdist|vdist|radius|diameter|angle, "entities"|"points", "value",
+        "name"} (a name makes it a parameter; "" keeps it fixed); {"op": "set", "name": "w", "value": 70};
+        {"op": "move", "point": i, "to": [x, y]}; {"op": "delete", "constraint" | "entity": i};
+        {"op": "construction", "entity": i}. "Make it symmetric" is a symmetric constraint about a construction line.
+        Refused with the reason when the sketch would not solve (over-constrained, out of reach) or not close; nothing
+        is saved then. preview=True builds and reports. The checks run again on the saved revision."""
+        st = studio()
+
+        def go():
+            from . import handsketch, modelling
+            p = st.load(project)
+            eops, new = modelling.sketch_edit_ops(st, p, feature, ops, sketch)
+            if preview:
+                pv = modelling.preview(st, p, eops)
+                pv.pop("rid", None)
+                return {"saved": False, "ops": eops, "preview": pv}
+            r = modelling.commit(st, p, eops, expect_head, _origin(ctx), note=f"Changed the sketch of {feature}")
+            return {"saved": True, "head": r["head"], "summary": r["said"], "preview": r["preview"],
+                    "solved": handsketch.solve(new, st.rev(st.load(project))["values"], feature + "_")}
+        out = await _run(go)
+        if not out["saved"]:
+            return [json.dumps(out, indent=1, default=str)]
+        act(project, "commit", f"r{out['head']:02d}: {out['summary']}", ctx)
+        out["pipeline"] = await _pipeline_after(st, project)
+        return await _with_views(st, project, out)
+
+    @mcp.tool(annotations=RW)
+    async def place_part(project: str, part: str = "", move: list[float] | None = None, rotate: dict | None = None,
+                         scale: float = 1.0, joint: float | None = None, expect_head: int | None = None,
+                         ctx: Context = None) -> dict:
+        """Place a part of an assembly (or the body of a one-body design, part="") as the stage's gizmo does, written
+        into the design's source as one revision. move: [dx, dy, dz] mm; rotate: {"axis": [x, y, z], "deg": d,
+        "about": [x, y, z]}; scale (the body only). Parts attached to it (attach=) ride along. joint: a value along the
+        part's own joint (mm for a slide, degrees for a hinge or cylindrical, within its travel): that pose becomes
+        its assembled position, the parts below it ride along, and the joint's range shifts the other way so its ends
+        stay where they were. Refused with the reason (a built-in building block, a placement written as an
+        expression, a value outside the travel). Undo: checkout_revision to the head before."""
+        st = studio()
+
+        def go():
+            from . import edits, stagetools
+            p = st.load(project)
+            if joint is not None:
+                out = stagetools.place_joint(st, p, part, float(joint), expect_head)
+            else:
+                kids = stagetools.attached_to(edits.canonical(st, p)["source"], part) if part else None
+                out = stagetools.place(st, p, part, move, rotate, scale, None, expect_head, kids)
+            out.pop("project", None)
+            return out
+        out = await _run(go)
+        act(project, "commit", f"r{out['head']:02d}: {out['note']}", ctx)
+        st.run(project)
+        return out
+
+    @mcp.tool(annotations=RW, structured_output=False)
+    async def redefine_feature(project: str, feature: str, change: dict, values: dict | None = None,
+                               expect_head: int | None = None, preview: bool = False, ctx: Context = None) -> list:
+        """Change a feature made by hand (add_feature) after it was made, as one revision: its choices and the
+        geometry it was picked on. change, by kind: extrude/cut end, to_at, offset, reverse, draft, end2, depth2,
+        thin...; revolve end, angle2, mid; fillet/chamfer/variable_fillet edges_at [[x, y, z], ...] (all its edges,
+        picked again); draft/move_face faces_at; hole standard clearance|tapped|iso286|plain, size (M2..M6), fit
+        (close|normal|loose, or H7 for iso286), nominal, d, style plain|counterbore|countersink, face_at (sizes from
+        the standard, with the source in each parameter's doc); sweep path_at (points on a chain of the part's
+        edges); loft section_faces {"1": [x, y, z]} (section 1 becomes that flat face; one past the last adds one);
+        mirror/split plane XY|XZ|YZ, plane_at (a flat face), plane_ref (a datum plane id); split keep; boolean op;
+        rib direction, flip. Picks are read on the solid as it stood before the feature. values: parameter values
+        changed with it. Refused with the reason when the kernel cannot build it; nothing is saved then.
+        preview=True builds and reports. Undo: checkout_revision to the head before."""
+        st = studio()
+
+        def go():
+            from . import feature_redefine, modelling
+            p = st.load(project)
+            ops, note = feature_redefine.ops(st, p, feature, change or {}, values or {})
+            if preview:
+                pv = modelling.preview(st, p, ops)
+                pv.pop("rid", None)
+                return {"saved": False, "summary": note, "ops": ops, "preview": pv}
+            h0 = p["head"]
+            r = modelling.commit(st, p, ops, expect_head, _origin(ctx), note=note)
+            return {"saved": True, "head": r["head"], "was": h0, "summary": r["said"], "preview": r["preview"],
+                    "changed": r["changed"], "undo": f"checkout_revision(rev={h0})"}
+        out = await _run(go)
+        if not out["saved"]:
+            return [json.dumps(out, indent=1, default=str)]
+        act(project, "commit", f"r{out['head']:02d}: {out['summary']}", ctx)
+        out["pipeline"] = await _pipeline_after(st, project)
+        return await _with_views(st, project, out)
+
+    async def _sketch_fix(kind, project, feature, sketch, path, tol, angle_tol, save, expect_head, ctx):
+        st = studio()
+
+        def go():
+            from . import modelling, sketchfix
+            if path:
+                if kind == "constrain":
+                    return {"saved": False, **sketchfix.import_profile(path, tol, angle_tol)}
+                raw = sketchfix.from_dxf(path)
+                skipped = raw.pop("skipped", {})
+                return {"saved": False, **sketchfix.repair(raw, tol, angle_tol), "skipped_entities": skipped}
+            p = st.load(project) if project else None
+            data = sketch if sketch is not None else modelling.get_sketch(st, p, feature)["sketch"] if p else None
+            if data is None:
+                raise ValueError("Give a project and feature, a sketch, or the path of a DXF profile.")
+            fn = sketchfix.constrain if kind == "constrain" else sketchfix.repair
+            rep = fn(data, tol, angle_tol)
+            if not (save and p and feature):
+                return {"saved": False, **rep}
+            eops, _new = modelling.sketch_edit_ops(st, p, feature, None, rep["sketch"])
+            r = modelling.commit(st, p, eops, expect_head, _origin(ctx),
+                                 note=f"{'Constrained' if kind == 'constrain' else 'Repaired'} the sketch of {feature}")
+            return {"saved": True, "head": r["head"], "summary": r["said"], **rep}
+        try:
+            return await _run(go)
+        except Exception as e:                      # noqa: BLE001 - every refusal comes back with its reason
+            return {"ok": False, "error": str(e), "hint": getattr(e, "hint", "") or "Nothing was changed."}
+
+    @mcp.tool(annotations=RW)
+    async def constrain_sketch(project: str = "", feature: str = "", sketch: dict | None = None, path: str = "",
+                               tol: float = 0.05, angle_tol: float = 1.0, save: bool = False,
+                               expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Auto-constrain a sketch (a feature's, a sketch object, or a DXF profile at path, repaired first): adds
+        coincident, horizontal/vertical, concentric, tangent, parallel/perpendicular, equal, symmetric (about the
+        origin's axes) and fix constraints the geometry shows within tol (mm) and angle_tol (degrees), then dimensions
+        at round values until fully constrained. Each is kept only if the sketch solves and the degrees of freedom
+        drop. Returns dof before and after, what was added and why, and every point the solve moved (moved_beyond_tol
+        lists those beyond tol). save=True writes it to the feature as one revision (named dimensions become
+        parameters); otherwise nothing is saved."""
+        return await _sketch_fix("constrain", project, feature, sketch, path, tol, angle_tol, save, expect_head, ctx)
+
+    @mcp.tool(annotations=RW)
+    async def repair_sketch(project: str = "", feature: str = "", sketch: dict | None = None, path: str = "",
+                            tol: float = 0.05, angle_tol: float = 1.0, save: bool = False,
+                            expect_head: int | None = None, ctx: Context = None) -> dict:
+        """Repair a sketch (a feature's, a sketch object, or a DXF profile at path): closes gaps up to tol (mm), removes
+        zero-length and duplicate edges, merges collinear segments (within angle_tol degrees) and reports
+        self-intersections. No point moves more than tol; every moved point is listed. Returns dof before and after
+        and whether the profile is closed. save=True writes it to the feature as one revision."""
+        return await _sketch_fix("repair", project, feature, sketch, path, tol, angle_tol, save, expect_head, ctx)
+
+    @mcp.tool(annotations=RW)
+    async def standard_part(action: str = "search", query: str = "", spec: dict | None = None, project: str = "",
+                            at: list[float] | None = None, normal: list[float] | None = None, depth: float | None = None,
+                            qty: int = 1, cut: bool = True, snap: bool = True, part_id: str = "", step: bool = False,
+                            expect_head: int | None = None) -> dict:
+        """Standard parts to buy (screws, nuts, washers, inserts, bearings, dowels, collars, shafts, LM bushings, GT2
+        pulleys and belts, NEMA motors, V-Slot extrusion and T-nuts, magnets, O-rings), generated from published
+        tables: every dimension names its standard and table, or the maker's datasheet. Threads are cosmetic.
+        action="search": query such as "m5 socket 12", "608", "lm8uu", "nema 17", "o-ring 010" -> candidates with
+        spec and designation (local tables; nothing is sent anywhere). "families": every family, its sizes and
+        options. "describe": spec={family, size, ...} -> designation, dimensions with sources, the mating cut, the
+        material; step=True also builds it (real CAD, measured on the B-rep), gives its mass with the evidence and
+        writes a STEP. "din": query "DIN 912" -> what it is ordered as today.
+        On a Python design (project): "snap" (at) -> what is there: a hole (snapped to its axis and opening) or a flat
+        face, and the host's thickness. "place" (spec, at, optional normal, depth, qty, cut) -> one action: snaps to
+        the hole or face, cuts the matching clearance hole and counterbore, insert pocket, bearing seat, nut trap or
+        motor mount into the host as a feature of the source (a new revision), records the part as purchased with
+        its designation (in assembly() when the design has one), picks a screw's stock length from the host's
+        thickness when none is given, and checks the fit: interference on the B-rep and the clearance per side from
+        the tables (computed). "list", "fit", "remove" (part_id like "std_1")."""
+        st = studio()
+        def go():
+            from . import catalog, placement
+            a = (action or "search").strip().lower()
+            if a == "search":
+                return {"results": catalog.search(query), "note": "Local tables only; nothing was sent anywhere."}
+            if a == "families":
+                return {"families": catalog.families()}
+            if a == "din":
+                return catalog.din(query)
+            if a == "describe":
+                if not spec:
+                    raise StudioError("describe needs spec={family, size, ...} (search finds one).")
+                if not step:
+                    return catalog.describe(spec)
+                out_dir = st.root / ".catalog" / "step"
+                out_dir.mkdir(parents=True, exist_ok=True)
+                it = catalog.resolve(spec)
+                import hashlib
+                name = hashlib.sha256(json.dumps(it, sort_keys=True).encode()).hexdigest()[:12]
+                return catalog.part_info(st, it, step_path=str(out_dir / f"{it['family']}-{name}.step"))
+            if not project:
+                raise StudioError(f'action "{a}" works on a design: give project.')
+            p = st.load(project)
+            if a == "list":
+                return {"placements": placement.list_parts(st, p)}
+            if a == "fit":
+                return placement.fit(st, p)
+            if a == "snap":
+                if at is None:
+                    raise StudioError("snap needs at (a point on the part).")
+                return placement.snap(st, p, at, normal)
+            if a == "remove":
+                return placement.remove(st, p, part_id, expect_head, origin="agent")
+            if a == "place":
+                if not spec or at is None:
+                    raise StudioError("place needs spec={family, size, ...} and at (a point on a hole or a flat face).")
+                return placement.place(st, p, spec, at, normal, depth, qty, cut, snap, None, expect_head, origin="agent")
+            raise StudioError(f"Unknown action “{action}”.", "search, families, describe, din, snap, place, list, fit, remove.")
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def bom(project: str, action: str = "list", format: str = "json", designation: str = "", supplier: str = "",
+                  part_number: str = "", url: str = "", note: str = "", query: str = "", confirm: bool = False,
+                  from_person: bool = False) -> dict:
+        """The parts list a buyer orders from: purchased items grouped by standard designation (e.g. "ISO 4762
+        M5×12 A2-70") with quantity, material and mass (the maker's catalogue value, else the modelled volume on the
+        B-rep times the sourced density, else none), the made parts with their mass (mass_properties), and supplier
+        numbers. action="list": format json (default), csv or pdf (a page for the drawing set; returns the path).
+        Supplier numbers are taken only from the person or from a page at a link the person gave:
+        action="add_supplier" (designation, supplier, part_number, and url: the page the person linked, read with
+        fetch_link; or from_person=True when the person typed the number to you) or "remove_supplier"; never make
+        one up or look one up unasked. action="catalogue": the optional catalogue
+        service (Settings, off by default) - its state, and with query what would be sent and to whom; it searches
+        only with confirm=True after the person agreed. No provider ships, so the state says "no provider configured"."""
+        st = studio()
+        def go():
+            from . import bom as bm
+            p = st.load(project)
+            a = (action or "list").strip().lower()
+            if a == "add_supplier":
+                return bm.add_supplier(st, p, designation, supplier, part_number, url, note,
+                                       by="person" if from_person else "agent", relayed=from_person)
+            if a == "remove_supplier":
+                return bm.remove_supplier(st, p, designation, supplier, part_number)
+            if a == "catalogue":
+                return bm.catalogue_search(st.cfg, query, confirm) if query else bm.catalogue_status(st.cfg)
+            if a != "list":
+                raise StudioError(f"Unknown action “{action}”.", "list, add_supplier, remove_supplier, catalogue.")
+            b = bm.build(st, p)
+            fmt = (format or "json").lower()
+            if fmt == "csv":
+                f = bm.write_csv(st, p, b)
+                return {"csv": str(f), "text": f.read_text(encoding="utf-8"), "totals": b["totals"]}
+            if fmt == "pdf":
+                return {"pdf": str(bm.pdf(st, p, b)), "totals": b["totals"]}
+            return b
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def board_import(file: str, project: str = "", name: str = "", step: str = "",
+                           heights: dict[str, float] | None = None, connectors: dict | None = None,
+                           regenerate: bool = False, use_kicad_step: bool = False, lid_screw: float = 3.0,
+                           purpose: str | None = None, expect_head: int | None = None) -> dict:
+        """Bring a circuit board in and get an enclosure that is checked against it. file: a KiCad .kicad_pcb (read
+        by Form Studio's own parser, no KiCad needed; its .kicad_pro and .kicad_sch are copied with it) or an IDF 3.0
+        .emn (with its .emp). Read: outline and holes, thickness, each part's courtyard and the height the footprint
+        states, connectors and the board edge they mate through, mounting holes (with the screw that fits), keep-outs.
+        Without project: a new design is made around the board, as editable features (shell with corner lugs,
+        cavity, standoffs under the mounting holes with heat-set inserts, openings sized from each plug's envelope
+        and aligned to its connector's face, a lid printed beside the box with a lip, vents, the inserts and screws
+        from the standard-parts tables). With project: the board replaces that design's board and the enclosure is
+        kept (regenerate=True makes it again), so board_check says what no longer fits; "changes" lists what moved.
+        Heights are never guessed: step= a board STEP KiCad exported (heights measured over each courtyard),
+        use_kicad_step=True to have the person's KiCad export it, or heights={"C1": 10.5} from the person; parts
+        without one are "not checked". connectors={"J2": {"side": "+x", "plug": [w, h]}} overrides a mating side
+        (-x, +x, -y, +y, up) or gives a plug's size."""
+        st = studio()
+        def go():
+            from .board import api
+            return api.import_board(st, file, project=project or None, name=name, step=step or None, heights=heights,
+                                    connectors=connectors, regenerate=regenerate, expect_head=expect_head,
+                                    lid_screw=lid_screw, purpose=purpose, use_kicad_step=use_kicad_step)
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def board_check(project: str, what: str = "all", fabs: list[str] | None = None, kicad: bool = True) -> dict:
+        """Check a design's board and its enclosure. what="fit": the board as it is now against the head revision's
+        enclosure, measured on the solids (computed): board to wall gap, a standoff under each mounting hole, each
+        connector's plug envelope swept out through its wall, every part of known height against the box and the
+        lid as assembled, a screwdriver's way to each board screw. what="board": KiCad's own DRC and ERC through the
+        person's kicad-cli (KiCad's report, read as it is; when KiCad is not installed this says so and gives the
+        install route, and nothing is run in its place), and the board's track width, spacing, drills, annular
+        rings, size and thickness against the published limits of fabs (jlcpcb, pcbway, oshpark; each limit quoted
+        with its page and the date it was read). what="all": both. No findings is not a manufacturability approval."""
+        st = studio()
+        def go():
+            from .board import api
+            p = st.load(project)
+            w = (what or "all").lower()
+            if w not in ("all", "fit", "board"):
+                raise StudioError(f"Unknown what “{what}”.", "all, fit or board.")
+            out = {}
+            if w in ("all", "fit"):
+                out["fit"] = api.fit(st, p)
+            if w in ("all", "board"):
+                out["board"] = api.checks(st, p, fabs, kicad)
+            return out
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def board_fab(project: str, kinds: list[str] | None = None) -> dict:
+        """Fab files for a design's board through the person's KiCad (kicad-cli): kinds from gerbers, drill, pos
+        (pick-and-place), bom (from the schematic beside the board) and step (the board STEP); default all. Written
+        under <project>/board/fab/<board hash>/; nothing is uploaded or sent to a fab. Without KiCad only "step" is
+        made, from Form Studio's plain board model (slab and part boxes), and said so; the rest name the install route."""
+        st = studio()
+        def go():
+            from .board import api
+            return api.fab_files(st, st.load(project), kinds)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def board_schematic(action: str = "read", project: str = "", file: str = "", ops: list[dict] | None = None,
+                              libraries: list[str] | None = None, query: str = "", out: str = "",
+                              size: list[float] | None = None, overwrite: bool = False, kicad: bool = True) -> dict:
+        """A KiCad schematic (.kicad_sch), read and written by Form Studio's own code. project: a design with a board
+        (its copy of the schematic; a change keeps the previous version in board/history/). file: a schematic on its
+        own (an existing file is never written over: an edit goes to out=, default <name>-edited.kicad_sch; a path
+        that does not exist yet starts a new schematic). action:
+        "read": symbols, nets and sub-sheets. "netlist": every net with its pins (reference, pin, pin type) and
+        every part with value and footprint; this sheet only (sub-sheets are listed, not opened).
+        "erc": Form Studio's own electrical checks, a subset and labelled so (pins not connected, power inputs no
+        power output or PWR_FLAG drives, inputs nothing drives, outputs that fight, dangling labels, missing or
+        duplicate references), then KiCad's own ERC when kicad-cli is installed, reported as KiCad's; without KiCad
+        the result says it did not run. "symbols": query= finds symbols in the KiCad libraries on this computer
+        (libraries=[...] adds .kicad_sym files or folders); an exact "Lib:Name" also returns its pins.
+        "edit": ops, in order, all or nothing: {"op": "place", "lib_id": "Device:R", "at": [x, y], "ref"?, "value"?,
+        "footprint"?, "rot"?: 0|90|180|270, "mirror"?: "x"|"y", "unit"?}; {"op": "net", "name": "VBUS", "pins":
+        ["R1.1", "J1.2"], "kind"?: "local"|"global"} (a label on each pin: the usual way to join pins);
+        {"op": "connect", "from": "R1.2", "to": "C1.1"} (a wire, refused when it would run over another pin);
+        {"op": "wire", "points": [[x, y], ...]}; {"op": "label", "name", "at" | "pin", "kind"?}; {"op": "power",
+        "lib_id": "power:GND", "pin": "C1.2"}; {"op": "junction", "at"}; {"op": "no_connect", "pin"}; {"op": "set",
+        "ref", "name", "value"} (a field, e.g. Footprint); {"op": "remove", "ref"}; {"op": "annotate"} (R? becomes
+        R1). Returns what was done and the ERC subset of the result. "to_board" (file= only): a new .kicad_pcb of
+        size=[w, d] with each part's footprint from the KiCad footprint libraries on this computer and its pads on
+        their nets; a part whose footprint is not found is listed, never substituted. Then board_place, board_route."""
+        st = studio()
+        def go():
+            from .board import k2
+            return k2.schematic(st, action, project=project or None, file=file or None, ops=ops, libraries=libraries,
+                                query=query, out=out or None, size=size, overwrite=overwrite, kicad=kicad)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def board_place(project: str = "", file: str = "", out: str = "", fixed: dict[str, str] | None = None,
+                          keepouts: list[dict] | None = None, max_height: float | None = None, rotate: bool = True,
+                          only: list[str] | None = None, check_only: bool = False, overwrite: bool = False) -> dict:
+        """Place a board's parts against its enclosure (force-directed, then every constraint made exact). project: a
+        design with a KiCad board; the constraints come from its enclosure: a connector that mates through a wall
+        stays on its opening, the standoff and screw head at each mounting hole are keep-outs, a part must fit under
+        the lid (less under the lid's lip) and under the board down to the floor, the board's own keep-out areas
+        that forbid footprints, the outline, and a gap between courtyards. file: a .kicad_pcb on its own (the result
+        goes to out=, default <name>-placed.kicad_pcb; give max_height for the room over the board). fixed={"U1":
+        "why"} holds parts; keepouts=[{"polygon": [[x, y], ...] | "circle": [[x, y], r], "side": top|bottom|both,
+        "why"}] in the board file's mm; only=[refs] moves just those; rotate=False keeps rotations.
+        check_only=True measures the placement as it is and changes nothing. Returns what moved, the wire length
+        before and after (half-perimeter estimate), the constraints with where each came from, and the check of the
+        result: computed on courtyard rectangles in the plane, not a 3D fit (board_check what="fit" measures that on
+        the solids). A part with no legal position stays where it was and is listed; a part without a height is "not
+        checked" against the lid. Tracks of nets whose parts moved are removed (they no longer reach) and counted."""
+        st = studio()
+        def go():
+            from .board import k2
+            return k2.place(st, project=project or None, file=file or None, out=out or None, fixed=fixed, keepouts=keepouts,
+                            max_height=max_height, rotate=rotate, only=only, check_only=check_only, overwrite=overwrite)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def board_route(project: str = "", file: str = "", out: str = "", engine: str = "form",
+                          nets: list[str] | None = None, skip: list[str] | None = None, layers: list[str] | None = None,
+                          pitch: float | None = None, strategy: str = "auto", algorithm: str = "auto",
+                          keep_existing: bool = True, vias: bool = True, smooth: bool = True, passes: int = 20,
+                          time_limit: float = 120.0, kicad: bool = True, overwrite: bool = False) -> dict:
+        """Route a KiCad board: real segments and vias written into the .kicad_pcb. project: a design's board (the
+        previous version is kept in board/history/). file: a .kicad_pcb on its own (the result goes to out=, default
+        <name>-routed.kicad_pcb; the file given is never changed). engine="form": Form Studio's own router: a grid
+        maze router (A*, or Lee's wavefront on a small grid; algorithm=auto|astar|lee) on F.Cu and B.Cu with vias,
+        rip-up and reroute, then PathFinder negotiated congestion for what is left (strategy=auto|ripup|negotiated),
+        then a pull-tight pass to straight and 45 degree segments. Width, clearance and via size come from the net
+        classes in the .kicad_pro beside the board; without one, KiCad's defaults are used and marked assumed.
+        nets=/skip= choose nets; layers=["F.Cu"] routes one side; keep_existing=False removes the tracks first;
+        pitch= sets the grid (default: chosen from the rules). engine="freerouting": the person's own Freerouting (a
+        separate GPL program, off until they install it and switch it on): Form Studio writes a Specctra .dsn, runs
+        it, reads the .ses; when it is not there the result says so and nothing is routed. Every result is read back
+        from the written file and checked: "check" is Form Studio's own geometric check (clearances in closed form,
+        board edge, keep-outs, holes, connections not made; labelled, with what it does not look at), and
+        "kicad_drc" is KiCad's DRC when kicad-cli is installed, otherwise it says it did not run. A net that could
+        not be finished is in "unrouted" with the reason and the pads left out; it is never dropped. Zone fills are
+        not seen: fill the zones again in KiCad. Never report a routed board as clean without saying who checked."""
+        st = studio()
+        def go():
+            from .board import k2
+            return k2.route(st, project=project or None, file=file or None, out=out or None, engine=engine, nets=nets,
+                            skip=skip, layers=layers, pitch=pitch, strategy=strategy, algorithm=algorithm,
+                            keep_existing=keep_existing, vias=vias, smooth=smooth, passes=passes, time_limit=time_limit,
+                            kicad=kicad, overwrite=overwrite)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def remove_feature(project: str, feature_id: str, expect_head: int | None = None) -> dict:
+        """Remove a feature as a new revision: a standard feature added with add_feature ("boss_1", "hook_1"), or any
+        feature of a FeatureDesign (its method goes; the features before it load from their checkpoints)."""
+        st = studio()
+        def go():
+            from . import feature_helpers as fh
+            return fh.remove(st, st.load(project), feature_id, expect_head, origin="agent")
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def compare_printers(project: str, limit: int = 8, printers: list[str] | None = None) -> dict:
+        """Slice the head revision's exported model for real on every printer set up in every installed slicer (the
+        selected printers first, up to limit; or only the printer ids given, from list_printers) and return each one's
+        simulated print time, filament grams and cost from the user's prices, with the fastest, least filament and
+        cheapest. A printer whose bed is too small is reported without slicing; a failed slice says why. Each slice is a
+        simulation, not a print. Slices are cached per model and presets."""
+        st = studio()
+        def go():
+            from . import slicecompare
+            return slicecompare.compare(st, st.load(project), limit, printers)
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def make_lighter(project: str, builds: int = 4, require: list[str] | None = None, study: str = "") -> dict:
+        """Make it lighter: search changes that reduce mass while every check that passes now still passes. Tries the
+        design's wall, thickness and lightening-pocket parameters (never interface parameters; a candidate that moves an
+        interface dimension is dropped), building a ladder of values in the kernel, then takes the lightest few (builds)
+        through the real checks and slicer. Also slices lower infill and one wall fewer over the slicer's process. Returns
+        the baseline and candidates (id, changes and/or settings, computed mass_g, slicer slice_g, every check before and
+        after) and what was rejected and why. Nothing is committed: keep one with apply_lighter.
+        require: strength constraints a lighter design must still meet, e.g. ["fea.safety_factor >= 2"], read from the
+        design's static strength_study (study="<id>" when it has several): the study is solved on each geometry
+        candidate that kept its checks, and one that fails is rejected with its numbers. With a strength requirement
+        the print-setting candidates (less infill, fewer walls) are not offered: the study is of a solid part."""
+        st = studio()
+        def go():
+            from . import lighten
+            return lighten.search(st, st.load(project), builds=builds, require=require, study=study)
+        act(project, "search", "Searching for a lighter design that keeps every check passing")
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def apply_lighter(project: str, changes: dict[str, float] | None = None, settings: dict[str, float] | None = None,
+                            expect_head: int | None = None) -> dict:
+        """Keep a make_lighter candidate: changes (parameter values) are committed as a new revision; settings
+        ({"infill": percent, "walls": count}) become this design's print settings over the slicer's process. Pass the
+        candidate's own changes and settings exactly. Then run_pipeline."""
+        st = studio()
+        def go():
+            from . import lighten
+            return lighten.apply_values(st, st.load(project), changes, settings, expect_head, origin="agent")
+        out = await _run(go)
+        if changes:
+            act(project, "commit", f"r{out['head']:02d}: lighter")
+        return out
+
+    @mcp.tool(annotations=RO)
+    async def replace_part_guide() -> dict:
+        """Guide a replacement part from a photo. How to design a replacement for a broken part from the person's photo: find the scale from a reference
+        object in the photo and estimate sizes (assumed), ask_measurement for each fit-critical size (at most three),
+        then create_design with the measured values and strengthen where it broke. In Form Studio this flow starts from
+        Home › Replace a broken part."""
+        from . import replace
+        return replace.guide()
+
+    @mcp.tool(annotations=RO)
+    async def turntable(project: str, fmt: str = "webp", frames: int = 36, elevation: float = 24) -> list:
+        """Render a turntable of the head revision from the kernel's mesh. fmt: webp or gif (one animated file), png (a
+        numbered PNG sequence, zipped), mp4 (H.264; needs ffmpeg installed, refused with the reason otherwise). Returns a
+        still and the file path."""
+        st = studio()
+        def go():
+            from . import animate as anim
+            return anim.export(st, st.load(project), fmt, frames, elevation)
+        info = await _run(go)
+        return [Image(path=info["still"]), f"turntable ({info['fmt']}): {info['file']} ({info['frames']} frames, "
+                f"{info['seconds']} s at {info['fps']} fps, {info['bytes'] // 1024} kB)"]
+
+    @mcp.tool(annotations=RW)
+    async def remove_text(project: str, mark_id: str, expect_head: int | None = None) -> dict:
+        """Remove lettering added with add_text (mark_id like "text_1"; get_design_source shows the block). A new revision."""
+        st = studio()
+        def go():
+            from . import engrave
+            return engrave.remove(st, st.load(project), mark_id, expect_head, origin="agent")
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def assembly_instructions(project: str, rev: int | None = None) -> dict:
+        """Write assembly instructions. Assembly instructions as a PDF from the design's assembly declaration: a parts page with computed volumes, then
+        one page per part going on (in the declaration's parent order, at its explode offset, with arrows; after
+        assembly_sequence, in the computed order with each arrow along the proved insertion direction). Step text is
+        the part's note, or what the declaration says. Returns the PDF path, page images and the steps. A design without
+        an assembly() has none."""
+        st = studio()
+        def go():
+            from . import instructions
+            p = st.load(project)
+            out = instructions.build(st, p, rev)
+            d = Path(out["pdf_path"]).parent
+            return {**out, "page_images": [str(d / x) for x in out["pages"]]}
+        return await _run(go)
+
+    # -- engineering drawings, PMI and drawing checks (form/drawing) ------------------------------------------
+    @mcp.tool(annotations=RW)
+    async def drawing(project: str, sheet: str = "A3", projection: str = "first", rev: int | None = None,
+                      spec: dict | None = None, prove: bool = True, kind: str = "part", dwg: bool = False) -> dict:
+        """Make the engineering drawing. A shop drawing made from the solid: views by OCCT hidden-line removal (first or third angle, a
+        section through the bores, a detail of small features, an isometric), the largest ISO scale that fits the sheet
+        (A4-A0, ANSI A-E), dimensions measured on the B-rep and placed without overlaps, an ISO 7200 title block. Each
+        size parameter is bound to the dimension it is (proved by a nudged rebuild when prove=True); the report says
+        "N of N size parameters dimensioned, 0 twice", what each unshown parameter drives, and each dimension's param
+        (change it with commit_change). spec adds what the person states (stored with the design): {"datums": [{"letter":
+        "A", "at": selector}], "gdt": [{"type": "flatness"|"position"|..., "value": mm, "datums": [...], "at": selector}],
+        "fits": [{"class": "H7", "at": selector}], "surface": [{"ra": 1.6, "at": selector}], "general": "m",
+        "holes": "baseline"|"chain", "notes": [...]}; selector: {"feature": id, "normal": [x,y,z]}, {"feature": id,
+        "cylinder": true, "d": mm}, {"param": key} or {"face": i}. GD&T is drawn only where declared. Returns the PDF,
+        SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and the report; report.dropped lists
+        the dimensions left out when the sheet crowds (the scale never goes more than one ISO step below the one the
+        views fit at). kind="assembly" (a design with several parts): sheet 1 with views, a section (shafts, pins,
+        keys and bolts cut lengthwise drawn whole, ISO 128-50), item balloons whose leaders never cross (ISO 6433),
+        the parts list (ISO 7573: item, qty, the assembly()'s part name, material, bought-part designation such as
+        6201-2Z ISO 15 or ISO 8734 5×20) and only overall and interface sizes; sheet 1 goes up to two sheet sizes
+        when the parts list would push the views below the scale that suits the assembly (report.sheet_note); then
+        one dimensioned sheet per made item (its parameters bound by the faces their features made), none for bought
+        parts; kind="assembly_only": sheet 1 alone. Freeform parts are projected on their mesh (seconds, not
+        minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
+        sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
+        it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
+        written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG."""
+        st = studio()
+        def go():
+            from . import drawing as D
+            p = st.load(project)
+            try:
+                if kind in ("assembly", "assembly_only"):
+                    return D.build_assembly(st, p, rev, sheet=sheet, projection=projection, parts=kind == "assembly")
+                if kind != "part":
+                    raise D.DrawingError("kind must be part, assembly or assembly_only")
+                if spec:
+                    D.set_spec(st, p["id"], spec)
+                res = D.build(st, p, rev, sheet=sheet, projection=projection, prove=prove)
+                if dwg:
+                    from . import dwg as dwg_mod
+                    res = {**res, "dwg": dwg_mod.convert(res["paths"].get("dxf") or "")}
+                return res
+            except D.DrawingError as e:
+                raise StudioError(str(e), e.hint)
+        out = await _run(go)
+        if kind == "part":
+            act(project, "make", f"Drawing, {sheet}: {out['report']['completeness']['text']}", None)
+        else:
+            act(project, "make", f"Assembly drawing, {sheet}: {len(out['report']['sheets'])} sheets, "
+                                 f"{len(out['bom'])} items", None)
+        return out
+
+    @mcp.tool(annotations=RW)
+    async def export_pmi(project: str, rev: int | None = None) -> dict:
+        """Export STEP AP242 with PMI. The solid as STEP AP242 with semantic PMI attached to its faces: every dimension of the drawing with its
+        tolerance (fits as limits), the datums and the geometric tolerances, written through OCCT's XCAF document. The
+        file is read back and each annotation compared with what was written (PASS/FAIL per row, on the same faces)."""
+        st = studio()
+        def go():
+            from . import drawing as D
+            try:
+                return D.export_pmi(st, st.load(project), rev)
+            except D.DrawingError as e:
+                raise StudioError(str(e), e.hint)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def check_drawing(project: str, source: str, rows: list[dict] | None = None, rev: int | None = None) -> dict:
+        """Check a drawing against the part. One row per dimension on a person's drawing (PDF, DXF or image): expected value and
+        tolerance, the size measured on the B-rep, PASS, FAIL or UNSURE, a crop of the sheet where it is printed and a
+        render with the measured feature lit. A PDF text layer and DXF dimensions are read exactly; for an image or a
+        scan, read it with read_document and pass rows=[{"text": "Ø8 H7", "box": [x0, y0, x1, y1] (page fractions from
+        the top left), "page": 1, "unsure": false}]. Mark a row unsure whenever you are not certain of a digit; never
+        guess. The verdict is computed here (ISO 286 classes, written limits, or the sheet's ISO 2768 class)."""
+        st = studio()
+        def go():
+            from .drawing import check
+            try:
+                return check.run(st, st.load(project), source, rows, rev)
+            except (FileNotFoundError, ValueError, RuntimeError) as e:
+                raise StudioError(str(e), "Give a local PDF, DXF, PNG, JPEG or WebP (fetch_link downloads one).")
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def drawing_to_cad(source: str, name: str | None = None, create: bool = True, page: int = 1) -> dict:
+        """Turn a 2D engineering drawing (multi-view, dimensioned; PDF with a text layer, DXF or SVG) into an editable
+        design: the views and the projection (first or third angle) are found, the dimensions read (vector text, no
+        OCR), the features recognised (extrusions, holes, counterbores, slots, fillets, chamfers, revolves) and
+        written as a FeatureDesign with every size a parameter: "specified" when it is a dimension on the drawing,
+        "assumed" when measured off the lines or inferred (each parameter says which). The design (purpose "model")
+        is then built, projected again by the drawing generator and compared with the input: verification.overlap
+        (share of line length matched within 0.1 mm, both ways) and verification.dimensions (every dimension read,
+        judged against the rebuilt B-rep). Report those numbers as measured. status "ask": missing views, views
+        that do not line up, a dimension no drawn length carries, a scale that disagrees: put the questions to the
+        person (ask_user); nothing was made. status "unreadable": a raster image or a PDF without text: say the
+        reason and the hint. create=False returns the source without making a design."""
+        st = studio()
+        def go():
+            from .drawing import tocad
+            return tocad.run(st, source, name, create=create, page=page)
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def checkout_revision(project: str, rev: int) -> dict:
+        """Make an earlier revision the head again (nothing is deleted). Outputs for it are reused if still cached."""
+        st = studio()
+        await _run(lambda: st.checkout(st.load(project), rev))
+        await _pipeline_after(st, project)
+        return await _run(digest, st, project)
+
+    @mcp.tool(annotations=RW)
+    async def set_print_setup(project: str, orientation: str | None = None, fit_gap_min_mm: float | None = None,
+                              fit_gap_max_mm: float | None = None, auto_slice: bool | None = None,
+                              design_only: bool | None = None, material: str | None = None,
+                              purpose: str | None = None, process: str | None = None) -> dict:
+        """Set the print setup. Print orientation (as_modelled, on_back, on_front, on_left, on_right, inverted, or a "down:x,y,z" id from
+        suggest_orientation), the acceptable total fit gap
+        window, and whether the pipeline slices automatically. The checks include an orientation comparison table.
+        design_only=True: the design is not sliced (checks, exports and release still work; the release says it was
+        not sliced). material: PLA, PETG, ABS, ASA, TPU, PA, PC, ... for the whole design ("" clears): the slice uses the
+        printer's filament preset for it and the checks add notes for that material. Ask the user before changing either.
+        purpose: "print" or "model" (just a 3D model, never sliced); process: for a model, how it will be made.
+        With 3D printing off only purpose="model" and process are accepted."""
+        st = studio()
+        if not _printing_on() and (any(v is not None for v in (orientation, fit_gap_min_mm, fit_gap_max_mm, auto_slice,
+                                                                design_only, material)) or (purpose and purpose != "model")):
+            raise ToolError(PRINTING_OFF)
+        body: dict[str, Any] = {}
+        if orientation is not None:
+            body["orientation"] = orientation
+        if fit_gap_min_mm is not None or fit_gap_max_mm is not None:
+            cur = (await _run(st.load, project))["fit"]
+            body["fit"] = {"gap_min": fit_gap_min_mm if fit_gap_min_mm is not None else cur["gap_min"],
+                           "gap_max": fit_gap_max_mm if fit_gap_max_mm is not None else cur["gap_max"]}
+        if auto_slice is not None:
+            body["auto_slice"] = auto_slice
+        if design_only is not None:
+            body["design_only"] = design_only
+        if material is not None:
+            body["material"] = material
+        if purpose is not None:
+            body["purpose"] = purpose
+        if process is not None:
+            body["process"] = process
+        await _run(lambda: st.settings(st.load(project), body))
+        await _pipeline_after(st, project)
+        return await _run(digest, st, project)
+
+    @mcp.tool(annotations=RO)
+    async def explore_alternatives(project: str, axes: list[dict], weights: dict[str, float] | None = None) -> dict:
+        """Build a small grid of real variants (1-2 parameters, up to 5 values each) and rank them.
+        axes: [{"key": "depth", "values": [78, 85, 92]}]. weights over objectives: material, stability, fit, footprint.
+        Nothing is saved; commit the one you choose."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            try:
+                res = advisor.alternatives(st, p, axes, weights or {})
+            except (ValueError, KeyError) as e:
+                raise StudioError(str(e))
+            return res
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def optimize(project: str, vary: list[dict], objective: dict[str, str], constraints: list[str] | None = None,
+                       budget: int = 40, study: str = "", ctx: Context = None) -> dict:
+        """Optimize a design. Goal seek: search parameter ranges for the best design that meets constraints. Every candidate is built by the kernel.
+        vary: [{"key": "arm_t", "min": 4, "max": 20}] (1-4 parameters).
+        objective: {"minimize": "solid_mass_g"} or {"maximize": "statics.safety_factor"}.
+        constraints: ["statics.safety_factor >= 3", "overhang_mm2 <= 1", "derived.usable_depth >= 30", "fit_yield >= 0.9"].
+        Metrics: volume_cm3, solid_mass_g, width, depth, height, overhang_mm2, contact_mm2, min_wall_mm, fit_yield,
+        derived.<key>, statics.<key>. Nothing is saved: preview_change/render the best, then commit_change.
+        A strength study as a constraint: "fea.safety_factor >= 2" (also fea.peak_von_mises_MPa, fea.max_displacement_mm)
+        reads the design's static strength_study (study="<id>" when it has several). Each value is a full solve, so
+        the search runs first and the study is then solved on its candidates, best first, within 8 solves and 300 s:
+        "strength" in the result lists every candidate solved with its numbers and evidence, and only those count as
+        feasible. fea.safety_factor is the lower value (stated error applied); not an objective."""
+        st = studio()
+        def go():
+            from . import optimize as opt
+            p = st.load(project)
+            try:
+                return opt.run(st, p, vary, objective, constraints or [], budget, study=study)
+            except (opt.OptimizeError, KeyError) as e:
+                raise StudioError(str(e).strip("'"), "Check parameter keys with describe_recipe.")
+        act(project, "search", f"Searching: {next(iter(objective))} {next(iter(objective.values()))}"
+            + (f" with {', '.join(constraints)}" if constraints else ""), ctx)
+        res = await _run(go)
+        if res.get("best"):
+            act(project, "draft", f"Best of {res['evaluated']} builds", ctx, values=res["best"]["values"])
+        return res
+
+    @mcp.tool(annotations=RW)
+    async def slice_test_piece(project: str) -> dict:
+        """Cut a thin ring through the fit interface of this revision and slice it, so a cheap test print can check the fit
+        before the whole part. Returns its STL path and simulated time and material."""
+        _need_printing()
+        st = studio()
+        def go():
+            p = st.load(project)
+            info = st.side_slice(p, "test_piece")
+            d = st.dir(p["id"]) / "artifacts" / "side" / info["key"]
+            return {"piece": info["piece"]["label"], "stl": str(d / info["stl"]), "gcode": str(d / info["gcode"]),
+                    "time_min": round(info["time_s"] / 60) if info.get("time_s") is not None else None, "filament_g": info["filament_g"], "evidence": "simulated slice"}
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def record_physical_result(project: str, kind: str, result: str | None = None,
+                                     widths: list[dict] | None = None, source: str = "part", note: str = "",
+                                     test: str | None = None, values: list[float] | None = None,
+                                     instrument: str = "", by: str = "") -> dict:
+        """Record what the USER observed or measured on the real part, after a real print or a real machining run.
+        Never call this with values the user did not report: every value here is kept with provenance "measured".
+        kind="fit": result is too_tight | good | too_loose for this revision.
+        kind="widths": measured pairs [{"nominal": mm, "measured": mm}] from a coupon (source="coupon") or this part
+        (source="part"); they calibrate this printer profile for every future design.
+        kind="machined": the posted CNC program was run on a machine; result is good | gouged | collision |
+        left_material | scrapped. It belongs to that program (its file hashes); until one is recorded the program
+        is labelled "simulated, not proven on a machine".
+        kind="test": a result against the test plan (test_plan lists the ids): test=<id> with the readings
+        values=[...] in the test's unit, or result="pass" | "fail" for a pass/fail test; instrument= what was used,
+        by= who measured. It is judged against the plan's limits, and the results report shows it."""
+        st = studio()
+        if kind == "test":
+            from . import reports
+
+            def rec_test():
+                return reports.record(st, project, test or "", values=values, result=result, instrument=instrument,
+                                      by=by, note=note)
+            rec = await _run(rec_test)
+            return {"recorded": rec, "verdict": rec["test_record"]["verdict"],
+                    "next": "results_report shows every result against the plan, with what is still open."}
+        body = {"kind": kind, "note": note}
+        if kind in ("fit", "machined"):
+            body["result"] = result
+        elif kind == "widths":
+            body.update({"pairs": widths or [], "source": source})
+        def go():
+            p = st.load(project)
+            try:
+                rec = st.add_evidence(p, body)
+            except ValueError as e:
+                raise StudioError(str(e))
+            return rec
+        rec = await _run(go)
+        jid = st.run(project)
+        await _wait_job(st, jid, 30)
+        return {"recorded": rec, "project": await _run(digest, st, project)}
+
+    @mcp.tool(annotations=RO)
+    async def request_release(project: str, open_browser: bool = False) -> dict:
+        """Check whether the head revision can be released and hand the decision to the user.
+        Agents cannot approve: approval happens in Form Studio, where the user reviews checks and acknowledges warnings."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            st.request_release(p)                   # the release now waits on the person (the app's waiting ring)
+            p = st.load(project)
+            g, ap = st.gate(p), st.approval_state(p)
+            return p, g, ap
+        p, g, ap = await _run(go)
+        act(project, "release", "Ready for your approval" if g["ready"] else "Not ready: " + "; ".join(g["reasons"])[:200], None)
+        url = _bench(f"#p={project}&tab=release")
+        if open_browser and url:
+            webbrowser.open(url)
+        out = {"revision": p["head"], "ready": g["ready"], "blocking": g["reasons"],
+               "user_must_acknowledge": [f"{w['label']}: {w['value']}" for w in g["warnings"]],
+               "evidence": g["evidence_level"].replace(" · ", "; "), "approval": ap}
+        if url:
+            out["approve_here"] = url
+            out["tell_the_user"] = ("Open the bench link, review the checks and warnings, then press Approve. "
+                                    "Form Studio writes a release folder with STEP, STL, 3MF, G-code, MANIFEST.json and REPORT.md.")
+        else:
+            out["tell_the_user"] = "Start the bench (`form serve`) to review and approve."
+        return out
+
+    @mcp.tool(annotations=RO)
+    async def verify_release(project: str, release: str) -> dict:
+        """Re-hash every file of a release against its manifest and say whether it still matches the head revision."""
+        st = studio()
+        return await _run(lambda: st.verify_release(st.load(project), release))
+
+    OPEN = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+
+    @mcp.tool(annotations=OPEN)
+    async def open_in(project: str, what: str = "3mf", app: str = "") -> dict:
+        """Open a current output in the user's own software: what = step | stl | 3mf | gcode | folder.
+        app overrides studio.toml [apps] (e.g. "BambuStudio"); app="freecad" finds FreeCAD. Uses the system's open command;
+        nothing is uploaded."""
+        st = studio()
+        from .cad_bridges import open_output
+        return await _run(open_output, st, project, what, app)
+
+    @mcp.tool(annotations=OPEN)
+    async def open_in_slicer(project: str, printer: str = "", open_app: bool = True, copies: int = 1,
+                             ctx: Context = None) -> dict:
+        """Open the design in the user's slicer, sliced with settings chosen for this part on this printer: orientation
+        (the orientation finder's first choice), layer height, walls, top/bottom layers, infill and pattern, supports
+        (only where overhangs need them), brim, seam, filament for the design's material and the speed profile (one of
+        the printer's own process presets). Each decision has a one-line reason labelled "computed" or "heuristic".
+        It starts from the slicer's own preset and overrides only those keys, slices for real (time and grams are the
+        slicer's simulation), writes a project 3MF with the plate, the oriented part, the settings and the filament,
+        checks the settings are in that file, and opens it in the slicer's app. printer: an id from list_printers
+        (default: the design's printer). open_app=false writes the file without opening it. Nothing is printed or sent.
+        Parts that do not fit one plate (several parts, or `copies` of the design) go onto as many plates as it takes on
+        that printer's bed, never off it: Bambu Studio, OrcaSlicer and the Orca forks get one project with every plate,
+        each sliced by the program (plates[]: time and grams per plate, read from its own slice_info); PrusaSlicer and
+        its forks get one project per plate, each opened in its own window, plus one 3MF of all plates for PrusaSlicer
+        2.9+. A part larger than the plate however it lies is left out and listed in too_big with what would fit it."""
+        _need_printing()
+        st = studio()
+        act(project, "look", "Choosing print settings and opening the design in the slicer", ctx)
+        def go():
+            from . import slicer_open
+            return slicer_open.run(st, st.load(project), printer or None, open_app=open_app, copies=copies)
+        return await _run(go)
+
+    @mcp.tool(annotations=OPEN)
+    async def open_bench(project: str | None = None, open_browser: bool = True) -> dict:
+        """Open the bench web page. The bench is the local web page where the user inspects the 3D model, compares revisions and approves releases."""
+        url = _bench(f"#p={project}" if project else "")
+        if not url:
+            raise ToolError("The bench is not running in this server (started with --no-bench, or no free port).")
+        if open_browser:
+            webbrowser.open(url)
+        return {"url": url, "opened": open_browser}
+
+    @mcp.tool(annotations=RO)
+    async def brief_presets(preset: str = "") -> dict:
+        """List brief presets. Intake guidance for common kinds of part (remote holder, desk accessory, organizer, bathroom mount, enclosure,
+        car accessory): the questions worth asking the person, environment defaults (temperature, humidity, UV, load), a
+        material to start from and the checks to plan for. Use it while gathering requirements; the defaults are
+        assumptions to confirm with the person, never measurements."""
+        from . import presets as pr
+        if not preset:
+            return {"presets": [{k: p[k] for k in ("id", "title", "summary")} for p in pr.all_presets()]}
+        try:
+            return pr.get(preset)
+        except KeyError:
+            raise ToolError(f"Unknown preset “{preset}”. Known: {', '.join(p['id'] for p in pr.all_presets())}.") from None
+
+    # ---- bridges to other CAD tools -----------------------------------------------------------------------------
+
+    @mcp.tool(annotations=RW)
+    async def import_reference(project: str, path: str, name: str | None = None, ctx: Context = None) -> dict:
+        """Import an existing part (e.g. a Raspberry Pi 5 STEP from the manufacturer) into a project's references:
+        STEP, IGES, BREP, a mesh (STL, OBJ, 3MF, PLY, OFF, AMF, glTF/GLB, DAE, X3D, VRML, VTK) or a scan (XYZ, PTS, LAS,
+        E57: made a surface first); a zip imports every part in it. FORM copies it, measures it in the kernel (bounding box, volume: computed) and draws it in the 3D
+        view as a blueprint companion, in its own coordinates. A Python design can then read it with
+        self.reference("<name>") for clearance cuts. path: absolute local path. Re-importing a name replaces it."""
+        st = studio()
+        rec = await _run(lambda: st.import_reference(st.load(project), Path(path).expanduser(), name))
+        act(project, "look", f"Imported reference part {rec['file']}", ctx)
+        size = [round(b - a, 2) for a, b in zip(*rec["bbox"])]
+        return {"reference": rec["file"], "format": rec["format"], "bbox_mm": rec["bbox"], "size_mm": size,
+                **({"archive": rec["archive"]} if rec.get("archive") else {}),
+                **({"surface_from_points": rec["surface_from_points"]} if rec.get("surface_from_points") else {}),
+                "volume_mm3": round(rec["volume_mm3"], 1) if rec.get("volume_mm3") is not None else None,
+                "evidence": "computed (read by Form Studio's kernel from the file)",
+                "use_in_design": f'self.reference("{rec["file"]}") returns it as a build123d shape in the same coordinates.',
+                "note": "The part is drawn where its file puts it. Model your design around those coordinates, or move "
+                        "the reference inside your design code (Pos(...) * self.reference(...))."}
+
+    @mcp.tool(annotations=RO)
+    async def compare_reconstructions(project_or_file: str, reference: str | None = None, tolerance: float = 0.02,
+                                      routes: list[str] | None = None, budget_s: float = 120.0, ctx: Context = None) -> dict:
+        """Competing mesh-to-CAD results side by side, each run for real and measured against the mesh: "exact" (the
+        mesh's triangles as a solid), "surfaces" (planes, cylinders, cones, spheres, tori and patches), "features"
+        (the full parametric route) and "loose" (the full route at twice the tolerance). Each candidate gives the
+        two-sided Hausdorff distance, whether it is within `tolerance`, the share of the surface driven by Params, on
+        analytic faces and frozen, the volume against the mesh, the seconds, and its deviation map coloured against
+        the same tolerance (a PNG each, and a side-by-side sheet). `best` follows the stated rule. Makes no design:
+        reconstruct makes the one the person picks. project_or_file: an absolute mesh path, or a project id whose
+        imported mesh to use (reference: which one). Results are cached by the mesh, tolerance, routes and budget."""
+        st = studio()
+        from .recon import compare as recon_compare
+
+        def go():
+            src = Path(project_or_file).expanduser()
+            if not (src.suffix and src.is_file()):
+                p = st.load(project_or_file)
+                meshes = [r["file"] for r in st.references(p) if r.get("format") != "step"]
+                if not meshes:
+                    raise StudioError("This project has no imported mesh.", "Import one first (import_reference).")
+                src = st.dir(p["id"]) / "references" / (reference or meshes[0])
+            try:
+                return recon_compare.compare(st, src, tolerance, routes, budget_s)
+            except recon_compare.CompareError as e:
+                raise StudioError(str(e)) from None
+        return await _run(go)
+
+    @mcp.tool(annotations=RW)
+    async def reconstruct(project_or_file: str = "", tolerance: float = 0.02, layer: int = 2, name: str | None = None,
+                          reference: str | None = None, files: list[str] | None = None,
+                          references: list[str] | None = None, route: str = "auto", scale: float = 1.0,
+                          units: str = "auto", ctx: Context = None) -> dict:
+        """Turn a mesh or scan into a design, by the route its triage chooses (STL, OBJ, 3MF, PLY, OFF, AMF, glTF/GLB,
+        DAE, X3D, VRML, VTK; XYZ, PTS, LAS, E57 point clouds become a surface first; a zip of meshes: one design, a
+        part each; units of glTF, DAE, AMF, 3MF, LAS and E57 are converted). project_or_file: an absolute
+        path to the mesh, or a project id whose imported mesh reference to use (reference: which one; default the
+        first mesh). It first repairs what is safe (sliver triangles hanging off an edge, wrong-way triangles, small
+        holes, flat openings; each listed under repairs) and then, with route="auto":
+        - a mechanical or mixed part: the parametric reconstruction. The program route reads sketches extruded and
+          lofted between levels; Layer 0 is the mesh as an exact solid, Layer 1 (beta) replaces facets with planes,
+          cylinders, cones, spheres, tori and fitted B-spline surfaces within `tolerance` mm, Layer 2 (beta) writes
+          a build123d recipe with Params (a base, then fillets, chamfers, holes, patterns; a spur gear becomes a
+          parametric gear). Returns summary.headline: editable_pct and the two-sided Hausdorff distance first. Never
+          call a result with 0% editable "editable". A mesh above 300,000 triangles is simplified within a quarter
+          of the tolerance first, with the measured deviation listed.
+        - an organic mesh (a sculpt, a scan, a figure): a surface body (one closed body without handles or sharp
+          detail: NURBS faces over a cage you can edit, exports STEP; taken only when the measured distance is within
+          0.1 % of its size or the tolerance) or else a mesh body (the repaired mesh, a lighter working copy when
+          heavy with its measured distance from the file, with Scale and Flat base parameters; exact features are
+          cut with MeshBody; exports STL and 3MF, not STEP). Takes well under a minute for 500,000 triangles.
+        - a file with several separate closed bodies: ONE design with one part per body.
+        - a surface that does not close after the repairs: refused, and the hint names the next call
+          (import_reference: keep it as a reference). Do not call again with the same file.
+        If the parametric route fails on a mesh that closes, the mesh body is made instead (summary.fell_back_from).
+        route: "auto", or force "parametric", "surface_body" or "mesh_body". units: what the file's numbers are
+        ("mm", "cm", "m", "in"); with "auto" they are millimetres, and a file whose size makes no sense in
+        millimetres (0.08 across) is not built on a guess: the refusal is the one question to put to the person,
+        then call again with units. scale: a plain factor instead. The result carries "triage" (class, route
+        taken, why, cannot).
+        Several meshes of ONE product (a base, a slider and a lid): pass them all at once, as files=[absolute paths]
+        (or project_or_file=<project id> with references=[names]); they become ONE design with one part per mesh, in
+        the positions the files give (parts that fail are listed in "failed", the others are kept). Never call this
+        once per part: that makes unrelated designs. Values are computed from the mesh and every repair is listed."""
+        st = studio()
+        said = [0.0]
+
+        def progress(d):
+            # the activity log is what the app and every agent read: a line at most every 3 s, so a long run is not silent
+            if time.time() - said[0] >= 3.0 and d.get("text"):
+                said[0] = time.time()
+                st.activity(None, "reconstruct", f"Reconstructing: {d.get('text')}"[:300], by="engine",
+                            fraction=round(float(d.get("fraction", 0)), 3), part=d.get("part"))
+            if ctx is not None:
+                try:
+                    anyio.from_thread.run(ctx.report_progress, float(d.get("fraction", 0)), 1.0, str(d.get("text", "")))
+                except Exception:
+                    pass
+
+        def go():
+            kw = {"tolerance": tolerance, "layer": layer, "on_progress": progress}
+            if name:
+                kw["name"] = name
+            one = {**kw, "route": route, "scale": scale, "units": units, "purpose": _purpose(None)}
+            from . import multipart
+            many = [str(f) for f in files or [] if str(f).strip()]
+            if references:
+                p = st.load(project_or_file)
+                d = st.dir(p["id"]) / "references"
+                known = {r["file"] for r in st.references(p)}
+                bad = [r for r in references if r not in known]
+                if bad:
+                    raise StudioError(f"No reference part named {', '.join(bad)} in this project.",
+                                      "Import the meshes first (import_reference); names as get_project lists them.")
+                many += [str(d / r) for r in references]
+            elif project_or_file and Path(project_or_file).expanduser().suffix and many:
+                many.insert(0, project_or_file)
+            if len(many) >= 2:
+                return multipart.reconstruct_parts(st, many, purpose=_purpose(None), **kw)
+            if len(many) == 1:
+                return st.reconstruct(Path(many[0]).expanduser(), **one)
+            if not project_or_file:
+                raise StudioError("Give the mesh to reconstruct.", "project_or_file=<absolute path>, or files=[paths] "
+                                  "for the parts of one product.")
+            src = Path(project_or_file).expanduser()
+            if src.suffix and src.is_file():
+                return st.reconstruct(src, **one)
+            p = st.load(project_or_file)
+            meshes = [r["file"] for r in st.references(p) if r.get("format") != "step"]
+            if not meshes:
+                raise StudioError("This project has no imported mesh.", "Import an STL, OBJ or 3MF first (import_reference), "
+                                  "or pass the path of the mesh file.")
+            return st.reconstruct_reference(p, reference or meshes[0], **kw)
+        out = await _run(go)
+        if "parts" in out:
+            act(out["project"], "design", f"Reconstructed {len(out['parts'])} meshes as one design with "
+                                          f"{len(out['parts'])} parts", ctx)
+        else:
+            sm = out["summary"]
+            if sm.get("tier"):                             # the organic route: a surface body or a mesh body
+                act(out["project"], "design", str(sm.get("headline") or sm["tier"])[:300], ctx)
+            else:
+                act(out["project"], "design", f"Reconstructed a mesh as CAD: {sm.get('editable_pct') or 0:g}% editable, "
+                    f"{sm.get('hausdorff_mm') or 0:.4g} mm from the mesh (Layer {sm['layer']})", ctx)
+        _made(out["project"], "reconstruct")
+        return {**out, "evidence": "computed (Form Studio's kernel compared the result with the mesh)",
+                "next": "get_project to read the design; get_design_source to edit the recipe or add features. "
+                        "Tell the person summary.headline as it is, and what triage.cannot lists."}
+
+    # ---- reference parts an agent rebuilds as clean CAD (form/remodel) ------------------------------------------
+    @mcp.tool(annotations=RO, structured_output=False)
+    async def analyze_reference(project: str, reference: str, tolerance: float = 0.05, levels: dict | None = None,
+                                ctx: Context = None) -> list:
+        """Read an imported mesh or scan like an engineer before modelling it again as clean CAD
+        (design_guide topic "reference_parts"). Returns pictures of dimensioned sections in the three principal
+        planes at several levels (look at them), and JSON: principal axes, levels of the flat faces (steps), section
+        loops with sizes and vector outlines, and features with sizes: holes, bosses, openings (pockets, slots,
+        cutouts, with count and pitch when repeated), plates, walls, ribs, rails and grooves, ramps with angles,
+        draft, fillets and chamfers with radii and widths, round edges, detail areas (text, embossing, knurls),
+        symmetry and wall thicknesses. reference: the mesh's file name in the project (import_reference first).
+        tolerance (mm): how far a surface may be from the mesh to count as a plane, cylinder... levels: extra section
+        levels per axis, e.g. {"z": [3.2, 6.5], "y": [-40]}. Evidence: computed on the mesh as given. Never embed
+        the mesh as the design: plan features from this, write build123d with Params, then compare_to_reference."""
+        st = studio()
+        from .remodel import project as rp
+        out = await _run(lambda: rp.analyze_reference(st, st.load(project), reference, tolerance, levels))
+        act(project, "look", f"Analysing the reference part {out.get('reference', reference)}", ctx)
+        imgs = [Image(path=i["path"]) for i in out.get("images", [])]
+        return imgs + [json.dumps(out, default=str, ensure_ascii=False)]
+
+    @mcp.tool(annotations=RO)
+    async def analyze_assembly(project: str, references: list[str], fixed: str | None = None, near: float = 1.0,
+                               ctx: Context = None) -> dict:
+        """Analyze an assembly of meshes. How several imported meshes go together and move, measured in the positions they were given. references:
+        the mesh files (the part that stays still first, or name it in fixed). Returns mating surfaces (facing,
+        area, gap, where), clearances per pair, each part's travel against the fixed one along +/-X, Y, Z and about
+        the axes of round faces they share (free distance before touching, distance past bumps such as detents and
+        flexing arms, the obstacles met and where), the joints this implies (slide axis and range, hinge axis,
+        origin and range) and couplings between moving parts (a slide meshing with a part that turns: rack and gear
+        or cam with the ratio; a slide on a leaning face: a ramp with the lift per mm), plus a one-paragraph summary.
+        Rigid parts: it does not know springs or gravity; say so. near (mm): gaps up to this count as mating."""
+        st = studio()
+        from .remodel import project as rp
+        out = await _run(lambda: rp.analyze_assembly(st, st.load(project), references, fixed, near))
+        act(project, "look", "Working out how the reference parts move together", ctx)
+        return out
+
+    @mcp.tool(annotations=RO, structured_output=False)
+    async def compare_to_reference(project: str, reference: str, part: str | None = None, tolerance: float = 0.1,
+                                   rev: int | None = None, align: str = "auto", ctx: Context = None) -> list:
+        """Compare the design (or one part of its assembly) with an imported mesh, to iterate a remodel until it is
+        within tolerance (default 0.1 mm for a remodel; say which you used). Returns a picture (the design coloured
+        by its distance to the mesh, and the mesh by its distance to the design) and JSON: two-sided Hausdorff, mean,
+        99th percentile, the worst regions by where they are (words and coordinates, the nearest feature of the
+        reference analysis, and whether the design has extra or missing material there) and per-feature
+        differences (the design's diameter or radius next to the mesh's). part: a part id or label of the design's
+        assembly, so a multi-part design is compared part by part. Run analyze_reference first for feature names.
+        A mesh that is the design only moved or turned (an export placed on the print bed, a model whose origin
+        moved) is aligned first by the best rigid fit: "alignment" gives moved_mm, offset_mm, rotated_deg, its axis
+        and the 4x4 mesh_to_design, the numbers are those after alignment (regions where they are on the design),
+        and "unaligned" keeps the numbers as placed. align: "auto" (default; aligned when it is within tolerance once
+        moved, or moved far and much closer; a small offset alignment does not remove stays the design's difference,
+        with what aligning would give), "on" (always), "off" (as placed).
+        Evidence: computed on the design's tessellation against the mesh."""
+        st = studio()
+        from .remodel import project as rp
+        out = await _run(lambda: rp.compare_to_reference(st, st.load(project), reference, part, tolerance, rev, align))
+        act(project, "look", f"Comparing the design with {out['reference']}" + (f" ({part})" if part else ""), ctx)
+        return [Image(path=out["image"]), json.dumps(out, default=str, ensure_ascii=False)]
+
+    @mcp.tool(annotations=RO)
+    async def reference_residual(project: str, reference: str, part: str | None = None, rev: int | None = None,
+                                 voxel: float | None = None, axis: str | list[float] | None = None,
+                                 center: list[float] | None = None, ctx: Context = None) -> dict:
+        """List what remains of a remodel. What is left to build in a remodel: the volume difference between the design (or one part) and an imported
+        mesh as a named work list. missing: bodies the mesh has and the design lacks (add them); extra: bodies the
+        design has and the mesh lacks (cut them). Each body has its volume, centre, principal axis, size, shape
+        (cylinder with diameter and length along an axis, box, or body), where it is in words, and its angle and
+        radius about an axis, so bodies around a circle read as one polar pattern at equal angles. patterns groups
+        alike bodies (polar: count, pitch, radius, start angle; linear: pitch and direction; grid: pitches).
+        work_list: one line per feature to build, patterns first. residual_pct: missing plus extra volume as a share
+        of the mesh's volume, the number to drive down. axis: "x", "y", "z" (default) or a direction; center: a point
+        on it (default the mesh's centre of volume). voxel (mm): grid size (default about 1/240 of the part).
+        Build one item, run this again, keep the change only if residual_pct drops (design_guide topic
+        "reference_parts"). Evidence: computed (voxels; manifold3d's exact boolean for volumes when installed)."""
+        st = studio()
+        from .remodel import residual as rr
+        out = await _run(lambda: rr.reference_residual(st, st.load(project), reference, part, rev, voxel, axis, center))
+        act(project, "look", f"Listing what is left between the design and {out['reference']}", ctx)
+        return out
+
+    @mcp.tool(annotations=RW)
+    async def fit_params(project: str, reference: str, params: list[str] | None = None, part: str | None = None,
+                         max_change: float = 2.0, commit: bool = True, expect_head: int | None = None,
+                         max_builds: int = 60, budget_s: float = 120.0, ctx: Context = None) -> dict:
+        """Tune the design's declared Params so it lies closer to an imported mesh: bounded least squares over those
+        Params only (each inside its own min and max and at most max_change mm from its value), every evaluation a
+        real build. params: which (default every Param in mm, at most 8). The result is kept, as a new revision with
+        provenance "mesh", only if the mean distance drops and the largest does not grow; otherwise nothing changes
+        (kept: false), so it never makes the deviation worse. commit=false reports the fitted values without saving.
+        It cannot add a missing feature: use reference_residual for what is missing or extra, then this for sizes,
+        then compare_to_reference for the tolerance. budget_s (default 120, 1 to 3600): the whole fit's time; when
+        it is up the best values found so far are used (stopped says why it ended). Evidence: computed on the
+        design's tessellation."""
+        st = studio()
+        from .remodel import fitparams as fp
+        if not (1 <= int(max_builds) <= 200):
+            raise ToolError("max_builds: between 1 and 200.")
+        if not (1 <= float(budget_s) <= 3600):
+            raise ToolError("budget_s: between 1 and 3600 seconds.")
+        said = [0.0]
+
+        def progress(d):
+            if time.time() - said[0] >= 3.0:            # the activity log: a line at most every 3 s
+                said[0] = time.time()
+                st.activity(project, "look", d["text"][:300], by="engine", fraction=d.get("fraction"))
+            if ctx is not None:
+                try:
+                    anyio.from_thread.run(ctx.report_progress, float(d.get("fraction", 0)), 1.0, d["text"])
+                except Exception:
+                    pass
+        out = await _run(lambda: fp.fit_design(st, st.load(project), reference, params, part, max_change, commit,
+                                               expect_head, int(max_builds), float(budget_s), progress))
+        act(project, "commit" if out.get("committed") else "look",
+            f"Fitted {', '.join(out['params'])} to {out['reference']}" if out.get("committed")
+            else f"Fitting the Params to {out['reference']}: no gain, nothing changed", ctx)
+        return out
+
+    @mcp.tool(annotations=RO)
+    async def freecad_macro(project: str) -> dict:
+        """Write a FreeCAD macro (.FCMacro) next to the current STEP export. Run it in FreeCAD to rebuild the part
+        from the STEP (hash-checked) with a spreadsheet of FORM's parameters and their provenance. Not for mesh designs."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            fname, text = st.freecad_macro(p)
+            out = st.apath(p, "exports", st.keys(p)["exports"]) / fname
+            out.write_text(text, encoding="utf-8")
+            return {"macro": str(out), "step": str(out.with_name(st.read(p, "exports", st.keys(p)["exports"])["files"]["step"]["name"])),
+                    "note": "The spreadsheet records values; the STEP is a frozen solid. Edit the design in Form Studio and export again."}
+        return await _run(go)
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
+                                          open_world_hint=False))
+    async def freecad_partdesign(project: str, out: str = "", edit: dict | None = None, ctx: Context = None) -> dict:
+        """The design as a native FreeCAD PartDesign feature tree (.FCStd) with editable history, built and checked in
+        FreeCAD's command line (freecadcmd). Sketches (Sketcher constraints, named dimensions), Pad, Pocket,
+        Revolution, Groove, Fillet, Chamfer, Hole (ISO size when it matches), LinearPattern, PolarPattern and
+        Thickness; a "Params" spreadsheet holds every parameter and the feature sizes are expressions on its cells.
+        A feature of free code is decomposed into sketch + Pad/Pocket where it is a prism, else it is a frozen solid.
+        out: the .FCStd path or a folder (default: the project's partdesign folder); the FreeCAD script that made it
+        (<name>.py) and the step solids (<name>_steps/) are written next to it. edit: {parameter: value} also sets
+        those cells in FreeCAD, recomputes, and compares with Form Studio's build at those values (the file keeps the
+        exported values). Returns per feature: native | decomposed | frozen | failed, editable only when FreeCAD
+        recomputed it to Form Studio's solid; the parameters bound to cells; volume, bounding box and face count
+        parity. FreeCAD's topological naming is still fragile (read the toponaming note)."""
+        st = studio()
+        from . import partdesign
+        res = await _run(lambda: partdesign.export(st, st.load(project), out or None, edit or None))
+        act(project, "look", f"Exported a FreeCAD PartDesign tree: {len(res['editable'])} editable feature(s), "
+                             f"{len(res['non_parametric'])} non-parametric", ctx)
+        return res
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
+                                          open_world_hint=False))
+    async def fusion_script(project: str, out: str = "", ctx: Context = None) -> dict:
+        """Export for Autodesk Fusion: a Python script (public adsk.core / adsk.fusion API only) that rebuilds the
+        design as a parametric timeline when run in Fusion (Utilities > Scripts and Add-Ins). A user parameter for
+        every design parameter (mm, deg or unitless) and sketches, extrudes, revolves, holes, fillets, chamfers,
+        linear and circular patterns and shells whose sizes are those parameters' names. It shares the FreeCAD
+        PartDesign export's feature analysis. A feature with no Fusion operation here is imported from its STEP file
+        inside the script and listed as "not native"; one that changes no solid is "not mapped"; nothing is dropped.
+        out: the folder to write the script folder in (default: the project's fusion folder). Fusion is not run
+        here: the result always says "script not run in Fusion: unverified". Autodesk Fusion is Autodesk's trademark;
+        Form Studio is not endorsed by Autodesk."""
+        st = studio()
+        from . import fusion
+        res = await _run(lambda: fusion.export(st, st.load(project), out or None))
+        act(project, "look", f"Wrote a script for Autodesk Fusion: {len(res['native'])} native feature(s), "
+                             f"{len(res['not_native'])} not native (unverified)", ctx)
+        return res
+
+    # ---- analysis on the model (form/analysis.py): maps, measuring, print orientation -------------
+    @mcp.tool(annotations=RO, structured_output=False)
+    async def analyze(project: str, map: str = "thickness", view: str = "iso", rev: int | None = None, pull: str = "+z",
+                      min_draft: float = 1.0, ctx: Context = None) -> list:
+        """Analyze the part as a map. An analysis map of the part, computed from the real geometry: a picture with its legend, and the statistics.
+        map: thickness (opposing-wall distance by ray, the same ray as the Thinnest-wall check; colours follow the nozzle),
+        overhang (angle past vertical in the print orientation; plate contact and bridged ceilings are separate classes),
+        section (area of each layer's slice by height, with the weakest neck: computed geometry, NOT a strength analysis),
+        features (walls and gaps under one nozzle width, holes too small to print true),
+        zebra (reflection stripes from the B-rep's normals for G0/G1/G2 continuity; the picture is the iso view),
+        curvature (mean, Gaussian and largest principal curvature from the B-rep surface, GeomLProp; not for a mesh design),
+        draft (draft angle against the pull direction `pull` (+z, -z, +x, -x, +y, -y) with the pass/fail threshold
+        `min_draft` in degrees; normals only, so it does not find hidden undercuts).
+        Every result is `computed` on the stated tessellation and says what it does not tell you; repeat that caveat."""
+        st = studio()
+        from . import analysis
+        def go():
+            p = st.load(project)
+            r = analysis.run_map(st, p, map, rev, pull=pull, min_draft=min_draft)
+            cache = st.dir(p["id"]) / "artifacts" / "analysis"
+            dk = f"-{r['draft']['pull']}-{r['draft']['min_deg']:g}" if map == "draft" else ""
+            f = cache / f"{map}{dk}-{st.keys(p, r['rev'])['geometry']}-{p['orientation'].replace(':', '_').replace(',', '_')}-{view}-v{analysis.ANALYSIS_VERSION}.png"
+            if not f.exists():
+                try:
+                    f.write_bytes(analysis.render_map_png(r, f"{p['name']} - r{r['rev']:02d}", view, edges=st.view(p, r["rev"]).get("edges")))
+                except ValueError as e:
+                    raise StudioError(str(e))
+            return f, analysis.digest(r)
+        f, d = await _run(go)
+        act(project, "look", f"Looking at the {d['label'].lower()} map", ctx, view=view if view in ("iso", "front", "top") else None)
+        return [Image(path=f), json.dumps(d, default=str, ensure_ascii=False)]
+
+    @mcp.tool(annotations=RO)
+    async def measure(project: str, from_point: list[float] | None = None, to_point: list[float] | None = None,
+                      at: list[float] | None = None, rev: int | None = None) -> dict:
+        """Measure distances and features of the part. Points are [x, y, z] in millimetres in the design frame.
+        from_point + to_point: straight-line distance with dX/dY/dZ, and how far each point is from the surface.
+        at: what is at that point: the nearest face (type, area, tilt to the bed), the nearest edge, and for a hole or
+        round boss the diameter: exact from the CAD solid, or "fitted" to mesh edges for a mesh design (with its residual)."""
+        st = studio()
+        from . import analysis
+        def go():
+            p = st.load(project)
+            if at is not None:
+                return analysis.probe(st, p, at, rev)
+            if from_point is None or to_point is None:
+                raise StudioError(_measure_usage(from_point, to_point), MEASURE_EXAMPLE)
+            return analysis.measure(st, p, from_point, to_point, rev)
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def mass_properties(project: str, part: str = "", pose: dict | None = None, material: str | None = None,
+                              frame: str | None = None, rev: int | None = None, library: bool = False) -> dict:
+        """Mass, centre of mass, inertia tensor and principal axes, computed on the B-rep (OCCT), per part and for the
+        whole. Units: mm, g, g·mm² (also kg·m²); inertia is about the centre of mass in the design's axes, and about the
+        origin. A design that declares an assembly is reported assembled; pose={joint id: value} (degrees for a hinge,
+        mm for a slide) moves its joints; frame="as_built" gives the solids where the design builds them. Each part's
+        density comes from its material (set_appearance; the design's code may declare one per Part), with the
+        document it was read from; a part without a material has no mass (the volume centroid is given instead).
+        material= is a what-if for every part (or for `part`), nothing saved. library=True adds the full sourced
+        record of each material used (E, Poisson's ratio, yield, UTS, thermal, a printed filament's X-Y and Z values
+        and its Z knock-down; a value no source gives is listed as unsourced). Evidence class: computed (B-rep), or
+        computed (closed mesh) for a mesh design; a printed part is taken solid (100 % infill)."""
+        st = studio()
+        def go():
+            from . import material_library as ml, massprops
+            p = st.load(project)
+            r = massprops.compute(st, p, part=part, pose=pose, material=material, frame=frame, rev=rev)
+            r["headline"] = massprops.headline(r)
+            if library:
+                r["library"] = {k: ml.record(k) for k in r["materials"]}
+            return r
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def motion_study(project: str, drivers: list[dict] | None = None, duration_s: float = 2.0, frames: int = 49,
+                           hold: dict | None = None, traces: list[dict] | None = None, clearance: bool = True,
+                           torque: bool = True, video: bool = False, budget_s: float = 60.0,
+                           assume_material: str | None = None, gravity: list[float] | None = None,
+                           rev: int | None = None) -> dict:
+        """Play a mechanism over time and check it along the whole motion. drivers: [{"joint": id, "from": deg|mm,
+        "to": ...}] (a ramp over duration_s), or {"joint", "keys": [[t_s, value], ...]}, {"joint", "speed", "start"},
+        {"joint", "sine": {"amplitude", "center", "period_s", "phase_deg"}}; "dof": 1 drives a cylindrical joint's slide.
+        Default: the first joint no coupling drives, over its range. The design's couplings (gears, rack, lead screw,
+        belt, cam) drive their joints, and closed loops (Loop: a four-bar's coupler pinned to its rocker) are solved per
+        frame by Newton's method on the loop-closure equations; a frame the linkage cannot reach is reported as not
+        closing, never posed. Returns per frame every joint's value, velocity and acceleration; traces ([{"part", "at":
+        [x, y, z]}], default the loop pins or the moving parts' centres) with path, velocity and acceleration;
+        clearance between every pair moving relative to each other at every frame, with the minimum gap, its time and
+        pair, the first contact, and the intervals between frames proven free or only sampled; holding torque on each
+        driven joint under gravity (virtual work; needs materials, or assume_material for a labelled what-if).
+        video=True also renders an MP4 (ffmpeg; never a GIF). Evidence: computed (kinematics), computed (mesh distance),
+        computed (virtual work, quasi-static, gravity only). Stored by geometry key and inputs."""
+        st = studio()
+        def go():
+            from . import motion
+            p = st.load(project)
+            r = motion.run(st, p, drivers=drivers, duration_s=duration_s, frames=frames, hold=hold, traces=traces,
+                           clearance_check=clearance, torque_check=torque, video=video, budget_s=budget_s,
+                           assume=assume_material, gravity=tuple(gravity or (0.0, 0.0, -1.0)), rev=rev)
+            r["headline"] = motion.headline(r)
+            return r
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def robot_files(project: str, collision: str = "auto", assume_material: str | None = None,
+                          limits: dict | None = None, samples: int = 64, rev: int | None = None) -> dict:
+        """Write robot files from the assembly: URDF, SRDF and MJCF (MuJoCo) with one link per part, joints from the
+        declared joints with their limits (hinge revolute or continuous, slide prismatic; cylindrical and ball split in
+        URDF, native in MJCF), couplings as mimic and equality joints, loops as MJCF equality connects (URDF is a tree:
+        listed), inertia per link from the B-rep mass properties (mass, centre of mass and tensor in the link frame,
+        the part's sourced density), visual STL per link and collision as CoACD convex pieces when installed, else a
+        convex hull (collision="hull" | "box" | "coacd"). limits: {joint: {"effort", "velocity"}} (else 0, flagged).
+        SRDF disables Adjacent, Default (joined by design or touching at rest) and Never pairs (no contact at `samples`
+        random poses within limits: sampled, not proven). Health checks: positive-definite inertia, triangle
+        inequality, mesh paths, unit joint axes, one tree, no self-collision at the zero pose. The files are then loaded
+        by yourdfpy or urdfpy and MuJoCo where installed (here or the robot.mujoco engine; the MJCF also stepped 1 s,
+        simulated), else validated structurally, and the result says which. Returns the file paths, checks and
+        validation."""
+        st = studio()
+        def go():
+            from . import robot
+            p = st.load(project)
+            r = robot.write(st, p, collision=collision, assume_material=assume_material, limits=limits, samples=samples,
+                            rev=rev)
+            r["headline"] = robot.headline(r)
+            return r
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def assembly_sequence(project: str, budget_s: float = 90.0, rev: int | None = None) -> dict:
+        """Compute an order the parts can go together in, and each part's insertion direction: by disassembly, taking
+        out one part at a time that can leave on a straight line (local freedom from the contact normals, then a
+        collision sweep until it is clear); the assembly order is the reverse. Threads unscrew along their Mate axis,
+        snaps deflect, press fits push. Smallest parts are tried first. The exploded view and assembly_instructions then
+        follow it (each part along its own free direction; the arrows are the proved directions). A set that cannot
+        come apart one at a time is reported, never ordered by guess. Evidence: computed (geometric feasibility); the
+        limits (no gravity, fixtures, tool access or flexible parts) come with every result."""
+        st = studio()
+        def go():
+            from . import sequence
+            p = st.load(project)
+            r = sequence.plan(st, p, budget_s=budget_s, rev=rev)
+            r["headline"] = sequence.headline(r)
+            return r
+        return await _run(go)
+
+    # ── selections, annotations, colours and materials (form/selection.py, form/materials.py) ──
+    @mcp.tool(annotations=RO)
+    async def analyze_selection(project: str, items: list[dict], rev: int | None = None) -> dict:
+        """Analyse a selection on the CAD solid without saving it. items: up to 24 of
+        {"kind": "point" | "edge" | "face", "at": [x, y, z]} or {"kind": "region", "points": [[x, y, z], ...], "radius": mm}
+        in design millimetres with each part as printed (the frame measure uses). Per item: feature, face type, area,
+        normal and tilt to the bed, overhang, local wall thickness along the inward normal, gap in front, curvature radii,
+        height above the bed; an edge's length, radius and the angle its faces meet at; a region's painted area, overhang
+        share, features touched and thinnest sampled wall. Returns the numbers and `text`, the same in sentences.
+        Evidence class: computed."""
+        st = studio()
+        from . import selection
+        def go():
+            r = selection.analyze(st, st.load(project), items, rev)
+            for x in r["items"]:
+                x.pop("mesh", None)
+                if isinstance(x.get("edge"), dict):
+                    x["edge"].pop("segments", None)
+            return r
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def list_annotations(project: str) -> dict:
+        """List annotations. The selections the person named and kept on this design (annotations): name, note, the revision they were
+        made on, the picked items and their computed analysis, and `text` describing each. An annotation from an older
+        revision describes that revision; reanalyse it with analyze_selection(items=...) to see the head."""
+        st = studio()
+        from . import selection
+        return {"annotations": await _run(selection.listing, st, project)}
+
+    @mcp.tool(annotations=RW)
+    async def annotate(project: str, items: list[dict], name: str = "", note: str = "", ctx: Context = None) -> dict:
+        """Keep a selection on the head revision with a name and a note (for example a place you want the person to look
+        at, or one you changed). items as in analyze_selection. Shown as a pin in Form Studio's viewport and listed in
+        its Annotations panel."""
+        st = studio()
+        from . import selection
+        a = await _run(selection.add, st, project, items, name, note, None, by=_origin(ctx))
+        act(project, "annotation", f"Annotated “{a['name']}”", ctx)
+        return a
+
+    @mcp.tool(annotations=RW)
+    async def set_appearance(project: str, part: str = "", color: str | None = None, material: str | None = None,
+                             clear: bool = False, ctx: Context = None) -> dict:
+        """Set the colour and material of a design. Colour (#rrggbb) and material of the whole design (part="") or of one part (an assembly part id from
+        get_project / render). Filaments (a print design): PLA, PETG, ABS, ASA, TPU, PA (nylon), PC, PLA-CF, PETG-CF, PA-CF; Form Studio
+        adds their notes to the checks (heat, sunlight, warping, flexible, fibre-filled) and the slicer picks the matching filament.
+        Engineering materials (a model design: CNC, casting, rendering): AL-6061, AL-7075, STEEL, STAINLESS, BRASS, COPPER, TITANIUM,
+        STEEL-4140, OAK, OAK-WHITE, WALNUT, MAPLE, PINE, POM, PTFE, PEEK, PMMA, NYLON-PA6 ("aluminium 7075", "delrin" also work), with
+        their datasheet density (bd_materials' typical one where none is sourced) and look; mass_properties then gives mass, centre
+        of mass and inertia. The colour is drawn and written into the 3MF;
+        stored in the project's material fields (parts.<id>.material). Leave an argument out to keep it; clear=True removes both."""
+        st = studio()
+        from . import materials
+        def go():
+            had = materials.fingerprint(st.load(project))
+            out = materials.set_appearance(st, project, part, None if clear else (color if color is not None else "keep"),
+                                           None if clear else (material if material is not None else "keep"), by=_origin(ctx))
+            if materials.fingerprint(st.load(project)) != had and st.load(project).get("auto_run", True):
+                st.run(project)
+            p = st.load(project)
+            res = {"appearance": out, "materials": [{"id": k, "label": v["label"], "heat_c": v["heat_c"]} for k, v in materials.MATERIALS.items()]}
+            from . import purpose as purpose_mod
+            if purpose_mod.is_model(p):
+                res["engineering_materials"] = [{"id": k, "label": v["label"], "density_g_cm3": v["density_g_cm3"]}
+                                                for k, v in materials.engineering().items()]
+                try:
+                    m = materials.mass(p, (st.head_summary(p) or {}).get("volume_mm3"), part)
+                except Exception:                    # noqa: BLE001 - the mass is a convenience
+                    m = None
+                if m:
+                    res["mass"] = m
+            return res
+        return await _run(go)
+
+    @mcp.tool(annotations=RO, structured_output=False)
+    async def suggest_orientation(project: str, ctx: Context = None) -> list:
+        """Rank the ways the part can lie on the plate: the six axis orientations plus every flat face on its convex hull.
+        Returns a picture of the top three as printed and, for each candidate, the numbers behind its score (support
+        volume, overhang area, plate contact, height, smallest layer cross-section through the structure features) and
+        each term's contribution. The score formula is in the result. It ranks computed geometry; it does not predict
+        print success. Apply one with set_print_setup(project, orientation=<id>). print_orient searches every direction
+        over support, time, strength, surface and tip-over and returns the Pareto front."""
+        st = studio()
+        from . import analysis
+        def go():
+            p = st.load(project)
+            r = analysis.orientations(st, p)
+            f = st.dir(p["id"]) / "artifacts" / "analysis" / f"orient-{st.keys(p)['geometry']}-v{analysis.ANALYSIS_VERSION}.png"
+            if not f.exists():
+                f.write_bytes(analysis.orientation_thumbs(st, p, r))
+            return f, analysis.orientation_digest(r)
+        f, d = await _run(go)
+        act(project, "look", "Comparing print orientations", ctx)
+        return [Image(path=f), json.dumps(d, default=str, ensure_ascii=False)]
+
+    @mcp.prompt(title="Design a part")
+    def design_part(goal: str) -> str:
+        """A guided Form Studio session for a part or a product."""
+        return (f"Goal: {goal}\n\n"
+                "Use the Form Studio tools. 1) form_overview; design_brief and design_guide for anything complex. "
+                "2) Ask me for any dimension you would otherwise assume, and how I measured it. "
+                "3) create_design with your own code (or create_project from a recipe), then render(view='sheet') "
+                "and look at it. 4) For each change: update_design, or preview_change then commit_change with "
+                "expect_head, and look again. 5) get_project and read the checks and next actions. "
+                "Only if I want it printed (purpose \"print\"): run_pipeline, then request_release and give me the "
+                "link; report slices as simulated and fit as modelled, and never claim a print succeeded.")
+
+    # ---- print simulation, cost, plate packing -------------------------------------------------
+    @mcp.tool(annotations=RO, structured_output=False)
+    async def print_simulation(project: str, layer: int | None = None, only: list[str] | None = None,
+                               plate: int | None = None, ctx: Context = None) -> list:
+        """Simulate the print layer by layer. Look at the sliced print as it would stand at the end of `layer` (1-based; default: finished). Returns a
+        picture drawn from the slicer's G-code toolpaths, coloured by line type, plus statistics: z, line types in
+        that layer, whether it has bridges or overhang walls, slicer time elapsed and remaining, and the list of
+        bridge and overhang layers. only: draw just these line types (e.g. ["Bridge", "Overhang wall"]).
+        plate: which plate (1-based) when the design was sliced on several (plate_plan). Needs a current slice
+        (run_pipeline). This is a simulation of the slice, not a print: say so."""
+        _need_printing()
+        st = studio()
+        def go():
+            from . import simulate, toolpath
+            p = st.load(project)
+            tp = toolpath.for_project(st, p, plate)
+            n = tp.layers if layer is None else max(1, min(tp.layers, int(layer)))
+            bad = [t for t in (only or []) if t not in tp.types]
+            if bad:
+                raise StudioError(f"Unknown line type “{bad[0]}”.", "This slice has: " + ", ".join(tp.types))
+            cache = st.dir(p["id"]) / "artifacts" / "renders"
+            cache.mkdir(parents=True, exist_ok=True)
+            f = cache / f"sim-{st.keys(p)['slice']}-{plate or 1}-{n}-{H(sorted(only or []))}.png"
+            if not f.exists():
+                f.write_bytes(simulate.png_at(tp, float(n), title=f"{p['name']}  r{p['head']:02d}", only=only))
+            s = tp.summary()
+            stats = toolpath.stats_at(tp, n - 1) | {
+                "bridge_layers": [i + 1 for i in s["bridge_layers"]], "overhang_layers": [i + 1 for i in s["overhang_layers"]],
+                "line_type_length_mm": s["type_length_mm"], "time_note": s["time_note"], "file": str(f)}
+            return f, stats
+        f, stats = await _run(go)
+        act(project, "look", f"Looking at the print simulation, layer {stats['layer']} of {stats['layers']}", ctx)
+        return [Image(path=f), "Simulated from the slicer's G-code. Not a print.\n" + json.dumps(stats, ensure_ascii=False)]
+
+    @mcp.tool(annotations=RO)
+    async def estimate_cost(project: str, price_per_kg: float | None = None, kwh_price: float | None = None,
+                            watts: float | None = None, machine_rate_per_h: float | None = None, copies: int = 1,
+                            process: str = "", quantities: list | None = None, options: dict | None = None,
+                            shop: str = "", currency: str = "", rates: dict | None = None, full: bool = False) -> dict:
+        """Estimate the cost. Without `process`: the print cost of the current slice as before (filament, electricity
+        and machine time per plate and for `copies`, plus the same volume in the slicer's other materials; grams and
+        hours are the slicer's simulation, prices the user's; when a cost is null, "needs" says which number to ask
+        for; no currency is assumed).
+        With `process` (fdm, sla, sls, mjf, lpbf, cnc, injection, sheet_metal, purchased): the cost of that process
+        built from its drivers, as fixed lines (tooling, setups, programming) and per-part lines, each with its
+        formula and the evidence of every input, and the cost per part at each of `quantities` (default 1, 10, 100,
+        1000, 10000). FDM uses the slicer's grams and hours when sliced; CNC the current CAM simulation's cycle time
+        and the setups manufacturability counts; moulding follows Boothroyd-Dewhurst-Knight (clamp from projected
+        area, cycle = fill + cooling h²/(π²α)·ln(4/π·(Ti−Tm)/(Tx−Tm)) + resetting, mould base and cavity points);
+        sheet metal the unfold's flat area, cut length and bends; purchased parts the parts list at prices the person
+        gave. Rates come from a table where each is sourced (published, cited, dated) or an assumed process parameter;
+        money is never assumed. `shop` picks one of the person's shops (their rates, specified); `currency` converts
+        with the ECB reference rate or the shop's own; `rates` overrides rates for this call ({"labour": 45});
+        `options` per process ({"injection": {"resin": "ABS", "cavities": 2}, "cnc": {"tool_d": 6}}). A line without
+        a value has amount null and `needs`: it is left out of the totals (not_counted), never guessed. full=true
+        returns every input with its source."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            if not process and not quantities:
+                from . import cost
+                given = {"price_per_kg": price_per_kg, "kwh_price": kwh_price, "watts": watts, "machine_rate_per_h": machine_rate_per_h}
+                out = cost.project(st, p, copies, given)
+                out.pop("prefs", None)
+                return out
+            from . import costing
+            r = costing.estimate(st, p, process or "fdm", quantities, options, shop or None, currency or None, rates)
+            return r if full else costing.brief(r)
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def cost_compare(project: str, processes: list | None = None, quantities: list | None = None,
+                           options: dict | None = None, shop: str = "", currency: str = "", rates: dict | None = None,
+                           full: bool = False) -> dict:
+        """Compare cost per part against quantity across processes. Default: every printing technology, CNC and
+        moulding, plus sheet metal for a sheet part. Returns the cheapest process at each quantity, `switches` (where
+        the cheapest changes, e.g. "Injection moulding costs less per part than FDM printing from about 628 parts")
+        and every pairwise crossover, each with its arithmetic (ΔF / ΔV) and the evidence of the lines it rests on.
+        Crossovers use counted lines only; a process with lines not counted says which. Purchased parts are listed
+        apart. Same rates, shops and options as estimate_cost. A quote-style estimate, not a quote."""
+        st = studio()
+        def go():
+            from . import costing
+            r = costing.compare(st, st.load(project), processes, quantities, options, shop or None, currency or None, rates)
+            return r if full else costing.brief(r)
+        return await _run(go)
+
+    @mcp.tool()
+    async def cost_rates(action: str = "list", shop: str = "", label: str | None = None, currency: str | None = None,
+                         rates: dict | None = None, fx: dict | None = None, part_prices: dict | None = None,
+                         activate: bool = False) -> dict:
+        """Read or set the rates the cost models use. action "list": every rate as the shop resolves it (value,
+        unit, evidence sourced|specified|assumed|missing, source with URL, date and quote), the published value beside
+        the shop's own, the exchange rates and the sources. action "set": change a shop (created when new): label,
+        currency (ISO code), rates {id: value} (null forgets an override, so the published rate applies again),
+        fx {"USD": 1.1} (units of that currency per 1 EUR), part_prices {designation: price} for purchased parts,
+        activate=true makes it the shop costs use. action "delete": remove a shop. Set only numbers the person gave
+        you; they are recorded as specified. Never set a rate or a price they did not give."""
+        st = studio()
+        def go():
+            from .costing import rates as cr
+            if action == "list":
+                return cr.listing(st.cfg, shop or None)
+            if action in ("set", "delete"):
+                cr.update_shop(st.cfg, shop, label, currency, rates, fx, activate, delete=action == "delete",
+                               part_prices=part_prices)
+                return cr.listing(st.cfg, None if action == "delete" else (shop or None))
+            raise StudioError('action is "list", "set" or "delete".')
+        return await _run(go)
+
+    @mcp.tool(annotations=RO)
+    async def plate_plan(project: str, write_3mf: bool = False, copies: int = 1) -> dict:
+        """Plan the plates. How the design's printed parts go onto plates: each part as it lies on its own (orientation, size, material),
+        the plates they are packed onto when the design does not fit one plate (or its parts differ in material), parts
+        too big for the plate (with their size against the bed and what would make them fit), and per plate the
+        slicer's time and filament when it has been sliced. Computed by FORM from bounding boxes, with the gap, the
+        brim's room and the bed's excluded zones; each plate is sliced on its own. Needs current checks (run_pipeline).
+        write_3mf=true also writes the plates (of `copies` of the design) as a 3MF in the form the design's slicer reads
+        as several plates (Bambu/Orca: one file; PrusaSlicer 2.9+: one file per 9 plates) under the project's folder:
+        export.files."""
+        _need_printing()
+        st = studio()
+        def go():
+            from . import plates
+            p = st.load(project)
+            out = plates.for_project(st, p)
+            if write_3mf:
+                out["export"] = plates.write_3mf(st, p, st.dir(project) / "artifacts" / "side" / "plates-3mf", max(1, copies))
+            return out
+        return await _run(go)
+
+    @mcp.tool()
+    async def set_part_print(project: str, part: str, orientation: str | None = None, material: str | None = None,
+                             color: str | None = None, ctx: Context = None) -> dict:
+        """Set one part's print settings. Print settings for one printed part of a multi-part design (part ids from plate_plan): orientation (a named
+        one, a "down:x,y,z" id, or "auto" for the best-ranked way for that part alone), material (PLA, PETG, TPU, ...;
+        parts in different materials go on different plates, each sliced with its own filament), color ("#rrggbb").
+        "" clears a setting. Checks and slice go stale; the pipeline runs again."""
+        st = studio()
+        def go():
+            st.set_part(project, part, by=_origin(ctx).replace("agent:", "") or "agent",
+                        orientation=orientation, material=material, color=color)
+            return None
+        await _run(go)
+        await _pipeline_after(st, project, wait=True)          # the plates are read from the checks
+        return await _run(lambda: __import__("form.plates", fromlist=["for_project"]).for_project(st, st.load(project)))
+
+    @mcp.tool(annotations=RO)
+    async def pack_plate(project: str, copies: int = 1, spacing_mm: float | None = None) -> dict:
+        """Pack copies on a plate. Do `copies` of this design fit on one plate? Bounding-box packing with a gap (default 6 mm) and 90° turns,
+        on the selected printer's bed. Returns the layout, the most copies this packer can place, and `plates`: the
+        copies on as many plates as they take (never off a plate). Computed by FORM; plate_plan(write_3mf=true,
+        copies=N) writes them as a 3MF and open_in_slicer(copies=N) slices every plate."""
+        _need_printing()
+        st = studio()
+        def go():
+            from . import packing
+            return packing.project(st, st.load(project), copies, spacing_mm)
+        return await _run(go)
+
+    # ---- Blender (optional): illustrative renders ---------------------------------------------
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
+                                          open_world_hint=False), structured_output=False)
+    async def render_photo(project: str, preset: str = "studio", material: str = "matte", color: str = "#eeece6",
+                           fast: bool = False, layer_lines: bool = True, view: str = "iso",
+                           azimuth: float | None = None, elevation: float | None = None, zones: bool = True,
+                           ctx: Context = None) -> list:
+        """Render a photo-real image. A realistic-looking render of the current revision's exported STL, made by Blender headless (if installed).
+        preset: studio (soft box, light backdrop) | desk (wooden desk) | dark (graphite, rim light).
+        material: matte (PLA) | petg (gloss) | silk (silk PLA) | gloss (paint, clear coat) | carbon (carbon twill,
+        clear coat) | smoke (smoked polycarbonate) | rubber | metal. color: hex, e.g. "#3d6fb6".
+        view: iso | front | back | left | right | top | three_quarter | three_quarter_back, or azimuth/elevation in
+        degrees (azimuth from +X toward +Y, as in render: "front" looks from -Y, so a product facing +X shows its face
+        at azimuth 0). Render a styled product from at least three angles before you judge it.
+        zones: when the design declares appearance() (material zones: a smoked visor, rubber trim, a carbon shell),
+        each zone gets its own material; the rest takes material/color.
+        layer_lines draws faint lines at the slicer's layer height when a process preset is selected.
+        fast=True uses EEVEE instead of Cycles. Without a GPU (a VM, a software display adapter) it renders with
+        Cycles on the CPU, and a crash on the GPU renders again on the CPU; the result's device says which.
+        Cached per geometry and settings. This is an illustration with
+        invented light and material, not a photo of a print: never present it as evidence of anything."""
+        st = studio()
+        from . import photo
+        m = await _run(lambda: photo.render(st, st.load(project), preset, material, color, fast, layer_lines,
+                                            view=view, azimuth=azimuth, elevation=elevation, use_zones=zones))
+        f = st.dir(project) / "artifacts" / "photo" / m["file"]
+        act(project, "look", f"Rendered in Blender ({m['preset_label']}, {m['finish_label']})", ctx)
+        lh = m["layer"]
+        caption = (f"{m['label']}. r{m['rev']:02d}, {m['preset_label']} · {m['finish_label']} {m['color']}, "
+                   f"{m['engine']} on {m['device']}, {m['samples']} samples, Blender {m['blender']}"
+                   + (f", layer lines at {lh['mm']:g} mm ({lh['note']})" if lh.get("mm") else "")
+                   + f", view {m.get('view', 'iso')}"
+                   + ("; zones " + ", ".join(f"{'+'.join(z['features'][:3])}: {z['finish'] or material}"
+                                             for z in m["zones"]) if m.get("zones") else "")
+                   + (" (cached)" if m.get("cached") else f", {m['seconds']:.0f} s") + f". File: {f}")
+        return [Image(path=f), caption]
+
+    # ---- design tools: variants, share card, revision history (form/variants.py, form/share.py) ----
+    @mcp.tool(annotations=RW)
+    async def save_variant(project: str, name: str, values: dict[str, float] | None = None, rev: int | None = None,
+                           note: str = "", ctx: Context = None) -> dict:
+        """Save a named variant of the design ("Travel version", "Thick walls"): a complete set of parameter values kept
+        in the project next to the revisions. values are changes on top of the head (or of rev); leave them out to save
+        the head (or rev) as it is. The candidate is built before it is saved; saving a name again replaces it. Nothing
+        is committed: promote a variant in Form Studio or with `form variants promote`."""
+        st = studio()
+        from . import variants
+        v = await _run(lambda: variants.save(st, st.load(project), name, values, rev, note, _origin(ctx).replace("agent:", "") or "agent"))
+        act(project, "variant", f"Saved variant “{v['name']}”", ctx)
+        return v
+
+    @mcp.tool(annotations=RO)
+    async def list_variants(project: str) -> dict:
+        """List variants. The head and every saved variant side by side: size and volume (computed), print time and grams (simulated,
+        only when the variant is a revision with a current slice), fit yield (modelled), checks, and each variant's
+        differences from the head."""
+        st = studio()
+        from . import variants
+        return await _run(lambda: variants.board(st, st.load(project)))
+
+    @mcp.tool(annotations=RO, structured_output=False)
+    async def share_card(project: str, picture: str = "model", ctx: Context = None) -> list:
+        """Make a share card image. A 1600 x 900 share image of the head revision: the part with dimension lines, its name, size and volume
+        (computed), print time and grams (simulated; only if the slice is current), checks, the revision and
+        "Designed with FORM". picture: "model" (kernel geometry) or "photo" (the newest current Blender render, an
+        illustration). The card states only what FORM knows; it is not evidence of a print."""
+        st = studio()
+        from . import share
+        c = await _run(lambda: share.card(st, st.load(project), picture=picture))
+        act(project, "look", "Made the share card", ctx)
+        rows = "; ".join(f"{r['k']}: {r['v']}" + (f" [{r['tag']}]" if r["tag"] else "") for r in c["facts"]["rows"])
+        return [Image(path=c["file"]), f"Share card for {c['facts']['name']} r{c['rev']:02d}. {rows}. File: {c['file']}"]
+
+    # ---- project housekeeping: rename, duplicate, delete (Studio.rename_project and friends) ----
+    @mcp.tool(annotations=RW)
+    async def rename_project(project: str, name: str, ctx: Context = None) -> dict:
+        """Change a project's display name (up to 80 characters). The project id stays the same, so links, files and
+        releases keep working. Returns the project's summary: id, name, recipe, head, revisions, updated, approved_rev."""
+        st = studio()
+        row = await _run(st.rename_project, project, name)
+        act(project, "project", f"Renamed to “{row['name']}”", ctx)
+        return row
+
+    @mcp.tool(annotations=RW)
+    async def duplicate_project(project: str, name: str | None = None, ctx: Context = None) -> dict:
+        """Copy a project with its revisions, variants and built outputs under a new id (from the new name; default
+        "<old name> copy"). The copy is not approved: approvals and release folders belong to the original and are not
+        copied. Returns the new project's summary; use its id from then on."""
+        st = studio()
+        row = await _run(st.duplicate_project, project, name)
+        act(row["id"], "project", f"Copied from {project} as “{row['name']}”", ctx)
+        _made(row["id"], "duplicate_project")
+        return row
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False))
+    async def delete_project(project: str, ctx: Context = None) -> dict:
+        """Delete a project by moving its whole folder to the trash folder inside the projects folder
+        (<projects folder>/.trash/<id>-<UTC time>). Nothing is erased, and moving the folder back restores it, but the
+        project disappears from FORM. Ask the user first and only call this after they said yes to deleting this
+        project. Returns {ok, id, trash}: tell the user the trash path. Outside Form Studio's chat, a client with
+        its own forms (MCP elicitation) asks the person to confirm first; declined: {ok: false, refused}."""
+        from . import elicit
+        st = studio()
+        if elicit.available(ctx):
+            def who():
+                pid = st._pid(project)
+                if not (st.dir(pid) / "project.json").exists() and not (st.dir(pid) / "project.json.bak").exists():
+                    raise StudioError("Unknown project.", status=404)
+                try:
+                    return pid, st.load(pid).get("name") or pid
+                except Exception:
+                    return pid, pid
+            pid, name = await _run(who)
+            r = await elicit.form(ctx, "confirm", elicit.delete_message(name, pid, st.root / ".trash"),
+                                  elicit.CONFIRM_DELETE)
+            if elicit.pending(r):
+                return r
+            if r is not None and not (r.accepted and r.content.get("confirm") is True):
+                return {"ok": False, "id": pid, "refused": "The person did not confirm deleting this project.",
+                        "note": "Nothing was moved. Do not ask again unless the person brings it up."}
+        res = await _run(st.delete_project, project)
+        act(None, "project", f"Moved {project} to the trash folder", ctx)
+        return res
+
+    # ---- printers: every printer the user set up in any installed slicer (engine workstream, form/printers.py) ----
+    @mcp.tool(annotations=RO)
+    async def list_printers(project: str | None = None, printer: str | None = None) -> dict:
+        """List printers. Every printer set up in every installed slicer (the user's own presets and the system printers they enabled),
+        with slicer, bed size and nozzle, plus the default printer. With `project`: which printer that design uses and
+        why (its own choice, the default, or the slicer's selection). With `printer` ("<kind>:<printer name>", the id from
+        this list): the filaments and processes that printer can use."""
+        def go():
+            from . import printers
+            st = studio()
+            if printer:
+                kind, _, name = printer.partition(":")
+                try:
+                    return printers.options(st.cfg, kind, name)
+                except printers.PrinterError as e:
+                    raise StudioError(e.message, e.hint)
+            out = printers.inventory(st.cfg)
+            if project:
+                out["project"] = {"id": project, **st.printer_state(st.load(project))}
+            return out
+        return await _run(go)
+
+    @mcp.tool()
+    async def choose_printer(printer: str, project: str | None = None, filament: str = "", process: str = "",
+                             default: bool = False, ctx: Context = None) -> dict:
+        """Use a printer for one design (`project`) or as the default for designs without their own choice
+        (`default=True`, written to studio.toml after a backup). `printer` is an id from list_printers ("bambu:Bambu Lab
+        A1 mini 0.4 nozzle"); "" with a project clears its choice. Filament and process default to what the slicer would
+        pick for that printer. Slicing and the bed-size and nozzle checks follow the choice; the slice goes stale.
+        Ask the user which printer before calling this."""
+        _need_printing()
+        def go():
+            from . import printers
+            st = studio()
+            choice = None
+            if printer:
+                kind, _, name = printer.partition(":")
+                choice = {"kind": kind, "machine": name, "filament": filament, "process": process}
+            if default:
+                try:
+                    done = printers.set_default(st.cfg, choice)
+                except Exception as e:
+                    raise StudioError(str(getattr(e, "message", e)), getattr(e, "hint", ""))
+                st.slicer_info(refresh=True)
+                return {"default": done["default"], "path": done["path"], "backup": done["backup"]}
+            if not project:
+                raise StudioError("Give a project, or default=True.")
+            return st.set_printer(project, choice, by=_origin(ctx).replace("agent:", "") or "agent")
+        res = await _run(go)
+        act(project, "printer", f"Printer: {printer or 'default'}", ctx)
+        return res
+
+    # ---- talking with the person (chat workstream): ask_user, suggest_replies ---------------------------------
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False), meta=ALWAYS)
+    async def ask_user(question: str, choices: list[str] | None = None, multi_select: bool = False,
+                       allow_text: bool = True, why: str = "", kind: str = "question", ctx: Context = None) -> dict:
+        """Ask the person one question and wait for the answer. Use it only when the answer changes the design
+        and you cannot find it yourself: a measurement that sets a fit or a load, or an intent you cannot tell
+        apart (which device, which side opens). At most a few questions per task; ask them one at a time.
+        choices: up to 8 short options shown as buttons (multi_select lets the person pick several);
+        allow_text lets them type their own answer; why: one line on what the answer changes.
+        kind="confirm" shows an approval card (choices default to Yes / No) before an action the person
+        should agree to. Returns {answered, answer, choices, text} or, when nobody answered, {answered: false,
+        reason, note}: then continue with safe assumptions marked assumed. Outside Form Studio's chat the question
+        is shown in your client's own form when it supports one (MCP elicitation); otherwise nobody can answer
+        here and the result tells you to ask in your own interface."""
+        from . import ask as ask_mod
+        from . import elicit
+        try:
+            q = ask_mod.question(question, choices, multi_select, allow_text, why, kind)
+        except ask_mod.AskError as e:
+            raise ToolError(str(e))
+        return await elicit.ask(ctx, q)
+
+    @mcp.tool(annotations=RW)
+    async def ask_measurement(project: str, param: str, question: str, where: str = "", unit: str = "mm",
+                              tolerance_mm: float | None = None, diagram: dict | None = None, image: str | None = None,
+                              mark: list[float] | None = None, ctx: Context = None) -> dict:
+        """Ask the person to measure one dimension of the design, and wait. Form Studio shows a measurement card:
+        the question, where to measure (where, e.g. "across the widest part of the phone, without the case"), the
+        precision that matters (tolerance_mm), a diagram ({"shape": "box"|"cylinder"|"hole"|"gap"|"thickness",
+        "axis": "x"|"y"|"z"|"d"}) and optionally a picture: image is an absolute path to a PNG or JPEG (a render, or
+        the person's photo) with mark = [x0, y0, x1, y1] (0..1) outlining where to measure. The person types the
+        number and says how they measured it (calipers, ruler, tape, or estimate). The answer becomes a new revision
+        of the design with provenance measured (calipers sigma 0.05 mm, ruler 0.5, tape 1.0) or, for an estimate,
+        assumed. One question at a time. Returns {answered, value, unit, method, source, rev}; when nobody answered,
+        {answered: false, reason, note}. Outside Form Studio's chat it is asked in your client's own form when it
+        supports one (value, calipers / ruler / datasheet, or skipped; a datasheet value is recorded as specified);
+        otherwise it tells you to ask in your own interface."""
+        from . import ask as ask_mod
+        from . import elicit, start
+        import os as _os
+        import shutil as _sh
+        st = studio()
+
+        def check():
+            p = st.load(project)
+            head = st.rev(p)
+            if param not in head["values"]:
+                raise StudioError(f"“{param}” is not a parameter of {project}.", "get_project lists the parameters.")
+            try:
+                spec = st.recipe(p).spec(param)
+                bounds = (float(spec.min), float(spec.max))
+            except Exception:
+                bounds = (None, None)
+            return head["values"][param], bounds
+        current, (lo, hi) = await _run(check)
+        folder = _os.environ.get(ask_mod.ENV_DIR)
+        qid = ask_mod.new_id()
+        ext = None
+        if image:
+            src = Path(image).expanduser()
+            ext = src.suffix.lower().lstrip(".")
+            if not src.is_absolute() or not src.is_file() or ext not in ("png", "jpg", "jpeg"):
+                raise ToolError("image must be the absolute path of a PNG or JPEG file.")
+        try:
+            q = ask_mod.measure_question(question, project, param, where, unit, tolerance_mm, diagram,
+                                         f"{qid}.{ext}" if ext else None, mark, current)
+        except ask_mod.AskError as e:
+            raise ToolError(str(e))
+        if not folder:
+            r = await elicit.form(ctx, "measurement", elicit.measurement_message(q), elicit.measurement_schema(q, lo, hi))
+            if r is None:
+                return {**ask_mod.unreachable(q), "param": param, "current": current, "where": q["where"]}
+            if elicit.pending(r):
+                return r
+            got = elicit.measurement_reply(q, r, lo, hi)
+            if isinstance(got, dict):
+                return got
+            rec = await _run(elicit.record_measurement, st, project, param, *got)
+            return elicit.measurement_result(q, rec)
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        if ext:
+            _sh.copyfile(Path(image).expanduser(), Path(folder) / f"{qid}.{ext}")   # before the question appears
+        timeout = ask_mod.timeout_from_env()
+        ask_mod.post(Path(folder), q, timeout, qid=qid)
+        st_, extra = await elicit.wait_folder(Path(folder), qid, timeout)
+        res = ask_mod.measure_result(q, st_, extra)
+        if res.get("answered") and res.get("value") is not None and not res.get("rev") and res.get("method"):
+            # answered where nothing committed it (a terminal): record it here, the same way the app does
+            rec = await _run(start.apply_measurement, st, project, param, res["value"], res["method"])
+            res = {**res, "rev": rec["rev"], "source": rec["source"],
+                   "note": ask_mod.measure_result(q, st_, {**(extra or {}), **rec})["note"]}
+        return res
+
+    # ---- concepts first (form/concepts.py) --------------------------------------------------------------------
+    @mcp.tool(annotations=RW)
+    async def propose_concepts(name: str, concepts: list[dict], brief: str = "", group: str | None = None,
+                               run: bool = True, ctx: Context = None) -> dict:
+        """Propose concepts. For a new idea: build 2-4 genuinely different concepts as real designs, so the person can pick one.
+        concepts: [{"title": short name, "rationale": one line on the approach, "source": design code as for
+        create_design (see design_guide), "language": "python", "values": {...} or null, "material": "PETG" | "AL-6061" | ...
+        (optional; set_appearance's keys)}]. Give each concept the material it would be made in: its card shows the mass
+        (computed on the B-rep in that material; without one a print concept is shown in PLA, marked assumed). Make them different
+        structural approaches (how it holds, mounts, opens), not size variants. Each becomes its own project
+        ("<name> · A", "· B", ...). A concept that fails to build comes back in "failed" with its error; the others are
+        kept. group: an open group's id to add concepts to (at most 6 in a group), e.g. one mixed concept when the
+        person asks for "the base of A with the hook of C". With run=True each is exported and checked.
+        Returns the board: {id, name, state, members: [{project, letter, title, rationale, numbers}], failed};
+        numbers: size, volume, mass_g with its material and how it is known."""
+        from . import concepts as concepts_mod
+        st = studio()
+        by = _origin(ctx).replace("agent:", "") or "agent"
+        act(None, "design", f"Building concepts for {name}", ctx)
+        from . import conversations
+        # concepts this conversation proposes while its own group is open join that group: one picker, never two
+        res = await _run(concepts_mod.create, st, name, concepts, brief, group, None, by, conversations.env_conversation())
+        if run:
+            jobs = [st.run(m["project"]) for m in res["members"] if not m.get("trashed") and not m.get("error")]
+            t0 = time.time()
+            for j in jobs:
+                await _wait_job(st, j, max(1.0, 60 - (time.time() - t0)))
+            res = {**await _run(concepts_mod.board, st, res["id"]), "failed": res["failed"]}
+        _made(None, "propose_concepts", role="concept", group=res["id"])
+        for m in res.get("members") or []:              # each concept is listed, not put in front: the person picks
+            if m.get("project") and not m.get("trashed"):
+                _made(m["project"], "propose_concepts", role="concept", group=res["id"])
+        res["note"] = ("Stop here and let the person pick in Form Studio's concepts view. If they pick in words, call "
+                       "pick_concept(group, project). If they ask for a mix (\"the base of A with the hook of C\"), call "
+                       "propose_concepts(name, [one mixed concept], group=\"" + res["id"] + "\").")
+        return res
+
+    @mcp.tool(annotations=RW)
+    async def pick_concept(group: str, project: str, keep_others: bool = False, ctx: Context = None) -> dict:
+        """Pick a concept. The person picked a concept (in words; in the app they pick on the board). The picked project takes the
+        group's name, records the choice and becomes the conversation's design; the other concepts stay as its alternatives
+        (in its family, never separate designs) unless keep_others keeps them as designs of their own.
+        Then refine the picked design with update_design. Only call this when the person said which one."""
+        from . import concepts as concepts_mod
+        st = studio()
+        res = await _run(concepts_mod.pick, st, group, project, keep_others, _origin(ctx).replace("agent:", "") or "agent")
+        _made(project, "pick_concept", group=group)
+        return res
+
+    @mcp.tool(annotations=RW)
+    async def dismiss_concepts(group: str, keep: str = "all", ctx: Context = None) -> dict:
+        """Dismiss concepts. The person wants none of the concepts picked: close the group without a pick. keep="all" keeps every
+        concept as an ordinary design; keep="none" moves them all to the trash (recoverable). Only call this when
+        the person said so."""
+        from . import concepts as concepts_mod
+        st = studio()
+        return await _run(concepts_mod.dismiss, st, group, keep, _origin(ctx).replace("agent:", "") or "agent")
+
+    @mcp.tool(annotations=RO)
+    async def list_concepts(group: str = "") -> dict:
+        """List concepts. Open concept groups ({groups: [...]}, newest first), or one group's board with group=<id>."""
+        from . import concepts as concepts_mod
+        st = studio()
+        if group:
+            return await _run(concepts_mod.board, st, group)
+        return {"groups": await _run(concepts_mod.groups, st, "open")}
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+    async def suggest_replies(options: list[str]) -> dict:
+        """Offer up to 3 short follow-up messages the person might send next (each under 80 characters, written
+        as the person would say it, e.g. "Make the walls 2 mm"). Form Studio's chat shows them as buttons under
+        your reply. Call it at most once, at the end of a reply, and only with useful next steps."""
+        from . import ask as ask_mod
+        opts = ask_mod.clean_suggestions(options)
+        return {"shown": opts, "note": "Shown as buttons under your reply when this runs in Form Studio's chat."}
+
+    # ---- home workstream: starters, recipe library, archives (form/starters.py, recipe_lib.py, bundle.py) ----
+    def _home(fn, *a, **kw):
+        from .home_api import _call
+        return _call(fn, *a, **kw)
+
+    @mcp.tool(annotations=RO)
+    async def list_starters() -> dict:
+        """List starter ideas. Ideas for what this person might design next, ranked from what they already design (the building blocks
+        and kinds of part in their projects, their printer and material, what they pinned or used):
+        {prompts: [{id, text, source, pinned}], briefs: [...]}. Offer them as suggestions when the person asks what to
+        make; they edit the list with `form starters`."""
+        from . import starters
+        st = studio()
+        return await _run(starters.for_studio, st)
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+    async def recipe_library(q: str = "", section: str = "", tag: str = "") -> dict:
+        """Search the recipe library: built-in recipes and recipes the person installed ("mine"), to find a building
+        block to start a design from. section: builtin | mine. Recipes are internal building blocks: use one when it
+        fits, but do not offer the library to the person. Installing code is the person's decision and happens only
+        with `form recipes install`, after they review the source and its SHA-256."""
+        from . import recipe_lib
+        st = studio()
+        def go():
+            lib = recipe_lib.everything(st.root, st.recipes.builtins())
+            return {"recipes": recipe_lib.search(lib["items"], q, section, tag)}
+        return await _run(go)
+
+    # ---- recipe sharing (form/recipe_share.py): packages are written locally; nothing is posted ----
+    @mcp.tool(annotations=RW)
+    async def export_recipe(recipe: str, path: str | None = None, ctx: Context = None) -> dict:
+        """Write an installed ("mine") recipe as one .formrecipe file: its code, meta.json (parameters, author, tags,
+        the code's SHA-256) and preview.png drawn from a real build at its defaults. Returns {file, bytes, sha256}.
+        Nothing is uploaded; the person shares the file however they like."""
+        from pathlib import Path as _P
+
+        from . import recipe_share
+        st = studio()
+        out = _P(path).expanduser() if path else st.root / "shared-recipes"
+        if not path:
+            out.mkdir(parents=True, exist_ok=True)
+        return await _run(_home, recipe_share.export, st, recipe, out)
+
+    @mcp.tool(annotations=RW)
+    async def design_as_recipe(project: str, title: str = "", summary: str = "",
+                               ranges: dict[str, list[float]] | None = None) -> dict:
+        """Turn a design's current code into a recipe whose defaults are the design's values; ranges narrow a
+        parameter's range ({key: [min, max]}, never wider than the code's own). It is built once and compared with the
+        design (check.same_volume). Returns the code and its SHA-256 for the person to review; installing it is their
+        decision, in the app or with `form recipes derive <project> --install --sha256 <hex>`."""
+        from . import recipe_share
+        st = studio()
+        rg = {k: (v[0], v[1]) for k, v in (ranges or {}).items() if len(v) == 2}
+        d = await _run(_home, recipe_share.derive, st, project, title, summary, rg)
+        return {k: d[k] for k in ("title", "summary", "kind", "sha256", "source", "check", "param_list", "problems")}
+
+    @mcp.tool(annotations=RW)
+    async def export_project(project: str, path: str | None = None, conversations: bool = True, ctx: Context = None) -> dict:
+        """Write the project, its conversations and the code its revisions were built from to one .formstudio file
+        (default: <projects folder>/<project>.formstudio). Returns {file, bytes}. Nothing is uploaded."""
+        from pathlib import Path as _P
+
+        from . import bundle
+        st = studio()
+        f = await _run(_home, bundle.export_project, st, project, _P(path).expanduser() if path else None, conversations)
+        act(project, "project", f"Exported to {f.name}", ctx)
+        return {"file": str(f), "bytes": f.stat().st_size}
+
+    @mcp.tool(annotations=RW)
+    async def import_project(path: str, ctx: Context = None) -> dict:
+        """Import a .formstudio or .formproj archive (or a conversation .json) from an absolute path. The archive is
+        checked first; a project or conversation id that already exists gets a new one. Returns the new ids."""
+        from pathlib import Path as _P
+
+        from . import bundle
+        st = studio()
+        res = await _run(_home, bundle.import_file, st, _P(path))
+        if res.get("id"):
+            act(res["id"], "project", f"Imported “{res['name']}”", ctx)
+            if (st.root / str(res["id"]) / "project.json").is_file():     # a project, not a conversation
+                _made(res["id"], "import_project")
+        return res
+
+    @mcp.tool(annotations=RO)
+    async def export_conversation(conversation: str, format: str = "md") -> dict:
+        """Export a conversation. A saved conversation as Markdown (format="md", to read or share) or JSON (format="json", to import again)."""
+        from . import bundle
+        st = studio()
+        if format == "json":
+            return await _run(_home, bundle.conversation_json, st.root, conversation)
+        return {"markdown": await _run(_home, bundle.conversation_markdown, st.root, conversation)}
+
+    # Blender as an editor and a baker (never the geometry authority): model_mesh streams each op's level-2 preview
+    # into the app as a draft (Studio._draft_sink), game_asset derives LODs, UVs, bakes and collision from a design.
+    from .adapters import blender_model
+    from . import game
+    blender_model.register(mcp, studio, _run)
+    game.register(mcp, studio, _run)
+    from . import studies                     # the Bench: list_studies, run_study, get_study (form/studies.py)
+    studies.register_mcp(mcp, studio, _run)
+    from .fea import tools as fea_tools       # strength studies: strength_study, get_strength_study (form/fea)
+    fea_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .calc import tools as calc_tools     # engineering calculators that write geometry: calculate (form/calc)
+    calc_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import knowledge_tools             # project knowledge and search everything (form/knowledge.py)
+    knowledge_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .makers import tools as maker_tools  # makers' generators: make_name_tag, make_lithophane, ... (form/makers)
+
+    def _maker_made(pid, tool, ctx):
+        act(pid, "project", f"Made by {tool}", ctx)
+        _made(pid, tool)
+    maker_tools.register_tools(mcp, studio, _run, RW, made=_maker_made)
+    from .generate import tools as gen_tools  # image or words to a mesh to CAD: mesh_generators, generate_mesh
+    gen_tools.register_tools(mcp, studio, _run, RO, RW, made=_maker_made)
+    from .printphys import tools as print_tools   # print physics: print_orient, print_strength, print_warp (form/printphys)
+    print_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .inverse import tools as inverse_tools   # inverse design: inverse_design, get_inverse_design (form/inverse)
+    inverse_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .topo import tools as topo_tools     # topology optimisation as features: topology_optimise, get_topology,
+    topo_tools.register_tools(mcp, studio, _run, RO, RW, _origin)      # apply_topology (form/topo)
+    from .stack import tools as stack_tools   # tolerance stack-up from the assembly: tolerance_stack, get_tolerance_stack
+    stack_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .lattice import tools as lattice_tools   # lattices and TPMS infill: lattice_properties, lattice_fill (form/lattice)
+    lattice_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .linkage import tools as linkage_tools   # four-bar synthesis: linkage_synthesis (form/linkage)
+    linkage_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import phototrace                  # a photo with a reference to a dimensioned profile: photo_profile
+    phototrace.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import multiphoto                  # several photos of one object to a parametric design: photos_to_cad
+    multiphoto.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import parts_tools                 # the parts catalogue and the cut-service specs (form/parts_tools.py)
+    parts_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from .scan import tools as scan_tools     # texture, mesh_quality, scan_check (form/texturing, form/procmesh, form/scan)
+    scan_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    from . import backup, reports
+    reports.register_mcp(mcp, studio, _run)
+    backup.register_mcp(mcp, studio, _run)
+    return mcp
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="form-mcp", description="Form Studio MCP server (stdio)")
+    ap.add_argument("--no-bench", action="store_true", help="do not serve the local bench web page")
+    a = ap.parse_args(argv)
+    from . import crash
+    crash.install("mcp")                                 # problem reports (form/crash.py): kept here, sent only with a yes
+    mcp = build()
+    st = studio()
+    from .capabilities import migrate_safely
+    migrate_safely(st.cfg)                               # once: people who already print keep printing
+    if not a.no_bench:
+        from .server import start_bench
+        S["bench"] = start_bench(st)
+    threading.Thread(target=lambda: _safe(st.kernel_id), daemon=True).start()   # warm the kernel
+    try:
+        mcp.run("stdio")
+    finally:
+        # the process ends: running jobs are cancelled and recorded so (never "kernel stopped unexpectedly" on the
+        # head), then no worker is started again (form/worker.py)
+        st.stop_jobs()
+    return 0
+
+
+def _safe(fn):
+    try:
+        fn()
+    except Exception:
+        pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())

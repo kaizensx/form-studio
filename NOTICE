@@ -1,0 +1,9 @@
+Form Studio
+Copyright (c) 2026 kaizensx.
+
+Form Studio is licensed under AGPL-3.0-or-later with the additional permission in LICENSE-EXCEPTION.md.
+The licence text is in LICENSE (the GNU Affero General Public License, version 3, unchanged).
+
+One optional component is not under the AGPL: form/recon/cadfit/ (CADFit) is under CC BY-NC 4.0, non-commercial,
+included with its author's permission (form/recon/cadfit/LICENSE and PERMISSION.md). Other third-party material and
+the libraries the app ships are listed in THIRD_PARTY_NOTICES.md.

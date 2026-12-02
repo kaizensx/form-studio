@@ -1,0 +1,169 @@
+name: Upstream radar
+
+# For every pinned library (the module environments' pins, form/modules/envs.py) and every program in the lock: the
+# versions upstream published since ours, their release notes (what changed, breaking changes, security), what we could
+# integrate, the security advisories (OSV for PyPI packages, GitHub for the programs), the compatibility watch's
+# verdict, and a recommendation: update now, wait or ignore (scripts/compat/radar.py).
+#
+# The reports are issues on the private operations repository kaizensx/form-studio-ops, so the projects' names stay
+# out of public view. Weekly: every item with something newer. Daily: only items with an advisory against the pinned
+# version, so a new advisory is reported the day it is published (GitHub has no event for another project's advisory).
+# A library whose new version passes our tests gets a lock-bump pull request on this repository.
+#
+# Secret: FORM_OPS_TOKEN (docs/WORKFLOW.md). Without it the reports are kept as an artifact of the run.
+on:
+  schedule:
+    - cron: "23 5 * * 1"         # weekly: the full radar
+    - cron: "53 5 * * *"         # daily: new advisories only
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Post every report (not only the ones with advisories)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-radar
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      libs: ${{ steps.libs.outputs.libs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Scan upstream
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/radar"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/compat.json" \
+            https://raw.githubusercontent.com/kaizensx/form-studio-modules/compat/compat.json || rm -f "$RUNNER_TEMP/compat.json"
+          python scripts/compat/radar.py scan --out "$RUNNER_TEMP/radar/radar.json" --compat "$RUNNER_TEMP/compat.json"
+          python scripts/compat/radar.py report --scan "$RUNNER_TEMP/radar/radar.json" --out-dir "$RUNNER_TEMP/radar/reports"
+      - name: Libraries to try at their newest version
+        id: libs
+        run: |
+          python - "$RUNNER_TEMP/radar/radar.json" >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, sys
+          items = json.load(open(sys.argv[1]))["items"]
+          libs = [{"package": i["name"], "version": i["newer"][0], "modules": sorted(set(i["modules"]))}
+                  for i in items if i["kind"] == "library" and i.get("newer")]
+          print("libs=" + json.dumps({"include": libs[:8]}))
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: radar
+          path: ${{ runner.temp }}/radar
+          retention-days: 90
+      - name: Post the reports (private operations repository)
+        env:
+          GH_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          FULL: ${{ github.event.schedule == '23 5 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "FORM_OPS_TOKEN is not set: the reports stay an artifact of this run."; exit 0; fi
+          python - "$RUNNER_TEMP/radar/reports" "$FULL" <<'EOF'
+          import json, pathlib, subprocess, sys
+          repo, d, full = "kaizensx/form-studio-ops", pathlib.Path(sys.argv[1]), sys.argv[2] == "true"
+          scan = {i["id"]: i for i in json.load(open(d.parent / "radar.json"))["items"]}
+          for r in json.load(open(d / "index.json")):
+              if not full and not scan[r["id"]].get("advisories_current"):
+                  continue
+              seen = subprocess.run(["gh", "issue", "list", "--repo", repo, "--state", "all", "--search",
+                                     f'"{r["title"]}" in:title', "--json", "number"], capture_output=True, text=True)
+              if seen.returncode == 0 and json.loads(seen.stdout or "[]"):
+                  print("reported before: " + r["title"])
+                  continue
+              subprocess.run(["gh", "issue", "create", "--repo", repo, "--title", r["title"],
+                              "--body-file", str(d / r["file"])], check=True)
+          EOF
+
+  library:
+    needs: scan
+    if: ${{ needs.scan.outputs.libs != '' && needs.scan.outputs.libs != '{"include":[]}' && (github.event.schedule == '23 5 * * 1' || github.event_name == 'workflow_dispatch') }}
+    name: ${{ matrix.package }} ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write          # the lock-bump branch
+      pull-requests: write     # its pull request
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: ${{ fromJSON(needs.scan.outputs.libs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-form
+        id: form
+        with:
+          extras: parts
+      - name: The module pins at the new version, and the module's environment built from them
+        id: try
+        env:
+          PY: ${{ steps.form.outputs.python }}
+          PACKAGE: ${{ matrix.package }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          "$PY" scripts/compat/radar.py bump-lib --package "$PACKAGE" --version "$VERSION"
+          "$PY" - <<'EOF'
+          import json, os, subprocess, sys
+          sys.path.insert(0, ".")
+          from form.modules import envs
+          pkg = os.environ["PACKAGE"].lower()
+          mods = [m for m, s in envs.SPECS.items() if any(p.lower().startswith(pkg + "==") for p in s["pins"])]
+          ok = True
+          for m in mods:
+              venv = os.path.join(os.environ["RUNNER_TEMP"], "env-" + m)
+              subprocess.run(["uv", "venv", "--python", "3.12", venv], check=True)
+              py = os.path.join(venv, "bin", "python")
+              r = subprocess.run(["uv", "pip", "install", "--python", py, *envs.SPECS[m]["pins"]])
+              if r.returncode:
+                  print(f"{m}: the pins do not install together"); ok = False; continue
+              r = subprocess.run([py, "-c", envs.SPECS[m]["check"]], env={**os.environ, "PYTHONPATH": "."})
+              print(f"{m}: {'imports' if r.returncode == 0 else 'does not import'}"); ok = ok and r.returncode == 0
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"ok={'true' if ok else 'false'}\nmodules={','.join(mods)}\n")
+          EOF
+      - name: Our tests with it
+        if: steps.try.outputs.ok == 'true'
+        env:
+          PY: ${{ steps.form.outputs.python }}
+        run: |
+          cd tests
+          FORM_SKIP_UI=1 "$PY" -m unittest test_modules_lock test_modules_apps test_modules_mirror test_compat_watch
+      - name: Rebuild the lock (resolved again with the new pin) and open the pull request
+        if: steps.try.outputs.ok == 'true'
+        env:
+          PY: ${{ steps.form.outputs.python }}
+          PACKAGE: ${{ matrix.package }}
+          VERSION: ${{ matrix.version }}
+          MODULES: ${{ steps.try.outputs.modules }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          branch="radar-${PACKAGE}-${VERSION}"
+          if git ls-remote --exit-code "https://github.com/${REPO}.git" "refs/heads/$branch" >/dev/null 2>&1; then
+            echo "$branch exists already"; exit 0
+          fi
+          "$PY" scripts/modules/build_mirror.py --modules resolve --resolve all --download linux-x86_64 --skip-data \
+            --out "$RUNNER_TEMP/mirror"
+          git config user.name "kaizensx"
+          git config user.email "186626266+kaizensx@users.noreply.github.com"
+          git switch -c "$branch"
+          git add form/modules/envs.py form/modules/lock.json
+          git commit -m "Modules: ${PACKAGE} ${VERSION} (the upstream radar; our tests pass with it)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$branch"
+          gh pr create --repo "$REPO" --base dev --head "$branch" --title "Modules: ${PACKAGE} ${VERSION}" --body \
+            "The upstream radar found ${PACKAGE} ${VERSION}. The module environments that pin it (${MODULES}) install and import with it, and the module tests pass. The lock is resolved again; the mirror needs a publish of the new lock (a new modules tag, scripts/modules/publish_mirror.py) before release. The full report is on the operations repository."

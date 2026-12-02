@@ -1,0 +1,40 @@
+{
+ "name": "Articulated desk lamp",
+ "purpose": "model",
+ "goal": "An articulated LED desk lamp of original design: a weighted base turned from a tense spline profile with a steel weight and a soft pad, a turret that swivels on a spigot, a lower arm of side plates joined by spacer tubes, a single tapering upper arm, torsion springs and knurled tension knobs at the shoulder and the elbow, a knurled knob at the head, and a sculpted head lofted through superellipse sections with vent slots, an LED board on posts and a recessed diffuser; cable guides through the arm spacers, a channel under the upper arm and an exit under the base.",
+ "requirements": [
+  "Swivel 150 degrees each way, shoulder from 30 back to 20 forward, elbow 35 each way, head tilt 40 each way, each through its whole range without touching anything",
+  "Knurled tension knobs at the shoulder, the elbow and the head",
+  "The exploded view shows the head's stack: shell, LED board, diffuser",
+  "14 separate parts in an assembly; no interference"
+ ],
+ "constraints": [
+  "Purpose: a 3D model for rendering; die-cast and turned aluminium, steel weight, brass knobs, opal polycarbonate diffuser",
+  "Stated assumption: the torsion springs are shown on their posts without legs; the LED board is an envelope"
+ ],
+ "assertions": [
+  {
+   "kind": "part_count",
+   "count": 14
+  },
+  {
+   "kind": "cylinder",
+   "d": 158,
+   "of": "boss",
+   "feature": "pad"
+  },
+  {
+   "kind": "cylinder",
+   "d": 20.2,
+   "of": "bore",
+   "feature": "base_cavity"
+  },
+  {
+   "kind": "cylinder",
+   "d": 127.2,
+   "of": "boss",
+   "feature": "weight"
+  }
+ ],
+ "style": "Deep green base and turret, warm white arms and head, brass knurled knobs, opal diffuser; tapering soft sections, a tense base profile"
+}

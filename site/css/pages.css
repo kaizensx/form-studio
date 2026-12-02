@@ -1,0 +1,284 @@
+/* Every page that is not the home page (docs, How we measure, Benchmarks, Build timings, Compatibility, Status,
+   404) in the home page's language: the app's tokens and glass (site.css), the same type scale, an eyebrow above
+   the title, headings that rise a word at a time, panels of glass with a quiet edge. Loaded after the page's own
+   sheet; site/tools/chrome.py stamps it into every page's head with js/page.js. */
+
+/* ---------- type: the home page's scale ---------- */
+.prose h1, .gallery-head h1, .ci-page h1, main > h1, .nf h1 {
+  font-size: clamp(2.4rem, 4.6vw, 3.7rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 600; color: var(--ink); text-wrap: balance; }
+.prose h1 + p, .prose .lede, .gallery-head p, .ci-page .lede { font-size: 18px; line-height: 1.6; color: var(--ink2); max-width: 44rem; }
+.prose h2 { font-size: clamp(1.5rem, 2.4vw, 1.9rem); letter-spacing: -.03em; line-height: 1.15; font-weight: 600; border-top: 0; padding-top: 0; margin-top: 64px; }
+.prose h3 { font-size: 1.15rem; letter-spacing: -.012em; font-weight: 600; }
+.prose { color: var(--ink2); }
+.pg-eye { display: inline-flex; gap: 12px; align-items: baseline; margin: 0 0 18px; font-family: var(--mono); font-size: 12px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--ink2); }
+.gallery-head .pg-eye, .prose .pg-eye, .ci-page .pg-eye { font-size: 12px; line-height: 1.4; max-width: none; color: var(--ink2); }
+.pg-eye span { color: var(--datum); }
+.pg-eye::after { content: ""; display: inline-block; width: 56px; height: 1px; margin-left: 4px; background: var(--rule3); transform-origin: left; vertical-align: middle;
+  transform: scaleX(0); transition: transform 1100ms var(--ease-expo, cubic-bezier(.16,1,.3,1)) 200ms; }
+.pg-eye.in::after, html:not(.js) .pg-eye::after { transform: scaleX(1); }
+
+/* the title rises a word at a time; the page's blocks fade up as they arrive (js/page.js) */
+.pg-title .w { display: inline-block; overflow: hidden; vertical-align: bottom; padding: .14em .04em .24em; margin: -.14em -.04em -.24em; }
+.pg-title.done .w, .reduce .pg-title .w { overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .pg-title .w { overflow: visible; } }
+@media print { .pg-title .w { overflow: visible; } .pg-title .w > span { transform: none !important; } }
+.pg-title .w > span { display: inline-block; transform: translateY(105%); transition: transform 900ms var(--ease-expo, cubic-bezier(.16,1,.3,1)); transition-delay: calc(var(--i) * 55ms); }
+.pg-title.in .w > span { transform: none; }
+@media (prefers-reduced-motion: reduce) { .pg-title .w > span, .js .pg-rise { transform: none !important; opacity: 1 !important; transition: none !important; } .pg-eye::after { transform: none; } }
+.reduce .pg-title .w > span, .reduce .pg-rise { transform: none !important; opacity: 1 !important; transition: none !important; }
+
+/* ---------- glass: every panel is the app's glass, a hover changes only the edge ---------- */
+.prose .tablewrap, .ci-scroll, .ci-tile, .ci-chart, .ci-card, .docs-start a, .pager a, .prose blockquote, .st-mirror > *, .ci-empty,
+.docs-search, .contribute, .alt > div, .search {
+  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid var(--edge); }
+.docs-start a:hover, .pager a:hover { border-color: var(--rule3); background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); }
+.prose th, .ci-matrix thead th, .ci-matrix tbody th { background: color-mix(in srgb, var(--plate2) 70%, transparent); }
+.prose tbody tr:hover td { background: var(--wash-hover); }
+
+/* code: a dark well inside glass, its language, a copy button */
+.code, .prose pre { background: color-mix(in srgb, var(--well) 88%, transparent); border: 1px solid var(--edge); }
+.code-h { background: color-mix(in srgb, var(--plate2) 60%, transparent); }
+.prose .code pre { background: transparent; border: 0; }
+.prose pre, .prose .code pre { font-size: 13.5px; line-height: 1.7; color: var(--ink); }
+.prose :not(pre) > code { background: color-mix(in srgb, var(--plate3) 70%, transparent); border: 1px solid var(--rule); color: var(--ink); white-space: nowrap; }
+/* a chip longer than a short line (js/page.js marks it) never breaks: where the column is narrower it scrolls within itself */
+.prose :not(pre) > code.long { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: bottom; scrollbar-width: none; }
+/* a code chip in a table stays whole (a file name never breaks per character); a table too wide for its column
+   scrolls sideways inside its own box, the rest of the page does not move */
+.prose td code, .prose th code { white-space: nowrap; overflow-wrap: normal; }
+.prose .tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.prose td { min-width: 0; }
+.prose td:first-child { min-width: 9rem; }
+.prose, .ci-page, .gallery { min-width: 0; overflow-wrap: break-word; }
+
+/* ---------- docs: a readable column, the menu and On this page beside it ---------- */
+.docs { padding-top: 32px; }
+.docs-nav a { color: var(--ink2); }
+.docs-nav a[aria-current="page"] { background: color-mix(in srgb, var(--plate3) 60%, transparent); box-shadow: inset 0 0 0 1px var(--edge); }
+.docs-nav .grp, .toc .cap, .crumbs, .crumbs a, .toc a, .toc .src, .toc .src a { color: var(--ink2); }
+.prose { max-width: 46rem; font-size: 16.5px; line-height: 1.75; }
+.docs .prose { max-width: 50rem; }
+.prose p, .prose li { color: var(--ink2); }
+.prose strong { color: var(--ink); }
+
+@media (max-width: 860px) { .dn { background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); border: 1px solid var(--edge); } }
+@media (min-width: 860.02px) { .dn { border: 0; background: none; } }
+
+/* search: the docs' titles and headings (docs/search.json, written by site/build.py) */
+.docs-search { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 12px; border-radius: var(--r-md); margin: 0 0 6px; }
+.docs-search svg { width: 15px; height: 15px; fill: none; stroke: var(--ink2); stroke-width: 1.8; }
+.docs-search input { min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: 400 14px var(--sans); }
+.docs-search input::placeholder { color: var(--ink2); }
+.docs-search kbd { font: 500 11px var(--mono); color: var(--ink2); border: 1px solid var(--rule2); border-radius: 6px; padding: 1px 6px; }
+.docs-search:focus-within { border-color: color-mix(in srgb, var(--datum) 55%, var(--edge)); }
+.docs-results { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; gap: 2px; max-height: 60vh; overflow-y: auto; }
+.docs-results[hidden] { display: none; }
+.docs-results a { display: grid; gap: 1px; padding: 8px 10px; margin: 0; border-radius: var(--r-sm); text-decoration: none; color: var(--ink); font-size: 14px; }
+.docs-results a span { font-size: 12px; color: var(--ink2); }
+.docs-results a:hover, .docs-results a.on { background: var(--wash-hover); }
+.docs-results .none { padding: 8px 10px; font-size: 13.5px; color: var(--ink2); }
+
+/* ---------- the data pages and How we measure: the same frame ---------- */
+.measure, .ci-page, .gallery { padding-top: 56px; }
+.ci-tile .k, .ci-tile .d, .ci-stamp, .ci-legend, .ci-cell span, .ci-history span, .ci-card h3 span { color: var(--ink2); }
+
+/* ---------- 404 ---------- */
+.lost { padding-top: 10vh; padding-bottom: 12vh; }
+.lost h1 { font-size: clamp(2.4rem, 4.6vw, 3.7rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 600; }
+
+/* ---------- Status: one card of glass per part, the versions as three tiles, an empty part as one calm line ---------- */
+#status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+#status > #st-generated { grid-column: 1 / -1; margin: 0 0 4px; font: 400 13px var(--sans); color: var(--ink2); }
+.st-card { min-width: 0; padding: 22px 24px 24px; border-radius: var(--r-xl); border: 1px solid var(--edge);
+  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); }
+.st-card:first-of-type { grid-column: 1 / -1; }
+.st-card .ci-sub { margin: 0 0 14px; font-size: 1.05rem; letter-spacing: -.01em; }
+.st-card .ci-stamp { font: 400 14px/1.6 var(--sans); color: var(--ink2); margin: 0 0 12px; }
+.st-card.empty .ci-stamp { margin: 0; }
+.st-card.empty .ci-sub::after { content: "Not run yet"; margin-left: 10px; vertical-align: 2px; font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink2); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--rule2); }
+.st-card .ci-scroll { margin: 0; }
+#st-versions.ci-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; border-radius: var(--r-md); overflow: hidden;
+  border: 1px solid var(--rule); background: var(--rule); }
+#st-versions > div { display: grid; gap: 4px; padding: 16px 18px; background: color-mix(in srgb, var(--plate1) 72%, transparent); min-width: 0; }
+#st-versions .k { font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+#st-versions b { font: 600 26px/1.15 var(--sans); letter-spacing: -.03em; color: var(--ink); }
+#st-versions b a { color: var(--ink); text-decoration: none; } #st-versions b a:hover { color: var(--datum); }
+#st-versions .none b { color: var(--ink2); font-weight: 500; }
+#st-versions .d { font-size: 13px; color: var(--ink2); }
+@media (max-width: 760px) { #status { grid-template-columns: minmax(0, 1fr); } #st-versions.ci-versions { grid-template-columns: minmax(0, 1fr); } .st-card { padding: 18px; } }
+
+/* ---------- Build timings and Compatibility: a section with nothing in it is not drawn; empty notes are calm text ---------- */
+.ci-trend:has(table:empty), .ci-trend:has(tbody:empty) { display: none; }
+.ci-page .ci-stamp { font: 400 14px/1.6 var(--sans); }
+.ci-empty { padding: 28px; border-radius: var(--r-xl); text-align: left; color: var(--ink2); font-size: 15px; }
+.ci-empty b { display: block; color: var(--ink); font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+.ci-empty span { display: block; }
+.ci-tile.none .v { color: var(--ink2); font-size: 20px; font-weight: 500; }
+.prose .code pre.more, .prose .tablewrap.more, .ci-scroll.more, main.prose > pre.more, .prose code.long.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+.docs .prose .code pre { font-size: 13px; }
+
+/* a table on a phone: one card per row, each value under its column's name (data-label, site/build.py) */
+@media (max-width: 600px) {
+  .prose .tablewrap { overflow: visible; border: 0; background: none; -webkit-mask-image: none; mask-image: none; }
+  .prose table, .prose tbody, .prose tr, .prose td { display: block; width: auto; }
+  .prose thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .prose tr { margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: var(--r-md);
+    background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); }
+  .prose td { min-width: 0; padding: 4px 0; border: 0; }
+  .prose td[data-label]::before { content: attr(data-label); display: block; font: 500 10px var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink2); margin-bottom: 2px; }
+  .prose td[data-label=""]::before { content: none; }
+  .prose td:first-child { min-width: 0; font-weight: 560; }
+  .prose tbody tr:hover td { background: none; }
+}
+
+/* a wide table (eight columns or more, js/page.js marks it) stacks the same way on a tablet or small laptop */
+@media (max-width: 1100px) {
+  .prose .tablewrap:has(table.stack) { overflow: visible; border: 0; background: none; -webkit-mask-image: none; mask-image: none; }
+  .prose table.stack, .prose table.stack tbody, .prose table.stack tr, .prose table.stack td { display: block; width: auto; }
+  .prose table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .prose table.stack tr { margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: var(--r-md);
+    background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); }
+  .prose table.stack td { min-width: 0; padding: 4px 0; border: 0; }
+  .prose table.stack td[data-label]::before { content: attr(data-label); display: block; font: 500 10px var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink2); margin-bottom: 2px; }
+  .prose table.stack td[data-label=""]::before { content: none; }
+  .prose table.stack td:first-child { min-width: 0; font-weight: 560; }
+  .prose table.stack tbody tr:hover td { background: none; }
+}
+
+/* one gap from a title to the paragraph under it on every page (about 18 px between the glyphs at 1440) */
+.prose h1.pg-title { margin-bottom: 30px; }
+.gallery-head h1.pg-title { margin-bottom: 14px; }
+.sc-head h1.pg-title { margin-bottom: 34px; }
+.lost h1.pg-title { margin-bottom: 22px; }
+@media (max-width: 760px) { .prose h1.pg-title { margin-bottom: 24px; } .gallery-head h1.pg-title { margin-bottom: 10px; } .sc-head h1.pg-title { margin-bottom: 26px; } }
+
+/* sponsoring: quiet, in the app's language (the heart takes the datum colour, nothing else asks for attention) */
+.foot .sponsor, .toc .src.sponsor a, .docs-sponsor { display: inline-flex; align-items: center; gap: 6px; }
+.foot .sponsor .ic, .toc .src.sponsor .ic, .docs-sponsor .ic, .h-sponsor .ic { width: 14px; height: 14px; fill: none; stroke: var(--datum); stroke-width: 1.8; }
+.toc .src.sponsor { margin-top: 8px; }
+.docs-sponsor { margin: 28px 0 0; font-size: 14px; color: var(--ink2); }
+.docs-sponsor a { margin-left: 4px; }
+
+/* How we measure and Benchmarks: the words keep a reading measure, the tables and code use the page's width, so a
+   wide table is never squeezed into the text column */
+.measure main.prose, main.prose { max-width: none; }
+main.prose > :is(p, ul, ol, h1, h2, h3, h4, blockquote, .pg-eye, .lede) { max-width: 46rem; }
+main.prose > :is(.tablewrap, pre, .code, table) { max-width: none; }
+main.prose td { overflow-wrap: break-word; }
+/* code that reads as text (commands, server instructions) soft-wraps; a drawing in code (box lines) keeps its lines
+   and scrolls in its box with a fading edge (site/build.py marks which) */
+main.prose pre, .prose .code.softwrap pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prose .code.softwrap pre code { display: block; }
+/* a wide table (eight columns or more): tighter cells */
+.prose table:has(th:nth-child(8)) :is(td, th) { padding: 9px 10px; font-size: 13.5px; }
+/* a row's reason (form bench publish): a line under the row, across the table */
+.prose tr.has-note > td { border-bottom: 0; padding-bottom: 4px; }
+.prose tr.note > td { padding-top: 0; color: var(--ink2); font-size: 13px; line-height: 1.5; }
+.prose tr.note > td::before { content: "Why: "; color: var(--ink); font-weight: 560; }
+@media (max-width: 600px) { .prose tr.note { margin-top: -10px; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; } .prose tr.note > td::before { content: none; } }
+/* a stacked wide table on a tablet: each card's fields in a grid; a row's reason joins the card above it */
+@media (min-width: 600.02px) and (max-width: 1100px) {
+  .prose table.stack tr:not(.note) { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 6px 18px; }
+}
+@media (max-width: 1100px) {
+  .prose table.stack tr.has-note { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 0; }
+  .prose table.stack tr.note { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; padding-top: 0; }
+  .prose table.stack tr.note > td::before { content: "Why: "; display: inline; font: inherit; letter-spacing: 0; text-transform: none; color: var(--ink); font-weight: 560; }
+}
+/* in a table, a long chip (a command with its options) wraps at its own spaces, so its column never pushes the rest
+   of the table out of view; a word is still never broken */
+.prose td code.long, .prose th code.long { display: inline; white-space: normal; overflow-wrap: normal; overflow: visible; max-width: none; }
+/* a three-column table of words: its two text columns share the width evenly, so neither is squeezed */
+@media (min-width: 600.02px) { .prose table:has(th:nth-child(3)):not(:has(th:nth-child(4))) :is(td, th):not(:first-child) { width: 40%; } }
+
+/* a docs table of seven columns or more: cards at every width, each card's fields in a grid */
+@media all {
+  :is(.tablewrap, .ci-scroll):has(table.stack-all) { overflow: visible; border: 0; background: none; -webkit-mask-image: none; mask-image: none; }
+  table.stack-all, table.stack-all tbody, table.stack-all tr, table.stack-all td { display: block; width: auto; }
+  table.stack-all thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table.stack-all tr { margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: var(--r-md);
+    background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); }
+  table.stack-all td { min-width: 0; padding: 4px 0; border: 0; }
+  table.stack-all td[data-label]::before { content: attr(data-label); display: block; font: 500 10px var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink2); margin-bottom: 2px; }
+  table.stack-all td[data-label=""]::before { content: none; }
+  table.stack-all td:first-child { min-width: 0; font-weight: 560; }
+  table.stack-all tbody tr:hover td { background: none; }
+}
+@media (min-width: 600.02px) { table.stack-all tr:not(.note) { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 6px 18px; } }
+/* a docs table of five or six columns: tighter cells */
+.docs .prose table:has(th:nth-child(5)):not(:has(th:nth-child(7))) :is(td, th) { padding: 9px 10px; font-size: 13.5px; }
+
+/* the docs menu: the pill of the current page sits inside the menu's box (which scrolls, so anything past its edges
+   would be cut); the labels and group names line up with the text in the pill, and a long label wraps */
+.docs-nav a, .docs-nav a[aria-current="page"] { margin-left: 0; padding: 6px 12px; white-space: normal; overflow-wrap: break-word; }
+.docs-nav .grp { padding-left: 12px; }
+.docs-nav a[aria-current="page"]::before { left: 4px; }
+.docs-nav { overflow-x: hidden; }
+.toc a { white-space: normal; overflow-wrap: break-word; }
+@media (max-width: 860px) { .docs-nav a, .docs-nav a[aria-current="page"] { padding: 6px 10px; } }
+
+/* ---------- Benchmarks (form bench publish): an index, a card per suite, each suite's detail closed by default ---------- */
+.bm-index { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 8px; }
+.bm-index a { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--edge);
+  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); color: var(--ink2); font-size: 13.5px; text-decoration: none; }
+.bm-index a:hover { color: var(--ink); border-color: var(--rule3); }
+.bm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 12px; margin: 0 0 8px; }
+.bm-card { display: grid; gap: 6px; align-content: start; padding: 18px 18px 16px; border-radius: var(--r-lg); border: 1px solid var(--edge);
+  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); text-decoration: none; color: var(--ink2); font-size: 13.5px; }
+.bm-card:hover { border-color: var(--rule3); }
+.bm-card b { color: var(--ink); font-size: 15.5px; font-weight: 600; line-height: 1.35; letter-spacing: -.01em; }
+.bm-chip { justify-self: start; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font: 600 11px var(--mono);
+  letter-spacing: .04em; white-space: nowrap; }
+.bm-chip.pass { color: var(--pass, #3ccf91); background: color-mix(in srgb, var(--pass, #3ccf91) 14%, transparent); }
+.bm-chip.fail { color: #e0705f; background: color-mix(in srgb, #e0705f 14%, transparent); }
+.bm-chip.pending { color: var(--ink2); background: var(--wash-hover); }
+.bm-suite { margin: 0 0 10px; scroll-margin-top: calc(var(--nav-h, 64px) + 20px); }
+.bm-suite > details { border-radius: var(--r-lg); border: 1px solid var(--edge); background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass); }
+.bm-suite > details > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px;
+  cursor: pointer; color: var(--ink); font-weight: 600; font-size: 16px; }
+.bm-suite > details > summary::-webkit-details-marker { display: none; }
+.bm-suite > details > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: 4px; border: solid var(--ink2); border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg); transition: transform 200ms var(--ease-out); }
+.bm-suite > details[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.bm-suite > details > summary .bm-t { flex: 1; min-width: 0; }
+.bm-suite > details > :not(summary) { margin-left: 18px; margin-right: 18px; }
+.bm-suite > details > :last-child { margin-bottom: 18px; }
+/* a long table shows ten rows at a time (js/page.js) and keeps its head in view while it fits its box */
+.prose tr.more-hidden { display: none !important; }
+.bm-more { display: flex; gap: 8px; margin: -8px 0 20px; }
+.bm-more button { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule2); background: transparent; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
+.bm-more button:hover { border-color: var(--rule3); background: var(--wash-hover); }
+.prose .tablewrap.fits { overflow: visible; }
+.prose .tablewrap.fits thead th { position: sticky; top: calc(var(--nav-b, 72px) + 8px); z-index: 2; background: var(--plate1); }
+.bm-card > span:not(.bm-chip) { color: var(--ink2); }
+.bm-card { color: var(--ink2) !important; }
+/* the status grids' heads stick under the floating nav as well, never behind it */
+.ci-matrix thead th { top: calc(var(--nav-b, 72px) + 8px); z-index: 2; }
+.ci-scroll:not(.fits) .ci-matrix thead th { top: 0; }
+.ci-scroll.fits { overflow: visible; }
+
+/* docs code, shown in full at the column's width (site/build.py decides the kind) */
+.prose .code.softwrap pre, .prose .code.shell pre { overflow-x: visible; }
+.prose .code.softwrap .ln { display: block; padding-left: 2ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prose .code.shell pre code { display: grid; grid-template-columns: fit-content(62%) minmax(14ch, 1fr); column-gap: 3ch; }
+.prose .code.shell .cmd, .prose .code.shell .cmt { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.prose .code.shell .cmd { padding-left: 2ch; text-indent: -2ch; }
+.prose .code.shell .cmd.all { grid-column: 1 / -1; }
+.prose .code.shell .cmt { color: var(--ink2); }
+.prose .code.drawing { container-type: inline-size; }
+.prose .code.drawing pre { overflow-x: auto; font-size: clamp(8px, calc((100cqw - 40px) / (var(--cols) * 0.62)), 13px); }
+.prose .code.reflow .reflow-body { padding: 14px 18px 4px; font-size: 14.5px; line-height: 1.65; color: var(--ink2); }
+.prose .code.reflow .reflow-body p, .prose .code.reflow .reflow-body ul { margin: 0 0 12px; }
+.prose .code.reflow .reflow-body ul { padding-left: 1.2em; }
+.prose .code.reflow .reflow-body li { margin: 0 0 6px; }
+/* a pinned table head is opaque: rows pass under it, never through it */
+.ci-scroll.fits .ci-matrix thead th, .prose .tablewrap.fits thead th { background: var(--plate1); box-shadow: 0 1px 0 var(--rule2); }
+.code > .copy-src { display: none !important; }

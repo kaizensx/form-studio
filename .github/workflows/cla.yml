@@ -1,0 +1,55 @@
+name: CLA
+
+# The contributor licence agreement (CLA.md), signed once per person. On a pull request from someone who has not
+# signed, a bot comment asks them to post the sign phrase; the signature (GitHub user name, pull request, date) is
+# kept in signatures/cla.json on the cla-signatures branch of this repository, and a "CLA" status shows on the pull
+# request. The maintainer and the dependency bots are on the allowlist.
+# pull_request_target lets the token comment and set the status on pull requests from forks. That is safe here
+# because nothing from the pull request is checked out or run: the only step is the pinned action, reading the
+# event's own fields. The token is GITHUB_TOKEN with the four permissions below; no personal token is used.
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, closed, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  cla:
+    name: CLA
+    # every pull request event; on comments, only the sign phrase or "recheck" on a pull request
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request &&
+       (github.event.comment.body == 'recheck' ||
+        github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write          # commit signatures to the cla-signatures branch
+      pull-requests: write     # the request and thank-you comments; locks a merged pull request's thread
+      actions: write           # re-runs the pull request's CLA check after a signature comment
+      statuses: write          # the CLA status on the pull request
+    steps:
+      - uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-document: https://github.com/kaizensx/form-studio/blob/main/CLA.md
+          path-to-signatures: signatures/cla.json
+          branch: cla-signatures
+          allowlist: kaizensx,dependabot[bot],renovate[bot],github-actions[bot]
+          custom-pr-sign-comment: I have read the CLA Document and I hereby sign the CLA
+          custom-notsigned-prcomment: >-
+            Thank you for your contribution. Before it can be merged, please read the
+            [Contributor Licence Agreement](https://github.com/kaizensx/form-studio/blob/main/CLA.md) and sign it by
+            posting the comment below on this pull request. You sign once; it covers your later contributions too.
+          custom-allsigned-prcomment: Everyone on this pull request has signed the CLA. Thank you.
+          signed-commit-message: "CLA: $contributorName signed in #$pullRequestNo"
+          create-file-commit-message: "CLA: start the signature record"
+          lock-pullrequest-aftermerge: true

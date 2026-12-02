@@ -1,0 +1,177 @@
+name: Interface tests
+
+# Uses the app the way a person does, on every platform: each journey in tests/journeys/ runs in the real window with
+# synthetic mouse and key events and asserts outcomes in the engine. Runners have no GPU; Qt renders in software.
+# Windows and Linux only: a macOS runner has no foreground window session, so pop-up menus never open there; the
+# same journeys run on a real Mac before each release.
+# On dev, the Linux screenshots also become the baselines that PR preview compares pull requests with
+# (ci-assets branch, ui/baseline/).
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # a CI runner's desktop is nobody's: the app may open its window here (tests/test_ui_journeys.py, form/app/main.py)
+  FORM_UI_HOST: "1"
+
+jobs:
+  # The journeys run in eight shards per system (every eighth one, by name, so a journey and its small-window and
+  # light variants land in different shards): four shards of about thirty journeys ran past their hour. The waits
+  # follow the runner's speed (tests/machine.py), so a slow runner takes longer instead of failing. A journey longer
+  # than a shard (scripts/ci/ui_shards.py LONG: every_action, every control of the window on three designs) runs in a
+  # job of its own, the "long" shard, with its own time.
+  journeys:
+    name: ${{ matrix.shard == 'long' && format('{0} (long)', matrix.name) || format('{0} ({1}/8)', matrix.name, matrix.shard) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.shard == 'long' && 200 || 60 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [Windows x64, Linux x64]
+        shard: ['1', '2', '3', '4', '5', '6', '7', '8', long]
+        include:
+          - { name: Windows x64, os: windows-latest }
+          - { name: Linux x64, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Linux libraries for Qt
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 libgl1-mesa-dri xvfb
+      - name: Install
+        shell: bash
+        env:
+          UV_HTTP_TIMEOUT: "120"
+        run: |
+          uv venv --python 3.12 .venv
+          # retried: a large wheel (cadquery-ocp) sometimes times out on the runner's network
+          for i in 1 2 3; do uv pip install --python .venv -e ".[all]" && break
+            [ "$i" = 3 ] && exit 1; echo "Install failed; retrying in 20 s."; sleep 20; done
+      - name: Install PrusaSlicer
+        # A real slicer on every platform, so the journeys slice, simulate and release for real. On Windows from
+        # Chocolatey, or, when its feed fails (it has answered "Unable to find package" and still exited 0), the same
+        # version's portable zip from PrusaSlicer's own GitHub release, checked against its SHA-256. The step fails
+        # if no slicer is there afterwards, rather than leaving every journey to find out.
+        shell: bash
+        env:
+          PS_ZIP_URL: https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.9.7/PrusaSlicer-2.9.7.zip
+          PS_ZIP_SHA256: 5d4f395aeb6c344b300e0e1be37a0e1931622b642c3c3085eb19cdae211bc008
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            found() { [ -f "/c/Program Files/Prusa3D/PrusaSlicer/prusa-slicer-console.exe" ] \
+                      || ls /c/ProgramData/chocolatey/lib/prusaslicer/tools/*/prusa-slicer-console.exe >/dev/null 2>&1 \
+                      || ls /c/ProgramData/chocolatey/lib/prusaslicer/tools/prusa-slicer-console.exe >/dev/null 2>&1; }
+            for i in 1 2 3 4; do
+              choco install prusaslicer -y --no-progress && found && break
+              echo "Chocolatey did not install PrusaSlicer (attempt $i)"; sleep $((i * 15))
+            done
+            if ! found; then
+              echo "Chocolatey's feed failed: PrusaSlicer 2.9.7 from its GitHub release instead"
+              curl -fsSL --retry 4 --retry-delay 10 -o "$RUNNER_TEMP/prusaslicer.zip" "$PS_ZIP_URL"
+              echo "$PS_ZIP_SHA256  $RUNNER_TEMP/prusaslicer.zip" | sha256sum -c -
+              mkdir -p "$RUNNER_TEMP/prusaslicer"
+              unzip -q "$RUNNER_TEMP/prusaslicer.zip" -d "$RUNNER_TEMP/prusaslicer" \
+                || 7z x -y -bd "-o$RUNNER_TEMP/prusaslicer" "$RUNNER_TEMP/prusaslicer.zip" >/dev/null
+              exe=$(find "$RUNNER_TEMP/prusaslicer" -name prusa-slicer-console.exe | head -n 1)
+              [ -n "$exe" ] || { echo "::error::the PrusaSlicer zip has no prusa-slicer-console.exe"; exit 1; }
+              cygpath -w "$(dirname "$exe")" >> "$GITHUB_PATH"
+              "$exe" --help | head -n 1
+            fi
+          else
+            sudo apt-get install -y prusa-slicer
+            command -v prusa-slicer >/dev/null || { echo "::error::prusa-slicer is not installed"; exit 1; }
+          fi
+      - name: FORM finds the slicer and slices
+        shell: bash
+        run: |
+          PY=.venv/bin/python; [ -f "$PY" ] || PY=.venv/Scripts/python.exe
+          export FORM_CONFIG=.github/ci-prusa.toml FORM_DATA="$RUNNER_TEMP/form-slice" FORM_NO_STATS_THREAD=1 FORM_STATS_ENDPOINT=off
+          "$PY" -m form new "Hallway phone dock" dock --purpose print > /dev/null
+          "$PY" -m form run hallway-phone-dock
+          "$PY" -m form state hallway-phone-dock > "$RUNNER_TEMP/state.json"
+          "$PY" -c "import sys,json; s=json.load(open(sys.argv[1],encoding='utf-8')).get('slice_simulated') or {}; print('sliced:', {k:s.get(k) for k in ('time_s','filament_g','layers','slicer','slicer_version')}); sys.exit(0 if s.get('layers') else 1)" "$RUNNER_TEMP/state.json"
+          "$PY" -m form cost hallway-phone-dock
+      - name: A screen large enough for the window
+        # Windows runners start at 1024x768, which clips the 1440x900 window the journeys ask for.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Use the app
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          PY=.venv/bin/python; [ -f "$PY" ] || PY=.venv/Scripts/python.exe
+          RUN=""; [ "$RUNNER_OS" = "Linux" ] && RUN="xvfb-run -a -s '-screen 0 1920x1200x24'"
+          export FORM_UI_TESTS=1 FORM_UI_SHOTS="$RUNNER_TEMP/ui-shots" FORM_UI_STUDIO_TOML="$PWD/.github/ci-prusa.toml" FORM_NO_UPDATE_CHECK=1 FORM_NO_STATS_THREAD=1 FORM_STATS_ENDPOINT=off
+          # one more run of a failed journey, said as "flaky retry" in the log, the job summary and flaky-retries.txt
+          # among the screenshots (tests/test_ui_journeys.py); runner noise only, the failures stay visible
+          export FORM_UI_RETRY=1
+          # Windows renders in software here (frames of 200 to 800 ms) and Qt Quick's threaded loop steps animations
+          # by one display refresh per frame drawn: a 180 ms fade took seconds. Wall-clock animations, as Linux's
+          # basic loop already has, so a glide or fade lasts what it says whatever the frame rate
+          if [ "$RUNNER_OS" = "Windows" ]; then export QSG_USE_SIMPLE_ANIMATION_DRIVER=1; fi
+          if [ "$SHARD" = long ]; then TESTS=$("$PY" scripts/ci/ui_shards.py --long | tr -d '\r')
+          else TESTS=$("$PY" scripts/ci/ui_shards.py --shards 8 --index "$SHARD" | tr -d '\r'); fi
+          echo "$TESTS" | tr ' ' '\n'
+          # Linux: say what holds the memory when the runner is close to running out (a runner shut down mid-journey
+          # leaves no other trace)
+          MEM=""
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export FORM_KERNEL_TRACE="$RUNNER_TEMP/kernel-trace.log"
+            ( while sleep 10; do a=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+                if [ "$a" -lt 4000 ]; then echo "[memory] $a MB available"; ps -eo rss,etimes,args --sort=-rss | head -5 | cut -c1-150
+                  tail -n 6 "$FORM_KERNEL_TRACE" 2>/dev/null; fi; done ) &
+            MEM=$!
+          fi
+          rc=0; eval "$RUN" '"$PY" -m unittest -v $TESTS' || rc=$?
+          [ -n "$MEM" ] && kill "$MEM" 2>/dev/null
+          exit $rc
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ui-shots-${{ matrix.name }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/ui-shots
+          if-no-files-found: ignore
+
+  baseline:
+    name: Screenshot baselines
+    needs: journeys
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write          # the ci-assets branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: ui-shots-Linux x64-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/shots
+      - name: Keep the Linux screenshots as baselines
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          N=$(find "$RUNNER_TEMP/shots" -maxdepth 1 -name '*.png' ! -name 'fail-*' 2>/dev/null | wc -l)
+          echo "$N screenshots"
+          if [ "$N" -lt 3 ]; then echo "Too few screenshots to replace the baselines."; exit 0; fi
+          python3 scripts/ci/assets.py put --src "$RUNNER_TEMP/shots" --dest ui/baseline --replace --exclude fail- \
+            --message "Interface baselines from dev ${GITHUB_SHA::10}"

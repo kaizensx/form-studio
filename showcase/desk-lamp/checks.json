@@ -1,0 +1,2920 @@
+{
+ "rev": 28,
+ "checks": [
+  {
+   "id": "solid",
+   "label": "14 valid parts",
+   "status": "PASS",
+   "value": "14 solids",
+   "detail": "OCCT validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "994,546 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.037% volume",
+   "detail": "CAD 660.16 cm\u00b3, mesh 659.91 cm\u00b3. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "429.6 \u00d7 161.0 \u00d7 318.4 mm",
+   "detail": "Bounding box of the solid as modelled (X \u00d7 Y \u00d7 Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "PASS",
+   "value": "0.84 mm",
+   "detail": "Smallest opposing-wall distance over 318,945 surface samples. CNC machining usually needs at least 0.8 mm. Thin walls chatter and deflect under the cutter; about 0.8 mm in metal, more in plastics.",
+   "evidence": "heuristic",
+   "feature": "head",
+   "at": [
+    334.6273,
+    -0.2126,
+    233.7441
+   ],
+   "to": [
+    334.901,
+    -0.2139,
+    234.5417
+   ]
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm\u00b3",
+   "detail": "No overlap between any pair of parts (86 pairs) in the assembled state: compared on the mesh (\u00b10.10 mm), touching or overlapping pairs by boolean intersection of the solids. 5 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pairs": [
+    {
+     "pair": "Base pad / Steel weight",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.2,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Turret",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 14.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Shoulder knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 59.007,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Shoulder spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 61.213,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Lower arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 59.003,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Elbow knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 296.862,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Elbow spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 297.566,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 249.732,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 289.83,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 248.228,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 265.412,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Base pad / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 250.376,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Shoulder knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 27.007,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Shoulder spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 29.213,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Lower arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 27.003,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Elbow knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 264.862,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Elbow spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 265.566,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 217.732,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 261.921,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 220.689,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 238.14,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Weighted base / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 222.942,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Turret",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "state": "contact",
+     "method": "mesh + B-rep boolean"
+    },
+    {
+     "pair": "Steel weight / Shoulder knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 45.007,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Shoulder spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 47.213,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Lower arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 45.003,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Elbow knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 282.862,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Elbow spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 283.566,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 235.732,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 286.306,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 245.178,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 262.668,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Steel weight / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 247.449,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Shoulder knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 2.156,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Shoulder spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 4.63,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Lower arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Elbow knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 216.993,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Elbow spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 217.72,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 169.757,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 262.849,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 225.629,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 243.243,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Turret / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 228.22,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / Shoulder spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 26.601,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / Lower arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / Elbow knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 216.906,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / Elbow spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 219.295,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 168.877,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 273.371,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 236.905,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 254.42,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder knob / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 239.518,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder spring / Lower arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.2009,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder spring / Elbow knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 220.933,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder spring / Elbow spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 220.101,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder spring / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 171.072,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder spring / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 277.504,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder spring / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 239.958,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder spring / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 257.481,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Shoulder spring / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 242.57,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower arm / Elbow knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower arm / Elbow spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.2009,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower arm / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower arm / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 215.071,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower arm / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 197.563,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower arm / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 210.471,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Lower arm / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 200.034,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow knob / Elbow spring",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 26.601,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow knob / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 6.8,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow knob / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 260.117,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow knob / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 242.743,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow knob / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 263.27,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow knob / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 256.702,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow spring / Upper arm",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 6.601,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow spring / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 262.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow spring / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 243.529,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow spring / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 264.134,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Elbow spring / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 257.592,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper arm / Head knob",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 4.2,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper arm / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper arm / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 23.4,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Upper arm / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 35.0,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Head knob / Head",
+     "overlap_mm3": 0.0,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "state": "gap",
+     "method": "mesh"
+    },
+    {
+     "pair": "Head knob / LED board",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 23.41,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "Head knob / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 35.01,
+     "state": "far",
+     "method": "mesh"
+    },
+    {
+     "pair": "LED board / Diffuser",
+     "overlap_mm3": 0.0,
+     "clearance_mm": null,
+     "clearance_at_least_mm": 9.2,
+     "state": "far",
+     "method": "mesh"
+    }
+   ]
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.20 mm",
+   "detail": "Closest approach: Base pad / Steel weight, 0.200 mm (mesh distance, \u00b10.10 mm). Resting contact (0 mm): Steel weight / Turret.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "at": [
+    -35.0,
+    -4.5,
+    0.0
+   ],
+   "to": [
+    -35.0,
+    -4.5,
+    0.1999999999999993
+   ]
+  },
+  {
+   "id": "asm_fit_turret_base",
+   "label": "Turret on the base: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Turret / Weighted base are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -25.375139153607332,
+    -25.39378402780517,
+    31.0
+   ],
+   "to": [
+    25.4,
+    25.39378402780517,
+    32.1
+   ]
+  },
+  {
+   "id": "asm_fit_weight_base",
+   "label": "Weight in its pocket: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Steel weight / Weighted base are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -63.44060214090027,
+    -63.59821565718232,
+    10.55
+   ],
+   "to": [
+    63.6,
+    63.59821565718232,
+    14.0
+   ]
+  },
+  {
+   "id": "asm_fit_pad_base",
+   "label": "Pad under the base: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Base pad / Weighted base are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    -78.9750509533807,
+    -78.99376249210147,
+    -1.7
+   ],
+   "to": [
+    79.0,
+    78.99376249210147,
+    0.0
+   ]
+  },
+  {
+   "id": "asm_fit_led_head",
+   "label": "LED board on its posts: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "LED board / Head are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    242.5382785139871,
+    -5.2334019957675855,
+    226.33237097618942
+   ],
+   "to": [
+    314.928541711865,
+    5.252819145385248,
+    226.33237097618942
+   ]
+  },
+  {
+   "id": "asm_fit_diffuser_head",
+   "label": "Diffuser on its ledge: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Diffuser / Head are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (\u00b10.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (\u00b10.10 mm), at the marker.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "pose": {},
+   "at": [
+    211.05785661443343,
+    -27.81156095753695,
+    214.09013600399646
+   ],
+   "to": [
+    346.677044541455,
+    27.837866899679074,
+    214.73237097618943
+   ]
+  },
+  {
+   "id": "asm_motion_swivel",
+   "label": "Swivel moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 25 positions",
+   "detail": "No overlap at any checked position. Turret (carrying Shoulder knob, Shoulder spring, Lower arm, Elbow knob, Elbow spring, Upper arm, Head knob, Head, LED board, Diffuser) swept -150\u2013150\u00b0 about its axis: sampled at 25 positions; does not prove continuous freedom between samples. Not compared (joined by design): Turret / Weighted base.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -150.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -137.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -125.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -112.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -100.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -87.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -75.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -62.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -50.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -37.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -25.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": -12.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 0.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 12.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 25.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 37.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 50.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 62.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 75.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 87.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 100.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 112.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 125.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 137.5,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    },
+    {
+     "value": 150.0,
+     "state": "contact",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.0,
+     "clearance_at_least_mm": null,
+     "with": "Steel weight",
+     "refined": false
+    }
+   ],
+   "joint": "swivel",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "turret",
+    "knob_shoulder",
+    "spring_shoulder",
+    "lower_arm",
+    "knob_elbow",
+    "spring_elbow",
+    "upper_arm",
+    "knob_head",
+    "head",
+    "led",
+    "diffuser"
+   ],
+   "partial": false,
+   "checked": [
+    -150.0,
+    150.0
+   ],
+   "proven": [],
+   "unproven": [],
+   "seconds": 1.56
+  },
+  {
+   "id": "asm_motion_shoulder",
+   "label": "Shoulder moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 33 positions",
+   "detail": "No overlap at any checked position; closest approach 0.40 mm at -30\u00b0 (Lower arm / Turret). Lower arm (carrying Shoulder knob, Shoulder spring, Elbow knob, Elbow spring, Upper arm, Head knob, Head, LED board, Diffuser) swept -30\u201320\u00b0 about its axis: free over the whole range: at 33 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -28.438,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -26.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -25.312,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -23.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -22.188,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -20.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -19.062,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -15.938,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -14.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -12.812,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -11.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -9.688,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -8.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -6.562,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -3.438,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": -1.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": -0.312,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": 1.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": 2.812,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": 4.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": 5.938,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": 9.062,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": 10.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": 12.188,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": 13.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": 15.312,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": 16.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    },
+    {
+     "value": 18.438,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": true
+    },
+    {
+     "value": 20.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Turret",
+     "refined": false
+    }
+   ],
+   "joint": "shoulder",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "knob_shoulder",
+    "spring_shoulder",
+    "lower_arm",
+    "knob_elbow",
+    "spring_elbow",
+    "upper_arm",
+    "knob_head",
+    "head",
+    "led",
+    "diffuser"
+   ],
+   "partial": false,
+   "checked": [
+    -30.0,
+    20.0
+   ],
+   "proven": [
+    [
+     -30.0,
+     20.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 2.21
+  },
+  {
+   "id": "asm_motion_elbow",
+   "label": "Elbow moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 65 positions",
+   "detail": "No overlap at any checked position; closest approach 0.40 mm at -35\u00b0 (Upper arm / Lower arm). Upper arm (carrying Head knob, Head, LED board, Diffuser) swept -35\u201335\u00b0 about its axis: free over the whole range: at 65 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -35.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": -33.906,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -32.812,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -31.719,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -30.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": -29.531,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -28.438,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -27.344,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": -25.156,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -24.062,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -22.969,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -21.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": -20.781,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -19.688,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -18.594,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": -16.406,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -15.312,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -14.219,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -13.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": -12.031,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -10.938,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -9.844,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -8.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": -7.656,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -6.562,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -5.469,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -4.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": -3.281,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -2.188,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": -1.094,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": 1.094,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 2.188,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 3.281,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 4.375,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": 5.469,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 6.562,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 7.656,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 8.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": 9.844,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 10.938,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 12.031,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 13.125,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": 14.219,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 15.312,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 16.406,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": 18.594,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 19.688,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 20.781,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 21.875,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": 22.969,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 24.062,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 25.156,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": 27.344,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 28.438,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 29.531,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 30.625,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    },
+    {
+     "value": 31.719,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 32.812,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 33.906,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": true
+    },
+    {
+     "value": 35.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.3994,
+     "clearance_at_least_mm": null,
+     "with": "Lower arm",
+     "refined": false
+    }
+   ],
+   "joint": "elbow",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "upper_arm",
+    "knob_head",
+    "head",
+    "led",
+    "diffuser"
+   ],
+   "partial": false,
+   "checked": [
+    -35.0,
+    35.0
+   ],
+   "proven": [
+    [
+     -35.0,
+     35.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 2.93
+  },
+  {
+   "id": "asm_motion_tilt",
+   "label": "Head tilt moves freely",
+   "status": "PASS",
+   "value": "0 mm\u00b3 at 65 positions",
+   "detail": "No overlap at any checked position; closest approach 0.40 mm at -40\u00b0 (Head / Upper arm). Head (carrying Head knob, LED board, Diffuser) swept -40\u201340\u00b0 about its axis: free over the whole range: at 65 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them.",
+   "evidence": "computed",
+   "frame": "assembled",
+   "samples": [
+    {
+     "value": -40.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": -38.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -36.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -35.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": -33.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -32.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -31.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": -28.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -27.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -25.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": -23.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -21.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -20.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": -18.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -16.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": -13.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -12.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -11.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -10.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": -8.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -6.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": -3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -2.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": -1.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 0.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": 1.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 2.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 3.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 5.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": 6.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 7.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 8.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 10.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": 11.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 12.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 13.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 15.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": 16.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 17.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 18.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 20.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": 21.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 22.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 23.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 25.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": 26.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 27.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 28.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 30.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": 31.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 32.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 33.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 35.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    },
+    {
+     "value": 36.25,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 37.5,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 38.75,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": true
+    },
+    {
+     "value": 40.0,
+     "state": "clear",
+     "overlap_mm3": 0.0,
+     "depth_mm": null,
+     "clearance_mm": 0.4,
+     "clearance_at_least_mm": null,
+     "with": "Upper arm",
+     "refined": false
+    }
+   ],
+   "joint": "tilt",
+   "method": "mesh proximity (\u00b10.10 mm)",
+   "moves": [
+    "knob_head",
+    "head",
+    "led",
+    "diffuser"
+   ],
+   "partial": false,
+   "checked": [
+    -40.0,
+    40.0
+   ],
+   "proven": [
+    [
+     -40.0,
+     40.0
+    ]
+   ],
+   "unproven": [],
+   "seconds": 1.82
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "11.7 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 1.76 s, rest 0.4 s, fits 1.04 s, joint swivel 1.57 s, joint shoulder 2.22 s, joint elbow 2.93 s, joint tilt 1.82 s, access 0 s.",
+   "evidence": "computed",
+   "frame": null,
+   "seconds": {
+    "mesh": 1.76,
+    "rest": 0.4,
+    "fits": 1.04,
+    "joint swivel": 1.57,
+    "joint shoulder": 2.22,
+    "joint elbow": 2.93,
+    "joint tilt": 1.82,
+    "access": 0.0
+   },
+   "budget_s": 600.0,
+   "partial": false
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "PASS",
+   "value": "valid \u00b7 \u0394 0.002% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 14 solid(s), volume 660.140 cm\u00b3 (Form Studio 660.156 cm\u00b3), bounding box within 0.0000 mm. Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ]
+}

@@ -1,0 +1,1263 @@
+{
+ "project": "pan-tilt-head",
+ "head": 37,
+ "parameters": {
+  "base_d": "110 mm (assumed)",
+  "wall": "4 mm (assumed)",
+  "cover_t": "5 mm (assumed)",
+  "bay_h": "44 mm (assumed)",
+  "deck_t": "6 mm (assumed)",
+  "boss_d": "40 mm (assumed)",
+  "cav_d": "24 mm (assumed)",
+  "span": "132 mm (assumed)",
+  "arm_t": "8 mm (assumed)",
+  "plate_t": "10 mm (assumed)",
+  "plate_w": "56 mm (assumed)",
+  "axis_h": "100 mm (assumed)",
+  "arm_top_w": "40 mm (assumed)",
+  "cheek_t": "8 mm (assumed)",
+  "side_gap": "1.5 mm (assumed)",
+  "drop": "60 mm (assumed)",
+  "cradle_d": "70 mm (assumed)",
+  "cradle_t": "8 mm (assumed)",
+  "rib_h": "6 mm (assumed)",
+  "chan_w": "6 mm (assumed)",
+  "tilt_lo": "-90 deg (assumed)",
+  "tilt_hi": "90 deg (assumed)",
+  "edge": "1 mm (assumed)",
+  "setup_value_offset": "26 mm (assumed)",
+  "setup_value_offset_2": "12 mm (assumed)",
+  "setup_value_offset_3": "25 mm (assumed)",
+  "setup_value_offset_4": "1 mm (assumed)",
+  "setup_value_offset_5": "2 mm (assumed)",
+  "setup_value_offset_6": "8 mm (assumed)",
+  "setup_value_offset_7": "7 mm (assumed)",
+  "setup_value_offset_8": "5 mm (assumed)",
+  "setup_value_offset_9": "7 mm (assumed)",
+  "setup_value_offset_10": "0.5 mm (assumed)",
+  "setup_value_offset_11": "2 mm (assumed)",
+  "setup_value_offset_12": "25 mm (assumed)",
+  "setup_value_offset_13": "12 mm (assumed)",
+  "setup_value_offset_14": "1 mm (assumed)",
+  "setup_value_offset_15": "26 mm (assumed)",
+  "setup_value_offset_16": "6 mm (assumed)",
+  "column_pos_z_offset": "0.2 mm (assumed)",
+  "column_cylinder_height_offset": "0.2 mm (assumed)",
+  "gussets_value": "34 mm (assumed)",
+  "gussets_value_2": "30 mm (assumed)",
+  "gussets_range_count": "4  (assumed)",
+  "gussets_value_offset": "1 mm (assumed)",
+  "gussets_extrude_amount": "2 mm (assumed)",
+  "gussets_rot_z_angle_offset": "90 deg (assumed)",
+  "pan_mount_rot_x_angle": "180 deg (assumed)",
+  "column_bore_lo_offset": "2.2 mm (assumed)",
+  "column_seats_cylinder_radius": "8 mm (assumed)",
+  "column_seats_cylinder_height": "6 mm (assumed)",
+  "column_seats_rot_x_angle": "180 deg (assumed)",
+  "column_seats_pos_z_offset": "0.5 mm (assumed)",
+  "base_bosses_range_count": "4  (assumed)",
+  "base_bosses_cylinder_radius": "5.5 mm (assumed)",
+  "base_bosses_cylinder_height_offset": "0.2 mm (assumed)",
+  "base_bosses_pos_x_offset": "4 mm (assumed)",
+  "base_bosses_pos_y_offset": "4 mm (assumed)",
+  "base_taps_r_offset": "4 mm (assumed)",
+  "base_taps_range_count": "4  (assumed)",
+  "base_taps_rot_x_angle": "180 deg (assumed)",
+  "base_cable_cylinder_radius": "5 mm (assumed)",
+  "base_cable_cylinder_radius_2": "6 mm (assumed)",
+  "base_cable_cylinder_height": "20 mm (assumed)",
+  "base_cable_pos_x_offset": "34 mm (assumed)",
+  "base_cable_pos_y_offset": "34 mm (assumed)",
+  "base_cable_pos_z_offset": "1 mm (assumed)",
+  "base_cable_cylinder_height_offset": "2 mm (assumed)",
+  "base_cable_rot_z_angle": "22.5 deg (assumed)",
+  "base_cable_pos_z_offset_2": "14 mm (assumed)",
+  "cover_holes_r_offset": "4 mm (assumed)",
+  "cover_holes_range_count": "4  (assumed)",
+  "cover_holes_rot_x_angle": "180 deg (assumed)",
+  "pan_motor_rot_x_angle": "180 deg (assumed)",
+  "yoke_cylinder_radius": "6 mm (assumed)",
+  "yoke_cylinder_height": "0.6 mm (assumed)",
+  "yoke_cylinder_radius_2": "4 mm (assumed)",
+  "yoke_rectanglerounded_radius": "12 mm (assumed)",
+  "yoke_cylinder_height_offset": "0.2 mm (assumed)",
+  "arms_prof_offset": "0.2 mm (assumed)",
+  "arms_prof_offset_2": "0.2 mm (assumed)",
+  "arm_ribs_top_offset": "4 mm (assumed)",
+  "arm_ribs_value": "1 mm (assumed)",
+  "arm_ribs_value_2": "-1 mm (assumed)",
+  "arm_ribs_yz_plate_arg2_offset": "0.2 mm (assumed)",
+  "arm_gussets_l": "20 mm (assumed)",
+  "arm_gussets_value": "1 mm (assumed)",
+  "arm_gussets_value_2": "-1 mm (assumed)",
+  "arm_gussets_value_offset": "5 mm (assumed)",
+  "arm_gussets_value_offset_2": "5 mm (assumed)",
+  "arm_gussets_xa_offset": "0.2 mm (assumed)",
+  "arm_gussets_pts_offset": "0.2 mm (assumed)",
+  "arm_gussets_pts_offset_2": "0.2 mm (assumed)",
+  "arm_gussets_extrude_amount": "2 mm (assumed)",
+  "tilt_housing_safe_fillet_arg3": "4 mm (assumed)",
+  "tilt_housing_box_length": "6 mm (assumed)",
+  "tilt_housing_box_width": "42 mm (assumed)",
+  "tilt_housing_box_height": "42 mm (assumed)",
+  "arm_channels_top_offset": "6 mm (assumed)",
+  "arm_channels_value_offset": "0.1 mm (assumed)",
+  "arm_channels_value_offset_2": "3 mm (assumed)",
+  "arm_channels_box_length": "10 mm (assumed)",
+  "arm_channels_box_length_2": "3.1 mm (assumed)",
+  "arm_channels_pos_x_offset": "12 mm (assumed)",
+  "arm_channels_pos_z_offset": "1 mm (assumed)",
+  "arm_channels_box_width_offset": "2 mm (assumed)",
+  "arm_channels_box_height_offset": "2 mm (assumed)",
+  "arm_channels_pos_z_offset_2": "0.5 mm (assumed)",
+  "arm_channels_box_height_offset_2": "0.5 mm (assumed)",
+  "tilt_bearings_pos_z": "-7 mm (assumed)",
+  "tilt_bearings_rot_y_angle": "-90 deg (assumed)",
+  "tilt_bearings_pos_x_offset": "7 mm (assumed)",
+  "tilt_bearings_pos_x_offset_2": "7 mm (assumed)",
+  "cradle_slot_box_length": "6.5 mm (assumed)",
+  "cradle_slot_box_width": "24 mm (assumed)",
+  "cradle_slot_value": "-1 mm (assumed)",
+  "cradle_slot_value_2": "1 mm (assumed)",
+  "cradle_slot_value_3": "-1 mm (assumed)",
+  "cradle_slot_value_4": "1 mm (assumed)",
+  "cradle_slot_box_height_offset": "2 mm (assumed)",
+  "cradle_slot_cylinder_radius": "3.25 mm (assumed)",
+  "cradle_slot_pos_z_offset": "1 mm (assumed)",
+  "cradle_slot_box_length_2": "30 mm (assumed)",
+  "cradle_slot_pos_y_offset": "12 mm (assumed)",
+  "cradle_slot_cylinder_height_offset": "2 mm (assumed)",
+  "cradle_slot_pos_x_offset": "34 mm (assumed)",
+  "cradle_slot_pos_z_offset_2": "1 mm (assumed)",
+  "cradle_slot_box_width_offset": "24 mm (assumed)",
+  "cradle_slot_box_height_offset_2": "2 mm (assumed)",
+  "tilt_coupling_rot_y_angle": "-90 deg (assumed)",
+  "arm_rounds_safe_fillet_arg3": "2.5 mm (assumed)",
+  "cradle_rounds_safe_fillet_arg3": "6 mm (assumed)",
+  "edge_breaks_safe_chamfer_arg3": "0.6 mm (assumed)"
+ },
+ "values": {
+  "base_d": 110.0,
+  "wall": 4.0,
+  "cover_t": 5.0,
+  "bay_h": 44.0,
+  "deck_t": 6.0,
+  "boss_d": 40.0,
+  "cav_d": 24.0,
+  "span": 132.0,
+  "arm_t": 8.0,
+  "plate_t": 10.0,
+  "plate_w": 56.0,
+  "axis_h": 100.0,
+  "arm_top_w": 40.0,
+  "cheek_t": 8.0,
+  "side_gap": 1.5,
+  "drop": 60.0,
+  "cradle_d": 70.0,
+  "cradle_t": 8.0,
+  "rib_h": 6.0,
+  "chan_w": 6.0,
+  "tilt_lo": -90.0,
+  "tilt_hi": 90.0,
+  "edge": 1.0,
+  "setup_value_offset": 26.0,
+  "setup_value_offset_2": 12.0,
+  "setup_value_offset_3": 25.0,
+  "setup_value_offset_4": 1.0,
+  "setup_value_offset_5": 2.0,
+  "setup_value_offset_6": 8.0,
+  "setup_value_offset_7": 7.0,
+  "setup_value_offset_8": 5.0,
+  "setup_value_offset_9": 7.0,
+  "setup_value_offset_10": 0.5,
+  "setup_value_offset_11": 2.0,
+  "setup_value_offset_12": 25.0,
+  "setup_value_offset_13": 12.0,
+  "setup_value_offset_14": 1.0,
+  "setup_value_offset_15": 26.0,
+  "setup_value_offset_16": 6.0,
+  "column_pos_z_offset": 0.2,
+  "column_cylinder_height_offset": 0.2,
+  "gussets_value": 34.0,
+  "gussets_value_2": 30.0,
+  "gussets_range_count": 4.0,
+  "gussets_value_offset": 1.0,
+  "gussets_extrude_amount": 2.0,
+  "gussets_rot_z_angle_offset": 90.0,
+  "pan_mount_rot_x_angle": 180.0,
+  "column_bore_lo_offset": 2.2,
+  "column_seats_cylinder_radius": 8.0,
+  "column_seats_cylinder_height": 6.0,
+  "column_seats_rot_x_angle": 180.0,
+  "column_seats_pos_z_offset": 0.5,
+  "base_bosses_range_count": 4.0,
+  "base_bosses_cylinder_radius": 5.5,
+  "base_bosses_cylinder_height_offset": 0.2,
+  "base_bosses_pos_x_offset": 4.0,
+  "base_bosses_pos_y_offset": 4.0,
+  "base_taps_r_offset": 4.0,
+  "base_taps_range_count": 4.0,
+  "base_taps_rot_x_angle": 180.0,
+  "base_cable_cylinder_radius": 5.0,
+  "base_cable_cylinder_radius_2": 6.0,
+  "base_cable_cylinder_height": 20.0,
+  "base_cable_pos_x_offset": 34.0,
+  "base_cable_pos_y_offset": 34.0,
+  "base_cable_pos_z_offset": 1.0,
+  "base_cable_cylinder_height_offset": 2.0,
+  "base_cable_rot_z_angle": 22.5,
+  "base_cable_pos_z_offset_2": 14.0,
+  "cover_holes_r_offset": 4.0,
+  "cover_holes_range_count": 4.0,
+  "cover_holes_rot_x_angle": 180.0,
+  "pan_motor_rot_x_angle": 180.0,
+  "yoke_cylinder_radius": 6.0,
+  "yoke_cylinder_height": 0.6,
+  "yoke_cylinder_radius_2": 4.0,
+  "yoke_rectanglerounded_radius": 12.0,
+  "yoke_cylinder_height_offset": 0.2,
+  "arms_prof_offset": 0.2,
+  "arms_prof_offset_2": 0.2,
+  "arm_ribs_top_offset": 4.0,
+  "arm_ribs_value": 1.0,
+  "arm_ribs_value_2": -1.0,
+  "arm_ribs_yz_plate_arg2_offset": 0.2,
+  "arm_gussets_l": 20.0,
+  "arm_gussets_value": 1.0,
+  "arm_gussets_value_2": -1.0,
+  "arm_gussets_value_offset": 5.0,
+  "arm_gussets_value_offset_2": 5.0,
+  "arm_gussets_xa_offset": 0.2,
+  "arm_gussets_pts_offset": 0.2,
+  "arm_gussets_pts_offset_2": 0.2,
+  "arm_gussets_extrude_amount": 2.0,
+  "tilt_housing_safe_fillet_arg3": 4.0,
+  "tilt_housing_box_length": 6.0,
+  "tilt_housing_box_width": 42.0,
+  "tilt_housing_box_height": 42.0,
+  "arm_channels_top_offset": 6.0,
+  "arm_channels_value_offset": 0.1,
+  "arm_channels_value_offset_2": 3.0,
+  "arm_channels_box_length": 10.0,
+  "arm_channels_box_length_2": 3.1,
+  "arm_channels_pos_x_offset": 12.0,
+  "arm_channels_pos_z_offset": 1.0,
+  "arm_channels_box_width_offset": 2.0,
+  "arm_channels_box_height_offset": 2.0,
+  "arm_channels_pos_z_offset_2": 0.5,
+  "arm_channels_box_height_offset_2": 0.5,
+  "tilt_bearings_pos_z": -7.0,
+  "tilt_bearings_rot_y_angle": -90.0,
+  "tilt_bearings_pos_x_offset": 7.0,
+  "tilt_bearings_pos_x_offset_2": 7.0,
+  "cradle_slot_box_length": 6.5,
+  "cradle_slot_box_width": 24.0,
+  "cradle_slot_value": -1.0,
+  "cradle_slot_value_2": 1.0,
+  "cradle_slot_value_3": -1.0,
+  "cradle_slot_value_4": 1.0,
+  "cradle_slot_box_height_offset": 2.0,
+  "cradle_slot_cylinder_radius": 3.25,
+  "cradle_slot_pos_z_offset": 1.0,
+  "cradle_slot_box_length_2": 30.0,
+  "cradle_slot_pos_y_offset": 12.0,
+  "cradle_slot_cylinder_height_offset": 2.0,
+  "cradle_slot_pos_x_offset": 34.0,
+  "cradle_slot_pos_z_offset_2": 1.0,
+  "cradle_slot_box_width_offset": 24.0,
+  "cradle_slot_box_height_offset_2": 2.0,
+  "tilt_coupling_rot_y_angle": -90.0,
+  "arm_rounds_safe_fillet_arg3": 2.5,
+  "cradle_rounds_safe_fillet_arg3": 6.0,
+  "edge_breaks_safe_chamfer_arg3": 0.6
+ },
+ "tree": [
+  {
+   "id": "base",
+   "label": "Base housing",
+   "suppressed": false,
+   "after": null,
+   "reads": {
+    "params": [
+     "base_d",
+     "bay_h",
+     "deck_t",
+     "wall"
+    ],
+    "features": [],
+    "helpers": [
+     "_pack",
+     "_tube"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "column",
+    "gussets",
+    "pan_mount",
+    "column_bore",
+    "column_seats",
+    "base_bosses",
+    "base_taps",
+    "base_cable",
+    "edges"
+   ]
+  },
+  {
+   "id": "column",
+   "label": "Spindle column",
+   "suppressed": false,
+   "after": "base",
+   "reads": {
+    "params": [
+     "boss_d",
+     "column_cylinder_height_offset",
+     "column_pos_z_offset"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "gussets",
+   "label": "Column gussets",
+   "suppressed": false,
+   "after": "column",
+   "reads": {
+    "params": [
+     "boss_d",
+     "gussets_extrude_amount",
+     "gussets_range_count",
+     "gussets_rot_z_angle_offset",
+     "gussets_value",
+     "gussets_value_2",
+     "gussets_value_offset"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pan_mount",
+   "label": "Pan motor mount (NEMA 17)",
+   "suppressed": false,
+   "after": "gussets",
+   "reads": {
+    "params": [
+     "deck_t",
+     "pan_mount_rot_x_angle"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "column_bore",
+   "label": "Coupling bore",
+   "suppressed": false,
+   "after": "pan_mount",
+   "reads": {
+    "params": [
+     "cav_d",
+     "column_bore_lo_offset"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "column_seats",
+   "label": "Spindle bearing seats (2 x 608)",
+   "suppressed": false,
+   "after": "column_bore",
+   "reads": {
+    "params": [
+     "column_seats_cylinder_height",
+     "column_seats_cylinder_radius",
+     "column_seats_pos_z_offset",
+     "column_seats_rot_x_angle"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "base_bosses",
+   "label": "Cover screw bosses",
+   "suppressed": false,
+   "after": "column_seats",
+   "reads": {
+    "params": [
+     "base_bosses_cylinder_height_offset",
+     "base_bosses_cylinder_radius",
+     "base_bosses_pos_x_offset",
+     "base_bosses_pos_y_offset",
+     "base_bosses_range_count",
+     "base_d",
+     "bay_h",
+     "wall"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "base_taps",
+   "label": "Cover screw threads (M4)",
+   "suppressed": false,
+   "after": "base_bosses",
+   "reads": {
+    "params": [
+     "base_d",
+     "base_taps_r_offset",
+     "base_taps_range_count",
+     "base_taps_rot_x_angle",
+     "wall"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "base_cable",
+   "label": "Cable passages",
+   "suppressed": false,
+   "after": "base_taps",
+   "reads": {
+    "params": [
+     "base_cable_cylinder_height",
+     "base_cable_cylinder_height_offset",
+     "base_cable_cylinder_radius",
+     "base_cable_cylinder_radius_2",
+     "base_cable_pos_x_offset",
+     "base_cable_pos_y_offset",
+     "base_cable_pos_z_offset",
+     "base_cable_pos_z_offset_2",
+     "base_cable_rot_z_angle",
+     "base_d",
+     "deck_t"
+    ],
+    "features": [
+     "base"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "cover",
+   "label": "Bottom cover",
+   "suppressed": false,
+   "after": "base_cable",
+   "reads": {
+    "params": [
+     "base_d",
+     "cover_t"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": [
+    "cover_holes",
+    "edges"
+   ]
+  },
+  {
+   "id": "cover_holes",
+   "label": "Cover screw counterbores",
+   "suppressed": false,
+   "after": "cover",
+   "reads": {
+    "params": [
+     "base_d",
+     "cover_holes_r_offset",
+     "cover_holes_range_count",
+     "cover_holes_rot_x_angle",
+     "cover_t",
+     "wall"
+    ],
+    "features": [
+     "cover"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "pan_motor",
+   "label": "Pan motor (NEMA 17)",
+   "suppressed": false,
+   "after": "cover_holes",
+   "reads": {
+    "params": [
+     "pan_motor_rot_x_angle"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pan_bearings",
+   "label": "Pan bearings (608-2Z)",
+   "suppressed": false,
+   "after": "pan_motor",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_bearing",
+     "_bottom_at",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "yoke",
+   "label": "Yoke plate and spindle",
+   "suppressed": false,
+   "after": "pan_bearings",
+   "reads": {
+    "params": [
+     "plate_t",
+     "plate_w",
+     "yoke_cylinder_height",
+     "yoke_cylinder_height_offset",
+     "yoke_cylinder_radius",
+     "yoke_cylinder_radius_2",
+     "yoke_rectanglerounded_radius"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "arms",
+    "arm_ribs",
+    "arm_gussets",
+    "tilt_housing",
+    "tilt_mount",
+    "tilt_bore",
+    "arm_seats",
+    "arm_channels",
+    "arm_rounds",
+    "edge_breaks"
+   ]
+  },
+  {
+   "id": "arms",
+   "label": "Arms",
+   "suppressed": false,
+   "after": "yoke",
+   "reads": {
+    "params": [
+     "arm_t",
+     "arm_top_w",
+     "arms_prof_offset",
+     "arms_prof_offset_2",
+     "plate_w"
+    ],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar",
+     "_yz_plate"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "arm_ribs",
+   "label": "Arm ribs",
+   "suppressed": false,
+   "after": "arms",
+   "reads": {
+    "params": [
+     "arm_ribs_top_offset",
+     "arm_ribs_value",
+     "arm_ribs_value_2",
+     "arm_ribs_yz_plate_arg2_offset",
+     "arm_top_w",
+     "rib_h"
+    ],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_yz_plate"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "arm_gussets",
+   "label": "Arm root gussets",
+   "suppressed": false,
+   "after": "arm_ribs",
+   "reads": {
+    "params": [
+     "arm_gussets_extrude_amount",
+     "arm_gussets_l",
+     "arm_gussets_pts_offset",
+     "arm_gussets_pts_offset_2",
+     "arm_gussets_value",
+     "arm_gussets_value_2",
+     "arm_gussets_value_offset",
+     "arm_gussets_value_offset_2",
+     "arm_gussets_xa_offset",
+     "plate_w"
+    ],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "tilt_housing",
+   "label": "Tilt drive housing",
+   "suppressed": false,
+   "after": "arm_gussets",
+   "reads": {
+    "params": [
+     "boss_d",
+     "tilt_housing_box_height",
+     "tilt_housing_box_length",
+     "tilt_housing_box_width",
+     "tilt_housing_safe_fillet_arg3"
+    ],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "tilt_mount",
+   "label": "Tilt motor mount (NEMA 17)",
+   "suppressed": false,
+   "after": "tilt_housing",
+   "reads": {
+    "params": [],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "tilt_bore",
+   "label": "Tilt coupling bore",
+   "suppressed": false,
+   "after": "tilt_mount",
+   "reads": {
+    "params": [
+     "cav_d"
+    ],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "arm_seats",
+   "label": "Trunnion bearing seats (2 x 608)",
+   "suppressed": false,
+   "after": "tilt_bore",
+   "reads": {
+    "params": [],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "arm_channels",
+   "label": "Arm cable channels",
+   "suppressed": false,
+   "after": "arm_seats",
+   "reads": {
+    "params": [
+     "arm_channels_box_height_offset",
+     "arm_channels_box_height_offset_2",
+     "arm_channels_box_length",
+     "arm_channels_box_length_2",
+     "arm_channels_box_width_offset",
+     "arm_channels_pos_x_offset",
+     "arm_channels_pos_z_offset",
+     "arm_channels_pos_z_offset_2",
+     "arm_channels_top_offset",
+     "arm_channels_value_offset",
+     "arm_channels_value_offset_2",
+     "arm_top_w",
+     "chan_w",
+     "plate_t"
+    ],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "collar",
+   "label": "Spindle collar (DIN 705 8)",
+   "suppressed": false,
+   "after": "arm_channels",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_bottom_at",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pan_coupling",
+   "label": "Pan coupling (beam, 5-8)",
+   "suppressed": false,
+   "after": "collar",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_coupling",
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "tilt_bearings",
+   "label": "Tilt bearings (608-2Z)",
+   "suppressed": false,
+   "after": "pan_coupling",
+   "reads": {
+    "params": [
+     "tilt_bearings_pos_x_offset",
+     "tilt_bearings_pos_x_offset_2",
+     "tilt_bearings_pos_z",
+     "tilt_bearings_rot_y_angle"
+    ],
+    "features": [],
+    "helpers": [
+     "_bearing",
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "cradle",
+   "label": "Cradle",
+   "suppressed": false,
+   "after": "tilt_bearings",
+   "reads": {
+    "params": [
+     "cheek_t",
+     "cradle_d",
+     "cradle_t",
+     "drop"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar",
+     "_yz_plate"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "trunnions",
+    "cradle_slot",
+    "cradle_rounds",
+    "edge_breaks"
+   ]
+  },
+  {
+   "id": "trunnions",
+   "label": "Trunnions",
+   "suppressed": false,
+   "after": "cradle",
+   "reads": {
+    "params": [],
+    "features": [
+     "cradle"
+    ],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_xbar"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "cradle_slot",
+   "label": "Camera slot and pockets",
+   "suppressed": false,
+   "after": "trunnions",
+   "reads": {
+    "params": [
+     "cradle_d",
+     "cradle_slot_box_height_offset",
+     "cradle_slot_box_height_offset_2",
+     "cradle_slot_box_length",
+     "cradle_slot_box_length_2",
+     "cradle_slot_box_width",
+     "cradle_slot_box_width_offset",
+     "cradle_slot_cylinder_height_offset",
+     "cradle_slot_cylinder_radius",
+     "cradle_slot_pos_x_offset",
+     "cradle_slot_pos_y_offset",
+     "cradle_slot_pos_z_offset",
+     "cradle_slot_pos_z_offset_2",
+     "cradle_slot_value",
+     "cradle_slot_value_2",
+     "cradle_slot_value_3",
+     "cradle_slot_value_4",
+     "cradle_t",
+     "drop"
+    ],
+    "features": [
+     "cradle"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "tilt_coupling",
+   "label": "Tilt coupling (beam, 5-8)",
+   "suppressed": false,
+   "after": "cradle_slot",
+   "reads": {
+    "params": [
+     "tilt_coupling_rot_y_angle"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_coupling",
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "tilt_motor",
+   "label": "Tilt motor (NEMA 17)",
+   "suppressed": false,
+   "after": "tilt_coupling",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "edges",
+   "label": "Base edge breaks",
+   "suppressed": false,
+   "after": "tilt_motor",
+   "reads": {
+    "params": [
+     "base_d",
+     "edge"
+    ],
+    "features": [
+     "base",
+     "cover"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "arm_rounds",
+   "label": "Arm edge rounds",
+   "suppressed": false,
+   "after": "edges",
+   "reads": {
+    "params": [
+     "arm_rounds_safe_fillet_arg3"
+    ],
+    "features": [
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "cradle_rounds",
+   "label": "Cradle corner rounds",
+   "suppressed": false,
+   "after": "arm_rounds",
+   "reads": {
+    "params": [
+     "cradle_d",
+     "cradle_rounds_safe_fillet_arg3",
+     "cradle_t",
+     "drop"
+    ],
+    "features": [
+     "cradle"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "edge_breaks",
+   "label": "Machined edge breaks",
+   "suppressed": false,
+   "after": "cradle_rounds",
+   "reads": {
+    "params": [
+     "edge_breaks_safe_chamfer_arg3"
+    ],
+    "features": [
+     "cradle",
+     "yoke"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  }
+ ],
+ "parts": [
+  {
+   "id": "base",
+   "label": "Base housing",
+   "triangles": 5866
+  },
+  {
+   "id": "cover",
+   "label": "Bottom cover",
+   "triangles": 2452
+  },
+  {
+   "id": "pan_motor",
+   "label": "Pan motor (NEMA 17)",
+   "triangles": 1276
+  },
+  {
+   "id": "pan_bearing_lo",
+   "label": "Lower spindle bearing 608-2Z",
+   "triangles": 1296
+  },
+  {
+   "id": "pan_bearing_hi",
+   "label": "Upper spindle bearing 608-2Z",
+   "triangles": 1296
+  },
+  {
+   "id": "yoke",
+   "label": "Yoke",
+   "triangles": 12560
+  },
+  {
+   "id": "collar",
+   "label": "Spindle collar DIN 705 8",
+   "triangles": 672
+  },
+  {
+   "id": "pan_coupling",
+   "label": "Pan coupling",
+   "triangles": 1688
+  },
+  {
+   "id": "tilt_bearing_r",
+   "label": "Right trunnion bearing 608-2Z",
+   "triangles": 1296
+  },
+  {
+   "id": "tilt_bearing_l",
+   "label": "Left trunnion bearing 608-2Z",
+   "triangles": 1296
+  },
+  {
+   "id": "cradle",
+   "label": "Cradle",
+   "triangles": 2614
+  },
+  {
+   "id": "tilt_coupling",
+   "label": "Tilt coupling",
+   "triangles": 1688
+  },
+  {
+   "id": "tilt_motor",
+   "label": "Tilt motor (NEMA 17)",
+   "triangles": 1276
+  }
+ ],
+ "derived": [
+  {
+   "key": "swing_r",
+   "label": "Cradle swing radius",
+   "value": 69.46221994724903,
+   "unit": "mm",
+   "formula": "hypot(drop, depth / 2)",
+   "feature": "cradle"
+  },
+  {
+   "key": "swing_clear",
+   "label": "Cradle swing clearance to the yoke plate",
+   "value": 30.537780052750975,
+   "unit": "mm",
+   "formula": "axis height - swing radius",
+   "feature": "cradle"
+  },
+  {
+   "key": "axis_z",
+   "label": "Tilt axis height above the bench",
+   "value": 227.5,
+   "unit": "mm",
+   "formula": "stack of the base, column and yoke",
+   "feature": "arms"
+  },
+  {
+   "key": "nema_pcd",
+   "label": "NEMA 17 hole circle",
+   "value": 43.84062043356595,
+   "unit": "mm",
+   "formula": "31 mm square x sqrt 2",
+   "feature": "pan_mount"
+  }
+ ],
+ "hardware": [
+  {
+   "name": "M3 x 8 socket screw",
+   "size": "M3 x 8",
+   "qty": 4,
+   "source": "ISO 4762",
+   "after": "pan_motor"
+  },
+  {
+   "name": "M3 x 8 socket screw",
+   "size": "M3 x 8",
+   "qty": 4,
+   "source": "ISO 4762",
+   "after": "tilt_motor"
+  },
+  {
+   "name": "M4 x 8 socket screw",
+   "size": "M4 x 8",
+   "qty": 4,
+   "source": "ISO 4762",
+   "after": "cover"
+  }
+ ],
+ "drawing_report": null
+}

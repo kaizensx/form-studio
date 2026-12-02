@@ -1,0 +1,56 @@
+# The owner's dashboard: the day's marketing numbers (scripts/telemetry/collect_marketing.py), posted to the statistics
+# Worker's POST /v1/marketing with TELEMETRY_STATS_TOKEN. Each source is optional and skipped with a notice when its
+# secret is missing or lacks the permission: FORM_OPS_TOKEN (repository traffic), DISCORD_BOT_TOKEN with the variable
+# DISCORD_GUILD_ID (members, joins, messages), CLOUDFLARE_API_TOKEN with Account Analytics: Read and
+# CLOUDFLARE_ACCOUNT_ID (the site's Web Analytics), SPONSORS_TOKEN (the sponsor count). services/telemetry/README.md
+# lists the owner steps. Scheduled workflows run from the default branch.
+name: Marketing numbers
+
+on:
+  schedule:
+    - cron: "40 4 * * *"            # 04:40 UTC, after the Worker's daily job
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: marketing-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read               # the repository's own numbers, releases and star history
+    steps:
+      - name: Stats token present?
+        id: gate
+        env:
+          HAS_TOKEN: ${{ secrets.TELEMETRY_STATS_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = "true" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice title=Marketing numbers::Add the TELEMETRY_STATS_TOKEN secret to collect the dashboard's marketing numbers."
+            echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+      - name: Collect and post
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          TELEMETRY_STATS_TOKEN: ${{ secrets.TELEMETRY_STATS_TOKEN }}
+          TELEMETRY_ENDPOINT: ${{ vars.TELEMETRY_ENDPOINT }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TRAFFIC_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SPONSORS_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
+        run: python scripts/telemetry/collect_marketing.py

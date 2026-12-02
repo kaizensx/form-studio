@@ -1,0 +1,124 @@
+// @vitest-environment happy-dom
+// The dashboard drawn in a DOM: every page, empty (as the live service is today) and with the local sample
+// (test/sample.js, never sent anywhere). Empty pages say "No data yet" and show no number; nothing reads NaN or undefined.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import worker, { DASHBOARD_PAGES } from "../src/index.js";
+import { fakeAssets } from "./assets.js";
+import { makeD1 } from "./d1.js";
+import { fillSample } from "./sample.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const shell = readFileSync(join(HERE, "..", "dashboard", "index.html"), "utf8");
+const body = shell.slice(shell.indexOf("<body>") + 6, shell.indexOf("</body>"));
+const empty = { DB: makeD1(), STATS_TOKEN: "local", ASSETS: fakeAssets() };
+const sample = { DB: makeD1(), STATS_TOKEN: "local", ASSETS: fakeAssets() };
+
+beforeAll(async () => {
+  sample.TUNING_SIGNING_KEY = JSON.parse(readFileSync(join(HERE, "fixtures", "signed-pack.json"), "utf8")).seed;
+  await fillSample(sample);
+}, 60000);
+afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
+
+async function render(env, page, token = "local") {
+  vi.resetModules();
+  window.happyDOM.setURL(`http://localhost/dashboard/${page}`);
+  document.body.replaceChildren();
+  document.body.insertAdjacentHTML("afterbegin", body.replace(/<noscript>[\s\S]*?<\/noscript>/, ""));
+  if (token) localStorage.setItem("form-stats-token", token);
+  const calls = [];
+  vi.stubGlobal("fetch", async (url, init = {}) => {
+    calls.push({ url: String(url), auth: init.headers?.authorization });
+    return worker.fetch(new Request(new URL(url, "http://localhost"), { headers: init.headers }), env);
+  });
+  await import("../dashboard/app.js");
+  for (let i = 0; i < 200 && !document.querySelector("#main > *") && !document.querySelector("#status.bad"); i++) await new Promise((r) => setTimeout(r, 5));
+  return { main: document.querySelector("#main"), calls };
+}
+
+describe("the dashboard in a DOM", () => {
+  it("asks for the token first and keeps it out of every address", async () => {
+    const { calls } = await render(empty, "", "");
+    expect(document.querySelector("#signin").hidden).toBe(false);
+    expect(document.querySelector("#app").hidden).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
+  for (const page of DASHBOARD_PAGES) {
+    it(`draws ${page} empty, honestly`, async () => {
+      const { main, calls } = await render(empty, page);
+      const text = main.textContent;
+      expect(main.querySelector("h1"), page).not.toBeNull();
+      expect(text).not.toMatch(/NaN|undefined|Infinity|\[object/);
+      expect(text).toMatch(page === "algorithm" ? /No pack yet/ : /No data yet/);
+      if (page !== "report") expect(main.querySelectorAll(".tile .v small, .hist .col .n:not(:empty)").length).toBe(0);
+      for (const c of calls) {
+        expect(c.url).not.toMatch(/token|local/);
+        if (c.url.startsWith("/v1/stats")) expect(c.auth).toBe("Bearer local");
+      }
+    });
+
+    it(`draws ${page} with sample data`, async () => {
+      const { main } = await render(sample, page);
+      expect(main.textContent).not.toMatch(/NaN|undefined|Infinity|\[object/);
+      expect(main.querySelectorAll(".card, .tile, .hero, .report").length).toBeGreaterThan(0);
+    });
+  }
+
+  it("shows the sample's numbers where they belong", async () => {
+    let { main } = await render(sample, "overview");
+    expect(main.querySelectorAll(".tile:not(.none)").length).toBeGreaterThanOrEqual(10);
+    expect(main.querySelectorAll("svg rect, svg path.line").length).toBeGreaterThan(0);
+    for (const page of ["marketing", "health", "usage"]) {
+      ({ main } = await render(sample, page));
+      const shown = [...main.querySelectorAll(".bar .n")].map((n) => n.textContent);
+      expect(shown.length, page).toBeGreaterThan(0);
+      expect(shown.filter((t) => t !== "0").length, page).toBe(shown.length); // a bar is drawn only for what was counted
+    }
+    ({ main } = await render(sample, "algorithm"));
+    expect(main.textContent).toContain("Signature verified");
+    expect(main.querySelector(".timeline")).not.toBeNull();
+  });
+
+  it("draws the E11-E16 panels from the sample: problems with their frames, app use, hardware, NPS, first launches", async () => {
+    let { main } = await render(sample, "health");
+    const problems = main.querySelectorAll("details.problem");
+    expect(problems.length).toBe(4);
+    const keyError = [...problems].find((p) => p.textContent.includes("KeyError"));
+    expect(keyError.open).toBe(false);
+    expect(keyError.querySelector(".frames code").textContent).toBe("form.studio:Studio.commit:812");
+    expect(main.textContent).toContain("Crash-free sessions by version");
+    expect(main.querySelector(".card .tbl td.r")).not.toBeNull();
+    ({ main } = await render(sample, "usage"));
+    for (const t of ["Panels opened", "Module installs", "Start and first frame", "Frame times per screen", "Hardware mix", "First run, step by step"]) {
+      const c = [...main.querySelectorAll(".card")].find((x) => x.querySelector("h3")?.textContent.startsWith(t));
+      expect(c, t).toBeDefined();
+      expect(c.querySelector(".empty"), t).toBeNull();
+    }
+    ({ main } = await render(sample, "marketing"));
+    expect(main.querySelector(".nps-score b").textContent).toMatch(/^[+-]?\d+$/);
+    ({ main } = await render(sample, "overview"));
+    const npsTile = [...main.querySelectorAll(".tile")].find((t) => t.querySelector(".k").textContent === "NPS");
+    expect(npsTile.textContent).toMatch(/\d+ answers0–6 \d+% · 7–8 \d+% · 9–10 \d+%/);
+    ({ main } = await render(sample, "growth"));
+    const labels = [...main.querySelectorAll(".f-label")].map((x) => x.textContent);
+    expect(labels).toEqual(["Site visitors", "Release downloads", "First launches", "New installs that share", "Made a design", "Accepted a design", "Exported"]);
+    ({ main } = await render(sample, "report"));
+    expect(main.textContent).toContain("NPS (answers)");
+  });
+
+  it("shows NPS honestly empty: no score without answers", async () => {
+    const { main } = await render(empty, "overview");
+    const npsTile = [...main.querySelectorAll(".tile")].find((t) => t.querySelector(".k").textContent === "NPS");
+    expect(npsTile.classList.contains("none")).toBe(true);
+  });
+
+  it("signs out when the token stops working", async () => {
+    await render(empty, "growth", "wrong");
+    for (let i = 0; i < 100 && document.querySelector("#signin").hidden; i++) await new Promise((r) => setTimeout(r, 5));
+    expect(document.querySelector("#signin").hidden).toBe(false);
+    expect(localStorage.getItem("form-stats-token")).toBeNull();
+  });
+});

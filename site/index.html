@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Form Studio: describe a part, get editable CAD</title>
+<meta name="description" content="Form Studio is open-source CAD for macOS, Windows and Linux that an agent drives. Parts are built as parametric B-rep solids, one named feature per operation, with requirements measured on the solid, engineering drawings and STEP, STL, 3MF and GLB exports.">
+<meta name="theme-color" content="#1c1d20">
+<link rel="canonical" href="https://kaizensx.github.io/form-studio/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Form Studio">
+<meta property="og:title" content="Form Studio: describe a part, get editable CAD">
+<meta property="og:description" content="Open-source parametric CAD that an agent drives. Named features, every size a parameter, requirements measured on the solid, engineering drawings. macOS, Windows and Linux. AGPL-3.0 licence.">
+<meta property="og:url" content="https://kaizensx.github.io/form-studio/">
+<meta property="og:image" content="https://kaizensx.github.io/form-studio/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Form Studio">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico?v=fe6b609d" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=b53cfb82">
+<link rel="icon" type="image/png" href="assets/favicon.png?v=7f25d81d">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=4507d35d">
+<link rel="manifest" href="manifest.webmanifest?v=51bed737">
+<link rel="preload" href="fonts/Geist.woff2?v=9b6f5ff4" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/GeistMono.woff2?v=bf970bb2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=f10c8131">
+<link rel="stylesheet" href="css/home.css?v=f10c8131">
+<script>document.documentElement.classList.add("js");if(/[?&]reduce/.test(location.search))document.documentElement.classList.add("reduce");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js?v=f10c8131"}}</script>
+<script type="module" src="js/home.js?v=f10c8131"></script>
+</head>
+<body class="landing">
+<!--nav-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></symbol>
+<symbol id="ic-chev" viewBox="0 0 24 24"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></symbol>
+<symbol id="ic-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z"/></symbol>
+<symbol id="ic-gh" viewBox="0 0 24 24"><path d="M9 19c-4 1.3-4-2-6-2.5m12 4.5v-3.4a3 3 0 00-.8-2.3c2.7-.3 5.5-1.3 5.5-6a4.6 4.6 0 00-1.3-3.2 4.3 4.3 0 00-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 00-6 0C6.5 2.6 5.5 2.9 5.5 2.9a4.3 4.3 0 00-.1 3.2A4.6 4.6 0 004 9.3c0 4.6 2.8 5.6 5.5 6a3 3 0 00-.8 2.3V21"/></symbol>
+<symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.3C1.7 7.6 3.8 4.5 7 4.5c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3.2 0 5.3 3.1 4.2 6.2C19.5 15.4 12 20 12 20z"/></symbol>
+<symbol id="ic-dc" viewBox="0 0 24 24"><path d="M8.5 7.5a12 12 0 017 0M7 17c3 1.3 7 1.3 10 0M8.6 4.8A16 16 0 004.5 6.5C2.8 9.4 2 12.5 2.3 16.2a15.6 15.6 0 004.8 2.3l1.1-1.9M15.4 4.8a16 16 0 014.1 1.7c1.7 2.9 2.5 6 2.2 9.7a15.6 15.6 0 01-4.8 2.3l-1.1-1.9"/><circle cx="9" cy="12.5" r="1.2"/><circle cx="15" cy="12.5" r="1.2"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="./"><picture class="lk-d"><source media="(prefers-reduced-motion: reduce)" srcset="assets/lockup.svg"><img src="assets/animated-lockup.svg?v=633a0fb0" alt="Form Studio" width="115" height="24"></picture><picture class="lk-l"><source media="(prefers-reduced-motion: reduce)" srcset="assets/lockup-light.svg"><img src="assets/animated-lockup-light.svg?v=10132144" alt="" width="115" height="24"></picture></a>
+    <nav class="nav-links" aria-label="Site"><ul><li><a href="./#drawing">Drawing</a></li><li><a href="showcase/">Showcase</a></li><li><a href="./#demos">See it work</a></li><li><a href="./#capabilities">Capabilities</a></li><li><a href="./#agent">Agents</a></li><li><a href="docs/">Docs</a></li></ul></nav>
+    <div class="end">
+      <button class="theme" type="button" id="theme" aria-label="Switch between light and dark"><svg class="ic sun" aria-hidden="true"><use href="#ic-sun"/></svg><svg class="ic moon" aria-hidden="true"><use href="#ic-moon"/></svg></button>
+      <a class="gh" href="https://discord.gg/b6ZgyndkmS"><svg class="ic" aria-hidden="true"><use href="#ic-dc"/></svg><span>Discord</span></a>
+      <a class="gh" href="https://github.com/kaizensx/form-studio"><svg class="ic" aria-hidden="true"><use href="#ic-gh"/></svg><span>GitHub</span></a>
+      <a class="btn primary small dl-btn" href="./#download">Download</a>
+      <button class="menu-btn" type="button" id="menu-btn" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i></button>
+    </div>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <ul><li><a href="./#drawing">Drawing</a></li><li><a href="showcase/">Showcase</a></li><li><a href="./#demos">See it work</a></li><li><a href="./#capabilities">Capabilities</a></li><li><a href="./#agent">Agents</a></li><li><a href="docs/">Docs</a></li><li><a href="https://discord.gg/b6ZgyndkmS">Discord</a></li><li><a href="https://github.com/kaizensx/form-studio">GitHub</a></li><li><a href="https://github.com/sponsors/kaizensx">Sponsor</a></li></ul>
+  </div>
+  <span class="scrolled-bar" id="scroll-bar" aria-hidden="true"></span>
+</header>
+<!--/nav-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="ic-term" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15h4.5"/></symbol>
+<symbol id="ic-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></symbol>
+<symbol id="ic-down" viewBox="0 0 24 24"><path d="M12 4.5v12M6.5 11.5l5.5 5.5 5.5-5.5M5 20h14"/></symbol>
+</defs></svg>
+
+<main id="main">
+<section class="hx" id="top" aria-labelledby="hx-title">
+  <div class="hx-track" id="hx-track">
+    <div class="hx-stage">
+      <div class="hx-grid" id="hx-grid" aria-hidden="true"><i></i></div>
+      <header class="hx-copy">
+        <a class="hx-pill mono" href="https://github.com/kaizensx/form-studio/releases/latest"><b>1.0</b><span>Form Studio 1.0 is here</span></a>
+        <h1 id="hx-title">Describe a part.<br> Get editable CAD.</h1>
+        <p class="hx-lede">Form Studio builds parts and assemblies as parametric CAD, one named feature per operation. Scroll to take this two-stage planetary gearbox apart: each part along its explode vector, each feature with the parameters it reads.</p>
+        <p class="hx-act"><a class="btn primary" href="#download" id="cta-dl"><span>Download</span></a><a class="btn" href="#demos"><span>See it work</span></a></p>
+      </header>
+      <div class="hx-view" id="hx-view">
+        <div class="hx-key" aria-hidden="true"><i class="cone"></i><i class="pool"></i></div>
+        <canvas id="hx-c" aria-hidden="true"></canvas>
+        <svg class="hx-lead" id="hx-lead" aria-hidden="true"></svg>
+        <ol class="hx-labels" id="hx-labels" aria-label="Features of the design and the values they read"></ol>
+        <button type="button" class="hx-list" id="hx-list" aria-controls="hx-labels" aria-expanded="false"><span class="mono" id="hx-list-n"></span>The features and their values</button>
+      </div>
+      <ul class="hx-cards" id="hx-cards" aria-label="Results of the gearbox's last build" hidden></ul>
+      <div class="hx-foot wrap">
+        <p class="hx-meta mono" id="hx-meta"></p>
+        <div class="hx-meter" aria-hidden="true"><span class="mono">Assembled</span><i><b id="hx-bar"></b></i><span class="mono">Exploded</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="h-sec hs" id="history" aria-labelledby="hs-title">
+  <div class="wrap">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>01</span>History</p>
+      <h2 id="hs-title" class="rv">Every feature, in the order it was built.</h2>
+      <p class="h-lede rv">Each feature adds to the part or cuts from it, and keeps its own values. Scroll to rebuild the pan-tilt yoke; point at a feature to see what it does.</p>
+    </header>
+    <div class="hs-stage" id="hs-stage">
+      <div class="hs-view"><canvas id="hs-c" aria-hidden="true"></canvas><div class="hs-card" id="hs-card" hidden></div></div>
+      <div class="hs-side">
+        <p class="hs-part mono" id="hs-part"></p>
+        <ol class="hs-list" id="hs-list" aria-label="The part's features in build order"></ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="h-sec dw" id="drawing" aria-labelledby="dw-title">
+  <div class="wrap">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>02</span>Drawing</p>
+      <h2 id="dw-title" class="rv">The drawing comes from the same solid.</h2>
+      <p class="h-lede rv" id="dw-lede">The output carrier and shaft of the gearbox above, drawn by the engine. Views are projected from the B-rep with hidden lines removed and every dimension is measured on the solid; a dimension bound to a parameter changes when the parameter does. PDF, SVG and DXF.</p>
+    </header>
+    <figure class="dw-sheet rv" id="dw-sheet">
+      <div class="dw-paper">
+        <div class="dw-svg" id="dw-svg" role="img" aria-label="The engine's engineering drawing of the gearbox's output carrier and shaft: orthographic views, an isometric view and a section, with dimensions"></div>
+      </div>
+      <dl class="dw-title" id="dw-title-block">
+        <div class="dw-logo"><img class="lk-d" src="assets/lockup.svg?v=563c46f5" alt="Form Studio" width="87" height="18"><img class="lk-l" src="assets/lockup-light.svg?v=50d4d46d" alt="" width="87" height="18"></div>
+        <div><dt>Part</dt><dd id="dw-part">—</dd></div>
+        <div><dt>Rev</dt><dd class="mono" id="dw-rev">—</dd></div>
+        <div><dt>Scale</dt><dd class="mono" id="dw-scale">—</dd></div>
+        <div><dt>Projection</dt><dd id="dw-proj">—</dd></div>
+        <div><dt>Sheet</dt><dd class="mono" id="dw-sheetname">—</dd></div>
+        <div><dt>Dimensions</dt><dd class="mono" id="dw-dims">—</dd></div>
+      </dl>
+      <figcaption id="dw-cap">The engine's drawing sheet: its views, lines, dimensions and text.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="h-sec" id="designs" aria-labelledby="gal-title">
+  <div class="wrap">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>03</span>Designs</p>
+      <h2 id="gal-title" class="rv">Built and checked by the engine.</h2>
+      <p class="h-lede rv">Each design is written as code, built in the kernel and checked part against part. Hover over one, or bring it to the middle of a phone's screen, to take it apart.</p>
+    </header>
+    <ul class="gal" id="gal" aria-label="Showcase designs"></ul>
+  </div>
+</section>
+
+<section class="h-sec" id="demos" aria-labelledby="demo-title">
+  <div class="wrap">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>04</span>See it work</p>
+      <h2 id="demo-title" class="rv">Real output, to work with.</h2>
+      <p class="h-lede rv">Geometry from the kernel, motion from the design's own joints and couplings, numbers from its checks.</p>
+    </header>
+    <div class="dm rv" id="dm">
+      <div class="dm-tabs" role="tablist" aria-label="Demonstrations" data-scroll>
+        <button role="tab" type="button" id="dt-param" aria-controls="dp-param" aria-selected="true"><span class="mono">01</span><b>Change a parameter</b><em>Five values, each built by the kernel</em></button>
+        <button role="tab" type="button" id="dt-joint" aria-controls="dp-joint" aria-selected="false" tabindex="-1"><span class="mono">02</span><b>Move the joints</b><em>Pan and tilt, through their checked ranges</em></button>
+        <button role="tab" type="button" id="dt-vise" aria-controls="dp-vise" aria-selected="false" tabindex="-1"><span class="mono">03</span><b>Close the vise</b><em>The jaw on its slide, driven by the lead screw</em></button>
+        <button role="tab" type="button" id="dt-gear" aria-controls="dp-gear" aria-selected="false" tabindex="-1"><span class="mono">04</span><b>Turn the gearbox</b><em>Driven by its couplings, cut by a section plane</em></button>
+        <button role="tab" type="button" id="dt-recon" aria-controls="dp-recon" aria-selected="false" tabindex="-1"><span class="mono">05</span><b>Mesh to CAD</b><em>Triangles in, features out</em></button>
+        <button role="tab" type="button" id="dt-proof" aria-controls="dp-proof" aria-selected="false" tabindex="-1"><span class="mono">06</span><b>Prove the brief</b><em>Requirements measured on the solid</em></button>
+      </div>
+      <div class="dm-stage">
+        <div class="dm-3d" id="dm-3d"><canvas id="dm-c" aria-hidden="true"></canvas><p class="dm-load mono" id="dm-load">Loading the model…</p></div>
+        <div class="dm-panel" role="tabpanel" id="dp-param" aria-labelledby="dt-param">
+          <label class="dm-ctl"><span id="pv-label">Yoke inside width</span><b class="mono" id="pv-val">132 mm</b><input type="range" id="pv-r" min="0" max="4" step="1" value="1" aria-describedby="pv-note"></label>
+          <dl class="dm-read"><div><dt>Overall width</dt><dd class="mono" id="pv-w">—</dd></div><div><dt>Yoke volume</dt><dd class="mono" id="pv-vol">—</dd></div><div><dt>Revision</dt><dd class="mono" id="pv-rev">—</dd></div></dl>
+          <p class="dm-note" id="pv-note">The yoke at each value, as the kernel built it from the design's code. Width and volume are measured on that solid.</p>
+        </div>
+        <div class="dm-panel" role="tabpanel" id="dp-joint" aria-labelledby="dt-joint" hidden>
+          <label class="dm-ctl"><span>Pan</span><b class="mono" id="jp-val">0°</b><input type="range" id="jp-r" min="-180" max="180" step="1" value="0"></label>
+          <label class="dm-ctl"><span>Tilt</span><b class="mono" id="jt-val">0°</b><input type="range" id="jt-r" min="-90" max="90" step="1" value="0"></label>
+          <ul class="dm-checks" id="jt-checks"></ul>
+        </div>
+        <div class="dm-panel" role="tabpanel" id="dp-vise" aria-labelledby="dt-vise" hidden>
+          <label class="dm-ctl"><span>Jaw travel</span><b class="mono" id="vj-val">0 mm</b><input type="range" id="vj-r" min="0" max="80" step="0.5" value="40"></label>
+          <dl class="dm-read"><div><dt>Lead screw</dt><dd class="mono" id="vs-val">0°</dd></div><div><dt>Turns</dt><dd class="mono" id="vt-val">0</dd></div><div><dt>Pitch</dt><dd class="mono" id="vp-val">—</dd></div></dl>
+          <ul class="dm-checks" id="vj-checks"></ul>
+        </div>
+        <div class="dm-panel" role="tabpanel" id="dp-gear" aria-labelledby="dt-gear" hidden>
+          <label class="dm-ctl"><span>Input shaft</span><b class="mono" id="gi-val">0°</b><input type="range" id="gi-r" min="0" max="1800" step="5" value="0"></label>
+          <label class="dm-ctl"><span>Section plane</span><b class="mono" id="gs-val">off</b><input type="range" id="gs-r" min="0" max="100" step="1" value="50"></label>
+          <dl class="dm-read"><div><dt>Stage 1 carrier</dt><dd class="mono" id="g-c1">0°</dd></div><div><dt>Output shaft</dt><dd class="mono" id="g-out">0°</dd></div><div><dt>Ratio</dt><dd class="mono" id="g-ratio">—</dd></div></dl>
+          <p class="dm-note" id="g-note">Every angle follows the design's declared couplings; the ratio is their product.</p>
+        </div>
+        <div class="dm-panel" role="tabpanel" id="dp-recon" aria-labelledby="dt-recon" hidden>
+          <dl class="dm-read" id="rc-read"><div><dt>Triangles in</dt><dd class="mono" id="rc-tri">3,216</dd></div><div><dt>Dimensions out</dt><dd class="mono" id="rc-dim">18 of 18</dd></div><div><dt>Largest distance</dt><dd class="mono" id="rc-dev">0.0017 mm</dd></div></dl>
+          <p class="dm-note">A stepped bracket, a synthetic test part: <b class="mono" id="rc-ntri">3,216</b> triangles in, <b class="mono" id="rc-nfaces">25</b> faces and <b class="mono" id="rc-ndims">18</b> dimensions out, each measured against the mesh. <span class="wipe-hint">Move the line across it.</span> <a href="measure/#recon">How this is measured</a></p>
+        </div>
+        <div class="dm-panel" role="tabpanel" id="dp-proof" aria-labelledby="dt-proof" hidden>
+          <p class="dm-note">The brief's numbers are requirements; each row is measured on the kernel's solid of that revision. One edit repairs the failed row.</p>
+          <p class="dm-actions"><button type="button" class="btn small" id="pf-play">Play the run again</button></p>
+        </div>
+        <div class="dm-over" id="dm-over">
+          <figure class="wipe" id="wipe" hidden>
+            <div class="wipe-frame" id="wipe-frame">
+              <canvas id="wipe-c" aria-hidden="true"></canvas>
+              <span class="ba-line" aria-hidden="true"></span>
+              <span class="tag t-ink ba-l">Mesh</span><span class="tag t-datum ba-r">CAD</span>
+              <input type="range" id="wipe-r" min="0" max="1000" step="10" value="500" aria-label="Move the line: the triangle mesh on its left, the editable CAD on its right">
+            </div>
+          </figure>
+          <div class="pf-sheet" id="pf-sheet" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="h-sec" id="capabilities" aria-labelledby="cap-title">
+  <div class="wrap">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>05</span>Capabilities</p>
+      <h2 id="cap-title" class="rv">What the engine does.</h2>
+      <p class="h-lede rv">Each picture comes from the engine's output for the showcase designs.</p>
+    </header>
+    <ul class="cap-grid" id="cap-grid">
+      <li class="rv"><div class="cap-v" data-v="kernel"><canvas></canvas></div><div class="cap-t"><h3>A parametric CAD kernel</h3><p>Every design is a B-rep solid built from code in a CAD kernel. This is the gearbox cut open: twenty-five solids, the ring gears cut in the housing sections.</p><a href="docs/architecture.html">Architecture</a></div></li>
+      <li class="rv"><div class="cap-v" data-v="features"><canvas></canvas></div><div class="cap-t"><h3>One feature per operation</h3><p>Each operation is one named feature in the source, shown here as one colour on the pan-tilt head's yoke. Suppress, restore, move or rename one; an edit rebuilds only the features after it.</p><a href="docs/features.html">Features</a></div></li>
+      <li class="rv"><div class="cap-v cap-html" data-v="params"></div><div class="cap-t"><h3>Every size a parameter</h3><p>Numbers that shape the geometry are lifted into named parameters with ranges; a number left as written says why. Each value records how it is known: measured, specified or assumed.</p><a href="docs/features.html">Parameters</a></div></li>
+      <li class="rv"><div class="cap-v cap-html" data-v="proof"></div><div class="cap-t"><h3>A proof sheet against the brief</h3><p>The numbers in a brief become requirements, audited by arithmetic before any build and measured on the solid after each one. A failed row names the feature that owes it.</p><a href="#demos">Prove the brief</a></div></li>
+      <li class="rv"><div class="cap-v" data-v="xray"><canvas></canvas></div><div class="cap-t"><h3>Checks on every revision</h3><p>Validity, size, fits and clearances between every pair of parts, and each joint swept through its range, labelled computed, heuristic or model.</p><p class="cap-fact mono" id="cap-checks"></p><a href="measure/">How we measure</a></div></li>
+      <li class="rv"><div class="cap-v cap-dwg" data-v="drawing"></div><div class="cap-t"><h3>Engineering drawings</h3><p>Views by hidden-line removal, dimensions bound to parameters, sections and details. PDF, SVG and DXF, and STEP AP242 with the tolerances attached to faces.</p><a href="#drawing">The drawing</a></div></li>
+      <li class="rv"><div class="cap-v" data-v="recon"><canvas></canvas></div><div class="cap-t"><h3>Mesh to editable CAD</h3><p>An STL, OBJ or 3MF is assessed, rebuilt as features and dimensions, and measured against the mesh it came from.</p><a href="#demos">Mesh to CAD</a></div></li>
+      <li class="rv"><div class="cap-v" data-v="exploded"><canvas></canvas></div><div class="cap-t"><h3>Assemblies with joints</h3><p>Parts fixed to one another or moving on hinges and slides, in chains, with couplings between joints. Exploded along the order they go together.</p><a href="docs/features.html">Assemblies</a></div></li>
+      <li class="rv"><div class="cap-v cap-html" data-v="exports"></div><div class="cap-t"><h3>Exports</h3><p>STEP, STL, OBJ and GLB from the solid of one revision, 3MF for printing, and a FreeCAD feature tree with a parameter spreadsheet. A file goes stale when the design changes.</p><a href="docs/features.html">Exports</a></div></li>
+      <li class="rv"><div class="cap-v cap-html" data-v="mcp"></div><div class="cap-t"><h3>An MCP server</h3><p>Every step is a tool for any agent that speaks MCP, and a <code>form</code> command for scripts, with one engine behind both.</p><a href="docs/mcp.html">MCP tools</a></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="h-sec" id="agent" aria-labelledby="ag-title">
+  <div class="wrap">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>06</span>Agents</p>
+      <h2 id="ag-title" class="rv">Any agent can drive it.</h2>
+      <p class="h-lede rv">Claude Code, Codex, Gemini CLI, Cursor and others, on model APIs or local models. Below, a session replayed from a real run over MCP: the same tools an agent calls, and what the engine answered. Form Studio runs on your computer and never uploads your files on its own; with a cloud agent, the conversation and the renders you share go to that agent's provider.</p>
+      <dl class="h-read rv">
+        <div><dt>MCP tools</dt><dd class="mono" id="why-tools" data-count="182">182</dd></div>
+        <div><dt>Skills</dt><dd class="mono" id="why-skills" data-count="28">28</dd></div>
+        <div><dt>Uploads by Form Studio</dt><dd class="mono">0</dd></div>
+      </dl>
+    </header>
+    <div class="ss rv" id="ss">
+      <div class="ss-log">
+        <div class="ss-bar"><span class="mono" id="ss-title">MCP session</span><span class="sp"></span><button type="button" class="ss-btn" id="ss-replay">Replay</button></div>
+        <ol class="ss-steps" id="ss-steps" aria-live="polite"></ol>
+      </div>
+      <div class="ss-view">
+        <canvas id="ss-c" aria-hidden="true"></canvas>
+        <ul class="ss-feats mono" id="ss-feats"></ul>
+        <div class="ss-proof" id="ss-proof"></div>
+      </div>
+    </div>
+    <p class="h-cap rv" id="ss-cap"></p>
+    <p class="rv"><a class="h-more" href="docs/mcp.html">Every tool, generated from the server<svg class="ic" aria-hidden="true"><use href="#ic-arrow"/></svg></a></p>
+  </div>
+</section>
+
+<section class="h-sec" id="download" aria-labelledby="dl-title">
+  <div class="wrap">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>07</span>Download</p>
+      <h2 id="dl-title" class="rv">Free and open source.</h2>
+      <p class="h-lede rv">AGPL-3.0 licence, and what you design is yours. No account and no subscription. If the agent you choose is a paid service, that service bills you; a local model costs nothing.</p>
+    </header>
+    <ul class="dl rv" id="dl">
+      <li><a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-macos-arm64.zip" data-os="mac-arm"><b>macOS</b><span>Apple Silicon</span><code>FORM-macos-arm64.zip</code><svg class="ic" aria-hidden="true"><use href="#ic-down"/></svg></a></li>
+      <li><a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-macos-x64.zip" data-os="mac-intel"><b>macOS</b><span>Intel</span><code>FORM-macos-x64.zip</code><svg class="ic" aria-hidden="true"><use href="#ic-down"/></svg></a></li>
+      <li><a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip" data-os="win"><b>Windows</b><span>x64</span><code>FORM-windows-x64.zip</code><svg class="ic" aria-hidden="true"><use href="#ic-down"/></svg></a></li>
+      <li><a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-linux-x64.tar.gz" data-os="linux"><b>Linux</b><span>x64</span><code>FORM-linux-x64.tar.gz</code><svg class="ic" aria-hidden="true"><use href="#ic-down"/></svg></a></li>
+    </ul>
+    <div class="h-alt rv">
+      <div><b><svg class="ic" aria-hidden="true"><use href="#ic-term"/></svg>macOS and Linux, from a terminal</b><pre tabindex="0"><code>curl -LsSf https://raw.githubusercontent.com/kaizensx/form-studio/main/install.sh | sh</code></pre></div>
+      <div><b><svg class="ic" aria-hidden="true"><use href="#ic-term"/></svg>Any platform, from a terminal</b><pre tabindex="0"><code>uv tool install --python 3.12 "form-studio[all] @ git+https://github.com/kaizensx/form-studio"</code></pre></div>
+    </div>
+    <p class="h-links rv">
+      <a href="https://github.com/kaizensx/form-studio/releases/latest">Version 1.0.0</a>
+      <a href="https://github.com/kaizensx/form-studio/releases">All releases</a>
+      <a href="docs/changelog.html">Changelog</a>
+      <a href="docs/app.html">Install guide</a>
+      <a href="https://github.com/kaizensx/form-studio/blob/main/THIRD_PARTY_NOTICES.md">Licences of bundled projects</a>
+      <a href="https://github.com/kaizensx/form-studio">Source on GitHub</a>
+    </p>
+    <div class="h-sponsor rv">
+      <div><b>Free and open source. Sponsor the work.</b><span>Form Studio is AGPL-3.0 licensed and stays free. If it is useful to you, you can support its development on GitHub Sponsors.</span></div>
+      <a class="btn" href="https://github.com/sponsors/kaizensx"><svg class="ic" aria-hidden="true"><use href="#ic-heart"/></svg>Sponsor on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<section class="h-sec" id="faq" aria-labelledby="faq-title">
+  <div class="wrap h-split">
+    <header class="h-head">
+      <p class="h-eye mono rv"><span>08</span>Questions</p>
+      <h2 id="faq-title" class="rv">Questions.</h2>
+    </header>
+    <div class="h-faq rv">
+      <details><summary>Is it real CAD, or a mesh?</summary><div><p>Real CAD: a parametric B-rep solid built feature by feature in a CAD kernel. It goes out as STEP, as STL, 3MF, OBJ or GLB, and as drawings, each derived from the solid of one revision.</p></div></details>
+      <details><summary>Can I edit the design myself?</summary><div><p>Yes. Change a parameter, drag a face or type a dimension on the model. The agent sees what you changed by hand, and every change is a revision you can go back to.</p></div></details>
+      <details><summary>Do I need a 3D printer?</summary><div><p>No. Printing is optional and off unless you turn it on. When it is on, Form Studio drives the slicer you already use; a slice is a simulation, not a print.</p></div></details>
+      <details><summary>Which agents does it work with?</summary><div><p>Any agent that speaks MCP: Claude Code, Codex, Gemini CLI, Cursor and others, on model APIs or local models. Every tool is also a <code>form</code> command.</p></div></details>
+      <details><summary>Does it upload my files?</summary><div><p>No. Form Studio runs on your computer and never uploads your files on its own. With a cloud agent, the conversation and the renders you share go to that agent's provider.</p></div></details>
+      <details><summary>Where do the numbers on this page come from?</summary><div><p>From real runs: the engine's build, checks and drawing of the showcase designs, one run of the proof sheet and the agent session, and the published benchmarks. <a href="measure/">How we measure</a> lists each run and how to repeat it.</p></div></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<!--foot-->
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="./"><img class="lk-d" src="assets/lockup.svg?v=563c46f5" alt="Form Studio" width="115" height="24"><img class="lk-l" src="assets/lockup-light.svg?v=50d4d46d" alt="" width="115" height="24"></a>
+        <p>Describe a part, get editable CAD. Open source, AGPL-3.0 licence.</p>
+      </div>
+      <nav aria-label="Product"><span class="cap">Product</span><a href="./#top">Overview</a><a href="./#drawing">Drawing</a><a href="showcase/">Showcase</a><a href="./#designs">Designs</a><a href="./#demos">See it work</a><a href="./#capabilities">Capabilities</a><a href="./#agent">Agents</a><a href="./#download">Download</a><a href="./#faq">Questions</a></nav>
+      <nav aria-label="Measured"><span class="cap">Measured</span><a href="measure/">How we measure</a><a href="benchmarks.html">Benchmarks</a><a href="bench/">Build timings</a><a href="compat/">Compatibility</a><a href="status/">Status</a></nav>
+      <nav aria-label="Docs"><span class="cap">Docs</span><a href="docs/features.html">Features</a><a href="docs/app.html">The app</a><a href="docs/cli.html">Command line</a><a href="docs/mcp.html">MCP tools</a><a href="docs/changelog.html">Changelog</a></nav>
+      <nav aria-label="Community"><span class="cap">Community</span><a class="sponsor" href="https://github.com/sponsors/kaizensx"><svg class="ic" aria-hidden="true"><use href="#ic-heart"/></svg>Sponsor</a><a href="https://discord.gg/b6ZgyndkmS">Discord</a><a href="https://github.com/kaizensx/form-studio/discussions">Discussions</a><a href="https://github.com/kaizensx/form-studio/issues/new/choose">Report an issue</a><a href="https://github.com/kaizensx/form-studio/blob/main/CONTRIBUTING.md">Contributing</a></nav>
+    </div>
+    <p class="foot-note">No cookies or trackers. Visits are counted by Cloudflare Web Analytics, cookieless and in aggregate. Form Studio runs on your computer and never uploads your files or sends them to a machine on its own.</p>
+    <p class="foot-note"><a href="docs/privacy.html">Privacy</a> · <a href="https://github.com/kaizensx/form-studio/blob/main/THIRD_PARTY_NOTICES.md">Open-source licences</a></p>
+  </div>
+</footer>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "7a0fd7ab26464893928f41a7b0e842fc"}'></script>
+<!--/foot-->
+</body>
+</html>

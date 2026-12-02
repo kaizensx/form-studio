@@ -1,0 +1,731 @@
+{
+ "cores": [
+  "1-2",
+  "3-4",
+  "5-8",
+  "9-16",
+  "17+"
+ ],
+ "crash_fixed": [
+  "KernelCrash",
+  "KernelTimeout",
+  "QtFatal",
+  "QtCritical",
+  "Hang",
+  "SIGSEGV",
+  "SIGBUS",
+  "SIGABRT",
+  "SIGFPE",
+  "SIGILL",
+  "AccessViolation",
+  "StackOverflow",
+  "NativeCrash"
+ ],
+ "crash_kinds": [
+  "exception",
+  "kernel_crash",
+  "kernel_timeout",
+  "native",
+  "qt_fatal",
+  "qt_critical",
+  "hang"
+ ],
+ "crash_where": [
+  "app",
+  "ui",
+  "engine",
+  "mcp",
+  "kernel",
+  "cli"
+ ],
+ "features": [
+  "printer",
+  "handsketch",
+  "update",
+  "import",
+  "concepts",
+  "variants",
+  "game",
+  "alternatives",
+  "slicer",
+  "sketch",
+  "shortcuts",
+  "turntable",
+  "share",
+  "render",
+  "parts",
+  "compare",
+  "about",
+  "whatsnew",
+  "text",
+  "setup",
+  "settings",
+  "replace",
+  "lighter",
+  "generate",
+  "ring",
+  "photo",
+  "feature",
+  "catalogue",
+  "settings_general",
+  "settings_printer",
+  "settings_chat",
+  "settings_costs",
+  "settings_apps",
+  "settings_appearance",
+  "settings_backups",
+  "settings_updates",
+  "settings_privacy",
+  "settings_advanced",
+  "settings_software",
+  "settings_about",
+  "export",
+  "chat",
+  "concept_pick",
+  "undo",
+  "release",
+  "mcp",
+  "measure",
+  "command_palette"
+ ],
+ "frame": [
+  "0-8ms",
+  "8-16ms",
+  "16-33ms",
+  "33-50ms",
+  "50-100ms",
+  "100ms+"
+ ],
+ "funnel": [
+  "app_started",
+  "first_run_shown",
+  "first_run_done",
+  "home_shown",
+  "consent_answered",
+  "first_prompt",
+  "first_design",
+  "first_pass",
+  "first_export",
+  "first_accept"
+ ],
+ "gpu": [
+  "apple",
+  "nvidia",
+  "amd",
+  "intel",
+  "software",
+  "other"
+ ],
+ "heard": [
+  "github",
+  "search",
+  "youtube",
+  "reddit",
+  "x",
+  "discord",
+  "friend",
+  "blog",
+  "ai_assistant",
+  "other"
+ ],
+ "mcp_clients": [
+  "form_studio",
+  "claude_code",
+  "claude_desktop",
+  "codex",
+  "cursor",
+  "vscode",
+  "windsurf",
+  "zed",
+  "gemini_cli",
+  "cline",
+  "continue",
+  "goose",
+  "opencode",
+  "qwen_code",
+  "lm_studio",
+  "chatgpt",
+  "mcp_inspector",
+  "other"
+ ],
+ "memory": [
+  "0-256m",
+  "256-512m",
+  "512m-1g",
+  "1-2g",
+  "2-4g",
+  "4-8g",
+  "8g+"
+ ],
+ "model_pattern": "^(?:default|other|opus|sonnet|haiku|fable|claude-(?:opus|sonnet|haiku|fable)(?:-\\d{1,2}(?:[.-]\\d{1,2})?)?(?:-\\d{8})?(?:\\[1m\\])?|claude-\\d{1,2}(?:[.-]\\d{1,2})?-(?:opus|sonnet|haiku)(?:-\\d{8})?|gpt-\\d{1,2}(?:\\.\\d{1,2})?o?(?:-(?:mini|nano|pro|turbo|codex|max|chat|instant|thinking|preview|latest|high|low))*|gpt-oss-\\d{2,3}b|codex-mini(?:-latest)?|o\\d(?:-(?:mini|pro|preview|high|low))*|gemini-\\d(?:\\.\\d)?-(?:pro|flash|flash-lite|ultra)(?:-(?:preview|exp|latest|thinking))*|(?:llama|codellama|qwen|qwq|mistral|mixtral|codestral|devstral|magistral|deepseek|gemma|phi|kimi|glm|granite|olmo|grok|command-r)(?:\\d{1,2}(?:\\.\\d{1,2})?)?(?:-(?:coder|instruct|chat|vl|r1|v\\d{1,2}(?:\\.\\d{1,2})?|small|medium|large|mini|tiny|nano|plus|max|turbo|reasoner|thinking|it|k2|\\d{1,3}b|a\\d{1,2}b|\\d{4}))*(?::(?:latest|\\d{1,3}(?:\\.\\d)?[bm](?:-(?:instruct|coder|it|chat))?))?)$",
+ "modules": [
+  "agent.claude",
+  "agent.codex",
+  "agent.cursor",
+  "agent.desktop",
+  "agent.gemini",
+  "blender",
+  "claude",
+  "claude.signin",
+  "codex",
+  "copilot",
+  "copilot.signin",
+  "cursor",
+  "cursor.signin",
+  "data",
+  "exemplars.cadevolve",
+  "exemplars.library",
+  "exemplars.library.study",
+  "fea",
+  "freecad",
+  "freerouting",
+  "game.coacd",
+  "gemini",
+  "gemini.signin",
+  "kernel",
+  "kicad",
+  "opencode",
+  "opencode.signin",
+  "openscad",
+  "parts",
+  "qwen",
+  "qwen.signin",
+  "recon.cadfit",
+  "recon.learned",
+  "robot.mujoco",
+  "slicer.bambu",
+  "slicer.elegoo",
+  "slicer.orca",
+  "slicer.prusa",
+  "slicer.qidi",
+  "slicer.snapmaker",
+  "slicer.superslicer"
+ ],
+ "nps": [
+  "0-6",
+  "7-8",
+  "9-10"
+ ],
+ "panels": [
+  "printer",
+  "handsketch",
+  "update",
+  "import",
+  "concepts",
+  "variants",
+  "game",
+  "alternatives",
+  "slicer",
+  "sketch",
+  "shortcuts",
+  "turntable",
+  "share",
+  "render",
+  "parts",
+  "compare",
+  "about",
+  "whatsnew",
+  "text",
+  "setup",
+  "settings",
+  "replace",
+  "lighter",
+  "generate",
+  "ring",
+  "photo",
+  "feature",
+  "catalogue",
+  "settings_general",
+  "settings_printer",
+  "settings_chat",
+  "settings_costs",
+  "settings_apps",
+  "settings_appearance",
+  "settings_backups",
+  "settings_updates",
+  "settings_privacy",
+  "settings_advanced",
+  "settings_software",
+  "settings_about"
+ ],
+ "per_day": [
+  "1",
+  "2",
+  "3-5",
+  "6-10",
+  "11+"
+ ],
+ "printers": [
+  "bambu_x1",
+  "bambu_p1",
+  "bambu_a1",
+  "bambu_h2",
+  "prusa_core_one",
+  "prusa_mk4",
+  "prusa_mk3",
+  "prusa_mini",
+  "prusa_xl",
+  "creality_k1",
+  "creality_k2",
+  "creality_ender",
+  "elegoo_centauri",
+  "elegoo_neptune",
+  "qidi",
+  "snapmaker",
+  "voron",
+  "anycubic",
+  "flashforge",
+  "sovol",
+  "bambu_other",
+  "prusa_other",
+  "creality_other",
+  "other"
+ ],
+ "ram": [
+  "0-4g",
+  "4-8g",
+  "8-16g",
+  "16-32g",
+  "32-64g",
+  "64g+"
+ ],
+ "results": [
+  "done",
+  "failed",
+  "cancelled"
+ ],
+ "screens": [
+  "home",
+  "work",
+  "designing",
+  "shelf",
+  "first_run",
+  "welcome"
+ ],
+ "session": [
+  "0-1m",
+  "1-10m",
+  "10-30m",
+  "30-60m",
+  "1-3h",
+  "3-8h",
+  "8h+"
+ ],
+ "settings": {
+  "apps.cad": [
+   "changed"
+  ],
+  "apps.slicer": [
+   "changed"
+  ],
+  "apps.viewer": [
+   "changed"
+  ],
+  "backup.built": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "backup.conversations": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "backup.enabled": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "backup.every": [
+   "changed",
+   "hourly",
+   "daily",
+   "weekly"
+  ],
+  "backup.folder": [
+   "changed"
+  ],
+  "backup.git_branch": [
+   "changed"
+  ],
+  "backup.git_remote": [
+   "changed"
+  ],
+  "backup.keep": [
+   "changed"
+  ],
+  "bench.auto_open": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "blender.app": [
+   "changed"
+  ],
+  "cad.freecad": [
+   "changed"
+  ],
+  "cad.freerouting": [
+   "changed"
+  ],
+  "cad.kicad_cli": [
+   "changed"
+  ],
+  "cad.kicad_footprints": [
+   "changed"
+  ],
+  "cad.kicad_symbols": [
+   "changed"
+  ],
+  "cad.openscad": [
+   "changed"
+  ],
+  "chat.agent": [
+   "changed"
+  ],
+  "chat.ask_timeout_s": [
+   "changed"
+  ],
+  "chat.auto_effort": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "chat.budget_usd_per_message": [
+   "changed"
+  ],
+  "chat.cli": [
+   "changed"
+  ],
+  "chat.effort": [
+   "changed"
+  ],
+  "chat.enabled": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "chat.model": [
+   "changed"
+  ],
+  "chat.web": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "data.dir": [
+   "changed"
+  ],
+  "general.capabilities": [
+   "changed"
+  ],
+  "general.new_designs": [
+   "changed",
+   "model",
+   "print"
+  ],
+  "general.printing": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "network.ca_file": [
+   "changed"
+  ],
+  "network.no_proxy": [
+   "changed"
+  ],
+  "network.proxy": [
+   "changed"
+  ],
+  "own.bambu": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.blender": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.elegoo": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.freecad": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.freerouting": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.kicad": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.openscad": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.orca": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.prusa": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.qidi": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.snapmaker": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "own.superslicer": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "parts.catalogue": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "parts.catalogue_provider": [
+   "changed"
+  ],
+  "printer.envelope_mm": [
+   "changed"
+  ],
+  "printer.filament": [
+   "changed"
+  ],
+  "printer.machine": [
+   "changed"
+  ],
+  "printer.name": [
+   "changed"
+  ],
+  "printer.plate_margin_mm": [
+   "changed"
+  ],
+  "printer.plate_spacing_mm": [
+   "changed"
+  ],
+  "printer.process": [
+   "changed"
+  ],
+  "printer.slicer": [
+   "changed"
+  ],
+  "recon.cadfit": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "recon.learned": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "refine.enabled": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "refine.game": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "setup.printer_brand": [
+   "changed",
+   "bambu",
+   "prusa",
+   "qidi",
+   "elegoo",
+   "snapmaker",
+   "orca"
+  ],
+  "slicer.enabled": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "slicer.filament": [
+   "changed"
+  ],
+  "slicer.kind": [
+   "changed",
+   "auto",
+   "bambu",
+   "orca",
+   "prusa",
+   "superslicer",
+   "qidi",
+   "elegoo",
+   "snapmaker"
+  ],
+  "slicer.machine": [
+   "changed"
+  ],
+  "slicer.process": [
+   "changed"
+  ],
+  "slicer.timeout_s": [
+   "changed"
+  ],
+  "stats.asked": [
+   "changed"
+  ],
+  "stats.count": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "stats.endpoint": [
+   "changed"
+  ],
+  "stats.kinds": [
+   "changed"
+  ],
+  "stats.share": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "stats.tuning": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "updates.channel": [
+   "changed",
+   "stable"
+  ],
+  "updates.check": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.bambu": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.blender": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.coacd": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.corpus": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.elegoo": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.freecad": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.freerouting": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.kicad": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.library": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.mujoco": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.openscad": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.orca": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.prusa": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.qidi": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.snapmaker": [
+   "changed",
+   "true",
+   "false"
+  ],
+  "use.superslicer": [
+   "changed",
+   "true",
+   "false"
+  ]
+ },
+ "slicers": [
+  "bambu",
+  "orca",
+  "prusa",
+  "superslicer",
+  "qidi",
+  "elegoo",
+  "snapmaker",
+  "cura",
+  "other"
+ ],
+ "start": [
+  "0-0.5s",
+  "0.5-1s",
+  "1-2s",
+  "2-5s",
+  "5-10s",
+  "10s+"
+ ],
+ "visit": [
+  "0-10s",
+  "10-60s",
+  "1-5m",
+  "5-30m",
+  "30m-2h",
+  "2h+"
+ ]
+}

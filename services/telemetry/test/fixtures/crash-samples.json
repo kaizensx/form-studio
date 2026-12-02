@@ -1,0 +1,21 @@
+{
+ "25f4e79d0ecbfe83": {
+  "kind": "exception",
+  "where": "engine",
+  "error": "KeyError",
+  "frames": [
+   "form.studio:Studio.commit:812",
+   "form.server:make_handler.<locals>.Handler._post:1190"
+  ],
+  "dropped": 9
+ },
+ "008c9de057e838ae": {
+  "kind": "kernel_timeout",
+  "where": "kernel",
+  "error": "KernelTimeout",
+  "frames": [
+   "form.kernel:op_view:0"
+  ],
+  "dropped": 0
+ }
+}

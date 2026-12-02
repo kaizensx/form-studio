@@ -1,0 +1,269 @@
+{
+ "about": "Aesthetic rubric scores (form/critique.py AESTHETIC, 0-5) for the game bench, refinement on: three new blind passes. The bench takes each item's median and caps it by the asset's game evidence. These are a model's judgement, not a measurement, and not a person's: a person should look and replace them.",
+ "scored_by": "three blind passes by an AI model, not a person",
+ "method": "Each pass saw only fourteen anonymous review sheets (LOD0 lit from four views and its 64 px outline): the seven assets of the refinement-on run and the seven of the refinement-off run, shuffled together with a fixed seed, the control among them, no names, briefs, numbers or key; each pass read them in its own order. The letters were mapped back to run and brief afterwards.",
+ "date": "2026-11-25",
+ "passes": {
+  "fantasy_sword": [
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.5,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.5,
+    "would_sell": 2.5
+   }
+  ],
+  "tv_remote": [
+   {
+    "silhouette": 2.0,
+    "proportion": 2.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 2.0,
+    "proportion": 3.0,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.0,
+    "detail_rhythm": 3.5,
+    "material": 3.0,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 2.0,
+    "proportion": 3.0,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.5,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 3.0,
+    "would_sell": 2.5
+   }
+  ],
+  "treasure_chest": [
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.0,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 3.5,
+    "would_sell": 3.5
+   },
+   {
+    "silhouette": 3.0,
+    "proportion": 3.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.0,
+    "radius_hierarchy": 3.0,
+    "break_up": 4.0,
+    "detail_rhythm": 3.5,
+    "material": 3.5,
+    "would_sell": 3.5
+   }
+  ],
+  "vehicle_wheel": [
+   {
+    "silhouette": 3.0,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.5,
+    "detail_rhythm": 4.0,
+    "material": 3.5,
+    "would_sell": 3.5
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 3.5,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 3.0,
+    "proportion": 3.5,
+    "continuity": 3.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 4.0,
+    "would_sell": 3.0
+   }
+  ],
+  "scifi_helmet": [
+   {
+    "silhouette": 3.0,
+    "proportion": 2.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 3.0,
+    "break_up": 3.5,
+    "detail_rhythm": 2.5,
+    "material": 3.5,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 3.0,
+    "proportion": 2.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.5,
+    "detail_rhythm": 2.5,
+    "material": 3.5,
+    "would_sell": 2.5
+   },
+   {
+    "silhouette": 3.5,
+    "proportion": 2.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.0,
+    "detail_rhythm": 2.5,
+    "material": 3.5,
+    "would_sell": 2.0
+   }
+  ],
+  "wall_kit": [
+   {
+    "silhouette": 3.0,
+    "proportion": 3.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 2.5,
+    "break_up": 3.5,
+    "detail_rhythm": 3.5,
+    "material": 3.5,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 3.0,
+    "proportion": 3.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 2.0,
+    "break_up": 3.5,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 3.0
+   },
+   {
+    "silhouette": 2.5,
+    "proportion": 3.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 2.0,
+    "break_up": 3.5,
+    "detail_rhythm": 3.0,
+    "material": 3.0,
+    "would_sell": 2.5
+   }
+  ],
+  "control_blob": [
+   {
+    "silhouette": 0.5,
+    "proportion": 1.0,
+    "continuity": 2.0,
+    "radius_hierarchy": 0.5,
+    "break_up": 0.0,
+    "detail_rhythm": 0.0,
+    "material": 0.5,
+    "would_sell": 0.0
+   },
+   {
+    "silhouette": 0.5,
+    "proportion": 0.5,
+    "continuity": 2.5,
+    "radius_hierarchy": 0.5,
+    "break_up": 0.0,
+    "detail_rhythm": 0.0,
+    "material": 0.5,
+    "would_sell": 0.0
+   },
+   {
+    "silhouette": 0.5,
+    "proportion": 1.0,
+    "continuity": 3.0,
+    "radius_hierarchy": 1.0,
+    "break_up": 0.0,
+    "detail_rhythm": 0.0,
+    "material": 0.5,
+    "would_sell": 0.5
+   }
+  ]
+ },
+ "notes": {
+  "fantasy_sword": [
+   "Longsword with a fuller, curved brass guard, wrapped grip and pommel; very thin in side view, and the guard and pommel are simple.",
+   "Longsword with a fullered blade, curved brass guard, wrapped grip and round pommel; clean and readable but the blade is thin edge-on and the hilt details are simple.",
+   "Longsword with fuller, curved brass guard, wrapped grip and round pommel; it is very thin edge-on and the guard ends are crude."
+  ],
+  "tv_remote": [
+   "Rounded-bar TV remote with a button grid, d-pad and red power key, plus a seam line; the outline is a generic slab.",
+   "TV remote with a rounded bar body, a parting seam, a keypad grid, a d-pad and a red button; neat but slab-like with a generic silhouette.",
+   "Rounded remote slab with parting line, gridded keypad, d-pad and red button; the outline stays a generic bar."
+  ],
+  "treasure_chest": [
+   "Same chest family as A, but with a waisted, flared body and an overhanging lid that give a more intentional outline and stepped tiers.",
+   "Domed chest with a slightly flared, waisted body, plank lines, iron straps with rivets, a metal base band and a brass lock; more character than a plain box but still basic edge treatment.",
+   "Chest with overhanging stepped lid and flared body; straps, rivets and plank lines are well placed, a clear step up."
+  ],
+  "vehicle_wheel": [
+   "Wheel with a five-spoke alloy rim, hub cap and evenly pitched chevron tread; the round outline is inherent to a wheel, and the rendering is clean.",
+   "Wheel with a five-spoke alloy rim, a hub cap and a chevron tread on a regular pitch; good tyre and metal contrast, but the spokes and tread are shallow.",
+   "Tyre and five-spoke alloy rim with even chevron tread and hub cap; solid but generic, and the inner rim is sparse."
+  ],
+  "scifi_helmet": [
+   "Same helmet as E, with added metal trim bevels on the ear pads; the shell is still lumpy and blobby.",
+   "Helmet with a white shell, a dark visor, orange ear pods, a crest fin and a trim seam; the material pairing is good, but the shell is lumpy and blobby and the masses feel unresolved.",
+   "Helmet with dark visor, orange ear cups and a fin crest; the white shell is lumpy and unresolved."
+  ],
+  "wall_kit": [
+   "Brick wall panel framed by stone pillars with caps and inset side panels; a better stepped outline than C, but the edges are still mostly hard.",
+   "Wall section with stone pillars and caps, an inset pillar panel, a coping and a brick infill; tiered and readable, but the edges are hard and the brick is texture-only.",
+   "Brick wall panel framed by capped stone pillars with inset side panels; better outline than a slab, but the edges are hard."
+  ],
+  "control_blob": [
+   "Identical to L: a featureless grey blob.",
+   "Featureless grey pebble or egg blob with one material and no breaks or details.",
+   "Featureless grey pebble blob with no breaks, details or material change."
+  ]
+ }
+}

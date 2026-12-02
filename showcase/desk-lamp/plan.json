@@ -1,0 +1,198 @@
+{
+ "features": [
+  {
+   "id": "base",
+   "label": "Weighted base",
+   "how": "form.craft sections and revolves: Weighted base"
+  },
+  {
+   "id": "base_cavity",
+   "label": "Weight pocket and spigot bore",
+   "how": "form.craft sections and revolves: Weight pocket and spigot bore"
+  },
+  {
+   "id": "cable_exit",
+   "label": "Cable exit",
+   "how": "form.craft sections and revolves: Cable exit"
+  },
+  {
+   "id": "weight",
+   "label": "Steel weight",
+   "how": "form.craft sections and revolves: Steel weight"
+  },
+  {
+   "id": "pad",
+   "label": "Base pad",
+   "how": "form.craft sections and revolves: Base pad"
+  },
+  {
+   "id": "turret",
+   "label": "Turret",
+   "how": "form.craft sections and revolves: Turret"
+  },
+  {
+   "id": "turret_bore",
+   "label": "Turret cable bore",
+   "how": "form.craft sections and revolves: Turret cable bore"
+  },
+  {
+   "id": "lower_arm",
+   "label": "Lower arm",
+   "how": "form.craft sections and revolves: Lower arm"
+  },
+  {
+   "id": "lower_channel",
+   "label": "Cable guides through the spacers",
+   "how": "form.craft sections and revolves: Cable guides through the spacers"
+  },
+  {
+   "id": "shoulder_post",
+   "label": "Spring posts",
+   "how": "form.craft sections and revolves: Spring posts"
+  },
+  {
+   "id": "upper_arm",
+   "label": "Upper arm",
+   "how": "form.craft sections and revolves: Upper arm"
+  },
+  {
+   "id": "upper_channel",
+   "label": "Upper arm cable channel",
+   "how": "form.craft sections and revolves: Upper arm cable channel"
+  },
+  {
+   "id": "head",
+   "label": "Head shell",
+   "how": "form.craft sections and revolves: Head shell"
+  },
+  {
+   "id": "head_neck",
+   "label": "Head cheeks",
+   "how": "form.craft sections and revolves: Head cheeks"
+  },
+  {
+   "id": "head_ledge",
+   "label": "Diffuser ledge and board posts",
+   "how": "form.craft sections and revolves: Diffuser ledge and board posts"
+  },
+  {
+   "id": "vents",
+   "label": "Vent slots",
+   "how": "form.craft sections and revolves: Vent slots"
+  },
+  {
+   "id": "led",
+   "label": "LED board",
+   "how": "form.craft sections and revolves: LED board"
+  },
+  {
+   "id": "diffuser",
+   "label": "Diffuser",
+   "how": "form.craft sections and revolves: Diffuser"
+  },
+  {
+   "id": "knob_shoulder",
+   "label": "Shoulder knob (knurled)",
+   "how": "craft.knurl diamond Shoulder knob (knurled)"
+  },
+  {
+   "id": "knob_elbow",
+   "label": "Elbow knob (knurled)",
+   "how": "craft.knurl diamond Elbow knob (knurled)"
+  },
+  {
+   "id": "knob_head",
+   "label": "Head knob (knurled)",
+   "how": "craft.knurl diamond Head knob (knurled)"
+  },
+  {
+   "id": "spring_shoulder",
+   "label": "Shoulder spring",
+   "how": "form.craft sections and revolves: Shoulder spring"
+  },
+  {
+   "id": "spring_elbow",
+   "label": "Elbow spring",
+   "how": "form.craft sections and revolves: Elbow spring"
+  }
+ ],
+ "parts": [
+  {
+   "id": "base",
+   "label": "base"
+  },
+  {
+   "id": "weight",
+   "label": "weight"
+  },
+  {
+   "id": "pad",
+   "label": "pad"
+  },
+  {
+   "id": "turret",
+   "label": "turret"
+  },
+  {
+   "id": "lower_arm",
+   "label": "lower_arm"
+  },
+  {
+   "id": "upper_arm",
+   "label": "upper_arm"
+  },
+  {
+   "id": "head",
+   "label": "head"
+  },
+  {
+   "id": "led",
+   "label": "led"
+  },
+  {
+   "id": "diffuser",
+   "label": "diffuser"
+  },
+  {
+   "id": "knob_shoulder",
+   "label": "knob_shoulder"
+  },
+  {
+   "id": "knob_elbow",
+   "label": "knob_elbow"
+  },
+  {
+   "id": "knob_head",
+   "label": "knob_head"
+  },
+  {
+   "id": "spring_shoulder",
+   "label": "spring_shoulder"
+  },
+  {
+   "id": "spring_elbow",
+   "label": "spring_elbow"
+  }
+ ],
+ "key_dimensions": {
+  "lower_l": 240,
+  "upper_l": 280,
+  "base_r": 85
+ },
+ "mechanisms": [
+  "Swivel on a spigot, 0.2 mm radial clearance",
+  "Shoulder, elbow and head pivots about Y with 0.4 mm side gaps between hubs and plates"
+ ],
+ "textures": [
+  "Diamond knurl on the three knobs (B-rep, craft.knurl)"
+ ],
+ "clearances": {
+  "hub/plate": 0.4,
+  "spigot/bore": 0.2
+ },
+ "risks": [
+  "Arm hubs beside each other: the joint sweeps check each range",
+  "Knurl B-rep size: three knobs only"
+ ],
+ "approach": "Turned base and turret, arms lofted through tapering superellipse sections, head lofted through superellipse sections and hollowed by inset sections."
+}

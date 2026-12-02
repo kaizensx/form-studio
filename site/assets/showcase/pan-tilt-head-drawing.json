@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "part": "Yoke",
+ "design": "Pan-tilt head",
+ "rev": 1,
+ "svg": "pan-tilt-head-drawing.svg",
+ "size_mm": [
+  386.44,
+  210.53
+ ],
+ "scale": [
+  1,
+  10
+ ],
+ "projection": "first",
+ "sheet": "A3",
+ "views": [
+  {
+   "id": "view_front",
+   "role": "view",
+   "box": [
+    93.31,
+    137.5,
+    21.5,
+    19.25
+   ]
+  },
+  {
+   "id": "view_top",
+   "role": "view",
+   "box": [
+    93.31,
+    178.84,
+    21.5,
+    5.6
+   ]
+  },
+  {
+   "id": "view_right",
+   "role": "view",
+   "box": [
+    32.13,
+    135.88,
+    7.44,
+    20.87
+   ]
+  },
+  {
+   "id": "view_iso",
+   "role": "view",
+   "box": [
+    172.81,
+    4.0,
+    209.63,
+    134.53
+   ]
+  },
+  {
+   "id": "view_detail_B",
+   "role": "detail",
+   "box": [
+    172.81,
+    147.53,
+    50.0,
+    59.0
+   ]
+  }
+ ],
+ "dimensions": 19,
+ "dimensions_on_sheet": 50,
+ "params": [
+  "arm_t",
+  "arm_top_w",
+  "boss_d",
+  "cav_d",
+  "chan_w",
+  "cheek_t",
+  "cover_t",
+  "cradle_t",
+  "deck_t",
+  "plate_t",
+  "plate_w",
+  "rib_h",
+  "span",
+  "wall"
+ ]
+}

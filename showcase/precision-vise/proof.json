@@ -1,0 +1,61 @@
+{
+ "summary": "6 of 6 requirements proved (r30)",
+ "green": true,
+ "rows": [
+  {
+   "id": "c1",
+   "requirement": "M16x4 thread",
+   "measured": "137 helical face(s) at \u00d816",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "heuristic",
+   "status": "PASS",
+   "feature": "screw"
+  },
+  {
+   "id": "c2",
+   "requirement": "\u00d832 mm bore",
+   "measured": "\u00d832 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "screw_seat"
+  },
+  {
+   "id": "c3",
+   "requirement": "9 separate part(s)",
+   "measured": "9 solid(s)",
+   "tolerance": "exact",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "edge_breaks"
+  },
+  {
+   "id": "c4",
+   "requirement": "\u00d832 mm cylinder",
+   "measured": "\u00d832 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "body_"
+  },
+  {
+   "id": "e5",
+   "requirement": "M16x4 thread",
+   "measured": "137 helical face(s) at \u00d816",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "heuristic",
+   "status": "PASS",
+   "feature": "nut_thread"
+  },
+  {
+   "id": "e6",
+   "requirement": "M16x4 thread",
+   "measured": "137 helical face(s) at \u00d816",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "heuristic",
+   "status": "PASS",
+   "feature": "screw_thread"
+  }
+ ],
+ "note": "PASS and FAIL are measured on the kernel's solid of this revision; UNPROVEN was not measured and is never a pass. Nothing here is a physical result."
+}

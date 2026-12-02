@@ -1,0 +1,169 @@
+{
+ "features": [
+  {
+   "id": "body_",
+   "label": "Body",
+   "how": "build123d algebra: Body"
+  },
+  {
+   "id": "tslot",
+   "label": "T-slot and screw channel",
+   "how": "build123d algebra: T-slot and screw channel"
+  },
+  {
+   "id": "fixed_jaw",
+   "label": "Fixed jaw",
+   "how": "build123d algebra: Fixed jaw"
+  },
+  {
+   "id": "fixed_rake",
+   "label": "Fixed jaw back rake",
+   "how": "build123d algebra: Fixed jaw back rake"
+  },
+  {
+   "id": "screw_seat",
+   "label": "Screw bearing seat (6002)",
+   "how": "build123d algebra: Screw bearing seat (6002)"
+  },
+  {
+   "id": "lugs",
+   "label": "Clamp lugs",
+   "how": "build123d algebra: Clamp lugs"
+  },
+  {
+   "id": "lug_slots",
+   "label": "Clamp slots",
+   "how": "build123d algebra: Clamp slots"
+  },
+  {
+   "id": "fixed_taps",
+   "label": "Fixed jaw plate screws (M6)",
+   "how": "build123d algebra: Fixed jaw plate screws (M6)"
+  },
+  {
+   "id": "moving_jaw",
+   "label": "Moving jaw",
+   "how": "build123d algebra: Moving jaw"
+  },
+  {
+   "id": "moving_rake",
+   "label": "Moving jaw back rake",
+   "how": "build123d algebra: Moving jaw back rake"
+  },
+  {
+   "id": "moving_taps",
+   "label": "Moving jaw plate screws (M6)",
+   "how": "build123d algebra: Moving jaw plate screws (M6)"
+  },
+  {
+   "id": "nut",
+   "label": "Lead-screw nut with hold-down flange",
+   "how": "build123d algebra: Lead-screw nut with hold-down flange"
+  },
+  {
+   "id": "jaw_screws",
+   "label": "Jaw screws (4 x M5)",
+   "how": "build123d algebra: Jaw screws (4 x M5)"
+  },
+  {
+   "id": "nut_thread",
+   "label": "Nut thread (Tr16x4)",
+   "how": "parts.trapezoidal_thread(16, 4) (ISO 2904, bd_warehouse)"
+  },
+  {
+   "id": "plate_fixed",
+   "label": "Fixed jaw plate",
+   "how": "build123d algebra: Fixed jaw plate"
+  },
+  {
+   "id": "plate_moving",
+   "label": "Moving jaw plate",
+   "how": "build123d algebra: Moving jaw plate"
+  },
+  {
+   "id": "screw",
+   "label": "Lead screw",
+   "how": "core, shoulder, journal and hex drive"
+  },
+  {
+   "id": "screw_thread",
+   "label": "Lead-screw thread (Tr16x4)",
+   "how": "parts.trapezoidal_thread(16, 4) (ISO 2904, bd_warehouse)"
+  },
+  {
+   "id": "screw_bearing",
+   "label": "Screw bearing 6002-2Z",
+   "how": "build123d algebra: Screw bearing 6002-2Z"
+  },
+  {
+   "id": "collar",
+   "label": "Thrust collar (DIN 705 15)",
+   "how": "build123d algebra: Thrust collar (DIN 705 15)"
+  },
+  {
+   "id": "handle",
+   "label": "Crank handle",
+   "how": "build123d algebra: Crank handle"
+  },
+  {
+   "id": "edges",
+   "label": "Edge chamfers",
+   "how": "build123d algebra: Edge chamfers"
+  }
+ ],
+ "parts": [
+  {
+   "id": "body",
+   "label": "body"
+  },
+  {
+   "id": "moving_jaw",
+   "label": "moving_jaw"
+  },
+  {
+   "id": "nut",
+   "label": "nut"
+  },
+  {
+   "id": "plate_fixed",
+   "label": "plate_fixed"
+  },
+  {
+   "id": "plate_moving",
+   "label": "plate_moving"
+  },
+  {
+   "id": "screw",
+   "label": "screw"
+  },
+  {
+   "id": "screw_bearing",
+   "label": "screw_bearing"
+  },
+  {
+   "id": "collar",
+   "label": "collar"
+  },
+  {
+   "id": "handle",
+   "label": "handle"
+  }
+ ],
+ "key_dimensions": {
+  "jaw_w": 90,
+  "max_open": 80,
+  "lead": 4
+ },
+ "mechanisms": [
+  "Lead screw Tr16x4, 0.15 mm diametral clearance per thread, coupled to the jaw slide at 4 mm per turn",
+  "Jaw slide on the ways, 0.1 mm tongue clearance per side, 0.1 mm under the ways"
+ ],
+ "clearances": {
+  "tongue/slot": 0.1,
+  "nut flange/ways": 0.1
+ },
+ "risks": [
+  "Thread booleans on a 149 mm screw: checked per stage",
+  "Thread mate phase: declared with axis so the phase is searched"
+ ]
+}

@@ -1,0 +1,1327 @@
+{
+ "schema": 1,
+ "slug": "precision-vise",
+ "name": "Precision bench vise",
+ "summary": "90 mm precision vise: Tr16x4 lead screw on a 6002 with a DIN 705 collar, replaceable bronze-style nut, moving jaw guided in a T-slot and held down by the nut's flange, replaceable jaw plates on M6 countersunk screws, crank handle.",
+ "rev": 1,
+ "project": "precision-vise",
+ "source": "showcase/precision-vise/design.py",
+ "units": "mm",
+ "up": [
+  0,
+  0,
+  1
+ ],
+ "glb": "precision-vise.glb",
+ "kernel": "CAD kernel",
+ "faces": 557,
+ "triangles": 35416,
+ "volume_mm3": 1045859.8,
+ "bbox": [
+  [
+   -6.425104032680729e-15,
+   -61.0,
+   -3.664765129798921e-15
+  ],
+  [
+   311.5,
+   61.0,
+   94.00000000000001
+  ]
+ ],
+ "glb_bbox": [
+  [
+   -1.0,
+   -62.0,
+   -1.0
+  ],
+  [
+   312.47,
+   62.0,
+   95.0
+  ]
+ ],
+ "build_s": 8.22,
+ "parts": [
+  {
+   "id": "body",
+   "label": "Vise body",
+   "explode": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 734634.7,
+   "bbox": [
+    [
+     -6.425104032680729e-15,
+     -61.0,
+     -3.664765129798921e-15
+    ],
+    [
+     225.0,
+     61.0,
+     80.00000000000001
+    ]
+   ]
+  },
+  {
+   "id": "plate_fixed",
+   "label": "Fixed jaw plate",
+   "explode": [
+    0.0,
+    0.0,
+    60.0
+   ],
+   "parent": "body",
+   "joint": "",
+   "attach": "body",
+   "material": "STEEL-4140",
+   "volume_mm3": 24800.9,
+   "bbox": [
+    [
+     30.0,
+     -45.0,
+     44.0
+    ],
+    [
+     38.00000000000002,
+     45.000000000000014,
+     80.0
+    ]
+   ]
+  },
+  {
+   "id": "screw_bearing",
+   "label": "Screw bearing 6002-2Z",
+   "explode": [
+    -30.0,
+    0.0,
+    0.0
+   ],
+   "parent": "body",
+   "joint": "",
+   "attach": "body",
+   "material": "",
+   "volume_mm3": 5497.2,
+   "bbox": [
+    [
+     200.0,
+     -16.0,
+     2.9999999999999964
+    ],
+    [
+     209.0,
+     16.0,
+     35.0
+    ]
+   ]
+  },
+  {
+   "id": "moving_jaw",
+   "label": "Moving jaw",
+   "explode": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "parent": "",
+   "joint": "jaw",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 163804.1,
+   "bbox": [
+    [
+     86.0,
+     -45.000000000000014,
+     33.9
+    ],
+    [
+     136.0,
+     45.000000000000014,
+     80.00000000000001
+    ]
+   ]
+  },
+  {
+   "id": "nut",
+   "label": "Lead-screw nut",
+   "explode": [
+    0.0,
+    0.0,
+    35.0
+   ],
+   "parent": "moving_jaw",
+   "joint": "",
+   "attach": "moving_jaw",
+   "material": "BRONZE",
+   "volume_mm3": 23113.9,
+   "bbox": [
+    [
+     88.0,
+     -21.5,
+     7.0
+    ],
+    [
+     134.0,
+     21.5,
+     33.9
+    ]
+   ]
+  },
+  {
+   "id": "plate_moving",
+   "label": "Moving jaw plate",
+   "explode": [
+    -30.0,
+    0.0,
+    100.0
+   ],
+   "parent": "moving_jaw",
+   "joint": "",
+   "attach": "moving_jaw",
+   "material": "STEEL-4140",
+   "volume_mm3": 24800.9,
+   "bbox": [
+    [
+     77.99999999999997,
+     -45.000000000000014,
+     44.0
+    ],
+    [
+     86.0,
+     45.0,
+     80.0
+    ]
+   ]
+  },
+  {
+   "id": "screw",
+   "label": "Lead screw Tr16x4",
+   "explode": [
+    140.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "screw",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 34590.7,
+   "bbox": [
+    [
+     45.0,
+     -9.2500001,
+     9.7499999
+    ],
+    [
+     260.5,
+     9.2500001,
+     28.2500001
+    ]
+   ]
+  },
+  {
+   "id": "collar",
+   "label": "Thrust collar DIN 705 15",
+   "explode": [
+    170.0,
+    0.0,
+    0.0
+   ],
+   "parent": "screw",
+   "joint": "",
+   "attach": "screw",
+   "material": "",
+   "volume_mm3": 3669.2,
+   "bbox": [
+    [
+     225.4999999,
+     -12.5000001,
+     6.4999999
+    ],
+    [
+     237.5000001,
+     12.5000001,
+     31.500000100000005
+    ]
+   ]
+  },
+  {
+   "id": "handle",
+   "label": "Crank handle",
+   "explode": [
+    190.0,
+    0.0,
+    0.0
+   ],
+   "parent": "screw",
+   "joint": "",
+   "attach": "screw",
+   "material": "STEEL-4140",
+   "volume_mm3": 30948.2,
+   "bbox": [
+    [
+     239.5,
+     -13.0,
+     6.0
+    ],
+    [
+     311.5,
+     13.0,
+     94.00000000000001
+    ]
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "screw",
+   "label": "Lead screw turn",
+   "part": "screw",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    19.0
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 13,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "screw",
+    "collar",
+    "handle"
+   ]
+  },
+  {
+   "id": "jaw",
+   "label": "Jaw travel",
+   "part": "moving_jaw",
+   "kind": "slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -39.5,
+    40.0
+   ],
+   "samples": 17,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "moving_jaw",
+    "nut",
+    "plate_moving"
+   ]
+  }
+ ],
+ "couplings": [
+  {
+   "driver": "screw",
+   "follower": "jaw",
+   "ratio": 0.011111111111111112,
+   "offset": 0.0,
+   "kind": "screw",
+   "label": "Tr16x4, 4 mm per turn",
+   "profile": []
+  }
+ ],
+ "mates": [
+  {
+   "a": "screw",
+   "b": "nut",
+   "kind": "thread",
+   "clearance": null,
+   "label": "Tr16x4 in the nut",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0,
+    0,
+    19.0
+   ]
+  },
+  {
+   "a": "screw",
+   "b": "screw_bearing",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Screw journal in the 6002",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "moving_jaw",
+   "b": "body",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Moving jaw on the ways",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "nut",
+   "b": "body",
+   "kind": "slip",
+   "clearance": 0.1,
+   "label": "Nut flange under the ways",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "hardware": [
+  {
+   "name": "M6 x 16 countersunk screw",
+   "size": "M6 x 16",
+   "qty": 4,
+   "source": "ISO 10642",
+   "note": "Jaw plate screws, ISO 10642 M6 x 16.",
+   "after": "plate_moving",
+   "access": [],
+   "url": "",
+   "grams": 3.177,
+   "material": "mild_steel"
+  },
+  {
+   "name": "M5 x 50 socket screw",
+   "size": "M5 x 50",
+   "qty": 4,
+   "source": "ISO 4762",
+   "note": "Jaw screws through the moving jaw into the nut.",
+   "after": "nut",
+   "access": [],
+   "url": "",
+   "grams": 8.644,
+   "material": "mild_steel"
+  }
+ ],
+ "bbox_exploded": [
+  [
+   -6.425104032680729e-15,
+   -61.0,
+   -3.664765129798921e-15
+  ],
+  [
+   501.5,
+   61.0,
+   180.0
+  ]
+ ],
+ "features": [
+  {
+   "n": 1,
+   "id": "body_",
+   "label": "Body",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "body/body_",
+    "moving_jaw/body_"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.002,
+   "dvol_mm3": 810000.0
+  },
+  {
+   "n": 2,
+   "id": "tslot",
+   "label": "T-slot and screw channel",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "body/tslot"
+   ],
+   "labelled": true,
+   "text": "neck 30, undercut 44",
+   "values": [
+    {
+     "param": "slot_w",
+     "value": 30,
+     "unit": "mm"
+    },
+    {
+     "param": "under_w",
+     "value": 44,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.014,
+   "dvol_mm3": -220800.0
+  },
+  {
+   "n": 3,
+   "id": "fixed_jaw",
+   "label": "Fixed jaw",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "body/fixed_jaw",
+    "plate_fixed/fixed_jaw"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.012,
+   "dvol_mm3": 108180.0
+  },
+  {
+   "n": 4,
+   "id": "fixed_rake",
+   "label": "Fixed jaw back rake",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "body/fixed_rake"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.009,
+   "dvol_mm3": -12400.128
+  },
+  {
+   "n": 5,
+   "id": "screw_seat",
+   "label": "Screw bearing seat (6002)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "body/screw_seat",
+    "screw_bearing/screw_seat"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.016,
+   "dvol_mm3": -16073.566
+  },
+  {
+   "n": 6,
+   "id": "lugs",
+   "label": "Base flange",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "body/lugs"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.028,
+   "dvol_mm3": 78706.51
+  },
+  {
+   "n": 7,
+   "id": "lug_slots",
+   "label": "Clamp slots",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "body/lug_slots"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.053,
+   "dvol_mm3": -11792.26
+  },
+  {
+   "n": 8,
+   "id": "fixed_taps",
+   "label": "Fixed jaw plate screws (M6)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "body/fixed_taps"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.023,
+   "dvol_mm3": -641.262
+  },
+  {
+   "n": 9,
+   "id": "moving_jaw",
+   "label": "Moving jaw",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "moving_jaw/moving_jaw",
+    "nut/moving_jaw",
+    "plate_moving/moving_jaw"
+   ],
+   "labelled": true,
+   "text": "opening 40",
+   "values": [
+    {
+     "param": "opening",
+     "value": 40,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.014,
+   "dvol_mm3": 189089.0
+  },
+  {
+   "n": 10,
+   "id": "moving_rake",
+   "label": "Moving jaw back rake",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "moving_jaw/moving_rake"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.012,
+   "dvol_mm3": -19130.614
+  },
+  {
+   "n": 11,
+   "id": "moving_taps",
+   "label": "Moving jaw plate screws (M6)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "moving_jaw/moving_taps"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.016,
+   "dvol_mm3": -641.262
+  },
+  {
+   "n": 12,
+   "id": "nut",
+   "label": "Lead-screw nut with hold-down flange",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "nut/nut"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.014,
+   "dvol_mm3": 28627.4
+  },
+  {
+   "n": 13,
+   "id": "jaw_screws",
+   "label": "Jaw screws (4 x M5)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "moving_jaw/jaw_screws",
+    "nut/jaw_screws"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.138,
+   "dvol_mm3": -5682.556
+  },
+  {
+   "n": 14,
+   "id": "nut_thread",
+   "label": "Nut thread (Tr16x4)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "nut/nut_thread",
+    "screw/nut_thread"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 1.049,
+   "dvol_mm3": -4822.367
+  },
+  {
+   "n": 15,
+   "id": "nut_sinks",
+   "label": "Thread relief counterbores",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "nut/nut_sinks",
+    "screw/nut_sinks"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.149,
+   "dvol_mm3": -224.558
+  },
+  {
+   "n": 16,
+   "id": "plate_fixed",
+   "label": "Fixed jaw plate",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "plate_fixed/plate_fixed"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.121,
+   "dvol_mm3": 24859.836
+  },
+  {
+   "n": 17,
+   "id": "plate_moving",
+   "label": "Moving jaw plate",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "plate_moving/plate_moving"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.125,
+   "dvol_mm3": 24859.836
+  },
+  {
+   "n": 18,
+   "id": "screw",
+   "label": "Lead screw",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "screw/screw",
+    "screw_bearing/screw",
+    "collar/screw",
+    "handle/screw"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.383,
+   "dvol_mm3": 28390.385
+  },
+  {
+   "n": 19,
+   "id": "screw_thread",
+   "label": "Lead-screw thread (Tr16x4)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "screw/screw_thread"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 3.042,
+   "dvol_mm3": 6200.31
+  },
+  {
+   "n": 20,
+   "id": "screw_bearing",
+   "label": "Screw bearing 6002-2Z",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "screw_bearing/screw_bearing"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.359,
+   "dvol_mm3": 5497.19
+  },
+  {
+   "n": 21,
+   "id": "collar",
+   "label": "Thrust collar (DIN 705 15)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "collar/collar"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.356,
+   "dvol_mm3": 3669.222
+  },
+  {
+   "n": 22,
+   "id": "handle",
+   "label": "Crank handle",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "handle/handle"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.356,
+   "dvol_mm3": 30948.218
+  },
+  {
+   "n": 23,
+   "id": "edges",
+   "label": "Edge chamfers",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "body/edges",
+    "moving_jaw/edges",
+    "plate_fixed/edges",
+    "plate_moving/edges"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.431,
+   "dvol_mm3": -657.994
+  },
+  {
+   "n": 24,
+   "id": "edge_breaks",
+   "label": "Machined edge breaks",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "body/edge_breaks",
+    "moving_jaw/edge_breaks"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 1.502,
+   "dvol_mm3": -301.548
+  }
+ ],
+ "params": [
+  {
+   "key": "jaw_w",
+   "label": "Jaw width",
+   "value": 90,
+   "unit": "mm",
+   "min": 70,
+   "max": 150,
+   "group": "brief",
+   "feature": "",
+   "source": "assumed"
+  },
+  {
+   "key": "way_z",
+   "label": "Ways height",
+   "value": 40,
+   "unit": "mm",
+   "min": 30,
+   "max": 60,
+   "group": "form",
+   "feature": "",
+   "source": "assumed"
+  },
+  {
+   "key": "jaw_h",
+   "label": "Jaw height above the ways",
+   "value": 40,
+   "unit": "mm",
+   "min": 25,
+   "max": 60,
+   "group": "brief",
+   "feature": "fixed_jaw",
+   "source": "assumed"
+  },
+  {
+   "key": "opening",
+   "label": "Opening as built",
+   "value": 40,
+   "unit": "mm",
+   "min": 0.5,
+   "max": 80,
+   "group": "brief",
+   "feature": "moving_jaw",
+   "source": "assumed"
+  },
+  {
+   "key": "max_open",
+   "label": "Largest opening",
+   "value": 80,
+   "unit": "mm",
+   "min": 40,
+   "max": 120,
+   "group": "brief",
+   "feature": "moving_jaw",
+   "source": "assumed"
+  },
+  {
+   "key": "slot_w",
+   "label": "T-slot neck width",
+   "value": 30,
+   "unit": "mm",
+   "min": 24,
+   "max": 40,
+   "group": "interface",
+   "feature": "tslot",
+   "source": "assumed"
+  },
+  {
+   "key": "under_w",
+   "label": "T-slot undercut width",
+   "value": 44,
+   "unit": "mm",
+   "min": 34,
+   "max": 56,
+   "group": "interface",
+   "feature": "tslot",
+   "source": "assumed"
+  },
+  {
+   "key": "rail_t",
+   "label": "Way thickness over the undercut",
+   "value": 6,
+   "unit": "mm",
+   "min": 4,
+   "max": 10,
+   "group": "form",
+   "feature": "tslot",
+   "source": "assumed"
+  },
+  {
+   "key": "guide_gap",
+   "label": "Tongue clearance per side",
+   "value": 0.1,
+   "unit": "mm",
+   "min": 0.02,
+   "max": 0.3,
+   "group": "interface",
+   "feature": "moving_jaw",
+   "source": "assumed"
+  },
+  {
+   "key": "screw_z",
+   "label": "Screw axis height",
+   "value": 19,
+   "unit": "mm",
+   "min": 15,
+   "max": 30,
+   "group": "interface",
+   "feature": "screw",
+   "source": "assumed"
+  },
+  {
+   "key": "thread_play",
+   "label": "Thread clearance (diametral, each part)",
+   "value": 0.15,
+   "unit": "mm",
+   "min": 0.05,
+   "max": 0.4,
+   "group": "interface",
+   "feature": "nut",
+   "source": "assumed"
+  },
+  {
+   "key": "plate_t",
+   "label": "Jaw plate thickness",
+   "value": 8,
+   "unit": "mm",
+   "min": 6,
+   "max": 12,
+   "group": "form",
+   "feature": "plate_fixed",
+   "source": "assumed"
+  },
+  {
+   "key": "block_l",
+   "label": "Moving jaw length",
+   "value": 50,
+   "unit": "mm",
+   "min": 40,
+   "max": 80,
+   "group": "form",
+   "feature": "moving_jaw",
+   "source": "assumed"
+  },
+  {
+   "key": "end_x",
+   "label": "End block inside face",
+   "value": 200,
+   "unit": "mm",
+   "min": 170,
+   "max": 300,
+   "group": "form",
+   "feature": "",
+   "source": "assumed"
+  },
+  {
+   "key": "end_t",
+   "label": "End block thickness",
+   "value": 25,
+   "unit": "mm",
+   "min": 18,
+   "max": 40,
+   "group": "form",
+   "feature": "",
+   "source": "assumed"
+  },
+  {
+   "key": "edge",
+   "label": "Edge chamfer",
+   "value": 1,
+   "unit": "mm",
+   "min": 0.3,
+   "max": 2.5,
+   "group": "form",
+   "feature": "edges",
+   "source": "assumed"
+  }
+ ],
+ "checks": [
+  {
+   "id": "solid",
+   "label": "9 valid parts",
+   "status": "PASS",
+   "value": "9 solids",
+   "detail": "CAD kernel validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "121,834 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.001% volume",
+   "detail": "CAD 1045.86 cm³, mesh 1045.85 cm³. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "311.5 × 122.0 × 94.0 mm",
+   "detail": "Bounding box of the solid as modelled (X × Y × Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "N/A",
+   "value": "0.90 mm",
+   "detail": "Smallest opposing-wall distance over 245,003 surface samples. No manufacturing process is stated for this model, so there is no minimum to compare it with. Name one in the design's purpose to check it.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm³",
+   "detail": "No overlap between any pair of parts (32 pairs) in the assembled state: compared on the mesh (±0.10 mm), touching or overlapping pairs by boolean intersection of the solids. 4 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.05 mm",
+   "detail": "Closest approach: Lead screw Tr16x4 / Crank handle, 0.050 mm (B-rep distance). Resting contact (0 mm): Vise body / Fixed jaw plate, Vise body / Screw bearing 6002-2Z, Moving jaw / Lead-screw nut, Moving jaw / Moving jaw plate, Lead screw Tr16x4 / Thrust collar DIN 705 15.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_screw_nut",
+   "label": "Tr16x4 in the nut: thread fit",
+   "status": "PASS",
+   "value": "0.02 mm",
+   "detail": "Lead screw Tr16x4 / Lead-screw nut are joined by design (thread), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). The modelled threads cross as placed; a thread's phase is arbitrary in the model, so the part was turned about the thread axis through a revolution in 10° steps: the best phase is 180°. Smallest gap 0.023 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "fn_thread_screw_nut",
+   "label": "Tr16x4 in the nut: thread engages",
+   "status": "PASS",
+   "value": "3017.2 mm³ engaged, 3.18 mm deep over 46.0 mm",
+   "detail": "Measured on the solids as assembled: the threaded part's material inside the screw's major diameter (Ø18.50 mm) over the 46.00 mm they share is 3017.15 mm³ (B-rep boolean); the screw's crest reaches 3.18 mm past the hole's minor radius (tessellation ±0.02 mm).",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_screw_screw_bearing",
+   "label": "Screw journal in the 6002: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Lead screw Tr16x4 / Screw bearing 6002-2Z are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_moving_jaw_body",
+   "label": "Moving jaw on the ways: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Moving jaw / Vise body are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_nut_body",
+   "label": "Nut flange under the ways: slip fit",
+   "status": "PASS",
+   "value": "0.10 mm",
+   "detail": "Lead-screw nut / Vise body are joined by design (slip), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.100 mm. Declared clearance 0.1 mm per side.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_screw",
+   "label": "Lead screw turn moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 97 positions",
+   "detail": "No overlap at any checked position; closest approach 0.88 mm at 45° (Thrust collar DIN 705 15 / Vise body). Lead screw Tr16x4 (carrying Thrust collar DIN 705 15, Crank handle) swept 0–360° about its axis: free over the whole range: at 97 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Lead screw Tr16x4 / Screw bearing 6002-2Z, Lead screw Tr16x4 / Lead-screw nut.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_jaw",
+   "label": "Jaw travel moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 33 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at -39.5 mm (Moving jaw plate / Fixed jaw plate). Moving jaw (carrying Lead-screw nut, Moving jaw plate) swept -39.5–40 mm along its slide direction: free over the whole range: at 33 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Moving jaw / Vise body, Lead-screw nut / Vise body, Lead-screw nut / Lead screw Tr16x4.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "25.8 s of 300 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 0.32 s, rest 9.89 s, fits 7.48 s, joint screw 4.44 s, joint jaw 3.71 s, access 0 s.",
+   "evidence": "computed"
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "PASS",
+   "value": "valid · Δ 0.000% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 9 solid(s), volume 1045.860 cm³ (Form Studio 1045.860 cm³), bounding box within 0.0000 mm. Integration validation: FreeCAD and the CAD kernel come from the same kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ],
+ "exports": {
+  "rev": 1,
+  "files": {
+   "step": {
+    "name": "precision-vise_r01.step",
+    "bytes": 5175112,
+    "sha256": "6c3afba5d94519b595a8c5c6934173063c4c2f49b7d13350c369fa3c7b0930b4"
+   },
+   "stl": {
+    "name": "precision-vise_r01.stl",
+    "bytes": 6091784,
+    "sha256": "4c34086d25e7d28db54718bfcb9d3caf054609d130e3c756cc1fed1fe9cf8de4"
+   },
+   "obj": {
+    "name": "precision-vise_r01.obj",
+    "bytes": 3974631,
+    "sha256": "0b36fa2016ae0a8846e1646c00ece1b9188d446a4b81d3e396f7381293989a67"
+   },
+   "glb": {
+    "name": "precision-vise_r01.glb",
+    "bytes": 2918548,
+    "sha256": "cf654d89734f83a126ee955002e5985d3828103ef3a2d48e9465252a9f26e7cc"
+   }
+  },
+  "orientation": "as_modelled",
+  "stl_tolerance_mm": 0.01,
+  "print_bbox": [
+   311.5,
+   122.0,
+   94.00000000000001
+  ],
+  "units": "mm",
+  "source": "recipe src:cbc2b4906303fea4@4671c3d53c92f759",
+  "kernel": "CAD kernel",
+  "geometry_key": "2f2f6c15e23e2382",
+  "closure": {
+   "closed": true,
+   "solids": 9,
+   "rung": "mesh",
+   "deviation_mm": 0.01,
+   "seconds": 1.99,
+   "per_solid": [
+    {
+     "solid": 0,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 4486,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.78
+      }
+     ]
+    },
+    {
+     "solid": 1,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 5180,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.79
+      }
+     ]
+    },
+    {
+     "solid": 2,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 21456,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.82
+      }
+     ]
+    },
+    {
+     "solid": 3,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 2460,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.83
+      }
+     ]
+    },
+    {
+     "solid": 4,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 2460,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.83
+      }
+     ]
+    },
+    {
+     "solid": 5,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 75568,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.97
+      }
+     ]
+    },
+    {
+     "solid": 6,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3024,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.97
+      }
+     ]
+    },
+    {
+     "solid": 7,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1692,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.98
+      }
+     ]
+    },
+    {
+     "solid": 8,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 5508,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 1.99
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

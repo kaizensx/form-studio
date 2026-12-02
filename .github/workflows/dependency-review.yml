@@ -1,0 +1,34 @@
+name: Dependency review
+
+# On every pull request: lists the dependencies it adds, removes or changes (Python packages and GitHub Actions) and
+# fails when one of them brings a known vulnerability of high or critical severity, or a licence that cannot ship in
+# an AGPL app. Form Studio is AGPL-3.0-or-later, which can include GPL-3.0, LGPL, AGPL, MIT, Apache-2.0, BSD and
+# MPL-2.0 code. Denied: GPL-2.0-only and other GPL-incompatible licences, and proprietary, non-commercial or
+# source-available licences. Uses the repository's dependency graph; nothing leaves GitHub.
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: dependency-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write     # the summary comment, posted only when something fails
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          deny-licenses: >-
+            GPL-1.0-only, GPL-2.0-only, BSD-4-Clause, EPL-1.0, CDDL-1.0, CDDL-1.1, SSPL-1.0, BUSL-1.1,
+            Elastic-2.0, CC-BY-NC-4.0, CC-BY-NC-SA-4.0, CC-BY-NC-ND-4.0, CC-BY-ND-4.0, CPOL-1.02
+          comment-summary-in-pr: on-failure
+          show-openssf-scorecard: true
+          warn-on-openssf-scorecard-level: 3

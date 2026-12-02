@@ -1,0 +1,13 @@
+# CI: no slicer installed, projects in a temp folder.
+[data]
+dir = "/tmp/form-ci"
+
+[slicer]
+app = "/nonexistent/bambu-studio"
+
+# CI never reaches the statistics service: no anonymous count, no batch, no tuning fetch (docs/PRIVACY.md)
+[stats]
+count = false
+share = false
+tuning = false
+endpoint = "off"

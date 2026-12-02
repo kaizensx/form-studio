@@ -1,0 +1,111 @@
+# The interactive Form Studio bot: a Cloudflare Worker (scripts/discord/worker) that answers slash commands, buttons
+# and the role picker, counts XP and runs the weekly challenge. This deploys it, registers the commands and points
+# the Discord application's Interactions Endpoint URL at it.
+# Needs: secrets DISCORD_BOT_TOKEN, CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers");
+#        variables DISCORD_GUILD_ID, CLOUDFLARE_ACCOUNT_ID.
+name: Discord bot
+
+on:
+  push:
+    branches: [dev]
+    paths: ["scripts/discord/worker/**", "scripts/discord/server.py", ".github/workflows/discord-bot.yml"]
+  workflow_dispatch:
+    inputs:
+      tick:
+        description: Run the cron once after deploying (XP, level roles, challenge)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-bot
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+      CF: https://api.cloudflare.com/client/v4/accounts/${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: scripts/discord/worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Config from server.py
+        run: python ../export_config.py
+      - name: The Discord application
+        run: |
+          app=$(curl -sf -H "Authorization: Bot $DISCORD_BOT_TOKEN" https://discord.com/api/v10/applications/@me)
+          echo "APP_ID=$(echo "$app" | jq -r .id)" >> "$GITHUB_ENV"
+          echo "PUBLIC_KEY=$(echo "$app" | jq -r .verify_key)" >> "$GITHUB_ENV"
+      - name: KV namespace and workers.dev subdomain
+        run: |
+          cfapi() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          why() { jq -c '{success, errors: [.errors[]? | {code, message}]}'; }
+          cfapi https://api.cloudflare.com/client/v4/user/tokens/verify | why
+          echo "accounts this token can use:"; cfapi "https://api.cloudflare.com/client/v4/accounts?per_page=50" | jq -c '[.result[]? | {id, name}], .errors'
+          cfapi "https://api.cloudflare.com/client/v4/user/tokens/verify" | jq -c '.result | {status, expires_on}'
+          r=$(cfapi "$CF/storage/kv/namespaces?per_page=100"); echo "$r" | why
+          id=$(echo "$r" | jq -r '.result[]? | select(.title=="form-studio-bot-state") | .id')
+          if [ -z "$id" ]; then
+            r=$(cfapi -X POST "$CF/storage/kv/namespaces" -d '{"title":"form-studio-bot-state"}'); echo "$r" | why
+            id=$(echo "$r" | jq -r '.result.id // empty')
+          fi
+          r=$(cfapi "$CF/workers/subdomain"); echo "$r" | why
+          sub=$(echo "$r" | jq -r '.result.subdomain // empty')
+          if [ -z "$sub" ]; then
+            r=$(cfapi -X PUT "$CF/workers/subdomain" -d '{"subdomain":"form-studio-bot"}'); echo "$r" | why
+            sub=$(echo "$r" | jq -r '.result.subdomain // empty')
+          fi
+          [ -n "$id" ] && [ -n "$sub" ] || { echo "::error::Cloudflare: KV namespace or workers.dev subdomain missing (see above)"; exit 1; }
+          echo "KV_ID=$id" >> "$GITHUB_ENV"
+          echo "WORKER_URL=https://form-studio-bot.$sub.workers.dev" >> "$GITHUB_ENV"
+      - name: wrangler.toml
+        run: |
+          cat > wrangler.toml <<EOF
+          name = "form-studio-bot"
+          main = "src/index.js"
+          compatibility_date = "2025-06-01"
+          workers_dev = true
+          [vars]
+          APP_ID = "$APP_ID"
+          PUBLIC_KEY = "$PUBLIC_KEY"
+          GUILD_ID = "$GUILD_ID"
+          [[kv_namespaces]]
+          binding = "STATE"
+          id = "$KV_ID"
+          [triggers]
+          crons = ["*/10 * * * *"]
+          EOF
+      - name: Deploy
+        run: |
+          npx -y wrangler@4 deploy
+          printf '%s' "$DISCORD_BOT_TOKEN" | npx -y wrangler@4 secret put DISCORD_BOT_TOKEN
+      - name: Commands and the interactions endpoint
+        run: |
+          node commands.mjs
+          for _ in 1 2 3 4 5 6; do curl -sf "$WORKER_URL" && break; sleep 5; done
+          curl -sf -X PATCH -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "Content-Type: application/json" \
+            https://discord.com/api/v10/applications/@me -d "{\"interactions_endpoint_url\": \"$WORKER_URL\"}" | jq -r .interactions_endpoint_url
+      - name: Run the cron once
+        if: ${{ github.event_name == 'push' || inputs.tick }}
+        run: |
+          echo "diag:"; curl -s --max-time 30 -H "Authorization: Bot $DISCORD_BOT_TOKEN" "$WORKER_URL/diag"; echo
+          curl -s --max-time 90 -w "\nHTTP %{http_code}\n" -X POST -H "Authorization: Bot $DISCORD_BOT_TOKEN" "$WORKER_URL/tick" | tee tick.txt
+          grep -q "HTTP 200" tick.txt

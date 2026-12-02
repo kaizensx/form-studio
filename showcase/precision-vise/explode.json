@@ -1,0 +1,202 @@
+{
+ "frame": "assembled, mm",
+ "parts": [
+  {
+   "part": "body",
+   "label": "Vise body",
+   "parent": "",
+   "explode_declared_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "note": "Bolt the body to the bench."
+  },
+  {
+   "part": "plate_fixed",
+   "label": "Fixed jaw plate",
+   "parent": "body",
+   "explode_declared_mm": [
+    0,
+    0,
+    60
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    60.0
+   ],
+   "note": "Screw the fixed jaw plate on (2 x M6 countersunk)."
+  },
+  {
+   "part": "screw_bearing",
+   "label": "Screw bearing 6002-2Z",
+   "parent": "body",
+   "explode_declared_mm": [
+    -30,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    -30.0,
+    0.0,
+    0.0
+   ],
+   "note": "Press the 6002 into the end block from inside."
+  },
+  {
+   "part": "moving_jaw",
+   "label": "Moving jaw",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    70
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "note": "Set the moving jaw's tongue into the T-slot from above."
+  },
+  {
+   "part": "nut",
+   "label": "Lead-screw nut",
+   "parent": "moving_jaw",
+   "explode_declared_mm": [
+    0,
+    0,
+    -35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    35.0
+   ],
+   "note": "Slide the nut's flange under the ways from the open rear of the T-slot and screw the jaw down onto it (4 x M5)."
+  },
+  {
+   "part": "plate_moving",
+   "label": "Moving jaw plate",
+   "parent": "moving_jaw",
+   "explode_declared_mm": [
+    -30,
+    0,
+    30
+   ],
+   "explode_resolved_mm": [
+    -30.0,
+    0.0,
+    100.0
+   ],
+   "note": "Screw the moving jaw plate on."
+  },
+  {
+   "part": "screw",
+   "label": "Lead screw Tr16x4",
+   "parent": "",
+   "explode_declared_mm": [
+    140,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    140.0,
+    0.0,
+    0.0
+   ],
+   "note": "Thread the screw through the end block into the nut."
+  },
+  {
+   "part": "collar",
+   "label": "Thrust collar DIN 705 15",
+   "parent": "screw",
+   "explode_declared_mm": [
+    30,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    170.0,
+    0.0,
+    0.0
+   ],
+   "note": "Clamp the collar against the bearing's inner ring."
+  },
+  {
+   "part": "handle",
+   "label": "Crank handle",
+   "parent": "screw",
+   "explode_declared_mm": [
+    50,
+    0,
+    0
+   ],
+   "explode_resolved_mm": [
+    190.0,
+    0.0,
+    0.0
+   ],
+   "note": "Push the crank onto the hex."
+  }
+ ],
+ "joints": [
+  {
+   "id": "screw",
+   "label": "Lead screw turn",
+   "part": "screw",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    19.0
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "parent": ""
+  },
+  {
+   "id": "jaw",
+   "label": "Jaw travel",
+   "part": "moving_jaw",
+   "kind": "slide",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -39.5,
+    40.0
+   ],
+   "parent": ""
+  }
+ ],
+ "couplings": [
+  {
+   "driver": "screw",
+   "follower": "jaw",
+   "ratio": 0.011111111111111112,
+   "kind": "screw",
+   "label": "Tr16x4, 4 mm per turn"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "note": "Sample N on the site is ids[N-1]; append only.",
+ "ids": [
+  "battery_holder",
+  "cable_organizer",
+  "coupon",
+  "desk_hanger",
+  "device_stand",
+  "dock",
+  "enclosure",
+  "gear_pair",
+  "gridfinity",
+  "gridfinity_baseplate",
+  "gridfinity_bin",
+  "hinged_box",
+  "hook",
+  "hose_adapter",
+  "knob",
+  "pegboard",
+  "plant_pot",
+  "planter",
+  "shelf_bracket",
+  "storage_box",
+  "vase"
+ ]
+}

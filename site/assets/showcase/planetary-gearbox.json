@@ -1,0 +1,3269 @@
+{
+ "schema": 1,
+ "slug": "planetary-gearbox",
+ "name": "Two-stage planetary gearbox",
+ "summary": "25:1 two-stage planetary head: involute ring gears cut in the housing sections, caged carriers on pressed dowels, 6000 / 6201 / 6001 bearings, keyed Ø12 output, flange with a 100 mm bolt circle and an O-ring sealed input cover.",
+ "rev": 1,
+ "project": "planetary-gearbox",
+ "source": "showcase/planetary-gearbox/design.py",
+ "units": "mm",
+ "up": [
+  0,
+  0,
+  1
+ ],
+ "glb": "planetary-gearbox.glb",
+ "kernel": "CAD kernel",
+ "faces": 2160,
+ "triangles": 82676,
+ "volume_mm3": 466809.4,
+ "bbox": [
+  [
+   -58.0,
+   -58.0,
+   -25.0
+  ],
+  [
+   58.0,
+   58.0,
+   115.0
+  ]
+ ],
+ "glb_bbox": [
+  [
+   -26.0,
+   -58.97,
+   -59.0
+  ],
+  [
+   116.0,
+   58.97,
+   58.89
+  ]
+ ],
+ "build_s": 18.79,
+ "parts": [
+  {
+   "id": "ring2",
+   "label": "Output housing",
+   "explode": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "AL-6061",
+   "volume_mm3": 190536.9,
+   "bbox": [
+    [
+     32.999999999999986,
+     -58.0,
+     -57.999999999999986
+    ],
+    [
+     85.0,
+     58.0,
+     58.000000000000014
+    ]
+   ]
+  },
+  {
+   "id": "bearing_a",
+   "label": "Bearing 6201-2Z",
+   "explode": [
+    -25.0,
+    0.0,
+    0.0
+   ],
+   "parent": "ring2",
+   "joint": "",
+   "attach": "ring2",
+   "material": "",
+   "volume_mm3": 6745.6,
+   "bbox": [
+    [
+     63.0,
+     -16.0,
+     -15.999999999999986
+    ],
+    [
+     73.0,
+     16.0,
+     16.000000000000018
+    ]
+   ]
+  },
+  {
+   "id": "bearing_b",
+   "label": "Bearing 6001-2Z",
+   "explode": [
+    40.0,
+    0.0,
+    0.0
+   ],
+   "parent": "ring2",
+   "joint": "",
+   "attach": "ring2",
+   "material": "",
+   "volume_mm3": 3900.6,
+   "bbox": [
+    [
+     77.0,
+     -14.0,
+     -13.999999999999982
+    ],
+    [
+     85.0,
+     14.0,
+     14.00000000000002
+    ]
+   ]
+  },
+  {
+   "id": "cap",
+   "label": "Bearing cap",
+   "explode": [
+    70.0,
+    0.0,
+    0.0
+   ],
+   "parent": "ring2",
+   "joint": "",
+   "attach": "ring2",
+   "material": "",
+   "volume_mm3": 5246.9,
+   "bbox": [
+    [
+     85.0,
+     -23.0,
+     -22.999999999999982
+    ],
+    [
+     89.0,
+     23.0,
+     23.00000000000002
+    ]
+   ]
+  },
+  {
+   "id": "carrier2",
+   "label": "Output carrier and shaft",
+   "explode": [
+    -95.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "output",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 39480.2,
+   "bbox": [
+    [
+     37.49999999999999,
+     -27.5,
+     -27.499999999999993
+    ],
+    [
+     115.0,
+     27.5,
+     27.500000000000014
+    ]
+   ]
+  },
+  {
+   "id": "spacer",
+   "label": "Bearing spacer",
+   "explode": [
+    30.0,
+    0.0,
+    0.0
+   ],
+   "parent": "carrier2",
+   "joint": "",
+   "attach": "carrier2",
+   "material": "",
+   "volume_mm3": 302.4,
+   "bbox": [
+    [
+     73.0,
+     -7.75,
+     -7.749999999999984
+    ],
+    [
+     77.0,
+     7.75,
+     7.750000000000017
+    ]
+   ]
+  },
+  {
+   "id": "key",
+   "label": "Parallel key 4 x 4 x 18",
+   "explode": [
+    -95.0,
+    0.0,
+    -20.0
+   ],
+   "parent": "carrier2",
+   "joint": "",
+   "attach": "carrier2",
+   "material": "",
+   "volume_mm3": 274.3,
+   "bbox": [
+    [
+     93.0,
+     -2.0,
+     -7.499999999999979
+    ],
+    [
+     111.0,
+     2.0,
+     -3.499999999999975
+    ]
+   ]
+  },
+  {
+   "id": "pin2_1",
+   "label": "Stage 2 dowel 1",
+   "explode": [
+    -140.0,
+    0.0,
+    0.0
+   ],
+   "parent": "carrier2",
+   "joint": "",
+   "attach": "carrier2",
+   "material": "",
+   "volume_mm3": 655.1,
+   "bbox": [
+    [
+     37.50000000000001,
+     -3.0,
+     -21.749999999999993
+    ],
+    [
+     61.500000000000014,
+     3.0,
+     -15.74999999999999
+    ]
+   ]
+  },
+  {
+   "id": "planet2_1",
+   "label": "Stage 2 planet 1",
+   "explode": [
+    -95.0,
+    0.0,
+    -26.0
+   ],
+   "parent": "carrier2",
+   "joint": "planet2_1",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 4309.9,
+   "bbox": [
+    [
+     41.9999999,
+     -12.500000100001177,
+     -31.11483144118963
+    ],
+    [
+     54.00000010000002,
+     12.500000100001177,
+     -6.385168558810351
+    ]
+   ]
+  },
+  {
+   "id": "pin2_2",
+   "label": "Stage 2 dowel 2",
+   "explode": [
+    -140.0,
+    0.0,
+    0.0
+   ],
+   "parent": "carrier2",
+   "joint": "",
+   "attach": "carrier2",
+   "material": "",
+   "volume_mm3": 655.1,
+   "bbox": [
+    [
+     37.5,
+     13.237976320958225,
+     6.3750000000000036
+    ],
+    [
+     61.5,
+     19.237976320958225,
+     12.375000000000009
+    ]
+   ]
+  },
+  {
+   "id": "planet2_2",
+   "label": "Stage 2 planet 2",
+   "explode": [
+    -95.0,
+    22.52,
+    13.0
+   ],
+   "parent": "carrier2",
+   "joint": "planet2_2",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 4309.9,
+   "bbox": [
+    [
+     41.99999989999999,
+     3.737976220957049,
+     -2.989831441189628
+    ],
+    [
+     54.000000100000015,
+     28.737976420959402,
+     21.739831441189644
+    ]
+   ]
+  },
+  {
+   "id": "pin2_3",
+   "label": "Stage 2 dowel 3",
+   "explode": [
+    -140.0,
+    0.0,
+    0.0
+   ],
+   "parent": "carrier2",
+   "joint": "",
+   "attach": "carrier2",
+   "material": "",
+   "volume_mm3": 655.1,
+   "bbox": [
+    [
+     37.5,
+     -19.237976320958218,
+     6.375000000000018
+    ],
+    [
+     61.5,
+     -13.237976320958218,
+     12.375000000000023
+    ]
+   ]
+  },
+  {
+   "id": "planet2_3",
+   "label": "Stage 2 planet 3",
+   "explode": [
+    -95.0,
+    -22.52,
+    13.0
+   ],
+   "parent": "carrier2",
+   "joint": "planet2_3",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 4309.9,
+   "bbox": [
+    [
+     41.99999989999999,
+     -28.737976420959395,
+     -2.9898314411896183
+    ],
+    [
+     54.000000100000015,
+     -3.737976220957041,
+     21.739831441189658
+    ]
+   ]
+  },
+  {
+   "id": "ring1",
+   "label": "Stage 1 ring housing",
+   "explode": [
+    -110.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "AL-6061",
+   "volume_mm3": 116110.3,
+   "bbox": [
+    [
+     7.99999999999999,
+     -45.00000000000001,
+     -45.0
+    ],
+    [
+     37.00000000000001,
+     45.00000000000001,
+     45.00000000000001
+    ]
+   ]
+  },
+  {
+   "id": "carrier1",
+   "label": "Stage 1 carrier with stage 2 sun",
+   "explode": [
+    -170.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "carrier1",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 19450.0,
+   "bbox": [
+    [
+     12.499999999999995,
+     -21.5,
+     -21.499999999999996
+    ],
+    [
+     54.00000010000001,
+     21.5,
+     21.500000000000007
+    ]
+   ]
+  },
+  {
+   "id": "pin1_1",
+   "label": "Stage 1 dowel 1",
+   "explode": [
+    -210.0,
+    0.0,
+    0.0
+   ],
+   "parent": "carrier1",
+   "joint": "",
+   "attach": "carrier1",
+   "material": "",
+   "volume_mm3": 383.7,
+   "bbox": [
+    [
+     12.500000000000004,
+     -2.5,
+     -17.5
+    ],
+    [
+     32.5,
+     2.5,
+     -12.499999999999996
+    ]
+   ]
+  },
+  {
+   "id": "planet1_1",
+   "label": "Stage 1 planet 1",
+   "explode": [
+    -170.0,
+    0.0,
+    -22.0
+   ],
+   "parent": "carrier1",
+   "joint": "planet1_1",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 2279.3,
+   "bbox": [
+    [
+     16.999999899999995,
+     -10.000000100002154,
+     -24.891173904572153
+    ],
+    [
+     27.000000100000012,
+     10.000000100002154,
+     -5.108826095427848
+    ]
+   ]
+  },
+  {
+   "id": "pin1_2",
+   "label": "Stage 1 dowel 2",
+   "explode": [
+    -210.0,
+    0.0,
+    0.0
+   ],
+   "parent": "carrier1",
+   "joint": "",
+   "attach": "carrier1",
+   "material": "",
+   "volume_mm3": 383.7,
+   "bbox": [
+    [
+     12.5,
+     10.490381056766584,
+     5.000000000000002
+    ],
+    [
+     32.5,
+     15.490381056766584,
+     10.000000000000007
+    ]
+   ]
+  },
+  {
+   "id": "planet1_2",
+   "label": "Stage 1 planet 2",
+   "explode": [
+    -170.0,
+    19.05,
+    11.0
+   ],
+   "parent": "carrier1",
+   "joint": "planet1_2",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 2279.3,
+   "bbox": [
+    [
+     16.99999989999999,
+     2.990380956764431,
+     -2.3911739045721467
+    ],
+    [
+     27.00000010000001,
+     22.990381156768738,
+     17.39117390457216
+    ]
+   ]
+  },
+  {
+   "id": "pin1_3",
+   "label": "Stage 1 dowel 3",
+   "explode": [
+    -210.0,
+    0.0,
+    0.0
+   ],
+   "parent": "carrier1",
+   "joint": "",
+   "attach": "carrier1",
+   "material": "",
+   "volume_mm3": 383.7,
+   "bbox": [
+    [
+     12.5,
+     -15.490381056766578,
+     5.000000000000012
+    ],
+    [
+     32.5,
+     -10.490381056766578,
+     10.000000000000018
+    ]
+   ]
+  },
+  {
+   "id": "planet1_3",
+   "label": "Stage 1 planet 3",
+   "explode": [
+    -170.0,
+    -19.05,
+    11.0
+   ],
+   "parent": "carrier1",
+   "joint": "planet1_3",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 2279.3,
+   "bbox": [
+    [
+     16.99999989999999,
+     -22.990381156768734,
+     -2.3911739045721405
+    ],
+    [
+     27.00000010000001,
+     -2.990380956764425,
+     17.391173904572167
+    ]
+   ]
+  },
+  {
+   "id": "input_shaft",
+   "label": "Input pinion shaft",
+   "explode": [
+    -215.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "input",
+   "attach": "",
+   "material": "STEEL-4140",
+   "volume_mm3": 4530.0,
+   "bbox": [
+    [
+     -25.0,
+     -7.000000100000673,
+     -7.000000100000669
+    ],
+    [
+     27.000000100000005,
+     7.000000100000673,
+     7.000000100000679
+    ]
+   ]
+  },
+  {
+   "id": "oring",
+   "label": "O-ring 036",
+   "explode": [
+    -232.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "NBR",
+   "volume_mm3": 483.4,
+   "bbox": [
+    [
+     6.694999899999993,
+     -31.8050001,
+     -31.8050001
+    ],
+    [
+     8.475000100000006,
+     31.8050001,
+     31.8050001
+    ]
+   ]
+  },
+  {
+   "id": "cover",
+   "label": "Input cover",
+   "explode": [
+    -265.0,
+    0.0,
+    0.0
+   ],
+   "parent": "",
+   "joint": "",
+   "attach": "",
+   "material": "AL-6061",
+   "volume_mm3": 53354.3,
+   "bbox": [
+    [
+     -9.814371537686384e-15,
+     -45.0,
+     -45.0
+    ],
+    [
+     12.000000000000007,
+     45.0,
+     45.0
+    ]
+   ]
+  },
+  {
+   "id": "bearing_in",
+   "label": "Bearing 6000-2Z",
+   "explode": [
+    -243.0,
+    0.0,
+    0.0
+   ],
+   "parent": "cover",
+   "joint": "",
+   "attach": "cover",
+   "material": "",
+   "volume_mm3": 3510.5,
+   "bbox": [
+    [
+     3.9999999999999973,
+     -13.0,
+     -13.0
+    ],
+    [
+     12.000000000000004,
+     13.0,
+     13.000000000000004
+    ]
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "input",
+   "label": "Input shaft",
+   "part": "input_shaft",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 13,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "input_shaft"
+   ]
+  },
+  {
+   "id": "carrier1",
+   "label": "Stage 1 carrier",
+   "part": "carrier1",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 13,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "carrier1",
+    "pin1_1",
+    "planet1_1",
+    "pin1_2",
+    "planet1_2",
+    "pin1_3",
+    "planet1_3"
+   ]
+  },
+  {
+   "id": "output",
+   "label": "Output shaft",
+   "part": "carrier2",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 13,
+   "parent": "",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "carrier2",
+    "spacer",
+    "key",
+    "pin2_1",
+    "planet2_1",
+    "pin2_2",
+    "planet2_2",
+    "pin2_3",
+    "planet2_3"
+   ]
+  },
+  {
+   "id": "planet1_1",
+   "label": "Stage 1 planet 1 spin",
+   "part": "planet1_1",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    17.0,
+    0.0,
+    -15.000000000000004
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 9,
+   "parent": "carrier1",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "planet1_1"
+   ]
+  },
+  {
+   "id": "planet1_2",
+   "label": "Stage 1 planet 2 spin",
+   "part": "planet1_2",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    17.0,
+    12.990381056766584,
+    7.499999999999999
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 9,
+   "parent": "carrier1",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "planet1_2"
+   ]
+  },
+  {
+   "id": "planet1_3",
+   "label": "Stage 1 planet 3 spin",
+   "part": "planet1_3",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    17.0,
+    -12.990381056766578,
+    7.500000000000009
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 9,
+   "parent": "carrier1",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "planet1_3"
+   ]
+  },
+  {
+   "id": "planet2_1",
+   "label": "Stage 2 planet 1 spin",
+   "part": "planet2_1",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    42.0,
+    0.0,
+    -18.75
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 9,
+   "parent": "carrier2",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "planet2_1"
+   ]
+  },
+  {
+   "id": "planet2_2",
+   "label": "Stage 2 planet 2 spin",
+   "part": "planet2_2",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    42.0,
+    16.237976320958225,
+    9.374999999999996
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 9,
+   "parent": "carrier2",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "planet2_2"
+   ]
+  },
+  {
+   "id": "planet2_3",
+   "label": "Stage 2 planet 3 spin",
+   "part": "planet2_3",
+   "kind": "hinge",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "origin": [
+    42.0,
+    -16.237976320958218,
+    9.375000000000009
+   ],
+   "range": [
+    0.0,
+    360.0
+   ],
+   "samples": 9,
+   "parent": "carrier2",
+   "step": 0.0,
+   "range2": [
+    0.0,
+    0.0
+   ],
+   "moves": [
+    "planet2_3"
+   ]
+  }
+ ],
+ "couplings": [
+  {
+   "driver": "input",
+   "follower": "carrier1",
+   "ratio": 0.2,
+   "offset": 0.0,
+   "kind": "linear",
+   "label": "Stage 1",
+   "profile": []
+  },
+  {
+   "driver": "carrier1",
+   "follower": "output",
+   "ratio": 0.2,
+   "offset": 0.0,
+   "kind": "linear",
+   "label": "Stage 2",
+   "profile": []
+  },
+  {
+   "driver": "carrier1",
+   "follower": "planet1_1",
+   "ratio": -2.6666666666666665,
+   "offset": 0.0,
+   "kind": "linear",
+   "label": "Planet 1.1",
+   "profile": []
+  },
+  {
+   "driver": "carrier1",
+   "follower": "planet1_2",
+   "ratio": -2.6666666666666665,
+   "offset": 0.0,
+   "kind": "linear",
+   "label": "Planet 1.2",
+   "profile": []
+  },
+  {
+   "driver": "carrier1",
+   "follower": "planet1_3",
+   "ratio": -2.6666666666666665,
+   "offset": 0.0,
+   "kind": "linear",
+   "label": "Planet 1.3",
+   "profile": []
+  },
+  {
+   "driver": "output",
+   "follower": "planet2_1",
+   "ratio": -2.6666666666666665,
+   "offset": 0.0,
+   "kind": "linear",
+   "label": "Planet 2.1",
+   "profile": []
+  },
+  {
+   "driver": "output",
+   "follower": "planet2_2",
+   "ratio": -2.6666666666666665,
+   "offset": 0.0,
+   "kind": "linear",
+   "label": "Planet 2.2",
+   "profile": []
+  },
+  {
+   "driver": "output",
+   "follower": "planet2_3",
+   "ratio": -2.6666666666666665,
+   "offset": 0.0,
+   "kind": "linear",
+   "label": "Planet 2.3",
+   "profile": []
+  }
+ ],
+ "mates": [
+  {
+   "a": "cover",
+   "b": "oring",
+   "kind": "contact",
+   "clearance": null,
+   "label": "O-ring in its groove",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "ring1",
+   "b": "oring",
+   "kind": "press",
+   "clearance": null,
+   "label": "O-ring squeeze",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "bearing_in",
+   "b": "input_shaft",
+   "kind": "contact",
+   "clearance": null,
+   "label": "6000 on the input journal",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "bearing_a",
+   "b": "carrier2",
+   "kind": "contact",
+   "clearance": null,
+   "label": "6201 on the output journal",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "bearing_b",
+   "b": "carrier2",
+   "kind": "contact",
+   "clearance": null,
+   "label": "6001 on the output journal",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "bearing_a",
+   "b": "spacer",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Spacer on the 6201 inner ring",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "bearing_b",
+   "b": "spacer",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Spacer on the 6001 inner ring",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "input_shaft",
+   "b": "planet1_1",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Sun 1 / planet 1.1 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "ring1",
+   "b": "planet1_1",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Ring 1 / planet 1.1 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "carrier1",
+   "b": "planet2_1",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Sun 2 / planet 2.1 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "ring2",
+   "b": "planet2_1",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Ring 2 / planet 2.1 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin1_1",
+   "b": "carrier1",
+   "kind": "press",
+   "clearance": null,
+   "label": "Dowel 1.1 in the carrier",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin2_1",
+   "b": "carrier2",
+   "kind": "press",
+   "clearance": null,
+   "label": "Dowel 2.1 in the carrier",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin1_1",
+   "b": "planet1_1",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Planet 1.1 on its dowel",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin2_1",
+   "b": "planet2_1",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Planet 2.1 on its dowel",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "input_shaft",
+   "b": "planet1_2",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Sun 1 / planet 1.2 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "ring1",
+   "b": "planet1_2",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Ring 1 / planet 1.2 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "carrier1",
+   "b": "planet2_2",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Sun 2 / planet 2.2 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "ring2",
+   "b": "planet2_2",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Ring 2 / planet 2.2 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin1_2",
+   "b": "carrier1",
+   "kind": "press",
+   "clearance": null,
+   "label": "Dowel 1.2 in the carrier",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin2_2",
+   "b": "carrier2",
+   "kind": "press",
+   "clearance": null,
+   "label": "Dowel 2.2 in the carrier",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin1_2",
+   "b": "planet1_2",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Planet 1.2 on its dowel",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin2_2",
+   "b": "planet2_2",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Planet 2.2 on its dowel",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "input_shaft",
+   "b": "planet1_3",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Sun 1 / planet 1.3 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "ring1",
+   "b": "planet1_3",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Ring 1 / planet 1.3 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "carrier1",
+   "b": "planet2_3",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Sun 2 / planet 2.3 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "ring2",
+   "b": "planet2_3",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Ring 2 / planet 2.3 mesh",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin1_3",
+   "b": "carrier1",
+   "kind": "press",
+   "clearance": null,
+   "label": "Dowel 1.3 in the carrier",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin2_3",
+   "b": "carrier2",
+   "kind": "press",
+   "clearance": null,
+   "label": "Dowel 2.3 in the carrier",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin1_3",
+   "b": "planet1_3",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Planet 1.3 on its dowel",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "a": "pin2_3",
+   "b": "planet2_3",
+   "kind": "contact",
+   "clearance": null,
+   "label": "Planet 2.3 on its dowel",
+   "axis": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "hardware": [
+  {
+   "name": "M4 x 35 socket screw",
+   "size": "M4 x 35",
+   "qty": 4,
+   "source": "ISO 4762",
+   "note": "Tie screws through the cover and the stage 1 ring into the output housing.",
+   "after": "cover",
+   "access": [],
+   "url": "",
+   "grams": 3.911,
+   "material": "mild_steel"
+  },
+  {
+   "name": "M3 x 6 socket screw",
+   "size": "M3 x 6",
+   "qty": 3,
+   "source": "ISO 4762",
+   "note": "Bearing cap screws.",
+   "after": "cap",
+   "access": [],
+   "url": "",
+   "grams": 0.759,
+   "material": "mild_steel"
+  }
+ ],
+ "bbox_exploded": [
+  [
+   -265.0,
+   -58.0,
+   -57.999999999999986
+  ],
+  [
+   159.0,
+   58.0,
+   58.000000000000014
+  ]
+ ],
+ "features": [
+  {
+   "n": 1,
+   "id": "cover",
+   "label": "Input cover",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "cover/cover",
+    "ring1/cover"
+   ],
+   "labelled": true,
+   "text": "8 thick",
+   "values": [
+    {
+     "param": "cover_t",
+     "value": 8,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.008,
+   "dvol_mm3": 60745.836
+  },
+  {
+   "n": 2,
+   "id": "cover_seat",
+   "label": "Input bearing seat (6000)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cover/cover_seat",
+    "bearing_in/cover_seat"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 2.895,
+   "dvol_mm3": -5606.612
+  },
+  {
+   "n": 3,
+   "id": "oring_groove",
+   "label": "O-ring groove (ISO 3601 036)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cover/oring_groove"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.011,
+   "dvol_mm3": -617.134
+  },
+  {
+   "n": 4,
+   "id": "cover_holes",
+   "label": "Tie-screw counterbores",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cover/cover_holes"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.169,
+   "dvol_mm3": -987.911
+  },
+  {
+   "n": 5,
+   "id": "ring1",
+   "label": "Stage 1 ring housing",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "ring1/ring1",
+    "ring2/ring1",
+    "planet1_1/ring1",
+    "planet1_2/ring1",
+    "planet1_3/ring1"
+   ],
+   "labelled": true,
+   "text": "module 1, Ø90",
+   "values": [
+    {
+     "param": "hd",
+     "value": 90,
+     "unit": "mm"
+    },
+    {
+     "param": "m1",
+     "value": 1,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.498,
+   "dvol_mm3": 117880.588
+  },
+  {
+   "n": 6,
+   "id": "ring1_holes",
+   "label": "Stage 1 tie-screw holes",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "ring1/ring1_holes"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.307,
+   "dvol_mm3": -1590.431
+  },
+  {
+   "n": 7,
+   "id": "ring2",
+   "label": "Output housing with stage 2 ring",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "ring2/ring2",
+    "planet2_1/ring2",
+    "planet2_2/ring2",
+    "planet2_3/ring2"
+   ],
+   "labelled": true,
+   "text": "module 1.25",
+   "values": [
+    {
+     "param": "m2",
+     "value": 1.25,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.389,
+   "dvol_mm3": 98057.375
+  },
+  {
+   "n": 8,
+   "id": "flange",
+   "label": "Mounting flange and nose",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "ring2/flange",
+    "cap/flange"
+   ],
+   "labelled": true,
+   "text": "Ø116 × 8",
+   "values": [
+    {
+     "param": "flange_d",
+     "value": 116,
+     "unit": "mm"
+    },
+    {
+     "param": "flange_t",
+     "value": 8,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.345,
+   "dvol_mm3": 100084.607
+  },
+  {
+   "n": 9,
+   "id": "flange_holes",
+   "label": "Mounting holes",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "ring2/flange_holes"
+   ],
+   "labelled": true,
+   "text": "4 × Ø6.6 on Ø100",
+   "values": [
+    {
+     "param": "flange_hole",
+     "value": 6.6,
+     "unit": "mm"
+    },
+    {
+     "param": "flange_pcd",
+     "value": 100,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.466,
+   "dvol_mm3": -1094.782
+  },
+  {
+   "n": 10,
+   "id": "out_seats",
+   "label": "Output bearing seats (6201, 6001)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "ring2/out_seats",
+    "bearing_a/out_seats",
+    "bearing_b/out_seats"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.35,
+   "dvol_mm3": -5796.741
+  },
+  {
+   "n": 11,
+   "id": "ring2_taps",
+   "label": "Tie-screw threads (M4)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "ring2/ring2_taps"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.409,
+   "dvol_mm3": -384.845
+  },
+  {
+   "n": 12,
+   "id": "nose_taps",
+   "label": "Cap screw threads (M3)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "ring2/nose_taps"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.419,
+   "dvol_mm3": -98.666
+  },
+  {
+   "n": 13,
+   "id": "input_shaft",
+   "label": "Input pinion shaft",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "input_shaft/input_shaft",
+    "planet1_1/input_shaft",
+    "planet1_2/input_shaft",
+    "planet1_3/input_shaft",
+    "bearing_in/input_shaft"
+   ],
+   "labelled": true,
+   "text": "sun 12 teeth",
+   "values": [
+    {
+     "param": "zs1",
+     "value": 12,
+     "unit": ""
+    }
+   ],
+   "build_s": 0.252,
+   "dvol_mm3": 4614.832
+  },
+  {
+   "n": 14,
+   "id": "input_flat",
+   "label": "Input flat",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "input_shaft/input_flat"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.257,
+   "dvol_mm3": -81.751
+  },
+  {
+   "n": 15,
+   "id": "planets1",
+   "label": "Stage 1 planets",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "planet1_1/planets1",
+    "planet1_2/planets1",
+    "planet1_3/planets1",
+    "pin1_1/planets1",
+    "pin1_2/planets1",
+    "pin1_3/planets1"
+   ],
+   "labelled": true,
+   "text": "3 × 18 teeth, 10 wide",
+   "values": [
+    {
+     "param": "t1",
+     "value": 10,
+     "unit": "mm"
+    },
+    {
+     "param": "zp1",
+     "value": 18,
+     "unit": ""
+    }
+   ],
+   "build_s": 0.349,
+   "dvol_mm3": 6837.992
+  },
+  {
+   "n": 16,
+   "id": "carrier1",
+   "label": "Stage 1 carrier",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "carrier1/carrier1"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.341,
+   "dvol_mm3": 16812.853
+  },
+  {
+   "n": 17,
+   "id": "carrier1_holes",
+   "label": "Stage 1 dowel holes",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "carrier1/carrier1_holes"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.418,
+   "dvol_mm3": -525.911
+  },
+  {
+   "n": 18,
+   "id": "sun2",
+   "label": "Stage 2 sun on the carrier hub",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "carrier1/sun2",
+    "planet2_1/sun2",
+    "planet2_2/sun2",
+    "planet2_3/sun2"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.418,
+   "dvol_mm3": 3163.065
+  },
+  {
+   "n": 19,
+   "id": "pins1",
+   "label": "Stage 1 dowels (ISO 8734 5 x 20)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "pin1_1/pins1",
+    "pin1_2/pins1",
+    "pin1_3/pins1"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.346,
+   "dvol_mm3": 1151.155
+  },
+  {
+   "n": 20,
+   "id": "planets2",
+   "label": "Stage 2 planets",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "planet2_1/planets2",
+    "planet2_2/planets2",
+    "planet2_3/planets2",
+    "pin2_1/planets2",
+    "pin2_2/planets2",
+    "pin2_3/planets2"
+   ],
+   "labelled": true,
+   "text": "3 × 18 teeth, 12 wide",
+   "values": [
+    {
+     "param": "t2",
+     "value": 12,
+     "unit": "mm"
+    },
+    {
+     "param": "zp2",
+     "value": 18,
+     "unit": ""
+    }
+   ],
+   "build_s": 0.503,
+   "dvol_mm3": 12929.668
+  },
+  {
+   "n": 21,
+   "id": "carrier2",
+   "label": "Output carrier",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "carrier2/carrier2"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.51,
+   "dvol_mm3": 34509.774
+  },
+  {
+   "n": 22,
+   "id": "carrier2_holes",
+   "label": "Stage 2 dowel holes",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "carrier2/carrier2_holes"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.629,
+   "dvol_mm3": -926.843
+  },
+  {
+   "n": 23,
+   "id": "output_shaft",
+   "label": "Output shaft",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "carrier2/output_shaft",
+    "bearing_a/output_shaft",
+    "spacer/output_shaft",
+    "bearing_b/output_shaft"
+   ],
+   "labelled": true,
+   "text": "Ø12, 26 out",
+   "values": [
+    {
+     "param": "shaft_d",
+     "value": 12,
+     "unit": "mm"
+    },
+    {
+     "param": "shaft_out",
+     "value": 26,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.853,
+   "dvol_mm3": 6164.099
+  },
+  {
+   "n": 24,
+   "id": "keyway",
+   "label": "Keyway (DIN 6885 4 x 4)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "carrier2/keyway",
+    "key/keyway"
+   ],
+   "labelled": true,
+   "text": "4 × 2.5 deep",
+   "values": [
+    {
+     "param": "key_b",
+     "value": 4,
+     "unit": "mm"
+    },
+    {
+     "param": "key_t1",
+     "value": 2.5,
+     "unit": "mm"
+    }
+   ],
+   "build_s": 0.639,
+   "dvol_mm3": -164.023
+  },
+  {
+   "n": 25,
+   "id": "centre_hole",
+   "label": "Centre hole (M4)",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "carrier2/centre_hole"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.617,
+   "dvol_mm3": -96.211
+  },
+  {
+   "n": 26,
+   "id": "pins2",
+   "label": "Stage 2 dowels (ISO 8734 6 x 24)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "pin2_1/pins2",
+    "pin2_2/pins2",
+    "pin2_3/pins2"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.504,
+   "dvol_mm3": 1965.179
+  },
+  {
+   "n": 27,
+   "id": "bearing_in",
+   "label": "Input bearing 6000-2Z",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "bearing_in/bearing_in"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.526,
+   "dvol_mm3": 3510.541
+  },
+  {
+   "n": 28,
+   "id": "bearing_a",
+   "label": "Output bearing 6201-2Z",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "bearing_a/bearing_a",
+    "spacer/bearing_a"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.528,
+   "dvol_mm3": 6745.628
+  },
+  {
+   "n": 29,
+   "id": "spacer",
+   "label": "Bearing spacer",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "spacer/spacer",
+    "bearing_b/spacer"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.514,
+   "dvol_mm3": 302.378
+  },
+  {
+   "n": 30,
+   "id": "bearing_b",
+   "label": "Output bearing 6001-2Z",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "bearing_b/bearing_b"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.524,
+   "dvol_mm3": 3900.601
+  },
+  {
+   "n": 31,
+   "id": "cap",
+   "label": "Bearing cap",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "cap/cap"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.523,
+   "dvol_mm3": 5629.734
+  },
+  {
+   "n": 32,
+   "id": "cap_holes",
+   "label": "Cap screw counterbores",
+   "role": "interface",
+   "kind": "cut",
+   "nodes": [
+    "cap/cap_holes"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.736,
+   "dvol_mm3": -291.417
+  },
+  {
+   "n": 33,
+   "id": "key",
+   "label": "Parallel key (DIN 6885 A 4 x 4 x 18)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "key/key"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.526,
+   "dvol_mm3": 274.265
+  },
+  {
+   "n": 34,
+   "id": "oring",
+   "label": "O-ring ISO 3601 036 (60.05 x 1.78)",
+   "role": "structure",
+   "kind": "add",
+   "nodes": [
+    "oring/oring"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.518,
+   "dvol_mm3": 483.369
+  },
+  {
+   "n": 35,
+   "id": "edges",
+   "label": "Housing edge chamfers",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "cover/edges",
+    "ring1/edges",
+    "ring2/edges",
+    "cap/edges"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.931,
+   "dvol_mm3": -681.198
+  },
+  {
+   "n": 36,
+   "id": "shaft_edges",
+   "label": "Shaft end chamfers",
+   "role": "finish",
+   "kind": "cut",
+   "nodes": [
+    "input_shaft/shaft_edges",
+    "carrier2/shaft_edges"
+   ],
+   "labelled": false,
+   "text": "",
+   "values": [],
+   "build_s": 0.563,
+   "dvol_mm3": -9.637
+  }
+ ],
+ "params": [
+  {
+   "key": "m1",
+   "label": "Stage 1 module",
+   "value": 1,
+   "unit": "mm",
+   "min": 0.5,
+   "max": 2,
+   "group": "form",
+   "feature": "ring1",
+   "source": "assumed"
+  },
+  {
+   "key": "zs1",
+   "label": "Stage 1 sun teeth",
+   "value": 12,
+   "unit": "",
+   "min": 9,
+   "max": 24,
+   "group": "form",
+   "feature": "input_shaft",
+   "source": "assumed"
+  },
+  {
+   "key": "zp1",
+   "label": "Stage 1 planet teeth",
+   "value": 18,
+   "unit": "",
+   "min": 9,
+   "max": 36,
+   "group": "form",
+   "feature": "planets1",
+   "source": "assumed"
+  },
+  {
+   "key": "t1",
+   "label": "Stage 1 face width",
+   "value": 10,
+   "unit": "mm",
+   "min": 5,
+   "max": 20,
+   "group": "form",
+   "feature": "planets1",
+   "source": "assumed"
+  },
+  {
+   "key": "m2",
+   "label": "Stage 2 module",
+   "value": 1.25,
+   "unit": "mm",
+   "min": 0.5,
+   "max": 2.5,
+   "group": "form",
+   "feature": "ring2",
+   "source": "assumed"
+  },
+  {
+   "key": "zs2",
+   "label": "Stage 2 sun teeth",
+   "value": 12,
+   "unit": "",
+   "min": 9,
+   "max": 24,
+   "group": "form",
+   "feature": "sun2",
+   "source": "assumed"
+  },
+  {
+   "key": "zp2",
+   "label": "Stage 2 planet teeth",
+   "value": 18,
+   "unit": "",
+   "min": 9,
+   "max": 36,
+   "group": "form",
+   "feature": "planets2",
+   "source": "assumed"
+  },
+  {
+   "key": "t2",
+   "label": "Stage 2 face width",
+   "value": 12,
+   "unit": "mm",
+   "min": 5,
+   "max": 24,
+   "group": "form",
+   "feature": "planets2",
+   "source": "assumed"
+  },
+  {
+   "key": "backlash",
+   "label": "Backlash (total, each mesh)",
+   "value": 0.08,
+   "unit": "mm",
+   "min": 0.02,
+   "max": 0.3,
+   "group": "interface",
+   "feature": "planets1",
+   "source": "assumed"
+  },
+  {
+   "key": "hd",
+   "label": "Housing diameter",
+   "value": 90,
+   "unit": "mm",
+   "min": 80,
+   "max": 120,
+   "group": "form",
+   "feature": "ring1",
+   "source": "assumed"
+  },
+  {
+   "key": "tie_pcd",
+   "label": "Tie-screw circle",
+   "value": 78,
+   "unit": "mm",
+   "min": 70,
+   "max": 110,
+   "group": "interface",
+   "feature": "cover_holes",
+   "source": "assumed"
+  },
+  {
+   "key": "cover_t",
+   "label": "Cover plate thickness",
+   "value": 8,
+   "unit": "mm",
+   "min": 6,
+   "max": 14,
+   "group": "form",
+   "feature": "cover",
+   "source": "assumed"
+  },
+  {
+   "key": "spigot_h",
+   "label": "Locating spigot height",
+   "value": 4,
+   "unit": "mm",
+   "min": 2,
+   "max": 8,
+   "group": "interface",
+   "feature": "cover",
+   "source": "assumed"
+  },
+  {
+   "key": "plate_gap",
+   "label": "Axial running gap",
+   "value": 0.5,
+   "unit": "mm",
+   "min": 0.2,
+   "max": 1.5,
+   "group": "interface",
+   "feature": "carrier1",
+   "source": "assumed"
+  },
+  {
+   "key": "flange_d",
+   "label": "Mounting flange diameter",
+   "value": 116,
+   "unit": "mm",
+   "min": 100,
+   "max": 150,
+   "group": "form",
+   "feature": "flange",
+   "source": "assumed"
+  },
+  {
+   "key": "flange_t",
+   "label": "Mounting flange thickness",
+   "value": 8,
+   "unit": "mm",
+   "min": 5,
+   "max": 14,
+   "group": "form",
+   "feature": "flange",
+   "source": "assumed"
+  },
+  {
+   "key": "flange_pcd",
+   "label": "Mounting bolt circle",
+   "value": 100,
+   "unit": "mm",
+   "min": 90,
+   "max": 140,
+   "group": "interface",
+   "feature": "flange_holes",
+   "source": "assumed"
+  },
+  {
+   "key": "flange_hole",
+   "label": "Mounting hole (M6, ISO 273 normal)",
+   "value": 6.6,
+   "unit": "mm",
+   "min": 5.5,
+   "max": 9,
+   "group": "interface",
+   "feature": "flange_holes",
+   "source": "specified"
+  },
+  {
+   "key": "nose_d",
+   "label": "Output nose diameter",
+   "value": 46,
+   "unit": "mm",
+   "min": 42,
+   "max": 60,
+   "group": "form",
+   "feature": "flange",
+   "source": "assumed"
+  },
+  {
+   "key": "shaft_d",
+   "label": "Output shaft diameter",
+   "value": 12,
+   "unit": "mm",
+   "min": 12,
+   "max": 12,
+   "group": "interface",
+   "feature": "output_shaft",
+   "source": "specified"
+  },
+  {
+   "key": "shaft_out",
+   "label": "Output shaft length past the cap",
+   "value": 26,
+   "unit": "mm",
+   "min": 15,
+   "max": 50,
+   "group": "form",
+   "feature": "output_shaft",
+   "source": "assumed"
+  },
+  {
+   "key": "key_b",
+   "label": "Key width (DIN 6885, d 10-12)",
+   "value": 4,
+   "unit": "mm",
+   "min": 4,
+   "max": 4,
+   "group": "interface",
+   "feature": "keyway",
+   "source": "specified"
+  },
+  {
+   "key": "key_h",
+   "label": "Key height (DIN 6885)",
+   "value": 4,
+   "unit": "mm",
+   "min": 4,
+   "max": 4,
+   "group": "interface",
+   "feature": "key",
+   "source": "specified"
+  },
+  {
+   "key": "key_t1",
+   "label": "Shaft keyway depth t1 (DIN 6885)",
+   "value": 2.5,
+   "unit": "mm",
+   "min": 2.5,
+   "max": 2.5,
+   "group": "interface",
+   "feature": "keyway",
+   "source": "specified"
+  },
+  {
+   "key": "key_l",
+   "label": "Key length",
+   "value": 18,
+   "unit": "mm",
+   "min": 10,
+   "max": 25,
+   "group": "interface",
+   "feature": "key",
+   "source": "assumed"
+  },
+  {
+   "key": "pin_run",
+   "label": "Planet bore running clearance (diametral)",
+   "value": 0.03,
+   "unit": "mm",
+   "min": 0.01,
+   "max": 0.1,
+   "group": "interface",
+   "feature": "planets1",
+   "source": "assumed"
+  },
+  {
+   "key": "edge",
+   "label": "Housing edge chamfer",
+   "value": 0.8,
+   "unit": "mm",
+   "min": 0.3,
+   "max": 2,
+   "group": "form",
+   "feature": "edges",
+   "source": "assumed"
+  }
+ ],
+ "drawing": "planetary-gearbox-drawing.json",
+ "checks": [
+  {
+   "id": "solid",
+   "label": "25 valid parts",
+   "status": "PASS",
+   "value": "25 solids",
+   "detail": "CAD kernel validity check on the boundary representation.",
+   "evidence": "computed"
+  },
+  {
+   "id": "mesh",
+   "label": "Export mesh is closed",
+   "status": "PASS",
+   "value": "1,063,548 triangles",
+   "detail": "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL.",
+   "evidence": "computed"
+  },
+  {
+   "id": "conversion",
+   "label": "STL matches the CAD solid",
+   "status": "PASS",
+   "value": "0.010% volume",
+   "detail": "CAD 466.81 cm³, mesh 466.76 cm³. Guards against unit or tessellation errors in conversion.",
+   "evidence": "computed"
+  },
+  {
+   "id": "size",
+   "label": "Overall size",
+   "status": "PASS",
+   "value": "116.0 × 116.0 × 140.0 mm",
+   "detail": "Bounding box of the solid as modelled (X × Y × Z), measured on the kernel's geometry.",
+   "evidence": "computed"
+  },
+  {
+   "id": "feature",
+   "label": "Thinnest feature",
+   "status": "N/A",
+   "value": "0.80 mm",
+   "detail": "Smallest opposing-wall distance over 350,723 surface samples. No manufacturing process is stated for this model, so there is no minimum to compare it with. Name one in the design's purpose to check it.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_interference",
+   "label": "Parts do not overlap when assembled",
+   "status": "PASS",
+   "value": "0 mm³",
+   "detail": "No overlap between any pair of parts (269 pairs) in the assembled state: compared on the mesh (±0.10 mm), touching or overlapping pairs by boolean intersection of the solids. 31 pairs joined by design (see the fit checks) not booleaned.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_clearance",
+   "label": "Smallest gap between parts",
+   "status": "PASS",
+   "value": "0.50 mm",
+   "detail": "Closest approach: Output housing / Output carrier and shaft, 0.500 mm (mesh distance, ±0.10 mm). Resting contact (0 mm): Output housing / Bearing 6201-2Z, Output housing / Bearing 6001-2Z, Output housing / Bearing cap, Output housing / Stage 1 ring housing, Bearing 6001-2Z / Bearing cap, Output carrier and shaft / Bearing spacer, Output carrier and shaft / Parallel key 4 x 4 x 18, Stage 1 ring housing / Input cover, Input cover / Bearing 6000-2Z.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_cover_oring",
+   "label": "O-ring in its groove: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Input cover / O-ring 036 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_ring1_oring",
+   "label": "O-ring squeeze: press fit",
+   "status": "PASS",
+   "value": "0.23 mm",
+   "detail": "Stage 1 ring housing / O-ring 036 are joined by design (press), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Interference at least 0.23 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_bearing_in_input_shaft",
+   "label": "6000 on the input journal: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Bearing 6000-2Z / Input pinion shaft are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_bearing_a_carrier2",
+   "label": "6201 on the output journal: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Bearing 6201-2Z / Output carrier and shaft are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_bearing_b_carrier2",
+   "label": "6001 on the output journal: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Bearing 6001-2Z / Output carrier and shaft are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_bearing_a_spacer",
+   "label": "Spacer on the 6201 inner ring: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Bearing 6201-2Z / Bearing spacer are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_bearing_b_spacer",
+   "label": "Spacer on the 6001 inner ring: contact fit",
+   "status": "PASS",
+   "value": "0 mm",
+   "detail": "Bearing 6001-2Z / Bearing spacer are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). They touch: no gap, or a crossing shallower than the mesh tolerance (±0.10 mm), at the marker.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_input_shaft_planet1_1",
+   "label": "Sun 1 / planet 1.1 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.04 mm",
+   "detail": "Input pinion shaft / Stage 1 planet 1 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.044 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_ring1_planet1_1",
+   "label": "Ring 1 / planet 1.1 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.03 mm",
+   "detail": "Stage 1 ring housing / Stage 1 planet 1 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.034 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_carrier1_planet2_1",
+   "label": "Sun 2 / planet 2.1 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.04 mm",
+   "detail": "Stage 1 carrier with stage 2 sun / Stage 2 planet 1 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.045 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_ring2_planet2_1",
+   "label": "Ring 2 / planet 2.1 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.03 mm",
+   "detail": "Output housing / Stage 2 planet 1 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.032 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin1_1_carrier1",
+   "label": "Dowel 1.1 in the carrier: press fit",
+   "status": "PASS",
+   "value": "0.00 mm gap",
+   "detail": "Stage 1 dowel 1 / Stage 1 carrier with stage 2 sun are joined by design (press), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). The parts do not interfere: a press fit would be loose.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin2_1_carrier2",
+   "label": "Dowel 2.1 in the carrier: press fit",
+   "status": "PASS",
+   "value": "0.00 mm gap",
+   "detail": "Stage 2 dowel 1 / Output carrier and shaft are joined by design (press), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). The parts do not interfere: a press fit would be loose.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin1_1_planet1_1",
+   "label": "Planet 1.1 on its dowel: contact fit",
+   "status": "PASS",
+   "value": "0.01 mm",
+   "detail": "Stage 1 dowel 1 / Stage 1 planet 1 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.015 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin2_1_planet2_1",
+   "label": "Planet 2.1 on its dowel: contact fit",
+   "status": "PASS",
+   "value": "0.01 mm",
+   "detail": "Stage 2 dowel 1 / Stage 2 planet 1 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.015 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_input_shaft_planet1_2",
+   "label": "Sun 1 / planet 1.2 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.04 mm",
+   "detail": "Input pinion shaft / Stage 1 planet 2 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.044 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_ring1_planet1_2",
+   "label": "Ring 1 / planet 1.2 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.03 mm",
+   "detail": "Stage 1 ring housing / Stage 1 planet 2 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.034 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_carrier1_planet2_2",
+   "label": "Sun 2 / planet 2.2 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.04 mm",
+   "detail": "Stage 1 carrier with stage 2 sun / Stage 2 planet 2 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.045 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_ring2_planet2_2",
+   "label": "Ring 2 / planet 2.2 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.03 mm",
+   "detail": "Output housing / Stage 2 planet 2 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.032 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin1_2_carrier1",
+   "label": "Dowel 1.2 in the carrier: press fit",
+   "status": "PASS",
+   "value": "0.00 mm gap",
+   "detail": "Stage 1 dowel 2 / Stage 1 carrier with stage 2 sun are joined by design (press), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). The parts do not interfere: a press fit would be loose.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin2_2_carrier2",
+   "label": "Dowel 2.2 in the carrier: press fit",
+   "status": "PASS",
+   "value": "0.00 mm gap",
+   "detail": "Stage 2 dowel 2 / Output carrier and shaft are joined by design (press), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). The parts do not interfere: a press fit would be loose.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin1_2_planet1_2",
+   "label": "Planet 1.2 on its dowel: contact fit",
+   "status": "PASS",
+   "value": "0.01 mm",
+   "detail": "Stage 1 dowel 2 / Stage 1 planet 2 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.015 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin2_2_planet2_2",
+   "label": "Planet 2.2 on its dowel: contact fit",
+   "status": "PASS",
+   "value": "0.01 mm",
+   "detail": "Stage 2 dowel 2 / Stage 2 planet 2 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.015 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_input_shaft_planet1_3",
+   "label": "Sun 1 / planet 1.3 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.04 mm",
+   "detail": "Input pinion shaft / Stage 1 planet 3 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.044 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_ring1_planet1_3",
+   "label": "Ring 1 / planet 1.3 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.03 mm",
+   "detail": "Stage 1 ring housing / Stage 1 planet 3 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.034 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_carrier1_planet2_3",
+   "label": "Sun 2 / planet 2.3 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.04 mm",
+   "detail": "Stage 1 carrier with stage 2 sun / Stage 2 planet 3 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.045 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_ring2_planet2_3",
+   "label": "Ring 2 / planet 2.3 mesh: contact fit",
+   "status": "PASS",
+   "value": "0.03 mm",
+   "detail": "Output housing / Stage 2 planet 3 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.032 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin1_3_carrier1",
+   "label": "Dowel 1.3 in the carrier: press fit",
+   "status": "PASS",
+   "value": "0.00 mm gap",
+   "detail": "Stage 1 dowel 3 / Stage 1 carrier with stage 2 sun are joined by design (press), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). The parts do not interfere: a press fit would be loose.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin2_3_carrier2",
+   "label": "Dowel 2.3 in the carrier: press fit",
+   "status": "PASS",
+   "value": "0.00 mm gap",
+   "detail": "Stage 2 dowel 3 / Output carrier and shaft are joined by design (press), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). The parts do not interfere: a press fit would be loose.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin1_3_planet1_3",
+   "label": "Planet 1.3 on its dowel: contact fit",
+   "status": "PASS",
+   "value": "0.01 mm",
+   "detail": "Stage 1 dowel 3 / Stage 1 planet 3 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.015 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_fit_pin2_3_planet2_3",
+   "label": "Planet 2.3 on its dowel: contact fit",
+   "status": "PASS",
+   "value": "0.01 mm",
+   "detail": "Stage 2 dowel 3 / Stage 2 planet 3 are joined by design (contact), so they are not booleaned against each other; their gap is measured once, at rest, on the mesh (±0.10 mm). Smallest gap 0.015 mm.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_input",
+   "label": "Input shaft moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 97 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 3.75° (Input pinion shaft / Stage 1 carrier with stage 2 sun). Input pinion shaft swept 0–360° about its axis: free over the whole range: at 97 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Input pinion shaft / Stage 1 planet 1, Input pinion shaft / Stage 1 planet 2, Input pinion shaft / Stage 1 planet 3, Input pinion shaft / Bearing 6000-2Z.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_carrier1",
+   "label": "Stage 1 carrier moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 62 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 41.25° (Stage 1 carrier with stage 2 sun / Input cover). Stage 1 carrier with stage 2 sun (carrying Stage 1 dowel 1, Stage 1 planet 1, Stage 1 dowel 2, Stage 1 planet 2, Stage 1 dowel 3, Stage 1 planet 3) swept 0–360° about its axis: 62 positions (13 declared, 49 added where it matters); between 0–360° the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there). Not compared (joined by design): Stage 1 carrier with stage 2 sun / Stage 2 planet 1, Stage 1 carrier with stage 2 sun / Stage 2 planet 2, Stage 1 carrier with stage 2 sun / Stage 2 planet 3, Stage 1 planet 1 / Stage 1 ring housing, Stage 1 planet 1 / Input pinion shaft, Stage 1 planet 2 / Stage 1 ring housing, Stage 1 planet 2 / Input pinion shaft, Stage 1 planet 3 / Stage 1 ring housing, Stage 1 planet 3 / Input pinion shaft.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_output",
+   "label": "Output shaft moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 13 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 30° (Output carrier and shaft / Output housing). Output carrier and shaft (carrying Bearing spacer, Parallel key 4 x 4 x 18, Stage 2 dowel 1, Stage 2 planet 1, Stage 2 dowel 2, Stage 2 planet 2, Stage 2 dowel 3, Stage 2 planet 3) swept 0–360° about its axis: 13 positions; between 0–360° the clearance was too small to prove freedom between samples (sampled only; does not prove continuous freedom there). Not compared (joined by design): Output carrier and shaft / Bearing 6201-2Z, Output carrier and shaft / Bearing 6001-2Z, Bearing spacer / Bearing 6201-2Z, Bearing spacer / Bearing 6001-2Z, Stage 2 planet 1 / Output housing, Stage 2 planet 1 / Stage 1 carrier with stage 2 sun, Stage 2 planet 2 / Output housing, Stage 2 planet 2 / Stage 1 carrier with stage 2 sun, Stage 2 planet 3 / Output housing, Stage 2 planet 3 / Stage 1 carrier with stage 2 sun.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_planet1_1",
+   "label": "Stage 1 planet 1 spin moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 129 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 90° (Stage 1 planet 1 / Stage 1 carrier with stage 2 sun). Stage 1 planet 1 swept 0–360° about its axis: free over the whole range: at 129 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Stage 1 planet 1 / Stage 1 ring housing, Stage 1 planet 1 / Stage 1 dowel 1, Stage 1 planet 1 / Input pinion shaft.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_planet1_2",
+   "label": "Stage 1 planet 2 spin moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 129 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 157.5° (Stage 1 planet 2 / Stage 1 carrier with stage 2 sun). Stage 1 planet 2 swept 0–360° about its axis: free over the whole range: at 129 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Stage 1 planet 2 / Stage 1 ring housing, Stage 1 planet 2 / Stage 1 dowel 2, Stage 1 planet 2 / Input pinion shaft.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_planet1_3",
+   "label": "Stage 1 planet 3 spin moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 129 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 73.125° (Stage 1 planet 3 / Stage 1 carrier with stage 2 sun). Stage 1 planet 3 swept 0–360° about its axis: free over the whole range: at 129 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Stage 1 planet 3 / Stage 1 ring housing, Stage 1 planet 3 / Stage 1 dowel 3, Stage 1 planet 3 / Input pinion shaft.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_planet2_1",
+   "label": "Stage 2 planet 1 spin moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 129 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 146.25° (Stage 2 planet 1 / Output carrier and shaft). Stage 2 planet 1 swept 0–360° about its axis: free over the whole range: at 129 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Stage 2 planet 1 / Output housing, Stage 2 planet 1 / Stage 2 dowel 1, Stage 2 planet 1 / Stage 1 carrier with stage 2 sun.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_planet2_2",
+   "label": "Stage 2 planet 2 spin moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 129 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 2.8125° (Stage 2 planet 2 / Output carrier and shaft). Stage 2 planet 2 swept 0–360° about its axis: free over the whole range: at 129 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Stage 2 planet 2 / Output housing, Stage 2 planet 2 / Stage 2 dowel 2, Stage 2 planet 2 / Stage 1 carrier with stage 2 sun.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_motion_planet2_3",
+   "label": "Stage 2 planet 3 spin moves freely",
+   "status": "PASS",
+   "value": "0 mm³ at 129 positions",
+   "detail": "No overlap at any checked position; closest approach 0.50 mm at 2.8125° (Stage 2 planet 3 / Output carrier and shaft). Stage 2 planet 3 swept 0–360° about its axis: free over the whole range: at 129 positions the clearance exceeds how far any point can travel between neighbouring positions, so no contact can hide between them. Not compared (joined by design): Stage 2 planet 3 / Output housing, Stage 2 planet 3 / Stage 2 dowel 3, Stage 2 planet 3 / Stage 1 carrier with stage 2 sun.",
+   "evidence": "computed"
+  },
+  {
+   "id": "asm_budget",
+   "label": "Assembly checks finished in their time budget",
+   "status": "PASS",
+   "value": "223.5 s of 600 s",
+   "detail": "Every check above ran to the end. Time per stage: mesh 0.8 s, rest 3.24 s, fits 4.37 s, joint input 22.46 s, joint carrier1 71.16 s, joint output 6.17 s, joint planet1_1 18.48 s, joint planet1_2 17.51 s, joint planet1_3 17.31 s, joint planet2_1 20.71 s, joint planet2_2 20.64 s, joint planet2_3 20.66 s, access 0 s.",
+   "evidence": "computed"
+  },
+  {
+   "id": "freecad",
+   "label": "Re-imported in FreeCAD",
+   "status": "PASS",
+   "value": "valid · Δ 0.000% volume",
+   "detail": "FreeCAD 1.1.4: isValid() = True, 25 solid(s), volume 466.809 cm³ (Form Studio 466.809 cm³), bounding box within 0.0000 mm. Integration validation: FreeCAD and the CAD kernel come from the same kernel family, so this confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry.",
+   "evidence": "computed"
+  }
+ ],
+ "exports": {
+  "rev": 1,
+  "files": {
+   "step": {
+    "name": "planetary-gearbox_r01.step",
+    "bytes": 11811059,
+    "sha256": "1ffe870037b09263d02dc144ccec854b01ab81a63870822b30059e63d1c2bfd3"
+   },
+   "stl": {
+    "name": "planetary-gearbox_r01.stl",
+    "bytes": 53177484,
+    "sha256": "f2d49ba8dad0f0570e06b8f522d0346e99c4390a978961170ecb7482b4287e55"
+   },
+   "obj": {
+    "name": "planetary-gearbox_r01.obj",
+    "bytes": 37334450,
+    "sha256": "32ecdbf0638cb87504d1a768ec7c29d31e383ba8388ff7004e95c03a425ad259"
+   },
+   "glb": {
+    "name": "planetary-gearbox_r01.glb",
+    "bytes": 25457076,
+    "sha256": "86106ee47b07a1e045efc3ec50344131f83d8791f46c1aeb5208aac1ea16207c"
+   }
+  },
+  "orientation": "as_modelled",
+  "stl_tolerance_mm": 0.01,
+  "print_bbox": [
+   116.0,
+   116.0,
+   140.0
+  ],
+  "units": "mm",
+  "source": "recipe src:052d9e5cff032817@970bc82770d9c941",
+  "kernel": "CAD kernel",
+  "geometry_key": "8e65652703a06d96",
+  "closure": {
+   "closed": true,
+   "solids": 25,
+   "rung": "mesh",
+   "deviation_mm": 0.01,
+   "seconds": 5.69,
+   "per_solid": [
+    {
+     "solid": 0,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 8812,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 3.43
+      }
+     ]
+    },
+    {
+     "solid": 1,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 174168,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 3.78
+      }
+     ]
+    },
+    {
+     "solid": 2,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 345272,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 4.58
+      }
+     ]
+    },
+    {
+     "solid": 3,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 43720,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 4.69
+      }
+     ]
+    },
+    {
+     "solid": 4,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 56894,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 4.81
+      }
+     ]
+    },
+    {
+     "solid": 5,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 59292,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 4.95
+      }
+     ]
+    },
+    {
+     "solid": 6,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 57510,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.07
+      }
+     ]
+    },
+    {
+     "solid": 7,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 51426,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.18
+      }
+     ]
+    },
+    {
+     "solid": 8,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1508,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.18
+      }
+     ]
+    },
+    {
+     "solid": 9,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1508,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.18
+      }
+     ]
+    },
+    {
+     "solid": 10,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1508,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.19
+      }
+     ]
+    },
+    {
+     "solid": 11,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 62862,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.31
+      }
+     ]
+    },
+    {
+     "solid": 12,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 62860,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.43
+      }
+     ]
+    },
+    {
+     "solid": 13,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 62926,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.56
+      }
+     ]
+    },
+    {
+     "solid": 14,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 7818,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.57
+      }
+     ]
+    },
+    {
+     "solid": 15,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1760,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.58
+      }
+     ]
+    },
+    {
+     "solid": 16,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1760,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.58
+      }
+     ]
+    },
+    {
+     "solid": 17,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1760,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.58
+      }
+     ]
+    },
+    {
+     "solid": 18,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3024,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.59
+      }
+     ]
+    },
+    {
+     "solid": 19,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3024,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.59
+      }
+     ]
+    },
+    {
+     "solid": 20,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 1008,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.59
+      }
+     ]
+    },
+    {
+     "solid": 21,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 3024,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.6
+      }
+     ]
+    },
+    {
+     "solid": 22,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 4740,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.61
+      }
+     ]
+    },
+    {
+     "solid": 23,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 508,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.61
+      }
+     ]
+    },
+    {
+     "solid": 24,
+     "closed": true,
+     "rung": "mesh",
+     "deviation_mm": 0.01,
+     "triangles": 44856,
+     "tries": [
+      {
+       "rung": "mesh",
+       "open_edges": 0,
+       "at_s": 5.69
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

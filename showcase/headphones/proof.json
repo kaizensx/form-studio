@@ -1,0 +1,34 @@
+{
+ "summary": "3 of 3 requirements proved (r20)",
+ "green": true,
+ "rows": [
+  {
+   "id": "c1",
+   "requirement": "19 separate part(s)",
+   "measured": "19 solid(s)",
+   "tolerance": "exact",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "edge_rounds"
+  },
+  {
+   "id": "c2",
+   "requirement": "\u00d840 mm boss",
+   "measured": "\u00d840 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "driver"
+  },
+  {
+   "id": "c3",
+   "requirement": "\u00d83.1 mm bore",
+   "measured": "\u00d83.1 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "pivot_holes"
+  }
+ ],
+ "note": "PASS and FAIL are measured on the kernel's solid of this revision; UNPROVEN was not measured and is never a pass. Nothing here is a physical result."
+}

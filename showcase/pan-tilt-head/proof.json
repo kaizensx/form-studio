@@ -1,0 +1,79 @@
+{
+ "summary": "8 of 8 requirements proved (r37)",
+ "green": true,
+ "rows": [
+  {
+   "id": "c1",
+   "requirement": "4 x \u00d83.4 mm on a \u00d843.84 mm bolt circle",
+   "measured": "4 x \u00d83.4 on \u00d843.841",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "pan_mount"
+  },
+  {
+   "id": "c2",
+   "requirement": "4 x \u00d83.4 mm on a \u00d843.84 mm bolt circle",
+   "measured": "4 x \u00d83.4 on \u00d843.841",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "tilt_mount"
+  },
+  {
+   "id": "c3",
+   "requirement": "4 x \u00d822 mm bore",
+   "measured": "4 x \u00d822",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "arm_seats"
+  },
+  {
+   "id": "c4",
+   "requirement": "13 separate part(s)",
+   "measured": "13 solid(s)",
+   "tolerance": "exact",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "edge_breaks"
+  },
+  {
+   "id": "c5",
+   "requirement": "\u00d822 mm cylinder",
+   "measured": "\u00d822 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "base"
+  },
+  {
+   "id": "c6",
+   "requirement": "\u00d88 mm cylinder",
+   "measured": "\u00d88 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "base"
+  },
+  {
+   "id": "c7",
+   "requirement": "\u00d822.2 mm cylinder",
+   "measured": "\u00d822.2 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "base"
+  },
+  {
+   "id": "c8",
+   "requirement": "\u00d818 mm cylinder",
+   "measured": "\u00d818 mm (nearest)",
+   "tolerance": "\u00b10.1 mm",
+   "evidence": "computed",
+   "status": "PASS",
+   "feature": "base"
+  }
+ ],
+ "note": "PASS and FAIL are measured on the kernel's solid of this revision; UNPROVEN was not measured and is never a pass. Nothing here is a physical result."
+}

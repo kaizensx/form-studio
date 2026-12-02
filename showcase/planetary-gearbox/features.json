@@ -1,0 +1,1314 @@
+{
+ "project": "two-stage-planetary-gearbox",
+ "head": 41,
+ "parameters": {
+  "m1": "1 mm (assumed)",
+  "zs1": "12  (assumed)",
+  "zp1": "18  (assumed)",
+  "t1": "10 mm (assumed)",
+  "m2": "1.25 mm (assumed)",
+  "zs2": "12  (assumed)",
+  "zp2": "18  (assumed)",
+  "t2": "12 mm (assumed)",
+  "backlash": "0.08 mm (assumed)",
+  "hd": "90 mm (assumed)",
+  "tie_pcd": "78 mm (assumed)",
+  "cover_t": "8 mm (assumed)",
+  "spigot_h": "4 mm (assumed)",
+  "plate_gap": "0.5 mm (assumed)",
+  "flange_d": "116 mm (assumed)",
+  "flange_t": "8 mm (assumed)",
+  "flange_pcd": "100 mm (assumed)",
+  "flange_hole": "6.6 mm (specified)",
+  "nose_d": "46 mm (assumed)",
+  "shaft_d": "12 mm (specified)",
+  "shaft_out": "26 mm (assumed)",
+  "key_b": "4 mm (specified)",
+  "key_h": "4 mm (specified)",
+  "key_t1": "2.5 mm (specified)",
+  "key_l": "18 mm (assumed)",
+  "pin_run": "0.03 mm (assumed)",
+  "edge": "0.8 mm (assumed)",
+  "setup_value_offset": "5 mm (assumed)",
+  "setup_value_offset_2": "7 mm (assumed)",
+  "setup_value_offset_3": "1.5 mm (assumed)",
+  "setup_value_offset_4": "10 mm (assumed)",
+  "setup_value_offset_5": "4 mm (assumed)",
+  "setup_value_offset_6": "8 mm (assumed)",
+  "setup_value_offset_7": "4 mm (assumed)",
+  "setup_value_offset_8": "4 mm (assumed)",
+  "setup_value_offset_9": "4 mm (assumed)",
+  "cover_cylinder_radius": "28 mm (assumed)",
+  "cover_holes_rot_x_angle": "180 deg (assumed)",
+  "ring1_holes_cylinder_height": "60 mm (assumed)",
+  "ring1_holes_pos_z_offset": "1 mm (assumed)",
+  "flange_cylinder_height": "60 mm (assumed)",
+  "flange_pos_z_offset": "1 mm (assumed)",
+  "flange_cylinder_radius_offset": "22.8 mm (assumed)",
+  "flange_holes_z0_offset": "1 mm (assumed)",
+  "flange_holes_range_count": "4  (assumed)",
+  "flange_holes_cylinder_height_offset": "2 mm (assumed)",
+  "out_seats_cylinder_radius": "13 mm (assumed)",
+  "out_seats_rot_x_angle": "180 deg (assumed)",
+  "out_seats_pos_z_offset": "0.5 mm (assumed)",
+  "out_seats_cylinder_height_offset": "1 mm (assumed)",
+  "ring2_taps_rot_x_angle": "180 deg (assumed)",
+  "nose_taps_range_count": "3  (assumed)",
+  "nose_taps_pos_x_offset": "19 mm (assumed)",
+  "nose_taps_pos_y_offset": "19 mm (assumed)",
+  "input_shaft_pos_z": "-25 mm (assumed)",
+  "input_shaft_cylinder_radius": "5 mm (assumed)",
+  "input_shaft_cylinder_radius_2": "6.5 mm (assumed)",
+  "input_shaft_cylinder_radius_3": "4.5 mm (assumed)",
+  "input_shaft_cylinder_height": "0.8 mm (assumed)",
+  "input_shaft_cylinder_height_offset": "25 mm (assumed)",
+  "input_shaft_cylinder_height_offset_2": "0.5 mm (assumed)",
+  "input_shaft_pos_z_offset": "0.6 mm (assumed)",
+  "input_flat_pos_x": "4 mm (assumed)",
+  "input_flat_pos_z": "-26 mm (assumed)",
+  "input_flat_box_length": "4 mm (assumed)",
+  "input_flat_box_width": "14 mm (assumed)",
+  "input_flat_box_height": "21 mm (assumed)",
+  "planets1_range_count": "3  (assumed)",
+  "carrier1_holes_cylinder_height": "22 mm (assumed)",
+  "carrier1_holes_pos_z_offset": "1 mm (assumed)",
+  "sun2_cylinder_radius": "6.2 mm (assumed)",
+  "sun2_cylinder_radius_2": "5.5 mm (assumed)",
+  "sun2_cylinder_height": "0.8 mm (assumed)",
+  "sun2_pos_z_offset": "0.2 mm (assumed)",
+  "sun2_cylinder_height_offset": "0.3 mm (assumed)",
+  "sun2_pos_z_offset_2": "0.6 mm (assumed)",
+  "planets2_range_count": "3  (assumed)",
+  "carrier2_holes_cylinder_height": "26 mm (assumed)",
+  "carrier2_holes_pos_z_offset": "1 mm (assumed)",
+  "output_shaft_cylinder_radius": "7.75 mm (assumed)",
+  "output_shaft_pos_z_offset": "0.2 mm (assumed)",
+  "output_shaft_cylinder_height_offset": "0.2 mm (assumed)",
+  "output_shaft_pos_z_offset_2": "0.1 mm (assumed)",
+  "output_shaft_cylinder_height_offset_2": "0.1 mm (assumed)",
+  "keyway_value": "-1 mm (assumed)",
+  "keyway_value_2": "1 mm (assumed)",
+  "keyway_box_length_offset": "1 mm (assumed)",
+  "keyway_zc_offset": "4 mm (assumed)",
+  "keyway_rot_y_angle": "90 deg (assumed)",
+  "keyway_cylinder_height_offset": "1 mm (assumed)",
+  "cap_holes_range_count": "3  (assumed)",
+  "cap_holes_pos_x_offset": "19 mm (assumed)",
+  "cap_holes_pos_y_offset": "19 mm (assumed)",
+  "key_value": "-1 mm (assumed)",
+  "key_value_2": "1 mm (assumed)",
+  "key_zc_offset": "4 mm (assumed)",
+  "key_rot_y_angle": "90 deg (assumed)",
+  "shaft_edges_safe_chamfer_arg3": "0.6 mm (assumed)",
+  "shaft_edges_safe_chamfer_arg3_2": "0.5 mm (assumed)"
+ },
+ "values": {
+  "m1": 1.0,
+  "zs1": 12.0,
+  "zp1": 18.0,
+  "t1": 10.0,
+  "m2": 1.25,
+  "zs2": 12.0,
+  "zp2": 18.0,
+  "t2": 12.0,
+  "backlash": 0.08,
+  "hd": 90.0,
+  "tie_pcd": 78.0,
+  "cover_t": 8.0,
+  "spigot_h": 4.0,
+  "plate_gap": 0.5,
+  "flange_d": 116.0,
+  "flange_t": 8.0,
+  "flange_pcd": 100.0,
+  "flange_hole": 6.6,
+  "nose_d": 46.0,
+  "shaft_d": 12.0,
+  "shaft_out": 26.0,
+  "key_b": 4.0,
+  "key_h": 4.0,
+  "key_t1": 2.5,
+  "key_l": 18.0,
+  "pin_run": 0.03,
+  "edge": 0.8,
+  "setup_value_offset": 5.0,
+  "setup_value_offset_2": 7.0,
+  "setup_value_offset_3": 1.5,
+  "setup_value_offset_4": 10.0,
+  "setup_value_offset_5": 4.0,
+  "setup_value_offset_6": 8.0,
+  "setup_value_offset_7": 4.0,
+  "setup_value_offset_8": 4.0,
+  "setup_value_offset_9": 4.0,
+  "cover_cylinder_radius": 28.0,
+  "cover_holes_rot_x_angle": 180.0,
+  "ring1_holes_cylinder_height": 60.0,
+  "ring1_holes_pos_z_offset": 1.0,
+  "flange_cylinder_height": 60.0,
+  "flange_pos_z_offset": 1.0,
+  "flange_cylinder_radius_offset": 22.8,
+  "flange_holes_z0_offset": 1.0,
+  "flange_holes_range_count": 4.0,
+  "flange_holes_cylinder_height_offset": 2.0,
+  "out_seats_cylinder_radius": 13.0,
+  "out_seats_rot_x_angle": 180.0,
+  "out_seats_pos_z_offset": 0.5,
+  "out_seats_cylinder_height_offset": 1.0,
+  "ring2_taps_rot_x_angle": 180.0,
+  "nose_taps_range_count": 3.0,
+  "nose_taps_pos_x_offset": 19.0,
+  "nose_taps_pos_y_offset": 19.0,
+  "input_shaft_pos_z": -25.0,
+  "input_shaft_cylinder_radius": 5.0,
+  "input_shaft_cylinder_radius_2": 6.5,
+  "input_shaft_cylinder_radius_3": 4.5,
+  "input_shaft_cylinder_height": 0.8,
+  "input_shaft_cylinder_height_offset": 25.0,
+  "input_shaft_cylinder_height_offset_2": 0.5,
+  "input_shaft_pos_z_offset": 0.6,
+  "input_flat_pos_x": 4.0,
+  "input_flat_pos_z": -26.0,
+  "input_flat_box_length": 4.0,
+  "input_flat_box_width": 14.0,
+  "input_flat_box_height": 21.0,
+  "planets1_range_count": 3.0,
+  "carrier1_holes_cylinder_height": 22.0,
+  "carrier1_holes_pos_z_offset": 1.0,
+  "sun2_cylinder_radius": 6.2,
+  "sun2_cylinder_radius_2": 5.5,
+  "sun2_cylinder_height": 0.8,
+  "sun2_pos_z_offset": 0.2,
+  "sun2_cylinder_height_offset": 0.3,
+  "sun2_pos_z_offset_2": 0.6,
+  "planets2_range_count": 3.0,
+  "carrier2_holes_cylinder_height": 26.0,
+  "carrier2_holes_pos_z_offset": 1.0,
+  "output_shaft_cylinder_radius": 7.75,
+  "output_shaft_pos_z_offset": 0.2,
+  "output_shaft_cylinder_height_offset": 0.2,
+  "output_shaft_pos_z_offset_2": 0.1,
+  "output_shaft_cylinder_height_offset_2": 0.1,
+  "keyway_value": -1.0,
+  "keyway_value_2": 1.0,
+  "keyway_box_length_offset": 1.0,
+  "keyway_zc_offset": 4.0,
+  "keyway_rot_y_angle": 90.0,
+  "keyway_cylinder_height_offset": 1.0,
+  "cap_holes_range_count": 3.0,
+  "cap_holes_pos_x_offset": 19.0,
+  "cap_holes_pos_y_offset": 19.0,
+  "key_value": -1.0,
+  "key_value_2": 1.0,
+  "key_zc_offset": 4.0,
+  "key_rot_y_angle": 90.0,
+  "shaft_edges_safe_chamfer_arg3": 0.6,
+  "shaft_edges_safe_chamfer_arg3_2": 0.5
+ },
+ "tree": [
+  {
+   "id": "cover",
+   "label": "Input cover",
+   "suppressed": false,
+   "after": null,
+   "reads": {
+    "params": [
+     "cover_cylinder_radius",
+     "cover_t",
+     "hd",
+     "spigot_h"
+    ],
+    "features": [],
+    "helpers": [
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": [
+    "cover_seat",
+    "oring_groove",
+    "cover_holes",
+    "edges"
+   ]
+  },
+  {
+   "id": "cover_seat",
+   "label": "Input bearing seat (6000)",
+   "suppressed": false,
+   "after": "cover",
+   "reads": {
+    "params": [],
+    "features": [
+     "cover"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "oring_groove",
+   "label": "O-ring groove (ISO 3601 036)",
+   "suppressed": false,
+   "after": "cover_seat",
+   "reads": {
+    "params": [
+     "cover_t"
+    ],
+    "features": [
+     "cover",
+     "oring"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "cover_holes",
+   "label": "Tie-screw counterbores",
+   "suppressed": false,
+   "after": "oring_groove",
+   "reads": {
+    "params": [
+     "cover_holes_rot_x_angle"
+    ],
+    "features": [
+     "cover"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "ring1",
+   "label": "Stage 1 ring housing",
+   "suppressed": false,
+   "after": "cover_holes",
+   "reads": {
+    "params": [
+     "hd",
+     "spigot_h"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_tube"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "ring1_holes",
+    "edges"
+   ]
+  },
+  {
+   "id": "ring1_holes",
+   "label": "Stage 1 tie-screw holes",
+   "suppressed": false,
+   "after": "ring1",
+   "reads": {
+    "params": [
+     "ring1_holes_cylinder_height",
+     "ring1_holes_pos_z_offset"
+    ],
+    "features": [
+     "ring1"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "ring2",
+   "label": "Output housing with stage 2 ring",
+   "suppressed": false,
+   "after": "ring1_holes",
+   "reads": {
+    "params": [
+     "hd",
+     "spigot_h"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_tube"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "flange",
+    "flange_holes",
+    "out_seats",
+    "ring2_taps",
+    "nose_taps",
+    "edges"
+   ]
+  },
+  {
+   "id": "flange",
+   "label": "Mounting flange and nose",
+   "suppressed": false,
+   "after": "ring2",
+   "reads": {
+    "params": [
+     "flange_cylinder_height",
+     "flange_cylinder_radius_offset",
+     "flange_d",
+     "flange_pos_z_offset",
+     "flange_t",
+     "nose_d"
+    ],
+    "features": [
+     "ring2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "flange_holes",
+   "label": "Mounting holes",
+   "suppressed": false,
+   "after": "flange",
+   "reads": {
+    "params": [
+     "flange_hole",
+     "flange_holes_cylinder_height_offset",
+     "flange_holes_range_count",
+     "flange_holes_z0_offset",
+     "flange_pcd",
+     "flange_t"
+    ],
+    "features": [
+     "ring2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "out_seats",
+   "label": "Output bearing seats (6201, 6001)",
+   "suppressed": false,
+   "after": "flange_holes",
+   "reads": {
+    "params": [
+     "out_seats_cylinder_height_offset",
+     "out_seats_cylinder_radius",
+     "out_seats_pos_z_offset",
+     "out_seats_rot_x_angle"
+    ],
+    "features": [
+     "ring2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "ring2_taps",
+   "label": "Tie-screw threads (M4)",
+   "suppressed": false,
+   "after": "out_seats",
+   "reads": {
+    "params": [
+     "ring2_taps_rot_x_angle"
+    ],
+    "features": [
+     "ring2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "nose_taps",
+   "label": "Cap screw threads (M3)",
+   "suppressed": false,
+   "after": "ring2_taps",
+   "reads": {
+    "params": [
+     "nose_taps_pos_x_offset",
+     "nose_taps_pos_y_offset",
+     "nose_taps_range_count"
+    ],
+    "features": [
+     "ring2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "input_shaft",
+   "label": "Input pinion shaft",
+   "suppressed": false,
+   "after": "nose_taps",
+   "reads": {
+    "params": [
+     "input_shaft_cylinder_height",
+     "input_shaft_cylinder_height_offset",
+     "input_shaft_cylinder_height_offset_2",
+     "input_shaft_cylinder_radius",
+     "input_shaft_cylinder_radius_2",
+     "input_shaft_cylinder_radius_3",
+     "input_shaft_pos_z",
+     "input_shaft_pos_z_offset"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "input_flat",
+    "shaft_edges"
+   ]
+  },
+  {
+   "id": "input_flat",
+   "label": "Input flat",
+   "suppressed": false,
+   "after": "input_shaft",
+   "reads": {
+    "params": [
+     "input_flat_box_height",
+     "input_flat_box_length",
+     "input_flat_box_width",
+     "input_flat_pos_x",
+     "input_flat_pos_z"
+    ],
+    "features": [
+     "input_shaft"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "planets1",
+   "label": "Stage 1 planets",
+   "suppressed": false,
+   "after": "input_flat",
+   "reads": {
+    "params": [
+     "planets1_range_count"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "carrier1",
+   "label": "Stage 1 carrier",
+   "suppressed": false,
+   "after": "planets1",
+   "reads": {
+    "params": [
+     "m1",
+     "zp1",
+     "zs1"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_cage",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "carrier1_holes",
+    "sun2"
+   ]
+  },
+  {
+   "id": "carrier1_holes",
+   "label": "Stage 1 dowel holes",
+   "suppressed": false,
+   "after": "carrier1",
+   "reads": {
+    "params": [
+     "carrier1_holes_cylinder_height",
+     "carrier1_holes_pos_z_offset"
+    ],
+    "features": [
+     "carrier1"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "sun2",
+   "label": "Stage 2 sun on the carrier hub",
+   "suppressed": false,
+   "after": "carrier1_holes",
+   "reads": {
+    "params": [
+     "sun2_cylinder_height",
+     "sun2_cylinder_height_offset",
+     "sun2_cylinder_radius",
+     "sun2_cylinder_radius_2",
+     "sun2_pos_z_offset",
+     "sun2_pos_z_offset_2"
+    ],
+    "features": [
+     "carrier1"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pins1",
+   "label": "Stage 1 dowels (ISO 8734 5 x 20)",
+   "suppressed": false,
+   "after": "sun2",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_place_bottom"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "planets2",
+   "label": "Stage 2 planets",
+   "suppressed": false,
+   "after": "pins1",
+   "reads": {
+    "params": [
+     "planets2_range_count"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "carrier2",
+   "label": "Output carrier",
+   "suppressed": false,
+   "after": "planets2",
+   "reads": {
+    "params": [
+     "m2",
+     "zp2",
+     "zs2"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "_cage",
+     "setup"
+    ]
+   },
+   "used_by": [
+    "carrier2_holes",
+    "output_shaft",
+    "keyway",
+    "centre_hole",
+    "shaft_edges"
+   ]
+  },
+  {
+   "id": "carrier2_holes",
+   "label": "Stage 2 dowel holes",
+   "suppressed": false,
+   "after": "carrier2",
+   "reads": {
+    "params": [
+     "carrier2_holes_cylinder_height",
+     "carrier2_holes_pos_z_offset"
+    ],
+    "features": [
+     "carrier2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "output_shaft",
+   "label": "Output shaft",
+   "suppressed": false,
+   "after": "carrier2_holes",
+   "reads": {
+    "params": [
+     "output_shaft_cylinder_height_offset",
+     "output_shaft_cylinder_height_offset_2",
+     "output_shaft_cylinder_radius",
+     "output_shaft_pos_z_offset",
+     "output_shaft_pos_z_offset_2",
+     "shaft_d"
+    ],
+    "features": [
+     "carrier2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "keyway",
+   "label": "Keyway (DIN 6885 4 x 4)",
+   "suppressed": false,
+   "after": "output_shaft",
+   "reads": {
+    "params": [
+     "key_b",
+     "key_l",
+     "key_t1",
+     "keyway_box_length_offset",
+     "keyway_cylinder_height_offset",
+     "keyway_rot_y_angle",
+     "keyway_value",
+     "keyway_value_2",
+     "keyway_zc_offset",
+     "shaft_d"
+    ],
+    "features": [
+     "carrier2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "centre_hole",
+   "label": "Centre hole (M4)",
+   "suppressed": false,
+   "after": "keyway",
+   "reads": {
+    "params": [],
+    "features": [
+     "carrier2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "pins2",
+   "label": "Stage 2 dowels (ISO 8734 6 x 24)",
+   "suppressed": false,
+   "after": "centre_hole",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_place_bottom"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "bearing_in",
+   "label": "Input bearing 6000-2Z",
+   "suppressed": false,
+   "after": "pins2",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_bearing",
+     "_named",
+     "_pack",
+     "_place_bottom"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "bearing_a",
+   "label": "Output bearing 6201-2Z",
+   "suppressed": false,
+   "after": "bearing_in",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_bearing",
+     "_named",
+     "_pack",
+     "_place_bottom"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "spacer",
+   "label": "Bearing spacer",
+   "suppressed": false,
+   "after": "bearing_a",
+   "reads": {
+    "params": [
+     "shaft_d"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_tube"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "bearing_b",
+   "label": "Output bearing 6001-2Z",
+   "suppressed": false,
+   "after": "spacer",
+   "reads": {
+    "params": [],
+    "features": [],
+    "helpers": [
+     "_bearing",
+     "_named",
+     "_pack",
+     "_place_bottom"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "cap",
+   "label": "Bearing cap",
+   "suppressed": false,
+   "after": "bearing_b",
+   "reads": {
+    "params": [
+     "nose_d"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack",
+     "_tube"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": [
+    "cap_holes",
+    "edges"
+   ]
+  },
+  {
+   "id": "cap_holes",
+   "label": "Cap screw counterbores",
+   "suppressed": false,
+   "after": "cap",
+   "reads": {
+    "params": [
+     "cap_holes_pos_x_offset",
+     "cap_holes_pos_y_offset",
+     "cap_holes_range_count"
+    ],
+    "features": [
+     "cap"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "key",
+   "label": "Parallel key (DIN 6885 A 4 x 4 x 18)",
+   "suppressed": false,
+   "after": "cap_holes",
+   "reads": {
+    "params": [
+     "key_b",
+     "key_h",
+     "key_l",
+     "key_rot_y_angle",
+     "key_t1",
+     "key_value",
+     "key_value_2",
+     "key_zc_offset",
+     "shaft_d"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  },
+  {
+   "id": "oring",
+   "label": "O-ring ISO 3601 036 (60.05 x 1.78)",
+   "suppressed": false,
+   "after": "key",
+   "reads": {
+    "params": [
+     "cover_t"
+    ],
+    "features": [],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": [
+    "oring_groove"
+   ]
+  },
+  {
+   "id": "edges",
+   "label": "Housing edge chamfers",
+   "suppressed": false,
+   "after": "oring",
+   "reads": {
+    "params": [
+     "edge",
+     "flange_d",
+     "hd",
+     "nose_d"
+    ],
+    "features": [
+     "cap",
+     "cover",
+     "ring1",
+     "ring2"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": []
+   },
+   "used_by": []
+  },
+  {
+   "id": "shaft_edges",
+   "label": "Shaft end chamfers",
+   "suppressed": false,
+   "after": "edges",
+   "reads": {
+    "params": [
+     "shaft_d",
+     "shaft_edges_safe_chamfer_arg3",
+     "shaft_edges_safe_chamfer_arg3_2"
+    ],
+    "features": [
+     "carrier2",
+     "input_shaft"
+    ],
+    "helpers": [
+     "_named",
+     "_pack"
+    ],
+    "members": [
+     "setup"
+    ]
+   },
+   "used_by": []
+  }
+ ],
+ "parts": [
+  {
+   "id": "cover",
+   "label": "Input cover",
+   "triangles": 4320
+  },
+  {
+   "id": "ring1",
+   "label": "Stage 1 ring housing",
+   "triangles": 12604
+  },
+  {
+   "id": "ring2",
+   "label": "Output housing",
+   "triangles": 16308
+  },
+  {
+   "id": "input_shaft",
+   "label": "Input pinion shaft",
+   "triangles": 5568
+  },
+  {
+   "id": "planet1_1",
+   "label": "Stage 1 planet 1",
+   "triangles": 6548
+  },
+  {
+   "id": "planet1_2",
+   "label": "Stage 1 planet 2",
+   "triangles": 6638
+  },
+  {
+   "id": "planet1_3",
+   "label": "Stage 1 planet 3",
+   "triangles": 6512
+  },
+  {
+   "id": "carrier1",
+   "label": "Stage 1 carrier with stage 2 sun",
+   "triangles": 7546
+  },
+  {
+   "id": "pin1_1",
+   "label": "Stage 1 dowel 1",
+   "triangles": 508
+  },
+  {
+   "id": "pin1_2",
+   "label": "Stage 1 dowel 2",
+   "triangles": 508
+  },
+  {
+   "id": "pin1_3",
+   "label": "Stage 1 dowel 3",
+   "triangles": 508
+  },
+  {
+   "id": "planet2_1",
+   "label": "Stage 2 planet 1",
+   "triangles": 6946
+  },
+  {
+   "id": "planet2_2",
+   "label": "Stage 2 planet 2",
+   "triangles": 7034
+  },
+  {
+   "id": "planet2_3",
+   "label": "Stage 2 planet 3",
+   "triangles": 6956
+  },
+  {
+   "id": "carrier2",
+   "label": "Output carrier and shaft",
+   "triangles": 3442
+  },
+  {
+   "id": "pin2_1",
+   "label": "Stage 2 dowel 1",
+   "triangles": 612
+  },
+  {
+   "id": "pin2_2",
+   "label": "Stage 2 dowel 2",
+   "triangles": 612
+  },
+  {
+   "id": "pin2_3",
+   "label": "Stage 2 dowel 3",
+   "triangles": 612
+  },
+  {
+   "id": "bearing_in",
+   "label": "Bearing 6000-2Z",
+   "triangles": 1356
+  },
+  {
+   "id": "bearing_a",
+   "label": "Bearing 6201-2Z",
+   "triangles": 1464
+  },
+  {
+   "id": "spacer",
+   "label": "Bearing spacer",
+   "triangles": 408
+  },
+  {
+   "id": "bearing_b",
+   "label": "Bearing 6001-2Z",
+   "triangles": 1396
+  },
+  {
+   "id": "cap",
+   "label": "Bearing cap",
+   "triangles": 2148
+  },
+  {
+   "id": "key",
+   "label": "Parallel key 4 x 4 x 18",
+   "triangles": 212
+  },
+  {
+   "id": "oring",
+   "label": "O-ring 036",
+   "triangles": 10506
+  }
+ ],
+ "derived": [
+  {
+   "key": "ratio1",
+   "label": "Stage 1 reduction",
+   "value": 5.0,
+   "unit": "",
+   "formula": "1 + Zr / Zs (ring fixed, sun in, carrier out)",
+   "feature": "planets1"
+  },
+  {
+   "key": "ratio2",
+   "label": "Stage 2 reduction",
+   "value": 5.0,
+   "unit": "",
+   "formula": "1 + Zr / Zs",
+   "feature": "planets2"
+  },
+  {
+   "key": "ratio",
+   "label": "Overall reduction",
+   "value": 25.0,
+   "unit": "",
+   "formula": "i1 x i2",
+   "feature": "planets2"
+  },
+  {
+   "key": "ring1_teeth",
+   "label": "Stage 1 ring teeth",
+   "value": 48.0,
+   "unit": "",
+   "formula": "Zs + 2 Zp",
+   "feature": "ring1"
+  },
+  {
+   "key": "ring2_teeth",
+   "label": "Stage 2 ring teeth",
+   "value": 48.0,
+   "unit": "",
+   "formula": "Zs + 2 Zp",
+   "feature": "ring2"
+  },
+  {
+   "key": "a1",
+   "label": "Stage 1 centre distance",
+   "value": 15.0,
+   "unit": "mm",
+   "formula": "m (Zs + Zp) / 2",
+   "feature": "carrier1"
+  },
+  {
+   "key": "a2",
+   "label": "Stage 2 centre distance",
+   "value": 18.75,
+   "unit": "mm",
+   "formula": "m (Zs + Zp) / 2",
+   "feature": "carrier2"
+  },
+  {
+   "key": "eq1",
+   "label": "Stage 1 assembly condition (Zs + Zr) / 3",
+   "value": 20.0,
+   "unit": "",
+   "formula": "whole number for three equally spaced planets",
+   "feature": "planets1"
+  },
+  {
+   "key": "eq2",
+   "label": "Stage 2 assembly condition (Zs + Zr) / 3",
+   "value": 20.0,
+   "unit": "",
+   "formula": "whole number for three equally spaced planets",
+   "feature": "planets2"
+  },
+  {
+   "key": "cr1",
+   "label": "Stage 1 sun/planet contact ratio",
+   "value": 1.475053592209131,
+   "unit": "",
+   "formula": "involute, 20 deg, standard addendum (form.parts)",
+   "feature": "planets1"
+  },
+  {
+   "key": "cr2",
+   "label": "Stage 2 sun/planet contact ratio",
+   "value": 1.4750535922091315,
+   "unit": "",
+   "formula": "involute, 20 deg, standard addendum (form.parts)",
+   "feature": "planets2"
+  },
+  {
+   "key": "spigot_fit",
+   "label": "Cover spigot fit H7/g6 at 56 mm, clearance max",
+   "value": 0.059,
+   "unit": "mm",
+   "formula": "ISO 286",
+   "feature": "cover"
+  },
+  {
+   "key": "pin_fit",
+   "label": "Reference: H7/f7 at 5 mm, clearance max",
+   "value": 0.034,
+   "unit": "mm",
+   "formula": "ISO 286",
+   "feature": "planets1"
+  }
+ ],
+ "hardware": [
+  {
+   "name": "M4 x 35 socket screw",
+   "size": "M4 x 35",
+   "qty": 4,
+   "source": "ISO 4762",
+   "after": "cover"
+  },
+  {
+   "name": "M3 x 6 socket screw",
+   "size": "M3 x 6",
+   "qty": 3,
+   "source": "ISO 4762",
+   "after": "cap"
+  }
+ ],
+ "drawing_report": null
+}

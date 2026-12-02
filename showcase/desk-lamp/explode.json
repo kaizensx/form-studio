@@ -1,0 +1,316 @@
+{
+ "frame": "assembled, mm",
+ "parts": [
+  {
+   "part": "pad",
+   "label": "Base pad",
+   "parent": "",
+   "explode_declared_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "note": "Lay the pad down."
+  },
+  {
+   "part": "base",
+   "label": "Weighted base",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    70
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "note": "Set the base on the pad."
+  },
+  {
+   "part": "weight",
+   "label": "Steel weight",
+   "parent": "base",
+   "explode_declared_mm": [
+    0,
+    0,
+    -35
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    35.0
+   ],
+   "note": "Bond the weight into the base."
+  },
+  {
+   "part": "turret",
+   "label": "Turret",
+   "parent": "",
+   "explode_declared_mm": [
+    0,
+    0,
+    115
+   ],
+   "explode_resolved_mm": [
+    0.0,
+    0.0,
+    115.0
+   ],
+   "note": "Drop the turret's spigot into the base."
+  },
+  {
+   "part": "knob_shoulder",
+   "label": "Shoulder knob",
+   "parent": "lower_arm",
+   "explode_declared_mm": [
+    0,
+    35,
+    0
+   ],
+   "explode_resolved_mm": [
+    -15.0,
+    35.0,
+    160.0
+   ],
+   "note": "Thread the shoulder knob on."
+  },
+  {
+   "part": "spring_shoulder",
+   "label": "Shoulder spring",
+   "parent": "lower_arm",
+   "explode_declared_mm": [
+    0,
+    -35,
+    0
+   ],
+   "explode_resolved_mm": [
+    -15.0,
+    -35.0,
+    160.0
+   ],
+   "note": "Hook the shoulder spring over its post."
+  },
+  {
+   "part": "lower_arm",
+   "label": "Lower arm",
+   "parent": "turret",
+   "explode_declared_mm": [
+    -15,
+    0,
+    45
+   ],
+   "explode_resolved_mm": [
+    -15.0,
+    0.0,
+    160.0
+   ],
+   "note": "Pin the lower arm into the turret's fork."
+  },
+  {
+   "part": "knob_elbow",
+   "label": "Elbow knob",
+   "parent": "lower_arm",
+   "explode_declared_mm": [
+    0,
+    35,
+    0
+   ],
+   "explode_resolved_mm": [
+    -15.0,
+    35.0,
+    160.0
+   ],
+   "note": "Thread the elbow knob on."
+  },
+  {
+   "part": "spring_elbow",
+   "label": "Elbow spring",
+   "parent": "lower_arm",
+   "explode_declared_mm": [
+    0,
+    -35,
+    0
+   ],
+   "explode_resolved_mm": [
+    -15.0,
+    -35.0,
+    160.0
+   ],
+   "note": "Hook the elbow spring over its post."
+  },
+  {
+   "part": "upper_arm",
+   "label": "Upper arm",
+   "parent": "lower_arm",
+   "explode_declared_mm": [
+    40,
+    0,
+    25
+   ],
+   "explode_resolved_mm": [
+    25.0,
+    0.0,
+    185.0
+   ],
+   "note": "Pin the upper arm into the elbow fork."
+  },
+  {
+   "part": "knob_head",
+   "label": "Head knob",
+   "parent": "head",
+   "explode_declared_mm": [
+    0,
+    35,
+    0
+   ],
+   "explode_resolved_mm": [
+    60.0,
+    35.0,
+    150.0
+   ],
+   "note": "Thread the head knob on."
+  },
+  {
+   "part": "head",
+   "label": "Head",
+   "parent": "upper_arm",
+   "explode_declared_mm": [
+    35,
+    0,
+    -35
+   ],
+   "explode_resolved_mm": [
+    60.0,
+    0.0,
+    150.0
+   ],
+   "note": "Pin the head into the upper arm's fork."
+  },
+  {
+   "part": "led",
+   "label": "LED board",
+   "parent": "head",
+   "explode_declared_mm": [
+    0,
+    0,
+    -40
+   ],
+   "explode_resolved_mm": [
+    60.0,
+    0.0,
+    110.0
+   ],
+   "note": "Screw the LED board to its posts."
+  },
+  {
+   "part": "diffuser",
+   "label": "Diffuser",
+   "parent": "head",
+   "explode_declared_mm": [
+    0,
+    0,
+    -75
+   ],
+   "explode_resolved_mm": [
+    60.0,
+    0.0,
+    75.0
+   ],
+   "note": "Clip the diffuser in."
+  }
+ ],
+ "joints": [
+  {
+   "id": "swivel",
+   "label": "Swivel",
+   "part": "turret",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -150.0,
+    150.0
+   ],
+   "parent": ""
+  },
+  {
+   "id": "shoulder",
+   "label": "Shoulder",
+   "part": "lower_arm",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    0.0,
+    0.0,
+    70.0
+   ],
+   "range": [
+    -30.0,
+    20.0
+   ],
+   "parent": "turret"
+  },
+  {
+   "id": "elbow",
+   "label": "Elbow",
+   "part": "upper_arm",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    -41.675562640063276,
+    0.0,
+    306.35386072292994
+   ],
+   "range": [
+    -35.0,
+    35.0
+   ],
+   "parent": "lower_arm"
+  },
+  {
+   "id": "tilt",
+   "label": "Head tilt",
+   "part": "head",
+   "kind": "hinge",
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "origin": [
+    234.070608203355,
+    0.0,
+    257.73237097618943
+   ],
+   "range": [
+    -40.0,
+    40.0
+   ],
+   "parent": "upper_arm"
+  }
+ ],
+ "couplings": []
+}

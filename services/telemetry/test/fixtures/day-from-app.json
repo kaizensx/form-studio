@@ -1,0 +1,259 @@
+{
+ "day": "DAY",
+ "app": "1.0.0",
+ "os": "macos",
+ "arch": "arm64",
+ "renderer": "gpu",
+ "tools": {
+  "build:body": {
+   "n": 1,
+   "fail": 0,
+   "p50": 340,
+   "p90": 340,
+   "p99": 340
+  },
+  "create_design": {
+   "n": 2,
+   "fail": 1,
+   "p50": 1200,
+   "p90": 1200,
+   "p99": 1200
+  },
+  "export:step": {
+   "n": 1,
+   "fail": 0,
+   "p50": 0,
+   "p90": 0,
+   "p99": 0
+  }
+ },
+ "errors": {
+  "KernelTimeout": 1,
+  "StdFail_NotDone": 1
+ },
+ "sizes": {
+  "solids": {
+   "2-5": 1,
+   "21-100": 1
+  },
+  "faces": {
+   "100-999": 1,
+   "10k-99k": 1
+  }
+ },
+ "by_size": {
+  "solids": {
+   "2-5": {
+    "n": 1,
+    "fail": 0,
+    "p50": 1200,
+    "p90": 1200
+   },
+   "21-100": {
+    "n": 1,
+    "fail": 1,
+    "p50": 0,
+    "p90": 0
+   }
+  },
+  "faces": {
+   "100-999": {
+    "n": 1,
+    "fail": 0,
+    "p50": 1200,
+    "p90": 1200
+   },
+   "10k-99k": {
+    "n": 1,
+    "fail": 1,
+    "p50": 0,
+    "p90": 0
+   }
+  }
+ },
+ "features": {
+  "refine": 1
+ },
+ "routes": {
+  "prismatic|kernel": {
+   "n": 1,
+   "ok": 1
+  }
+ },
+ "refine": {
+  "parting_line": {
+   "keep": 0,
+   "undo": 1
+  }
+ },
+ "parts": {
+  "bracket": 1
+ },
+ "tries_to_pass": {
+  "bracket": {
+   "3-5": 1
+  }
+ },
+ "edits_after": {
+  "person": {
+   "1": 1
+  }
+ },
+ "time_to_accept": {
+  "bracket": {
+   "5-15m": 1
+  }
+ },
+ "proof": {
+  "bbox": {
+   "PASS": 1,
+   "FAIL": 0,
+   "UNPROVEN": 0
+  },
+  "hole_count": {
+   "FAIL": 1,
+   "PASS": 0,
+   "UNPROVEN": 0
+  }
+ },
+ "feature_fail": {
+  "fillet": {
+   "StdFail_NotDone": 1
+  }
+ },
+ "feature_retries": {
+  "fillet": {
+   "2": 1
+  }
+ },
+ "topics": {
+  "bracket|core": {
+   "read": 1,
+   "passed": 1,
+   "accepted": 0
+  }
+ },
+ "part_routes": {
+  "bracket|prismatic": {
+   "n": 1,
+   "ok": 1
+  }
+ },
+ "picks": {
+  "concept_2_of_3": 1,
+  "switch": 1
+ },
+ "undo": {
+  "refine": 1,
+  "revision": 1
+ },
+ "exports": {
+  "step": 1
+ },
+ "physical": {
+  "fit_good": 1
+ },
+ "agents": {
+  "bracket|claude|claude-opus-5-5|high": {
+   "passed": 1,
+   "accepted": 1,
+   "runs": 1
+  }
+ },
+ "cost": {
+  "bracket": {
+   "10-49c": 1
+  }
+ },
+ "tokens": {
+  "bracket": {
+   "100k-999k": 1
+  }
+ },
+ "screens": {
+  "home": {
+   "10-60s": 1
+  },
+  "work": {
+   "5-30m": 1,
+   "10-60s": 1
+  }
+ },
+ "panels": {
+  "settings_privacy": 1,
+  "render": 1
+ },
+ "session_length": {
+  "30-60m": 1
+ },
+ "sessions": {
+  "1": 1
+ },
+ "funnel": {
+  "first_design": 1
+ },
+ "discovered": {
+  "render": 1
+ },
+ "settings_changed": {
+  "refine.enabled": {
+   "false": 1
+  },
+  "network.proxy": {
+   "changed": 1
+  }
+ },
+ "start": {
+  "start": {
+   "1-2s": 1
+  },
+  "first_frame": {
+   "2-5s": 1
+  }
+ },
+ "frames": {
+  "work": {
+   "p50": {
+    "8-16ms": 1
+   },
+   "p95": {
+    "33-50ms": 1
+   }
+  }
+ },
+ "memory": {
+  "1-2g": 1
+ },
+ "hardware": {
+  "cores": "9-16",
+  "ram": "32-64g",
+  "gpu": "apple"
+ },
+ "lang": {
+  "en": 1
+ },
+ "printers": {
+  "bambu_x1": 1
+ },
+ "slicers": {
+  "orca": 1
+ },
+ "mcp_clients": {
+  "claude_code": 1
+ },
+ "modules": {
+  "slicer.orca": {
+   "done": 1
+  }
+ },
+ "heard_from": {
+  "github": 1
+ },
+ "nps": {
+  "9-10": 1
+ },
+ "crashes": {
+  "exception|25f4e79d0ecbfe83": 2,
+  "kernel_timeout|008c9de057e838ae": 1
+ }
+}

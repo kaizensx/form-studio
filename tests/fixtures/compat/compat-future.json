@@ -1,0 +1,31 @@
+{
+ "schema": 4,
+ "generated": "2027-03-01T04:41:00Z",
+ "run_url": "https://github.com/kaizensx/form-studio/actions/runs/1",
+ "signer": {"key_id": "k2", "algorithm": "ed25519"},
+ "form_studio": {"stable": "1.4.0", "previous_stable": "1.3.0", "dev": "1.5.0-dev", "lts": "1.2.0"},
+ "apps": [{"version": "dev", "ref": "dev", "channel": "dev", "adapters_hash": "abc"},
+          {"version": "1.2.0", "ref": "v1.2.0", "channel": "lts"}],
+ "programs": {
+  "slicer.orca": {"label": "Slicing for most printers", "pinned": {"1.2.0": "2.5.1", "dev": "2.6.0"}, "latest": "2.6.1",
+                  "channels": {"beta": "2.7.0-beta"}},
+  "kicad": {"label": "Board module", "pinned": {"1.2.0": "10.0.8"}, "latest": "10.0.9"}
+ },
+ "entries": [
+  {"program": "slicer.orca", "version": "2.6.1", "platform": "macos-arm64", "app": "1.2.0", "verdict": "works",
+   "date": "2027-03-01T05:00:00Z", "step": "", "message": "", "last_good": "2.6.1", "adapters": "x",
+   "duration_s": 41.5, "evidence": {"gcode_sha256": "00"}},
+  {"program": "slicer.orca", "version": "2.6.1", "platform": "windows-x86_64", "app": "1.2.0", "verdict": "flaky",
+   "date": "2027-03-01T05:00:00Z", "step": "cube20: slice", "message": "timed out once", "last_good": "2.5.1"},
+  {"program": "kicad", "version": "10.0.9", "platform": "macos-arm64", "app": "1.2.0", "verdict": "not_working",
+   "date": "2027-03-01T05:00:00Z", "step": "fab export: drill", "message": "--generate-map is gone", "last_good": "10.0.8",
+   "severity": "blocking"},
+  {"program": "kicad", "version": "10.0.9", "platform": "macos-arm64", "app": "1.2.0", "verdict": "works",
+   "date": "2027-03-01T05:00:00Z", "target": "board-v2", "note": "a second entry a newer writer keys by its own field"},
+  {"version": "1.0", "verdict": "works"},
+  "not an entry"
+ ],
+ "history": [{"date": "2027-03-01T05:00:00Z", "program": "kicad", "version": "10.0.9", "platform": "macos-arm64",
+              "app": "1.2.0", "verdict": "not_working", "runner": "macOS/ARM64"}],
+ "matrix_v2": {"see": "compat-v2.json"}
+}
