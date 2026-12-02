@@ -18,6 +18,12 @@ ROOT = Path(__file__).resolve().parent
 # design_guide topic -> (skill, file inside the skill). The topic's text is that file's content, unchanged.
 TOPICS = {
     "core": ("cad-core", "references/contract.md"),
+    "sketch": ("cad-core", "references/sketch.md"),
+    "hardware": ("cad-core", "references/hardware.md"),
+    "assemblies": ("cad-core", "references/assemblies.md"),
+    "marks": ("cad-core", "references/marks.md"),
+    "robust": ("cad-core", "references/robust.md"),
+    "openscad": ("cad-core", "references/openscad.md"),
     "surfacing": ("surfacing-organic", "references/surfacing.md"),
     "mechanisms": ("assemblies-and-mechanisms", "references/mechanisms.md"),
     "organic": ("surfacing-organic", "references/organic.md"),

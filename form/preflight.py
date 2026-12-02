@@ -99,6 +99,90 @@ def _dotted(n) -> str:
     return ""
 
 
+#: where a design imports Form Studio's own names from (the names agents most often import from the wrong module)
+HOMES = {**{n: "form.recipes.base" for n in ("Param", "Feature", "Recipe", "RecipeError", "Stage", "Assembly", "Part",
+                                             "Mate", "Hardware", "Access", "Joint", "Coupling", "Loop", "hinge",
+                                             "slide", "fixed", "cylindrical", "ball", "gears", "rack", "lead_screw",
+                                             "cam")},
+         "FeatureDesign": "form.featureprog", "feature": "form.featureprog"}
+#: modules a design imports whole: from form import craft, parts, ...
+FORM_MODULES = ("craft", "parts", "patterns", "marks", "contract", "material_library", "featureprog", "handsketch",
+                "handfeat", "recipes")
+
+
+def import_fix(module: str, text: str = "") -> str:
+    """The import line that works, for an ImportError of a design ("cannot import name 'Param' from 'form'", "No
+    module named 'form.recipe'"), or "" when the name is not one of Form Studio's."""
+    import re as _re
+    m = _re.search(r"cannot import name '(\w+)'", text)
+    if m and m.group(1) in HOMES:
+        return (f"{m.group(1)} is in {HOMES[m.group(1)]}: write `from {HOMES[m.group(1)]} import {m.group(1)}`. "
+                "The usual header: `from form.featureprog import FeatureDesign, feature` and "
+                "`from form.recipes.base import Param`.")
+    mod = module or ((_re.search(r"No module named '([\w.]+)'", text) or [None, ""])[1])
+    if mod.startswith("form"):
+        real = [f"form.{n}" for n in FORM_MODULES] + sorted(set(HOMES.values()))
+        close = difflib.get_close_matches(mod, real, n=2, cutoff=0.6)
+        return (f"There is no module {mod}" + (f"; did you mean {' or '.join(close)}?" if close else ".")
+                + " Param, Feature, Recipe and Stage are in form.recipes.base; FeatureDesign and feature in "
+                "form.featureprog; helpers: from form import craft, parts, patterns, marks.")
+    return ""
+
+
+def _check_form_imports(tree, out: list) -> None:
+    """A Form Studio name imported from the wrong module, or a form module that does not exist: the import line that
+    works (the design would stop at its first line with an ImportError)."""
+    import importlib.util
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.ImportFrom) or n.level or not (n.module or "").split(".")[0] == "form":
+            continue
+        try:
+            found = importlib.util.find_spec(n.module) is not None
+        except (ImportError, ValueError):
+            found = False
+        if not found:
+            homes: dict = {}
+            for a in n.names:
+                if a.name in HOMES:
+                    homes.setdefault(HOMES[a.name], []).append(a.name)
+            lines = " ".join(f"Write `from {h} import {', '.join(ns)}`." for h, ns in homes.items())
+            out.append(_finding("api", "error", f"there is no module {n.module}",
+                                ((lines + " ") if lines else "") + import_fix(n.module, f"No module named '{n.module}'"),
+                                n.lineno))
+            continue
+        for a in n.names:
+            home = HOMES.get(a.name)
+            if home and n.module != home:
+                if not _exports(n.module, a.name):
+                    out.append(_finding("api", "error", f"{n.module} has no {a.name}",
+                                        f"{a.name} is in {home}: write `from {home} import {a.name}`.", n.lineno))
+
+
+def _exports(module: str, name: str) -> bool:
+    """Does this module's source define or import `name` at its top level (read, not imported)?"""
+    import importlib.util
+    try:
+        spec = importlib.util.find_spec(module)
+        src = Path(spec.origin).read_text(encoding="utf-8") if spec and spec.origin else ""
+    except (ImportError, ValueError, OSError):
+        return True                                      # cannot tell: the load says
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return True
+    for n in ast.walk(tree):                             # over-inclusive on purpose: a doubt is the load's to say
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.name == name:
+            return True
+        if isinstance(n, (ast.Import, ast.ImportFrom)) and any((a.asname or a.name).split(".")[0] == name
+                                                                 for a in n.names):
+            return True
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets):
+            return True
+        if isinstance(n, ast.FunctionDef) and n.name == "__getattr__":
+            return True
+    return False
+
+
 def _design_class(tree):
     bases = ("Recipe", "FeatureDesign")
     found = [n for n in tree.body if isinstance(n, ast.ClassDef)
@@ -438,12 +522,21 @@ def _static(source: str, out: list):
     feat = any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_feature(n) for n in cls.body)
     inherits = len(cls.bases) > 1 or any(isinstance(n, ast.ClassDef) and n is not cls for n in tree.body)
     if "params" not in names and not inherits:
-        out.append(_finding("contract", "error", "the design declares no params", "A design needs at least one "
-                            "Param: params = [Param(\"w\", \"Width\", 60, 20, 200, 1, \"mm\", \"form\", \"body\")].",
-                            cls.lineno))
+        first = next((n.name for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                      and _is_feature(n)), "body")
+        has_import = any(isinstance(n, ast.ImportFrom) and n.module == "form.recipes.base"
+                         and any(a.name == "Param" for a in n.names) for n in ast.walk(tree))
+        out.append(_finding(
+            "contract", "error", f"the design declares no params (class {cls.name}, line {cls.lineno})",
+            ("" if has_import else "Add `from form.recipes.base import Param` at the top, and ")
+            + f"on the class, before the first feature: params = [Param(\"w\", \"Width\", 60, 20, 200, 1, \"mm\", "
+            f"\"form\", \"{first}\")] (key, label, default, min, max, step, unit, group, the feature it drives): one "
+            "per main dimension, read in features as v[\"w\"]. Numbers you leave written in features become "
+            "parameters on their own once one Param is declared.", cls.lineno))
     if "features" not in names and not feat and not inherits:
         out.append(_finding("contract", "error", "the design declares no features", "Write one @feature(...) method "
                             "per feature (a FeatureDesign), or features = [Feature(...)] with Stages.", cls.lineno))
+    _check_form_imports(tree, out)
     _check_api(tree, out)
     _check_params(cls, out)
     _check_param_ranges(cls, out)

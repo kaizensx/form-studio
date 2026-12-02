@@ -187,7 +187,7 @@ instead.
 | [`cam_post`](#cam_post) | changes | Write the G-code of the design's CAM plan for a controller, read it back and simulate it from the file. |
 | [`cam_simulate`](#cam_simulate) | changes | Simulate the design's posted CNC program again from its file and say where it stands. |
 | [`add_text`](#add_text) | changes | Put raised (or, with sunk, cut-in) lettering on a flat face of a Python design, as a real feature of its source: a new revision whose build adds a stage text_N with Form Studio's bundled font. |
-| [`add_feature`](#add_feature) | changes | Add a feature to a Python design as a new revision, built in the kernel; returns the head, build_log and a six-view sheet and a section: look. |
+| [`add_feature`](#add_feature) | changes | Add a feature to a Python design as a new revision, built in the kernel; returns the head, build_log, a short status (verbose=True: the whole project) and a six-view sheet and a section: look. |
 | [`get_sketch`](#get_sketch) | read-only | Get the sketch of a feature made from one (extrude, cut, revolve): its plane, points, entities (line, circle, arc) and constraints, solved by form.sketch2d: point positions, the profile, degrees of freedom left, and the named dimensions with their values (each is a parameter "<feature>_<name>"). |
 | [`edit_sketch`](#edit_sketch) | changes | Edit a feature's sketch with ops (or send the whole sketch), as one revision. |
 | [`place_part`](#place_part) | changes | Place a part of an assembly (or the body of a one-body design, part="") as the stage's gizmo does, written into the design's source as one revision. |
@@ -373,7 +373,10 @@ Read the design guide for code designs. Read this before designing anything the 
 holder, mechanism...). topic="core" (default) returns the contract for a design written as code, the rules,
 the staged workflow and a complete example that builds; it leads with skeleton first, one validated feature
 at a time (a FeatureDesign, 2 retries per feature, then defer). topic="index" lists every guide with when
-to read it: read the one for the work in front of you. Other topics, for complex designs: surfacing,
+to read it: read the one for the work in front of you. The core's parts, one topic each: sketch (the exact
+sketch schema of add_feature extrude/cut/revolve, with worked examples: a revolve's half section, a cut,
+holes), hardware (form.parts), assemblies, marks (text and patterns), robust (a build that fails or looks
+wrong), openscad, example_recipe (a whole Recipe-class design). Other topics, for complex designs: surfacing,
 mechanisms, organic, texture, aesthetics, dfm (design for printing; not applicable when purpose="model"),
 reference_parts (meshes to rebuild as clean editable CAD: analyze, plan, write, compare, refine),
 hybrid (a construction route per feature: kernel, subd_cage, sculpt_recon or procedural, and when to model a
@@ -700,7 +703,7 @@ refuses the whole design instead. Each stage is shown in Form Studio as it build
 (`from form.featureprog import FeatureDesign, feature`; one `@feature("Label")` method per feature,
 `def eyes(self, v, body): return body_after`, the first gets body=None) skips a failing feature and goes on,
 and keeps a checkpoint per feature, so update_design(feature=, code=) rebuilds only that feature and later ones.
-Several parts: declare assembly() (design_guide, ASSEMBLIES): parts with attach=, joints with parent= (chains: a
+Several parts: declare assembly() (design_guide(topic="assemblies")): parts with attach=, joints with parent= (chains: a
 joint moves everything attached below it), Mate() for pins and threads. A declaration that cannot be used
 (unknown part, a loop, two parents) is refused with the reason; the assembly checks then run in their own time
 budget and say which joint ranges they reached.
@@ -711,7 +714,8 @@ Python design can use self.reference("name.step").
 purpose: "print" (for 3D printing) or "model" (just a 3D model; not sliced, no print checks). Omitted: the
 person's default. process (models only): cnc, laser, injection, casting, sheet_metal, render, cad, other.
 plan: the brief id from design_brief/plan_design. A complex brief (a mechanism, an organic or styled form, a
-texture, several parts) is refused without one; one brief serves every design of the request.
+texture, several parts) is refused without one unless it is already a full specification (dimensions given,
+or one solid named after a mechanism): it builds, with staged_advice. One brief serves the whole request.
 relation: in Form Studio's chat, when the conversation already has a design in front, say what this code is to
 it: "replaces" (a new revision of that design), "part_of" (one more part of that design, e.g. the lid of a
 box), "alternative" (a separate design in its family) or "new" (an unrelated design). One request makes one
@@ -723,7 +727,8 @@ preflight: before the kernel is asked for anything, the source is checked withou
 back at once (a constraint its own values violate, a name or keyword build123d and form.craft do not have,
 a parameter that is read but not declared, a Polygon wound clockwise and extruded upward, a thread pair
 that does not engage); "block" (default) refuses on errors, "warn" builds anyway, "off" skips it.
-Returns the project (with the proof sheet when the brief has a contract), a six-view sheet and a section: look.
+Returns a short status (verdict, what blocks, checks that did not pass, the proof sheet; verbose=True: the
+whole project as get_project gives it), a six-view sheet and a section: look.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -741,6 +746,7 @@ Returns the project (with the proof sheet when the brief has a contract), a six-
 | `partial` | boolean |  |
 | `refine` | string |  |
 | `preflight` | string |  |
+| `verbose` | boolean |  |
 
 ### `update_design`
 
@@ -755,6 +761,7 @@ method only; features before it load from their checkpoints. A feature that fail
 stays) and returns its diagnosis, unless partial=True, which saves the revision with it left out (release
 blocked). result.build_log says per feature whether it was built, loaded from its checkpoint or skipped.
 preflight: as create_design (an update is refused only for errors this source introduces).
+verbose=True: the whole project as get_project gives it, instead of the short status.
 For a briefed design, critique(project) the revision before asking for release.
 
 | Argument | Type | Required |
@@ -770,6 +777,7 @@ For a briefed design, critique(project) the revision before asking for release.
 | `code` | string |  |
 | `partial` | boolean |  |
 | `preflight` | string |  |
+| `verbose` | boolean |  |
 
 ### `edit_design`
 
@@ -799,7 +807,8 @@ is checked without the kernel first (preflight: "block" refuses on errors the ed
 "off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
 Returns head, source_sha, changed (only the features built again: status, seconds, volume change), reused
 (how many loaded from checkpoints), the proof sheet (requirement, measured, tolerance, evidence, status)
-when the design has a contract or expects=, failing checks, and with look=True the six-view sheet.
+when the design has a contract or expects=, failing checks, and with look=True the six-view sheet;
+verbose=True adds the whole project as get_project gives it.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -811,6 +820,7 @@ when the design has a contract or expects=, failing checks, and with look=True t
 | `partial` | boolean |  |
 | `preflight` | string |  |
 | `look` | boolean |  |
+| `verbose` | boolean |  |
 
 ### `build_candidates`
 
@@ -1243,8 +1253,9 @@ cap height, depth how far the letters stand out or sink in. Returns the new head
 
 ### `add_feature`
 
-Add a feature to a Python design as a new revision, built in the kernel; returns the head, build_log and
-a six-view sheet and a section: look. A failure makes no revision and returns the diagnosis (partial=True
+Add a feature to a Python design as a new revision, built in the kernel; returns the head, build_log, a
+short status (verbose=True: the whole project) and a six-view sheet and a section: look. A failure makes no
+revision and returns the diagnosis, naming the input it could not use (partial=True
 saves it left out, release blocked). preview=True builds and reports, saves nothing. Remove: remove_feature.
 kind="code" (a FeatureDesign): feature = id, code = `def <feature>(self, v, body): return body_after`,
 label/role, after (default: last); earlier features load from checkpoints. Parts it adds:
@@ -1258,9 +1269,12 @@ close|normal|loose), tapped, iso286 (nominal, fit e.g. H7, mid-tolerance) or pla
 plain|counterbore|countersink; depth 0 = through), "pattern" (of = feature id; linear: axis, count, pitch;
 polar: axis, origin, count, angle; or from a picked edge), "shell" (thickness; pick the open face or none).
 picks: [{"at": [x, y, z]}] in mm, kept as stable queries, not indexes.
-From a sketch: "extrude" | "cut" | "revolve", sketch = {plane, points, entities, constraints} (get_sketch;
-plane {"datum": "XY"|"XZ"|"YZ", "offset"}, {"ref": datum id} or picks on a face), depth (cut 0 = through),
-angle, axis_entity. Named dimensions become parameters "<feature>_<name>".
+From a sketch: "extrude" | "cut" | "revolve", sketch = {"plane": {"datum": "XY"|"XZ"|"YZ", "offset": mm}
+(or {"ref": datum id}, or picks on a face), "points": [[x, y], ...], "entities": [{"k": "line", "p": [i, j]},
+{"k": "circle", "p": [c], "r": r}, {"k": "arc", "p": [centre, start, end]}], "constraints": [...]}, indexes
+into points; depth (cut 0 = through), angle, axis_entity (the index of the line a revolve turns about; one
+"construction": true line is used on its own). The exact schema and worked examples (a revolve's half
+section, a cut, holes): design_guide(topic="sketch"). Named dimensions become parameters "<feature>_<name>".
 options= end conditions, extrude/cut: end blind|through|next|face|vertex|offset|mid; to_at (face point),
 to (vertex), offset, reverse, draft; end2, depth2, to2_at, offset2, draft2; thin, thin_mode one|mid|two,
 thin2; new_body. Revolve: end angle|face, angle2, mid, reverse.
@@ -1317,6 +1331,7 @@ about; a face pick; or through 3 points), "datum_axis" (through 2 points; base +
 | `sketch` | object \| null |  |
 | `axis_entity` | integer \| null |  |
 | `options` | object \| null |  |
+| `verbose` | boolean |  |
 
 ### `get_sketch`
 

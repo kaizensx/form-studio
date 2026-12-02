@@ -132,6 +132,38 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
     return lead(out)                                 # verdict and blocking first: a FAIL is the first thing read
 
 
+#: what a build tool's short status keeps of the digest, as it is (everything else: verbose=True or get_project)
+SHORT_KEEP = ("verdict", "blocking", "project", "name", "head", "partial", "proof", "craft_fallbacks", "export_mesh",
+              "fit_model", "slice_simulated", "mass", "mesh_design", "reference_parts", "slicer_unavailable",
+              "recovered")
+
+
+def short(d: dict) -> dict:
+    """A build tool's default result: the verdict, what blocks, the checks that did not pass, the proof sheet and the
+    design's id and head, in a few hundred bytes instead of the whole digest (P9: an agent that builds forty times
+    reads forty of these). The parameters, files, revisions and next actions are one get_project away."""
+    out = {k: d[k] for k in SHORT_KEEP if k in d}
+    pur = d.get("purpose") or {}
+    if pur.get("purpose"):
+        out["purpose"] = pur["purpose"] + (": not for printing; no printer, slicer or orientation applies"
+                                           if pur["purpose"] == "model" else "")
+    checks = d.get("checks") or []
+    passed = [c for c in checks if c.startswith("PASS")]
+    if checks:
+        out["checks"] = [c for c in checks if not c.startswith("PASS")] + [f"{len(passed)} of {len(checks)} passed"]
+    proof = out.get("proof")
+    if isinstance(proof, dict) and proof.get("green"):
+        out["proof"] = {"summary": proof.get("summary"), "green": True}
+    if d.get("parameters") is not None:
+        out["parameters"] = len(d["parameters"])
+    if (d.get("files") or {}).get("step"):
+        out["step"] = d["files"]["step"]
+    if d.get("next_best_actions"):
+        out["next_best_action"] = d["next_best_actions"][0]
+    out["more"] = "verbose=True, or get_project, for the parameters, files, revisions and next actions"
+    return out
+
+
 def impact_digest(imp: dict) -> dict:
     return {
         "changes": [f"{c['label']}: {_fmt(c['from'])} -> {_fmt(c['to'])} {c['unit']}" for c in imp["params"]],

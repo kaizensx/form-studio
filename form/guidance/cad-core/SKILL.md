@@ -12,9 +12,12 @@ FORM tools: `design_guide()`, `design_brief()`, `create_design()`, `edit_design(
 A Form Studio design is one Python file with one design class. The kernel builds it, names every face after the
 feature that made it, and derives STEP, STL, checks and pictures from it. The source is the only authority.
 
-1. Read `references/contract.md` before the first `create_design()`: the contract, the rules, hardware (`form.parts`),
-   assemblies, text and patterns, and what to do when a build fails. `design_guide(topic="core")` returns the same
-   text; for a design whose purpose is print it swaps rules 5 and 6 for bed orientation, overhang and wall rules.
+1. Read `references/contract.md` before the first `create_design()`: skeleton first, editing by ops, the contract,
+   the rules and the workflow. `design_guide(topic="core")` returns the same text; for a design whose purpose is print
+   it swaps rules 5 and 6 for bed orientation, overhang and wall rules. The rest is one topic each, read when the
+   design needs it: `references/sketch.md` (topic `sketch`: extrude, cut and revolve from a sketch, its exact schema
+   and worked examples), `hardware.md` (`form.parts`), `assemblies.md`, `marks.md` (text and patterns),
+   `robust.md` (when a build fails or looks wrong, heavy designs, refinement) and `openscad.md`.
 2. Skeleton first, one validated feature at a time: `create_design()` with the skeleton feature only, look at
    `render(view="sheet")`, then one `add_feature(kind="code", feature=, code=)` per feature. A feature that fails
    twice is deferred and listed; it never blocks the design.
