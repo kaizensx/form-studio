@@ -85,6 +85,39 @@ class BenchError(Exception):
     pass
 
 
+# ---- secrets ----------------------------------------------------------------------------------------------------
+
+# The model account's credentials the agent gets; never in a file the run leaves (its folder is uploaded as is).
+SECRET_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
+SECRET_PATTERN = re.compile(rb"sk-ant-[A-Za-z0-9_-]+")
+REDACTED = b"[redacted]"
+
+
+def scrub_secrets(root: Path, environ: dict | None = None) -> int:
+    """Replace the credentials' values (SECRET_ENV, from the environment) and anything shaped like an Anthropic key
+    with REDACTED in root (a file) or every file under it, text or binary. Returns how many files changed; never
+    prints a value."""
+    environ = os.environ if environ is None else environ
+    values = sorted({environ[k].encode() for k in SECRET_ENV if len(environ.get(k) or "") >= 8}, key=len, reverse=True)
+    changed = 0
+    root = Path(root)
+    for f in [root] if root.is_file() else sorted(root.rglob("*")):
+        if not f.is_file() or f.is_symlink():
+            continue
+        try:
+            data = f.read_bytes()
+        except OSError:
+            continue
+        new = data
+        for v in values:
+            new = new.replace(v, REDACTED)
+        new = SECRET_PATTERN.sub(REDACTED, new)
+        if new != data:
+            f.write_bytes(new)
+            changed += 1
+    return changed
+
+
 # ---- tasks ------------------------------------------------------------------------------------------------------
 
 def find_tasks(where: Path) -> list[Path]:
@@ -458,7 +491,7 @@ def run_agent_container(meta: dict, task: Path, trial: Path, agent: str, model: 
             finally:
                 shutil.rmtree(scratch, ignore_errors=True)
             parser = adapter.parser()
-            for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"):
+            for k in (*SECRET_ENV, "ANTHROPIC_BASE_URL"):
                 if os.environ.get(k):
                     env[k] = os.environ[k]
             env.update({"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1",
@@ -745,47 +778,52 @@ def run(tasks_dir: Path, agent: str, model: str = "", effort: str = DEFAULT_EFFO
     trials = []
     spent = 0.0
     stopped = None
-    for i, task in enumerate(tasks, 1):
-        meta = task_meta(task)
-        if stopped is None and total_usd is not None and spent + budget > total_usd + 1e-9:
-            stopped = f"whole-run stop: ${spent:.2f} spent of ${total_usd:g}; the next task may cost up to ${budget:g}"
-        if stopped:
-            trials.append({"task": meta["name"], "id": task.name, "mode": meta["mode"], "reward": None,
-                           "not_run": stopped, "requeue": True})
-            continue
-        trial = out / "trials" / task.name
-        if trial.exists():
-            shutil.rmtree(trial)
-        trial.mkdir(parents=True)
-        row = {"task": meta["name"], "id": task.name, "mode": meta["mode"], "reward": None}
-        image = None
-        try:
-            if sandbox == "container":
-                image = images.get(task.name) or C.agent_image(task, claude_version)
-                images[task.name] = image
-                row["image"] = image
-                if aid == "claude" and net is None:
-                    net = C.egress(image, C.model_hosts())
-                row["agent"] = run_agent_container(meta, task, trial, agent, model, effort, budget, timeout, image, net)
-            else:
-                row["agent"] = run_agent(meta, task, trial, agent, model, effort, budget, freecad, timeout)
-        except (BenchError, C.ContainerError) as e:
-            msg = str(e)
-            row["agent"] = {"error": msg if msg.startswith(("isolation:", "harness:")) else f"container: {msg}"
-                            if isinstance(e, C.ContainerError) else msg}
-        row["answers"] = [n for n in ANSWERS[meta["mode"]] if (trial / "app" / n).is_file()]
-        row.update(_score_trial(task, trial, meta, image if clean and aid != "oracle" else None))
-        why = _invalid(row)
-        if why:
-            row.update(invalid=why, requeue=True, reward_invalidated=row.get("reward"), reward=None)
-        (trial / "result.json").write_text(json.dumps(row, indent=1), encoding="utf-8")
-        trials.append(row)
-        ag = row.get("agent") or {}
-        spent += float(ag.get("cost_usd") or 0.0)
-        if CREDIT_OUT.search(str(ag.get("error") or "")):
-            stopped = "the model account ran out of credit"
-        if progress:
-            progress(i, len(tasks), row)
+    try:
+        for i, task in enumerate(tasks, 1):
+            meta = task_meta(task)
+            if stopped is None and total_usd is not None and spent + budget > total_usd + 1e-9:
+                stopped = f"whole-run stop: ${spent:.2f} spent of ${total_usd:g}; the next task may cost up to ${budget:g}"
+            if stopped:
+                trials.append({"task": meta["name"], "id": task.name, "mode": meta["mode"], "reward": None,
+                               "not_run": stopped, "requeue": True})
+                continue
+            trial = out / "trials" / task.name
+            if trial.exists():
+                shutil.rmtree(trial)
+            trial.mkdir(parents=True)
+            row = {"task": meta["name"], "id": task.name, "mode": meta["mode"], "reward": None}
+            image = None
+            try:
+                if sandbox == "container":
+                    image = images.get(task.name) or C.agent_image(task, claude_version)
+                    images[task.name] = image
+                    row["image"] = image
+                    if aid == "claude" and net is None:
+                        net = C.egress(image, C.model_hosts())
+                    row["agent"] = run_agent_container(meta, task, trial, agent, model, effort, budget, timeout, image, net)
+                else:
+                    row["agent"] = run_agent(meta, task, trial, agent, model, effort, budget, freecad, timeout)
+            except (BenchError, C.ContainerError) as e:
+                msg = str(e)
+                row["agent"] = {"error": msg if msg.startswith(("isolation:", "harness:")) else f"container: {msg}"
+                                if isinstance(e, C.ContainerError) else msg}
+            row["answers"] = [n for n in ANSWERS[meta["mode"]] if (trial / "app" / n).is_file()]
+            row.update(_score_trial(task, trial, meta, image if clean and aid != "oracle" else None))
+            why = _invalid(row)
+            if why:
+                row.update(invalid=why, requeue=True, reward_invalidated=row.get("reward"), reward=None)
+            (trial / "result.json").write_text(json.dumps(row, indent=1), encoding="utf-8")
+            trials.append(row)
+            ag = row.get("agent") or {}
+            spent += float(ag.get("cost_usd") or 0.0)
+            if CREDIT_OUT.search(str(ag.get("error") or "")):
+                stopped = "the model account ran out of credit"
+            if progress:
+                progress(i, len(tasks), row)
+    finally:
+        # the proxy and its network go with the run, and no credential stays in its folder, even when it raises
+        C.egress_down(net)
+        scrub_secrets(out)
     full = len(find_tasks(tasks_dir)) == len(tasks)
     requeue = [t["id"] for t in trials if t.get("requeue")]
     res = {"benchmark": "Parametric CAD Bench v3", "dataset": f"{DATASET}@{TAG}", "digest": DIGEST, "sources": SOURCES,
@@ -801,6 +839,7 @@ def run(tasks_dir: Path, agent: str, model: str = "", effort: str = DEFAULT_EFFO
            "leaderboard_comparable": False}
     (out / "results.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     (out / "requeue.json").write_text(json.dumps(requeue, indent=1), encoding="utf-8")
+    scrub_secrets(out / "results.json")
     return res
 
 

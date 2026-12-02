@@ -59,6 +59,10 @@ NO_PD = {"handmore.rib": "PartDesign has no rib feature",
          "handmore.variable_fillet": "PartDesign's Fillet has one radius; a variable radius has no equivalent",
          "handmore.datum_axis": "a datum axis changes no solid"}
 TIMEOUT = 600.0
+FINAL_TOL = 1e-3      # the saved file's solid against Form Studio's (symmetric difference / volume) for a success
+NOT_STRICT = ("strict=False (MCP) or --not-strict (CLI: form export fcstd <project> --not-strict) writes the file "
+              "as before strict became the default: steps with no native form go in as frozen solids (a Boolean "
+              "whose tool is a baked solid), and the report names each one")
 MARK = "FreeCAD PartDesign export written by Form Studio"   # the first comment line of every export script
 TOPONAMING = ("FreeCAD's topological naming is still fragile: fillets, chamfers and thicknesses name edges and faces "
               "of the solid before them (Edge12, Face3). They were found by geometry on FreeCAD's own recomputed "
@@ -492,7 +496,7 @@ def op_partdesign_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
             continue
         done_ids.add(id(rec))
         _fid, before, after, cs = rec
-        if after is before:
+        if after is before or _unchanged(before, after):  # a new but equal solid changes nothing either
             row = {"i": len(steps), "feature": fid, "label": label, "kind": "empty"}
             if len(cs) == 1 and cs[0]["call"] == "handmore.datum_plane":
                 try:
@@ -510,6 +514,15 @@ def op_partdesign_plan(key, recipe_id, values, out_dir, binds=None, tol=0.05):
         steps.append(st)
     export_brep(final, str(out / "final.brep"))
     return {"steps": steps, "final": _stats(final), "final_brep": "final.brep", "design": "feature" if is_fd else "recipe"}
+
+
+def _unchanged(before, after) -> bool:
+    """The step returned a solid equal to the one before it (a new object, the same geometry): it changes nothing,
+    like a step that returns its body, and goes in as an empty step, never through the routes."""
+    if before is None or after is None:
+        return False
+    from . import partdesign_routes as routes
+    return routes.same(before, after, 1e-9)
 
 
 def _write_pieces(st: dict, out: Path, export_brep) -> None:
@@ -808,6 +821,7 @@ RUNNER = Path(__file__).with_name("partdesign_fc.py")
 def script_text(plan: dict, title: str = "") -> str:
     """The FreeCAD script: a header, the plan, the runner. Run it with FreeCAD (freecadcmd script.py, or the macro
     editor): it writes plan["fcstd"] next to itself and prints one tagged JSON line."""
+    title = re.sub(r"[\x00-\x1f\x7f\u2028\u2029]+", " ", title or "").strip()   # one comment line, whatever the name
     head = ("# -*- coding: utf-8 -*-\n"
             f"# {MARK}{(' for ' + title) if title else ''}.\n"
             "# Run it with FreeCAD (freecadcmd this.py): it builds the feature tree, checks every feature against the\n"
@@ -991,13 +1005,31 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
     if script.exists() and MARK not in script.read_text(encoding="utf-8", errors="replace")[:400]:
         raise StudioError(f"{script.name} exists and is not a script this export wrote; it is left as it is.",
                           "Choose another file name or folder for the export.", status=409)
-    if steps_dir.exists():
-        if any(f.is_dir() or f.suffix != ".brep" for f in steps_dir.iterdir()):
-            raise StudioError(f"{steps_dir.name} holds files this export did not write; it is left as it is.",
-                              "Choose another file name or folder for the export.", status=409)
-        shutil.rmtree(steps_dir)
+    if steps_dir.exists() and any(f.is_dir() or f.suffix != ".brep" for f in steps_dir.iterdir()):
+        raise StudioError(f"{steps_dir.name} holds files this export did not write; it is left as it is.",
+                          "Choose another file name or folder for the export.", status=409)
+    for sv in states or []:                               # a state is saved next to the file, never anywhere else
+        f = str(sv.get("file") or "")
+        if (not f.lower().endswith(".fcstd") or Path(f).name != f or f in (".", "..") or "\\" in f
+                or f.lower() == target.name.lower()):
+            raise StudioError(f"A state's file must be a plain .FCStd name next to the export, not {f!r}.",
+                              'states: [{"file": "edited.FCStd", "values": {"key": value}}]', status=400)
+    # Everything is written in a pending folder first and moved next to the file only when FreeCAD saved it and it is
+    # the design: a refused or failed export leaves the previous export, its script and its steps as they were.
+    pending = target.parent / f"{target.stem}_pending"
+    _clear_pending(pending, target, StudioError)
+    stage_steps, stage_script = pending / steps_dir.name, pending / script.name
     plan = st._k("partdesign_plan", key=st.geometry_key(p, rid, vals), recipe_id=rid, values=vals,
-                 out_dir=str(steps_dir), binds=bindings(src), p=p)
+                 out_dir=str(stage_steps), binds=bindings(src), p=p)
+    if strict and plan.get("parts"):
+        n = len(plan["parts"])
+        shutil.rmtree(pending, ignore_errors=True)
+        raise StudioError(
+            f"Not written: this design is {n} separate solids, and a native PartDesign file holds one Body with one "
+            f"solid (it would need {n} PartDesign Bodies).",
+            "Make it one solid (join the parts in the design), or export each part as a design of its own (one Body "
+            f"per part); or export with {NOT_STRICT.split(' writes ')[0]}, which writes one PartDesign Body per part "
+            "in one file, each native where it can be.", status=422, parts=n, refused=[])
     recipe = st.recipe(p)
     params = []
     for k, val in vals.items():
@@ -1024,7 +1056,7 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
         plan["edit"] = {k: float(x) for k, x in edit.items()}
     for sv in states or []:
         unknown = [k for k in (sv.get("values") or {}) if k not in vals]
-        if unknown or not str(sv.get("file") or "").lower().endswith(".fcstd"):
+        if unknown:
             raise StudioError(f"A state names {', '.join(unknown) or 'no .FCStd file'}.",
                               'states: [{"file": "edited.FCStd", "values": {"key": value}}]; parameters: '
                               + ", ".join(vals) + ".")
@@ -1034,29 +1066,49 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
         from . import compat
         why = compat.wrap_message("freecad", cad_bridges.version(exe), res.get("error", ""), res.get("trace", ""))
         return StudioError("FreeCAD could not build the PartDesign tree: " + (f"{why[0]} {why[1]}" if why else
-                           res.get("error", "")), "The script is kept next to the file: " + str(script), status=422)
+                           res.get("error", "")), "Nothing was replaced; the script that failed is kept in "
+                           + str(stage_script), status=422)
     # 1. the checked run: every step against Form Studio's solid; nothing is saved
-    script.write_text(script_text({**plan, "dry": True}, p["name"]), encoding="utf-8")
-    res = run_freecad(exe, script, timeout)
+    stage_script.write_text(script_text({**plan, "dry": True}, p["name"]), encoding="utf-8")
+    res = run_freecad(exe, stage_script, timeout)
     if not res.get("ok"):
         raise failed(res)
     summary = summarise(plan, res, params, strict)
     if strict and (summary["refused"] or not (res.get("lint") or {}).get("native_only", True)):
         raise StudioError(
             f"Not written: {len(summary['refused'])} step(s) have no native PartDesign form here "
-            f"({', '.join(r['feature'] for r in summary['refused'])})" if summary["refused"] else
-            "Not written: the file would not be native PartDesign (" + "; ".join(res["lint"]["problems"]) + ")",
-            "Build those steps with the construction named for each (refused[].use), or export with strict=False "
-            "for a file that holds them as frozen solids (not native).", status=422,
-            refused=summary["refused"], lint=res.get("lint"), features=summary["features"], script=str(script))
+            f"({', '.join(r['feature'] for r in summary['refused'])}). Exports are strict by default; {NOT_STRICT}."
+            if summary["refused"] else
+            "Not written: the file would not be native PartDesign (" + "; ".join(res["lint"]["problems"]) + "). "
+            f"Exports are strict by default; {NOT_STRICT}.",
+            "Build each refused step with the construction named for it (refused[].use), or export with strict=False "
+            "(MCP) or --not-strict (CLI) for a file that holds those steps as frozen solids (not native).", status=422,
+            refused=summary["refused"], lint=res.get("lint"), features=summary["features"], script=str(stage_script))
     # 2. the script that is kept: the checked run's choices, any solid a frozen step needs inside it; it saves
     keep = {**plan, "decisions": res.get("decisions") or {}, "states": [
         {"file": sv["file"], "cells": {k: float(x) for k, x in sv["values"].items()}} for sv in states or []]}
-    keep["inline"] = _inline_solids(keep, script.parent)
-    script.write_text(script_text(keep, p["name"]), encoding="utf-8")
-    res2 = run_freecad(exe, script, timeout)
+    keep["inline"] = _inline_solids(keep, pending)
+    stage_script.write_text(script_text(keep, p["name"]), encoding="utf-8")
+    res2 = run_freecad(exe, stage_script, timeout)
     if not res2.get("ok"):
         raise failed(res2)
+    if not res2.get("saved") or not (pending / target.name).is_file():
+        lint2 = res2.get("lint") or {}
+        raise StudioError("Not written: FreeCAD's final run did not save the file"
+                          + (" (it would not be native PartDesign: " + "; ".join(lint2.get("problems") or []) + ")"
+                             if res2.get("strict_failed") else "") + ".",
+                          f"Nothing was replaced. {NOT_STRICT[0].upper()}{NOT_STRICT[1:]}; the script is kept in "
+                          + str(stage_script), status=422, lint=lint2 or None, script=str(stage_script))
+    fd = res2.get("final_dev")
+    if fd is None or fd > FINAL_TOL:                     # an empty Body, or another solid, is never a success
+        raise StudioError("Not written: the file FreeCAD built is not the design ("
+                          + ("it has no solid" if fd is None or (res2.get("freecad") or {}).get("volume", 0) <= 0
+                             else f"{fd * 100:.3g}% of the volume differs") + ").",
+                          "Nothing was replaced; the steps' report says which step went wrong. The script is kept in "
+                          + str(stage_script), status=422, features=summary["features"], script=str(stage_script),
+                          final_deviation=fd)
+    _swap_in(pending, target, steps_dir, script, [sv["file"] for sv in states or []])
+    res2.update(_moved(res2, pending, target.parent))
     for k in ("final_dev", "freecad"):                  # the kept file's own numbers
         if res2.get(k) is not None:
             res[k] = res2[k]
@@ -1098,6 +1150,49 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
                            **({"parity": parity(mine, theirs)} if mine and theirs else {}), "saved": False,
                            "note": "The edit was made on a copy in memory; the saved file keeps the exported values."}
     return out_rep
+
+
+PENDING_OK = {".brep", ".py", ".fcstd", ".fcbak"}
+
+
+def _clear_pending(pending: Path, target: Path, err) -> None:
+    """The pending folder of an export that did not finish (a refusal keeps its script there): removed before the
+    next run, but only when it holds nothing but what an export writes."""
+    if not pending.exists():
+        return
+    for f in pending.rglob("*"):
+        if f.is_file() and (f.suffix.lower() not in PENDING_OK or
+                            (f.suffix == ".py" and MARK not in f.read_text(encoding="utf-8", errors="replace")[:400])):
+            raise err(f"{pending.name} holds files this export did not write; it is left as it is.",
+                      "Choose another file name or folder for the export.", status=409)
+    shutil.rmtree(pending)
+
+
+def _swap_in(pending: Path, target: Path, steps_dir: Path, script: Path, states: list) -> None:
+    """Move what the export wrote in the pending folder next to the file, replacing the previous export's."""
+    stage_steps = pending / steps_dir.name
+    if steps_dir.exists():
+        shutil.rmtree(steps_dir)
+    if stage_steps.exists():
+        os.replace(stage_steps, steps_dir)
+    for name in [target.name, script.name, *states]:
+        if (pending / name).exists():
+            os.replace(pending / name, target.parent / name)
+    shutil.rmtree(pending, ignore_errors=True)
+
+
+def _moved(res: dict, pending: Path, here: Path) -> dict:
+    """The paths FreeCAD reported inside the pending folder, where they are now."""
+    def fix(v):
+        if isinstance(v, str) and v.startswith(str(pending)):
+            return str(here / Path(v).relative_to(pending))
+        return v
+    out = {}
+    if res.get("file"):
+        out["file"] = fix(res["file"])
+    if res.get("states"):
+        out["states"] = [{**s, "file": fix(s.get("file"))} for s in res["states"]]
+    return out
 
 
 def _inline_solids(plan: dict, here: Path) -> dict:

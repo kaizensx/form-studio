@@ -159,8 +159,14 @@ def _check_form_imports(tree, out: list) -> None:
 
 
 def _exports(module: str, name: str) -> bool:
-    """Does this module's source define or import `name` at its top level (read, not imported)?"""
+    """Does this module's source define or import `name` at its top level (read, not imported), or is `name` a
+    submodule of it (`from form import cam` imports the package form.cam)?"""
     import importlib.util
+    try:
+        if importlib.util.find_spec(f"{module}.{name}") is not None:
+            return True
+    except (ImportError, ValueError):
+        pass
     try:
         spec = importlib.util.find_spec(module)
         src = Path(spec.origin).read_text(encoding="utf-8") if spec and spec.origin else ""

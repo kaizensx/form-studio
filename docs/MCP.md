@@ -2348,21 +2348,27 @@ Thickness; a "Params" spreadsheet holds every parameter and the feature sizes ar
 A feature of free code is rebuilt natively where it can be: rounded and bevelled edges as Fillet and Chamfer,
 each added or cut piece as sketch + Pad/Pocket (a prism, or through all), sketch + Revolution/Groove (a
 solid of revolution about any axis, or a revolved tool the solid trims) or a Loft between two caps.
-strict (default True): the file is written only when it is native through and through (one Body, one solid,
-its Shape backed by its Tip, only PartDesign features, sketches and datums); a step with no native form is
-refused: the error lists refused[] with the feature, why, and the native construction to use (use), and
-nothing is saved. strict=False (not native) writes such a step, or only its leftover piece, frozen: a Boolean
+strict (default True since 1.0): the file is written only when it is native through and through (one Body,
+one solid, its Shape backed by its Tip, only PartDesign features, sketches and datums); a step with no native
+form is refused: the error lists refused[] with the feature, why, and the native construction to use (use),
+and nothing is saved or replaced. A design of several solids is refused before FreeCAD runs: make it one
+solid, export each part as its own design, or use strict=False. strict=False (not native; what every export
+did before strict became the default) writes such a step, or only its leftover piece, frozen: a Boolean
 whose tool is a baked solid, reported "frozen" or "partial"; a design of several solids gets one Body per
-part. states: [{"file": "edited.FCStd", "values": {parameter: value}}] also saves the tree at those values
-next to it, from the same script, each compared with Form Studio's build. The kept script is
+part. Either way a file whose solid is not the design (an empty Body) is never reported written, and a
+refused or failed export leaves the previous one (file, script, steps) as it was. states: [{"file": "edited.FCStd", "values": {parameter: value}}] also saves the tree at those values
+next to it (a plain .FCStd name; nothing is written elsewhere), from the same script, each compared with Form
+Studio's build. The kept script is
 self-contained: it rebuilds the file(s) next to itself without the step solids. The Params sheet is written
 only when a parameter drives a feature (column Drives says which); aliases that read as units or cells
 (W, T, t, H, C, d1) get a p_ prefix.
 out: the .FCStd path or a folder (default: the project's partdesign folder); the FreeCAD script that made it
 (<name>.py) and the step solids (<name>_steps/) are written next to it. edit: {parameter: value} also sets
 those cells in FreeCAD, recomputes, and compares with Form Studio's build at those values (the file keeps the
-exported values). Returns per feature: native | decomposed | partial | frozen | failed, editable only when FreeCAD
-recomputed it to Form Studio's solid; the parameters bound to cells; volume, bounding box and face count
+exported values). Returns per feature: native | decomposed | partial | frozen | failed | empty | refused |
+superseded (empty: the step changes no solid; refused: strict and no native form; superseded: a later step
+restarted the Body, so it is not in the file), editable only when FreeCAD recomputed it to Form Studio's
+solid, each step measured against what it changes, so a small feature on a large body cannot hide; the parameters bound to cells; volume, bounding box and face count
 parity. FreeCAD's topological naming is still fragile (read the toponaming note).
 
 | Argument | Type | Required |
@@ -2390,11 +2396,15 @@ angle; "kind" may also be length or count) the values your brief asks for; each 
 segment length, constraint, Pad/Pocket length, pattern occurrences or angle), "solid only" (a face-to-face
 offset, a hole's axis to a face, axis to axis, a cylinder count: true in the solid but no sketch or feature
 holds it), "spreadsheet only", or not carried with the nearest candidates.
+Opening a file in FreeCAD runs the Python its scripted objects carry, so a file with FeaturePython objects
+or Python proxies is refused before FreeCAD starts, naming the objects and modules; allow_python=True opens
+a file you trust anyway.
 
 | Argument | Type | Required |
 |---|---|---|
 | `path` | string | yes |
 | `dimensions` | array \| null |  |
+| `allow_python` | boolean |  |
 
 ### `fusion_script`
 
