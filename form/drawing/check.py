@@ -10,8 +10,9 @@ Where each number comes from (the row's "read"):
 - "dxf dimension": a DXF DIMENSION entity's measurement (exact); "dxf text": a DXF TEXT/MTEXT that is a dimension.
 - "pdf text": a PDF's own text layer, with the word's box on the page (exact text, no OCR).
 - "agent": a row the agent read off the page image (read_document) and gave with its box. The agent's own
-  "unsure" is kept; a row without a box, or whose value does not parse, is UNSURE. Form Studio runs no OCR of its
-  own, so an image without the agent's rows reads nothing, and says so.
+  "unsure" is kept; a row without a box, or whose value does not parse, is UNSURE. The check itself reads no
+  pixels, so an image without the agent's rows reads nothing, and says so (drawing_views offers OCR candidates,
+  form/drawing/raster.py, for the agent to check and pass as rows).
 
 The verdict is Form Studio's, not the reader's: the expected size with its tolerance (an ISO 286 class, a written
 +-, else the general tolerance the sheet states, else ISO 2768-m, marked assumed) against the size measured on the
@@ -317,8 +318,9 @@ def run(st, p: dict, source: str, rows: list | None = None, n: int | None = None
         read = []
         pages = [{"page": 1, "png": str(src)}]
         if not rows:
-            note = ("An image has no text Form Studio can read without OCR, and it runs none. Read it with "
-                    "read_document and give each dimension as a row with its place on the sheet.")
+            note = ("An image's dimensions are pixels, not text. Read it with drawing_views (views, tiles and OCR "
+                    "candidates when that module is installed) and read_document(region=...), and give each dimension "
+                    "as a row with its place on the sheet.")
     else:
         raise ValueError("check a PDF, DXF, PNG, JPEG or WebP drawing")
     read += rows_from_agent(rows)

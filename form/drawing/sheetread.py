@@ -13,8 +13,9 @@ What is read, and how exactly:
   more is visible, of 0.45 mm or more heavy (a frame or a cutting plane), thinner ones thin.
 - PDF (pdfium): every path object, with its stroke width and dash count; Bezier runs are fitted with circles and
   kept as circles or arcs only when the fit is within 0.02 mm; the text layer word by word with each glyph's box.
-  No OCR: a PDF without a text layer reads no dimensions, and says so.
-- Raster images are not read: Form Studio has no OCR and no vectoriser. read() raises Unreadable with what to send.
+  A PDF without a text layer reads no dimensions here, and says so (raster.py reads it as a picture).
+- Raster images are not read as vectors: read() raises Unreadable (raster=True) and form/drawing/raster.py takes
+  over: views, tiles to look at closely and, with the optional OCR module, text candidates.
 """
 from __future__ import annotations
 
@@ -35,9 +36,10 @@ PT = 25.4 / 72.0
 
 
 class Unreadable(ValueError):
-    def __init__(self, message: str, hint: str = ""):
+    def __init__(self, message: str, hint: str = "", raster: bool = False):
         super().__init__(message)
         self.hint = hint
+        self.raster = raster            # a picture of a sheet: form/drawing/raster.py reads its views and tiles
 
 
 def _kind_from_stroke(width: float | None, dashes: int) -> str:
@@ -577,10 +579,10 @@ def read(path: str, page: int = 1) -> dict:
     ext = p.suffix.lower()
     head = p.read_bytes()[:8]
     if ext in RASTER or head.startswith((b"\x89PNG", b"\xff\xd8", b"GIF8", b"RIFF")):
-        raise Unreadable("a raster image: its lines and numbers would need OCR and vectorising, and Form Studio has "
-                         "neither, so nothing would be read for certain",
-                         "Send the drawing as PDF (with its text layer), DXF or SVG, as the CAD program exports it. "
-                         "read_document shows the picture to look at; its sizes are not read from it.")
+        raise Unreadable("a raster image: its lines and numbers are pixels, not vectors and text, so no size is read "
+                         "from it for certain",
+                         "Send the drawing as PDF (with its text layer), DXF or SVG, as the CAD program exports it; or "
+                         "read the picture with drawing_views and read_document(region=...).", raster=True)
     if ext == ".dxf":
         sh = read_dxf(str(p))
     elif ext == ".svg":
@@ -588,9 +590,9 @@ def read(path: str, page: int = 1) -> dict:
     elif ext == ".pdf" or head.startswith(b"%PDF"):
         sh = read_pdf(str(p), page)
         if not sh["text_layer"]:
-            raise Unreadable("the PDF has no text layer (a scan or outlined text): its dimensions cannot be read "
-                             "without OCR, which Form Studio does not do",
-                             "Export the PDF again from the CAD program with text kept as text, or send DXF or SVG.")
+            raise Unreadable("the PDF has no text layer (a scan or outlined text): its dimensions are pixels, not text",
+                             "Export the PDF again from the CAD program with text kept as text, or send DXF or SVG; or "
+                             "read the page with drawing_views and read_document(region=...).", raster=True)
     else:
         raise Unreadable(f"{p.suffix or 'this file'} is not a drawing format Form Studio reads",
                          "Send a PDF, DXF or SVG of the drawing.")

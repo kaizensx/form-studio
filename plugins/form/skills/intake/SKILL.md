@@ -47,7 +47,10 @@ FORM tools: `form_overview()`, `triage()`, `get_project()`, `search_projects()`,
 
 Photos, drawings and files: a photo with a card, a coin or a ruler gives a scaled outline (`photo_profile()`; several
 square-on photos: `photos_to_cad()`); every dimension from a photo stays assumed, with its ±. A dimensioned drawing
-(PDF, DXF, SVG): `drawing_to_cad()`. Never derive a fit-critical or hidden dimension from a photo or an unaligned
+(PDF, DXF, SVG): `drawing_to_cad()`. A drawing as a picture or a scan: `drawing_views()` for the views and a
+readable tile of each, `read_document(source, region=[x0, y0, x1, y1], scale=3)` for every number you cannot read
+for certain (never read dimensions off the whole sheet), then `create_design()` and `compare_drawing(source,
+project, rows=[the dimensions you typed])` until the views agree. Never derive a fit-critical or hidden dimension from a photo or an unaligned
 scan; ask for a measurement instead. To make a mesh or foreign CAD file editable: `reconstruct(path)` (the
 remodel-from-mesh skill has the routes). Links: `fetch_link()`, only for what the person gave.
 
