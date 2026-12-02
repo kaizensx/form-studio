@@ -533,7 +533,7 @@
      "sha256": "a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729",
      "format": "jar",
      "exe": [
-      "freerouting-2.5.0.jar"
+      "freerouting-2.6.0.jar"
      ]
     }
    },
@@ -551,7 +551,7 @@
    "licence": "GPL-2.0-only WITH Classpath-exception-2.0",
    "home": "https://adoptium.net",
    "kind": "runtime",
-   "tested": "Freerouting 2.5.0 is built for Java 25 (its build.gradle); Freerouting 2.5.0 ran on this build on the owner's Mac on 2026-11-28",
+   "tested": "Freerouting 2.6.0 ran on this build in the compatibility watch on 2026-12-02 (linux-x86_64, macos-arm64, macos-x86_64, windows-x86_64), https://github.com/kaizensx/form-studio/actions/runs/46789645947",
    "platforms": {
     "macos-arm64": {
      "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_mac_hotspot_25.0.5.1_2.tar.gz",

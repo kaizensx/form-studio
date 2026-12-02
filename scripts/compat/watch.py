@@ -740,9 +740,13 @@ def bump_tools(tools: dict, promo: list[dict], run: str = "", *, resolve=None, s
             f = pr["files"].get(plat)
             if not f:
                 continue
+            was = pe.get("name") or pe["url"].rsplit("/", 1)[1]
             pe["url"] = f["url"]
             if pe.get("name"):
                 pe["name"] = f["name"]
+            if pe.get("format") in ("jar", "file") and pe.get("exe"):
+                # a single-file program is the file itself: its exe names the file of the version it pins
+                pe["exe"] = [f["name"] if e == was else e for e in pe["exe"]]
             pe["sha256"] = f.get("sha256", "")
             pe.pop("version", None)
             pe.pop("note", None)                    # it described the file this one replaces
