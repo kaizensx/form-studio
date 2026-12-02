@@ -50,33 +50,206 @@ def empty(plane: dict | None = None) -> dict:
     return {"plane": plane or {"datum": "XY", "offset": 0}, "points": [], "fixed": [], "entities": [], "constraints": []}
 
 
-def check(data) -> dict:
-    """The sketch data, checked: every index in range, every kind known. Raises SketchError saying what is wrong."""
+#: the exact form, said in every refusal of a sketch that is not in it (design_guide(topic="sketch") has examples)
+SCHEMA = ('A sketch is {"plane": {"datum": "XY"|"XZ"|"YZ", "offset": mm}, "points": [[x, y], ...], '
+          '"entities": [{"k": "line", "p": [i, j]}, {"k": "circle", "p": [centre], "r": mm}, '
+          '{"k": "arc", "p": [centre, start, end]} (counter-clockwise), with "construction": true for an axis or '
+          'guide], "constraints": [{"k": "horizontal", "e": [entity]}, {"k": "length", "e": [entity], "value": mm, '
+          '"name": "w"}, ...]}; point and entity references are indexes into those lists. '
+          'design_guide(topic="sketch") has the schema and worked examples.')
+
+#: spellings agents and people write, read as the canonical field (anything else is refused by name)
+_ENTITY_KIND_KEYS = ("k", "type", "kind")
+_ENTITY_KINDS = {"line": "line", "segment": "line", "circle": "circle", "arc": "arc"}
+_ENTITY_KEEP = ("construction",)
+_CONSTRAINT_KIND_KEYS = ("k", "type", "kind")
+_TOP_KEYS = ("plane", "points", "fixed", "entities", "constraints")
+
+
+def _point_value(p, i: int):
+    """A point written [x, y], (x, y) or {"x": x, "y": y}, as [x, y]; anything else unchanged (check refuses it)."""
+    if isinstance(p, dict) and set(p) >= {"x", "y"} and set(p) <= {"x", "y", "z"}:
+        return [p["x"], p["y"]]
+    if isinstance(p, tuple):
+        return list(p)
+    return p
+
+
+def _ref(d: dict, ref, what: str):
+    """A point reference: an index, or [x, y] written in place (an existing point within 1e-6 is reused, else one is
+    added)."""
+    if isinstance(ref, bool):
+        raise _bad(f"{what} is {ref!r}, not a point index.", SCHEMA)
+    if isinstance(ref, int):
+        return ref
+    if isinstance(ref, float) and ref.is_integer():
+        return int(ref)
+    ref = _point_value(ref, -1)
+    if isinstance(ref, (list, tuple)) and len(ref) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                                                  for x in ref):
+        x, y = float(ref[0]), float(ref[1])
+        for i, q in enumerate(d["points"]):
+            if isinstance(q, (list, tuple)) and len(q) == 2 and abs(q[0] - x) < 1e-6 and abs(q[1] - y) < 1e-6:
+                return i
+        d["points"].append([x, y])
+        return len(d["points"]) - 1
+    raise _bad(f"{what} is {ref!r}: a point is referenced by its index in points (or written [x, y]).", SCHEMA)
+
+
+def _entity(d: dict, i: int, e) -> dict:
+    """One entity in the canonical form {"k", "p", ("r"), ("construction")}, from the spellings people write."""
+    if not isinstance(e, dict):
+        raise _bad(f"Entity {i} is {type(e).__name__}, not an object.", SCHEMA)
+    if isinstance(e.get("k"), str) and e["k"] in ENTITIES and isinstance(e.get("p"), list):
+        return e                                       # canonical already: kept as it is (extra fields included)
+    kk = [k for k in _ENTITY_KIND_KEYS if k in e]
+    if len(kk) != 1:
+        raise _bad(f"Entity {i} needs exactly one of k (or type, kind) naming line, circle or arc; it has "
+                   f"{', '.join(kk) or 'none'}.", SCHEMA)
+    kind = _ENTITY_KINDS.get(str(e[kk[0]]).lower())
+    if kind is None:
+        raise _bad(f"Entity {i} has {kk[0]}={e[kk[0]]!r}: the kinds are line, circle and arc.", SCHEMA)
+    used = {kk[0]}
+    out: dict = {"k": kind}
+
+    def take(*names):
+        got = [n for n in names if n in e]
+        used.update(got)
+        return got
+
+    if kind == "line":
+        spellings = (("p",), ("points",), ("pts",), ("a", "b"), ("p1", "p2"), ("from", "to"), ("start", "end"))
+    elif kind == "circle":
+        spellings = (("p",), ("points",), ("center",), ("centre",), ("c",))
+    else:
+        spellings = (("p",), ("points",), ("center", "start", "end"), ("centre", "start", "end"),
+                     ("c", "start", "end"))
+    found = [s for s in spellings if all(n in e for n in s)]
+    if kind == "arc" and not found and any(n in e for n in ("a", "b", "p1", "p2", "from", "to")):
+        raise _bad(f"Entity {i} (arc): write its points as center, start, end (counter-clockwise from start to end), "
+                   "or p: [centre, start, end]; a/b or from/to do not say which point is the centre.", SCHEMA)
+    if not found:
+        want = {"line": "p: [i, j] (or a/b, from/to, start/end)", "circle": "p: [centre] (or center) and r",
+                "arc": "p: [centre, start, end] (or center, start, end)"}[kind]
+        raise _bad(f"Entity {i} ({kind}) has no points: give {want}.", SCHEMA)
+    names = found[0]
+    take(*names)
+    if len(names) == 1:
+        refs = e[names[0]]
+        if kind == "circle" and names[0] in ("center", "centre", "c"):
+            refs = [refs]
+        elif not isinstance(refs, (list, tuple)):
+            refs = [refs]
+    else:
+        refs = [e[n] for n in names]
+    out["p"] = [_ref(d, r, f"Entity {i} ({kind}) {'/'.join(names)}") for r in refs]
+    if kind == "circle":
+        rk = take("r", "radius", "d", "diameter")
+        if len(rk) != 1:
+            raise _bad(f"Entity {i} (circle) needs one of r (or radius, d, diameter).", SCHEMA)
+        rv = e[rk[0]]
+        if not isinstance(rv, (int, float)) or isinstance(rv, bool):
+            raise _bad(f"Entity {i} (circle): {rk[0]} must be a number.", SCHEMA)
+        out["r"] = float(rv) / (2 if rk[0] in ("d", "diameter") else 1)
+    for k in _ENTITY_KEEP:
+        if k in e:
+            used.add(k)
+            out[k] = bool(e[k])
+    left = [k for k in e if k not in used]
+    if left:
+        raise _bad(f"Entity {i} ({kind}) has field(s) this sketch does not read: {', '.join(map(str, left))}.", SCHEMA)
+    return out
+
+
+def _constraint(i: int, c) -> dict:
+    if not isinstance(c, dict):
+        raise _bad(f"Constraint {i} is {type(c).__name__}, not an object.", SCHEMA)
+    if "k" in c and not any(k in c for k in ("type", "kind", "entities", "entity", "points", "point")):
+        return c                                       # canonical already: kept as it is
+    kk = [k for k in _CONSTRAINT_KIND_KEYS if k in c]
+    if len(kk) != 1:
+        raise _bad(f"Constraint {i} needs exactly one of k (or type, kind); it has {', '.join(kk) or 'none'}.",
+                   "Kinds: " + ", ".join(GEOMETRIC + DIMENSIONS) + ". " + SCHEMA)
+    out = {"k": str(c[kk[0]]).lower()}
+    used = {kk[0]}
+    for canon, names in (("e", ("e", "entities", "entity")), ("p", ("p", "points", "point"))):
+        got = [n for n in names if n in c]
+        if len(got) > 1:
+            raise _bad(f"Constraint {i} gives both {got[0]} and {got[1]}.", SCHEMA)
+        if got:
+            used.add(got[0])
+            v = c[got[0]]
+            out[canon] = v if isinstance(v, list) else [v]
+    for k in ("value", "name", "label", "lo", "hi"):
+        if k in c:
+            used.add(k)
+            out[k] = c[k]
+    left = [k for k in c if k not in used]
+    if left:
+        raise _bad(f"Constraint {i} ({out['k']}) has field(s) this sketch does not read: {', '.join(map(str, left))}.",
+                   SCHEMA)
+    return out
+
+
+def normalise(data) -> dict:
+    """The sketch in its canonical form. The spellings people and agents write are read: type or kind for k; a/b,
+    p1/p2, from/to, start/end or points for a line's p; center (and start, end) for a circle's or an arc's; radius, d
+    or diameter for r; {"x", "y"} for a point; [x, y] in place of a point index; entities/points for a constraint's
+    e/p; a plane written "XZ". A field that is not read is refused by name, never dropped."""
     if not isinstance(data, dict):
-        raise _bad("A sketch is an object: {plane, points, entities, constraints}.")
-    d = {"plane": data.get("plane") or {"datum": "XY", "offset": 0}, "points": data.get("points") or [],
-         "fixed": data.get("fixed") or [], "entities": data.get("entities") or [], "constraints": data.get("constraints") or []}
+        raise _bad("A sketch is an object: {plane, points, entities, constraints}.", SCHEMA)
+    left = [k for k in data if k not in _TOP_KEYS]
+    if left:
+        raise _bad(f"The sketch has field(s) it does not read: {', '.join(map(str, left))}.", SCHEMA)
+    pl = data.get("plane") or {"datum": "XY", "offset": 0}
+    if isinstance(pl, str):
+        pl = {"datum": pl}
+    if isinstance(pl, dict) and isinstance(pl.get("datum"), str) and pl["datum"].upper() in DATUMS:
+        pl = {**pl, "datum": pl["datum"].upper()}
+    pts = data.get("points") or []
+    if not isinstance(pts, list):
+        raise _bad("points is a list of [x, y].", SCHEMA)
+    d = {"plane": pl, "points": [_point_value(p, i) for i, p in enumerate(pts)], "fixed": data.get("fixed") or [],
+         "entities": [], "constraints": []}
+    ents = data.get("entities") or []
+    cons = data.get("constraints") or []
+    if not isinstance(ents, list) or not isinstance(cons, list):
+        raise _bad("entities and constraints are lists.", SCHEMA)
+    d["entities"] = [_entity(d, i, e) for i, e in enumerate(ents)]
+    d["constraints"] = [_constraint(i, c) for i, c in enumerate(cons)]
+    return d
+
+
+def check(data) -> dict:
+    """The sketch data, checked: every index in range, every kind known. Raises SketchError saying what is wrong.
+    The spellings normalise() reads are accepted and returned in the canonical form."""
+    d = normalise(data)
     pl = d["plane"]
+    if not isinstance(pl, dict):
+        raise _bad(f"The plane is {pl!r}.", SCHEMA)
     if "datum" in pl and pl["datum"] not in DATUMS:
         raise _bad(f"Unknown datum plane {pl['datum']!r}.", "XY, XZ or YZ.")
     if not any(k in pl for k in ("datum", "face", "ref", "base", "through")):
-        raise _bad("The plane is a datum (XY, XZ, YZ), a picked face or a datum plane.")
+        raise _bad(f"The plane {pl!r} is not a datum (XY, XZ, YZ), a picked face or a datum plane.",
+                   'Write plane {"datum": "XZ", "offset": 0}; to sketch on a flat face of the part, give add_feature '
+                   'picks=[{"at": [x, y, z]}] (a point on that face) and leave the plane out.')
     n = len(d["points"])
     for i, p in enumerate(d["points"]):
         if not (isinstance(p, (list, tuple)) and len(p) == 2 and all(isinstance(x, (int, float)) and math.isfinite(x) for x in p)):
-            raise _bad(f"Point {i} is not two numbers.")
+            raise _bad(f"Point {i} is {p!r}, not two numbers [x, y].", SCHEMA)
     for i in d["fixed"]:
         if not (isinstance(i, int) and 0 <= i < n):
             raise _bad(f"Fixed point {i} does not exist.")
     for i, e in enumerate(d["entities"]):
         if not isinstance(e, dict) or e.get("k") not in ENTITIES:
-            raise _bad(f"Entity {i} is not a line, circle or arc.")
+            raise _bad(f"Entity {i} is not a line, circle or arc.", SCHEMA)
         want = {"line": 2, "circle": 1, "arc": 3}[e["k"]]
         ps = e.get("p") or []
         if len(ps) != want or not all(isinstance(j, int) and 0 <= j < n for j in ps):
-            raise _bad(f"Entity {i} ({e['k']}) needs {want} existing point(s).")
+            raise _bad(f"Entity {i} ({e['k']}) needs {want} existing point(s) in p; it has {ps!r} and there are {n} "
+                       "points.", SCHEMA)
         if e["k"] == "circle" and not (isinstance(e.get("r"), (int, float)) and e["r"] > 0):
-            raise _bad(f"Circle {i} needs a radius above 0.")
+            raise _bad(f"Circle {i} needs a radius r above 0.", SCHEMA)
     names = set()
     for i, c in enumerate(d["constraints"]):
         k = c.get("k") if isinstance(c, dict) else None

@@ -740,7 +740,7 @@ class Studio:
         probs = spec.validate(getattr(recipe, "solids", 1)) if hasattr(spec, "validate") else ["assembly() must return an Assembly."]
         if probs:
             raise StudioError("The assembly declaration cannot be used: " + " ".join(probs),
-                              "Fix assembly() in the design source; design_guide (ASSEMBLIES) shows parts, attach, joints with "
+                              "Fix assembly() in the design source; design_guide(topic='assemblies') shows parts, attach, joints with "
                               "parent, and mates.", kind="source", problems=probs)
 
     def create_design(self, name: str, source: str, brief: str = "", values: dict | None = None,
