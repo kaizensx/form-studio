@@ -315,7 +315,17 @@ Window {
         Connections { target: Store
             function onScreenChanged() {
                 if (Store.screen === "home" && Store.workHeld && workLd.item) { if (arrive.target === workLd.item) arrive.stop(); leave.restart() }
-                else if (Store.screen !== "home") { leave.stop(); Store.releaseWork() } } }
+                else if (Store.screen !== "home") { leave.stop(); Store.releaseWork() } }
+            function onWorkspacesAliveChanged() { if (Store.workspacesAlive === 0) freeGpuCache.restart(); else freeGpuCache.stop() } }
+        // The 3D renderer keeps its caches per window, not per view: the shader resource bindings and pipelines a
+        // workspace's View3D made (keyed by its own buffers and textures) outlived the view, 0.9 MB of heap a trip into
+        // a design and back on a Mac and 3 to 8 MB of resident memory on Linux and Windows (launch B8,
+        // tests/journeys/workspace_freed.py). Once the workspace is gone, the window lets go of what nothing draws
+        // with any more; the next design makes what it needs again. A frame later the allocator gives the freed pages
+        // back to the system (glibc keeps them otherwise: Linux's resident memory grew while its heap in use did not).
+        Timer { id: freeGpuCache; interval: 400
+            onTriggered: if (Store.workspacesAlive === 0) { win.releaseResources(); win.update(); trimHeap.restart() } }
+        Timer { id: trimHeap; interval: 300; onTriggered: if (Store.workspacesAlive === 0) Bridge.trimHeap() }
         Loader { anchors.fill: parent
             active: Store.screen === "designing"; onLoaded: stage.enter(item); sourceComponent: Designing {} }
     }

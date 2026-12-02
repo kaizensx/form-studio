@@ -406,6 +406,12 @@ class Bridge(QObject):
         if obj is not None:
             obj.deleteLater()
 
+    @Slot()
+    def trimHeap(self) -> None:
+        """Give freed memory back to the system once a workspace is gone (Main.qml; form/app/qmlfree.py trim_heap)."""
+        from .qmlfree import trim_heap
+        trim_heap()
+
     # -- appearance: what the system asks for (it can change while the app runs), and a one-run override ------------
     def _system_dark(self) -> bool:
         try:

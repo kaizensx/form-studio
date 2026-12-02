@@ -73,5 +73,19 @@ class QmlFree(unittest.TestCase):
         self._spin()
 
 
+class TrimHeap(unittest.TestCase):
+    def test_gives_freed_pages_back_where_the_allocator_can(self):
+        from form.app import qmlfree
+        how = qmlfree.trim_heap()                    # Main.qml calls it once a workspace is gone
+        expect = {"linux": "malloc_trim", "darwin": "malloc_zone_pressure_relief", "win32": "_heapmin"}
+        plat = "linux" if sys.platform.startswith("linux") else sys.platform
+        if plat in expect and not (plat == "linux" and how == ""):     # musl has no malloc_trim: nothing to do
+            self.assertEqual(how, expect[plat])
+        blocks = [bytearray(64 * 1024) for _ in range(200)]           # memory still held stays intact
+        del blocks[::2]
+        qmlfree.trim_heap()
+        self.assertTrue(all(len(b) == 64 * 1024 and b[-1] == 0 for b in blocks))
+
+
 if __name__ == "__main__":
     unittest.main()
