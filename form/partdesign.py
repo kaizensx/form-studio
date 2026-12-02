@@ -849,8 +849,14 @@ def run_freecad(exe: str, script: Path, timeout: float = TIMEOUT) -> dict:
     read or written)."""
     home = tempfile.mkdtemp(prefix="form-fc-home-")
     try:
-        r = subprocess.run([exe, str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, cwd=str(script.parent),
-                           stdin=subprocess.DEVNULL, env=dict(os.environ, FREECAD_USER_HOME=home))
+        # `freecadcmd script.py` imports the script, which leaves a __pycache__ next to the person's files (and once
+        # made a refused export's pending folder look foreign to the next one): run it with runpy instead, which
+        # compiles in memory, with byte-code writing off for anything it imports
+        boot = ("import sys; sys.dont_write_bytecode = True; import runpy; "
+                f"runpy.run_path({str(script)!r}, run_name='__main__')")
+        r = subprocess.run([exe, "-c", boot], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=timeout, cwd=str(script.parent), stdin=subprocess.DEVNULL,
+                           env=dict(os.environ, FREECAD_USER_HOME=home, PYTHONDONTWRITEBYTECODE="1"))
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": f"FreeCAD did not finish within {timeout:g} s."}
     except OSError as e:
@@ -1162,6 +1168,8 @@ def _clear_pending(pending: Path, target: Path, err) -> None:
     if not pending.exists():
         return
     for f in pending.rglob("*"):
+        if "__pycache__" in f.relative_to(pending).parts or f.suffix.lower() == ".pyc":
+            continue                                    # Python's own cache of the script, never the person's
         if f.is_file() and (f.suffix.lower() not in PENDING_OK or
                             (f.suffix == ".py" and MARK not in f.read_text(encoding="utf-8", errors="replace")[:400])):
             raise err(f"{pending.name} holds files this export did not write; it is left as it is.",
