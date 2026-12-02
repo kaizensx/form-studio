@@ -63,7 +63,7 @@ The bot answers a new post with the guides for its tag. A person follows. When i
 
 ## Report a bug
 
-A bug is something you can reproduce. Open it on GitHub, where it is tracked until it is fixed: [new bug report](https://github.com/kaizensx/form-studio/issues/new?template=1-bug.yml). The form asks for:
+A bug is something you can reproduce. Post it in #bug-reports (`/issue open` in your post copies it to GitHub with your consent), or open it on GitHub directly, where it is tracked until it is fixed: [new bug report](https://github.com/kaizensx/form-studio/issues/new?template=1-bug.yml). The form asks for:
 
 1. **Area:** the desktop app, conversations and agents, design and revisions, checks and fit, slicing, release and export, installer and first start, or the CLI and MCP server.
 2. **What happened:** what you did, step by step, what you expected, and what Form Studio did instead. Screenshots are welcome.
@@ -82,4 +82,4 @@ Never post a vulnerability in a channel or a public issue. Report it privately: 
 
 ## Ideas are not bugs
 
-Something Form Studio should do, and does not: post it in #ideas, the problem first, then what you would want. Other people vote on it there.
+Something Form Studio should do, and does not: post it in #feature-requests, the problem first, then what you would want. Other people vote on it there.

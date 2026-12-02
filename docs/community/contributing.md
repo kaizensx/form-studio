@@ -77,7 +77,7 @@ Every release is posted in #releases and announced in #announcements. The detail
 
 ## On this server
 
-- Talk about the code, the docs or the website in #contributing.
+- Talk about the code, the docs or the website in #development, and about benchmark runs in #cad-bench.
 - Issues, pull requests, discussions and failed runs on `main` and `dev` are posted in #github.
 - **The Contributor role.** Add your GitHub login and your Discord user id to `CONTRIBUTORS` in `scripts/discord/server.py` in your pull request. The role is given when it merges.
 - **Security issues** are reported privately, never in a channel: [open a security advisory](https://github.com/kaizensx/form-studio/security/advisories/new).

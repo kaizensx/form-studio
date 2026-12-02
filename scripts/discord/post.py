@@ -182,7 +182,7 @@ def post_release(r: dict):
     if ping:                 # one ping, after the whole text is there; it is not crossposted
         d.call("POST", f"/channels/{cid}/messages", {
             "content": _channels(f"<@&{ping}> {r.get('name') or r['tag_name']} is out. You get this ping because you "
-                                 "picked Release pings; change it in #roles."),
+                                 "picked Release pings; change it in Channels & Roles or with /roles."),
             "flags": d.NO_LINK_PREVIEWS, "allowed_mentions": {"roles": [ping]}})
 
 
@@ -190,7 +190,7 @@ _CHANNELS: dict[str, str] = {}
 
 
 def _channels(text: str) -> str:
-    """#guides, #roles… in a post become links to the channels."""
+    """#guides, #help… in a post become links to the channels."""
     if not _CHANNELS:
         by_name = {c["name"]: c["id"] for c in d.call("GET", f"/guilds/{os.environ['DISCORD_GUILD_ID']}/channels")}
         _CHANNELS.update({n: by_name[n] for n in S.NAMES.values() if n in by_name})
@@ -277,9 +277,20 @@ def recognise(login: str):
     say("contributing", f"<@{user}> is a Contributor now: thank you for the merged pull request.")
 
 
+# Benchmark workflows: every finished run (passed or not) is posted in #cad-bench, from any branch
+BENCH_WORKFLOWS = ("Parametric CAD Bench", "Benchmark suites", "Benchmarks")
+
+
 def workflow_run(ev):
     w = ev["workflow_run"]
-    if ev.get("action") != "completed" or w.get("conclusion") not in ("failure", "timed_out"):
+    if ev.get("action") != "completed":
+        return
+    if w.get("name") in BENCH_WORKFLOWS and w.get("conclusion") in ("success", "failure", "timed_out"):
+        how = "finished" if w["conclusion"] == "success" else "failed"
+        say("cad-bench", f"**{w['name']} {how}** on `{w.get('head_branch') or '?'}` · `{w['head_sha'][:7]}` · "
+                         f"{link('the run and its results', w['html_url'])}")
+        return
+    if w.get("conclusion") not in ("failure", "timed_out"):
         return
     if w.get("head_branch") not in ("main", "dev"):
         return
