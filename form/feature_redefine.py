@@ -26,7 +26,7 @@ import textwrap
 
 from . import featureprog
 
-SKETCH_KINDS = ("extrude", "cut", "revolve")
+SKETCH_KINDS = ("extrude", "cut", "revolve", "groove")
 # the parameters an end condition reads, by suffix (form/modelling_more.end_args writes them)
 END_SUFFIXES = ("offset", "offset2", "draft", "draft2", "depth2", "thin", "thin2", "angle2")
 # the choices of the further kinds written in their call: (option, positional index or None for a keyword, allowed)
@@ -67,7 +67,9 @@ def call_of(source: str, fid: str):
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
             if f.value.id == "handsketch" and f.attr in ("extrude", "revolve"):
                 mode = _lit(r.value.args[6 if f.attr == "extrude" else 7]) if len(r.value.args) > (6 if f.attr == "extrude" else 7) else "add"
-                return ("cut" if f.attr == "extrude" and mode == "cut" else f.attr), r.value
+                if mode == "cut":                       # a cut extrusion, or a revolve that cuts (a groove)
+                    return ("cut" if f.attr == "extrude" else "groove"), r.value
+                return f.attr, r.value
             if f.value.id == "handmore" and f.attr in HANDMORE:
                 return f.attr, r.value
     return None, None
@@ -100,7 +102,7 @@ def options(source: str, fid: str, values: dict | None = None) -> dict | None:
     values = values or {}
     out: dict = {"kind": kind}
     if kind in SKETCH_KINDS:
-        i = 6 if kind != "revolve" else 7
+        i = 6 if kind not in ("revolve", "groove") else 7
         out["mode"] = _lit(call.args[i]) if len(call.args) > i else "add"
         for k in call.keywords:
             if not k.arg:
@@ -111,7 +113,7 @@ def options(source: str, fid: str, values: dict | None = None) -> dict | None:
                 out[k.arg] = values.get(pk)
             else:
                 out[k.arg] = _lit(k.value)
-        if kind != "revolve":
+        if kind not in ("revolve", "groove"):
             out.setdefault("end", "")
             out.setdefault("end2", "")
             if not out["end"]:                     # the classic behaviour: blind, or a cut of depth 0 through all
@@ -198,13 +200,13 @@ def ops(st, p: dict, fid: str, change: dict, values: dict | None = None) -> tupl
             o.pop("depth2", None)
         if o.get("end2") == "blind" and not o.get("depth2"):    # a blind second direction starts at the first's depth
             o["depth2"] = float(vals.get(f"{fid}_depth") or 0) or 10.0
-        if kind != "revolve" and o.get("end") in ("blind", "mid") and not vals.get(f"{fid}_depth"):
+        if kind not in ("revolve", "groove") and o.get("end") in ("blind", "mid") and not vals.get(f"{fid}_depth"):
             d = float(change.get("depth") or 0) or 10.0
             out.append({"op": "set_param", "param": f"{fid}_depth", "value": d})
             vals[f"{fid}_depth"] = d
         label = fid.replace("_", " ").capitalize()
         kw, eparams, summary = modelling_more.end_args(st, p, c, kind, fid, label, o)
-        i = 6 if kind != "revolve" else 7
+        i = 6 if kind not in ("revolve", "groove") else 7
         pos = [_seg(src, a) for a in call.args]
         while len(pos) <= i:
             pos.append('"add"')

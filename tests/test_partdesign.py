@@ -482,5 +482,36 @@ class Design(FeatureDesign):
         self.assertEqual(self.baked(self.reopened(out)), [])
 
 
+    def test_a_sketch_groove_exports_as_one_native_groove(self):
+        """add_feature(kind="groove"): a half section turned about an axis and cut from the part, built in the kernel
+        and exported as one native PartDesign::Groove (its angle bound to the sheet)."""
+        from form import modelling
+        hub = {"plane": {"datum": "XZ", "offset": 0}, "points": [[0, 0], [20, 0], [20, 30], [0, 30]], "fixed": [0],
+               "entities": RECT["entities"],
+               "constraints": RECT["constraints"][:4] + [{"k": "length", "e": [0], "value": 20, "name": "r"},
+                                                         {"k": "length", "e": [1], "value": 30, "name": "h"}]}
+        p = modelling.start_from_sketch(self.st, "Grooved hub", hub, "revolve", axis_entity=3, angle=360)
+        notch = {"plane": {"datum": "XZ", "offset": 0},
+                 "points": [[17, 12], [21, 12], [21, 16], [17, 16], [0, 0], [0, 40]], "fixed": [0, 4, 5],
+                 "entities": RECT["entities"] + [{"k": "line", "p": [4, 5], "construction": True}],
+                 "constraints": RECT["constraints"][:4] + [{"k": "length", "e": [0], "value": 4, "name": "w"},
+                                                           {"k": "length", "e": [1], "value": 4, "name": "d"}]}
+        before = self.st.rev(p)
+        p = self.add(p, "groove", None, sketch=notch, axis_entity=4, angle=360)
+        self.assertGreater(self.st.rev(p)["n"], before["n"])
+        rows = {}
+        out = self.out / "grooved_hub.FCStd"
+        r = partdesign.export(self.st, p, out)
+        rows = {f["feature"]: f for f in r["features"]}
+        g = [f for f in rows.values() if f["planned"] == "groove"]
+        self.assertEqual(len(g), 1, r["features"])
+        self.assertEqual(g[0]["status"], "native")
+        self.assertIn(g[0]["feature"] + "_angle", r["params_bound"])
+        objs = self.reopened(out)
+        self.assertEqual([t for _n, t, _v in objs].count("PartDesign::Groove"), 1)
+        self.assertEqual(self.baked(objs), [])
+        self.same(r)
+
+
 if __name__ == "__main__":
     unittest.main()

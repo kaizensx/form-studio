@@ -398,7 +398,7 @@ def axis_from_datum(source: str, fid: str, values: dict | None = None) -> tuple[
 def end_args(st, p, c, kind, fid, label, o) -> tuple[str, list, str]:
     """(the keyword arguments the feature's call gets, the parameters they read, a summary suffix)."""
     kw, params, said = [], [], []
-    if kind == "revolve":
+    if kind in ("revolve", "groove"):
         end = o.get("end") or "angle"
         if end not in ("angle", "face"):
             raise _err(f"Unknown revolve end “{end}”.", "angle or face.")
