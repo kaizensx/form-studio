@@ -1,0 +1,170 @@
+{
+ "_about": "slicer.orca as modules-1.1.0 pinned it (2.5.1), the world the GitHub answers in github_releases_orca.json were recorded in on 2026-11-28. The tests splice it into the current tools.json and lock.json, so they do not depend on what the lock pins today.",
+ "tools": {
+  "id": "slicer.orca",
+  "name": "OrcaSlicer",
+  "version": "2.5.1",
+  "licence": "AGPL-3.0-only",
+  "home": "https://github.com/OrcaSlicer/OrcaSlicer",
+  "tested": "CI .github/workflows/slicers.yml on Linux and Windows (2.5.1); the owner's Mac (2.5.1); form/adapters/orca.py follows its source at tag v2.5.1",
+  "platforms": {
+   "macos-arm64": {
+    "url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Mac_universal_V2.5.1.dmg",
+    "sha256": "ddf48a7f34785a4d5b4313e4dc4d7ad01769d48bc4c8d825f809da96593e6f46",
+    "format": "dmg",
+    "exe": [
+     "OrcaSlicer.app/Contents/MacOS/OrcaSlicer"
+    ]
+   },
+   "macos-x86_64": {
+    "same_as": "macos-arm64"
+   },
+   "windows-x86_64": {
+    "url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_V2.5.1_x64_portable.zip",
+    "sha256": "f73194789c9a114974e3587f646bb627fa69c7686d949bf040fdb710c41515e8",
+    "format": "zip",
+    "exe": [
+     "orca-slicer.exe",
+     "*/orca-slicer.exe"
+    ]
+   },
+   "linux-x86_64": {
+    "url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage",
+    "sha256": "073b8105c928356141db0ddbce88b81d52c7a9e2442f9baae0a9089c89ff04eb",
+    "format": "appimage",
+    "exe": [
+     "squashfs-root/AppRun"
+    ]
+   }
+  },
+  "sources": [
+   {
+    "url": "https://github.com/OrcaSlicer/OrcaSlicer/archive/refs/tags/v2.5.1.tar.gz",
+    "name": "SOURCE-OrcaSlicer-2.5.1.tar.gz"
+   }
+  ]
+ },
+ "lock_app": {
+  "name": "OrcaSlicer",
+  "version": "2.5.1",
+  "licence": "AGPL-3.0-only",
+  "kind": "app",
+  "home": "https://github.com/OrcaSlicer/OrcaSlicer",
+  "tested": "CI .github/workflows/slicers.yml on Linux and Windows (2.5.1); the owner's Mac (2.5.1); form/adapters/orca.py follows its source at tag v2.5.1",
+  "needs": [],
+  "platforms": {
+   "macos-arm64": {
+    "file": "OrcaSlicer_Mac_universal_V2.5.1.dmg",
+    "format": "dmg",
+    "exe": [
+     "OrcaSlicer.app/Contents/MacOS/OrcaSlicer"
+    ],
+    "with": []
+   },
+   "macos-x86_64": {
+    "file": "OrcaSlicer_Mac_universal_V2.5.1.dmg",
+    "format": "dmg",
+    "exe": [
+     "OrcaSlicer.app/Contents/MacOS/OrcaSlicer"
+    ],
+    "with": []
+   },
+   "windows-x86_64": {
+    "file": "OrcaSlicer_Windows_V2.5.1_x64_portable.zip",
+    "format": "zip",
+    "exe": [
+     "orca-slicer.exe",
+     "*/orca-slicer.exe"
+    ],
+    "with": []
+   },
+   "linux-x86_64": {
+    "file": "OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage",
+    "format": "appimage",
+    "exe": [
+     "squashfs-root/AppRun"
+    ],
+    "with": []
+   }
+  },
+  "sources": [
+   "SOURCE-OrcaSlicer-2.5.1.tar.gz"
+  ],
+  "licences": [
+   "LICENCE-slicer.orca-2.5.1.txt"
+  ],
+  "copyleft": true
+ },
+ "lock_files": [
+  {
+   "name": "LICENCE-slicer.orca-2.5.1.txt",
+   "kind": "licence",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.1.0/LICENCE-slicer.orca-2.5.1.txt",
+   "size": 34857,
+   "sha256": "3d7c95a8d49c3d60240e7b5ddd43b94b47ddfbf24d4267489ec3032ea98a6803",
+   "platforms": [],
+   "modules": [],
+   "package": "slicer.orca",
+   "version": "2.5.1"
+  },
+  {
+   "name": "OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage",
+   "kind": "program",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.1.0/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage",
+   "size": 201116152,
+   "sha256": "073b8105c928356141db0ddbce88b81d52c7a9e2442f9baae0a9089c89ff04eb",
+   "platforms": [
+    "linux-x86_64"
+   ],
+   "modules": [],
+   "package": "slicer.orca",
+   "version": "2.5.1",
+   "licence": "AGPL-3.0-only",
+   "upstream": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage"
+  },
+  {
+   "name": "OrcaSlicer_Mac_universal_V2.5.1.dmg",
+   "kind": "program",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.1.0/OrcaSlicer_Mac_universal_V2.5.1.dmg",
+   "size": 364654009,
+   "sha256": "ddf48a7f34785a4d5b4313e4dc4d7ad01769d48bc4c8d825f809da96593e6f46",
+   "platforms": [
+    "macos-arm64",
+    "macos-x86_64"
+   ],
+   "modules": [],
+   "package": "slicer.orca",
+   "version": "2.5.1",
+   "licence": "AGPL-3.0-only",
+   "upstream": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Mac_universal_V2.5.1.dmg"
+  },
+  {
+   "name": "OrcaSlicer_Windows_V2.5.1_x64_portable.zip",
+   "kind": "program",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.1.0/OrcaSlicer_Windows_V2.5.1_x64_portable.zip",
+   "size": 201859696,
+   "sha256": "f73194789c9a114974e3587f646bb627fa69c7686d949bf040fdb710c41515e8",
+   "platforms": [
+    "windows-x86_64"
+   ],
+   "modules": [],
+   "package": "slicer.orca",
+   "version": "2.5.1",
+   "licence": "AGPL-3.0-only",
+   "upstream": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_V2.5.1_x64_portable.zip"
+  },
+  {
+   "name": "SOURCE-OrcaSlicer-2.5.1.tar.gz",
+   "kind": "source",
+   "url": "https://github.com/kaizensx/form-studio-modules/releases/download/modules-1.1.0/SOURCE-OrcaSlicer-2.5.1.tar.gz",
+   "size": 129717009,
+   "sha256": "7f04a53c7680816d2b54063dc4b88950607e5486240f2d0292919f8b6652cdb3",
+   "platforms": [],
+   "modules": [],
+   "package": "slicer.orca",
+   "version": "2.5.1",
+   "licence": "AGPL-3.0-only",
+   "upstream": "https://github.com/OrcaSlicer/OrcaSlicer/archive/refs/tags/v2.5.1.tar.gz"
+  }
+ ]
+}

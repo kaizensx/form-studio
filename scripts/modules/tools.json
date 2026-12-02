@@ -1,164 +1,722 @@
 {
  "_about": "What the module mirror carries besides the Python modules: the programs Form Studio drives, the runtime and helper they need, and the data modules. build_mirror.py downloads each file from the upstream URL here, refuses it unless its SHA-256 is the one written here (upstream's own digest where the project publishes one; otherwise the digest of the file as first downloaded, said so in sha256_from), and writes it into the lock. Each program is pinned to the version Form Studio's adapters were run with: `tested` says where. formats: dmg (macOS disk image: the app is copied out), zip, tar (gz or xz), appimage (unpacked with --appimage-extract, no FUSE needed), 7z and nsis (Windows: unpacked with the pinned 7-Zip), jar (kept as it is). exe: where the program is inside the unpacked folder (globs allowed). Every GPL, LGPL or AGPL program carries the source archive of the same version and its licence text, read from that source. A platform upstream does not publish a build for is listed under missing with the reason; Form Studio keeps its earlier install route there.",
  "programs": [
-  {"id": "slicer.bambu", "name": "Bambu Studio", "version": "02.09.01.70", "licence": "AGPL-3.0-only",
+  {
+   "id": "slicer.bambu",
+   "name": "Bambu Studio",
+   "version": "02.09.02.62",
+   "licence": "AGPL-3.0-only",
    "home": "https://github.com/bambulab/BambuStudio",
-   "tested": "CI .github/workflows/slicers.yml on Linux and Windows (02.09.01.70); the owner's Mac (02.09.01.70)",
+   "tested": "the compatibility watch on 2026-12-02 (linux-x86_64, macos-arm64, macos-x86_64, windows-x86_64), https://github.com/kaizensx/form-studio/actions/runs/46789645947",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.01.70/Bambu_Studio_mac-v02.09.01.70-20261103183404.dmg", "sha256": "e4f42ac1542cb107cb21cbf98717de7b17e735bdb46fd2a18249e30929e3310d", "format": "dmg", "exe": ["BambuStudio.app/Contents/MacOS/BambuStudio"]},
-    "macos-x86_64": {"same_as": "macos-arm64"},
-    "windows-x86_64": {"url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.01.70/Bambu_Studio_win-v02.09.01.70-20261103183404.zip", "sha256": "a4c0d5f94109cb2c2c07fb02ca1f740e96b586fbf3ae557a1647eeb5503a15b8", "format": "zip", "exe": ["bambu-studio.exe", "*/bambu-studio.exe"]},
-    "linux-x86_64": {"url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.01.70/BambuStudio_ubu24-v02.09.01.70-20261103183404.AppImage", "sha256": "668dabb1be53c758189ed6bc89935285dea5e0af46216546b1bafd6882e9aff0", "format": "appimage", "exe": ["squashfs-root/AppRun"]}},
-   "sources": [{"url": "https://github.com/bambulab/BambuStudio/archive/refs/tags/v02.09.01.70.tar.gz", "name": "SOURCE-BambuStudio-02.09.01.70.tar.gz"}]},
-
-  {"id": "slicer.orca", "name": "OrcaSlicer", "version": "2.5.1", "licence": "AGPL-3.0-only",
+    "macos-arm64": {
+     "url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.02.62/Bambu_Studio_mac-v02.09.02.62-20261124164959.dmg",
+     "sha256": "bcd8bbec4b95e673badb156de56fe6a9d86987425a7cf7d89807771373a20213",
+     "format": "dmg",
+     "exe": [
+      "BambuStudio.app/Contents/MacOS/BambuStudio"
+     ]
+    },
+    "macos-x86_64": {
+     "same_as": "macos-arm64"
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.02.62/Bambu_Studio_win-v02.09.02.62-20261124164959.zip",
+     "sha256": "e99a704660a25beadfe4fb6a0ca18f9e4ecabcf044e9a8da002ed9365921d343",
+     "format": "zip",
+     "exe": [
+      "bambu-studio.exe",
+      "*/bambu-studio.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.02.62/BambuStudio_ubu24-v02.09.02.62-20261124164959.AppImage",
+     "sha256": "01a9d25179df6495ecb3d402628232b31a10cff1f8991f052988383adf680eea",
+     "format": "appimage",
+     "exe": [
+      "squashfs-root/AppRun"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/bambulab/BambuStudio/archive/refs/tags/v02.09.02.62.tar.gz",
+     "name": "SOURCE-BambuStudio-02.09.02.62.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "slicer.orca",
+   "name": "OrcaSlicer",
+   "version": "2.5.3",
+   "licence": "AGPL-3.0-only",
    "home": "https://github.com/OrcaSlicer/OrcaSlicer",
-   "tested": "CI .github/workflows/slicers.yml on Linux and Windows (2.5.1); the owner's Mac (2.5.1); form/adapters/orca.py follows its source at tag v2.5.1",
+   "tested": "the compatibility watch on 2026-12-02 (linux-x86_64, macos-arm64, macos-x86_64, windows-x86_64), https://github.com/kaizensx/form-studio/actions/runs/46789645947",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Mac_universal_V2.5.1.dmg", "sha256": "ddf48a7f34785a4d5b4313e4dc4d7ad01769d48bc4c8d825f809da96593e6f46", "format": "dmg", "exe": ["OrcaSlicer.app/Contents/MacOS/OrcaSlicer"]},
-    "macos-x86_64": {"same_as": "macos-arm64"},
-    "windows-x86_64": {"url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Windows_V2.5.1_x64_portable.zip", "sha256": "f73194789c9a114974e3587f646bb627fa69c7686d949bf040fdb710c41515e8", "format": "zip", "exe": ["orca-slicer.exe", "*/orca-slicer.exe"]},
-    "linux-x86_64": {"url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage", "sha256": "073b8105c928356141db0ddbce88b81d52c7a9e2442f9baae0a9089c89ff04eb", "format": "appimage", "exe": ["squashfs-root/AppRun"]}},
-   "sources": [{"url": "https://github.com/OrcaSlicer/OrcaSlicer/archive/refs/tags/v2.5.1.tar.gz", "name": "SOURCE-OrcaSlicer-2.5.1.tar.gz"}]},
-
-  {"id": "slicer.prusa", "name": "PrusaSlicer", "version": "2.9.7", "licence": "AGPL-3.0-only",
+    "macos-arm64": {
+     "url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Mac_universal_V2.5.3.dmg",
+     "sha256": "7bc16298bf452f6c497e639c7e87d7f91725c0758ba97828fb48282a129af7bc",
+     "format": "dmg",
+     "exe": [
+      "OrcaSlicer.app/Contents/MacOS/OrcaSlicer"
+     ]
+    },
+    "macos-x86_64": {
+     "same_as": "macos-arm64"
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Windows_V2.5.3_x64_portable.zip",
+     "sha256": "b584b648c650e317fa506490317a57f38d1cf9b71d94656c717ce8ed395ea5e2",
+     "format": "zip",
+     "exe": [
+      "orca-slicer.exe",
+      "*/orca-slicer.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.3/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.3.AppImage",
+     "sha256": "9f267beb0d6264d0326c888616d2a5a81461acb847de1c44a5a3178b3049b89a",
+     "format": "appimage",
+     "exe": [
+      "squashfs-root/AppRun"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/OrcaSlicer/OrcaSlicer/archive/refs/tags/v2.5.3.tar.gz",
+     "name": "SOURCE-OrcaSlicer-2.5.3.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "slicer.prusa",
+   "name": "PrusaSlicer",
+   "version": "2.9.7",
+   "licence": "AGPL-3.0-only",
    "home": "https://github.com/prusa3d/PrusaSlicer",
    "tested": "a real slice with PrusaSlicer 2.9.7 on macOS (docs/HISTORY.md, tests/fixtures/slicers/prusa); the pinned copy, installed from a local copy of the mirror, sliced a 20 mm cube on the owner's Mac on 2026-11-28",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.9.7/PrusaSlicer-2.9.7.dmg", "sha256": "f735f9d527823d159d9ac1e8f84ce1b74ea571e705e70e723bee546d070db60b", "format": "dmg", "keep": ["Original Prusa Drivers/PrusaSlicer.app"], "exe": ["Original Prusa Drivers/PrusaSlicer.app/Contents/MacOS/PrusaSlicer"]},
-    "macos-x86_64": {"same_as": "macos-arm64"},
-    "windows-x86_64": {"url": "https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.9.7/PrusaSlicer-2.9.7.zip", "sha256": "5d4f395aeb6c344b300e0e1be37a0e1931622b642c3c3085eb19cdae211bc008", "format": "zip", "exe": ["prusa-slicer-console.exe", "*/prusa-slicer-console.exe"]}},
-   "missing": {"linux-x86_64": "PrusaSlicer 2.9.7 has no Linux build on its release page (Prusa ships Linux only through Flathub); Form Studio installs it from Flathub or the distribution's package there"},
-   "sources": [{"url": "https://github.com/prusa3d/PrusaSlicer/archive/refs/tags/version_2.9.7.tar.gz", "name": "SOURCE-PrusaSlicer-2.9.7.tar.gz"}]},
-
-  {"id": "slicer.superslicer", "name": "SuperSlicer", "version": "2.5.59.13", "licence": "AGPL-3.0-only",
+    "macos-arm64": {
+     "url": "https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.9.7/PrusaSlicer-2.9.7.dmg",
+     "sha256": "f735f9d527823d159d9ac1e8f84ce1b74ea571e705e70e723bee546d070db60b",
+     "format": "dmg",
+     "keep": [
+      "Original Prusa Drivers/PrusaSlicer.app"
+     ],
+     "exe": [
+      "Original Prusa Drivers/PrusaSlicer.app/Contents/MacOS/PrusaSlicer"
+     ]
+    },
+    "macos-x86_64": {
+     "same_as": "macos-arm64"
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.9.7/PrusaSlicer-2.9.7.zip",
+     "sha256": "5d4f395aeb6c344b300e0e1be37a0e1931622b642c3c3085eb19cdae211bc008",
+     "format": "zip",
+     "exe": [
+      "prusa-slicer-console.exe",
+      "*/prusa-slicer-console.exe"
+     ]
+    }
+   },
+   "missing": {
+    "linux-x86_64": "PrusaSlicer 2.9.7 has no Linux build on its release page (Prusa ships Linux only through Flathub); Form Studio installs it from Flathub or the distribution's package there"
+   },
+   "sources": [
+    {
+     "url": "https://github.com/prusa3d/PrusaSlicer/archive/refs/tags/version_2.9.7.tar.gz",
+     "name": "SOURCE-PrusaSlicer-2.9.7.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "slicer.superslicer",
+   "name": "SuperSlicer",
+   "version": "2.5.59.13",
+   "licence": "AGPL-3.0-only",
    "home": "https://github.com/supermerill/SuperSlicer",
    "tested": "CI .github/workflows/slicers.yml on Linux and Windows (2.5.59.13)",
    "sha256_from": "upstream publishes no digests for 2.5.59.13: the Linux and Windows digests are the ones CI pinned on 2026-11-17, the macOS ones are the files as first downloaded by build_mirror.py",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/supermerill/SuperSlicer/releases/download/2.5.59.13/SuperSlicer_2.5.59.13_macos_arm_240701.dmg", "sha256": "", "format": "dmg", "exe": ["SuperSlicer.app/Contents/MacOS/SuperSlicer"]},
-    "macos-x86_64": {"url": "https://github.com/supermerill/SuperSlicer/releases/download/2.5.59.13/SuperSlicer_2.5.59.13_macos_240701.dmg", "sha256": "", "format": "dmg", "exe": ["SuperSlicer.app/Contents/MacOS/SuperSlicer"]},
-    "windows-x86_64": {"url": "https://github.com/supermerill/SuperSlicer/releases/download/2.5.59.13/SuperSlicer_2.5.59.13_win64_240701.zip", "sha256": "aefc6d051b3b3e6e1d1a571d66cb267a09d7cfbe2d8f889a433cd8ac5f787a69", "format": "zip", "exe": ["superslicer_console.exe", "*/superslicer_console.exe"]},
-    "linux-x86_64": {"url": "https://github.com/supermerill/SuperSlicer/releases/download/2.5.59.13/SuperSlicer-ubuntu_20.04-2.5.59.13.AppImage", "sha256": "332dfbb7046fc12c1936900be2a85ce0f13031b381edf266f8c6d08d94730da4", "format": "appimage", "exe": ["squashfs-root/AppRun"]}},
-   "sources": [{"url": "https://github.com/supermerill/SuperSlicer/archive/refs/tags/2.5.59.13.tar.gz", "name": "SOURCE-SuperSlicer-2.5.59.13.tar.gz"}]},
-
-  {"id": "slicer.qidi", "name": "QIDISlicer", "version": "1.2.5", "licence": "AGPL-3.0-only",
+    "macos-arm64": {
+     "url": "https://github.com/supermerill/SuperSlicer/releases/download/2.5.59.13/SuperSlicer_2.5.59.13_macos_arm_240701.dmg",
+     "sha256": "",
+     "format": "dmg",
+     "exe": [
+      "SuperSlicer.app/Contents/MacOS/SuperSlicer"
+     ]
+    },
+    "macos-x86_64": {
+     "url": "https://github.com/supermerill/SuperSlicer/releases/download/2.5.59.13/SuperSlicer_2.5.59.13_macos_240701.dmg",
+     "sha256": "",
+     "format": "dmg",
+     "exe": [
+      "SuperSlicer.app/Contents/MacOS/SuperSlicer"
+     ]
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/supermerill/SuperSlicer/releases/download/2.5.59.13/SuperSlicer_2.5.59.13_win64_240701.zip",
+     "sha256": "aefc6d051b3b3e6e1d1a571d66cb267a09d7cfbe2d8f889a433cd8ac5f787a69",
+     "format": "zip",
+     "exe": [
+      "superslicer_console.exe",
+      "*/superslicer_console.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/supermerill/SuperSlicer/releases/download/2.5.59.13/SuperSlicer-ubuntu_20.04-2.5.59.13.AppImage",
+     "sha256": "332dfbb7046fc12c1936900be2a85ce0f13031b381edf266f8c6d08d94730da4",
+     "format": "appimage",
+     "exe": [
+      "squashfs-root/AppRun"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/supermerill/SuperSlicer/archive/refs/tags/2.5.59.13.tar.gz",
+     "name": "SOURCE-SuperSlicer-2.5.59.13.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "slicer.qidi",
+   "name": "QIDISlicer",
+   "version": "1.2.5",
+   "licence": "AGPL-3.0-only",
    "home": "https://github.com/QIDITECH/QIDISlicer",
    "tested": "CI .github/workflows/slicers.yml on Linux and Windows (1.2.5)",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/QIDITECH/QIDISlicer/releases/download/V1.2.5/QIDISlicer_1.2.5_MacOS_universal.dmg", "sha256": "d982075306a63ffd27ef0d28e0e22e3ab8d3143ed09e38fb5cbd5f6050ab3bf7", "format": "dmg", "exe": ["QIDISlicer.app/Contents/MacOS/QIDISlicer"]},
-    "macos-x86_64": {"same_as": "macos-arm64"},
-    "windows-x86_64": {"url": "https://github.com/QIDITECH/QIDISlicer/releases/download/V1.2.5/QIDISlicer_1.2.5_Win64.zip", "sha256": "b95bd1a2811418d1baef886f919edf891043edd62077944eb5d89538973d76d5", "format": "zip", "exe": ["qidi-slicer-console.exe", "*/qidi-slicer-console.exe", "QIDISlicer.exe", "*/QIDISlicer.exe"]},
-    "linux-x86_64": {"url": "https://github.com/QIDITECH/QIDISlicer/releases/download/V1.2.5/QIDISlicer_1.2.5_Ubuntu24.AppImage", "sha256": "4c78c03f4711ac6d7356753c9e7f2cf2e884b2c98e5326231368f8ba839b320f", "format": "appimage", "exe": ["squashfs-root/AppRun"]}},
-   "sources": [{"url": "https://github.com/QIDITECH/QIDISlicer/archive/refs/tags/V1.2.5.tar.gz", "name": "SOURCE-QIDISlicer-1.2.5.tar.gz"}]},
-
-  {"id": "slicer.elegoo", "name": "ElegooSlicer", "version": "1.5.3.5", "licence": "AGPL-3.0-only",
+    "macos-arm64": {
+     "url": "https://github.com/QIDITECH/QIDISlicer/releases/download/V1.2.5/QIDISlicer_1.2.5_MacOS_universal.dmg",
+     "sha256": "d982075306a63ffd27ef0d28e0e22e3ab8d3143ed09e38fb5cbd5f6050ab3bf7",
+     "format": "dmg",
+     "exe": [
+      "QIDISlicer.app/Contents/MacOS/QIDISlicer"
+     ]
+    },
+    "macos-x86_64": {
+     "same_as": "macos-arm64"
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/QIDITECH/QIDISlicer/releases/download/V1.2.5/QIDISlicer_1.2.5_Win64.zip",
+     "sha256": "b95bd1a2811418d1baef886f919edf891043edd62077944eb5d89538973d76d5",
+     "format": "zip",
+     "exe": [
+      "qidi-slicer-console.exe",
+      "*/qidi-slicer-console.exe",
+      "QIDISlicer.exe",
+      "*/QIDISlicer.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/QIDITECH/QIDISlicer/releases/download/V1.2.5/QIDISlicer_1.2.5_Ubuntu24.AppImage",
+     "sha256": "4c78c03f4711ac6d7356753c9e7f2cf2e884b2c98e5326231368f8ba839b320f",
+     "format": "appimage",
+     "exe": [
+      "squashfs-root/AppRun"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/QIDITECH/QIDISlicer/archive/refs/tags/V1.2.5.tar.gz",
+     "name": "SOURCE-QIDISlicer-1.2.5.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "slicer.elegoo",
+   "name": "ElegooSlicer",
+   "version": "1.5.3.5",
+   "licence": "AGPL-3.0-only",
    "home": "https://github.com/elegooofficial/ElegooSlicer",
    "tested": "CI .github/workflows/slicers.yml on Linux and Windows (1.5.3.5); form/adapters/orca_forks.py follows its source",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Mac_arm64_V1.5.3.5.dmg", "sha256": "2ff9db9d398af552738f447ad63710d61407b69a7140457238d1507c978b5d9f", "format": "dmg", "exe": ["ElegooSlicer.app/Contents/MacOS/ElegooSlicer"]},
-    "macos-x86_64": {"url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Mac_x86_64_V1.5.3.5.dmg", "sha256": "120467d2f61ff1ed4b085a4f062ee524041e12738a6ee32da5baf53a1a943d9c", "format": "dmg", "exe": ["ElegooSlicer.app/Contents/MacOS/ElegooSlicer"]},
-    "windows-x86_64": {"url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Windows_V1.5.3.5_portable.zip", "sha256": "0215cd958d6a52ae1bd33a5ad7509ecd1b156baf63fbe04333e04cf0305793e5", "format": "zip", "exe": ["elegoo-slicer.exe", "*/elegoo-slicer.exe", "ElegooSlicer.exe", "*/ElegooSlicer.exe"]},
-    "linux-x86_64": {"url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Linux_V1.5.3.5.AppImage", "sha256": "7b3b3f08e0d0d51bb472c85865d1be9b0c28385423daba1cb0c3b225d0101afc", "format": "appimage", "exe": ["squashfs-root/AppRun"]}},
-   "sources": [{"url": "https://github.com/elegooofficial/ElegooSlicer/archive/refs/tags/v1.5.3.5.tar.gz", "name": "SOURCE-ElegooSlicer-1.5.3.5.tar.gz"}]},
-
-  {"id": "slicer.snapmaker", "name": "Snapmaker Orca", "version": "2.4.1", "licence": "AGPL-3.0-only",
+    "macos-arm64": {
+     "url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Mac_arm64_V1.5.3.5.dmg",
+     "sha256": "2ff9db9d398af552738f447ad63710d61407b69a7140457238d1507c978b5d9f",
+     "format": "dmg",
+     "exe": [
+      "ElegooSlicer.app/Contents/MacOS/ElegooSlicer"
+     ]
+    },
+    "macos-x86_64": {
+     "url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Mac_x86_64_V1.5.3.5.dmg",
+     "sha256": "120467d2f61ff1ed4b085a4f062ee524041e12738a6ee32da5baf53a1a943d9c",
+     "format": "dmg",
+     "exe": [
+      "ElegooSlicer.app/Contents/MacOS/ElegooSlicer"
+     ]
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Windows_V1.5.3.5_portable.zip",
+     "sha256": "0215cd958d6a52ae1bd33a5ad7509ecd1b156baf63fbe04333e04cf0305793e5",
+     "format": "zip",
+     "exe": [
+      "elegoo-slicer.exe",
+      "*/elegoo-slicer.exe",
+      "ElegooSlicer.exe",
+      "*/ElegooSlicer.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Linux_V1.5.3.5.AppImage",
+     "sha256": "7b3b3f08e0d0d51bb472c85865d1be9b0c28385423daba1cb0c3b225d0101afc",
+     "format": "appimage",
+     "exe": [
+      "squashfs-root/AppRun"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/elegooofficial/ElegooSlicer/archive/refs/tags/v1.5.3.5.tar.gz",
+     "name": "SOURCE-ElegooSlicer-1.5.3.5.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "slicer.snapmaker",
+   "name": "Snapmaker Orca",
+   "version": "2.4.1",
+   "licence": "AGPL-3.0-only",
    "home": "https://github.com/Snapmaker/OrcaSlicer",
    "tested": "CI .github/workflows/slicers.yml on Linux and Windows (2.4.1); form/adapters/orca_forks.py follows its source",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/Snapmaker/OrcaSlicer/releases/download/v2.4.1/Snapmaker_Orca_Mac_universal_V2.4.1.dmg", "sha256": "7a590830a39835d103cd00f06f558eb0332fb4feda761e9397724c554720815f", "format": "dmg", "exe": ["Snapmaker Orca.app/Contents/MacOS/Snapmaker_Orca", "*.app/Contents/MacOS/Snapmaker_Orca"]},
-    "macos-x86_64": {"same_as": "macos-arm64"},
-    "windows-x86_64": {"url": "https://github.com/Snapmaker/OrcaSlicer/releases/download/v2.4.1/Snapmaker_Orca_Windows_V2.4.1_portable.zip", "sha256": "1f002e2168c576f800bcfd0509b5e164b5ad65a0963abc2bef8317d929d48c9d", "format": "zip", "exe": ["snapmaker-orca.exe", "*/snapmaker-orca.exe", "Snapmaker_Orca.exe", "*/Snapmaker_Orca.exe"]},
-    "linux-x86_64": {"url": "https://github.com/Snapmaker/OrcaSlicer/releases/download/v2.4.1/Snapmaker_Orca_Linux_AppImage_Ubuntu2404_V2.4.1.AppImage", "sha256": "2b5117e22d04a3a27bcdfc5a873c55d28ff3b7ce9721946de1f134fa97d2cc06", "format": "appimage", "exe": ["squashfs-root/AppRun"]}},
-   "sources": [{"url": "https://github.com/Snapmaker/OrcaSlicer/archive/refs/tags/v2.4.1.tar.gz", "name": "SOURCE-Snapmaker_Orca-2.4.1.tar.gz"}]},
-
-  {"id": "openscad", "name": "OpenSCAD", "version": "2026.10.11", "licence": "GPL-2.0-or-later",
+    "macos-arm64": {
+     "url": "https://github.com/Snapmaker/OrcaSlicer/releases/download/v2.4.1/Snapmaker_Orca_Mac_universal_V2.4.1.dmg",
+     "sha256": "7a590830a39835d103cd00f06f558eb0332fb4feda761e9397724c554720815f",
+     "format": "dmg",
+     "exe": [
+      "Snapmaker Orca.app/Contents/MacOS/Snapmaker_Orca",
+      "*.app/Contents/MacOS/Snapmaker_Orca"
+     ]
+    },
+    "macos-x86_64": {
+     "same_as": "macos-arm64"
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/Snapmaker/OrcaSlicer/releases/download/v2.4.1/Snapmaker_Orca_Windows_V2.4.1_portable.zip",
+     "sha256": "1f002e2168c576f800bcfd0509b5e164b5ad65a0963abc2bef8317d929d48c9d",
+     "format": "zip",
+     "exe": [
+      "snapmaker-orca.exe",
+      "*/snapmaker-orca.exe",
+      "Snapmaker_Orca.exe",
+      "*/Snapmaker_Orca.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/Snapmaker/OrcaSlicer/releases/download/v2.4.1/Snapmaker_Orca_Linux_AppImage_Ubuntu2404_V2.4.1.AppImage",
+     "sha256": "2b5117e22d04a3a27bcdfc5a873c55d28ff3b7ce9721946de1f134fa97d2cc06",
+     "format": "appimage",
+     "exe": [
+      "squashfs-root/AppRun"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/Snapmaker/OrcaSlicer/archive/refs/tags/v2.4.1.tar.gz",
+     "name": "SOURCE-Snapmaker_Orca-2.4.1.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "openscad",
+   "name": "OpenSCAD",
+   "version": "2026.11.30",
+   "licence": "GPL-2.0-or-later",
    "home": "https://openscad.org",
-   "tested": "the owner's Mac (OpenSCAD 2026.10.11, git 21780e09); form/compat.py covers 2021.1 to 2026.10. OpenSCAD's last numbered release is 2021.01; these are its official development snapshots from files.openscad.org",
+   "tested": "the compatibility watch on 2026-12-02 (linux-x86_64, macos-arm64, macos-x86_64, windows-x86_64), https://github.com/kaizensx/form-studio/actions/runs/46789645947",
    "platforms": {
-    "macos-arm64": {"url": "https://files.openscad.org/snapshots/OpenSCAD-2026.10.11.dmg", "sha256": "79fe93d09169c1f6d1fbb68320a8f1cdded2383d504088ad241a435ffd3431df", "format": "dmg", "exe": ["OpenSCAD.app/Contents/MacOS/OpenSCAD"]},
-    "macos-x86_64": {"same_as": "macos-arm64"},
-    "windows-x86_64": {"url": "https://files.openscad.org/snapshots/OpenSCAD-2026.10.05-x86-64.zip", "sha256": "66162d948f0627e48ba82ac049e56dadc168c4b0d8078fda3aefccee6d8896ad", "format": "zip", "exe": ["openscad.com", "*/openscad.com", "openscad.exe", "*/openscad.exe"], "version": "2026.10.05", "note": "the newest Windows snapshot (git c0ac8289); none was built on 2026-10-11"},
-    "linux-x86_64": {"url": "https://files.openscad.org/snapshots/OpenSCAD-2026.10.11-x86_64.AppImage", "sha256": "35b7248e033563cbb6dc0dbe562ef37deeca13bc98de27f64ec9126f13ecad0c", "format": "appimage", "exe": ["squashfs-root/AppRun"]}},
-   "sources": [{"url": "https://github.com/openscad/openscad/archive/21780e0987e72f6ea9ceaa5a8e2d41f58fe66b96.tar.gz", "name": "SOURCE-OpenSCAD-2026.10.11-21780e09.tar.gz"},
-               {"url": "https://github.com/openscad/openscad/archive/c0ac8289f1c9db6f70891da5df3b4085b7eaf8b6.tar.gz", "name": "SOURCE-OpenSCAD-2026.10.05-c0ac8289.tar.gz"}]},
-
-  {"id": "blender", "name": "Blender", "version": "5.2.3", "licence": "GPL-3.0-or-later",
+    "macos-arm64": {
+     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.11.30.dmg",
+     "sha256": "2b00b10fc6ceb851629ee54846a92b7a1c7fef01fb12ef2dddb34fb2cfc009c9",
+     "format": "dmg",
+     "exe": [
+      "OpenSCAD.app/Contents/MacOS/OpenSCAD"
+     ]
+    },
+    "macos-x86_64": {
+     "same_as": "macos-arm64"
+    },
+    "windows-x86_64": {
+     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.11.30-x86-64.zip",
+     "sha256": "f2b208b279015ebdbaaeeb866a4a92d91c7bafca3a3f313598ead8e375767e28",
+     "format": "zip",
+     "exe": [
+      "openscad.com",
+      "*/openscad.com",
+      "openscad.exe",
+      "*/openscad.exe"
+     ],
+     "note": "the newest Windows snapshot (git c0ac8289); none was built on 2026-10-11"
+    },
+    "linux-x86_64": {
+     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.11.30-x86_64.AppImage",
+     "sha256": "9656bd317a1e5afd6490d141ae753fc4131154f4878aaf37f6f3353bd5189475",
+     "format": "appimage",
+     "exe": [
+      "squashfs-root/AppRun"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/openscad/openscad/archive/21780e0987e72f6ea9ceaa5a8e2d41f58fe66b96.tar.gz",
+     "name": "SOURCE-OpenSCAD-2026.11.30-21780e09.tar.gz"
+    },
+    {
+     "url": "https://github.com/openscad/openscad/archive/c0ac8289f1c9db6f70891da5df3b4085b7eaf8b6.tar.gz",
+     "name": "SOURCE-OpenSCAD-2026.10.05-c0ac8289.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "blender",
+   "name": "Blender",
+   "version": "5.3.0",
+   "licence": "GPL-3.0-or-later",
    "home": "https://www.blender.org",
-   "tested": "the owner's Mac (Blender 5.2.3 LTS): the game bench, the cage tests and the render tests ran on it (docs/GAME_BENCH.md)",
+   "tested": "the compatibility watch on 2026-12-02 (linux-x86_64, macos-arm64, windows-x86_64), https://github.com/kaizensx/form-studio/actions/runs/46789645947",
    "platforms": {
-    "macos-arm64": {"url": "https://download.blender.org/release/Blender5.2/blender-5.2.3-macos-arm64.dmg", "sha256": "acc05374485a272342d4b323c15ac01953e7f697da2f1bad8af9c3bf087267a4", "format": "dmg", "exe": ["Blender.app/Contents/MacOS/Blender"]},
-    "windows-x86_64": {"url": "https://download.blender.org/release/Blender5.2/blender-5.2.3-windows-x64.zip", "sha256": "723f08a4401502561eb763cdeacf8745b31e5f3f154d287d3830d97cf75dc2fb", "format": "zip", "exe": ["blender.exe", "*/blender.exe"]},
-    "linux-x86_64": {"url": "https://download.blender.org/release/Blender5.2/blender-5.2.3-linux-x64.tar.xz", "sha256": "78486c018b4443efe5e75ab54c290ed8c15abafd249b862c2c9ce2530a918eec", "format": "tar", "exe": ["blender", "*/blender"]}},
-   "missing": {"macos-x86_64": "Blender 5.x is not built for Intel Macs (blender.org publishes Apple silicon only since 5.0); Form Studio keeps its Homebrew route there"},
-   "sources": [{"url": "https://download.blender.org/source/blender-5.2.3.tar.xz", "name": "SOURCE-blender-5.2.3.tar.xz"}]},
-
-  {"id": "freecad", "name": "FreeCAD", "version": "1.1.4", "licence": "LGPL-2.1-or-later",
+    "macos-arm64": {
+     "url": "https://download.blender.org/release/Blender5.3/blender-5.3.0-macos-arm64.dmg",
+     "sha256": "2d802b54766741e612cead50b03ebbc8eb64dadc71eda932573d256b8a784720",
+     "format": "dmg",
+     "exe": [
+      "Blender.app/Contents/MacOS/Blender"
+     ]
+    },
+    "windows-x86_64": {
+     "url": "https://download.blender.org/release/Blender5.3/blender-5.3.0-windows-x64.zip",
+     "sha256": "3ac567a63d59d9934f7b9213bfb27ba05760e1fb366f8f55c381573ec3eabfa8",
+     "format": "zip",
+     "exe": [
+      "blender.exe",
+      "*/blender.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz",
+     "sha256": "dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05",
+     "format": "tar",
+     "exe": [
+      "blender",
+      "*/blender"
+     ]
+    }
+   },
+   "missing": {
+    "macos-x86_64": "Blender 5.x is not built for Intel Macs (blender.org publishes Apple silicon only since 5.0); Form Studio keeps its Homebrew route there"
+   },
+   "sources": [
+    {
+     "url": "https://download.blender.org/source/blender-5.3.0.tar.xz",
+     "name": "SOURCE-blender-5.3.0.tar.xz"
+    }
+   ]
+  },
+  {
+   "id": "freecad",
+   "name": "FreeCAD",
+   "version": "1.1.4",
+   "licence": "LGPL-2.1-or-later",
    "home": "https://www.freecad.org",
    "tested": "form/cad_bridges.py is run against FreeCAD 1.1.4 (its STEP re-import check); the owner's Mac (1.1.4)",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-macOS-arm64-py311.dmg", "sha256": "071343b4abb70492b75c973f41eaf1d2528f9b9c7ea018d22a4f46ae14d27ac0", "format": "dmg", "exe": ["FreeCAD.app/Contents/Resources/bin/freecadcmd", "FreeCAD.app/Contents/Resources/bin/FreeCADCmd", "FreeCAD.app/Contents/MacOS/FreeCADCmd"]},
-    "macos-x86_64": {"url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-macOS-x86_64-py311.dmg", "sha256": "e173d0dcf47a5166b59cbb33adccf54cd751eb9ceaa2c86486230d0d079648c1", "format": "dmg", "exe": ["FreeCAD.app/Contents/Resources/bin/freecadcmd", "FreeCAD.app/Contents/Resources/bin/FreeCADCmd", "FreeCAD.app/Contents/MacOS/FreeCADCmd"]},
-    "windows-x86_64": {"url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Windows-x86_64-py311.7z", "sha256": "4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d", "format": "7z", "exe": ["bin/freecadcmd.exe", "bin/FreeCADCmd.exe", "*/bin/freecadcmd.exe", "*/bin/FreeCADCmd.exe"]},
-    "linux-x86_64": {"url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Linux-x86_64-py311.AppImage", "sha256": "f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434", "format": "appimage", "exe": ["squashfs-root/usr/bin/freecadcmd", "squashfs-root/usr/bin/FreeCADCmd"]}},
-   "sources": [{"url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/freecad_source_1.1.4.tar.gz", "name": "SOURCE-freecad-1.1.4.tar.gz", "sha256": "674f2c42dc060b71c8b052c70b04a9a995dde6cb868fe568615d3ff3f2717748"}]},
-
-  {"id": "kicad", "name": "KiCad", "version": "10.0.8", "licence": "GPL-3.0-or-later",
+    "macos-arm64": {
+     "url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-macOS-arm64-py311.dmg",
+     "sha256": "071343b4abb70492b75c973f41eaf1d2528f9b9c7ea018d22a4f46ae14d27ac0",
+     "format": "dmg",
+     "exe": [
+      "FreeCAD.app/Contents/Resources/bin/freecadcmd",
+      "FreeCAD.app/Contents/Resources/bin/FreeCADCmd",
+      "FreeCAD.app/Contents/MacOS/FreeCADCmd"
+     ]
+    },
+    "macos-x86_64": {
+     "url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-macOS-x86_64-py311.dmg",
+     "sha256": "e173d0dcf47a5166b59cbb33adccf54cd751eb9ceaa2c86486230d0d079648c1",
+     "format": "dmg",
+     "exe": [
+      "FreeCAD.app/Contents/Resources/bin/freecadcmd",
+      "FreeCAD.app/Contents/Resources/bin/FreeCADCmd",
+      "FreeCAD.app/Contents/MacOS/FreeCADCmd"
+     ]
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Windows-x86_64-py311.7z",
+     "sha256": "4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d",
+     "format": "7z",
+     "exe": [
+      "bin/freecadcmd.exe",
+      "bin/FreeCADCmd.exe",
+      "*/bin/freecadcmd.exe",
+      "*/bin/FreeCADCmd.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Linux-x86_64-py311.AppImage",
+     "sha256": "f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434",
+     "format": "appimage",
+     "exe": [
+      "squashfs-root/usr/bin/freecadcmd",
+      "squashfs-root/usr/bin/FreeCADCmd"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/freecad_source_1.1.4.tar.gz",
+     "name": "SOURCE-freecad-1.1.4.tar.gz",
+     "sha256": "674f2c42dc060b71c8b052c70b04a9a995dde6cb868fe568615d3ff3f2717748"
+    }
+   ]
+  },
+  {
+   "id": "kicad",
+   "name": "KiCad",
+   "version": "10.0.8",
+   "licence": "GPL-3.0-or-later",
    "home": "https://www.kicad.org",
    "tested": "form/board/kicad_cli.py drives kicad-cli 8 and later; 10.0.8 is the current stable release; its pinned macOS file was run on the owner's Mac on 2026-11-28 (kicad-cli version 10.0.8, and a DRC of a test board read back by form/board/kicad_cli.py). Only the official kicad.org releases are used: the files kicad.org/download links to on KiCad's own GitHub release, never a nightly or third-party build",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/KiCad/kicad-source-mirror/releases/download/10.0.8/kicad-unified-universal-10.0.8.dmg", "sha256": "501d3e2933a385f1833497469f55326662df7e5d40401239826c40d6fa583f16", "format": "dmg", "keep": ["KiCad/KiCad.app"], "exe": ["KiCad/KiCad.app/Contents/MacOS/kicad-cli"]},
-    "macos-x86_64": {"same_as": "macos-arm64"},
-    "windows-x86_64": {"url": "https://github.com/KiCad/kicad-source-mirror/releases/download/10.0.8/kicad-10.0.8-x86_64.exe", "sha256": "5652b9ed52fca4aa63ec2ec61c8bfd4fab4f6a2fbfdb441def2972b0e9b2dfc7", "format": "nsis", "exe": ["bin/kicad-cli.exe", "*/bin/kicad-cli.exe"]}},
-   "missing": {"linux-x86_64": "KiCad publishes Linux builds only as distribution packages, a PPA and Flathub, not as a file on its release; Form Studio keeps installing it from Flathub or the distribution there"},
-   "sources": [{"url": "https://github.com/KiCad/kicad-source-mirror/archive/refs/tags/10.0.8.tar.gz", "name": "SOURCE-kicad-10.0.8.tar.gz"}]},
-
-  {"id": "freerouting", "name": "Freerouting", "version": "2.5.0", "licence": "GPL-3.0-only",
+    "macos-arm64": {
+     "url": "https://github.com/KiCad/kicad-source-mirror/releases/download/10.0.8/kicad-unified-universal-10.0.8.dmg",
+     "sha256": "501d3e2933a385f1833497469f55326662df7e5d40401239826c40d6fa583f16",
+     "format": "dmg",
+     "keep": [
+      "KiCad/KiCad.app"
+     ],
+     "exe": [
+      "KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+     ]
+    },
+    "macos-x86_64": {
+     "same_as": "macos-arm64"
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/KiCad/kicad-source-mirror/releases/download/10.0.8/kicad-10.0.8-x86_64.exe",
+     "sha256": "5652b9ed52fca4aa63ec2ec61c8bfd4fab4f6a2fbfdb441def2972b0e9b2dfc7",
+     "format": "nsis",
+     "exe": [
+      "bin/kicad-cli.exe",
+      "*/bin/kicad-cli.exe"
+     ]
+    }
+   },
+   "missing": {
+    "linux-x86_64": "KiCad publishes Linux builds only as distribution packages, a PPA and Flathub, not as a file on its release; Form Studio keeps installing it from Flathub or the distribution there"
+   },
+   "sources": [
+    {
+     "url": "https://github.com/KiCad/kicad-source-mirror/archive/refs/tags/10.0.8.tar.gz",
+     "name": "SOURCE-kicad-10.0.8.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "freerouting",
+   "name": "Freerouting",
+   "version": "2.6.0",
+   "licence": "GPL-3.0-only",
    "home": "https://github.com/freerouting/freerouting",
-   "tested": "form/board/specctra.py runs it as `java -jar freerouting.jar -de board.dsn -do board.ses -mp N`; 2.5.0 on the pinned Java runtime, installed from a local copy of the mirror, routed a test board on the owner's Mac on 2026-11-28",
-   "needs": ["runtime.java"],
+   "tested": "the compatibility watch on 2026-12-02 (linux-x86_64, macos-arm64, macos-x86_64, windows-x86_64), https://github.com/kaizensx/form-studio/actions/runs/46789645947",
+   "needs": [
+    "runtime.java"
+   ],
    "platforms": {
-    "all": {"url": "https://github.com/freerouting/freerouting/releases/download/v2.5.0/freerouting-2.5.0.jar", "sha256": "f6f51bb02245e8e717f9359bd260cc9c5c0b1bc0acc8b7cb2cd5b8ffeb5de3c7", "format": "jar", "exe": ["freerouting-2.5.0.jar"]}},
-   "sources": [{"url": "https://github.com/freerouting/freerouting/archive/refs/tags/v2.5.0.tar.gz", "name": "SOURCE-freerouting-2.5.0.tar.gz"}]},
-
-  {"id": "runtime.java", "name": "Eclipse Temurin JRE", "version": "25.0.5.1+2", "licence": "GPL-2.0-only WITH Classpath-exception-2.0",
-   "home": "https://adoptium.net", "kind": "runtime",
+    "all": {
+     "url": "https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar",
+     "sha256": "a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729",
+     "format": "jar",
+     "exe": [
+      "freerouting-2.5.0.jar"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/freerouting/freerouting/archive/refs/tags/v2.6.0.tar.gz",
+     "name": "SOURCE-freerouting-2.6.0.tar.gz"
+    }
+   ]
+  },
+  {
+   "id": "runtime.java",
+   "name": "Eclipse Temurin JRE",
+   "version": "25.0.5.1+2",
+   "licence": "GPL-2.0-only WITH Classpath-exception-2.0",
+   "home": "https://adoptium.net",
+   "kind": "runtime",
    "tested": "Freerouting 2.5.0 is built for Java 25 (its build.gradle); Freerouting 2.5.0 ran on this build on the owner's Mac on 2026-11-28",
    "platforms": {
-    "macos-arm64": {"url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_mac_hotspot_25.0.5.1_2.tar.gz", "sha256": "70adbb3ce5cf924c8b60dd84272fdd5fba6d021014aa0c1f5cf66a198bd270c5", "format": "tar", "exe": ["*/Contents/Home/bin/java"]},
-    "macos-x86_64": {"url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_mac_hotspot_25.0.5.1_2.tar.gz", "sha256": "fac7e81bba96b45cfc3381dbc8bbca6ffd129e3e30aed70493245b61dde7d639", "format": "tar", "exe": ["*/Contents/Home/bin/java"]},
-    "windows-x86_64": {"url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip", "sha256": "3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25", "format": "zip", "exe": ["*/bin/java.exe"]},
-    "linux-x86_64": {"url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz", "sha256": "2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf", "format": "tar", "exe": ["*/bin/java"]}},
-   "sources": [{"url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk-sources_25.0.5.1_2.tar.gz", "name": "SOURCE-temurin-25.0.5.1_2.tar.gz", "sha256": "3fb4af3a690f6c0f47462f3f813a8f09dc4a237f0c6ab462a764f15bc15313a7"}]},
-
-  {"id": "helper.7zip", "name": "7-Zip", "version": "26.06", "licence": "LGPL-2.1-or-later (with BSD-3-Clause parts and the unRAR restriction)",
-   "home": "https://www.7-zip.org", "kind": "helper",
+    "macos-arm64": {
+     "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_mac_hotspot_25.0.5.1_2.tar.gz",
+     "sha256": "70adbb3ce5cf924c8b60dd84272fdd5fba6d021014aa0c1f5cf66a198bd270c5",
+     "format": "tar",
+     "exe": [
+      "*/Contents/Home/bin/java"
+     ]
+    },
+    "macos-x86_64": {
+     "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_mac_hotspot_25.0.5.1_2.tar.gz",
+     "sha256": "fac7e81bba96b45cfc3381dbc8bbca6ffd129e3e30aed70493245b61dde7d639",
+     "format": "tar",
+     "exe": [
+      "*/Contents/Home/bin/java"
+     ]
+    },
+    "windows-x86_64": {
+     "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+     "sha256": "3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25",
+     "format": "zip",
+     "exe": [
+      "*/bin/java.exe"
+     ]
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+     "sha256": "2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf",
+     "format": "tar",
+     "exe": [
+      "*/bin/java"
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk-sources_25.0.5.1_2.tar.gz",
+     "name": "SOURCE-temurin-25.0.5.1_2.tar.gz",
+     "sha256": "3fb4af3a690f6c0f47462f3f813a8f09dc4a237f0c6ab462a764f15bc15313a7"
+    }
+   ]
+  },
+  {
+   "id": "helper.7zip",
+   "name": "7-Zip",
+   "version": "26.06",
+   "licence": "LGPL-2.1-or-later (with BSD-3-Clause parts and the unRAR restriction)",
+   "home": "https://www.7-zip.org",
+   "kind": "helper",
    "tested": "unpacks the Windows FreeCAD archive and the KiCad installer into Form Studio's folder. Not run on Windows here: on the owner's Mac on 2026-11-28, 7-Zip 26.06 for macOS listed both pinned files (bin/kicad-cli.exe and FreeCAD_1.1.4-Windows-x86_64-py311/bin/freecadcmd.exe, the paths in exe) and read 7z2606-x64.exe as a 7z archive holding 7z.exe and 7z.dll, the format 7zr.exe opens",
    "platforms": {
-    "windows-x86_64": {"url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe", "sha256": "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec", "format": "7zip", "exe": ["7z.exe"],
-                       "with": [{"url": "https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe", "sha256": "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc", "name": "7zr-26.06.exe"}]}},
-   "sources": [{"url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz", "name": "SOURCE-7zip-26.06.tar.xz", "sha256": "a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4"}]}
+    "windows-x86_64": {
+     "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe",
+     "sha256": "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec",
+     "format": "7zip",
+     "exe": [
+      "7z.exe"
+     ],
+     "with": [
+      {
+       "url": "https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe",
+       "sha256": "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc",
+       "name": "7zr-26.06.exe"
+      }
+     ]
+    }
+   },
+   "sources": [
+    {
+     "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz",
+     "name": "SOURCE-7zip-26.06.tar.xz",
+     "sha256": "a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4"
+    }
+   ]
+  }
  ],
  "data": [
-  {"id": "exemplars.cadevolve", "name": "CADEvolve-G parametric generators", "version": "7543a3c1103b72c71f40ec71d6cacd1a50a77a16",
-   "licence": "Apache-2.0", "home": "https://huggingface.co/datasets/kulibinai/cadevolve",
+  {
+   "id": "exemplars.cadevolve",
+   "name": "CADEvolve-G parametric generators",
+   "version": "7543a3c1103b72c71f40ec71d6cacd1a50a77a16",
+   "licence": "Apache-2.0",
+   "home": "https://huggingface.co/datasets/kulibinai/cadevolve",
    "attribution": "CADEvolve by Maksim Elistratov, Marina Barannikov, Gregory Ivanov, Valentin Khrulkov, Anton Konushin, Andrey Kuznetsov and Dmitrii Zhemchuzhnikov (arXiv:2602.16317), dataset kulibinai/cadevolve at revision 7543a3c, licensed Apache-2.0. Only CADEvolve-G/parametric_generators.json is carried, unmodified.",
-   "files": [{"name": "cadevolve-G-parametric_generators-7543a3c.json", "path": "parametric_generators.json",
-              "from_tar": {"url": "https://huggingface.co/datasets/kulibinai/cadevolve/resolve/7543a3c1103b72c71f40ec71d6cacd1a50a77a16/cadevolve.tar", "sha256": "1bd4c987ff538ebdd8e85da81ab41d7a276f90b3015cddd371ac4c4e51ad07e8", "size": 4732815360, "member": "CADEvolve-G/parametric_generators.json"}}],
-   "licences": [{"file": "form/exemplars/LICENSE-CADEvolve", "name": "LICENCE-CADEvolve-7543a3c.txt"},
-                {"url": "https://huggingface.co/datasets/kulibinai/cadevolve/resolve/7543a3c1103b72c71f40ec71d6cacd1a50a77a16/README.md", "name": "ATTRIBUTION-CADEvolve-7543a3c.md"}]},
-  {"id": "recon.learned", "name": "CAD-Recode weights", "version": "1e070ab9a4ccd56a768444ffb01732230548be45",
-   "licence": "CC-BY-NC-4.0 (the weights); Apache-2.0 (the Qwen2 tokenizer files)", "noncommercial": true,
+   "files": [
+    {
+     "name": "cadevolve-G-parametric_generators-7543a3c.json",
+     "path": "parametric_generators.json",
+     "from_tar": {
+      "url": "https://huggingface.co/datasets/kulibinai/cadevolve/resolve/7543a3c1103b72c71f40ec71d6cacd1a50a77a16/cadevolve.tar",
+      "sha256": "1bd4c987ff538ebdd8e85da81ab41d7a276f90b3015cddd371ac4c4e51ad07e8",
+      "size": 4732815360,
+      "member": "CADEvolve-G/parametric_generators.json"
+     }
+    }
+   ],
+   "licences": [
+    {
+     "file": "form/exemplars/LICENSE-CADEvolve",
+     "name": "LICENCE-CADEvolve-7543a3c.txt"
+    },
+    {
+     "url": "https://huggingface.co/datasets/kulibinai/cadevolve/resolve/7543a3c1103b72c71f40ec71d6cacd1a50a77a16/README.md",
+     "name": "ATTRIBUTION-CADEvolve-7543a3c.md"
+    }
+   ]
+  },
+  {
+   "id": "recon.learned",
+   "name": "CAD-Recode weights",
+   "version": "1e070ab9a4ccd56a768444ffb01732230548be45",
+   "licence": "CC-BY-NC-4.0 (the weights); Apache-2.0 (the Qwen2 tokenizer files)",
+   "noncommercial": true,
    "home": "https://huggingface.co/filapro/cad-recode",
    "attribution": "CAD-Recode by Danila Rukhovich, Elona Dupont, Dimitrios Mallis, Kseniya Cherenkova, Anis Kacem and Djamila Aouada (arXiv:2412.14042), weights filapro/cad-recode at revision 1e070ab, licensed CC BY-NC 4.0: non-commercial use only. Unmodified. The tokenizer is Qwen/Qwen2-1.5B at revision 8a16abf (Apache-2.0), unmodified.",
-   "files": [{"name": "cad-recode-1e070ab-model.safetensors", "path": "model.safetensors", "url": "https://huggingface.co/filapro/cad-recode/resolve/1e070ab9a4ccd56a768444ffb01732230548be45/model.safetensors", "sha256": "1ea6708c7e270fa623d05210354056867bb0c31ed88ebb351a49b408633a594a"},
-             {"name": "cad-recode-1e070ab-config.json", "path": "config.json", "url": "https://huggingface.co/filapro/cad-recode/resolve/1e070ab9a4ccd56a768444ffb01732230548be45/config.json"},
-             {"name": "qwen2-1.5b-8a16abf-tokenizer.json", "path": "tokenizer/tokenizer.json", "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/tokenizer.json"},
-             {"name": "qwen2-1.5b-8a16abf-tokenizer_config.json", "path": "tokenizer/tokenizer_config.json", "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/tokenizer_config.json"},
-             {"name": "qwen2-1.5b-8a16abf-vocab.json", "path": "tokenizer/vocab.json", "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/vocab.json"},
-             {"name": "qwen2-1.5b-8a16abf-merges.txt", "path": "tokenizer/merges.txt", "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/merges.txt"}],
-   "licences": [{"url": "https://creativecommons.org/licenses/by-nc/4.0/legalcode.txt", "name": "LICENCE-CAD-Recode-CC-BY-NC-4.0.txt"},
-                {"url": "https://huggingface.co/filapro/cad-recode/resolve/1e070ab9a4ccd56a768444ffb01732230548be45/README.md", "name": "ATTRIBUTION-CAD-Recode-1e070ab.md"},
-                {"url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/LICENSE", "name": "LICENCE-Qwen2-1.5B-8a16abf.txt"}]}
+   "files": [
+    {
+     "name": "cad-recode-1e070ab-model.safetensors",
+     "path": "model.safetensors",
+     "url": "https://huggingface.co/filapro/cad-recode/resolve/1e070ab9a4ccd56a768444ffb01732230548be45/model.safetensors",
+     "sha256": "1ea6708c7e270fa623d05210354056867bb0c31ed88ebb351a49b408633a594a"
+    },
+    {
+     "name": "cad-recode-1e070ab-config.json",
+     "path": "config.json",
+     "url": "https://huggingface.co/filapro/cad-recode/resolve/1e070ab9a4ccd56a768444ffb01732230548be45/config.json"
+    },
+    {
+     "name": "qwen2-1.5b-8a16abf-tokenizer.json",
+     "path": "tokenizer/tokenizer.json",
+     "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/tokenizer.json"
+    },
+    {
+     "name": "qwen2-1.5b-8a16abf-tokenizer_config.json",
+     "path": "tokenizer/tokenizer_config.json",
+     "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/tokenizer_config.json"
+    },
+    {
+     "name": "qwen2-1.5b-8a16abf-vocab.json",
+     "path": "tokenizer/vocab.json",
+     "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/vocab.json"
+    },
+    {
+     "name": "qwen2-1.5b-8a16abf-merges.txt",
+     "path": "tokenizer/merges.txt",
+     "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/merges.txt"
+    }
+   ],
+   "licences": [
+    {
+     "url": "https://creativecommons.org/licenses/by-nc/4.0/legalcode.txt",
+     "name": "LICENCE-CAD-Recode-CC-BY-NC-4.0.txt"
+    },
+    {
+     "url": "https://huggingface.co/filapro/cad-recode/resolve/1e070ab9a4ccd56a768444ffb01732230548be45/README.md",
+     "name": "ATTRIBUTION-CAD-Recode-1e070ab.md"
+    },
+    {
+     "url": "https://huggingface.co/Qwen/Qwen2-1.5B/resolve/8a16abf2848eda07cc5253dec660bf1ce007ad7a/LICENSE",
+     "name": "LICENCE-Qwen2-1.5B-8a16abf.txt"
+    }
+   ]
+  }
  ]
 }
