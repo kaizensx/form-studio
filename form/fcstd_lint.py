@@ -327,25 +327,79 @@ def script(path: str, out: str) -> str:
 
 
 # -- the pre-scan: Python-backed objects, read from Document.xml without FreeCAD --------------------------------------
-def scan_python(path: str | Path, cap: int | None = None) -> list[dict]:
-    """The Python-backed objects in a .FCStd, read from its Document.xml without FreeCAD: objects and extensions whose
-    type is a Python one (Part::FeaturePython, App::FeaturePython, PartDesign::FeaturePython, ...) and every <Python>
-    value that names a module or class (a Proxy FreeCAD would import on open). Each item: {"object", "type",
-    "module", "class"}. Raises LintError when the file cannot be checked (not a zip, no Document.xml, too large, a
-    DTD or entity declaration, not XML)."""
-    path = Path(path)
-    cap = SCAN_CAP if cap is None else cap
+# FreeCAD's own modules: a type attribute "Module::Class" whose class FreeCAD does not know makes it import Module
+# (`this::Foo` runs `import this`), so a type from any other module is refused before FreeCAD starts.
+TYPE_MODULES = frozenset({
+    "App", "Base", "Part", "PartDesign", "Sketcher", "Spreadsheet", "Materials", "Material", "Mesh", "MeshPart",
+    "Points", "Import", "Measure", "Surface", "TechDraw", "Drawing", "Fem", "Path", "CAM", "Assembly", "Robot",
+    "Inspection", "ReverseEngineering", "Image", "Web", "Start", "Data", "Gui"})
+COPY_CAP = 4 * 1024 * 1024 * 1024                         # what the copy FreeCAD opens may hold, all members together
+
+
+def _is_document(name: str) -> bool:
+    return name.replace("\\", "/").lstrip("./").lower() == "document.xml"
+
+
+def _read_document(path: Path, cap: int) -> bytes:
+    """Document.xml's bytes. Exactly one member may be a Document.xml (a second one could be what FreeCAD reads)."""
     try:
         with zipfile.ZipFile(path) as z:
-            try:
-                with z.open("Document.xml") as f:
-                    data = f.read(cap + 1)
-            except KeyError:
+            docs = [i for i in z.infolist() if _is_document(i.filename)]
+            if not docs:
                 raise LintError(f"{path.name} has no Document.xml: it is not a FreeCAD document.",
-                                "Save the part from FreeCAD with doc.saveAs('part.FCStd').") from None
+                                "Save the part from FreeCAD with doc.saveAs('part.FCStd').")
+            if len(docs) > 1 or docs[0].filename != "Document.xml":
+                raise LintError(f"{path.name} holds {len(docs)} Document.xml entries"
+                                + ("" if len(docs) > 1 else f" (as {docs[0].filename!r})")
+                                + ", which FreeCAD never writes; it was not checked.",
+                                "Open it only if you trust it: pass allow_python=True (--allow-python).")
+            with z.open(docs[0]) as f:
+                return f.read(cap + 1)
     except (zipfile.BadZipFile, OSError) as e:
         raise LintError(f"{path.name} is not a readable FreeCAD document (a .FCStd is a zip archive): {e}",
                         "Save the part from FreeCAD with doc.saveAs('part.FCStd').") from None
+
+
+def _checked_copy(path: Path, data: bytes, into: Path) -> Path:
+    """A new .FCStd in `into` whose Document.xml is exactly the scanned bytes and whose other members are the
+    file's own (never a second Document.xml), so FreeCAD opens what was checked and nothing else."""
+    out = into / path.name
+    total = len(data)
+    try:
+        with zipfile.ZipFile(path) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+            dst.writestr("Document.xml", data)
+            for info in src.infolist():
+                if _is_document(info.filename) or info.is_dir():
+                    continue
+                total += info.file_size
+                if total > COPY_CAP:
+                    raise LintError(f"{path.name} unpacks to more than {COPY_CAP >> 30} GB; it was not opened.",
+                                    "Open it only if you trust it: pass allow_python=True (--allow-python).")
+                with src.open(info) as fi, dst.open(zipfile.ZipInfo(info.filename, info.date_time), "w") as fo:
+                    shutil.copyfileobj(fi, fo, 1 << 20)
+    except (zipfile.BadZipFile, OSError) as e:
+        raise LintError(f"{path.name} could not be copied for FreeCAD: {e}",
+                        "Save the part from FreeCAD with doc.saveAs('part.FCStd').") from None
+    return out
+
+
+def _local(name: str) -> str:
+    """An element's or attribute's name without a namespace or a prefix."""
+    return name.rsplit("}", 1)[-1].rsplit(":", 1)[-1]
+
+
+def scan_python(path: str | Path, cap: int | None = None) -> list[dict]:
+    """The Python-backed objects in a .FCStd, read from its Document.xml without FreeCAD: objects and extensions whose
+    type is a Python one (Part::FeaturePython, App::FeaturePython, PartDesign::FeaturePython, ...), every <Python>
+    value that names a module or class (a Proxy FreeCAD would import on open), and every type from a module that is
+    not FreeCAD's own (TYPE_MODULES: FreeCAD imports the module of a type it does not know). Each item: {"object",
+    "type", "module", "class"}. Raises LintError when the file cannot be checked (not a zip, no Document.xml or more
+    than one, too large, a DTD or entity declaration, an XML namespace, not XML)."""
+    return _scan(Path(path), _read_document(Path(path), SCAN_CAP if cap is None else cap),
+                 SCAN_CAP if cap is None else cap)
+
+
+def _scan(path: Path, data: bytes, cap: int) -> list[dict]:
     if len(data) > cap:
         raise LintError(f"{path.name}'s Document.xml is larger than {cap // (1024 * 1024) or cap} "
                         f"{'MB' if cap >= 1024 * 1024 else 'bytes'}; it was not checked for scripted objects.",
@@ -364,9 +418,20 @@ def scan_python(path: str | Path, cap: int | None = None) -> list[dict]:
             seen.add(key)
             found.append({"object": obj, "type": typ, "module": module, "class": cls})
     try:
-        for ev, el in ET.iterparse(io.BytesIO(data), events=("start", "end")):
-            tag = el.tag
+        for ev, el in ET.iterparse(io.BytesIO(data), events=("start", "end", "start-ns")):
+            if ev == "start-ns":
+                raise LintError(f"{path.name}'s Document.xml declares an XML namespace, which FreeCAD never writes; "
+                                "it was not read.", "Open it only if you trust it: pass allow_python=True "
+                                "(--allow-python).")
+            tag = _local(el.tag)
             if ev == "start":
+                if any(_local(k) != k for k in el.attrib):
+                    raise LintError(f"{path.name}'s Document.xml has a prefixed attribute, which FreeCAD never "
+                                    "writes; it was not read.",
+                                    "Open it only if you trust it: pass allow_python=True (--allow-python).")
+                typ = el.get("type") or ""
+                if "::" in typ and typ.split("::", 1)[0] not in TYPE_MODULES:
+                    add((current if in_data else None) or el.get("name") or "?", typ, typ.split("::", 1)[0])
                 if tag == "ObjectData":
                     in_data = True
                 elif tag == "Object":
@@ -433,9 +498,12 @@ def collect(path: str | Path, exe: str | None = None, timeout: float = TIMEOUT, 
         raise LintError(f"No file at {path}.", "Pass the full path of a .FCStd file.")
     if path.suffix.lower() != ".fcstd":
         raise LintError(f"{path.name} is not a FreeCAD document (.FCStd).", "Save the part with doc.saveAs('part.FCStd').")
-    python = [] if allow_python else scan_python(path)
-    if python:
-        raise _python_refusal(path, python)
+    checked = None
+    if not allow_python:
+        checked = _read_document(path, SCAN_CAP)
+        python = _scan(path, checked, SCAN_CAP)
+        if python:
+            raise _python_refusal(path, python)
     fc = find_freecad(exe)
     if not fc:
         raise LintError("FreeCAD's command line (freecadcmd) was not found.",
@@ -444,9 +512,15 @@ def collect(path: str | Path, exe: str | None = None, timeout: float = TIMEOUT, 
     try:
         res = Path(d) / "facts.json"
         sc = Path(d) / "lint_fcstd.py"
-        sc.write_text(script(str(path), str(res)), encoding="utf-8")
         home = Path(d) / "home"
         home.mkdir()
+        # FreeCAD opens a copy made of exactly the bytes the pre-scan read, never the file itself again
+        if checked is None:
+            target = path
+        else:
+            (Path(d) / "doc").mkdir()
+            target = _checked_copy(path, checked, Path(d) / "doc")
+        sc.write_text(script(str(target), str(res)), encoding="utf-8")
         try:
             r = subprocess.run([fc, str(sc)], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                timeout=timeout, cwd=d, stdin=subprocess.DEVNULL,
@@ -1006,6 +1080,11 @@ COUNT_WORDS = {"count", "counts", "number", "num", "qty", "quantity", "n", "occu
                "holes", "slots", "teeth", "ribs", "spokes", "bolts", "screws", "pins", "fins", "vents", "legs",
                "studs", "posts", "bosses", "notches", "tabs", "clips", "magnets", "blades", "lobes", "fingers"}
 
+#: words that make a dimension's name a size, which win over a count word ("holes_diameter" is a diameter)
+SIZE_WORDS = {"diameter", "diameters", "dia", "diam", "radius", "radii", "width", "length", "height", "depth",
+              "thickness", "thick", "size", "pitch", "spacing", "offset", "distance", "gap", "clearance", "wall",
+              "od", "id", "mm", "wide", "long", "tall", "deep", "high", "span", "chamfer", "fillet", "margin"}
+
 
 def name_tokens(name: str) -> set[str]:
     """The words of a dimension's name: split on anything not a letter or digit and on camelCase, lower case
@@ -1025,7 +1104,7 @@ def check_dimensions(facts: dict, dimensions) -> list[dict]:
         words = name_tokens(d["name"])
         if want == "any" and words & ANGLE_WORDS:
             want = "angle"                                   # "pressure_angle", "draft angle": degrees
-        elif want == "any" and words & COUNT_WORDS and float(v).is_integer():
+        elif want == "any" and words & COUNT_WORDS and not words & SIZE_WORDS and float(v).is_integer():
             want = "count"                                   # "hole_count", "n_teeth": a number of things
         if want == "any":                                    # a size; a count or an angle only when asked
             pool = [c for c in cands if c["kind"] not in ("angle", "count")]

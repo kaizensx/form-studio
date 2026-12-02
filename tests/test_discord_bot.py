@@ -424,7 +424,7 @@ class BotTest(Base):
                                                   "body": "# Steps\n> quoted\n@everyone look", "labels": [{"name": "type:bug"}]}})
         post.workflow_run({"action": "completed", "workflow_run": {
             "conclusion": "failure", "head_branch": "dev", "name": "CI", "html_url": "u", "head_sha": "abcdef1234",
-            "run_number": 9, "head_commit": {"message": "x"}}})
+            "run_number": 9, "head_commit": {"message": "x"}, "head_repository": {"full_name": post.REPO}}})
         post.pull_request({"action": "opened", "pull_request": {
             "title": "Fix", "html_url": "u", "number": 7, "user": {"login": "octo"}, "base": {"ref": "dev"}, "body": "b"}})
         post.discussion({"action": "created", "discussion": {"title": "How?", "html_url": "u", "number": 4, "body": "q",
@@ -436,6 +436,37 @@ class BotTest(Base):
                          ["Issue opened", "CI failed", "Pull request opened", "Discussion", "100 stars on GitHub."])
         self.assertNotIn("@everyone", msgs[0]["content"])
         self.assertEqual({self.fake.chan(c)["name"] for c, v in self.fake.messages.items() if v}, {"github"})
+
+    def test_a_forks_dev_branch_is_never_ci_failed_on_dev(self):
+        run = {"conclusion": "failure", "head_branch": "dev", "name": "CI", "html_url": "u", "head_sha": "abcdef1234",
+               "head_commit": {"message": "join https://discord.gg/scam"}, "head_repository": {"full_name": "evil/form-studio"}}
+        post.workflow_run({"action": "completed", "workflow_run": run})
+        post.workflow_run({"action": "completed", "workflow_run": {**run, "head_repository": None}})
+        self.assertEqual(self.everything(), [])
+
+    def test_excerpts_carry_no_links_or_invites(self):
+        text = ("Look [here](https://evil.example/x) and <https://a.example> or https://b.example/y, www.c.example, "
+                "join discord.gg/abc or https://discord.com/invite/xyz @everyone")
+        out = post.plain(text, 400)
+        for bad in ("evil.example", "a.example", "b.example", "c.example", "discord.gg", "discord.com/invite", "@everyone"):
+            self.assertNotIn(bad, out)
+        self.assertIn("here", out)
+        post.issue({"action": "opened", "issue": {"title": "Crash", "html_url": "u", "number": 3, "user": {"login": "a"},
+                                                  "body": text, "labels": []}})
+        self.assertNotIn("discord.gg", self.said("github")[0]["content"])
+
+    def test_a_discussion_cannot_hide_a_link_or_post_an_invite(self):
+        body = ("# Big heading\n> quote\n-# small\nSee [the docs](https://evil.example/phish \"t\") and "
+                "![img](https://evil.example/i.png) and discord.gg/scam @here")
+        post.discussion({"action": "created", "discussion": {"title": "Idea", "html_url": "https://github.com/d/1",
+                                                             "number": 4, "body": body, "user": {"login": "a"},
+                                                             "category": {"name": "Ideas", "slug": "ideas"}}})
+        posted = [b for m, path, b in self.fake.log if m == "POST" and path.endswith("/threads")][0]["message"]["content"]
+        self.assertIn("the docs (https://evil.example/phish)", posted)        # the address is shown, not hidden
+        self.assertNotIn("](https://evil", posted)
+        self.assertNotIn("discord.gg/scam", posted)
+        self.assertNotIn("@here", posted)
+        self.assertIsNone(re.search(r"^(#|>|-#)", posted, re.M), posted)
 
     def test_a_release_announcement_discussion_is_not_mirrored(self):
         post.discussion({"action": "created", "discussion": {

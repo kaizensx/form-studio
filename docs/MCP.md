@@ -2397,9 +2397,10 @@ angle; "kind" may also be length or count) the values your brief asks for; each 
 segment length, constraint, Pad/Pocket length, pattern occurrences or angle), "solid only" (a face-to-face
 offset, a hole's axis to a face, axis to axis, a cylinder count: true in the solid but no sketch or feature
 holds it), "spreadsheet only", or not carried with the nearest candidates.
-Opening a file in FreeCAD runs the Python its scripted objects carry, so a file with FeaturePython objects
-or Python proxies is refused before FreeCAD starts, naming the objects and modules; allow_python=True opens
-a file you trust anyway.
+Opening a file in FreeCAD runs the Python its scripted objects carry, so a file with FeaturePython objects,
+Python proxies or a type from a module that is not FreeCAD's own is refused before FreeCAD starts, naming
+the objects and modules; FreeCAD then opens a copy of exactly what was checked. allow_python=True opens a
+file you trust anyway.
 
 | Argument | Type | Required |
 |---|---|---|

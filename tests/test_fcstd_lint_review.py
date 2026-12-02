@@ -7,6 +7,7 @@ zips written here with a Document.xml shaped like the ones FreeCAD 1.x saves.
 With FreeCAD's command line (skipped when it is absent): a file FreeCAD itself saved with a FeaturePython is refused,
 and a plain PartDesign file it saved passes the pre-scan.
 """
+import ast
 import json
 import os
 import shutil
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 import zipfile
 from contextlib import redirect_stdout
 from io import StringIO
@@ -141,6 +143,83 @@ class PythonPreScan(unittest.TestCase):
                 fcstd_lint.collect(p, exe=NO_FC)
             self.assertIn(words, str(e.exception), p.name)
 
+    def _refused(self, p, words):
+        with self.assertRaises(fcstd_lint.LintError) as e:
+            fcstd_lint.collect(p, exe=NO_FC)             # never "FreeCAD could not start": refused before
+        self.assertIn(words, str(e.exception), p.name)
+
+    def test_a_default_namespace_cannot_hide_a_proxy(self):
+        p = fcstd(self.dir / "ns.FCStd", CLEAN + [("Odd", "App::DocumentObjectGroup", ("payload", "G"))])
+        with zipfile.ZipFile(p) as z:
+            xml = z.read("Document.xml").decode()
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("Document.xml", xml.replace("<Document ", '<Document xmlns="urn:x" ', 1))
+        self._refused(p, "namespace")
+
+    def test_a_prefixed_python_element_cannot_hide_a_proxy(self):
+        p = fcstd(self.dir / "pfx.FCStd", CLEAN + [("Odd", "App::DocumentObjectGroup", ("payload", "G"))])
+        with zipfile.ZipFile(p) as z:
+            xml = z.read("Document.xml").decode()
+        xml = xml.replace("<Document ", '<Document xmlns:p="urn:x" ', 1).replace("<Python ", "<p:Python ")
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("Document.xml", xml)
+        self._refused(p, "namespace")
+        unbound = self.dir / "unbound.FCStd"           # a prefix with no declaration is not XML at all
+        with zipfile.ZipFile(unbound, "w") as z:
+            z.writestr("Document.xml", xml.replace(' xmlns:p="urn:x"', "", 1))
+        self._refused(unbound, "well-formed")
+
+    def test_two_document_entries_are_refused(self):
+        evil = fcstd(self.dir / "evil.FCStd", CLEAN + [("S", "Part::FeaturePython", ("payload", "Box"))])
+        with zipfile.ZipFile(evil) as z:
+            bad = z.read("Document.xml")
+        p = fcstd(self.dir / "two.FCStd", CLEAN)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")              # zipfile warns about the duplicate name
+            with zipfile.ZipFile(p, "a") as z:
+                z.writestr("Document.xml", bad)
+        self._refused(p, "2 Document.xml")
+        odd = self.dir / "odd.FCStd"
+        with zipfile.ZipFile(odd, "w") as z:
+            z.writestr("Document.xml", "<Document/>")
+            z.writestr("./document.XML", bad)
+        self._refused(odd, "2 Document.xml")
+
+    def test_a_type_from_a_foreign_module_is_refused(self):
+        """FreeCAD imports the module of a type it does not know: "this::Foo" would run `import this`."""
+        p = fcstd(self.dir / "this.FCStd", CLEAN + [("Foo", "this::Foo", None)])
+        rows = {r["object"]: r for r in fcstd_lint.scan_python(p)}
+        self.assertEqual(rows["Foo"]["module"], "this")
+        self._refused(p, "Modules it would import: this")
+        prop = self.dir / "prop.FCStd"                   # a property's type is read the same way
+        with zipfile.ZipFile(fcstd(self.dir / "base.FCStd", CLEAN)) as z:
+            xml = z.read("Document.xml").decode()
+        with zipfile.ZipFile(prop, "w") as z:
+            z.writestr("Document.xml", xml.replace('type="App::PropertyString"', 'type="evil::PropertyX"', 1))
+        self._refused(prop, "evil")
+
+    def test_freecad_opens_a_copy_of_exactly_what_was_scanned(self):
+        p = fcstd(self.dir / "clean.FCStd", CLEAN)
+        with zipfile.ZipFile(p, "a") as z:
+            z.writestr("Body.Shape.brp", b"brep")
+        scanned = zipfile.ZipFile(p).read("Document.xml")
+        seen = {}
+
+        def fake_run(argv, **kw):
+            src = Path(argv[1]).read_text(encoding="utf-8")
+            target = Path(json.loads(ast.literal_eval(src.split("ARGS = json.loads(", 1)[1].split("\n", 1)[0][:-1]))["path"])
+            self.assertNotEqual(target, p.resolve())
+            with zipfile.ZipFile(target) as z:
+                seen["names"] = z.namelist()
+                seen["doc"] = z.read("Document.xml")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        with mock.patch.object(fcstd_lint.subprocess, "run", fake_run), \
+                self.assertRaises(fcstd_lint.LintError):
+            fcstd_lint.collect(p, exe="/fake/freecadcmd")
+        self.assertEqual(seen["doc"], scanned)
+        self.assertEqual(sorted(seen["names"]), ["Body.Shape.brp", "Document.xml"])
+
     def test_read_is_capped(self):
         p = fcstd(self.dir / "big.FCStd", CLEAN)
         self.assertEqual(fcstd_lint.scan_python(p), [])
@@ -203,6 +282,18 @@ class DimensionMatching(unittest.TestCase):
         f = facts(sketch("S", segments=[{"i": 0, "len": 4.0}]))
         row = fcstd_lint.check_dimensions(f, {"bolt count": 4})[0]
         self.assertIs(row["carried"], False, row)                       # a 4 mm line is not 4 bolts
+
+    def test_a_size_word_wins_over_a_count_word(self):
+        """"holes_diameter" is a diameter of 4, not four holes."""
+        circ = [{"i": i, "r": 2.0, "c": [10 * i, 0, 0]} for i in range(4)]
+        f = facts(sketch("S", circles=circ))
+        rows = {r["name"]: r for r in fcstd_lint.check_dimensions(f, {"holes_diameter": 4, "boltsPitch": 4,
+                                                                        "hole_count": 4})}
+        for n in ("holes_diameter", "boltsPitch"):
+            self.assertEqual(rows[n]["kind"], "any", n)
+            self.assertFalse([w for w in rows[n].get("where", []) if "4 circles" in w["at"]], rows[n])
+        self.assertEqual(rows["holes_diameter"]["carried"], True, rows["holes_diameter"])   # the Ø4 circles
+        self.assertEqual(rows["hole_count"]["kind"], "count")
 
 
 class FairCap(unittest.TestCase):

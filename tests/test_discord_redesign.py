@@ -18,6 +18,16 @@ import feed as F  # noqa: E402
 import redesign as R  # noqa: E402
 import scrub  # noqa: E402
 import server as S  # noqa: E402
+import snapshot  # noqa: E402
+
+import re  # noqa: E402
+import socket  # noqa: E402
+import stat  # noqa: E402
+import tempfile  # noqa: E402
+import time  # noqa: E402
+import urllib.error  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
 
 BOT, OWNER = "900", "800"
 NOW = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
@@ -123,16 +133,18 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(by_name(rows_all)["general"]["lose"], 5)
         code = R.digest(rows_all, "all")
         self.assertEqual(code, R.digest(R.with_counts(R.plan(live, recreate=True), audit, "all"), "all"))
+        self.assertNotEqual(code, R.digest(rows_all, "all", 1234))           # a code is bound to its plan's time
         live2, audit2 = self.counts(members_in_general=1)                    # someone wrote since the plan
         self.assertNotEqual(code, R.digest(R.with_counts(R.plan(live2, recreate=True), audit2, "all"), "all"))
         self.assertNotEqual(code, R.digest(rows_all, "bot-owner"))
-        report = R.report(rows_all, "all", "100", True)
-        self.assertIn(f"confirm `REDESIGN-100-{code}`", report)
+        report = R.report(rows_all, "all", "100", True, R.code_for(rows_all, "all", "100", 1234))
+        self.assertIn(f"confirm `REDESIGN-100-1234-{R.digest(rows_all, 'all', 1234)}`", report)
+        self.assertNotIn("REDESIGN-", R.report(rows_all, "all", "100", True))     # no code unless asked
         self.assertIn("of which 0 by other members", report)
 
     def test_apply_stops_when_members_wrote_and_without_the_code(self):
         live, audit = self.counts(members_in_general=2)
-        audit.update(bot_id=BOT, owner_id=OWNER, totals=A.totals(audit["rows"]))
+        audit.update(bot_id=BOT, owner_id=OWNER, totals=A.totals(audit["rows"]), errors=[])
         calls = []
 
         def fake(method, path, body=None, **kw):
@@ -142,10 +154,358 @@ class PlanTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "2 messages by other members"):
                 R.apply("100", audit, "all", "anything", recreate=True, no_members=True)
             live, audit = self.counts()
-            audit.update(bot_id=BOT, owner_id=OWNER, totals=A.totals(audit["rows"]))
-            with self.assertRaisesRegex(SystemExit, "does not match"):
+            audit.update(bot_id=BOT, owner_id=OWNER, totals=A.totals(audit["rows"]), errors=[])
+            with self.assertRaisesRegex(SystemExit, "not a code"):
                 R.apply("100", audit, "all", "REDESIGN-100-wrong", recreate=True, no_members=True)
         self.assertEqual([c for c in calls if c[0] != "GET"], [], "nothing was changed")
+
+
+def audit_of(live, rows=None, errors=None):
+    audit = {"rows": rows or [], "bot_id": BOT, "owner_id": OWNER, "errors": [] if errors is None else errors}
+    audit["totals"] = A.totals(audit["rows"])
+    return audit
+
+
+class FailClosedTest(unittest.TestCase):
+    """redesign-apply never deletes on a count it cannot trust, a stale or wrong code, or for anyone but the owner."""
+
+    def fake(self, live, calls, guild=None, invite=None):
+        def call(method, path, body=None, **kw):
+            calls.append((method, path))
+            if path.endswith("/channels"):
+                return live
+            if path == "/guilds/100":
+                return guild or {}
+            if path.startswith("/invites/"):
+                return invite or {}
+            return {}
+        return call
+
+    def test_a_count_that_stopped_early_is_an_error_not_a_smaller_number(self):
+        pages = [[{"id": str(1000 - i), "author": {"id": "u1"}} for i in range(100)]]
+
+        def call(method, path, body=None, **kw):
+            if "before=" in path:
+                raise R.d.DiscordError("GET: HTTP 500: down")
+            return pages[0]
+        with mock.patch.object(A.d, "call", side_effect=call):
+            with self.assertRaisesRegex(A.d.DiscordError, "stopped early after 100"):
+                A.all_messages("5")
+
+    def test_a_failed_thread_listing_and_media_channels_are_seen(self):
+        chans = [{"id": "1", "name": "gallery", "type": 16}, {"id": "2", "name": "general", "type": 0}]
+
+        def call(method, path, body=None, **kw):
+            if path.endswith("/threads/active"):
+                return {"threads": []}
+            if path.startswith("/channels/1/threads/archived/public"):
+                return {"threads": [{"id": "t1", "name": "a post", "parent_id": "1", "type": 11}], "has_more": False}
+            if "archived/private" in path:
+                raise A.d.DiscordError("GET: HTTP 403: Missing Access")
+            return {"threads": []}
+        errors = []
+        with mock.patch.object(A.d, "call", side_effect=call):
+            found = A.threads_of("100", chans, errors)
+        self.assertEqual([t["id"] for t in found], ["t1"])                   # a media channel's posts are counted
+        self.assertEqual({e["channel"] for e in errors}, {"1", "2"})
+        self.assertIn(16, A.TEXTLIKE)
+        self.assertTrue(A.incomplete({"rows": [], "errors": errors}))
+
+    def test_apply_refuses_an_audit_that_is_not_complete(self):
+        live = live_server()
+        gen = next(c for c in live if c["name"] == "general")
+        for audit in (audit_of(live, [{"id": gen["id"], "name": "general", "thread": False, **A.tally([], BOT, OWNER),
+                                       "error": "stopped early after 300 messages"}]),
+                      audit_of(live, errors=[{"channel": gen["id"], "kind": "archived private threads", "error": "403"}]),
+                      {k: v for k, v in audit_of(live).items() if k != "errors"}):
+            calls = []
+            with mock.patch.object(R.d, "call", side_effect=self.fake(live, calls)), mock.patch("builtins.print"):
+                with self.assertRaisesRegex(SystemExit, "not complete"):
+                    R.apply("100", audit, "all", "x", recreate=True)
+            self.assertEqual(calls, [], "nothing was even read")
+
+    def test_a_wrong_or_stale_code_is_refused_without_showing_the_right_one(self):
+        live = live_server()
+        audit = audit_of(live)
+        rows = R.with_counts(R.plan(live, recreate=True), audit, "all")
+        now = 1_800_000_000
+        good = R.code_for(rows, "all", "100", now - 60)
+        self.assertIsNone(R.check_code(good, rows, "all", "100", now))
+        self.assertRegex(R.check_code(R.code_for(rows, "all", "100", now - 25 * 3600), rows, "all", "100", now), "expired")
+        self.assertRegex(R.check_code(R.code_for(rows, "all", "100", now + 3600), rows, "all", "100", now), "future")
+        self.assertRegex(R.check_code(good[:-1] + "0", rows, "all", "100", now), "does not match")
+        self.assertRegex(R.check_code(good.replace("-100-", "-101-"), rows, "all", "100", now), "not a code")
+        calls, printed = [], []
+        with mock.patch.object(R.d, "call", side_effect=self.fake(live, calls)), \
+                mock.patch("builtins.print", side_effect=lambda *a, **k: printed.append(" ".join(map(str, a)))):
+            with self.assertRaises(SystemExit) as cm:
+                R.apply("100", audit, "all", good[:-1] + "0", recreate=True, now=now)
+        shown = str(cm.exception) + "\n".join(printed)
+        self.assertNotIn(good, shown)
+        self.assertNotIn(good.rsplit("-", 1)[1], shown)
+        self.assertNotIn("REDESIGN-100-", shown)
+        self.assertEqual([c for c in calls if c[0] != "GET"], [])
+
+    def test_only_the_owner_applies_a_redesign(self):
+        self.assertIsNone(R.check_actor({}))                                  # by hand, outside Actions
+        actions = {"GITHUB_ACTIONS": "true"}
+        self.assertIsNone(R.check_actor({**actions, "GITHUB_ACTOR": "kaizensx", "GITHUB_TRIGGERING_ACTOR": "kaizensx"}))
+        for who in ({"GITHUB_ACTOR": "someone"}, {"GITHUB_ACTOR": "kaizensx", "GITHUB_TRIGGERING_ACTOR": "someone"},
+                    {"GITHUB_ACTOR": "kaizensx"}):
+            self.assertRegex(R.check_actor({**actions, **who}), "only kaizensx")
+        calls = []
+        with mock.patch.dict(os.environ, {**actions, "GITHUB_ACTOR": "someone", "GITHUB_TRIGGERING_ACTOR": "someone"}), \
+                mock.patch.object(R.d, "call", side_effect=self.fake(live_server(), calls)):
+            with self.assertRaisesRegex(SystemExit, "only kaizensx"):
+                R.apply("100", audit_of([]), "all", "x")
+        self.assertEqual(calls, [])
+
+    def test_welcome_rules_and_mod_log_are_protected_by_id(self):
+        live = live_server()
+        welcome = next(c for c in live if c["name"] == "welcome")
+        welcome["name"] = "hello-old"                                         # renamed by hand: still the invite's channel
+        rules = next(c for c in live if c["name"] == "rules")
+        protect = {"welcome": welcome["id"], "rules": rules["id"]}
+        rows = by_name(R.plan(live, recreate=True, protect=protect))
+        self.assertEqual((rows["hello-old"]["action"], rows["hello-old"]["to"]), ("rename", "welcome"))
+        self.assertEqual(rows["rules"]["action"], "keep")
+        guides = next(c for c in live if c["name"] == "guides")              # the rules channel is now a forum
+        with self.assertRaisesRegex(ValueError, "must stay"):                  # it would be made again: refused
+            R.plan(live, recreate=True, protect={"welcome": welcome["id"], "rules": guides["id"]})
+        calls = []
+        with mock.patch.object(R.d, "call", side_effect=self.fake(
+                live, calls, guild={"rules_channel_id": rules["id"], "public_updates_channel_id": "x"},
+                invite={"channel": {"id": welcome["id"]}})):
+            self.assertEqual(R.protected("100"), {"rules": rules["id"], "mod-log": "x", "welcome": welcome["id"]})
+
+    def test_a_failure_half_way_stops_safely_and_says_what_was_done(self):
+        live = live_server()
+        audit = audit_of(live)
+        rows = R.with_counts(R.plan(live), audit, "bot-owner")
+        now = time.time()
+        code = R.code_for(rows, "bot-owner", "100", int(now))
+        calls = []
+
+        def call(method, path, body=None, **kw):
+            calls.append((method, path))
+            if method == "DELETE" and len([c for c in calls if c[0] == "DELETE"]) == 2:
+                raise R.d.DiscordError("DELETE: no answer from Discord (TimeoutError)")
+            if method == "GET" and "/messages" in path:
+                raise R.d.DiscordError("GET: no answer from Discord (URLError)")
+            return self.fake(live, [])(method, path, body)
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            with mock.patch.object(R.d, "call", side_effect=call), mock.patch("builtins.print"):
+                with self.assertRaisesRegex(SystemExit, r"stopped safely after (\d+) steps") as cm:
+                    R.apply("100", audit, "bot-owner", code, now=now, state_file=str(state))
+            done = json.loads(state.read_text())
+            n = int(re.search(r"after (\d+) steps", str(cm.exception)).group(1))
+            self.assertEqual(len(done["done"]), n)
+            self.assertTrue(all(x.startswith("deleted #") for x in done["done"]))
+            self.assertIn("URLError", done["stopped"])
+            self.assertNotIn("ran the server setup", done["done"])
+
+
+class NetworkTest(unittest.TestCase):
+    def test_lost_connections_are_retried_and_end_as_a_discord_error(self):
+        attempts = []
+
+        def urlopen(req, timeout=None):
+            attempts.append(req.get_method())
+            raise urllib.error.URLError(ConnectionResetError("reset"))
+        with mock.patch.dict(os.environ, {"DISCORD_BOT_TOKEN": "x" * 30}), \
+                mock.patch.object(R.d.urllib.request, "urlopen", side_effect=urlopen), mock.patch.object(R.d.time, "sleep"):
+            with self.assertRaisesRegex(R.d.DiscordError, "no answer from Discord"):
+                R.d.call("GET", "/x")
+            self.assertEqual(len(attempts), R.d.NET_TRIES)
+            attempts.clear()
+
+            def timeout(req, timeout=None):
+                attempts.append(req.get_method())
+                raise socket.timeout("timed out")
+            with mock.patch.object(R.d.urllib.request, "urlopen", side_effect=timeout):
+                with self.assertRaises(R.d.DiscordError):
+                    R.d.call("POST", "/channels/1/messages", {"content": "x"})
+            self.assertEqual(attempts, ["POST"], "a POST that timed out is not sent twice")
+
+    def test_a_retry_that_then_answers_succeeds(self):
+        n = []
+
+        class Ok:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return b'{"ok": true}'
+
+        def urlopen(req, timeout=None):
+            n.append(1)
+            if len(n) == 1:
+                raise TimeoutError("slow")
+            return Ok()
+        with mock.patch.dict(os.environ, {"DISCORD_BOT_TOKEN": "x" * 30}), \
+                mock.patch.object(R.d.urllib.request, "urlopen", side_effect=urlopen), mock.patch.object(R.d.time, "sleep"):
+            self.assertEqual(R.d.call("GET", "/x"), {"ok": True})
+
+
+class SnapshotTest(unittest.TestCase):
+    def raw(self):
+        everyone_hidden = [{"id": "100", "type": 0, "deny": "1024", "allow": "0"}]
+        member_ow = {"id": "555000111", "type": 1, "allow": "1024", "deny": "0"}
+        msg_ = {"id": "1", "author": {"id": "u7", "username": "alice", "global_name": "Alice"}, "content": "my secret plan",
+                "timestamp": "2026-12-01T00:00:00Z", "attachments": [{"filename": "passport.png"}], "embeds": [],
+                "mentions": [{"id": "u8", "username": "bob"}]}
+        return {
+            "taken": "t", "bot": {"id": BOT, "username": "Form Studio"},
+            "guild": {"id": "100", "name": "Form Studio", "owner_id": "u-owner", "vanity_url_code": "abc"},
+            "bot_member": {"user": {"id": BOT, "username": "Form Studio"}, "roles": ["r1"], "nick": None},
+            "roles": [{"id": "r1", "name": "Maintainer", "permissions": "8"}],
+            "channels": [{"id": "c1", "name": "general", "type": 0, "topic": "hi", "permission_overwrites": [member_ow]},
+                         {"id": "c2", "name": "mod-log", "type": 0, "topic": "reports about @carol",
+                          "permission_overwrites": everyone_hidden},
+                         {"id": "c3", "name": "STAFF", "type": 4, "permission_overwrites": everyone_hidden},
+                         {"id": "c4", "name": "staff-chat", "type": 0, "parent_id": "c3", "permission_overwrites": []}],
+            "active_threads": {"threads": [{"id": "t1", "name": "My private trouble", "parent_id": "c1", "owner_id": "u7"},
+                                           {"id": "t2", "name": "Ban list", "parent_id": "c2", "owner_id": BOT}]},
+            "onboarding": {"prompts": []}, "rules_screening": {"form_fields": []},
+            "automod": [{"id": "a1", "name": "Slurs", "trigger_type": 1, "creator_id": "u-owner", "enabled": True,
+                         "trigger_metadata": {"keyword_filter": ["badword"], "regex_patterns": ["sec(ret)?"]},
+                         "actions": [{"type": 1, "metadata": {}}]}],
+            "events": [{"id": "e1", "name": "Challenge", "creator": {"username": "alice"}, "creator_id": "u7"}],
+            "invites": [{"code": "zzz111", "inviter": {"id": "u7", "username": "alice"}}],
+            "emojis": [{"id": "em", "name": "logo", "user": {"username": "alice"}}], "stickers": [],
+            "webhooks": [{"id": "w1", "type": 1, "channel_id": "c1", "token": "tok", "user": {"username": "alice"},
+                          "url": "https://discord.com/api/webhooks/1/tok"}],
+            "integrations": [{"type": "twitch", "enabled": True, "account": {"name": "alice-stream"},
+                              "user": {"username": "alice"}}],
+            "posts": {"c1": [msg_], "c2": [msg_]},
+            "forum_posts": {"t1": [msg_]},
+        }
+
+    def test_a_snapshot_keeps_structure_and_nothing_about_people(self):
+        snap = snapshot.strip(self.raw(), "100")
+        out = json.dumps(snap)
+        for private in ("my secret plan", "alice", "Alice", "passport", "bob", "u7", "u8", "555000111", "zzz111",
+                        "badword", "sec(ret)", "alice-stream", "u-owner", "My private trouble", "reports about",
+                        "staff-chat", "Ban list", "\"abc\"", "tok"):
+            self.assertNotIn(private, out, private)
+        self.assertEqual(snap["invites"], 1)
+        self.assertEqual(snap["posts"]["c1"][0]["chars"], len("my secret plan"))
+        self.assertNotIn("c2", snap["posts"])                                  # hidden from @everyone: not read
+        hidden = {c["id"]: c for c in snap["channels"] if c.get("hidden")}
+        self.assertEqual(set(hidden), {"c2", "c3", "c4"})
+        self.assertEqual(snap["channels"][0]["member_overwrites"], 1)
+        self.assertEqual(snap["automod"][0]["name"], "Slurs")
+        self.assertEqual([t["id"] for t in snap["active_threads"]], ["t1"])
+
+    def test_the_workflow_uploads_only_what_was_scrubbed(self):
+        wf = (ROOT / ".github/workflows/discord.yml").read_text(encoding="utf-8")
+        self.assertIn("id: scrub", wf)
+        upload = wf.split("actions/upload-artifact")[1].split("\n\n")[0]
+        self.assertIn("steps.scrub.outcome == 'success'", upload)
+
+
+class ScrubFailClosedTest(unittest.TestCase):
+    def test_a_read_only_file_is_still_scrubbed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "discord-x.json"
+            f.write_text(json.dumps({"webhook": {"token": "secret-token-value"}}))
+            f.chmod(stat.S_IRUSR)
+            self.assertEqual(scrub.main([str(f)]), 0)
+            self.assertNotIn("secret-token-value", f.read_text())
+
+    def test_a_file_that_cannot_be_rewritten_is_deleted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "discord-x.json"
+            f.write_text(json.dumps({"token": "secret-token-value"}))
+            with mock.patch.object(scrub, "_rewrite", side_effect=PermissionError("read-only")), \
+                    mock.patch("builtins.print"):
+                self.assertEqual(scrub.main([str(f)]), 0)
+            self.assertFalse(f.exists())
+            f.write_text(json.dumps({"token": "secret-token-value"}))
+            with mock.patch.object(scrub, "_rewrite", side_effect=PermissionError("read-only")), \
+                    mock.patch.object(Path, "unlink", side_effect=PermissionError("no")), mock.patch("builtins.print"):
+                self.assertEqual(scrub.main([str(f)]), 1)                   # neither scrubbed nor deleted: fails
+
+
+class WorkflowTest(unittest.TestCase):
+    def test_event_posts_are_never_dropped_and_server_changes_share_one_group(self):
+        wf = (ROOT / ".github/workflows/discord.yml").read_text(encoding="utf-8")
+        group = wf.split("concurrency:", 1)[1].split("jobs:", 1)[0]
+        self.assertIn("github.run_id", group)
+        self.assertIn("'discord-server-change'", group)
+        self.assertIn("startsWith(github.event.inputs.task, 'redesign-')", group)
+        feed = wf.split("\n  feed:", 1)[1]
+        self.assertIn("cancel-in-progress: false", feed.split("steps:")[0])
+        self.assertNotIn("cancel-in-progress: true", wf)
+        self.assertIn("github.triggering_actor != 'kaizensx'", wf)
+
+    def test_the_bot_deploy_pins_wrangler_and_gives_tokens_only_to_steps(self):
+        wf = (ROOT / ".github/workflows/discord-bot.yml").read_text(encoding="utf-8")
+        self.assertNotRegex(wf, r"wrangler@4(?!\.\d+\.\d+)")
+        self.assertIn("WRANGLER: wrangler@4.166.0", wf)
+        job_env = wf.split("    env:", 1)[1].split("    steps:", 1)[0]
+        self.assertNotIn("secrets.", job_env)
+        deploy = wf.split("- name: Deploy", 1)[1].split("- name:", 1)[0]
+        self.assertLess(deploy.index("secret put"), deploy.index("deploy\n"))
+
+
+class IssueRequestTest(unittest.TestCase):
+    class KV:
+        def __init__(self, data):
+            self.data = dict(data)
+
+        def keys(self, prefix):
+            return sorted(k for k in self.data if k.startswith(prefix))
+
+        def get(self, k):
+            return self.data.get(k)
+
+        def put(self, k, v, ttl=None):
+            self.data[k] = v
+
+        def delete(self, k):
+            self.data.pop(k, None)
+
+    def test_nobody_is_pinged_and_no_other_issue_is_linked(self):
+        pay = F.issue_payload({"title": "@octocat broke kaizensx/form-studio#1", "link": "l",
+                               "body": "cc @someone @my-org/team see other/repo#12 and GH-3, mail a@b.c <@123>"})
+        for bad in ("@octocat", "@someone", "@my-org/team", "other/repo#12", "form-studio#1", "GH-3", "<@123>"):
+            self.assertNotIn(bad, pay["title"] + pay["body"], bad)
+        self.assertIn("octocat", pay["title"])
+
+    def test_caps_a_marker_before_the_post_and_one_failure_does_not_block(self):
+        reqs = {f"issue-req:{t}": json.dumps({"thread": t, "user": "u1" if t < "t4" else f"u{t}", "title": t, "body": "b",
+                                              "link": "l"}) for t in ("t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9")}
+        kv = self.KV(reqs)
+        posted = []
+
+        def gh(method, path, body=None):
+            self.assertEqual(kv.get(f"issue-pending:{body['title']}"), "2026-12-02", "the marker is written first")
+            if body["title"] == "t5":
+                raise urllib.error.HTTPError("u", 502, "bad gateway", {}, None)
+            posted.append(body["title"])
+            return {"number": len(posted), "title": body["title"], "html_url": "h"}
+        fake_d = mock.MagicMock()
+        fake_d.DiscordError = RuntimeError
+        with mock.patch.object(F, "gh", side_effect=gh), mock.patch.dict(sys.modules, {"discord_api": fake_d}), \
+                mock.patch("builtins.print"):
+            out = F.process_issue_requests(kv, False, today="2026-12-02")
+        self.assertEqual(out["failed"], 1)                                     # t5 failed, the queue went on
+        self.assertEqual(posted, ["t1", "t2", "t3", "t4", "t6"])               # five a run: three for u1, then others
+        self.assertEqual(out["opened"], 5)
+        self.assertEqual(kv.get("issue-user:u1:2026-12-02"), "3")
+        self.assertIn("issue-req:t7", kv.data)                                  # waits for the next run
+        self.assertNotIn("issue-pending:t5", kv.data)                           # GitHub said no: tried again next run
+        kv.data["issue-pending:t7"] = "2026-12-01"                              # a run that stopped after posting
+        with mock.patch.object(F, "gh", side_effect=AssertionError("never posted twice")), \
+                mock.patch.dict(sys.modules, {"discord_api": fake_d}), mock.patch("builtins.print"):
+            out = F.process_issue_requests(kv, False, today="2026-12-02")
+        self.assertEqual(out["skipped"], 1)
+        self.assertNotIn("issue-req:t7", kv.data)
 
 
 class WipeTest(unittest.TestCase):

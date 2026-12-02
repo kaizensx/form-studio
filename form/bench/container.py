@@ -85,8 +85,13 @@ def _dk(*args, check=True, timeout=None, input=None, env=None) -> subprocess.Com
 # Variables the docker client reads for itself (where the daemon is, its config and contexts): a container's own value
 # for one of these (HOME=/home/agent) must never become the client's, or docker loses its daemon. They hold no secret,
 # so they go on the command line as NAME=value; everything else goes by name, its value in the client's environment.
+# The proxy variables are the client's too (docker reaches a remote daemon and registries through them): a container's
+# HTTPS_PROXY (the bench's egress proxy) must not become the client's, so they go inline, in both spellings. A proxy
+# URL with a user or password in it would put that secret on the command line, so it is refused.
+PROXY_VARS = {"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "no_proxy",
+              "all_proxy"}
 CLIENT_VARS = {"HOME", "PATH", "USER", "TMPDIR", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "DOCKER_HOST", "DOCKER_CONFIG",
-               "DOCKER_CONTEXT", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY"}
+               "DOCKER_CONTEXT", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY"} | PROXY_VARS
 
 
 def env_args(env: dict | None) -> tuple[list[str], dict | None]:
@@ -98,6 +103,8 @@ def env_args(env: dict | None) -> tuple[list[str], dict | None]:
     args, carried = [], {}
     for k, v in env.items():
         if k in CLIENT_VARS:
+            if k in PROXY_VARS and "@" in str(v).split("//", 1)[-1].split("/", 1)[0]:
+                raise ContainerError(f"{k} carries a user or password; give the container a proxy without one.")
             args += ["-e", f"{k}={v}"]
         else:
             args += ["-e", k]

@@ -8,7 +8,11 @@ It reads GitHub with the workflow's own GITHUB_TOKEN (public data: the repositor
 and writes one JSON value, "feed", to the worker's KV namespace (form-studio-bot-state) through Cloudflare's API.
 The numbers are the same public ones the marketing collection uses (stars, forks, release downloads); nothing from
 the app's statistics. --issues also turns the requests members made with `/issue open` (KV keys issue-req:*) into
-GitHub issues, posts each link in its Discord post and tags it "On GitHub"; that needs `issues: write`.
+GitHub issues, posts each link in its Discord post and tags it "On GitHub"; that needs `issues: write`. At most
+ISSUES_PER_RUN issues are opened per run and ISSUES_PER_USER_DAY per member per day; the rest wait for the next run.
+An issue's text never mentions anyone or links another repository's issues (no @user, @org/team or owner/repo#N), a
+marker is written before each issue is opened so a run that stops half way never opens it twice, and one request that
+fails does not hold up the others.
 """
 from __future__ import annotations
 
@@ -33,6 +37,9 @@ RELEASE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 STATUS_WORKFLOWS = [("CI", "Tests"), ("Interface tests", "Interface"), ("Desktop app", "Desktop app"),
                     ("Nightly", "Nightly"), ("Website", "Website"), ("Parametric CAD Bench", "CAD Bench")]
 ISSUE_LABEL = "from-discord"
+ISSUES_PER_RUN = 5
+ISSUES_PER_USER_DAY = 3
+ZWSP = "\u200b"
 
 
 # ---- HTTP ----------------------------------------------------------------------------------------------------------
@@ -69,8 +76,9 @@ class KV:
             raise SystemExit(f"no KV namespace {KV_TITLE}: deploy the bot first (Actions › Discord bot)")
         self.base = f"{base}/{ns}"
 
-    def put(self, key: str, value: str):
-        http("PUT", f"{self.base}/values/{urllib.parse.quote(key, safe='')}", self.h, raw=value.encode())
+    def put(self, key: str, value: str, ttl: int | None = None):
+        q = f"?expiration_ttl={int(ttl)}" if ttl else ""
+        http("PUT", f"{self.base}/values/{urllib.parse.quote(key, safe='')}{q}", self.h, raw=value.encode())
 
     def get(self, key: str):
         try:
@@ -141,11 +149,22 @@ def stats_text(feed: dict, members: int | None) -> str:
     return "\n".join(lines)
 
 
+def _brackets(text: str) -> str:
+    return str(text).replace("[", "(").replace("]", ")")
+
+
+def neutral(text: str) -> str:
+    """Text that pings nobody and links no other issue on GitHub: @user and @org/team, owner/repo#N and GH-N."""
+    text = re.sub(r"@(?=[A-Za-z0-9])", "@" + ZWSP, text)
+    text = re.sub(r"(?<=[A-Za-z0-9_.-])/([A-Za-z0-9_.-]+)#(?=\d)", lambda m: f"/{m.group(1)}#{ZWSP}", text)
+    return re.sub(r"(?i)\bGH-(?=\d)", "GH-" + ZWSP, text)
+
+
 def issue_payload(req: dict) -> dict:
     """The GitHub issue a member asked for with /issue open: their post's title and first message, a link back."""
     body = (req.get("body") or "").strip() or "(no text in the post)"
-    body = re.sub(r"<@!?&?\d+>", "@someone", body)[:6000]
-    return {"title": (req.get("title") or "Report from Discord")[:200],
+    body = neutral(re.sub(r"<@!?&?\d+>", "someone", body))[:6000]
+    return {"title": neutral(req.get("title") or "Report from Discord")[:200],
             "body": f"{body}\n\n---\nCopied from the Form Studio Discord, with the author's consent: {req['link']}\n",
             "labels": [ISSUE_LABEL]}
 
@@ -207,42 +226,74 @@ def update_stats(feed: dict, dry: bool):
         d.call("POST", f"/channels/{ch['id']}/messages", body)
 
 
-def process_issue_requests(kv: KV, dry: bool):
-    import discord_api as d  # noqa: PLC0415
+def process_issue_requests(kv: KV, dry: bool, today: str | None = None) -> dict:
+    """Open the issues members asked for, within the caps. Returns {opened, waiting, failed, skipped}."""
+    today = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    out = {"opened": 0, "waiting": 0, "failed": 0, "skipped": 0}
     for key in kv.keys("issue-req:"):
-        req = kv.get(key)
-        if isinstance(req, str):
-            req = json.loads(req)
-        if not req:
-            continue
-        thread = req["thread"]
-        if kv.get(f"issue-done:{thread}"):
-            kv.delete(key)
-            continue
-        pay = issue_payload(req)
-        print(("would open" if dry else "open") + f" an issue for the post {thread}: {pay['title']}")
-        if dry:
-            continue
         try:
-            made = gh("POST", f"/repos/{REPO}/issues", pay)
-        except urllib.error.HTTPError as e:
-            if e.code != 422:
-                raise
-            made = gh("POST", f"/repos/{REPO}/issues", {k: v for k, v in pay.items() if k != "labels"})
-        kv.put(f"issue-done:{thread}", str(made["number"]))
+            _one_request(kv, key, dry, today, out)
+        except Exception as e:  # noqa: BLE001  one request that fails never holds up the others
+            out["failed"] += 1
+            print(f"::warning::the issue request {key}: {type(e).__name__}: {str(e)[:160]}")
+    print(f"issue requests: {out}")
+    return out
+
+
+def _one_request(kv: KV, key: str, dry: bool, today: str, out: dict):
+    import discord_api as d  # noqa: PLC0415
+    req = kv.get(key)
+    if isinstance(req, str):
+        req = json.loads(req)
+    if not req:
+        return
+    thread = req["thread"]
+    if kv.get(f"issue-done:{thread}"):
         kv.delete(key)
-        try:
-            d.call("POST", f"/channels/{thread}/messages", {
-                "content": f"**On GitHub:** [#{made['number']} {made['title']}]({made['html_url']}). Follow it there; "
-                           "this post is updated when it is fixed.", "flags": d.NO_LINK_PREVIEWS,
-                "allowed_mentions": {"parse": []}})
-            t = d.call("GET", f"/channels/{thread}")
-            forum = d.call("GET", f"/channels/{t['parent_id']}")
-            tag = next((x["id"] for x in forum.get("available_tags", []) if x["name"] == "On GitHub"), None)
-            if tag and tag not in (t.get("applied_tags") or []):
-                d.call("PATCH", f"/channels/{thread}", {"applied_tags": [*(t.get("applied_tags") or []), tag][:5]})
-        except d.DiscordError as e:
-            print(f"  the Discord post: {str(e)[:160]}")
+        return
+    if kv.get(f"issue-pending:{thread}"):         # an earlier run stopped between opening it and saying so
+        print(f"::warning::the post {thread} may already be on GitHub (an earlier run stopped half way); "
+              "it is not opened again: check the issues labelled from-discord")
+        kv.delete(key)
+        out["skipped"] += 1
+        return
+    if out["opened"] >= ISSUES_PER_RUN:
+        out["waiting"] += 1
+        return
+    user_key = f"issue-user:{req.get('user') or 'unknown'}:{today}"
+    used = int(kv.get(user_key) or 0)
+    if used >= ISSUES_PER_USER_DAY:
+        out["waiting"] += 1
+        return
+    pay = issue_payload(req)
+    print(("would open" if dry else "open") + f" an issue for the post {thread}: {pay['title']}")
+    if dry:
+        return
+    kv.put(f"issue-pending:{thread}", today, ttl=30 * 86400)
+    kv.put(user_key, str(used + 1), ttl=2 * 86400)
+    try:
+        made = gh("POST", f"/repos/{REPO}/issues", pay)
+    except urllib.error.HTTPError as e:
+        if e.code != 422:
+            kv.delete(f"issue-pending:{thread}")       # GitHub refused it: nothing was opened, try again next run
+            raise
+        made = gh("POST", f"/repos/{REPO}/issues", {k: v for k, v in pay.items() if k != "labels"})
+    out["opened"] += 1
+    kv.put(f"issue-done:{thread}", str(made["number"]))
+    kv.delete(f"issue-pending:{thread}")
+    kv.delete(key)
+    try:
+        d.call("POST", f"/channels/{thread}/messages", {
+            "content": f"**On GitHub:** [#{made['number']} {_brackets(made['title'])}]({made['html_url']}). Follow it there; "
+                       "this post is updated when it is fixed.", "flags": d.NO_LINK_PREVIEWS,
+            "allowed_mentions": {"parse": []}})
+        t = d.call("GET", f"/channels/{thread}")
+        forum = d.call("GET", f"/channels/{t['parent_id']}")
+        tag = next((x["id"] for x in forum.get("available_tags", []) if x["name"] == "On GitHub"), None)
+        if tag and tag not in (t.get("applied_tags") or []):
+            d.call("PATCH", f"/channels/{thread}", {"applied_tags": [*(t.get("applied_tags") or []), tag][:5]})
+    except d.DiscordError as e:
+        print(f"  the Discord post: {str(e)[:160]}")
 
 
 def main():

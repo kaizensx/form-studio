@@ -4,6 +4,8 @@ inputs reaching the workflow's scripts through the environment, and the images a
 
 No docker and no network: docker is replaced by fakes that record what would run. Keys here are made up.
 """
+import json
+import os
 import re
 import subprocess
 import sys
@@ -71,6 +73,53 @@ class Scrub(unittest.TestCase):
             self.assertNotIn(FAKE_KEY, log)
             self.assertNotIn("sk-ant-", log)
 
+    def test_a_read_only_file_is_still_scrubbed(self):
+        """MEDIUM 4: a write error never leaves the key in a kept file."""
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "agent.log"
+            f.write_text(f"key {FAKE_KEY}", encoding="utf-8")
+            f.chmod(0o444)
+            self.assertEqual(cadbench.scrub_secrets(Path(d), {"ANTHROPIC_API_KEY": FAKE_KEY}), 1)
+            self.assertNotIn(FAKE_KEY, f.read_text(encoding="utf-8"))
+
+    def test_a_file_that_cannot_be_rewritten_is_deleted_or_the_scrub_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "agent.log"
+            f.write_text(f"key {FAKE_KEY}", encoding="utf-8")
+            env = {"ANTHROPIC_API_KEY": FAKE_KEY}
+            no = mock.Mock(side_effect=PermissionError("read-only"))
+            with mock.patch.object(Path, "write_bytes", no), mock.patch.object(Path, "chmod", no), \
+                    mock.patch.object(cadbench.tempfile, "mkstemp", no):
+                with mock.patch.object(Path, "unlink", no), self.assertRaises(cadbench.BenchError):
+                    cadbench.scrub_secrets(Path(d), env)
+                self.assertTrue(f.exists())
+                self.assertEqual(cadbench.scrub_secrets(Path(d), env), 1)
+            self.assertFalse(f.exists())
+
+    def test_a_run_that_raises_keeps_its_results(self):
+        """MEDIUM 4: results.json is written even when the run raises, the unfinished task listed to run again."""
+        with tempfile.TemporaryDirectory() as d:
+            _tasks(Path(d) / "tasks", 2)
+            out = Path(d) / "out"
+
+            def boom(*a, **k):
+                raise KeyboardInterrupt
+
+            with mock.patch.object(cadbench, "run_agent", boom), self.assertRaises(KeyboardInterrupt):
+                cadbench.run(Path(d) / "tasks", "standin", out=out, sandbox="host")
+            res = json.loads((out / "results.json").read_text(encoding="utf-8"))
+            self.assertEqual(sorted(res["requeue"]), ["t000", "t001"])
+            self.assertTrue(res["stopped"])
+
+    def test_workflow_uploads_only_what_was_scrubbed(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        scrub = text.index("scrub_secrets('out')")
+        step = text[text.rindex("- name:", 0, scrub):scrub]
+        self.assertIn("id: scrub", step)
+        upload = text.index("name: cadbench-task-${{ matrix.task }}")
+        head = text[text.rindex("- if:", 0, upload):upload]
+        self.assertIn("steps.scrub.outcome == 'success'", head)
+
     def test_workflow_scrubs_before_upload(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         scrub = text.index("scrub_secrets('out')")
@@ -102,7 +151,39 @@ class DockerEnv(unittest.TestCase):
         self.assertFalse(any(FAKE_KEY in a for a in seen["argv"]))
         self.assertIn("ANTHROPIC_API_KEY", seen["argv"])
         self.assertEqual(seen["env"]["ANTHROPIC_API_KEY"], FAKE_KEY)
-        self.assertEqual(seen["env"]["HOME"], "/home/agent")
+        # HOME is the docker client's own variable: the container's value goes inline, the client keeps its own.
+        i = seen["argv"].index("HOME=/home/agent")
+        self.assertEqual(seen["argv"][i - 1], "-e")
+        self.assertEqual(seen["env"].get("HOME"), os.environ.get("HOME"))
+
+    def test_proxy_variables_stay_the_clients(self):
+        """The egress proxy is the container's; the docker client keeps its own proxy settings."""
+        seen = {}
+
+        def fake_run(argv, **kw):
+            seen["argv"], seen["env"] = argv, kw.get("env")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        proxy = "http://form-egress:3128"
+        env = {"ANTHROPIC_API_KEY": FAKE_KEY, "HTTPS_PROXY": proxy, "https_proxy": proxy, "HTTP_PROXY": proxy,
+               "http_proxy": proxy, "NO_PROXY": "localhost", "no_proxy": "localhost"}
+        mine = {"HTTPS_PROXY": "http://corp:8080", "NO_PROXY": "docker.local"}
+        with mock.patch.object(C, "docker", lambda: "/usr/bin/docker"), \
+                mock.patch.object(C.subprocess, "run", fake_run), mock.patch.dict(os.environ, mine):
+            self._box().sh("true", env=env)
+            for k in ("HTTPS_PROXY", "NO_PROXY"):
+                self.assertEqual(seen["env"].get(k), mine[k])
+            for k in ("https_proxy", "HTTP_PROXY", "http_proxy", "no_proxy"):
+                self.assertEqual(seen["env"].get(k), os.environ.get(k))
+        self.assertIn(f"HTTPS_PROXY={proxy}", seen["argv"])
+        self.assertIn("no_proxy=localhost", seen["argv"])
+
+    def test_a_proxy_with_a_password_never_goes_on_the_command_line(self):
+        with mock.patch.object(C, "docker", lambda: "/usr/bin/docker"), \
+                mock.patch.object(C.subprocess, "run", mock.Mock()) as run:
+            with self.assertRaises(C.ContainerError):
+                self._box().sh("true", env={"HTTPS_PROXY": "http://me:s3cret@proxy:3128"})
+        run.assert_not_called()
 
     def test_popen_keeps_values_off_the_command_line(self):
         seen = {}
