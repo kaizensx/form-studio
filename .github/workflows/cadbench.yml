@@ -153,6 +153,7 @@ jobs:
           # the agent's own data folder can be large; what an audit needs is kept, the meshes are not
           find out/trials -path '*/form-data/*' \( -name '*.stl' -o -name '*.glb' -o -name '*.obj' -o -name '*.3mf' \) -delete || true
       - name: No credential in what is uploaded
+        id: scrub
         if: always()
         env:
           PY: ${{ steps.form.outputs.python }}
@@ -166,7 +167,8 @@ jobs:
           name: ${{ env.COST_NAME || format('cadbench-cost-{0}-0', matrix.task) }}
           path: cost
           retention-days: 30
-      - if: always()
+      # only what the scrub went through: a file it could neither rewrite nor delete fails it, and nothing is sent
+      - if: always() && steps.scrub.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cadbench-task-${{ matrix.task }}

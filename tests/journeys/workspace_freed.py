@@ -26,6 +26,11 @@ heap in use is then level (Mac +0.02, Linux -0.08 MB a cycle over 14 to 18 cycle
 about 1 MB a cycle. The journey's own polling once compiled a QML expression each time (form/app/uitest.py _expr).
 FORM_FREED_LAX=1 reports without holding; FORM_FREED_HEAP=<folder> writes macOS `heap -s` and `vmmap -summary` at
 cycle 3 and the last.
+
+Last, Store.opening (a design on its way: Main.qml keeps the GPU caches while it is true) ends without a change of
+screen, well before its 20 s guard: a design that fails to open from Home, the conversation of the design already in
+front opened again, and the design in front opened again. It once stayed true in each, and the caches were then never
+let go of for the rest of the session.
 """
 import gc
 import os
@@ -124,4 +129,24 @@ def run(ui):
     ui.check(len({r[6] for r in rows[1:]}) == 1, f"no Python object QML made is left behind: {[r[6] for r in rows]}")
     if os.environ.get("FORM_FREED_LAX") != "1":
         ui.check(per <= GROW_MB, f"resident memory grows {per:.2f} MB a cycle after the first two (at most {GROW_MB})")
+    opening_ends(ui, c["id"])
     ui.no_warnings()
+
+
+def opening_ends(ui, conv):
+    """Store.opening ends when nothing changes screen (each well inside its 20 s safety guard)."""
+    def ended(what):
+        ui.wait_until(lambda: ui.js("Store.opening") is False, 5, f"Store.opening ends: {what}")
+        ui.check(ui.js("Store.opening") is False, f"Store.opening ends: {what}")
+    ui.run_js_queued("Store.open('no-such-design')")
+    ended("a design that fails to open from Home")
+    ui.wait_until(lambda: ui.store.get("screen") == "home", 10, "Home after the failed open")
+    ui.run_js_queued("Store.talkOpen = true; Store.openConv(%r)" % conv)
+    ui.wait_until(lambda: ui.js("Store.screen === 'work' && !!Store.viewer && !!Store.data") is True, 60, "the design")
+    ended("the design's conversation")
+    ui.run_js_queued("Store.openConv(%r)" % conv)
+    ended("the conversation of the design in front, opened again")
+    ui.run_js_queued("Store.open(Store.pid)")
+    ended("the design in front, opened again")
+    ui.run_js_queued("Store.home()")
+    settle_home(ui)

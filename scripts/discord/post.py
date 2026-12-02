@@ -59,11 +59,18 @@ def short(text: str, n: int = 600) -> str:
     return text if len(text) <= n else text[: n - 1].rsplit(" ", 1)[0] + "…"
 
 
+INVITE = re.compile(r"(?i)\b(?:https?://)?(?:www\.)?(?:discord(?:app)?\.com/invite|discord\.gg|discord\.me|dsc\.gg)/\S+")
+BARE_URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
+
+
 def plain(text: str, n: int = 300) -> str:
-    """Someone's text as one calm line: no markdown that could start a heading, a quote or a ping."""
+    """Someone's text as one calm line: no markdown that could start a heading, a quote or a ping, and no links: an
+    excerpt never carries a URL or an invite (the post links to the original on GitHub)."""
     text = re.sub(r"```.*?```", " ", short(text, 4 * n), flags=re.S)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<(https?://[^>\s]*)>", r"\1", text)
+    text = BARE_URL.sub("[link]", INVITE.sub("[invite]", text))
     text = re.sub(r"\s+", " ", re.sub(r"^[#>\-*\s]+", "", text, flags=re.M)).strip()
     text = text.replace("@", "@​")
     return text if len(text) <= n else text[: n - 1].rsplit(" ", 1)[0] + "…"
@@ -71,6 +78,18 @@ def plain(text: str, n: int = 300) -> str:
 
 def link(text: str, url: str) -> str:
     return f"[{text.replace('[', '(').replace(']', ')')}]({url})"
+
+
+def body_text(text: str, n: int) -> str:
+    """Someone's longer text (a discussion) kept as markdown for a forum post, made safe: a masked link shows where it
+    goes ("text (https://…)"), an invite to another server is removed, a heading or quote cannot start a line, and
+    nobody is pinged."""
+    text = short(text, n)
+    text = re.sub(r"!\[([^\]]*)\]\(([^)\s]*)[^)]*\)", r"\1 (\2)", text)
+    text = re.sub(r"\[([^\]]*)\]\(([^)\s]*)[^)]*\)", r"\1 (\2)", text)
+    text = INVITE.sub("[invite]", text)
+    text = re.sub(r"(?m)^(\s*)([#>]|-#)", r"\1\\\2", text)
+    return text.replace("@", "@\u200b")
 
 
 def say(ch: str, text: str, **kw) -> list[dict]:
@@ -223,10 +242,11 @@ def discussion(ev):
 
 def _forum(forum_id, x, tag):
     tags = {t["name"]: t["id"] for t in d.call("GET", f"/channels/{forum_id}").get("available_tags", [])}
-    text = f"{short(x.get('body', ''), 1500)}\n\nPosted on GitHub by {x['user']['login']}: {link('join the discussion', x['html_url'])}"
+    text = (f"{body_text(x.get('body', ''), 1500)}\n\nPosted on GitHub by {x['user']['login'].replace('@', '')}: "
+            f"{link('join the discussion', x['html_url'])}")
     d.call("POST", f"/channels/{forum_id}/threads", {
         "name": x["title"][:100], "applied_tags": [tags[tag]] if tag in tags else [],
-        "message": {"content": text.replace("@", "@​")[:d.LIMIT], "flags": d.NO_LINK_PREVIEWS,
+        "message": {"content": text[:d.LIMIT], "flags": d.NO_LINK_PREVIEWS,
                     "allowed_mentions": {"parse": []}}})
 
 
@@ -293,6 +313,8 @@ def workflow_run(ev):
     if w.get("conclusion") not in ("failure", "timed_out"):
         return
     if w.get("head_branch") not in ("main", "dev"):
+        return
+    if (w.get("head_repository") or {}).get("full_name") != REPO:   # a fork's own "dev" is not ours
         return
     msg = (w.get("head_commit") or {}).get("message", "").splitlines()[0] if w.get("head_commit") else ""
     say("github", f"**{w['name']} failed** on `{w['head_branch']}` · `{w['head_sha'][:7]}` {plain(msg, 160)} · "

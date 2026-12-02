@@ -7,8 +7,10 @@
 # runs in #cad-bench, the rest in #github.
 # The redesign (scripts/discord/redesign.py): "audit" counts the messages per channel (reads only); "redesign-plan"
 # adds what the new layout would keep, rename, delete and make again, and prints a confirmation code;
-# "redesign-apply" does exactly that plan, and only with its code. Snapshots, counts and plans are kept as artifacts,
-# scrubbed of tokens first (scripts/discord/scrub.py).
+# "redesign-apply" does exactly that plan, only with its code and only for kaizensx. Snapshots, counts and plans are
+# kept as artifacts: a snapshot holds the server's structure only (no message text, names, member ids, invites or
+# AutoMod keywords, nothing from a channel hidden from @everyone), and every file is scrubbed of tokens first
+# (scripts/discord/scrub.py); nothing is uploaded unless the scrub succeeded.
 # The feed (scripts/discord/feed.py, job "feed"): every half hour, on a release and after a watched run, the latest
 # release, the builds, the issues and the public numbers go to the bot's KV store (for /release, /status, /issue) and to
 # #stats; the /issue open requests members agreed to become GitHub issues (the workflow's own token, issues: write).
@@ -64,8 +66,17 @@ on:
 permissions:
   contents: read
 
+# GitHub keeps only one waiting run per group, so a busy group drops runs: every event run (a release, an issue, a
+# finished workflow) has a group of its own and is never dropped; the tasks that change the server (setup and the
+# redesign) share one group, so they never run at the same time
 concurrency:
-  group: discord-${{ github.event_name }}-${{ github.event.inputs.task || 'event' }}
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch'
+         && (github.event.inputs.task == 'setup' || startsWith(github.event.inputs.task, 'redesign-'))
+         && 'discord-server-change')
+        || (github.event_name == 'workflow_dispatch' && format('discord-task-{0}', github.event.inputs.task))
+        || (github.event_name == 'schedule' && format('discord-schedule-{0}', github.event.schedule))
+        || format('discord-{0}-{1}', github.event_name, github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -90,6 +101,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - name: Only the owner applies a redesign
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'redesign-apply' && (github.actor != 'kaizensx' || github.triggering_actor != 'kaizensx') }}
+        run: |
+          echo "::error title=Redesign not applied::Only kaizensx can apply a redesign. Nothing was changed."
+          exit 1
       - name: Post
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
@@ -127,6 +143,7 @@ jobs:
             *) python scripts/discord/post.py event ;;
           esac
       - name: Scrub tokens from what is kept
+        id: scrub
         if: ${{ always() && github.event_name == 'workflow_dispatch' }}
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
@@ -134,7 +151,7 @@ jobs:
       # the server before and after a setup or the redesign (or a plain snapshot), the counts and the plan, kept 90
       # days: compare or roll back from them
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && github.event_name == 'workflow_dispatch' && github.event.inputs.task != 'release' && github.event.inputs.task != 'retract' && github.event.inputs.task != 'digest' && github.event.inputs.task != 'helpdesk' }}
+        if: ${{ always() && steps.scrub.outcome == 'success' && github.event_name == 'workflow_dispatch' && github.event.inputs.task != 'release' && github.event.inputs.task != 'retract' && github.event.inputs.task != 'digest' && github.event.inputs.task != 'helpdesk' }}
         with:
           name: discord-snapshot-${{ github.run_number }}
           path: discord-*.json
@@ -150,9 +167,9 @@ jobs:
       contents: read
       actions: read                # the latest runs of the watched workflows
       issues: write                # the /issue open requests members agreed to
-    concurrency:
+    concurrency:              # one feed at a time; a waiting run is never cancelled half way through opening issues
       group: discord-feed
-      cancel-in-progress: true
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

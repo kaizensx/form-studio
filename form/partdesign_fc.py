@@ -972,33 +972,71 @@ def save_state(doc, path, cells, alias):
     return out
 
 
+def _same_file(a, b):
+    try:
+        return bool(a) and os.path.samefile(a, b)
+    except OSError:
+        return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+class _Private(object):
+    """A document of its own for path: opened here and closed here. When path is already open (the script run as a
+    macro in FreeCAD's window, where the export's own document stays open), a copy is opened instead, so a document
+    someone else opened is never changed or closed."""
+
+    def __init__(self, path):
+        self.path, self.copy, self.doc = path, None, None
+
+    def __enter__(self):
+        import FreeCAD as App
+        src = self.path
+        if any(_same_file(getattr(d, "FileName", ""), self.path) for d in App.listDocuments().values()):
+            import shutil
+            import tempfile
+            fd, self.copy = tempfile.mkstemp(suffix=".FCStd", prefix="form-check-")
+            os.close(fd)
+            shutil.copyfile(self.path, self.copy)
+            src = self.copy
+        self.doc = App.openDocument(src)
+        return self.doc
+
+    def __exit__(self, *exc):
+        import FreeCAD as App
+        try:
+            if self.doc is not None:
+                App.closeDocument(self.doc.Name)
+        finally:
+            if self.copy:
+                try:
+                    os.unlink(self.copy)
+                except OSError:
+                    pass
+        return False
+
+
 def edit(path, cells):
     """Open a saved export, set spreadsheet cells by their alias, recompute: what FreeCAD makes of the edit."""
-    import FreeCAD as App
-    doc = App.openDocument(path)
-    sheet = doc.getObject("Params")
-    for name, value in cells.items():
-        cell = sheet.getCellFromAlias(name)
-        if not cell:
-            raise RuntimeError("no cell named " + name)
-        sheet.set(cell, repr(float(value)))
-    doc.recompute()
-    out = {"ok": True, "freecad": _stats(_solid_of(doc)), "invalid": [o.Name for o in doc.Objects if not o.isValid()]}
-    App.closeDocument(doc.Name)
-    return out
+    with _Private(path) as doc:
+        sheet = doc.getObject("Params")
+        for name, value in cells.items():
+            cell = sheet.getCellFromAlias(name)
+            if not cell:
+                raise RuntimeError("no cell named " + name)
+            sheet.set(cell, repr(float(value)))
+        doc.recompute()
+        return {"ok": True, "freecad": _stats(_solid_of(doc)),
+                "invalid": [o.Name for o in doc.Objects if not o.isValid()]}
 
 
 def check_file(path, parts=1):
     """Open a saved .FCStd again and say what is wrong with it: missing or empty, no solid, an invalid solid, objects
     FreeCAD marks invalid. [] when it is a file with a valid solid in it."""
-    import FreeCAD as App
     if not os.path.isfile(path):
         return ["%s was not written" % os.path.basename(path)]
     if os.path.getsize(path) == 0:
         return ["%s is empty" % os.path.basename(path)]
     problems = []
-    doc = App.openDocument(path)
-    try:
+    with _Private(path) as doc:
         doc.recompute()
         shape = _solid_of(doc)
         if shape.isNull() or not shape.Solids or shape.Volume <= 1e-9:
@@ -1008,8 +1046,6 @@ def check_file(path, parts=1):
         bad = [o.Name for o in doc.Objects if not o.isValid()]
         if bad:
             problems.append("%s: FreeCAD marks %s invalid" % (os.path.basename(path), ", ".join(bad[:8])))
-    finally:
-        App.closeDocument(doc.Name)
     return problems
 
 

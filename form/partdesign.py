@@ -37,6 +37,8 @@ Nothing here imports OCCT at module level; op_partdesign_plan runs in the kernel
 from __future__ import annotations
 
 import ast
+import contextlib
+import hashlib
 import inspect
 import json
 import math
@@ -46,6 +48,15 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:                                     # Windows
+    fcntl = None
+try:
+    import msvcrt
+except ImportError:                                     # not Windows
+    msvcrt = None
 
 HAND_CALLS = {"handsketch": ("extrude", "revolve"), "handfeat": ("fillet", "chamfer", "hole", "pattern", "shell"),
               "handmore": ("sweep", "loft", "rib", "mirror", "draft", "move_face", "thicken", "boolean", "split",
@@ -961,6 +972,12 @@ def summarise(plan: dict, res: dict, params: list, strict: bool = False) -> dict
 
 def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None = None,
            timeout: float = TIMEOUT, strict: bool = True, states: list | None = None) -> dict:
+    """See _export. One export to a file name runs at a time (a second is refused with 409)."""
+    with contextlib.ExitStack() as hold:
+        return _export(st, p, out, edit, timeout, strict, states, hold)
+
+
+def _export(st, p: dict, out, edit, timeout, strict, states, hold: contextlib.ExitStack) -> dict:
     """Write <out>.FCStd (a PartDesign Body), the script that made it and its step solids, built and checked in
     FreeCAD. edit: {parameter key: value} also opens the file, sets those cells, recomputes and reports what FreeCAD
     makes of it, next to Form Studio's own build at those values.
@@ -1023,7 +1040,9 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
     # Everything is written in a pending folder first and moved next to the file only when FreeCAD saved it and it is
     # the design: a refused or failed export leaves the previous export, its script and its steps as they were.
     pending = target.parent / f"{target.stem}_pending"
+    hold.enter_context(_export_lock(target, StudioError))
     _clear_pending(pending, target, StudioError)
+    _make_pending(pending)
     stage_steps, stage_script = pending / steps_dir.name, pending / script.name
     plan = st._k("partdesign_plan", key=st.geometry_key(p, rid, vals), recipe_id=rid, values=vals,
                  out_dir=str(stage_steps), binds=bindings(src), p=p)
@@ -1114,7 +1133,11 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
                           "Nothing was replaced; the steps' report says which step went wrong. The script is kept in "
                           + str(stage_script), status=422, features=summary["features"], script=str(stage_script),
                           final_deviation=fd)
-    _swap_in(pending, target, steps_dir, script, [sv["file"] for sv in states or []])
+    if res2.get("failed"):                               # the kept script's own verdict: it exited 1 for these
+        raise StudioError("Not written: the kept script's own check failed (" + "; ".join(res2["failed"]) + ").",
+                          "Nothing was replaced; the script is kept in " + str(stage_script), status=422,
+                          failed=res2["failed"], script=str(stage_script))
+    _swap_in(pending, target, steps_dir, script, [sv["file"] for sv in states or []], StudioError)
     res2.update(_moved(res2, pending, target.parent))
     for k in ("final_dev", "freecad"):                  # the kept file's own numbers
         if res2.get(k) is not None:
@@ -1160,15 +1183,28 @@ def export(st, p: dict, out: str | os.PathLike | None = None, edit: dict | None 
 
 
 PENDING_OK = {".brep", ".py", ".fcstd", ".fcbak"}
+PENDING_MARK = ".form-export"                         # written in a pending folder this export made, first thing
+PREVIOUS = ".previous"                                # the previous export while the new one is moved in
 
 
 def _clear_pending(pending: Path, target: Path, err) -> None:
     """The pending folder of an export that did not finish (a refusal keeps its script there): removed before the
-    next run, but only when it holds nothing but what an export writes."""
-    if not pending.exists():
+    next run, but only when this export made it (its marker is there) and it holds nothing but what an export
+    writes. A folder of the same name without the marker is the person's own and is never touched."""
+    if not pending.exists() and not pending.is_symlink():
         return
+    if pending.is_symlink() or not pending.is_dir() or not (pending / PENDING_MARK).is_file():
+        raise err(f"{pending.name} exists and is not a folder this export made; it is left as it is.",
+                  "Choose another file name or folder for the export.", status=409)
+    back = pending / PREVIOUS
+    if back.exists() and any(back.iterdir()):
+        raise err(f"{pending.name} holds the previous export ({PREVIOUS}), which could not be put back after a "
+                  "failed replace; it is left as it is.",
+                  f"Move the files in {back} back next to {target.name} (or delete them), then export again.",
+                  status=409)
     for f in pending.rglob("*"):
-        if "__pycache__" in f.relative_to(pending).parts or f.suffix.lower() == ".pyc":
+        rel = f.relative_to(pending).parts
+        if "__pycache__" in rel or f.suffix.lower() == ".pyc" or rel[0] in (PENDING_MARK, PREVIOUS):
             continue                                    # Python's own cache of the script, never the person's
         if f.is_file() and (f.suffix.lower() not in PENDING_OK or
                             (f.suffix == ".py" and MARK not in f.read_text(encoding="utf-8", errors="replace")[:400])):
@@ -1177,16 +1213,84 @@ def _clear_pending(pending: Path, target: Path, err) -> None:
     shutil.rmtree(pending)
 
 
-def _swap_in(pending: Path, target: Path, steps_dir: Path, script: Path, states: list) -> None:
-    """Move what the export wrote in the pending folder next to the file, replacing the previous export's."""
-    stage_steps = pending / steps_dir.name
-    if steps_dir.exists():
-        shutil.rmtree(steps_dir)
-    if stage_steps.exists():
-        os.replace(stage_steps, steps_dir)
-    for name in [target.name, script.name, *states]:
-        if (pending / name).exists():
-            os.replace(pending / name, target.parent / name)
+def _make_pending(pending: Path) -> None:
+    pending.mkdir()                                     # under the export lock, after _clear_pending: never there
+    (pending / PENDING_MARK).write_text("Form Studio export in progress; removed when it ends.\n", encoding="utf-8")
+
+
+@contextlib.contextmanager
+def _export_lock(target: Path, err):
+    """One export to a file name at a time, across processes: a second one is refused (409), never interleaved."""
+    d = Path(tempfile.gettempdir()) / "form-export-locks"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / (hashlib.sha256(str(target).casefold().encode("utf-8")).hexdigest()[:32] + ".lock")
+    fd = os.open(f, os.O_RDWR | os.O_CREAT, 0o600)
+    locked = False
+    try:
+        try:
+            if fcntl:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            elif msvcrt:
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            locked = True
+        except OSError:
+            raise err(f"Another export to {target.name} is running.",
+                      "Wait for it to finish, or export to another file name.", status=409) from None
+        yield
+    finally:
+        if locked:
+            try:
+                if fcntl:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                elif msvcrt:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+        os.close(fd)
+
+
+def _swap_in(pending: Path, target: Path, steps_dir: Path, script: Path, states: list, err=None) -> None:
+    """Move what the export wrote in the pending folder next to the file, replacing the previous export's: all or
+    nothing. The previous files are first moved aside (pending/.previous); if any move fails (on Windows, a file
+    open in another program) everything is put back as it was and err (409) says which file could not be replaced."""
+    if err is None:
+        from .studio import StudioError as err
+    here = target.parent
+    back = pending / PREVIOUS
+    back.mkdir(exist_ok=True)
+    names = [steps_dir.name, target.name, script.name, *states]
+    aside, placed, now = [], [], None
+    try:
+        for n in names:
+            now = n
+            new, old = pending / n, here / n
+            if not (new.exists() or n == steps_dir.name):
+                continue                                # nothing new for it: the previous one stays
+            if old.exists() or old.is_symlink():
+                os.replace(old, back / n)
+                aside.append(n)
+            if new.exists():
+                os.replace(new, old)
+                placed.append(n)
+    except OSError as e:
+        lost = []
+        for n in reversed(placed):
+            try:
+                os.replace(here / n, pending / n)
+            except OSError:
+                lost.append(n)
+        for n in reversed(aside):
+            try:
+                os.replace(back / n, here / n)
+            except OSError:
+                lost.append(n)
+        why = e.strerror or type(e).__name__
+        raise err(f"Not written: {now} could not be replaced ({why})."
+                  + (f" These could not be put back and are in {back}: {', '.join(lost)}." if lost else
+                     " The previous export is as it was."),
+                  f"Close {now} in any program that has it open (FreeCAD, a viewer, a sync client) and export again.",
+                  status=409, file=str(here / now)) from None
     shutil.rmtree(pending, ignore_errors=True)
 
 

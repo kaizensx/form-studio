@@ -100,8 +100,13 @@ If you installed an earlier test build of Form Studio, download this release onc
 - **FreeCAD export checks every step at its own size.** A step's deviation is measured against the volume it changes, with a small floor, instead of the whole part's. A 2.4 mm pocket in a 200 mm plate used to pass when FreeCAD left it out or turned it into a boss; now it fails, and the right pocket passes.
 - **A step that changes nothing is empty.** A feature that returns an equal solid goes in as an empty step, so strict no longer refuses it as frozen.
 - **A refused export keeps the previous one.** The export is written in a `<name>_pending` folder and moved next to the file only when FreeCAD saved it and it matches the design. A refused or failed export leaves the previous file, its script and its steps folder as they were, and keeps the failing script in the pending folder.
+  - The pending folder carries a marker; a `<name>_pending` folder of your own, without it, is never cleared or used.
+  - Moving the new export in is all or nothing: a file that cannot be replaced (on Windows, one open in FreeCAD) puts everything back and says which file to close.
+  - Two exports to the same file name never run at once; the second is refused until the first ends.
+  - The kept script's own verdict counts: when it fails its check (a state file without a solid, an edit not applied), the export is an error and nothing is replaced.
+  - Run as a macro in FreeCAD's window, the script checks a copy of the file it saved and never closes or changes a document someone else has open.
 - **No false success.** An export where FreeCAD saved nothing, or saved a Body with no solid or another solid, is an error, with or without strict. A `states[].file` must be a plain `.FCStd` name next to the export. A project name with a line break no longer breaks the export script.
-- **FreeCAD lint.** A dimension counts as an angle only when its name has the word (no longer "rectangle_width"). A whole number is compared with circle and pattern counts only when its kind or name says count. On large files the candidate limit is shared fairly between objects, keeping constraint and feature values first. `--dims @missing.json` is a clean JSON error.
+- **FreeCAD lint.** A dimension counts as an angle only when its name has the word (no longer "rectangle_width"). A whole number is compared with circle and pattern counts only when its kind or name says count, and a size word in the name wins ("holes_diameter" is a diameter). On large files the candidate limit is shared fairly between objects, keeping constraint and feature values first. `--dims @missing.json` is a clean JSON error.
 - **Drawings.**
   - A 16-bit greyscale PNG or TIFF scan is read with its lines.
   - Photos are turned upright by their EXIF orientation, in the drawing reader and `read_document`.
@@ -109,15 +114,30 @@ If you installed an earlier test build of Form Studio, download this release onc
   - In `compare_drawing`, isometric views no longer pull the shared scale, and a view at another sheet scale is placed at its own and marked so.
   - Two pages of one PDF no longer share cached tiles.
 - **Workspace memory without a race.** The window lets go of its 3D caches after a design closes only while Home is in front and no design is on its way, never under a design that is being opened.
+- **A design on its way always arrives or gives up.** The window's note that a design is being opened now ends when the design lands without a change of screen (the design or the conversation already in front, opened again), when it fails to open, and after 20 seconds at the latest. It once stayed on, and the window then kept its 3D caches for the rest of the session.
+- **Complete sources on the module mirror.** GitHub's archive of a commit or tag leaves git submodules out, so OpenSCAD's source (manifold, Clipper2, OpenCSG, mimalloc) and SuperSlicer's (ArcWelderLib, its profiles) were incomplete. The mirror now also carries `SOURCE-OpenSCAD-2026.11.30-edbc49b3-complete.tar.gz` and `SOURCE-SuperSlicer-2.5.59.13-complete.tar.gz` with every submodule, and the `modules-1.1.1` set gained the OpenSCAD source of the commit its programs were built from. A new module build makes the complete archive for any source with submodules, and a version bump names it.
 
 #### Security
 
-- **`inspect_fcstd` does not run a file's code.** Opening a `.FCStd` in FreeCAD runs the Python that its scripted objects carry. A file with FeaturePython objects or Python proxies is now refused before FreeCAD starts, and the refusal names the objects and modules. Pass `allow_python=True` (CLI `--allow-python`) only for a file you trust.
+- **`inspect_fcstd` checks a file for code before FreeCAD opens it.** Opening a `.FCStd` in FreeCAD runs the Python that its scripted objects carry. A file with FeaturePython objects, Python proxies or a type from a module that is not FreeCAD's own is now refused before FreeCAD starts, and the refusal names the objects and modules. A file the check cannot read plainly (an XML namespace, more than one `Document.xml`) is refused too, and FreeCAD opens a copy made of exactly the bytes that were checked. The check reads what FreeCAD is known to run on open; it is not a sandbox, so pass `allow_python=True` (CLI `--allow-python`) only for a file you trust, and open files from unknown sources with care.
 - **Size limits on FreeCAD files read for drawings.** Each zip member is read with a size cap. Only real shape files (`.brp`, `.brep`, `.bin`) are taken, so a `.list` name can no longer point the kernel at other files.
 - **The benchmark keeps its key out of artifacts.**
   - Every file a run keeps is scrubbed of the API key's value and of anything shaped like an Anthropic key, in the harness and again in CI before upload.
-  - Credentials reach containers through the environment, never the docker command line.
+  - A read-only file is made writable or replaced; one that can be neither rewritten nor deleted fails the scrub, and CI uploads a run's files only after a scrub that succeeded. A run that stops with an error still writes its `results.json`, the unfinished tasks listed to run again.
+  - Credentials reach containers through the environment, never the docker command line. The docker client keeps its own `HOME` and proxy settings; a container proxy with a password in it is refused.
   - The egress proxy and its network are removed after every run.
   - The spending stop reads its inputs from the environment.
   - The uv image is pinned by digest, and Claude Code by version.
   - A spend-capped key used only for the bench is recommended (docs/BENCHMARKS.md).
+- **The Discord server's tools fail safe.**
+  - The redesign refuses to apply when its message count is not complete: a channel or post read only in part, or a thread listing that failed. Media channels and their posts are counted too.
+  - Only kaizensx can apply a redesign. Its confirmation code lasts 24 hours, and a refusal never shows the code it expected.
+  - #welcome, #rules and #mod-log are recognised by id (the invite's channel, the rules channel, the updates channel), so a renamed one is never deleted or made again.
+  - A redesign that fails half way stops, writes what it did, and is resumed by planning again. The bot's Discord client retries lost connections and timeouts, and never sends a timed-out post twice.
+  - Server snapshots kept as artifacts hold structure only: no message text, names, member ids, invites, AutoMod keywords or integration accounts, and nothing from channels hidden from @everyone.
+  - The token scrub fails closed: a file it cannot rewrite is deleted, and nothing is uploaded unless the scrub succeeded.
+  - `/issue open` opens at most five issues a run and three per member a day. An issue pings nobody and links no other repository's issues. It is marked before it is opened, so it is never opened twice, and one failed request no longer holds up the rest.
+  - Text from GitHub that the bot relays carries no bare links or invites in excerpts. Masked links in discussions show where they go, issue titles cannot add links, and "CI failed on dev" is posted only for this repository's own branch.
+  - Event posts are no longer dropped when several arrive at once. Setup and the redesign never run at the same time.
+  - The bot rejects an empty token, gets its token before its new code, deploys with a pinned wrangler, and hands tokens only to the steps that use them.
+  - The bot no longer pauses the server owner for spam. "Mark as solved" rewards a post once. New members past the first 1000 get their welcome note. A failed cron step no longer loses the XP and challenge state, and a member who left is not retried every run.

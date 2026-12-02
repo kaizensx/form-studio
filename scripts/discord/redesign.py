@@ -7,16 +7,21 @@
 kept, renamed or moved (its id, its history and every invite to it stay), created, or deleted with everything in
 it. It changes nothing. At the end it prints the confirmation code for exactly that plan.
 
-`apply` does it, and only with the code the plan printed: it builds the plan again from the live server and refuses
-when anything that would be lost differs from what the plan said (a channel more to delete, another member's
-messages). Then, in this order:
+`apply` does it, and only with the code the plan printed, within CODE_TTL of the plan, and only for the owner
+(OWNER_LOGIN, GITHUB_ACTOR and GITHUB_TRIGGERING_ACTOR in Actions). It refuses an audit that is not complete (a
+channel or post read only in part, a thread listing that failed: audit.incomplete). It builds the plan again from the
+live server and refuses when anything that would be lost differs from what the plan said (a channel more to delete,
+another member's messages); a refusal never prints the code it expected. Then, in this order:
   1. deletes the channels the new layout does not have (and the ones whose type changes),
   2. wipes the kept channels: --scope bot-owner removes the bot's and the owner's messages (and forum posts that hold
      nothing else); --scope all removes every message and every forum post,
   3. runs the server setup (setup_server.py) with --refresh-art: roles, the new channels, onboarding, the welcome
      screen, AutoMod, the posts and the guides, the icon, banner and emoji.
 #welcome is always kept (the invite in the README and on the site points at it), and so are #rules and #mod-log
-(Discord needs a rules and an updates channel on a community server). Runs from .github/workflows/discord.yml
+(Discord needs a rules and an updates channel on a community server). They are recognised by id, not only by name:
+the invite's channel, the guild's rules channel and its updates channel (protected()); a plan that would delete or
+make again any of them is refused. When a step fails half way, apply stops, writes what it did to
+discord-apply-state.json and says so; the redesign is resumed by planning again from the live server. Runs from .github/workflows/discord.yml
 (task redesign-plan, redesign-apply), between a before and an after snapshot.
 """
 from __future__ import annotations
@@ -36,6 +41,9 @@ import discord_api as d  # noqa: E402
 import server as S  # noqa: E402
 
 KEEP_ALWAYS = ("welcome", "rules", "mod-log")
+OWNER_LOGIN = "kaizensx"                          # the only account that may apply a redesign
+CODE_TTL = timedelta(hours=24)                    # a confirmation code is good for this long after its plan
+STATE_FILE = "discord-apply-state.json"
 SCOPES = ("bot-owner", "all")
 BULK_MAX_AGE = timedelta(days=13, hours=12)       # Discord bulk-deletes messages younger than 14 days
 
@@ -48,12 +56,34 @@ def _olds(name: str) -> list[str]:
     return [old for old, new in S.CHANNEL_RENAMES.items() if new == name]
 
 
-def plan(live: list[dict], layout=None, recreate: bool = False) -> list[dict]:
+def protected(guild: str) -> dict[str, str]:
+    """The ids of the channels that must stay, from the server itself: {key: id} for #welcome (the permanent invite's
+    channel), #rules (the guild's rules channel) and #mod-log (its updates channel). A read that fails raises."""
+    g = d.call("GET", f"/guilds/{guild}")
+    out = {}
+    if g.get("rules_channel_id"):
+        out["rules"] = g["rules_channel_id"]
+    if g.get("public_updates_channel_id"):
+        out["mod-log"] = g["public_updates_channel_id"]
+    try:
+        inv = d.call("GET", f"/invites/{S.INVITE_CODE}")
+        if (inv or {}).get("channel", {}).get("id"):
+            out["welcome"] = inv["channel"]["id"]
+    except d.DiscordError as e:
+        if "HTTP 404" not in str(e):                  # no invite yet: setup makes it; #welcome is found by name
+            raise
+    return out
+
+
+def plan(live: list[dict], layout=None, recreate: bool = False, protect: dict | None = None) -> list[dict]:
     """What happens to every channel, as rows {action, id, name, to, type, category, key}. Pure: `live` is the guild's
     channel list. Actions: keep, rename, move (to another category), create, replace (wrong type: delete and create),
     delete (not in the new layout). recreate: every channel except #welcome, #rules and #mod-log is deleted and made
-    again from nothing (action recreate)."""
+    again from nothing (action recreate). protect: {key: id} of the channels that must stay (protected()): each is
+    matched by its id first, whatever its name now, and a plan that would delete or make one again raises."""
     layout = layout or S.LAYOUT
+    protect = {k: v for k, v in (protect or {}).items() if v}
+    live_ids = {x["id"] for x in live}
     used: set[str] = set()
     rows: list[dict] = []
     cat_of: dict[str, str] = {}                                       # category name -> its live id
@@ -72,6 +102,8 @@ def plan(live: list[dict], layout=None, recreate: bool = False) -> list[dict]:
         for key, name, type_, _topic, _opts in chans:
             cands = [x for x in live if x["type"] != S.CATEGORY and x["id"] not in used
                      and x["name"] in [name, *_olds(name)]]
+            if protect.get(key) in live_ids and protect[key] not in used:
+                cands = [x for x in live if x["id"] == protect[key]]
             c = next((x for x in cands if _compatible(x["type"], type_)), None)
             if c is None and cands:                                   # same name, another type: made again
                 c = cands[0]
@@ -99,8 +131,9 @@ def plan(live: list[dict], layout=None, recreate: bool = False) -> list[dict]:
             rows.append({"action": "delete", "id": x["id"], "name": x["name"], "to": None, "type": x["type"],
                          "category": names.get(x.get("parent_id"), ""), "key": None})
     # never delete what must stay (a broken layout must not take #welcome and its invite with it)
+    keep_ids = set(protect.values())
     for r in rows:
-        if r["action"] in ("delete", "replace", "recreate") and r.get("key") in KEEP_ALWAYS:
+        if r["action"] in ("delete", "replace", "recreate") and (r.get("key") in KEEP_ALWAYS or r["id"] in keep_ids):
             raise ValueError(f"the plan would delete #{r['name']}, which must stay")
     return rows
 
@@ -135,13 +168,45 @@ def with_counts(rows: list[dict], audit: dict, scope: str) -> list[dict]:
     return out
 
 
-def digest(rows: list[dict], scope: str) -> str:
-    """The confirmation code of a plan: what is deleted (channels, and how many of other members' messages)."""
+def digest(rows: list[dict], scope: str, stamp: int = 0) -> str:
+    """The digest of a plan: what is deleted (channels, and how many of other members' messages), and when it was
+    planned (stamp, Unix seconds), so a code is bound to its plan's time and expires."""
     gone = ("delete", "replace", "recreate")
     sig = [(r["action"], r["id"], r.get("lose_members", 0)) for r in rows if r["action"] in gone]
     sig += [("wipe", r["id"], r.get("lose_members", 0)) for r in rows
             if r["action"] not in (*gone, "create") and r.get("lose_members")]
-    return hashlib.sha256(json.dumps([scope, sorted(sig, key=str)]).encode()).hexdigest()[:10]
+    return hashlib.sha256(json.dumps([scope, sorted(sig, key=str), int(stamp)]).encode()).hexdigest()[:10]
+
+
+def code_for(rows: list[dict], scope: str, guild: str, stamp: int) -> str:
+    """The confirmation code redesign-plan prints: REDESIGN-<guild>-<stamp>-<digest>."""
+    return f"REDESIGN-{guild}-{int(stamp)}-{digest(rows, scope, stamp)}"
+
+
+def check_code(confirm: str, rows: list[dict], scope: str, guild: str, now: float) -> str | None:
+    """Why a confirmation code does not apply to this plan now, or None when it does. Never says the code it wanted."""
+    parts = confirm.strip().split("-")
+    if len(parts) != 4 or parts[0] != "REDESIGN" or parts[1] != guild or not parts[2].isdigit():
+        return "the confirmation is not a code redesign-plan printed for this server"
+    stamp = int(parts[2])
+    if stamp > now + 300:
+        return "the confirmation code is from the future"
+    if now - stamp > CODE_TTL.total_seconds():
+        return f"the confirmation code has expired (codes last {int(CODE_TTL.total_seconds() // 3600)} hours)"
+    if parts[3] != digest(rows, scope, stamp):
+        return "the confirmation does not match this plan"
+    return None
+
+
+def check_actor(env=None) -> str | None:
+    """In GitHub Actions only the owner applies a redesign: both the actor and the account that triggered the run."""
+    env = os.environ if env is None else env
+    if env.get("GITHUB_ACTIONS") != "true":
+        return None
+    who = {env.get("GITHUB_ACTOR", ""), env.get("GITHUB_TRIGGERING_ACTOR", "")}
+    if who != {OWNER_LOGIN}:
+        return f"only {OWNER_LOGIN} can apply a redesign"
+    return None
 
 
 KIND = {S.TEXT: "text", S.VOICE: "voice", S.CATEGORY: "category", S.NEWS: "announcements", S.STAGE: "stage",
@@ -152,8 +217,9 @@ def members_lost(rows: list[dict]) -> int:
     return sum(r.get("lose_members", 0) for r in rows)
 
 
-def report(rows: list[dict], scope: str, guild: str, recreate: bool = False) -> str:
-    code = f"REDESIGN-{guild}-{digest(rows, scope)}"
+def report(rows: list[dict], scope: str, guild: str, recreate: bool = False, code: str | None = None) -> str:
+    """The plan as a table. With `code` it ends with how to apply exactly this plan; without (a refused apply) it says
+    to plan again, and no code is shown."""
     lines = [f"### Discord redesign: the plan (dry run, nothing changed), scope `{scope}`", "",
              "| What | Channel | Becomes | Type | Messages | Deleted | Of which other members' |",
              "|---|---|---|---|---:|---:|---:|"]
@@ -170,8 +236,10 @@ def report(rows: list[dict], scope: str, guild: str, recreate: bool = False) -> 
     lines += ["", f"**Channels:** {n['keep']} kept, {n['rename']} renamed, {n['move']} moved, {n['create']} created, "
                   f"{n['replace'] + n['recreate']} deleted and made again, {n['delete']} deleted.",
               f"**Messages deleted:** {lose}, of which {lose_m} by other members.", "",
-              f"To apply exactly this plan: Actions › Discord › Run workflow › task `redesign-apply`, scope `{scope}`, "
-              f"recreate `{str(recreate).lower()}`, confirm `{code}`."]
+              (f"To apply exactly this plan: Actions › Discord › Run workflow › task `redesign-apply`, scope `{scope}`, "
+               f"recreate `{str(recreate).lower()}`, confirm `{code}` (good for {int(CODE_TTL.total_seconds() // 3600)} "
+               "hours; only the owner can apply it)." if code else
+               "Run `redesign-plan` again for a new confirmation code.")]
     return "\n".join(lines)
 
 
@@ -219,18 +287,36 @@ def wipe(cid: str, scope: str, bot_id: str, owner_id: str, now: datetime) -> int
     return len(ids)
 
 
-def apply(guild: str, audit: dict, scope: str, confirm: str, recreate: bool = False, no_members: bool = False):
+def apply(guild: str, audit: dict, scope: str, confirm: str, recreate: bool = False, no_members: bool = False,
+          now: float | None = None, state_file: str = STATE_FILE):
+    who = check_actor()
+    if who:
+        raise SystemExit(f"stopped: {who}; nothing was deleted")
+    gaps = A.incomplete(audit)
+    if gaps:
+        raise SystemExit("stopped: the audit is not complete, so what would be lost is not known; nothing was "
+                         "deleted.\n" + "\n".join(f"- {g}" for g in gaps))
     live = d.call("GET", f"/guilds/{guild}/channels")
-    rows = with_counts(plan(live, recreate=recreate), audit, scope)
+    rows = with_counts(plan(live, recreate=recreate, protect=protected(guild)), audit, scope)
     if no_members and (audit["totals"]["members"] or members_lost(rows)):
         print(report(rows, scope, guild, recreate))
         raise SystemExit(f"stopped: {audit['totals']['members']} messages by other members are on the server; nothing "
                          "was deleted")
-    want = f"REDESIGN-{guild}-{digest(rows, scope)}"
-    if confirm.strip() != want:
+    why = check_code(confirm, rows, scope, guild, time.time() if now is None else now)
+    if why:
         print(report(rows, scope, guild, recreate))
-        raise SystemExit(f"the confirmation does not match this plan (expected {want}): run redesign-plan again and "
-                         "use the code it prints")
+        raise SystemExit(f"stopped: {why}; nothing was deleted. Run redesign-plan again and use the code it prints")
+    done: list[str] = []
+    try:
+        _apply(guild, audit, scope, rows, done)
+    except (d.DiscordError, OSError) as e:
+        Path(state_file).write_text(json.dumps({"stopped": str(e)[:300], "done": done}, indent=1), encoding="utf-8")
+        raise SystemExit(f"stopped safely after {len(done)} steps: {str(e)[:200]}. What was done is in {state_file}. "
+                         "Nothing else was changed; run the audit and redesign-plan again, then redesign-apply with "
+                         "its new code to finish") from None
+
+
+def _apply(guild: str, audit: dict, scope: str, rows: list[dict], done: list[str]):
     bot_id, owner_id = audit["bot_id"], audit["owner_id"]
     now = datetime.now(timezone.utc)
     deleted = 0
@@ -248,12 +334,14 @@ def apply(guild: str, audit: dict, scope: str, confirm: str, recreate: bool = Fa
             try:
                 d.call("DELETE", f"/channels/{r['id']}", reason="Form Studio redesign")
                 deleted += r["lose"]
+                done.append(f"deleted #{r['name']}")
             except d.DiscordError as e:
                 print(f"  kept: {str(e)[:160]}")
                 failed.append(r)
     for r in failed:                                  # a channel Discord would not delete is wiped instead
         if r["type"] in (S.TEXT, S.NEWS, S.VOICE):
             deleted += wipe(r["id"], "all" if r["action"] == "recreate" else scope, bot_id, owner_id, now)
+            done.append(f"wiped #{r['name']}")
     kept = {r["id"] for r in rows if r["action"] in ("keep", "rename", "move") and r["type"] != S.CATEGORY}
     for t in (x for x in audit.get("rows", []) if x.get("thread") and x.get("parent_id") in kept):
         fate = thread_fate(t, scope)                  # 2. forum posts and threads in the kept channels
@@ -262,18 +350,22 @@ def apply(guild: str, audit: dict, scope: str, confirm: str, recreate: bool = Fa
             try:
                 d.call("DELETE", f"/channels/{t['id']}", reason="Form Studio redesign")
                 deleted += t["total"]
+                done.append(f"deleted the post {t['id']}")
             except d.DiscordError as e:
                 print(f"  {str(e)[:160]}")
         elif fate == "prune":
             deleted += wipe(t["id"], "bot-owner", bot_id, owner_id, now)
+            done.append(f"pruned the post {t['id']}")
     for r in rows:                                    # 3. the kept channels' own messages
         if r["id"] in kept and r["type"] in (S.TEXT, S.NEWS, S.VOICE):
             n = wipe(r["id"], scope, bot_id, owner_id, now)
             print(f"wipe #{r['name']}: {n} messages")
             deleted += n
+            done.append(f"wiped #{r['name']}")
     print(f"deleted {deleted} messages; now the setup")
     import setup_server  # noqa: PLC0415
     setup_server.Setup(guild, False, refresh_art=True).run()
+    done.append("ran the server setup")
 
 
 def main():
@@ -293,8 +385,14 @@ def main():
     if a.mode == "apply":
         apply(guild, audit, a.scope, a.confirm, a.recreate, a.no_members)
         return
-    rows = with_counts(plan(d.call("GET", f"/guilds/{guild}/channels"), recreate=a.recreate), audit, a.scope)
-    md = report(rows, a.scope, guild, a.recreate)
+    gaps = A.incomplete(audit)
+    rows = with_counts(plan(d.call("GET", f"/guilds/{guild}/channels"), recreate=a.recreate, protect=protected(guild)),
+                       audit, a.scope)
+    if gaps:
+        md = (report(rows, a.scope, guild, a.recreate) + "\n\n**The audit is not complete**, so no code is given and "
+              "apply would refuse:\n" + "\n".join(f"- {g}" for g in gaps))
+    else:
+        md = report(rows, a.scope, guild, a.recreate, code_for(rows, a.scope, guild, int(time.time())))
     Path(a.out).write_text(json.dumps({"scope": a.scope, "rows": rows}, indent=1, ensure_ascii=False), encoding="utf-8")
     print(md)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

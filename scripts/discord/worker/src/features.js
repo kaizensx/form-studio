@@ -109,7 +109,7 @@ export function releaseText(feed, repo) {
 export function issuesText(found, query, repo) {
   if (!found.length) return `No issue matches **${clip(query, 80)}**. [Search on GitHub](${repo}/issues?q=${encodeURIComponent(query)})`;
   return `## Issues: ${clip(query, 80)}\n` + found.map(([n, title, state, labels]) =>
-    `- [#${n} ${clip(title, 90)}](${repo}/issues/${n}) · ${state}${labels.length ? ` · ${labels.join(", ")}` : ""}`).join("\n");
+    `- [#${n} ${brackets(clip(title, 90))}](${repo}/issues/${n}) · ${state}${labels.length ? ` · ${brackets(labels.join(", "))}` : ""}`).join("\n");
 }
 
 /** The help desk's first answer in a new help post: the guides for its tags and the docs that match its words. */
@@ -150,5 +150,9 @@ export function findSpam(messages, { channels = 3, window_s = 600, min_chars = 1
   }
   return out;
 }
+
+/** Text that goes inside a link's [label]: brackets become parentheses, so a title cannot close the label and add a
+ *  link of its own ("x](https://elsewhere) [y"); masked links, @ pings and backslashes are neutralised too. */
+export function brackets(s) { return String(s || "").replace(/\[/g, "(").replace(/\]/g, ")").replace(/\\/g, "/").replace(/@/g, "@\u200b"); }
 
 export function clip(s, n) { s = String(s || ""); return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…"; }

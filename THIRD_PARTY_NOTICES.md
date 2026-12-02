@@ -291,7 +291,9 @@ attribution beside it:
 Each program below is the project's own official release file of the version Form Studio's adapters were run with
 (`scripts/modules/tools.json` says where each was tested), redistributed unmodified on the module mirror with its
 licence text and, for every copyleft program, the source archive of the same version (`SOURCE-<name>-<version>.*`,
-the project's own release or tag archive). Settings › Modules installs a program into Form Studio's own folder
+the project's own release or tag archive). GitHub's archive of a tag or commit leaves git submodules out, so for a
+program whose source has them the mirror also carries a complete archive, `SOURCE-<name>-<version>-complete.tar.gz`,
+with every submodule at the commit it pins (`scripts/modules/complete_source.py`). Settings › Modules installs a program into Form Studio's own folder
 (`<data folder>/.modules/apps/<id>/<version>`), never into /Applications, Program Files or a system folder, and
 leaves a copy you installed yourself as it is; you can run that copy instead ("Use my own copy"). Form Studio runs
 each one as a separate program through its command line; none of their code is in Form Studio.
@@ -300,7 +302,9 @@ each one as a separate program through its command line; none of their code is i
   OrcaSlicer 2.5.3 (https://github.com/OrcaSlicer/OrcaSlicer), PrusaSlicer 2.9.7 (https://github.com/prusa3d/PrusaSlicer),
   SuperSlicer 2.5.59.13 (https://github.com/supermerill/SuperSlicer), QIDISlicer 1.2.5 (https://github.com/QIDITECH/QIDISlicer),
   ElegooSlicer 1.5.3.5 (https://github.com/elegooofficial/ElegooSlicer) and Snapmaker Orca 2.4.1
-  (https://github.com/Snapmaker/OrcaSlicer). The source carried is each project's tag archive; the libraries their
+  (https://github.com/Snapmaker/OrcaSlicer). The source carried is each project's tag archive; SuperSlicer's has two
+  submodules (ArcWelderLib and its profiles), so `modules-1.1.2` also carries
+  `SOURCE-SuperSlicer-2.5.59.13-complete.tar.gz` with them in it. The libraries their
   builds bundle are fetched by each project's own dependency scripts from their upstreams and are not mirrored
   separately.
 - **KiCad** 10.0.8 (the Board module; https://www.kicad.org, GPL-3.0-or-later): the macOS and Windows files kicad.org's
@@ -323,8 +327,12 @@ each one as a separate program through its command line; none of their code is i
   files.openscad.org on macOS, Windows and Linux, all three built from git `edbc49b3` (what `openscad --info` reports).
   OpenSCAD tags no snapshot, so the source is GitHub's archive of that commit
   (`SOURCE-OpenSCAD-2026.11.30-edbc49b3.tar.gz`, with its SHA-256 in the lock), the commit each program reports being
-  checked before a new snapshot moves the lock. The `modules-1.1.1` set carries an older commit's source under the
-  2026.11.30 name; `modules-1.1.2` carries the matching one and replaces it for every Form Studio version.
+  checked before a new snapshot moves the lock. That archive leaves out OpenSCAD's git submodules (manifold,
+  Clipper2, OpenCSG, mimalloc, sanitizers-cmake), so `modules-1.1.2` also carries
+  `SOURCE-OpenSCAD-2026.11.30-edbc49b3-complete.tar.gz` (SHA-256 `426755b6…98a7e`), the same commit with every
+  submodule in it: that is the complete corresponding source. The `modules-1.1.1` set first carried an older commit's
+  source under the 2026.11.30 name; the matching `SOURCE-OpenSCAD-2026.11.30-edbc49b3.tar.gz` has since been added to
+  it, and `modules-1.1.2` carries both for every Form Studio version.
 - **7-Zip** 26.06 (https://www.7-zip.org, GNU LGPL-2.1-or-later with BSD-3-Clause parts and the unRAR restriction;
   https://github.com/ip7z/7zip): on Windows only, to unpack FreeCAD's `.7z` and the files of KiCad's installer into
   Form Studio's folder (the installer itself is never run). With its source archive.
