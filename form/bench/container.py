@@ -82,15 +82,27 @@ def _dk(*args, check=True, timeout=None, input=None, env=None) -> subprocess.Com
     return r
 
 
+# Variables the docker client reads for itself (where the daemon is, its config and contexts): a container's own value
+# for one of these (HOME=/home/agent) must never become the client's, or docker loses its daemon. They hold no secret,
+# so they go on the command line as NAME=value; everything else goes by name, its value in the client's environment.
+CLIENT_VARS = {"HOME", "PATH", "USER", "TMPDIR", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "DOCKER_HOST", "DOCKER_CONFIG",
+               "DOCKER_CONTEXT", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY"}
+
+
 def env_args(env: dict | None) -> tuple[list[str], dict | None]:
-    """`-e NAME` arguments for `docker exec` and the environment docker itself runs with, which carries the values:
-    a key never appears on a command line (where `ps` shows it to every user of the computer)."""
+    """`-e` arguments for `docker exec` and the environment docker itself runs with, which carries the values:
+    a key never appears on a command line (where `ps` shows it to every user of the computer). The variables the
+    docker client needs for itself (CLIENT_VARS) are set inline instead and keep their values for the client."""
     if not env:
         return [], None
-    args = []
-    for k in env:
-        args += ["-e", k]
-    return args, {**os.environ, **{k: str(v) for k, v in env.items()}}
+    args, carried = [], {}
+    for k, v in env.items():
+        if k in CLIENT_VARS:
+            args += ["-e", f"{k}={v}"]
+        else:
+            args += ["-e", k]
+            carried[k] = str(v)
+    return args, {**os.environ, **carried}
 
 
 def _sha(*parts: bytes | str) -> str:
