@@ -225,7 +225,7 @@ Glass {
                 active: moreMenu.opened
                 marked: { if (!rb.host) return false; for (var i = 0; i < rb.cur.more.length; i++) if (rb.host.toolState(rb.cur.more[i].tool.id).active) return true; return false }
                 onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
-                PopMenu { id: moreMenu; y: parent.height + 10; x: Math.min(0, rb.width - moreBtn.mapToItem(rb, 0, 0).x - width); width: 240
+                PopMenu { id: moreMenu; y: moreBtn.height + 10; x: Math.min(0, rb.width - moreBtn.mapToItem(rb, 0, 0).x - width); width: 240
                     model: {
                         var out = [], last = ""
                         for (var i = 0; i < rb.cur.more.length; i++) {

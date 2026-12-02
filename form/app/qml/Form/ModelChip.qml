@@ -49,8 +49,8 @@ Item {
         id: mpop; objectName: mchip.objectName + "Pop"; width: mchip.popW; padding: 6
         // above the chip when there is more room there (the bar at the window's foot), under it otherwise
         property bool up: false
-        x: isNaN(mchip.popX) ? Math.round(parent.width - width) : mchip.popX
-        y: up ? -height - 6 : parent.height + 6
+        x: isNaN(mchip.popX) ? Math.round(mchip.width - width) : mchip.popX
+        y: up ? -height - 6 : mchip.height + 6
         origin: up ? (isNaN(mchip.popX) ? Popup.BottomRight : Popup.BottomLeft) : (isNaN(mchip.popX) ? Popup.TopRight : Popup.TopLeft)
         height: Math.min(mp.implicitHeight + 12, mchip.popMaxH)
         onAboutToShow: { var at = mchip.mapToItem(null, 0, 0).y, h = mchip.Window.height || 800

@@ -109,7 +109,7 @@ Item {
             // the design's menu (and, where there is no menu bar at the top of the screen, the app's)
             Btn { id: menuBtn; objectName: "titleMenu"; visible: bar.work || !Theme.mac; kind: "quiet"; small: true; icon: bar.work ? "chevron_down" : "menu"; tip: "Menu"
                 anchors.verticalCenter: parent.verticalCenter; active: appMenu.opened; onClicked: appMenu.opened ? appMenu.close() : appMenu.open()
-                PopMenu { id: appMenu; y: parent.height + 12; width: 264
+                PopMenu { id: appMenu; y: menuBtn.height + 12; width: 264
                     model: [
                         { icon: "plus", text: "New design", keys: "Ctrl+N", run: function () { Store.startNew() } },
                         { icon: "message_square_plus", text: "New conversation", keys: "Ctrl+Shift+O", run: function () { Store.newChat(); Store.talkOpen = true } },
