@@ -11,7 +11,9 @@ iso), in model millimetres. For each view on the sheet (form/drawing/raster.view
 1. Fit: every model direction (and quarter turns of it) is laid on the sheet's view at the scale and place where
    most of the model's lines land on the drawing's ink and most of the drawing's outline is covered (F-score, by
    cross-correlation of the rasterised model with the drawing's ink; coarse, then at full resolution). One scale is
-   then shared by all views (a sheet has one scale) and each view is placed again at it.
+   then shared by the orthographic views (a sheet has one scale) and each is placed again at it. An isometric keeps
+   its own scale (it is often drawn smaller or foreshortened), and so does an orthographic view whose best scale is
+   a different sheet scale altogether (a detail view at 2:1): those are placed at their own fit and marked so.
 2. Measure, at that common scale: the share of the model's visible and hidden lines that land on ink within the
    tolerance, the share of the drawing's ink inside the model's outline that a model line explains, and the places
    where either is missing (boxes in page pixels, to look at with read_document).
@@ -32,6 +34,8 @@ from . import raster
 
 ORTHO = ("front", "back", "top", "bottom", "right", "left")
 ISO_SCALES = [1, 2, 5, 10, 20, 50]
+SAME_SCALE = 1.25        # views whose best scales differ by less than this ratio share one sheet scale: the
+                         # difference is a size the model and the drawing disagree on, which the shared scale shows
 
 
 # ── the model's lines ──────────────────────────────────────────────────────
@@ -307,9 +311,7 @@ def compare(pg, model_views: dict, measure: dict | None = None, regions: dict | 
         fine.sort(key=lambda z: -z[0])
         t["fits"] = fine + [(f0, name, q, r) for f0, name, q, r, _ in scored[2:]]
         res_views.append(t)
-    # one scale for the sheet: the median of the best fits' scales, weighted to the views that fit well
-    good = [t["fits"][0][3]["px_per_mm"] for t in res_views if t["fits"] and t["fits"][0][0] >= 0.45]
-    common = float(np.median(good)) if good else None
+    common = sheet_scale(res_views)
     mmpp, mm_note = sheet_mm_per_px(pg, sheet)
     out_views, images = [], []
     for t in res_views:
@@ -329,7 +331,8 @@ def compare(pg, model_views: dict, measure: dict | None = None, regions: dict | 
         Pall = np.vstack([p for p in (Pv, Ph) if len(p)])
         box = _bbox(Pv if len(Pv) else Ph)
         at = free
-        if common and abs(free["px_per_mm"] / common - 1) > 0.002:
+        shared = common is not None and _shares(t, common)
+        if shared and abs(free["px_per_mm"] / common - 1) > 0.002:
             placed = place(D, Pv if len(Pv) else Ph, box, common, tol)
             if placed:
                 at = placed
@@ -349,7 +352,7 @@ def compare(pg, model_views: dict, measure: dict | None = None, regions: dict | 
         row.update(matched=True, model_view=name, turned_deg=90 * q,
                    by="given" if t.get("given") else "best fit of every model direction",
                    fit={"f": at["f"], "px_per_model_mm": round(s, 4), "free_px_per_model_mm": round(free["px_per_mm"], 4),
-                        "free_f": free["f"]},
+                        "free_f": free["f"], "scale": "shared" if shared else "own"},
                    model_lines_on_drawing=round(float(on_v.mean()), 4) if len(on_v) else None,
                    hidden_lines_on_drawing=round(float(on_h.mean()), 4) if len(on_h) else None,
                    drawing_ink_explained=round(1 - float(unexplained.sum()) / max(1, int(ink_in.sum())), 4),
@@ -359,6 +362,10 @@ def compare(pg, model_views: dict, measure: dict | None = None, regions: dict | 
                                                                          D.shape) if (len(Qv) and (~on_v).any()) or (len(Qh) and (~on_h).any())
                                                           else np.zeros_like(D), (x0, y0), Mx),
                    drawing_ink_not_in_model=_misses(unexplained, (x0, y0), Mx))
+        if not shared and common is not None:
+            row["fit"]["why_own_scale"] = ("an isometric view: drawn at its own scale" if _pictorial(t) else
+                                           "its best scale is a different sheet scale from the other views' "
+                                           f"({free['px_per_mm'] / common:.2f} x): a view at its own scale")
         if mmpp:
             row["fit"]["drawing_scale"] = _ratio(s * mmpp)
         others = [{"model_view": n2, "turned_deg": 90 * q2, "f": f2} for f2, n2, q2, _ in t["fits"][1:4]]
@@ -373,7 +380,8 @@ def compare(pg, model_views: dict, measure: dict | None = None, regions: dict | 
                        "dimension lines, text and centre lines inside a view count as ink the model does not explain"}
     if common:
         res["common_px_per_model_mm"] = round(common, 4)
-        frees = [v["fit"]["free_px_per_model_mm"] for v in out_views if v.get("matched")]
+        frees = [v["fit"]["free_px_per_model_mm"] for v in out_views
+                 if v.get("matched") and v["fit"]["scale"] == "shared"]
         if len(frees) > 1:
             spread = (max(frees) - min(frees)) / common
             res["scale_spread"] = round(spread, 4)
@@ -381,8 +389,13 @@ def compare(pg, model_views: dict, measure: dict | None = None, regions: dict | 
                 res["scale_note"] = ("the views fit best at different scales (by " f"{100 * spread:.1f} %): a size "
                                      "differs between the model and the drawing in some direction, or a view is a "
                                      "detail at its own scale")
+        own = [v["drawing_view"] for v in out_views if v.get("matched") and v["fit"]["scale"] == "own"]
+        if own:
+            res["own_scale_views"] = own
         if mmpp:
             res["drawing_scale"] = _ratio(common * mmpp)
+    if getattr(pg, "downscaled", None):
+        res["downscaled"] = pg.downscaled
     if found is not None:
         res["sheet_views"] = {"blocks": [{k: b[k] for k in ("id", "kind", "box", "box_frac")} for b in found["blocks"]],
                               "names": found.get("names")}
@@ -391,6 +404,36 @@ def compare(pg, model_views: dict, measure: dict | None = None, regions: dict | 
     if out_dir is not None:
         res["images"] = images
     return res
+
+
+def _pictorial(t: dict) -> bool:
+    """An isometric (or other pictorial) view: found as one on the sheet, or matched with the model's iso."""
+    return t.get("kind") == "isometric" or (bool(t.get("fits")) and t["fits"][0][1] not in ORTHO)
+
+
+def _shares(t: dict, common: float) -> bool:
+    """Whether a view is placed at the sheet's shared scale: an orthographic view whose own best scale is near it."""
+    if _pictorial(t) or not t.get("fits"):
+        return False
+    s = t["fits"][0][3]["px_per_mm"]
+    return max(s, common) / min(s, common) < SAME_SCALE
+
+
+def sheet_scale(res_views: list) -> float | None:
+    """The scale the orthographic views share (px per model mm): the views that fit well are grouped by scale
+    (within SAME_SCALE of each other), the largest group wins (ties: the better fits), and its median is the
+    sheet's scale. Isometric views take no part: they are often drawn at their own scale."""
+    good = [(t["fits"][0][3]["px_per_mm"], t["fits"][0][0]) for t in res_views
+            if t.get("fits") and t["fits"][0][0] >= 0.45 and not _pictorial(t)]
+    if not good:
+        return None
+    best = None
+    for s, _ in good:
+        group = [(s2, f2) for s2, f2 in good if max(s, s2) / min(s, s2) < SAME_SCALE]
+        rank = (len(group), sum(f2 for _, f2 in group))
+        if best is None or rank > best[0]:
+            best = (rank, group)
+    return float(np.median([s2 for s2, _ in best[1]]))
 
 
 def judge_rows(rows: list, measure: dict, general: str | None) -> dict:
