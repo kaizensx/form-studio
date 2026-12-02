@@ -1,10 +1,10 @@
 // The worker against a fake Discord and a fake KV, with real Ed25519 signatures.  node scripts/discord/worker/test.mjs
 import assert from "node:assert/strict";
-import worker, { levelOf, tick, cache } from "./src/index.js";
+import worker, { levelOf, tick, cache, authorized } from "./src/index.js";
 import C from "./config.json" with { type: "json" };
 import { COMMANDS } from "./commands.mjs";
 import D from "./data.json" with { type: "json" };
-import { searchDocs, findSpam, helpReply, searchIssues, words } from "./src/features.js";
+import { searchDocs, findSpam, helpReply, searchIssues, words, issuesText } from "./src/features.js";
 
 const GUILD = "100", BOT = "900";
 const N = (k) => C.names[k];
@@ -21,6 +21,8 @@ ch("challenges").available_tags = [{ id: "tOpen", name: "Open" }, { id: "tClosed
 ch("general").last_message_id = "5000";
 const calls = [];
 const members = [];
+const failures = [];               // [method, path regex, status, body]: answers that fail, for the tests that need them
+const OWNER = "uOwner";
 const helpThreads = [];
 const messages = { [ch("general").id]: [
   { id: "4000", type: 0, author: { id: "u1" }, timestamp: "2026-11-19T10:00:00Z" },
@@ -35,6 +37,8 @@ globalThis.fetch = async (url, init = {}) => {
   const path = url.replace("https://discord.com/api/v10", "");
   const body = init.body ? JSON.parse(init.body) : undefined;
   calls.push([method, path, body]);
+  for (const [fm, re, st, fb] of failures) if (fm === method && re.test(path)) return new Response(fb, { status: st });
+  if (path === `/guilds/${GUILD}` && method === "GET") return json({ id: GUILD, owner_id: OWNER });
   if (path === `/guilds/${GUILD}/channels`) return json(channels);
   if (path === `/guilds/${GUILD}/roles`) return json(roles);
   if (path === `/guilds/${GUILD}/threads/active`) return json({ threads: [{ id: "g1", parent_id: ch("guides").id, name: C.guides[0][0] }, ...helpThreads] });
@@ -44,7 +48,12 @@ globalThis.fetch = async (url, init = {}) => {
   if (m) return json((messages[m[1]] || []).filter((x) => BigInt(x.id) > BigInt(m[2])));
   if (path === "/channels/hthread") return json({ id: "hthread", name: "Export fails on Windows", parent_id: ch("help").id, owner_id: "u1", applied_tags: ["tInstall"] });
   if (path === "/channels/hthread/messages/hthread") return json({ id: "hthread", content: "STEP export fails with an error", author: { id: "u1" } });
-  if (path.startsWith(`/guilds/${GUILD}/members?`)) return json(members);
+  if (path.startsWith(`/guilds/${GUILD}/members?`)) {        // 1000 at a time, by user id, after the cursor
+    const q = new URLSearchParams(path.split("?")[1]);
+    const after = q.get("after") || "0", limit = Number(q.get("limit") || 1);
+    const byId = (x) => x.user.id.padStart(24, "0");
+    return json([...members].sort((a, b) => (byId(a) < byId(b) ? -1 : 1)).filter((x) => byId(x) > after.padStart(24, "0")).slice(0, limit));
+  }
   if (path.match(/^\/guilds\/\w+\/members\/\w+$/) && method === "GET") return json({ roles: [] });
   if (path === "/users/@me/channels") return json({ id: "dm1" });
   if (/^\/channels\/\d+\/messages\?limit=20$/.test(path)) return json([{ id: path.split("/")[2], content: "What does Form Studio send about me?", author: { id: "u4" } }]);
@@ -171,15 +180,22 @@ await t("showcase: a modal, then a forum post with XP", async () => {
   assert.deepEqual(post[2].applied_tags, ["t3d"]);
   assert.ok(!post[2].message.embeds && /Made by <@u1>[\s\S]*Holds cables[\s\S]*https:\/\/x\/i\.png/.test(post[2].message.content));
 });
-await t("Mark as solved: only the asker, tags Solved, rewards the helper", async () => {
+await t("Mark as solved: only the asker, tags Solved, rewards the helper once per post", async () => {
   const i = (who) => ({ type: 2, guild_id: GUILD, channel_id: "hthread", member: member(who),
     data: { name: "Mark as solved", type: 3, resolved: { messages: { m9: { id: "m9", author: { id: "u2" } } } } } });
   assert.match((await send(i("u3"))).data.content, /Only the person/);
   calls.length = 0;
-  assert.match((await send({ ...i("u3"), member: member("u3", [R("Moderator")]) })).data.content, /Solved/);   // staff may
-  calls.length = 0;
+  const bonuses = () => [...kv.keys()].filter((k) => k.startsWith("bonus:") && JSON.parse(kv.get(k)).why === "solved").length;
   assert.match((await send(i("u1"))).data.content, /Solved.*u2/);
   assert.deepEqual(calls.find(([m, p]) => m === "PATCH" && p === "/channels/hthread")[2].applied_tags, ["tInstall", "tSolved"]);
+  assert.equal(bonuses(), 1);
+  for (let n = 0; n < 3; n++) {                                     // again, and again by staff: no more XP
+    const again = await send(n ? { ...i("u3"), member: member("u3", [R("Moderator")]) } : i("u1"));
+    assert.match(again.data.content, /Solved/);
+    assert.ok(!/XP/.test(again.data.content));
+    assert.deepEqual(again.data.allowed_mentions, { users: [] });
+  }
+  assert.equal(bonuses(), 1);
 });
 await t("cron: XP with cooldown, no bots, bonuses folded in, a challenge opened", async () => {
   const s = await tick(env);
@@ -319,5 +335,107 @@ await t("cron: a new help post gets one first answer with the docs that match", 
   calls.length = 0;
   await tick(env);
   assert.ok(!calls.some(([m, p]) => m === "POST" && p === "/channels/5000000000000000000/messages"), "answered once");
+});
+await t("issue titles cannot add links of their own", async () => {
+  const out = issuesText([[5, "x](https://evil.example) [click", "open", ["a]b"]]], "x", "https://github.com/o/r");
+  assert.ok(!out.includes("](https://evil"), out);
+  assert.match(out, /^- \[#5 x\)\(https:\/\/evil\.example\) \(click\]\(https:\/\/github\.com\/o\/r\/issues\/5\)/m);
+});
+await t("/issue open: three requests a member a day, and the request names its member", async () => {
+  for (const k of [...kv.keys()]) if (k.startsWith("issue-")) kv.delete(k);
+  const confirm = (thread) => send({ type: 3, guild_id: GUILD, channel_id: thread, member: member("u1"), message: { flags: 64 },
+                                     data: { custom_id: `issue:confirm:${thread}` } });
+  for (const n of [1, 2, 3]) {
+    channels.push({ id: `ht${n}`, name: `Post ${n}`, type: 11, parent_id: ch("help").id, owner_id: "u1" });
+  }
+  channels.push({ id: "ht4", name: "Post 4", type: 11, parent_id: ch("help").id, owner_id: "u1" });
+  failures.length = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const m = String(url).match(/\/channels\/(ht\d)$/);
+    if (m && (init.method || "GET") === "GET") return new Response(JSON.stringify(channels.find((c) => c.id === m[1])), { status: 200 });
+    return realFetch(url, init);
+  };
+  for (const n of [1, 2, 3]) assert.match((await confirm(`ht${n}`)).data.content, /Thank you/);
+  assert.equal(JSON.parse(kv.get("issue-req:ht1")).user, "u1");
+  assert.match((await confirm("ht4")).data.content, /3 issues today/);
+  assert.ok(!kv.has("issue-req:ht4"));
+  assert.match((await confirm("ht1")).data.content, /already on its way/);
+  globalThis.fetch = realFetch;
+  channels.splice(channels.findIndex((c) => c.id === "ht1"), 4);
+});
+await t("/diag and /tick refuse when the bot token is empty or missing", async () => {
+  for (const token of ["", undefined, " "]) {
+    const e = { ...env, DISCORD_BOT_TOKEN: token };
+    assert.equal(authorized(e, new Request("https://bot/tick", { headers: { Authorization: `Bot ${token ?? ""}` } })), false);
+    for (const path of ["/tick", "/diag"]) {
+      const r = await worker.fetch(new Request(`https://bot${path}`, { method: "POST", headers: { Authorization: "Bot " } }), e, { waitUntil() {} });
+      assert.equal(r.status, 401);
+      const r2 = await worker.fetch(new Request(`https://bot${path}`, { method: "POST", headers: { Authorization: "Bot undefined" } }), e, { waitUntil() {} });
+      assert.equal(r2.status, 401);
+    }
+  }
+  const real = { ...env, DISCORD_BOT_TOKEN: "x".repeat(40) };
+  assert.equal(authorized(real, new Request("https://bot/", { headers: { Authorization: `Bot ${"x".repeat(40)}` } })), true);
+});
+await t("anti-spam never pauses the server owner", async () => {
+  const iso = (dt) => new Date(Date.now() - dt).toISOString();
+  let n = 9100;
+  for (const k of ["general", "agents", "off-topic"]) {
+    const id = String(++n);
+    ch(k).last_message_id = id;
+    (messages[ch(k).id] ||= []).push({ id, type: 0, author: { id: OWNER }, content: "release notes are up https://example.org", timestamp: iso(5000) });
+  }
+  calls.length = 0;
+  cache.at = 0; cache.owner = null;
+  await tick(env);
+  assert.ok(!calls.some(([m, p]) => m === "PATCH" && p === `/guilds/${GUILD}/members/${OWNER}`), "the owner is not paused");
+  assert.ok(calls.some(([m, p]) => m === "GET" && p === `/guilds/${GUILD}`), "the owner's id is read from the guild");
+});
+await t("cron: the welcome note reaches a member past the first 1000", async () => {
+  const s = JSON.parse(kv.get("state"));
+  for (let k = 0; k < 1000; k++) members.push({ user: { id: `a${String(k).padStart(5, "0")}` }, joined_at: new Date(s.welcomeSince - 1e6).toISOString() });
+  members.push({ user: { id: "zz-new" }, joined_at: new Date(s.welcomeSince + 1000).toISOString() });
+  calls.length = 0;
+  await tick(env);
+  assert.ok(calls.filter(([, p]) => p.startsWith(`/guilds/${GUILD}/members?`)).length >= 2, "a second page is read");
+  assert.deepEqual(calls.filter(([m, p]) => m === "POST" && p === "/users/@me/channels").map(([, , b]) => b.recipient_id), ["zz-new"]);
+  members.splice(0, members.length);
+});
+await t("cron: a step that fails never loses the state, and a member who left is recorded once", async () => {
+  const s = JSON.parse(kv.get("state"));
+  s.xp.leaver = { xp: 100000, msgs: 1, kudos: 0, last: 0 };          // owed a level role
+  s.challenge = { ...s.challenge, closes: Date.now() - 1000, closed: undefined, seen: Date.now() };
+  kv.set("state", JSON.stringify(s));
+  messages[s.challenge.thread] = [{ id: "7001", author: { id: "leaver" }, reactions: [{ emoji: { name: "⭐" }, count: 2 }] }];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const path = String(url).replace("https://discord.com/api/v10", "");
+    if (path === `/channels/${s.challenge.thread}/messages?limit=100`) return new Response(JSON.stringify(messages[s.challenge.thread]), { status: 200 });
+    return realFetch(url, init);
+  };
+  failures.push(["PUT", /\/members\/leaver\/roles\//, 404, JSON.stringify({ message: "Unknown Member", code: 10007 })]);
+  kv.set("bonus:1:u2:x", JSON.stringify({ user: "u2", amount: 7, why: "thanks" }));
+  const before = s.xp.u2.xp;
+  calls.length = 0;
+  const out = await tick(env);                                     // the winner's role fails: the tick still ends
+  const saved = JSON.parse(kv.get("state"));
+  assert.equal(saved.xp.u2.xp, before + 7, "the folded bonus is saved");
+  assert.ok(!kv.has("bonus:1:u2:x"));
+  assert.ok(saved.challenge.index > s.challenge.index, "the next challenge opened");
+  assert.equal(saved.levels.leaver, "left");
+  assert.deepEqual(out.failed, []);
+  calls.length = 0;
+  await tick(env);
+  assert.ok(!calls.some(([m, p]) => m === "PUT" && p.includes("/members/leaver/")), "not tried again");
+  failures.length = 0;
+  failures.push(["GET", new RegExp(`^/guilds/${GUILD}/threads/active$`), 500, "down"]);
+  kv.set("bonus:2:u2:y", JSON.stringify({ user: "u2", amount: 5, why: "thanks" }));
+  cache.at = 0;
+  const bad = await tick(env);                                      // the XP step fails at once: the rest still runs
+  assert.ok(bad.failed.includes("xp"));
+  assert.ok(kv.has("state"));
+  failures.length = 0;
+  globalThis.fetch = realFetch;
 });
 console.log(`${ok} worker tests passed`);
