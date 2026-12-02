@@ -237,3 +237,42 @@ class Publish(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CadBenchBudgetTest(unittest.TestCase):
+    """The budget-driven run: modes interleaved, shards disjoint, the cap stops before a task, shards merge into
+    one score over the whole set with untried tasks counting zero."""
+
+    def _tasks(self, root, modes):
+        out = []
+        for i, m in enumerate(modes):
+            t = root / f"t{i:03d}"
+            (t / "environment").mkdir(parents=True)
+            arts = '["/app/answer_base.FCStd"]' if m == "create_edit" else '["/app/answer.FCStd"]'
+            (t / "task.toml").write_text(f"artifacts = {arts}\n", encoding="utf-8")
+            (t / "instruction.md").write_text("x", encoding="utf-8")
+            if m == "image_to_cad":
+                (t / "environment" / "d.png").write_bytes(b"x")
+            out.append(t)
+        return out
+
+    def test_stratified_shard_merge(self):
+        from form.bench import cadbench
+        with tempfile.TemporaryDirectory() as d:
+            tasks = self._tasks(Path(d), ["create"] * 3 + ["create_edit"] * 3 + ["image_to_cad"] * 4)
+            order = [cadbench.mode_of(t) for t in cadbench.stratified(tasks)]
+            self.assertEqual(sorted(order[:3]), ["create", "create_edit", "image_to_cad"])
+            a, b = cadbench.shard_of(tasks, "1/2"), cadbench.shard_of(tasks, "2/2")
+            self.assertEqual(len(a) + len(b), 10)
+            self.assertFalse(set(a) & set(b))
+        t = lambda i, m, r, **k: {"id": f"t{i}", "task": f"t{i}", "mode": m, "reward": r, **k}
+        p1 = {"agent": "a", "model": "m", "spent_usd": 3.0, "stopped": None, "trials": [t(1, "create", 1.0)]}
+        p2 = {"agent": "a", "model": "m", "spent_usd": 2.0, "stopped": "spending cap",
+              "trials": [t(2, "create", 0.5), t(3, "create", None, not_run="spending cap")]}
+        res = cadbench.merge([p1, p2])
+        self.assertEqual(res["spent_usd"], 5.0)
+        self.assertEqual(res["summary"]["attempted"], 2)
+        self.assertEqual(res["summary"]["not_run"], 1)
+        self.assertEqual(res["summary"]["errors"], 0)
+        self.assertAlmostEqual(res["summary"]["modes"]["create"]["mean_reward"], 1.5 / 30)
+        self.assertAlmostEqual(res["summary"]["mean_reward_attempted"], 0.75)

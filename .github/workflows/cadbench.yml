@@ -1,0 +1,163 @@
+name: Parametric CAD Bench
+
+# Parametric CAD Bench v3 through Form Studio (form/bench/cadbench.py), on GitHub's Linux runners so it never uses the
+# owner's computer. Budget-driven: the run is split into shards, each with its share of the total spending cap; a shard
+# stops before a task once what it spent plus that task's own cap would pass its share, or when the model account runs
+# out of credit. Tasks are taken with the modes interleaved, so a run that stops early has tried every mode in
+# proportion. Tasks not tried count zero (the leaderboard rule), and the result says how many were tried.
+#
+# The merged result is an artifact (docs/benchmarks/cadbench.json and the pages written from it); it is committed by
+# hand after a look, so nothing is published from here.
+on:
+  push:
+    branches: [cadbench-run]
+    paths: [.github/workflows/cadbench.yml]
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model id for Claude Code
+        default: claude-opus-5-5
+      total_usd:
+        description: Spending cap for the whole run, in US dollars
+        default: "185"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cadbench
+  cancel-in-progress: false
+
+env:
+  FORM_NO_UPDATE_CHECK: 1
+  FORM_STATS_ENDPOINT: "off"
+  FORM_NO_STATS_THREAD: 1
+  SHARDS: 10
+  MODEL: ${{ inputs.model || 'claude-opus-5-5' }}
+  TOTAL_USD: ${{ inputs.total_usd || '185' }}
+  PER_TASK_USD: 4
+  TASK_TIMEOUT_S: 1500
+
+jobs:
+  tasks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: The pinned task set (Harbor)
+        run: |
+          uv tool install "harbor==$(python3 -c 'import re;print(re.search(r"HARBOR = \"(.*?)\"", open("form/bench/cadbench.py").read())[1])')"
+          digest=$(python3 -c 'import re;print(re.search(r"DIGEST = \"(.*?)\"", open("form/bench/cadbench.py").read())[1])')
+          harbor download "gnucleus-ai/cad-bench@$digest" -o tasks
+          find tasks -name task.toml | wc -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cadbench-tasks
+          path: tasks
+          retention-days: 7
+
+  run:
+    needs: tasks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-form
+        id: form
+      - name: Claude Code and FreeCAD
+        run: |
+          npm install -g @anthropic-ai/claude-code >/dev/null
+          claude --version
+          curl -fsSL -o "$RUNNER_TEMP/FreeCAD.AppImage" \
+            https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Linux-x86_64-py311.AppImage
+          chmod +x "$RUNNER_TEMP/FreeCAD.AppImage"
+          (cd "$RUNNER_TEMP" && ./FreeCAD.AppImage --appimage-extract >/dev/null)
+          fc="$RUNNER_TEMP/squashfs-root/usr/bin/freecadcmd"
+          "$fc" --version || true
+          echo "FORM_FREECADCMD=$fc" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cadbench-tasks
+          path: tasks
+      - name: Shard ${{ matrix.shard }} of ${{ env.SHARDS }}
+        env:
+          PY: ${{ steps.form.outputs.python }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          share=$(python3 -c "print(round(float('$TOTAL_USD') / int('$SHARDS'), 2))")
+          echo "This shard may spend up to \$$share of \$$TOTAL_USD."
+          "$PY" -m form bench cadbench --tasks tasks --agent claude-code --model "$MODEL" \
+            --budget-usd "$PER_TASK_USD" --total-usd "$share" --order stratified --shard "$SHARD/$SHARDS" \
+            --timeout "$TASK_TIMEOUT_S" --out "out" --no-publish --yes
+      - name: Keep what finished, even when the job ran out of time
+        if: always()
+        env:
+          PY: ${{ steps.form.outputs.python }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p out
+          [ -f out/results.json ] || "$PY" - <<'EOF'
+          import json, pathlib
+          trials = [json.loads(p.read_text()) for p in sorted(pathlib.Path("out/trials").glob("*/result.json"))]
+          spent = sum(float((t.get("agent") or {}).get("cost_usd") or 0) for t in trials)
+          json.dump({"agent": "claude-code", "trials": trials, "spent_usd": spent,
+                     "stopped": "the job ran out of time; tasks after these were not tried"},
+                    open("out/results.json", "w"), indent=1)
+          EOF
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cadbench-shard-${{ matrix.shard }}
+          path: |
+            out/results.json
+            out/trials/*/result.json
+            out/trials/*/trajectory.jsonl
+            out/trials/*/app/answer.py
+            out/trials/*/verifier/reward*.json
+          retention-days: 30
+
+  merge:
+    needs: run
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-form
+        id: form
+        with:
+          extras: ""
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cadbench-shard-*
+          path: shards
+      - name: One score over the whole set
+        env:
+          PY: ${{ steps.form.outputs.python }}
+        run: |
+          "$PY" -m form bench cadbench --merge shards/*/results.json | tee merged.json
+          {
+            echo "## Parametric CAD Bench v3"
+            "$PY" -c "import json;r=json.load(open('merged.json'));s=r['summary'];print(f\"Score over 100 tasks: **{s['mean_reward']}**; tried {s['attempted']}, not tried {s['not_run']}; mean over the tried {s['mean_reward_attempted']}; spent \${r['spent_usd']}\")"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cadbench-result
+          path: |
+            merged.json
+            docs/benchmarks/cadbench.json
+            docs/BENCHMARKS.md
+            site/benchmarks.html
+          retention-days: 90
