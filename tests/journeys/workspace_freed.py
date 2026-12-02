@@ -18,6 +18,12 @@ own frame (run_js), everything Qt deletes later because of it stays alive until 
 GROW_MB is the noise floor measured on a Mac (M-series, 12-01, 12 to 40 cycles): 1.0 to 1.7 MB a cycle with nothing
 left behind, all of it the allocator keeping freed pages (macOS `heap`: the bytes in use fall from cycle 3 to the
 last). With the Python geometry left behind it was 2.3 to 2.5 MB. The numbers go to workspace-freed.txt.
+
+The 3D renderer's per-window caches (shader resource bindings and pipelines keyed by a dead View3D's buffers) once
+kept about 0.9 MB of heap a cycle and, with glibc holding the freed pages, 3 to 8 MB of resident memory on Linux and
+Windows runners (nightly 12-02). Main.qml releases them, and gives freed pages back, once the workspace is gone; the
+heap in use is then level (Mac +0.02, Linux -0.08 MB a cycle over 14 to 18 cycles) and Linux's resident memory grows
+about 1 MB a cycle. The journey's own polling once compiled a QML expression each time (form/app/uitest.py _expr).
 FORM_FREED_LAX=1 reports without holding; FORM_FREED_HEAP=<folder> writes macOS `heap -s` and `vmmap -summary` at
 cycle 3 and the last.
 """
