@@ -420,16 +420,52 @@ def provenance() -> dict:
             "python": platform.python_version(), "date": _dt.date.today().isoformat()}
 
 
+def stratified(tasks: list[Path]) -> list[Path]:
+    """The tasks with the modes interleaved (create, create-and-edit, image-to-CAD, create, ...), so a run that stops
+    early has tried every mode in proportion instead of only the first one."""
+    by: dict[str, list[Path]] = {}
+    for t in tasks:
+        by.setdefault(mode_of(t), []).append(t)
+    out: list[Path] = []
+    total = len(tasks)
+    taken = {m: 0 for m in by}
+    while len(out) < total:
+        # the mode furthest behind its share goes next
+        m = min(by, key=lambda k: (taken[k] / len(by[k]) if taken[k] < len(by[k]) else 2.0, k))
+        out.append(by[m][taken[m]])
+        taken[m] += 1
+    return out
+
+
+def shard_of(tasks: list[Path], shard: str | None) -> list[Path]:
+    """`i/n`: every n-th task starting at the i-th (1-based)."""
+    if not shard:
+        return tasks
+    i, n = (int(x) for x in shard.split("/"))
+    if not 1 <= i <= n:
+        raise BenchError(f"--shard {shard}: i must be between 1 and n")
+    return tasks[i - 1::n]
+
+
+CREDIT_OUT = re.compile(r"credit balance is too low|insufficient[_ ]credit|billing", re.I)
+
+
 def run(tasks_dir: Path, agent: str, model: str = "", effort: str = "", ids: list[str] | None = None,
         limit: int | None = None, out: Path | None = None, budget: float = 10.0, timeout: float | None = None,
-        progress=None) -> dict:
+        progress=None, total_usd: float | None = None, order: str = "file", shard: str | None = None) -> dict:
+    """total_usd: stop before a task once what was spent plus that task's own cap would pass it; tasks not tried
+    count zero (the leaderboard rule for a missing trial) and are listed as not run. A model account that runs out
+    of credit stops the run the same way."""
     from .. import cad_bridges
     tasks = find_tasks(tasks_dir)
     if not tasks:
         raise BenchError(f"No tasks under {tasks_dir}. Fetch them with `form bench cadbench --download DIR`.")
+    if order == "stratified":
+        tasks = stratified(tasks)
     if ids:
         want = set(ids)
         tasks = [t for t in tasks if t.name in want or t.name.removeprefix("freecad-") in want]
+    tasks = shard_of(tasks, shard)
     if limit:
         tasks = tasks[:limit]
     freecad = os.environ.get("FORM_FREECADCMD") or cad_bridges.find_freecad({})
@@ -441,8 +477,16 @@ def run(tasks_dir: Path, agent: str, model: str = "", effort: str = "", ids: lis
     for t in find_tasks(tasks_dir):
         counts[mode_of(t)] = counts.get(mode_of(t), 0) + 1
     trials = []
+    spent = 0.0
+    stopped = None
     for i, task in enumerate(tasks, 1):
         meta = task_meta(task)
+        if stopped is None and total_usd is not None and spent + budget > total_usd + 1e-9:
+            stopped = f"spending cap: ${spent:.2f} spent of ${total_usd:g}; the next task may cost up to ${budget:g}"
+        if stopped:
+            trials.append({"task": meta["name"], "id": task.name, "mode": meta["mode"], "reward": None,
+                           "not_run": stopped})
+            continue
         trial = out / "trials" / task.name
         if trial.exists():
             shutil.rmtree(trial)
@@ -464,6 +508,10 @@ def run(tasks_dir: Path, agent: str, model: str = "", effort: str = "", ids: lis
             row["error"] = f"not scored: {e}"
         (trial / "result.json").write_text(json.dumps(row, indent=1), encoding="utf-8")
         trials.append(row)
+        ag = row.get("agent") or {}
+        spent += float(ag.get("cost_usd") or 0.0)
+        if CREDIT_OUT.search(str(ag.get("error") or "")):
+            stopped = "the model account ran out of credit"
         if progress:
             progress(i, len(tasks), row)
     full = len(find_tasks(tasks_dir)) == len(tasks)
@@ -472,7 +520,8 @@ def run(tasks_dir: Path, agent: str, model: str = "", effort: str = "", ids: lis
            "standin": AGENTS.get(agent, agent) == "standin",
            "freecad_on_host": fc_version or freecad or "not found", "harness": harness_note(), **provenance(),
            "summary": aggregate(trials, counts if full else None), "trials": trials, "out": str(out),
-           "leaderboard_comparable": False}
+           "spent_usd": round(spent, 4), "stopped": stopped, "order": order, "shard": shard,
+           "timeout_s": timeout, "budget_usd_per_task": budget, "leaderboard_comparable": False}
     (out / "results.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
 
@@ -499,3 +548,26 @@ def oracle(task: Path, out: Path) -> dict:
         shutil.copy2(sol / "reference.FCStd", trial / "app" / "answer.FCStd")
     (trial / "app" / "answer.py").write_text("# oracle: the held-back reference, as solution/solve.sh copies it\n", encoding="utf-8")
     return {"task": task.name, "mode": meta["mode"], **score(task, trial, meta)}
+
+
+def merge(parts: list[dict]) -> dict:
+    """One result from the shards of one run: every trial once, scored over the whole published set (a task no shard
+    tried counts zero), the spend added up."""
+    if not parts:
+        raise BenchError("Nothing to merge.")
+    seen: dict[str, dict] = {}
+    for p in parts:
+        for t in p.get("trials", []):
+            if t["id"] not in seen or (seen[t["id"]].get("not_run") and not t.get("not_run")):
+                seen[t["id"]] = t
+    trials = sorted(seen.values(), key=lambda t: t["id"])
+    ran = [t for t in trials if not t.get("not_run")]
+    base = {k: v for k, v in parts[0].items() if k not in ("trials", "summary", "out", "shard", "spent_usd", "stopped")}
+    stops = sorted({p["stopped"] for p in parts if p.get("stopped")})
+    summary = aggregate(trials, dict(MODE_COUNTS))
+    summary["attempted"] = len(ran)
+    summary["not_run"] = len(trials) - len(ran)
+    summary["errors"] = sum(1 for t in ran if t.get("reward") is None)
+    summary["mean_reward_attempted"] = aggregate(ran)["mean_reward"] if ran else None
+    return {**base, "summary": summary, "trials": trials, "shards": len(parts),
+            "spent_usd": round(sum(float(p.get("spent_usd") or 0) for p in parts), 4), "stopped": stops or None}

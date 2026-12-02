@@ -163,6 +163,10 @@ def main_cli(argv: list[str]) -> int:
     c.add_argument("--no-publish", action="store_true", help="do not save into docs/benchmarks/ or publish")
     c.add_argument("--check", action="store_true", help="say what is ready and what blocks a score; run nothing")
     c.add_argument("--yes", action="store_true", help="accept the spending cap of a run with a model (see --check)")
+    c.add_argument("--total-usd", type=float, default=None, help="stop before a task once the run could pass this")
+    c.add_argument("--order", choices=["file", "stratified"], default="file", help="stratified: modes interleaved")
+    c.add_argument("--shard", default=None, help="i/n: this machine's share of the tasks")
+    c.add_argument("--merge", nargs="+", default=None, help="results.json of each shard: merge, save and publish")
     o = sub.add_parser("oracle", help="score each task's reference answer (the scorer parity check)")
     o.add_argument("--tasks", required=True)
     o.add_argument("--task", action="append")
@@ -224,6 +228,14 @@ def main_cli(argv: list[str]) -> int:
     if a.cmd == "cadbench":
         from . import cadbench
         try:
+            if a.merge:
+                res = cadbench.merge([json.loads(Path(f).read_text(encoding="utf-8")) for f in a.merge])
+                if not a.no_publish:
+                    save_cadbench(res)
+                    from .publish import publish
+                    res["published"] = publish()
+                _print({k: v for k, v in res.items() if k != "trials"})
+                return 0
             if a.download:
                 _print(cadbench.download(Path(a.download)))
                 return 0
@@ -239,6 +251,7 @@ def main_cli(argv: list[str]) -> int:
                 return 2
             res = cadbench.run(Path(a.tasks), a.agent, a.model, a.effort, a.task, a.limit,
                                Path(a.out) if a.out else None, a.budget_usd, a.timeout,
+                               total_usd=a.total_usd, order=a.order, shard=a.shard,
                                progress=lambda i, n, row: print(f"[{i}/{n}] {row['id']} {row['mode']}: reward "
                                                                 f"{row['reward']}", file=sys.stderr, flush=True))
         except cadbench.BenchError as e:
