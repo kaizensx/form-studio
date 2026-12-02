@@ -100,6 +100,11 @@ If you installed an earlier test build of Form Studio, download this release onc
 - **FreeCAD export checks every step at its own size.** A step's deviation is measured against the volume it changes, with a small floor, instead of the whole part's. A 2.4 mm pocket in a 200 mm plate used to pass when FreeCAD left it out or turned it into a boss; now it fails, and the right pocket passes.
 - **A step that changes nothing is empty.** A feature that returns an equal solid goes in as an empty step, so strict no longer refuses it as frozen.
 - **A refused export keeps the previous one.** The export is written in a `<name>_pending` folder and moved next to the file only when FreeCAD saved it and it matches the design. A refused or failed export leaves the previous file, its script and its steps folder as they were, and keeps the failing script in the pending folder.
+  - The pending folder carries a marker; a `<name>_pending` folder of your own, without it, is never cleared or used.
+  - Moving the new export in is all or nothing: a file that cannot be replaced (on Windows, one open in FreeCAD) puts everything back and says which file to close.
+  - Two exports to the same file name never run at once; the second is refused until the first ends.
+  - The kept script's own verdict counts: when it fails its check (a state file without a solid, an edit not applied), the export is an error and nothing is replaced.
+  - Run as a macro in FreeCAD's window, the script checks a copy of the file it saved and never closes or changes a document someone else has open.
 - **No false success.** An export where FreeCAD saved nothing, or saved a Body with no solid or another solid, is an error, with or without strict. A `states[].file` must be a plain `.FCStd` name next to the export. A project name with a line break no longer breaks the export script.
 - **FreeCAD lint.** A dimension counts as an angle only when its name has the word (no longer "rectangle_width"). A whole number is compared with circle and pattern counts only when its kind or name says count, and a size word in the name wins ("holes_diameter" is a diameter). On large files the candidate limit is shared fairly between objects, keeping constraint and feature values first. `--dims @missing.json` is a clean JSON error.
 - **Drawings.**
