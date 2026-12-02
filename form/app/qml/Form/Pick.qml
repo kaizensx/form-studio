@@ -24,7 +24,7 @@ Rectangle {
     Icon { id: chev; name: "chevrons_up_down"; size: 12; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; color: pm.containsMouse || pop.opened ? Theme.ink2 : Theme.ink3 }
     MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: { pop.instant = false; pop.opened ? pop.close() : pop.open() } }
     Pop {
-        id: pop; y: parent.height + 6; width: Math.max(parent.width, 180); padding: 5; focus: true
+        id: pop; y: p.height + 6; width: Math.max(p.width, 180); padding: 5; focus: true
         height: Math.min(list.contentHeight + 10, 290)
         onOpened: { list.currentIndex = p._index(); list.forceActiveFocus() }
         onClosed: if (instant) p.forceActiveFocus()

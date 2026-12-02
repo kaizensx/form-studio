@@ -46,7 +46,7 @@ Glass {
     // the matcap library under the chip, while Matcap is the shading
     MatcapStrip { anchors.top: parent.bottom; anchors.topMargin: 8; anchors.horizontalCenter: parent.horizontalCenter
         shown: sc.shade === "matcap" && !menu.opened }
-    PopMenu { id: menu; y: parent.height + 8; x: parent.width - width; width: 268
+    PopMenu { id: menu; y: sc.height + 8; x: sc.width - width; width: 268
         model: Store.shadings.map(function (m) {
             return { name: ["shade", m.value].join("_"), icon: ({ studio: "circle", clay: "circle_dot", technical: "drafting_compass", xray: "box_select", silhouette: "shapes", matcap: "palette" })[m.value],
                      text: m.text, keys: m.value === "xray" ? "hold X" : "", checked: Store.shading === m.value, run: function () { Store.shading = m.value } }

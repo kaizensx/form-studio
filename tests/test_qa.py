@@ -159,6 +159,49 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class PopupsNameTheirOwner(unittest.TestCase):
+    """A popup's own size and place never read `parent`: when the item it opens from is destroyed (a design's workspace
+    or Home taken down), Qt sets the popup's parent to null first and the binding runs again, which printed "Cannot
+    read property 'height' of null" from Pick, ShadeChip and the ribbon's More menu in the nightly's test_home. The
+    owner's id is read instead; its size sends no change while it is destroyed."""
+
+    POPUPS = ("Pop", "PopMenu", "Popup", "Menu", "Drawer", "Dialog", "ToolTip")
+
+    @staticmethod
+    def own_text(src: str, at: int) -> str:
+        """The block's own properties: the text at depth 1 from the brace at `at`, without its children's."""
+        depth, out = 0, []
+        for ch in src[at:]:
+            if ch == "{":
+                depth += 1
+                if depth == 1:
+                    continue
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            if depth == 1:
+                out.append(ch)
+        return "".join(out)
+
+    def test_no_popup_reads_its_parent(self):
+        bad = []
+        for f in [*QML.glob("*.qml"), QML.parent / "Main.qml"]:
+            src = f.read_text(encoding="utf-8")
+            for m in re.finditer(r"\b(%s)\s*\{" % "|".join(self.POPUPS), src):
+                if f.stem == m.group(1):
+                    continue                                   # the popup's own file: its root is the popup
+                if re.search(r"(?<![\w.])parent\.(width|height|x|y)\b", self.own_text(src, m.end() - 1)):
+                    bad.append(f"{f.name}:{src.count(chr(10), 0, m.start()) + 1}")
+        self.assertEqual(bad, [])
+
+    def test_the_check_finds_one(self):
+        src = "Item { id: a\n    PopMenu { id: m; y: parent.height + 8; Txt { width: parent.width } } }"
+        m = re.search(r"\bPopMenu\s*\{", src)
+        self.assertIn("parent.height", self.own_text(src, m.end() - 1))
+        self.assertNotIn("parent.width", self.own_text(src, m.end() - 1))
+
+
 class WindowsConsole(unittest.TestCase):
     """Found on a Windows runner: `form run` printed JSON containing "Δ" to a cp1252 pipe and failed."""
 
