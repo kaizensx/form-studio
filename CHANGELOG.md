@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### For agents
+
+- **Refusals that name the input.** A tool no longer fails with a bare "Error executing tool": a sketch, a revolve's axis, an import or a missing parameter is refused with the field to change and the form it takes.
+- **Sketches an agent can find.** `design_guide(topic="sketch")` gives the exact sketch schema with worked examples (a revolve's half section, a cut, holes); common spellings (`type`, `a`/`b`, `from`/`to`, `center`, `radius`) are read as the canonical form.
+- **A full specification is built.** A request whose dimensions are given is built with staged advice instead of being refused for a brief and plan; the staged route stays for vague, styled and many-part designs.
+- **Quieter results.** `create_design`, `update_design`, `add_feature` and `edit_design` answer with a short status (`verbose=True` for the whole project), and the core design guide is split into topics (sketch, hardware, assemblies, marks, robust, openscad).
+
 ## 1.0.0 (2026-12-02)
 
 Form Studio is an open-source AI CAD studio for macOS, Windows and Linux. Describe a part or a product in words, a

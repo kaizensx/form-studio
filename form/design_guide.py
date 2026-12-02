@@ -55,6 +55,8 @@ TOPICS = {name: (None if name == "core" else _g.topic_text(name)) for name in _g
 
 #: the topic that lists every guide with when to read it (form/guidance.index_text)
 INDEX = "index"
+#: the topic that returns the Recipe-class worked example (kept out of core to keep core short)
+EXAMPLE_RECIPE = "example_recipe"
 #: said with the core topic and with an unknown one, so an agent finds the right guide in one more call
 INDEX_HINT = ('design_guide(topic="index") lists every guide with when to read it; a skill\'s name is a topic too '
               '(design_guide(topic="failure-recovery")).')
@@ -62,7 +64,7 @@ INDEX_HINT = ('design_guide(topic="index") lists every guide with when to read i
 
 def names() -> list[str]:
     """Everything design_guide(topic=...) accepts: the reference topics, "index", and every skill of this build."""
-    return [*TOPICS, INDEX, *_g.skills()]
+    return [*TOPICS, INDEX, EXAMPLE_RECIPE, *_g.skills()]
 
 
 def game_available() -> bool:
@@ -82,6 +84,10 @@ def topic(name: str = "core", purpose: str | None = None) -> dict:
     name = (name or "core").strip().lower()
     if name in (INDEX, "skills"):
         return {"topic": INDEX, "guide": _g.index_text(), "skills": _g.index(), "topics": list(TOPICS)}
+    if name in (EXAMPLE_RECIPE, "example"):
+        return {"topic": EXAMPLE_RECIPE, "guide": "A complete design written as a Recipe (build() returns Stages): a "
+                "two-part box that builds. The FeatureDesign form (one method per feature) is the core topic's "
+                "example_source_features.", "example_source": EXAMPLE, "topics": list(TOPICS)}
     if name not in TOPICS:
         skill = name.replace("_", "-")
         if skill in _g.skills():                  # a skill by its name: its SKILL.md, as the plugin and MCP serve it
@@ -93,7 +99,9 @@ def topic(name: str = "core", purpose: str | None = None) -> dict:
 
 def _topic(name: str, purpose: str | None) -> dict:
     if name == "core":
-        return {"topic": "core", "guide": guide(purpose), "purpose": purpose, "example_source": EXAMPLE,
+        return {"topic": "core", "guide": guide(purpose), "purpose": purpose,
+                "example_source": f'design_guide(topic="{EXAMPLE_RECIPE}") returns a complete Recipe-class design '
+                                  "that builds (the FeatureDesign one is example_source_features, below)",
                 "example_source_features": FEATURE_EXAMPLE, "retries_per_feature": 2, "topics": list(TOPICS),
                 "index": INDEX_HINT}
     if name == "dfm" and purpose == "model":
