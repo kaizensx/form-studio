@@ -30,7 +30,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-UV_IMAGE = "ghcr.io/astral-sh/uv:0.9.5"
+# pinned by digest (the multi-arch index of 0.9.5 on ghcr.io), so a moved tag cannot change the image
+UV_IMAGE = "ghcr.io/astral-sh/uv:0.9.5@sha256:f459f6f73a8c4ef5d69f4e6fbbdb8af751d6fa40ec34b39a1ab469acd6e289b7"
+# the Claude Code version (npm) the agent image carries; the same as the workflow's default (cadbench.yml)
+CLAUDE_VERSION = "2.1.334"
 AGENT_USER = "agent"
 HOME = "/home/agent"
 APP = "/app"
@@ -54,9 +57,9 @@ class ContainerError(Exception):
 
 
 def default_claude() -> str:
-    """The Claude Code version (npm) the agent image carries: $FORM_BENCH_CLAUDE_VERSION, else "latest". One image
-    serves the model runs, the stand-in, replays and the oracle; each trial records the version it ran."""
-    return os.environ.get("FORM_BENCH_CLAUDE_VERSION") or "latest"
+    """The Claude Code version (npm) the agent image carries: $FORM_BENCH_CLAUDE_VERSION, else CLAUDE_VERSION. One
+    image serves the model runs, the stand-in, replays and the oracle; each trial records the version it ran."""
+    return os.environ.get("FORM_BENCH_CLAUDE_VERSION") or CLAUDE_VERSION
 
 
 def docker() -> str | None:
@@ -68,15 +71,26 @@ def docker() -> str | None:
     return exe if r.returncode == 0 else None
 
 
-def _dk(*args, check=True, timeout=None, input=None) -> subprocess.CompletedProcess:
+def _dk(*args, check=True, timeout=None, input=None, env=None) -> subprocess.CompletedProcess:
     exe = docker()
     if not exe:
         raise ContainerError("Docker is not running.")
     r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=timeout, input=input)
+                       timeout=timeout, input=input, env=env)
     if check and r.returncode != 0:
         raise ContainerError(f"docker {' '.join(args[:3])}: {(r.stderr or r.stdout)[-1200:]}")
     return r
+
+
+def env_args(env: dict | None) -> tuple[list[str], dict | None]:
+    """`-e NAME` arguments for `docker exec` and the environment docker itself runs with, which carries the values:
+    a key never appears on a command line (where `ps` shows it to every user of the computer)."""
+    if not env:
+        return [], None
+    args = []
+    for k in env:
+        args += ["-e", k]
+    return args, {**os.environ, **{k: str(v) for k, v in env.items()}}
 
 
 def _sha(*parts: bytes | str) -> str:
@@ -247,18 +261,31 @@ def egress(image: str, hosts: list[str]) -> dict:
     if _dk("network", "inspect", NETWORK, check=False).returncode != 0:
         _dk("network", "create", "--internal", NETWORK)
     allow = ",".join(sorted(hosts))
-    name = f"{PROXY}-{_sha(allow)}"
-    st = _dk("inspect", "-f", "{{.State.Running}}", name, check=False)
-    if st.returncode != 0 or st.stdout.strip() != "true":
-        _dk("rm", "-f", name, check=False)
+    # one proxy per run (egress_down removes it when the run ends), so two runs on one computer never share one
+    name = f"{PROXY}-{_sha(allow)}-{os.getpid()}"
+    _dk("rm", "-f", name, check=False)
+    try:
         _dk("run", "-d", "--name", name, "--label", "form.cadbench=egress", "--network", "bridge", "--memory", "256m",
             image, FORM_PY, "-m", "form.bench.egress", "--port", str(PROXY_PORT), "--allow", allow)
         _dk("network", "connect", NETWORK, name)
-        time.sleep(1.0)
+    except BaseException:
+        egress_down({"network": NETWORK, "proxy": name})
+        raise
+    time.sleep(1.0)
     proxy = f"http://{name}:{PROXY_PORT}"
     return {"network": NETWORK, "proxy": name, "allow": hosts,
             "env": {"HTTPS_PROXY": proxy, "https_proxy": proxy, "HTTP_PROXY": proxy, "http_proxy": proxy,
                     "NO_PROXY": "localhost,127.0.0.1", "no_proxy": "localhost,127.0.0.1"}}
+
+
+def egress_down(net: dict | None) -> None:
+    """Remove the run's proxy and the internal network (the network stays while another run's containers use it)."""
+    if not net:
+        return
+    if net.get("proxy"):
+        _dk("rm", "-f", net["proxy"], check=False)
+    if net.get("network"):
+        _dk("network", "rm", net["network"], check=False)
 
 
 # ---- one container ----------------------------------------------------------------------------------------------------
@@ -281,10 +308,9 @@ class Box:
 
     def sh(self, script: str, user: str = AGENT_USER, timeout: float | None = 600, env: dict | None = None,
            workdir: str = APP) -> subprocess.CompletedProcess:
-        args = ["exec", "-u", user, "-w", workdir]
-        for k, v in (env or {}).items():
-            args += ["-e", f"{k}={v}"]
-        return _dk(*args, self.name, "bash", "-c", script, check=False, timeout=timeout)
+        names, denv = env_args(env)
+        return _dk("exec", "-u", user, "-w", workdir, *names, self.name, "bash", "-c", script, check=False,
+                   timeout=timeout, env=denv)
 
     def put(self, src: Path, dst: str, owner: str = AGENT_USER) -> None:
         """Copy a file or a folder's contents into the container."""
@@ -313,11 +339,10 @@ class Box:
 
     def popen(self, argv: list[str], env: dict | None = None, user: str = AGENT_USER, workdir: str = APP):
         exe = docker()
-        args = [exe, "exec", "-i", "-u", user, "-w", workdir]
-        for k, v in (env or {}).items():
-            args += ["-e", f"{k}={v}"]
-        return subprocess.Popen(args + [self.name] + argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", bufsize=1)
+        names, denv = env_args(env)
+        return subprocess.Popen([exe, "exec", "-i", "-u", user, "-w", workdir, *names, self.name, *argv],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
+                                encoding="utf-8", errors="replace", bufsize=1, env=denv)
 
     def memory_peak(self) -> int | None:
         r = self.sh("cat /sys/fs/cgroup/memory.peak 2>/dev/null || cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes",

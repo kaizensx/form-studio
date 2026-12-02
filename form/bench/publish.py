@@ -20,6 +20,11 @@ OWNER_CMD = ("form bench cadbench --download ~/cadbench-v3\n"
              "form bench cadbench --check --tasks ~/cadbench-v3 --model <model id>\n"
              "form bench cadbench --tasks ~/cadbench-v3 --agent claude-code --model <model id> --effort <effort> --yes")
 MODES = (("create", "Create", 30), ("create_edit", "Create and edit", 30), ("image_to_cad", "Image to CAD", 40))
+# A bench run's key: its own, spend-capped (written on the page beside the command).
+KEY_NOTE = ("Use an API key made for the benchmark alone, with a spending limit set on the account: the key "
+            "reaches the agent inside the container, and although the harness replaces its value (and anything "
+            "shaped like an Anthropic key) in every file it keeps, a key that can spend little and is revoked after "
+            "the run is the safe choice.")
 
 
 def num(x) -> str:
@@ -93,7 +98,8 @@ def markdown() -> str:
                 "That writes the results into `docs/benchmarks/cadbench.json` and this page. A full run is 100 tasks "
                 "with up to 9000 s each; the spending stop per task is `--budget-usd` (default 20). `--check` runs nothing: it "
                 "lists what is ready (the tasks, Docker for the task's images, the model) and what "
-                "blocks a score, with the most the run may spend; a run with a model starts only with `--yes`.", ""]
+                "blocks a score, with the most the run may spend; a run with a model starts only with `--yes`.", "",
+                KEY_NOTE, ""]
     for r in real + stand:
         out += _cad_run_md(r)
     p = cad.get("parity")
@@ -124,6 +130,9 @@ def markdown() -> str:
             "tasks, as on the leaderboard. A merge with fewer tried tasks than the set refuses to publish.",
             "- **Kept per trial:** the prompt, the trajectory, the agent's log, every file in `/app`, the clean "
             "rerun, both verifier outputs, per-tool timings, the MCP server's and the container's peak memory.",
+            "- **Credentials:** the model key goes to the container through the environment, never on a command "
+            "line; every file the run keeps has the key's value, and anything shaped like an Anthropic key, replaced "
+            "with `[redacted]` before it is kept or uploaded. " + KEY_NOTE,
             "- **Not a leaderboard entry:** the conditions are the leaderboard's, but the run is not a Harbor job.", ""]
     out += ["## Form Studio's own suites", "",
             "Each suite compares a value Form Studio computes with a published one. `form bench run --save` runs them; "
