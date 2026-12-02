@@ -3,7 +3,7 @@ Studio: form/partdesign.py writes it into the export script after the plan (PLAN
 
 It builds one PartDesign Body from the plan, one step at a time, and checks every step against the solid Form Studio
 built for it (a B-rep file next to the script): the symmetric difference of the two solids, relative to the expected
-volume, must be within TOL. A native feature that does not recompute, or recomputes to another solid, is taken out
+volume the step changed (never less than STEP_FLOOR of the whole), must be within TOL. A native feature that does not recompute, or recomputes to another solid, is taken out
 again; the step is then tried in its other variants (a direction reversed, a join kind), and when none matches it is
 put in as a frozen solid (PartDesign Booleans in the same Body whose tool is a hidden Part solid, never a second
 Body), and the report says so. The file has exactly one PartDesign Body with a solid for a design of one solid.
@@ -21,7 +21,8 @@ import os
 import sys
 
 TAG = "FORM_PARTDESIGN_RESULT "
-TOL = 2e-4                 # symmetric difference / expected volume at which a step counts as the same solid
+TOL = 2e-4                 # symmetric difference / the step's own change at which a step counts as the same solid
+STEP_FLOOR = 1e-6          # the least change a step is measured against, as a share of the expected volume
 SUPERSEDED = "Superseded: "  # the label prefix of a Body a later step had to start again from
 TOOL = "Frozen tool: "     # the label of the hidden solid a frozen step's Boolean uses as its tool
 MATCH = 2e-3               # mm: an edge's or face's centre of mass is found again within this
@@ -55,26 +56,38 @@ def _stats(shape):
             "bbox": [[bb.XMin, bb.YMin, bb.ZMin], [bb.XMax, bb.YMax, bb.ZMax]]}
 
 
-def _dev(actual, expected):
-    """|A xor E| / |E|: 0 is the same solid."""
+def _dev(actual, expected, before=None):
+    """|A xor E| over what the step changed, |B xor E| (B: the solid before the step), never less than STEP_FLOOR of
+    the expected volume; with no solid before it, over the expected volume. 0 is the same solid.
+
+    Measured against the whole body, a small feature on a large one hides: a 2.4 mm pocket in a 200 x 200 x 10 plate
+    is 3e-5 of the plate, so a pocket FreeCAD left out, or cut into air, would pass. Measured against its own change it
+    is a deviation of 1."""
     if actual is None or actual.isNull() or not actual.Solids:
         return 1.0
     va, ve = actual.Volume, expected.Volume
+    base = max(abs(ve), 1e-9)
+    if before is not None and not before.isNull() and before.Solids:
+        try:
+            change = abs(before.Volume + ve - 2 * before.common(expected).Volume)
+            base = max(change, STEP_FLOOR * abs(ve), 1e-9)
+        except Exception:
+            pass
     try:
-        d = abs(va + ve - 2 * actual.common(expected).Volume) / max(abs(ve), 1e-9)
+        d = abs(va + ve - 2 * actual.common(expected).Volume) / base
     except Exception:
         d = 1.0
-    if d > TOL and abs(va - ve) <= TOL * abs(ve):
+    if d > TOL and abs(va - ve) <= TOL * base:
         alt = _same_boundary(actual, expected)
         if alt is not None:
-            d = min(d, alt)
+            d = min(d, alt / base)
     return d
 
 
 def _same_boundary(a, e):
     """OCCT's boolean between two coincident solids can fail outright (a revolved cone against the same cone made
     another way: the common comes back empty). Then: the same volume and area, and every vertex and edge midpoint of
-    each on the other's boundary; the volume difference is the deviation. None when that does not hold."""
+    each on the other's boundary; the volume difference (mm3) is the deviation. None when that does not hold."""
     import Part
     try:
         if abs(a.Area - e.Area) > TOL * max(e.Area, 1e-9):
@@ -85,7 +98,7 @@ def _same_boundary(a, e):
                                               for ed in x.Edges]
             if any(y.distToShape(p)[0] > near for p in pts):
                 return None
-        return abs(a.Volume - e.Volume) / max(abs(e.Volume), 1e-9)
+        return abs(a.Volume - e.Volume)
     except Exception:
         return None
 
@@ -641,7 +654,7 @@ def run(plan, here, out_path):
                     bad = broken(pm)
                     if bad:
                         raise RuntimeError("did not recompute: " + ", ".join(bad))
-                    dev = _dev(body.Tip.Shape, want) if want is not None else 0.0
+                    dev = _dev(body.Tip.Shape, want, cur) if want is not None else 0.0
                     if dev > TOL and forced != "native":
                         raise RuntimeError("recomputed to another solid (%.4f%%)" % (dev * 100))
                     made += pm
@@ -653,7 +666,7 @@ def run(plan, here, out_path):
                 pm = []
                 build_part(st, dict(part, op="frozen", mode=mode), j, pm)
                 doc.recompute()
-                if want is not None and _dev(body.Tip.Shape, want) > TOL:
+                if want is not None and _dev(body.Tip.Shape, want, cur) > TOL:
                     remove(pm)
                     raise RuntimeError("piece %s does not combine with the solid before it" % part.get("piece"))
                 made += pm
@@ -794,10 +807,10 @@ def run(plan, here, out_path):
         except Exception:
             ops = []
         made = booleans(ops) if ops else []
-        if not ops or _dev(body.Tip.Shape, expected) > TOL:
+        if not ops or _dev(body.Tip.Shape, expected, prev) > TOL:
             remove(made)
             made = booleans([("Fuse", expected), ("Common", expected)])
-            if _dev(body.Tip.Shape, expected) > TOL:
+            if _dev(body.Tip.Shape, expected, prev) > TOL:
                 remove(made)
                 made = restart(st, expected)
         return made
@@ -821,6 +834,7 @@ def run(plan, here, out_path):
                 rep["steps"].append(row)
                 continue
             expected = load(st.get("brep"))
+            before = load(st.get("before_brep")) if st.get("before_brep") else None   # what the step changes from
             made, tried = [], []
             ok = False
             dec = (plan.get("decisions") or {}).get(str(st["i"]))
@@ -838,7 +852,7 @@ def run(plan, here, out_path):
                         bad = broken(made)
                         if bad:
                             raise RuntimeError("did not recompute: " + ", ".join(bad))
-                        dev = _dev(body.Tip.Shape, expected) if expected is not None else 0.0
+                        dev = _dev(body.Tip.Shape, expected, before) if expected is not None else 0.0
                         if dev > TOL and dec is None:
                             raise RuntimeError("recomputed to another solid (%.4f%% of the volume differs)" % (dev * 100))
                         ok = True
@@ -861,7 +875,7 @@ def run(plan, here, out_path):
                 try:                                   # one part at a time: only what FreeCAD does not make freezes
                     made = []
                     pieces = piecewise(st, made, (dec or {}).get("pieces"))
-                    dev = _dev(body.Tip.Shape, expected) if expected is not None else 0.0
+                    dev = _dev(body.Tip.Shape, expected, before) if expected is not None else 0.0
                     if dev > TOL and dec is None:
                         raise RuntimeError("the parts together are another solid (%.4f%%)" % (dev * 100))
                     ok = True
@@ -874,7 +888,7 @@ def run(plan, here, out_path):
             if not ok:
                 try:
                     made = frozen(st, expected)
-                    dev = _dev(body.Tip.Shape, expected)
+                    dev = _dev(body.Tip.Shape, expected, before)
                     row.update(status="frozen" if dev <= TOL else "failed", dev=dev, objects=[o.Name for o in made])
                 except Exception as e:
                     row.update(status="failed", error=str(e)[:300])
@@ -928,8 +942,10 @@ def run(plan, here, out_path):
         rep["file"] = out_path
         rep["saved"] = True
         for state in plan.get("states") or []:        # the same tree at other values, saved next to it
-            rep.setdefault("states", []).append(save_state(doc, os.path.join(here, state["file"]), state["cells"],
-                                                           alias))
+            name = os.path.basename(str(state["file"]).replace("\\", "/"))   # next to the file, never elsewhere
+            if not name.lower().endswith(".fcstd") or name in (".", "..", os.path.basename(out_path)):
+                raise RuntimeError("a state's file must be a plain .FCStd name next to the export: %r" % state["file"])
+            rep.setdefault("states", []).append(save_state(doc, os.path.join(here, name), state["cells"], alias))
             doc = App.openDocument(out_path)
     rep["ok"] = True
     return rep
