@@ -91,8 +91,8 @@ def markdown() -> str:
                 "below; the score itself needs an agent and model run with their owner's account. To run it:", "",
                 "```", OWNER_CMD, "```", "",
                 "That writes the results into `docs/benchmarks/cadbench.json` and this page. A full run is 100 tasks "
-                "with up to 9000 s each; the spending cap per task is `--budget-usd` (default 10). `--check` runs nothing: it "
-                "lists what is ready (the tasks, Docker for the verifier, FreeCAD, the agent's CLI, the model) and what "
+                "with up to 9000 s each; the spending stop per task is `--budget-usd` (default 20). `--check` runs nothing: it "
+                "lists what is ready (the tasks, Docker for the task's images, the model) and what "
                 "blocks a score, with the most the run may spend; a run with a model starts only with `--yes`.", ""]
     for r in real + stand:
         out += _cad_run_md(r)
@@ -104,23 +104,27 @@ def markdown() -> str:
         out += [f"| `{x['task']}` | {x['mode']} | {num(x['reward'])} |" for x in p["rows"]]
         out.append("")
     out += ["### How Form Studio runs it", "",
-            "- **Agent:** the agent's own CLI through Form Studio's adapter (`form/agents`), with Form Studio's MCP "
-            "server attached, exactly as a conversation in the app runs it, plus Read, Write and Edit inside the trial "
-            "folder and Bash limited to FreeCAD's command line. The verifier accepts only a FreeCAD PartDesign feature "
-            "tree: the agent builds with Form Studio's tools and writes the answer with `freecad_partdesign`, Form "
-            "Studio's PartDesign export (recomputed and checked in FreeCAD); writing the FreeCAD script itself stays "
-            "the fallback.",
-            "- **Prompt:** each task's `instruction.md` as published, with `/app` replaced by the trial's folder, after "
-            "a short preamble saying where that folder is, that Form Studio's tools are attached, that "
-            "`freecad_partdesign` writes the answer files, and where FreeCAD's command line is.",
-            "- **Isolation:** each trial has its own Form Studio data folder and settings. The agent sees only the "
-            "task's environment files (the drawing); `solution/` and `tests/` stay out of its folder.",
-            "- **Scoring:** the task's own `tests/test.sh` and `run_scorer.py` in the image its `tests/Dockerfile` "
-            "builds (FreeCAD 1.1.0, gnucleus-freecad-validator 0.6.0), with no network. Failures and missing files "
-            "count zero; mode means are over 30, 30 and 40 tasks, as on the leaderboard.",
-            "- **Not a leaderboard entry:** the agent runs on the host, not in the task's container, so a result here "
-            "is not a Harbor job. Submitting needs `harbor run` with an adapter that installs Form Studio in the task "
-            "container.", ""]
+            "- **Where:** each trial runs inside the task's own environment image (`environment/Dockerfile`: FreeCAD "
+            "1.1.0 from conda-forge), with Form Studio's MCP server installed beside it in `/opt/form` "
+            "(`form/bench/container.py`). `/app` is the agent's folder, as the task says; nothing of `tests/` or "
+            "`solution/` is in the image or the container (a search of the whole container for reference models, "
+            "`spec.json` and the grader runs before every trial and must find nothing), and no host folder is mounted. "
+            "Network: none without a model; with one, an internal network whose only way out is a proxy that allows "
+            "the model provider's host alone (`form/bench/egress.py`).",
+            "- **Agent:** the agent's own CLI with its own tools, an unrestricted shell inside the container, file "
+            "edits accepted in `/app`, and Form Studio's MCP tools. Effort max, the task's own 9000 s, a per-task stop "
+            "of $20. A tool call refused inside `/app` fails the trial: it is listed to run again, never scored zero.",
+            "- **Prompt:** each task's `instruction.md` as published, after a frozen neutral preamble (the folder, "
+            "that Form Studio's tools are there, that nobody answers questions, that the task text is the whole "
+            "contract); its text and SHA-256 are in every result. No chat system prompt, no route, no hints.",
+            "- **Scoring:** after the agent ends, `answer.py` runs again alone in a fresh container and what it writes "
+            "is scored, by the task's own `tests/test.sh` and `run_scorer.py` in the image its `tests/Dockerfile` "
+            "builds (FreeCAD 1.1.0, gnucleus-freecad-validator 0.6.0), with no network. The files the agent left are "
+            "scored too and kept beside it. Failures and missing files count zero; mode means are over 30, 30 and 40 "
+            "tasks, as on the leaderboard. A merge with fewer tried tasks than the set refuses to publish.",
+            "- **Kept per trial:** the prompt, the trajectory, the agent's log, every file in `/app`, the clean "
+            "rerun, both verifier outputs, per-tool timings, the MCP server's and the container's peak memory.",
+            "- **Not a leaderboard entry:** the conditions are the leaderboard's, but the run is not a Harbor job.", ""]
     out += ["## Form Studio's own suites", "",
             "Each suite compares a value Form Studio computes with a published one. `form bench run --save` runs them; "
             "each runs on the source tree that has its code, and says which.", "",

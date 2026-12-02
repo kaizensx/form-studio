@@ -1,0 +1,145 @@
+name: Parametric CAD Bench (requeue)
+
+# Runs again the tasks a run listed to run again (its requeue.json: a whole-run stop, a trial the harness broke, a
+# job that ended before its task did), each in its own job under the same conditions as cadbench.yml, then merges
+# them with the first run's trials. A requeued task replaces only its own not-run or broken row; a task that was
+# attempted is never run twice (one attempt per task). The merge refuses while any task is still missing.
+on:
+  workflow_dispatch:
+    inputs:
+      first_run:
+        description: The run id of the cadbench.yml run
+        required: true
+      tasks:
+        description: Positions in the stratified order to run again (JSON list, e.g. [7,42])
+        required: true
+      model:
+        description: Model id for Claude Code (the first run's)
+        default: claude-opus-5-5
+      effort:
+        description: Reasoning effort (the first run's)
+        default: max
+      per_task_usd:
+        description: Per-task stop, in US dollars
+        default: "20"
+      claude_version:
+        description: Claude Code version (npm), the first run's
+        default: "2.1.334"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cadbench
+  cancel-in-progress: false
+
+env:
+  FORM_NO_UPDATE_CHECK: 1
+  FORM_STATS_ENDPOINT: "off"
+  FORM_NO_STATS_THREAD: 1
+  MODEL: ${{ inputs.model }}
+  EFFORT: ${{ inputs.effort }}
+  PER_TASK_USD: ${{ inputs.per_task_usd }}
+  FORM_BENCH_CLAUDE_VERSION: ${{ inputs.claude_version }}
+  FIRST_RUN: ${{ inputs.first_run }}
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 220
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        task: ${{ fromJSON(inputs.tasks) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-form
+        id: form
+        with:
+          extras: ""
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cadbench-tasks
+          path: tasks
+          run-id: ${{ env.FIRST_RUN }}
+          github-token: ${{ github.token }}
+      - name: Room for the images
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Task ${{ matrix.task }} of 100 in its own environment
+        env:
+          PY: ${{ steps.form.outputs.python }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TASK: ${{ matrix.task }}
+        run: |
+          "$PY" -m form bench cadbench --tasks tasks --agent claude-code --model "$MODEL" --effort "$EFFORT" \
+            --budget-usd "$PER_TASK_USD" --order stratified --shard "$TASK/100" --out "$PWD/out" --no-publish --yes
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cadbench-requeue-${{ matrix.task }}
+          path: |
+            out/results.json
+            out/requeue.json
+            out/trials/*/result.json
+            out/trials/*/prompt.md
+            out/trials/*/command.json
+            out/trials/*/trajectory.jsonl
+            out/trials/*/agent.log
+            out/trials/*/tool_timings.json
+            out/trials/*/mcp-peak.json
+            out/trials/*/isolation.json
+            out/trials/*/app/
+            out/trials/*/clean/
+            out/trials/*/verifier/
+            out/trials/*/verifier-asleft/
+          retention-days: 30
+
+  merge:
+    needs: run
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-form
+        id: form
+        with:
+          extras: ""
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cadbench-task-*
+          path: shards
+          run-id: ${{ env.FIRST_RUN }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cadbench-requeue-*
+          path: shards
+      - name: One score over the whole set (refuses when a task was not attempted)
+        env:
+          PY: ${{ steps.form.outputs.python }}
+        run: |
+          set +e
+          "$PY" -m form bench cadbench --merge shards/*/results.json | tee merged.json
+          rc=${PIPESTATUS[0]}
+          {
+            echo "## Parametric CAD Bench v3"
+            "$PY" -c "import json;r=json.load(open('merged.json'));s=r.get('summary');print(r['error'] if 'error' in r else f\"Score over 100 tasks: **{s['mean_reward']}**; tried {s['attempted']}; spent \${r['spent_usd']}\")"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cadbench-result
+          path: |
+            merged.json
+            docs/benchmarks/cadbench.json
+            docs/BENCHMARKS.md
+            site/benchmarks.html
+          retention-days: 90

@@ -7,7 +7,10 @@
     form bench cadbench --tasks DIR --agent claude-code --model M [--task ID ...] [--limit N]
                                                       Parametric CAD Bench v3 through Form Studio (form/bench/cadbench.py)
     form bench cadbench --download DIR                fetch the pinned task set with Harbor
+    form bench cadbench --tasks DIR --replay TRIAL    a recorded trial's tool calls fed again to Form Studio, scored
+    form bench cadbench --tasks DIR --replay-all DIR  every recorded trial under DIR: a table of recorded vs replayed
     form bench oracle --tasks DIR [--task ID ...]     score each task's own reference: the scorer parity check
+                                                      (--container: solution/solve.sh through the trial container path)
 
 The saved results are docs/benchmarks/suites.json and docs/benchmarks/cadbench.json. Every entry records the commit,
 the machine and the date it was measured on; publish only formats them, so nothing on the page is typed by hand.
@@ -152,22 +155,34 @@ def main_cli(argv: list[str]) -> int:
     c = sub.add_parser("cadbench", help="Parametric CAD Bench v3 through Form Studio")
     c.add_argument("--tasks", default=None, help="a `harbor download` export of the task set")
     c.add_argument("--download", default=None, help="fetch the pinned task set into this folder and stop")
-    c.add_argument("--agent", default="claude-code", help="claude-code or standin")
+    c.add_argument("--agent", default="claude-code", help="claude-code, standin (no model) or oracle (solution/solve.sh)")
     c.add_argument("--model", default="", help="the model id the agent's CLI takes")
-    c.add_argument("--effort", default="", help="reasoning effort, when the CLI takes one")
+    c.add_argument("--effort", default=None, help="reasoning effort (default max, the leaderboard's)")
     c.add_argument("--task", action="append", help="one task id (repeat); default all 100")
     c.add_argument("--limit", type=int, default=None)
-    c.add_argument("--budget-usd", type=float, default=10.0, help="spending cap per task (the agent CLI's own cap)")
+    c.add_argument("--budget-usd", type=float, default=None, help="spending cap per task (the agent CLI's own cap; default 20)")
     c.add_argument("--timeout", type=float, default=None, help="seconds per task (default: the task's own, 9000)")
     c.add_argument("--out", default=None, help="where the trials go (default: a temporary folder)")
     c.add_argument("--no-publish", action="store_true", help="do not save into docs/benchmarks/ or publish")
     c.add_argument("--check", action="store_true", help="say what is ready and what blocks a score; run nothing")
     c.add_argument("--yes", action="store_true", help="accept the spending cap of a run with a model (see --check)")
+    c.add_argument("--total-usd", type=float, default=None, help="whole-run stop: tasks after it are listed to run again")
+    c.add_argument("--sandbox", choices=["container", "host"], default="container",
+                   help="container: the task's own environment image (the scored path); host: development only")
+    c.add_argument("--no-clean", action="store_true", help="score the files the agent left, without running answer.py again")
+    c.add_argument("--allow-incomplete", action="store_true", help="--merge: publish although tasks were not attempted")
+    c.add_argument("--replay", default=None, help="a recorded trial folder (trajectory.jsonl): replay and score it")
+    c.add_argument("--replay-all", default=None, help="a folder of recorded trials: replay each, write a table")
+    c.add_argument("--order", choices=["file", "stratified"], default="file", help="stratified: modes interleaved")
+    c.add_argument("--shard", default=None, help="i/n: this machine's share of the tasks")
+    c.add_argument("--merge", nargs="+", default=None, help="results.json of each shard: merge, save and publish")
     o = sub.add_parser("oracle", help="score each task's reference answer (the scorer parity check)")
     o.add_argument("--tasks", required=True)
     o.add_argument("--task", action="append")
     o.add_argument("--out", default=None)
     o.add_argument("--no-save", action="store_true", help="do not record the parity check in docs/benchmarks/")
+    o.add_argument("--container", action="store_true",
+                   help="run solution/solve.sh in the trial container and score through the harness's own path")
     a = ap.parse_args(argv)
 
     if a.cmd == "list":
@@ -205,7 +220,13 @@ def main_cli(argv: list[str]) -> int:
             tasks = [t for t in tasks if t.name in a.task or t.name.removeprefix("freecad-") in a.task]
         out = Path(a.out or tempfile.mkdtemp(prefix="form-cadbench-oracle-"))
         rows = []
-        for t in tasks:
+        if a.container:
+            res = cadbench.run(Path(a.tasks), "oracle", ids=[t.name for t in tasks], out=out, clean=False,
+                               progress=lambda i, n, row: print(f"[{i}/{n}] {row['id']}: {row['reward']}",
+                                                                file=sys.stderr, flush=True))
+            rows = [{"task": r["id"], "mode": r["mode"], "reward": r.get("reward"),
+                     "error": r.get("error") or r.get("invalid"), "path": "container"} for r in res["trials"]]
+        for t in ([] if a.container else tasks):
             s = cadbench.oracle(t, out)
             rows.append({"task": s["task"], "mode": s["mode"], "reward": s.get("reward"), "error": s.get("error")})
             print(f"{t.name}: {s.get('reward')}", file=sys.stderr, flush=True)
@@ -224,21 +245,43 @@ def main_cli(argv: list[str]) -> int:
     if a.cmd == "cadbench":
         from . import cadbench
         try:
+            if a.merge:
+                res = cadbench.merge([json.loads(Path(f).read_text(encoding="utf-8")) for f in a.merge],
+                                     allow_incomplete=a.allow_incomplete)
+                if not a.no_publish:
+                    save_cadbench(res)
+                    from .publish import publish
+                    res["published"] = publish()
+                _print({k: v for k, v in res.items() if k != "trials"})
+                return 0
             if a.download:
                 _print(cadbench.download(Path(a.download)))
                 return 0
+            budget = cadbench.DEFAULT_BUDGET_USD if a.budget_usd is None else a.budget_usd
+            effort = cadbench.DEFAULT_EFFORT if a.effort is None else a.effort
             if a.check:
-                _print(cadbench.readiness(Path(a.tasks) if a.tasks else None, a.agent, a.model, a.budget_usd, a.limit))
+                _print(cadbench.readiness(Path(a.tasks) if a.tasks else None, a.agent, a.model, budget, a.limit,
+                                          sandbox=a.sandbox))
                 return 0
             if not a.tasks:
                 ap.error("--tasks DIR (or --download DIR first)")
-            ready = cadbench.readiness(Path(a.tasks), a.agent, a.model, a.budget_usd, a.limit)
+            if a.replay or a.replay_all:
+                from . import replay
+                if a.replay:
+                    _print(replay.replay(Path(a.replay), Path(a.tasks), Path(a.out) if a.out else None))
+                else:
+                    _print(replay.replay_all(Path(a.replay_all), Path(a.tasks), Path(a.out) if a.out else None,
+                                             ids=a.task, limit=a.limit))
+                return 0
+            ready = cadbench.readiness(Path(a.tasks), a.agent, a.model, budget, a.limit, sandbox=a.sandbox)
             if not ready["standin"] and not a.yes:
                 _print({"error": "A run with a model spends on the agent's own account. " + ready["spend_note"],
                         "hint": "Check with --check, then run again with --yes.", "readiness": ready})
                 return 2
-            res = cadbench.run(Path(a.tasks), a.agent, a.model, a.effort, a.task, a.limit,
-                               Path(a.out) if a.out else None, a.budget_usd, a.timeout,
+            res = cadbench.run(Path(a.tasks), a.agent, a.model, effort, a.task, a.limit,
+                               Path(a.out) if a.out else None, budget, a.timeout,
+                               total_usd=a.total_usd, order=a.order, shard=a.shard, sandbox=a.sandbox,
+                               clean=not a.no_clean,
                                progress=lambda i, n, row: print(f"[{i}/{n}] {row['id']} {row['mode']}: reward "
                                                                 f"{row['reward']}", file=sys.stderr, flush=True))
         except cadbench.BenchError as e:
