@@ -2265,7 +2265,10 @@ The design as a native FreeCAD PartDesign feature tree (.FCStd) with editable hi
 FreeCAD's command line (freecadcmd). Sketches (Sketcher constraints, named dimensions), Pad, Pocket,
 Revolution, Groove, Fillet, Chamfer, Hole (ISO size when it matches), LinearPattern, PolarPattern and
 Thickness; a "Params" spreadsheet holds every parameter and the feature sizes are expressions on its cells.
-A feature of free code is decomposed into sketch + Pad/Pocket where it is a prism, else it is a frozen solid.
+A feature of free code is decomposed into sketch + Pad/Pocket where it is a prism, sketch + Revolution/Groove
+where it is a solid of revolution (a counterbore), a Pocket through all for a bore through a curved wall,
+else it is a frozen solid; the file keeps exactly one PartDesign Body with a solid (a frozen step is a Boolean
+in it whose tool is a hidden solid, never a second Body).
 out: the .FCStd path or a folder (default: the project's partdesign folder); the FreeCAD script that made it
 (<name>.py) and the step solids (<name>_steps/) are written next to it. edit: {parameter: value} also sets
 those cells in FreeCAD, recomputes, and compares with Form Studio's build at those values (the file keeps the

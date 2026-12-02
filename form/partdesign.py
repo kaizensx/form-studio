@@ -12,8 +12,11 @@ How it works:
    Pocket, Revolution or Groove; a Fillet or Chamfer on the edges it picked; a Hole (with the ISO size and fit when
    FreeCAD's table gives the same diameter); a LinearPattern or PolarPattern of the feature it repeats; a Thickness
    for a shell. A feature written as free code is decomposed where it can be: what it added and what it cut, each
-   recognised as a prism, becomes a sketch of its cap and a Pad or Pocket (the sketch is editable; its sizes are not
-   bound to the parameters). What is not recognised goes in as a frozen solid (PartDesign Booleans with a tool Body).
+   recognised as a prism, becomes a sketch of its cap and a Pad or Pocket; a solid of revolution (a counterbore, a
+   countersink, a stepped boss) a half section and a Revolution or Groove; a bore through a curved wall a profile
+   pocketed through all (the sketches are editable; their sizes are not bound to the parameters). What is not
+   recognised goes in as a frozen solid: PartDesign Booleans in the one Body whose tool is a hidden solid, never a
+   second Body, so the file has exactly one Body with a solid.
 3. The parameters go into a Spreadsheet ("Params"), one aliased cell each, and every feature size taken directly
    from a parameter is an expression on its cell, so editing the cell edits the model as the parameter does here.
 4. freecadcmd runs the script (form/partdesign_fc.py after the plan). It builds the Body step by step, checks each
@@ -290,6 +293,14 @@ def _cap_geometry(face, plane) -> list | None:
     out = []
     for e in face.edges():
         g = e.geom_type.name
+        if g not in ("LINE", "CIRCLE"):                  # a section's spline that is a straight line after all
+            a, b = e.position_at(0), e.position_at(1)
+            ab = b - a
+            if ab.length > 1e-9 and all(((e.position_at(t) - a).cross(ab)).length / ab.length < 1e-6
+                                        for t in (0.13, 0.31, 0.5, 0.69, 0.87)):
+                out.append({"t": "line", "a": loc(a), "b": loc(b)})
+                continue
+            return None
         if g == "LINE":
             out.append({"t": "line", "a": loc(e.position_at(0)), "b": loc(e.position_at(1))})
         elif g == "CIRCLE":
@@ -342,8 +353,130 @@ def prism(solid, op: str) -> dict | None:
     return {"op": op, "length": float(h), "sketch": {"plane": _plane_dict(pl), "geometry": geo, "constraints": []}}
 
 
+def _section(solid, plane, half: bool):
+    """The faces where plane cuts solid: the half plane x >= 0 (a revolve's profile) or the whole plane."""
+    from build123d import Face, Vector, Wire
+    bb = solid.bounding_box()
+    big = 4 * (bb.diagonal + (Vector(bb.center()) - plane.origin).length + 1)
+    x, y, o = plane.x_dir, plane.y_dir, plane.origin
+    x0 = 0.0 if half else -big
+    rect = Face(Wire.make_polygon([o + x * x0 - y * big, o + x * big - y * big, o + x * big + y * big,
+                                   o + x * x0 + y * big], close=True))
+    got = solid.intersect(rect)
+    return list(got.faces()) if got is not None else []
+
+
+def _geometry_of(faces, plane) -> list | None:
+    geo = []
+    for f in faces:
+        g = _cap_geometry(f, plane)
+        if g is None:
+            return None
+        geo += g
+    return geo or None
+
+
+def revolved(solid, op: str) -> dict | None:
+    """{"op": revolution | groove, "sketch", "axis_ref", "angle"} when every face of the solid is a surface of
+    revolution about one axis (a counterbore, a countersink, a drill point, a stepped boss): its half section is
+    the profile, revolved a full turn about the sketch's vertical axis."""
+    from build123d import Plane, Vector
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus
+    surf = [(f, BRepAdaptor_Surface(f.wrapped)) for f in solid.faces()]
+    axis = None
+    for _f, s in surf:
+        t = s.GetType()
+        ax = (s.Cylinder().Axis() if t == GeomAbs_Cylinder else s.Cone().Axis() if t == GeomAbs_Cone
+              else s.Torus().Axis() if t == GeomAbs_Torus else None)
+        if ax is not None:
+            loc, d = ax.Location(), ax.Direction()
+            axis = (Vector(loc.X(), loc.Y(), loc.Z()), Vector(d.X(), d.Y(), d.Z()).normalized())
+            break
+    if axis is None:
+        return None
+    p0, d = axis
+
+    def on_axis(p) -> bool:
+        r = Vector(p.X(), p.Y(), p.Z()) - p0
+        return (r - d * r.dot(d)).length < 1e-6
+
+    def same_axis(ax) -> bool:
+        a = ax.Direction()
+        return abs(abs(a.X() * d.X + a.Y() * d.Y + a.Z() * d.Z) - 1) < 1e-7 and on_axis(ax.Location())
+    for f, s in surf:
+        t = s.GetType()
+        if t == GeomAbs_Plane:
+            ok = abs(abs(_normal(f).dot(d)) - 1) < 1e-7
+        elif t == GeomAbs_Cylinder:
+            ok = same_axis(s.Cylinder().Axis())
+        elif t == GeomAbs_Cone:
+            ok = same_axis(s.Cone().Axis())
+        elif t == GeomAbs_Torus:
+            ok = same_axis(s.Torus().Axis())
+        elif t == GeomAbs_Sphere:
+            ok = on_axis(s.Sphere().Location())
+        else:
+            ok = False
+        if not ok:
+            return None
+    c = solid.center()
+    p0 = p0 + d * (Vector(c) - p0).dot(d)                # the sketch's origin on the axis, level with the solid
+    x = d.cross(Vector(1, 0, 0))
+    if x.length < 1e-6:
+        x = d.cross(Vector(0, 1, 0))
+    x = x.normalized()
+    pl = Plane(origin=p0, x_dir=x, z_dir=x.cross(d))    # y = z x x = d: the sketch's V_Axis is the axis
+    geo = _geometry_of(_section(solid, pl, half=True), pl)
+    if geo is None:
+        return None
+    return {"op": "revolution" if op == "pad" else "groove", "axis_ref": "V_Axis", "angle": 360.0,
+            "sketch": {"plane": _plane_dict(pl), "geometry": geo, "constraints": []}}
+
+
+def through(solid, before) -> dict | None:
+    """{"op": "pocket", "through": True, "sketch"} when a cut is what a profile pocketed through everything, both
+    ways, removes from the solid before it (a bore through a curved wall): the profile is the cut's section across
+    a cylinder's axis, and the claim is checked on the kernel (before x the profile extruded far both ways)."""
+    from build123d import Location, Plane, Vector, extrude
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder
+    if before is None:
+        return None
+    dirs = []
+    for f in solid.faces():
+        s = BRepAdaptor_Surface(f.wrapped)
+        if s.GetType() == GeomAbs_Cylinder:
+            a = s.Cylinder().Axis().Direction()
+            dirs.append(Vector(a.X(), a.Y(), a.Z()).normalized())
+    vol = float(solid.volume)
+    bb = before.bounding_box()
+    far = 2 * bb.diagonal + 1
+    for d in dirs[:4]:
+        pl = Plane(origin=solid.center(), z_dir=d)
+        faces = _section(solid, pl, half=False)
+        geo = _geometry_of(faces, pl)
+        if geo is None:
+            continue
+        try:
+            tool = None
+            for f in faces:
+                t = extrude(f.moved(Location(-d * far)), amount=2 * far, dir=d)
+                tool = t if tool is None else tool + t
+            got = before & tool
+            if abs(float(got.volume) - vol) > 1e-5 * max(vol, 1.0) or \
+                    abs(float((got & solid).volume) - vol) > 1e-5 * max(vol, 1.0):
+                continue
+        except Exception:                                # noqa: BLE001 - not this direction
+            continue
+        return {"op": "pocket", "through": True, "length": 0.0,
+                "sketch": {"plane": _plane_dict(pl), "geometry": geo, "constraints": []}}
+    return None
+
+
 def _decompose(before, after) -> list | None:
-    """Pads for what a step added and pockets for what it cut, each a recognised prism; None when one is not."""
+    """Pads for what a step added and pockets for what it cut, each a recognised prism, a solid of revolution
+    (Revolution or Groove) or a profile pocketed through all; None when one is none of these."""
     parts = []
     for op, sh in (("pad", after - before if before is not None else after),
                    ("pocket", before - after if before is not None else None)):
@@ -353,6 +486,10 @@ def _decompose(before, after) -> list | None:
             if s.volume < 1e-6:
                 continue
             got = prism(s, op)
+            if got is None:
+                got = revolved(s, op)
+            if got is None and op == "pocket":
+                got = through(s, before)
             if got is None:
                 return None
             parts.append(got)
@@ -698,7 +835,7 @@ def _native(fid, label, before, after, cs, bind, recipe, v, steps) -> dict:
         parts = None
     if parts:
         return {"kind": "prism", "source": "code", "parts": parts,
-                "note": f"{why}: decomposed into {len(parts)} sketch-based Pad/Pocket feature(s); their sizes are "
+                "note": f"{why}: decomposed into {len(parts)} sketch-based Pad, Pocket, Revolution or Groove feature(s); their sizes are "
                         "not bound to the parameters"}
     return {"kind": "frozen", "source": "code" if one is None else "hand",
             "why": f"{why}; not recognised as a sketch and a Pad or Pocket, so it is a frozen solid"}
@@ -789,7 +926,9 @@ def summarise(plan: dict, res: dict, params: list) -> dict:
         if status in EDITABLE and res.get("restart_at") is not None and st["i"] < res["restart_at"]:
             status = row["status"] = "superseded"
             row["editable"] = False
-            row["note"] = "in the file, but a later step starts a new Body from its own solid: it no longer drives the part"
+            row.pop("objects", None)
+            row["note"] = ("not in the file: a later step starts the one Body again from its own solid, so the "
+                           "features before it were taken out")
         if status in EDITABLE:
             editable.append(st["feature"])
         elif status in ("frozen", "failed", "superseded"):

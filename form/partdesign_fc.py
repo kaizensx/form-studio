@@ -5,8 +5,9 @@ It builds one PartDesign Body from the plan, one step at a time, and checks ever
 built for it (a B-rep file next to the script): the symmetric difference of the two solids, relative to the expected
 volume, must be within TOL. A native feature that does not recompute, or recomputes to another solid, is taken out
 again; the step is then tried in its other variants (a direction reversed, a join kind), and when none matches it is
-put in as a frozen solid (two PartDesign Booleans with a tool Body that holds the expected solid), and the report says
-so. Only a step whose native feature recomputed to the expected solid is reported editable.
+put in as a frozen solid (PartDesign Booleans in the same Body whose tool is a hidden Part solid, never a second
+Body), and the report says so. The file has exactly one PartDesign Body with a solid for a design of one solid.
+Only a step whose native feature recomputed to the expected solid is reported editable.
 
 Edges and faces a fillet, chamfer or thickness acts on are found on the previous feature's shape in FreeCAD by their
 geometry (centre of mass, length or area, direction), so the names written into the document (Edge12, Face3) are the
@@ -22,7 +23,7 @@ import sys
 TAG = "FORM_PARTDESIGN_RESULT "
 TOL = 2e-4                 # symmetric difference / expected volume at which a step counts as the same solid
 SUPERSEDED = "Superseded: "  # the label prefix of a Body a later step had to start again from
-TOOL = "Frozen tool: "     # the label of a tool Body that holds a frozen step's solid
+TOOL = "Frozen tool: "     # the label of the hidden solid a frozen step's Boolean uses as its tool
 MATCH = 2e-3               # mm: an edge's or face's centre of mass is found again within this
 
 
@@ -47,10 +48,33 @@ def _dev(actual, expected):
         return 1.0
     va, ve = actual.Volume, expected.Volume
     try:
-        common = actual.common(expected).Volume
+        d = abs(va + ve - 2 * actual.common(expected).Volume) / max(abs(ve), 1e-9)
     except Exception:
-        return 1.0
-    return abs(va + ve - 2 * common) / max(abs(ve), 1e-9)
+        d = 1.0
+    if d > TOL and abs(va - ve) <= TOL * abs(ve):
+        alt = _same_boundary(actual, expected)
+        if alt is not None:
+            d = min(d, alt)
+    return d
+
+
+def _same_boundary(a, e):
+    """OCCT's boolean between two coincident solids can fail outright (a revolved cone against the same cone made
+    another way: the common comes back empty). Then: the same volume and area, and every vertex and edge midpoint of
+    each on the other's boundary; the volume difference is the deviation. None when that does not hold."""
+    import Part
+    try:
+        if abs(a.Area - e.Area) > TOL * max(e.Area, 1e-9):
+            return None
+        near = 1e-6 * max(e.BoundBox.DiagonalLength, 1.0)
+        for x, y in ((a, e), (e, a)):
+            pts = [v for v in x.Vertexes] + [Part.Vertex(ed.valueAt(0.5 * (ed.FirstParameter + ed.LastParameter)))
+                                              for ed in x.Edges]
+            if any(y.distToShape(p)[0] > near for p in pts):
+                return None
+        return abs(a.Volume - e.Volume) / max(abs(e.Volume), 1e-9)
+    except Exception:
+        return None
 
 
 def _solid_of(doc):
@@ -468,8 +492,21 @@ def run(plan, here, out_path):
         if k == "prism":
             last = None
             for j, part in enumerate(st["parts"]):
-                last = pad_or_pocket(st, made, None, part["sketch"], part["length"], None, part["op"],
-                                     name="%s_%s%d" % (fid, part["op"], j + 1))
+                name = "%s_%s%d" % (fid, part["op"], j + 1)
+                if part["op"] in ("revolution", "groove"):
+                    s = sketch(name + "_sketch", part["sketch"], made)
+                    last = body.newObject("PartDesign::Revolution" if part["op"] == "revolution"
+                                          else "PartDesign::Groove", name)
+                    made.append(last)
+                    last.Profile = s
+                    last.ReferenceAxis = (s, [part["axis_ref"]])
+                    last.Angle = float(part["angle"])
+                else:
+                    last = pad_or_pocket(st, made, None, part["sketch"], part["length"], None, part["op"],
+                                         through=bool(part.get("through")), mid=bool(part.get("through")),
+                                         name=name)
+                body.Tip = last
+                doc.recompute()
             return last
         raise RuntimeError("no FreeCAD feature for kind " + k)
 
@@ -523,23 +560,40 @@ def run(plan, here, out_path):
         return [o.Name for o in made if not o.isValid() or "Invalid" in (o.State or [])]
 
     def restart(st, expected):
-        """The last resort: a new Body that starts from this step's solid. The Body before it stays in the file,
-        hidden and labelled superseded; its features no longer drive the part."""
+        """The last resort: the Body starts again from this step's solid. The Body before it and its features are
+        taken out of the file (a second Body with a solid would be a second part), and the report says so."""
         nonlocal body, origin
-        old = body
-        old.Label = SUPERSEDED + old.Label
-        old.Visibility = False
+        old, label = body, body.Label
+        for o in list(old.Group):
+            if o.isDerivedFrom("PartDesign::Boolean"):
+                for t in list(o.Group):
+                    try:
+                        doc.removeObject(t.Name)
+                    except Exception:
+                        pass
+        base = old.BaseFeature
+        try:
+            old.removeObjectsFromDocument()
+        except Exception:
+            pass
+        doc.removeObject(old.Name)
+        if base is not None:
+            try:
+                doc.removeObject(base.Name)
+            except Exception:
+                pass
+        objs.clear()
         body = doc.addObject("PartDesign::Body", "Body")
-        body.Label = plan.get("label") or "Body"
+        body.Label = label
         origin = {f.Role: f for f in body.Origin.OriginFeatures}
         f = doc.addObject("Part::Feature", st["feature"] + "_solid")
         f.Shape = expected
+        f.Visibility = False
         body.BaseFeature = f
         doc.recompute()
         rep["restart_at"] = st["i"]
-        rep["notes"].append("%s: FreeCAD could not combine this step's solid with the features before it, so a new "
-                            "Body starts from it; the features before it stay in the file (%s), but no longer drive "
-                            "the part" % (st["feature"], old.Name))
+        rep["notes"].append("%s: FreeCAD could not combine this step's solid with the features before it, so the "
+                            "Body starts again from it; the features before it are not in the file" % st["feature"])
         return [body, f]
 
     def frozen(st, expected):
@@ -560,17 +614,16 @@ def run(plan, here, out_path):
         def booleans(ops):
             made = []
             for op, shape in ops:
-                tool = doc.addObject("PartDesign::Body", "%s_%s_tool" % (st["feature"], op.lower()))
-                solid = doc.addObject("Part::Feature", "%s_%s_solid" % (st["feature"], op.lower()))
-                solid.Shape = shape
-                tool.BaseFeature = solid
+                # the tool is a plain hidden solid inside the Boolean, not a Body: the file keeps one Body
+                tool = doc.addObject("Part::Feature", "%s_%s_solid" % (st["feature"], op.lower()))
+                tool.Shape = shape
                 tool.Visibility = False
                 tool.Label = TOOL + st["feature"]
                 b = body.newObject("PartDesign::Boolean", "%s_%s" % (st["feature"], op.lower()))
                 b.Type = op
                 b.addObject(tool)
                 body.Tip = b
-                made += [b, tool, solid]
+                made += [b, tool]
                 doc.recompute()
             return made
         # first what the step added and cut (the earlier features stay live under it), else the whole solid
