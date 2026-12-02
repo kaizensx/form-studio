@@ -108,6 +108,20 @@ Used as libraries, installed from PyPI and bundled unmodified in the packaged ap
   installed is trusted (`form/net.py`).
 - **three.js** (https://threejs.org). Licence: MIT. Draws the website (`site/vendor/`).
 
+## Optional extras from PyPI
+
+Not bundled and not installed by the app: a person who wants them installs the extra with pip
+(`pip install "form-studio[ocr]"`). Licences are from each package's published metadata.
+
+- **`[ocr]`: text on drawings read as pictures** (`form/drawing/raster.py`).
+  - **RapidOCR** (`rapidocr_onnxruntime` 1.4, https://github.com/RapidAI/RapidOCR). Licence: Apache License 2.0. It
+    carries the PaddleOCR detection and recognition models, also Apache License 2.0.
+  - What it installs with it:
+    - **ONNX Runtime** (`onnxruntime`, https://github.com/microsoft/onnxruntime): MIT.
+    - **OpenCV** (`opencv-python`, https://github.com/opencv/opencv-python): Apache License 2.0.
+    - **pyclipper**: MIT. **Shapely**: BSD-3-Clause. **six**: MIT. **PyYAML**: MIT. **tqdm**: MPL-2.0 and MIT.
+    - NumPy and Pillow, as listed above.
+
 ## Native speed-ups
 
 A few pure-Python hot spots have Rust versions in `.fast/ports/` (the renderer's z-buffer, the STL screen, the
