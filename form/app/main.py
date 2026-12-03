@@ -4,6 +4,11 @@
     form app --check              load every screen once and report QML errors (CI, development)
     form app --shot out.png       render a screenshot and quit (see --project, --stage, --size, --wait, --eval)
     form app --tree out.json      save the visible item tree as JSON and quit (with or without --shot)
+    form app --diagnose           print the startup log's path, versions and graphics backends, and quit
+    form app --safe-graphics      draw with Qt Quick's software renderer (no GPU; the 3D view is replaced by sheets)
+
+Every start writes a startup log and shows a native dialog when the start fails (form/app/startup.py); a person's
+start is a single instance with a start window from the first second (form/app/launch.py).
 """
 from __future__ import annotations
 
@@ -14,6 +19,7 @@ import sys
 import threading
 from pathlib import Path
 
+from . import startup
 from .gpu import display_adapters_windows, note_device, remembered_fallback, software_rendering_windows, window_cpu_drawn
 
 HERE = Path(__file__).resolve().parent
@@ -252,6 +258,66 @@ def _watch_use(win, data_dir, t_start: float, t_loaded: float) -> dict:
     return {"end": end, "frames": frames, "watchdog": wd}
 
 
+def _watch_start(win, slog, starting, instance, safe: bool, dev: bool, argv, crash_native, app) -> None:
+    """Until the window draws: close the start window on its first frame, bring it forward for a later start, and
+    when it does not draw (a scene graph error, or no frame FIRST_FRAME_S after the interface loaded) start once more
+    in safe graphics, remembered for the next start. A window still missing after NO_WINDOW_S is reported."""
+    import threading
+    import time
+    from PySide6.QtCore import QSettings, QTimer
+    from PySide6.QtGui import QWindow
+    from . import launch
+    drawn = threading.Event()
+    state = {"fell_back": False}
+
+    def first_frame():
+        if drawn.is_set():
+            return
+        drawn.set()
+        if starting is not None:
+            starting.close()
+        slog.ready(crash_native)
+        if safe and os.environ.get("FORM_STARTUP_RETRY") == "1":
+            QSettings().setValue(startup.SAFE_KEY, "1")     # the safe start drew: keep it for the next one
+    win.frameSwapped.connect(first_frame)
+    if instance is not None:
+        instance.on_activate = lambda: launch.bring_to_front(win)
+        if instance.pending:
+            launch.bring_to_front(win)
+
+    def fall_back(why: str):
+        if drawn.is_set() or state["fell_back"]:
+            return
+        state["fell_back"] = True
+        slog.phase(f"graphics failed: {why}")
+        if not startup.should_fall_back(safe, dev):
+            if not dev:
+                startup.fail(f"Form Studio's window could not be drawn ({why}).", dev=dev)
+            return
+        QSettings().setValue(startup.SAFE_KEY, "1")
+        if instance is not None:
+            instance.close()                            # the new start must not hand over to this one
+        slog.phase("starting again with --safe-graphics")
+        if startup.relaunch(argv):
+            app.exit(0)
+        else:
+            startup.fail("Form Studio could not start again in safe graphics.", dev=dev)
+    win.sceneGraphError.connect(lambda _err, msg: fall_back(f"scene graph error: {msg}"))
+
+    def no_frame():
+        if not drawn.is_set() and win.visibility() != QWindow.Visibility.Minimized:
+            fall_back(f"no frame {startup.FIRST_FRAME_S:.0f} s after the interface loaded")
+    if not dev:
+        QTimer.singleShot(int(startup.FIRST_FRAME_S * 1000), no_frame)
+
+        def late():                                     # a thread: still answers when the main thread is stuck
+            if drawn.wait(max(1.0, startup.NO_WINDOW_S - (time.time() - slog.t0))) or state["fell_back"]:
+                return
+            slog.dump_stacks(f"no window {startup.NO_WINDOW_S:.0f} s after the start")
+            startup.fail(f"Form Studio has not shown its window after {startup.NO_WINDOW_S:.0f} seconds.", dev=dev)
+        threading.Thread(target=late, daemon=True, name="form-start-watch").start()
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="form app", description="Form Studio desktop app")
     ap.add_argument("--check", action="store_true", help="load the interface, report QML errors, quit")
@@ -265,8 +331,24 @@ def main(argv=None) -> int:
     ap.add_argument("--after", type=int, default=900, help="ms between --eval and the screenshot")
     ap.add_argument("--uitest", metavar="SCRIPT", help="drive the window with real input events from a journey "
                     "script (file.py or file.py::function), then quit; see form/app/uitest.py")
+    ap.add_argument("--safe-graphics", action="store_true", help="draw without the GPU (Qt Quick's software renderer)")
+    ap.add_argument("--gpu-graphics", action="store_true", help="draw on the GPU again after a safe-graphics start")
+    ap.add_argument("--diagnose", action="store_true", help="print the startup log, versions and graphics backends")
+    ap.add_argument("--version", action="store_true", help="print the version and quit")
+    argv = list(sys.argv[1:] if argv is None else argv)
     args = ap.parse_args(argv)
+    if args.version:
+        print(startup.version_text())
+        return 0
+    if args.diagnose:
+        report = startup.diagnose()
+        print(report)
+        out = os.environ.get("FORM_DIAGNOSE_OUT")       # a windowed build may have no console: also to a file
+        if out:
+            Path(out).write_text(report + "\n", encoding="utf-8")
+        return 0
     dev = bool(args.shot or args.check or args.tree or args.uitest)
+    slog = startup.begin("startup", argv)
     quiet_statistics(dev, os.environ)        # before anything reads the endpoint: a run by hand sends nothing either
     # A screenshot, a check or a journey is development work at a desk someone is working at. On a Mac its window is
     # invisible by default (ghost mode, form/app/macghost.py: drawn by the GPU, never seen, never the active app);
@@ -282,16 +364,15 @@ def main(argv=None) -> int:
     try:
         from PySide6.QtCore import QCoreApplication, QSettings, Qt, QTimer, QUrl
         from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon
-        from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
-        from PySide6.QtQuick import QQuickWindow
     except ImportError:
         print("The desktop app needs Qt. Install it with:\n\n    uv tool install --force 'form-studio[app]'\n\n"
               "or, in a checkout:  pip install PySide6", file=sys.stderr)
         return 2
+    from PySide6.QtCore import qVersion
+    slog.phase("qt imported", qt=qVersion())
 
     from .. import config, shown_version
-    from . import codesyntax, geometry, resultgeo  # noqa: F401  (register the FormNative QML types)
-    from .bridge import Bridge
+    from . import launch
 
     cfg = config.load()
     import time as _time
@@ -317,14 +398,51 @@ def main(argv=None) -> int:
     else:
         os.environ.pop("FORM_WINDOW_GHOST", None)
     adapters = display_adapters_windows() if sys.platform == "win32" else []
+    # graphics: Qt's default (Direct3D 11 on Windows, Metal on a Mac, OpenGL on Linux), or the safe software renderer
+    # when asked, remembered from a start that did not draw, or after a start that crashed before its window drew
+    safe, why = startup.graphics_choice(args.safe_graphics, args.gpu_graphics,
+                                        not dev and str(QSettings().value(startup.SAFE_KEY, "") or "") == "1",
+                                        # a Mac always has Metal: a crash there is not the graphics driver
+                                        not dev and sys.platform != "darwin"
+                                        and startup.previous_start_crashed(startup.log_dir(), slog.path))
+    if args.gpu_graphics:
+        QSettings().remove(startup.SAFE_KEY)
+    if safe:
+        startup.apply_safe_graphics()
+    slog.phase("graphics", mode="software" if safe else "default",
+               backend=os.environ.get("QT_QUICK_BACKEND") or os.environ.get("QSG_RHI_BACKEND") or "qt default",
+               why=why, adapters=adapters or "-")
     if sys.platform == "win32" and remembered_fallback(QSettings(), adapters):
         os.environ.setdefault("FORM_CPU_DRAWN", "1")        # Qt's renderer fell back to the CPU here last time (gpu.py)
     if sys.platform == "win32" and software_rendering_windows(os.environ, adapters):
         # no GPU: frames take 200 to 800 ms and Qt Quick's threaded loop steps animations one display refresh per
         # frame drawn, so a 180 ms fade took seconds. Wall-clock animations there; a GPU keeps vsync-driven ones.
         os.environ.setdefault("QSG_USE_SIMPLE_ANIMATION_DRIVER", "1")
+    launch.set_app_id()                     # Windows: the taskbar entry is Form Studio's, before any window exists
     app = QGuiApplication(sys.argv[:1])
+    slog.phase("application created")
+    instance = None
+    if launch.single_instance_wanted(dev):
+        name = launch.instance_name(data_dir)
+        # already running: its window comes to the front and this start ends (a safe-graphics retry never hands over)
+        if os.environ.get("FORM_STARTUP_RETRY") != "1" and launch.hand_over(name):
+            slog.phase("another Form Studio is running: brought it to the front")
+            slog.close(0)
+            return 0
+        instance = launch.Instance(name)
+    starting = None
+    if not dev and not ghost and not _offscreen(os.environ):
+        starting = launch.start_window(HERE / "assets" / "icon-256.png")
+        app.processEvents()
+        slog.phase("start window shown")
     crash.install_qt(data_dir)              # Qt's critical and fatal messages (the text is never kept)
+    crash_native = crash._native_file[0]    # faulthandler's file for problem reports, if kept: back to it once drawn
+    slog.arm_faulthandler()                 # until the window draws, a hard crash goes into the startup log
+    from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
+    from PySide6.QtQuick import QQuickWindow
+    from . import codesyntax, geometry, resultgeo  # noqa: F401  (register the FormNative QML types)
+    from .bridge import Bridge
+    slog.phase("interface modules imported")
     if ghost and sys.platform == "darwin":
         from . import macghost
         macghost.background_only()
@@ -337,7 +455,8 @@ def main(argv=None) -> int:
     # (macOS: Apple's icon grid; Windows: the rounded-square tiles of icon.ico; Linux: the hicolor silhouette)
     icon = QIcon()
     if sys.platform == "win32":
-        files = [HERE / "assets" / "windows" / f"icon-{px}.png" for px in (256, 64, 48, 40, 32, 24, 20, 16)]
+        files = [HERE / "assets" / "icon.ico"]            # the taskbar's own sizes first, then the PNG tiles
+        files += [HERE / "assets" / "windows" / f"icon-{px}.png" for px in (256, 64, 48, 40, 32, 24, 20, 16)]
     elif sys.platform.startswith("linux"):
         files = [HERE / "assets" / "linux" / "hicolor" / f"{px}x{px}" / "apps" / "form-studio.png"
                  for px in (512, 256, 128, 64, 48, 32, 24, 22, 16)]
@@ -353,7 +472,12 @@ def main(argv=None) -> int:
     for f in ("Geist.ttf", "InstrumentSans.ttf", "GeistMono.ttf", "lucide.ttf"):
         QFontDatabase.addApplicationFont(str(HERE / "assets" / "fonts" / f))
 
+    if starting is not None:
+        starting.setIcon(icon)
     st, httpd = _engine(cfg)
+    slog.phase("engine started")
+    if starting is not None:
+        app.processEvents()                 # the start window answers the system between the slow steps
     # agents this app starts (and their MCP servers) hand long background work, such as design refinement, to this
     # engine, which outlives an agent's turn (form/refine/jobs.py)
     os.environ["FORM_ENGINE_URL"] = f"http://127.0.0.1:{httpd.server_address[1]}"
@@ -375,6 +499,7 @@ def main(argv=None) -> int:
                                             # makes a new native window, which is what flashed)
     engine.setInitialProperties(initial)
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
+    slog.phase("interface loaded", errors=len(errors))
     code = {"rc": 0}
 
     def finish(rc: int):
@@ -383,9 +508,15 @@ def main(argv=None) -> int:
 
     if not engine.rootObjects():
         print("Form Studio could not load its interface:", *errors, sep="\n  ", file=sys.stderr)
+        for e in errors:
+            slog.line(f"QML: {e}")
+        if starting is not None:
+            starting.close()
+        startup.fail("Form Studio could not load its interface.", dev=dev)
         httpd.shutdown(); st.stop_jobs(); st.kernel.shutdown()
         return 1
     win: QQuickWindow = engine.rootObjects()[0]
+    _watch_start(win, slog, starting, instance, safe, dev, argv, crash_native, app)
     from .incubate import install as install_incubator
     incubator = install_incubator(engine, win)       # asynchronous screens are built in a few frames (incubate.py)  # noqa: F841
     bridge.watch_keys(win)
@@ -452,6 +583,7 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGINT, lambda *_: app.quit())
     tick = QTimer(); tick.start(250); tick.timeout.connect(lambda: None)     # let Python see Ctrl+C
     app.exec()
+    slog.close(code["rc"])
     use["end"]()
     httpd.shutdown()
     if getattr(st, "chat", None) is not None:        # end agent runs and their tool servers with the app

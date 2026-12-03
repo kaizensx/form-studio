@@ -2,13 +2,80 @@
 
 The same executable also serves as FORM's MCP server and CLI, so the app can hand itself to Claude Code
 (`FORM -m form.mcp_server`) and to the CAD kernel worker without a separate Python on the machine.
+
+A person's start (not `-m form.*`, `-I` or `cli`) is wrapped whole: an exception, an import error included, is written
+to the startup log and shown in a native dialog (form/app/startup.py), since a windowed build has no console.
 """
 import multiprocessing
 import sys
 
 
+def _gui_start(argv) -> bool:
+    """A person's start of the app (not a child program, the CLI or a stdlib script)."""
+    return not (argv[:1] in (["-m"], ["-I"], ["cli"]))
+
+
+def _fallback_report(e: BaseException) -> None:
+    """form.app.startup could not be imported (the bundle's own files are missing or broken): a log and a dialog with
+    nothing but the standard library."""
+    import os
+    import time
+    import traceback
+    text = "".join(traceback.format_exception(type(e), e, e.__traceback__))
+    path = None
+    try:
+        if sys.platform == "win32":
+            base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~\\AppData\\Local"), "Form Studio", "logs")
+        elif sys.platform == "darwin":
+            base = os.path.expanduser("~/Library/Logs/Form Studio")
+        else:
+            base = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "form-studio", "logs")
+        base = os.environ.get("FORM_LOG_DIR") or base
+        os.makedirs(base, exist_ok=True)
+        path = os.path.join(base, time.strftime("startup-%Y%m%d-%H%M%S-") + f"{os.getpid()}.log")
+        with open(path, "w", encoding="utf-8", errors="replace") as f:
+            f.write(f"executable: {sys.executable}\n{text}")
+    except OSError:
+        pass
+    msg = ("Form Studio could not load its own files. Extract the whole zip first, then start FORM.exe from that "
+           f"folder.\n\nThe startup log is at:\n{path}\n\nPlease report it at https://github.com/kaizensx/form-studio/issues")
+    try:
+        sys.stderr.write(msg + "\n" + text)
+    except Exception:
+        pass
+    if os.environ.get("CI") or os.environ.get("FORM_NO_DIALOG"):
+        return
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, msg, "Form Studio could not start", 0x10 | 0x10000 | 0x40000)
+        except Exception:
+            pass
+
+
 def main() -> int:
     multiprocessing.freeze_support()          # the CAD kernel runs in a spawned worker process
+    argv = sys.argv[1:]
+    if not _gui_start(argv):
+        return _run(argv)
+    try:
+        from form.app import startup
+    except BaseException as e:               # noqa: BLE001 - the package itself does not load
+        _fallback_report(e)
+        return 1
+    if startup.wants_console(argv):
+        startup.attach_console()             # FORM.exe --version / --diagnose from CMD or PowerShell
+    try:
+        return _run(argv)
+    except SystemExit:
+        raise
+    except BaseException as e:               # noqa: BLE001 - every start that ends in an exception is shown
+        startup.fail(startup.exception_line(e), sys.exc_info(), dev=any(a in argv for a in (
+            "--check", "--shot", "--tree", "--uitest")))
+        return 1
+
+
+def _run(argv) -> int:
     import os
     # A windowed build on Windows starts with no console: sys.stdout, sys.stderr and sys.stdin are None, and the
     # first print, .write or .isatty() raises. Give each missing stream the null device. A child started with pipes
@@ -21,7 +88,6 @@ def main() -> int:
         os.environ.setdefault("SSL_CERT_FILE", certifi.where())
     except Exception:
         pass
-    argv = sys.argv[1:]
     if argv[:2] == ["-m", "form.mcp_server"]:
         from form.mcp_server import main as mcp
         return mcp(argv[2:]) or 0
