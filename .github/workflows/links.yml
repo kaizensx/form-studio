@@ -2,8 +2,9 @@ name: Links
 
 # Checks the links in the documentation and the website.
 #   pull requests that touch docs or the site: links inside the repository only (offline, fast, no flaky hosts)
-#   every Monday: every link, including external ones; broken links are listed in one issue, kept up to date and
-#   closed again when everything resolves.
+#   every Monday: every link, including external ones; broken links go to one issue on the private operations
+#   repository (kaizensx/form-studio-ops) and the job summary, updated while they stay broken and closed again when
+#   everything resolves. Never an issue on this public repository (scripts/ci/ops_report.py).
 on:
   pull_request:
     paths: ["docs/**", "site/**", "*.md", ".github/workflows/links.yml", ".github/lychee.toml"]
@@ -23,7 +24,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      issues: write              # the scheduled report (the pull request token is read-only for forks anyway)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,22 +53,14 @@ jobs:
           output: ${{ runner.temp }}/links.md
           fail: ${{ github.event_name == 'pull_request' }}
           jobSummary: true
-      - name: Report broken links in an issue
+      - name: Report broken links (private operations repository and this run's summary)
         if: github.event_name != 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
-          OWNER_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}   # the new issue's author (scripts/ci/as_owner.sh)
-          BOT_TOKEN: ${{ github.token }}
+          OPS_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          OPS_REPO: kaizensx/form-studio-ops
           EXIT: ${{ steps.lychee.outputs.exit_code }}
           REPORT: ${{ runner.temp }}/links.md
         run: |
-          source scripts/ci/as_owner.sh
-          TITLE="Broken links in the docs and website"
-          NUM=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
-          if [ "$EXIT" != "0" ]; then
-            { cat "$REPORT"; echo; echo "— Form Studio automation, [run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"; } > body.md
-            if [ -n "$NUM" ]; then gh issue edit "$NUM" --body-file body.md
-            else as_owner gh issue create --title "$TITLE" --body-file body.md --label documentation; fi
-          elif [ -n "$NUM" ]; then
-            gh issue close "$NUM" --comment "Every link resolves again. — Form Studio automation"
-          fi
+          STATE=pass; [ "$EXIT" != "0" ] && STATE=fail
+          python scripts/ci/ops_report.py report --title "Broken links in the docs and website" --state "$STATE" \
+            --body-file "$REPORT"

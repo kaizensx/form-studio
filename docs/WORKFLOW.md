@@ -215,15 +215,54 @@ the latest compatibility list and the radar's open reports (below), and start fr
 | `COMPAT_SIGNING_KEY` (optional) | The Ed25519 seed the list is signed with, from `python scripts/compat/keygen.py --out <file>` on the owner's computer; put the printed public key in `form/modules/compat.py` `PUBKEY` in the same change | — |
 
 Without `FORM_OPS_TOKEN` both workflows still run and keep their results as artifacts; nothing is published or
-posted. The nightly run and the weekly mirror check (`nightly.yml`, `mirror-integrity.yml`;
-[RELEASING.md](RELEASING.md), *The release system*) use the same token for their issues on
-`kaizensx/form-studio-ops` (Issues: read and write), and the workflow's own token for their records on `ci-assets`.
-The signing secrets are listed in [RELEASING.md](RELEASING.md), *Signing*. The release (`app.yml`), the *Unreleased* draft (`release-draft.yml`), the lock-bump pull requests
-(`compat-watch.yml`, `upstream-radar.yml`) and the broken-links issue (`links.yml`) are made with `FORM_OPS_TOKEN`, so
-`kaizensx` is their author and a lock-bump pull request runs CI at once (`scripts/ci/as_owner.sh`). When the token is
-not set, or does not cover `kaizensx/form-studio` with the permission, each step does it again with the workflow's
-own token, as `github-actions[bot]`, and says so in a warning; that fallback needs *Allow GitHub Actions to create and
-approve pull requests* (Settings › Actions › General). No workflow ever prints a secret.
+posted. The release (`app.yml`) and the *Unreleased* draft (`release-draft.yml`) are made with `FORM_OPS_TOKEN`, so
+`kaizensx` is their author (`scripts/ci/as_owner.sh`, `as_owner`: without the token they fall back to the workflow's
+own token and say so in a warning). The signing secrets are listed in [RELEASING.md](RELEASING.md), *Signing*. No
+workflow ever prints a secret.
+
+### Automated reports stay private
+
+Failures the automation finds in its own runs are internal: they never become issues on this public repository. Each
+one is an issue on the private repository `kaizensx/form-studio-ops`, written with `FORM_OPS_TOKEN`, deduplicated by
+title (a failure that keeps failing comments on its open issue; the next pass closes it), and the same text is in the
+run's job summary. `scripts/ci/ops_report.py` does this for every reporting workflow:
+
+| Workflow | Issue title on `kaizensx/form-studio-ops` |
+|---|---|
+| `nightly.yml` | Nightly: dev fails its full tests |
+| `release-smoke.yml` | The released app failed its nightly smoke test |
+| `links.yml` (weekly) | Broken links in the docs and website |
+| `mirror-integrity.yml` | Mirror integrity: the modules mirror fails its weekly check |
+| `compat-watch.yml` | compat: *program version* does not work (one per program and version) |
+| `upstream-radar.yml` | one per library or program with something newer (once each) |
+
+When the token is missing, cannot read the operations repository, is refused, or that repository is not private, the
+report stays in the job summary only and the step prints a `::warning::`. It never falls back to an issue here, and
+the step never decides the run's result. Issues people open here (bug reports, show and tell, the Discord `/issue`
+requests members agreed to) are handled as before (`triage.yml`, `show-and-tell.yml`, `discord.yml`).
+
+### Only kaizensx commits
+
+The repository's contributors are people: no commit authored or committed by a bot lands on `dev` or `main`.
+
+- **Dependabot** keeps its alerts and opens its weekly pull requests against `dev`, but none is merged as it is.
+  `dependabot-land.yml` (every three hours from `main`, or by hand with a pull request number) takes each green one
+  (`scripts/ci/dependabot_land.py`: every check passed; an Actions update without a major version lands by itself,
+  Python, npm and major updates when a person runs the workflow with their number), applies its diff to the current
+  `dev` as a new commit authored and committed by `kaizensx <186626266+kaizensx@users.noreply.github.com>`, and pushes
+  it with `FORM_OPS_TOKEN`. When that push is refused, it opens a pull request from the owner's token and squash-merges
+  it, so the commit's author is `kaizensx` (GitHub's web-flow commits it). It then closes the Dependabot pull request
+  with a short comment and deletes its branch. Without the token nothing lands.
+- **The automation's branches** (the compatibility watch's and the radar's lock-bump pull requests) are committed as
+  `kaizensx` (`owner_git_identity`) and pushed and opened only with the owner's token (`owner_only` in
+  `scripts/ci/as_owner.sh`; no fallback to `github-actions[bot]`). Without the token they are not opened.
+- **The guard**: `ci.yml`'s required *Workflows and automation scripts* job fails a pull request into `dev` or `main`,
+  and a push to either, when a new commit's author or committer is a bot (dependabot, github-actions, any `*[bot]`;
+  `scripts/ci/bot_commits.py`). The exception is GitHub's web-flow committer on a merge or squash made on github.com
+  whose author is `kaizensx`. A Dependabot pull request itself is not held to it, since it is never merged as it is.
+  `scripts/premerge.sh` runs the same check on the commits a merge brings in.
+- Commits that landed before this rule (Dependabot's `1165f939e` on `main`) stay as they are; rewriting history is the
+  owner's call.
 
 ## Handing off when context runs out
 
