@@ -16,7 +16,7 @@
   "activeFocus": true,
   "children": [
    {
-    "className": "StudioRoom_QMLTYPE_951_QML_956",
+    "className": "StudioRoom_QMLTYPE_63_QML_956",
     "objectName": "",
     "bounds": [
      0.0,
@@ -28,7 +28,7 @@
     "source": "Main.qml",
     "children": [
      {
-      "className": "Viewport_QMLTYPE_162",
+      "className": "Viewport_QMLTYPE_67",
       "objectName": "studioRoomFloor",
       "bounds": [
        0.0,
@@ -64,7 +64,7 @@
         "source": "Form/Viewport.qml"
        },
        {
-        "className": "QQuickMouseArea_QML_311",
+        "className": "QQuickMouseArea_QML_224",
         "objectName": "",
         "bounds": [
          0.0,
@@ -76,7 +76,7 @@
         "source": "Form/Viewport.qml"
        },
        {
-        "className": "FaceDrag_QMLTYPE_181",
+        "className": "FaceDrag_QMLTYPE_75",
         "objectName": "faceDrag",
         "bounds": [
          0.0,
@@ -102,7 +102,7 @@
         ]
        },
        {
-        "className": "Gizmo_QMLTYPE_218",
+        "className": "Gizmo_QMLTYPE_88",
         "objectName": "gizmo",
         "bounds": [
          0.0,
@@ -114,7 +114,7 @@
         "source": "Form/Viewport.qml",
         "children": [
          {
-          "className": "QQuickMouseArea_QML_224",
+          "className": "QQuickMouseArea_QML_96",
           "objectName": "",
           "bounds": [
            0.0,
@@ -130,7 +130,7 @@
       ]
      },
      {
-      "className": "Room_QMLTYPE_567",
+      "className": "Room_QMLTYPE_64",
       "objectName": "",
       "bounds": [
        0.0,
@@ -142,7 +142,7 @@
       "source": "Form/StudioRoom.qml",
       "children": [
        {
-        "className": "QQuickShaderEffect_QML_568",
+        "className": "QQuickShaderEffect_QML_65",
         "objectName": "",
         "bounds": [
          0.0,
@@ -156,7 +156,7 @@
       ]
      },
      {
-      "className": "Room_QMLTYPE_567",
+      "className": "Room_QMLTYPE_64",
       "objectName": "",
       "bounds": [
        0.0,
@@ -168,7 +168,7 @@
       "source": "Form/StudioRoom.qml",
       "children": [
        {
-        "className": "QQuickShaderEffect_QML_568",
+        "className": "QQuickShaderEffect_QML_65",
         "objectName": "",
         "bounds": [
          0.0,
@@ -184,7 +184,7 @@
     ]
    },
    {
-    "className": "TopBar_QMLTYPE_88",
+    "className": "TopBar_QMLTYPE_510",
     "objectName": "topBar",
     "bounds": [
      0.0,
@@ -208,7 +208,7 @@
       "source": "Form/TopBar.qml"
      },
      {
-      "className": "Glass_QMLTYPE_61",
+      "className": "Glass_QMLTYPE_42",
       "objectName": "titleCapsule",
       "bounds": [
        20.0,
@@ -220,7 +220,7 @@
       "source": "Form/TopBar.qml",
       "children": [
        {
-        "className": "Shadow_QMLTYPE_62",
+        "className": "Shadow_QMLTYPE_43",
         "objectName": "",
         "bounds": [
          20.0,
@@ -232,7 +232,7 @@
         "source": "Form/Glass.qml",
         "children": [
          {
-          "className": "QQuickShaderEffect_QML_63",
+          "className": "QQuickShaderEffect_QML_44",
           "objectName": "",
           "bounds": [
            -30.0,
@@ -318,7 +318,7 @@
             ]
            },
            {
-            "className": "QQuickShaderEffect_QML_65",
+            "className": "QQuickShaderEffect_QML_46",
             "objectName": "",
             "bounds": [
              20.0,
@@ -418,7 +418,7 @@
             "source": "Form/TopBar.qml",
             "children": [
              {
-              "className": "QQuickRectangle_QML_116",
+              "className": "QQuickRectangle_QML_532",
               "objectName": "",
               "bounds": [
                26.0,
@@ -430,7 +430,7 @@
               "source": "Form/TopBar.qml"
              },
              {
-              "className": "Logo_QMLTYPE_106",
+              "className": "Logo_QMLTYPE_511",
               "objectName": "",
               "bounds": [
                34.0,
@@ -506,7 +506,7 @@
               "source": "Form/TopBar.qml"
              },
              {
-              "className": "Tip_QMLTYPE_70",
+              "className": "Tip_QMLTYPE_77",
               "objectName": "",
               "bounds": [
                26.0,
@@ -537,7 +537,7 @@
             ]
            },
            {
-            "className": "Btn_QMLTYPE_67",
+            "className": "Btn_QMLTYPE_237",
             "objectName": "titleMenu",
             "bounds": [
              174.0,
@@ -552,7 +552,7 @@
             "source": "Form/TopBar.qml",
             "children": [
              {
-              "className": "QQuickRectangle_QML_76",
+              "className": "QQuickRectangle_QML_240",
               "objectName": "",
               "bounds": [
                174.0,
@@ -602,7 +602,7 @@
                 "source": "Form/Btn.qml",
                 "children": [
                  {
-                  "className": "Icon_QMLTYPE_59",
+                  "className": "Icon_QMLTYPE_60",
                   "objectName": "",
                   "bounds": [
                    180.0,
@@ -633,7 +633,7 @@
               "source": "Form/Btn.qml"
              },
              {
-              "className": "Tip_QMLTYPE_70",
+              "className": "Tip_QMLTYPE_77",
               "objectName": "",
               "bounds": [
                174.0,
@@ -670,7 +670,7 @@
       ]
      },
      {
-      "className": "Glass_QMLTYPE_61",
+      "className": "Glass_QMLTYPE_42",
       "objectName": "toolsCapsule",
       "bounds": [
        1289.0,
@@ -682,7 +682,7 @@
       "source": "Form/TopBar.qml",
       "children": [
        {
-        "className": "Shadow_QMLTYPE_62",
+        "className": "Shadow_QMLTYPE_43",
         "objectName": "",
         "bounds": [
          1289.0,
@@ -694,7 +694,7 @@
         "source": "Form/Glass.qml",
         "children": [
          {
-          "className": "QQuickShaderEffect_QML_63",
+          "className": "QQuickShaderEffect_QML_44",
           "objectName": "",
           "bounds": [
            1239.0,
@@ -780,7 +780,7 @@
             ]
            },
            {
-            "className": "QQuickShaderEffect_QML_65",
+            "className": "QQuickShaderEffect_QML_46",
             "objectName": "",
             "bounds": [
              1289.0,
@@ -880,7 +880,7 @@
             "source": "Form/TopBar.qml",
             "children": [
              {
-              "className": "QQuickRectangle_QML_124",
+              "className": "QQuickRectangle_QML_540",
               "objectName": "",
               "bounds": [
                1297.0,
@@ -904,7 +904,7 @@
               "source": "Form/TopBar.qml",
               "children": [
                {
-                "className": "Icon_QMLTYPE_59",
+                "className": "Icon_QMLTYPE_60",
                 "objectName": "",
                 "bounds": [
                  1306.0,
@@ -919,7 +919,7 @@
                 "source": "Form/TopBar.qml"
                },
                {
-                "className": "Txt_QMLTYPE_52",
+                "className": "Txt_QMLTYPE_41",
                 "objectName": "searchKey",
                 "bounds": [
                  1330.0,
@@ -948,7 +948,7 @@
               "source": "Form/TopBar.qml"
              },
              {
-              "className": "Tip_QMLTYPE_70",
+              "className": "Tip_QMLTYPE_77",
               "objectName": "",
               "bounds": [
                1297.0,
@@ -979,7 +979,7 @@
             ]
            },
            {
-            "className": "QQuickItem_QML_126",
+            "className": "QQuickItem_QML_542",
             "objectName": "",
             "bounds": [
              1380.0,
@@ -991,7 +991,7 @@
             "source": "Form/TopBar.qml",
             "children": [
              {
-              "className": "QQuickRectangle_QML_127",
+              "className": "QQuickRectangle_QML_543",
               "objectName": "",
               "bounds": [
                1380.0,
@@ -1003,7 +1003,7 @@
               "source": "Form/TopBar.qml"
              },
              {
-              "className": "Icon_QMLTYPE_59",
+              "className": "Icon_QMLTYPE_60",
               "objectName": "",
               "bounds": [
                1389.0,
@@ -1030,7 +1030,7 @@
               "source": "Form/TopBar.qml"
              },
              {
-              "className": "Tip_QMLTYPE_70",
+              "className": "Tip_QMLTYPE_77",
               "objectName": "",
               "bounds": [
                1380.0,
@@ -1069,7 +1069,7 @@
     ]
    },
    {
-    "className": "Talk_QMLTYPE_806_QML_959",
+    "className": "Talk_QMLTYPE_811_QML_959",
     "objectName": "talk",
     "bounds": [
      -392.0,
@@ -1082,7 +1082,7 @@
     "source": "Main.qml",
     "children": [
      {
-      "className": "Glass_QMLTYPE_61",
+      "className": "Glass_QMLTYPE_42",
       "objectName": "",
       "bounds": [
        -392.0,
@@ -1095,7 +1095,7 @@
       "source": "Form/Talk.qml",
       "children": [
        {
-        "className": "Shadow_QMLTYPE_62",
+        "className": "Shadow_QMLTYPE_43",
         "objectName": "",
         "bounds": [
          -392.0,
@@ -1108,7 +1108,7 @@
         "source": "Form/Glass.qml",
         "children": [
          {
-          "className": "QQuickShaderEffect_QML_63",
+          "className": "QQuickShaderEffect_QML_44",
           "objectName": "",
           "bounds": [
            -442.0,
@@ -1201,7 +1201,7 @@
             ]
            },
            {
-            "className": "QQuickShaderEffect_QML_65",
+            "className": "QQuickShaderEffect_QML_46",
             "objectName": "",
             "bounds": [
              -392.0,
@@ -1285,7 +1285,7 @@
       ]
      },
      {
-      "className": "QQuickItem_QML_884",
+      "className": "QQuickItem_QML_889",
       "objectName": "",
       "bounds": [
        -392.0,
@@ -1311,7 +1311,7 @@
         "source": "Form/Talk.qml",
         "children": [
          {
-          "className": "QQuickRectangle_QML_885",
+          "className": "QQuickRectangle_QML_890",
           "objectName": "",
           "bounds": [
            -384.0,
@@ -1324,7 +1324,7 @@
           "source": "Form/Talk.qml"
          },
          {
-          "className": "QQuickRectangle_QML_886",
+          "className": "QQuickRectangle_QML_891",
           "objectName": "",
           "bounds": [
            -376.0,
@@ -1337,7 +1337,7 @@
           "source": "Form/Talk.qml"
          },
          {
-          "className": "Txt_QMLTYPE_52",
+          "className": "Txt_QMLTYPE_41",
           "objectName": "",
           "bounds": [
            -361.0,
@@ -1350,7 +1350,7 @@
           "source": "Form/Talk.qml"
          },
          {
-          "className": "Icon_QMLTYPE_59",
+          "className": "Icon_QMLTYPE_60",
           "objectName": "",
           "bounds": [
            -251.0,
@@ -1376,7 +1376,7 @@
           "source": "Form/Talk.qml"
          },
          {
-          "className": "Tip_QMLTYPE_70",
+          "className": "Tip_QMLTYPE_77",
           "objectName": "",
           "bounds": [
            -384.0,
@@ -1434,7 +1434,7 @@
       "source": "Form/Talk.qml",
       "children": [
        {
-        "className": "Txt_QMLTYPE_52",
+        "className": "Txt_QMLTYPE_41",
         "objectName": "",
         "bounds": [
          -376.0,
@@ -1447,7 +1447,7 @@
         "source": "Form/Talk.qml"
        },
        {
-        "className": "Txt_QMLTYPE_52",
+        "className": "Txt_QMLTYPE_41",
         "objectName": "",
         "bounds": [
          -376.0,
@@ -1487,7 +1487,7 @@
         "enabled": true
        },
        {
-        "className": "ScrollBar_QMLTYPE_136",
+        "className": "ScrollBar_QMLTYPE_242",
         "objectName": "",
         "bounds": [
          -58.0,
@@ -1541,7 +1541,7 @@
           "source": "Form/Talk.qml"
          },
          {
-          "className": "Caret_QMLTYPE_53",
+          "className": "Caret_QMLTYPE_54",
           "objectName": "promptCaret",
           "bounds": [
            -341.0,
@@ -1567,7 +1567,7 @@
             "source": "Form/Caret.qml",
             "children": [
              {
-              "className": "Glow_QMLTYPE_54",
+              "className": "Glow_QMLTYPE_55",
               "objectName": "",
               "bounds": [
                -341.0,
@@ -1580,7 +1580,7 @@
               "source": "Form/Caret.qml",
               "children": [
                {
-                "className": "QQuickShaderEffect_QML_55",
+                "className": "QQuickShaderEffect_QML_56",
                 "objectName": "",
                 "bounds": [
                  -362.0,
@@ -1599,7 +1599,7 @@
           ]
          },
          {
-          "className": "Txt_QMLTYPE_52",
+          "className": "Txt_QMLTYPE_41",
           "objectName": "promptPlaceholder",
           "bounds": [
            -332.0,
@@ -1625,7 +1625,7 @@
           "source": "Form/Talk.qml",
           "children": [
            {
-            "className": "ScrollView_QMLTYPE_346_QML_939",
+            "className": "ScrollView_QMLTYPE_547_QML_944",
             "objectName": "",
             "bounds": [
              -380.0,
@@ -1662,7 +1662,7 @@
                 "enabled": true,
                 "children": [
                  {
-                  "className": "TextArea_QMLTYPE_350_QML_940",
+                  "className": "TextArea_QMLTYPE_571_QML_945",
                   "objectName": "composer",
                   "bounds": [
                    -380.0,
@@ -1693,7 +1693,7 @@
               ]
              },
              {
-              "className": "ScrollBar_QMLTYPE_136",
+              "className": "ScrollBar_QMLTYPE_242",
               "objectName": "",
               "bounds": [
                -74.0,
@@ -1705,7 +1705,7 @@
               "enabled": true
              },
              {
-              "className": "ScrollBar_QMLTYPE_136",
+              "className": "ScrollBar_QMLTYPE_242",
               "objectName": "",
               "bounds": [
                -380.0,
@@ -1732,7 +1732,7 @@
             "source": "Form/Talk.qml",
             "children": [
              {
-              "className": "AgentReach_QMLTYPE_364",
+              "className": "AgentReach_QMLTYPE_565",
               "objectName": "talkAgentReach",
               "bounds": [
                -368.0,
@@ -1745,7 +1745,7 @@
               "source": "Form/Talk.qml",
               "children": [
                {
-                "className": "QQuickRectangle_QML_365",
+                "className": "QQuickRectangle_QML_566",
                 "objectName": "reach_kernel",
                 "bounds": [
                  -368.0,
@@ -1771,7 +1771,7 @@
                   "source": "Form/AgentReach.qml",
                   "children": [
                    {
-                    "className": "Icon_QMLTYPE_59",
+                    "className": "Icon_QMLTYPE_60",
                     "objectName": "",
                     "bounds": [
                      -360.0,
@@ -1784,7 +1784,7 @@
                     "source": "Form/AgentReach.qml"
                    },
                    {
-                    "className": "Txt_QMLTYPE_52",
+                    "className": "Txt_QMLTYPE_41",
                     "objectName": "",
                     "bounds": [
                      -344.0,
@@ -1812,7 +1812,7 @@
                   "source": "Form/AgentReach.qml"
                  },
                  {
-                  "className": "Tip_QMLTYPE_70",
+                  "className": "Tip_QMLTYPE_77",
                   "objectName": "",
                   "bounds": [
                    -368.0,
@@ -1842,7 +1842,7 @@
                 ]
                },
                {
-                "className": "QQuickRectangle_QML_365",
+                "className": "QQuickRectangle_QML_566",
                 "objectName": "reach_web",
                 "bounds": [
                  -298.4,
@@ -1868,7 +1868,7 @@
                   "source": "Form/AgentReach.qml",
                   "children": [
                    {
-                    "className": "Icon_QMLTYPE_59",
+                    "className": "Icon_QMLTYPE_60",
                     "objectName": "",
                     "bounds": [
                      -290.4,
@@ -1881,7 +1881,7 @@
                     "source": "Form/AgentReach.qml"
                    },
                    {
-                    "className": "Txt_QMLTYPE_52",
+                    "className": "Txt_QMLTYPE_41",
                     "objectName": "",
                     "bounds": [
                      -274.4,
@@ -1909,7 +1909,7 @@
                   "source": "Form/AgentReach.qml"
                  },
                  {
-                  "className": "Tip_QMLTYPE_70",
+                  "className": "Tip_QMLTYPE_77",
                   "objectName": "",
                   "bounds": [
                    -298.4,
@@ -1939,7 +1939,7 @@
                 ]
                },
                {
-                "className": "QQuickRectangle_QML_365",
+                "className": "QQuickRectangle_QML_566",
                 "objectName": "reach_files",
                 "bounds": [
                  -237.9,
@@ -1965,7 +1965,7 @@
                   "source": "Form/AgentReach.qml",
                   "children": [
                    {
-                    "className": "Icon_QMLTYPE_59",
+                    "className": "Icon_QMLTYPE_60",
                     "objectName": "",
                     "bounds": [
                      -229.9,
@@ -1978,7 +1978,7 @@
                     "source": "Form/AgentReach.qml"
                    },
                    {
-                    "className": "Txt_QMLTYPE_52",
+                    "className": "Txt_QMLTYPE_41",
                     "objectName": "",
                     "bounds": [
                      -213.9,
@@ -2006,7 +2006,7 @@
                   "source": "Form/AgentReach.qml"
                  },
                  {
-                  "className": "Tip_QMLTYPE_70",
+                  "className": "Tip_QMLTYPE_77",
                   "objectName": "",
                   "bounds": [
                    -237.9,
@@ -2081,7 +2081,7 @@
             "source": "Form/Talk.qml",
             "children": [
              {
-              "className": "Btn_QMLTYPE_67",
+              "className": "Btn_QMLTYPE_237",
               "objectName": "",
               "bounds": [
                -372.0,
@@ -2094,7 +2094,7 @@
               "source": "Form/Talk.qml",
               "children": [
                {
-                "className": "QQuickRectangle_QML_76",
+                "className": "QQuickRectangle_QML_240",
                 "objectName": "",
                 "bounds": [
                  -372.0,
@@ -2148,7 +2148,7 @@
                   "source": "Form/Btn.qml",
                   "children": [
                    {
-                    "className": "Icon_QMLTYPE_59",
+                    "className": "Icon_QMLTYPE_60",
                     "objectName": "",
                     "bounds": [
                      -365.0,
@@ -2178,7 +2178,7 @@
                 "source": "Form/Btn.qml"
                },
                {
-                "className": "Tip_QMLTYPE_70",
+                "className": "Tip_QMLTYPE_77",
                 "objectName": "",
                 "bounds": [
                  -372.0,
@@ -2208,7 +2208,7 @@
               ]
              },
              {
-              "className": "ModelChip_QMLTYPE_366",
+              "className": "ModelChip_QMLTYPE_551",
               "objectName": "modelChip",
               "bounds": [
                -340.0,
@@ -2221,7 +2221,7 @@
               "source": "Form/Talk.qml",
               "children": [
                {
-                "className": "QQuickRectangle_QML_378",
+                "className": "QQuickRectangle_QML_563",
                 "objectName": "",
                 "bounds": [
                  -340.0,
@@ -2234,7 +2234,7 @@
                 "source": "Form/ModelChip.qml"
                },
                {
-                "className": "Icon_QMLTYPE_59",
+                "className": "Icon_QMLTYPE_60",
                 "objectName": "",
                 "bounds": [
                  -330.0,
@@ -2247,7 +2247,7 @@
                 "source": "Form/ModelChip.qml"
                },
                {
-                "className": "Txt_QMLTYPE_52",
+                "className": "Txt_QMLTYPE_41",
                 "objectName": "modelChipLabel",
                 "bounds": [
                  -306.0,
@@ -2260,7 +2260,7 @@
                 "source": "Form/ModelChip.qml"
                },
                {
-                "className": "Icon_QMLTYPE_59",
+                "className": "Icon_QMLTYPE_60",
                 "objectName": "",
                 "bounds": [
                  -198.0,
@@ -2286,7 +2286,7 @@
                 "source": "Form/ModelChip.qml"
                },
                {
-                "className": "Tip_QMLTYPE_70",
+                "className": "Tip_QMLTYPE_77",
                 "objectName": "",
                 "bounds": [
                  -340.0,
@@ -2318,7 +2318,7 @@
             ]
            },
            {
-            "className": "QQuickRectangle_QML_942",
+            "className": "QQuickRectangle_QML_947",
             "objectName": "sendBtn",
             "bounds": [
              -108.0,
@@ -2331,7 +2331,7 @@
             "source": "Form/Talk.qml",
             "children": [
              {
-              "className": "Icon_QMLTYPE_59_QML_943",
+              "className": "Icon_QMLTYPE_60_QML_948",
               "objectName": "",
               "bounds": [
                -99.0,
@@ -2357,7 +2357,7 @@
               "source": "Form/Talk.qml"
              },
              {
-              "className": "Tip_QMLTYPE_70",
+              "className": "Tip_QMLTYPE_77",
               "objectName": "",
               "bounds": [
                -108.0,
@@ -2391,7 +2391,7 @@
         ]
        },
        {
-        "className": "Txt_QMLTYPE_52",
+        "className": "Txt_QMLTYPE_41",
         "objectName": "",
         "bounds": [
          -376.0,
@@ -2445,7 +2445,7 @@
       "source": "Main.qml",
       "children": [
        {
-        "className": "Home_QMLTYPE_151",
+        "className": "Home_QMLTYPE_545",
         "objectName": "homeView",
         "bounds": [
          0.0,
@@ -2469,7 +2469,7 @@
           "source": "Form/Home.qml",
           "children": [
            {
-            "className": "QQuickItem_QML_417",
+            "className": "QQuickItem_QML_649",
             "objectName": "",
             "bounds": [
              0.0,
@@ -2481,7 +2481,7 @@
             "source": "Form/Home.qml",
             "children": [
              {
-              "className": "QQuickItem_QML_418",
+              "className": "QQuickItem_QML_650",
               "objectName": "",
               "bounds": [
                320.0,
@@ -2493,7 +2493,7 @@
               "source": "Form/Home.qml",
               "children": [
                {
-                "className": "Viewport_QMLTYPE_162_QML_422",
+                "className": "Viewport_QMLTYPE_67_QML_654",
                 "objectName": "homeStage",
                 "bounds": [
                  320.0,
@@ -2529,7 +2529,7 @@
                   "source": "Form/Viewport.qml"
                  },
                  {
-                  "className": "QQuickMouseArea_QML_311",
+                  "className": "QQuickMouseArea_QML_224",
                   "objectName": "",
                   "bounds": [
                    320.0,
@@ -2541,7 +2541,7 @@
                   "source": "Form/Viewport.qml"
                  },
                  {
-                  "className": "FaceDrag_QMLTYPE_181",
+                  "className": "FaceDrag_QMLTYPE_75",
                   "objectName": "faceDrag",
                   "bounds": [
                    320.0,
@@ -2567,7 +2567,7 @@
                   ]
                  },
                  {
-                  "className": "Gizmo_QMLTYPE_218",
+                  "className": "Gizmo_QMLTYPE_88",
                   "objectName": "gizmo",
                   "bounds": [
                    320.0,
@@ -2579,7 +2579,7 @@
                   "source": "Form/Viewport.qml",
                   "children": [
                    {
-                    "className": "QQuickMouseArea_QML_224",
+                    "className": "QQuickMouseArea_QML_96",
                     "objectName": "",
                     "bounds": [
                      320.0,
@@ -2597,7 +2597,7 @@
               ]
              },
              {
-              "className": "Veil_QMLTYPE_393_QML_420",
+              "className": "Veil_QMLTYPE_625_QML_652",
               "objectName": "",
               "bounds": [
                320.0,
@@ -2660,7 +2660,7 @@
                 "source": "Form/Home.qml",
                 "children": [
                  {
-                  "className": "QQuickItem_QML_424",
+                  "className": "QQuickItem_QML_656",
                   "objectName": "",
                   "bounds": [
                    120.0,
@@ -2708,7 +2708,7 @@
                         "source": "Form/Home.qml",
                         "children": [
                          {
-                          "className": "Txt_QMLTYPE_52_QML_425",
+                          "className": "Txt_QMLTYPE_41_QML_657",
                           "objectName": "homeTitle",
                           "bounds": [
                            120.0,
@@ -2737,7 +2737,7 @@
                         "source": "Form/Home.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          120.0,
@@ -2766,7 +2766,7 @@
                       ]
                      },
                      {
-                      "className": "StartComposer_QMLTYPE_340",
+                      "className": "StartComposer_QMLTYPE_546",
                       "objectName": "startComposer",
                       "bounds": [
                        120.0,
@@ -2778,7 +2778,7 @@
                       "source": "Form/Home.qml",
                       "children": [
                        {
-                        "className": "Shadow_QMLTYPE_62",
+                        "className": "Shadow_QMLTYPE_43",
                         "objectName": "",
                         "bounds": [
                          120.0,
@@ -2790,7 +2790,7 @@
                         "source": "Form/StartComposer.qml",
                         "children": [
                          {
-                          "className": "QQuickShaderEffect_QML_63",
+                          "className": "QQuickShaderEffect_QML_44",
                           "objectName": "",
                           "bounds": [
                            52.0,
@@ -2816,7 +2816,7 @@
                         ]
                        },
                        {
-                        "className": "Glass_QMLTYPE_61",
+                        "className": "Glass_QMLTYPE_42",
                         "objectName": "",
                         "bounds": [
                          120.0,
@@ -2938,7 +2938,7 @@
                             "source": "Form/StartComposer.qml",
                             "children": [
                              {
-                              "className": "QQuickItem_QML_388",
+                              "className": "QQuickItem_QML_593",
                               "objectName": "",
                               "bounds": [
                                126.0,
@@ -2965,7 +2965,7 @@
                                 "source": "Form/StartComposer.qml"
                                },
                                {
-                                "className": "Caret_QMLTYPE_53",
+                                "className": "Caret_QMLTYPE_54",
                                 "objectName": "startCaret",
                                 "bounds": [
                                  174.4,
@@ -2989,7 +2989,7 @@
                                   "source": "Form/Caret.qml",
                                   "children": [
                                    {
-                                    "className": "Glow_QMLTYPE_54",
+                                    "className": "Glow_QMLTYPE_55",
                                     "objectName": "",
                                     "bounds": [
                                      174.4,
@@ -3001,7 +3001,7 @@
                                     "source": "Form/Caret.qml",
                                     "children": [
                                      {
-                                      "className": "QQuickShaderEffect_QML_55",
+                                      "className": "QQuickShaderEffect_QML_56",
                                       "objectName": "",
                                       "bounds": [
                                        153.4,
@@ -3019,7 +3019,7 @@
                                 ]
                                },
                                {
-                                "className": "ScrollView_QMLTYPE_346",
+                                "className": "ScrollView_QMLTYPE_547",
                                 "objectName": "",
                                 "bounds": [
                                  126.0,
@@ -3053,7 +3053,7 @@
                                     "enabled": true,
                                     "children": [
                                      {
-                                      "className": "TextArea_QMLTYPE_350",
+                                      "className": "TextArea_QMLTYPE_571",
                                       "objectName": "startText",
                                       "bounds": [
                                        126.0,
@@ -3082,7 +3082,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "ScrollBar_QMLTYPE_136",
+                                  "className": "ScrollBar_QMLTYPE_242",
                                   "objectName": "",
                                   "bounds": [
                                    824.0,
@@ -3093,7 +3093,7 @@
                                   "enabled": true
                                  },
                                  {
-                                  "className": "ScrollBar_QMLTYPE_136",
+                                  "className": "ScrollBar_QMLTYPE_242",
                                   "objectName": "",
                                   "bounds": [
                                    126.0,
@@ -3106,7 +3106,7 @@
                                 ]
                                },
                                {
-                                "className": "Txt_QMLTYPE_52_QML_389",
+                                "className": "Txt_QMLTYPE_41_QML_594",
                                 "objectName": "",
                                 "bounds": [
                                  183.4,
@@ -3147,7 +3147,7 @@
                                 "source": "Form/StartComposer.qml",
                                 "children": [
                                  {
-                                  "className": "Btn_QMLTYPE_67",
+                                  "className": "Btn_QMLTYPE_237",
                                   "objectName": "startAdd",
                                   "bounds": [
                                    135.0,
@@ -3163,7 +3163,7 @@
                                   "source": "Form/StartComposer.qml",
                                   "children": [
                                    {
-                                    "className": "QQuickRectangle_QML_76",
+                                    "className": "QQuickRectangle_QML_240",
                                     "objectName": "",
                                     "bounds": [
                                      135.0,
@@ -3213,7 +3213,7 @@
                                       "source": "Form/Btn.qml",
                                       "children": [
                                        {
-                                        "className": "Icon_QMLTYPE_59",
+                                        "className": "Icon_QMLTYPE_60",
                                         "objectName": "",
                                         "bounds": [
                                          148.0,
@@ -3259,7 +3259,7 @@
                                     "source": "Form/Btn.qml"
                                    },
                                    {
-                                    "className": "Tip_QMLTYPE_70",
+                                    "className": "Tip_QMLTYPE_77",
                                     "objectName": "",
                                     "bounds": [
                                      135.0,
@@ -3290,7 +3290,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "Btn_QMLTYPE_67",
+                                  "className": "Btn_QMLTYPE_237",
                                   "objectName": "startSketch",
                                   "bounds": [
                                    251.0,
@@ -3306,7 +3306,7 @@
                                   "source": "Form/StartComposer.qml",
                                   "children": [
                                    {
-                                    "className": "QQuickRectangle_QML_76",
+                                    "className": "QQuickRectangle_QML_240",
                                     "objectName": "",
                                     "bounds": [
                                      251.0,
@@ -3356,7 +3356,7 @@
                                       "source": "Form/Btn.qml",
                                       "children": [
                                        {
-                                        "className": "Icon_QMLTYPE_59",
+                                        "className": "Icon_QMLTYPE_60",
                                         "objectName": "",
                                         "bounds": [
                                          264.0,
@@ -3402,7 +3402,7 @@
                                     "source": "Form/Btn.qml"
                                    },
                                    {
-                                    "className": "Tip_QMLTYPE_70",
+                                    "className": "Tip_QMLTYPE_77",
                                     "objectName": "",
                                     "bounds": [
                                      251.0,
@@ -3433,7 +3433,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "Btn_QMLTYPE_67",
+                                  "className": "Btn_QMLTYPE_237",
                                   "objectName": "startLinkBtn",
                                   "bounds": [
                                    338.0,
@@ -3449,7 +3449,7 @@
                                   "source": "Form/StartComposer.qml",
                                   "children": [
                                    {
-                                    "className": "QQuickRectangle_QML_76",
+                                    "className": "QQuickRectangle_QML_240",
                                     "objectName": "",
                                     "bounds": [
                                      338.0,
@@ -3499,7 +3499,7 @@
                                       "source": "Form/Btn.qml",
                                       "children": [
                                        {
-                                        "className": "Icon_QMLTYPE_59",
+                                        "className": "Icon_QMLTYPE_60",
                                         "objectName": "",
                                         "bounds": [
                                          351.0,
@@ -3545,7 +3545,7 @@
                                     "source": "Form/Btn.qml"
                                    },
                                    {
-                                    "className": "Tip_QMLTYPE_70",
+                                    "className": "Tip_QMLTYPE_77",
                                     "objectName": "",
                                     "bounds": [
                                      338.0,
@@ -3576,7 +3576,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "Btn_QMLTYPE_67",
+                                  "className": "Btn_QMLTYPE_237",
                                   "objectName": "",
                                   "bounds": [
                                    408.0,
@@ -3591,7 +3591,7 @@
                                   "source": "Form/StartComposer.qml",
                                   "children": [
                                    {
-                                    "className": "QQuickRectangle_QML_76",
+                                    "className": "QQuickRectangle_QML_240",
                                     "objectName": "",
                                     "bounds": [
                                      408.0,
@@ -3641,7 +3641,7 @@
                                       "source": "Form/Btn.qml",
                                       "children": [
                                        {
-                                        "className": "Icon_QMLTYPE_59",
+                                        "className": "Icon_QMLTYPE_60",
                                         "objectName": "",
                                         "bounds": [
                                          416.0,
@@ -3672,7 +3672,7 @@
                                     "source": "Form/Btn.qml"
                                    },
                                    {
-                                    "className": "Tip_QMLTYPE_70",
+                                    "className": "Tip_QMLTYPE_77",
                                     "objectName": "",
                                     "bounds": [
                                      408.0,
@@ -3705,7 +3705,7 @@
                                 ]
                                },
                                {
-                                "className": "ModelChip_QMLTYPE_366",
+                                "className": "ModelChip_QMLTYPE_551",
                                 "objectName": "startModel",
                                 "bounds": [
                                  534.6,
@@ -3717,7 +3717,7 @@
                                 "source": "Form/StartComposer.qml",
                                 "children": [
                                  {
-                                  "className": "QQuickRectangle_QML_378",
+                                  "className": "QQuickRectangle_QML_563",
                                   "objectName": "",
                                   "bounds": [
                                    534.6,
@@ -3729,7 +3729,7 @@
                                   "source": "Form/ModelChip.qml"
                                  },
                                  {
-                                  "className": "Icon_QMLTYPE_59",
+                                  "className": "Icon_QMLTYPE_60",
                                   "objectName": "",
                                   "bounds": [
                                    544.6,
@@ -3744,7 +3744,7 @@
                                   "source": "Form/ModelChip.qml"
                                  },
                                  {
-                                  "className": "Txt_QMLTYPE_52",
+                                  "className": "Txt_QMLTYPE_41",
                                   "objectName": "startModelLabel",
                                   "bounds": [
                                    568.6,
@@ -3759,7 +3759,7 @@
                                   "source": "Form/ModelChip.qml"
                                  },
                                  {
-                                  "className": "Icon_QMLTYPE_59",
+                                  "className": "Icon_QMLTYPE_60",
                                   "objectName": "",
                                   "bounds": [
                                    676.6,
@@ -3786,7 +3786,7 @@
                                   "source": "Form/ModelChip.qml"
                                  },
                                  {
-                                  "className": "Tip_QMLTYPE_70",
+                                  "className": "Tip_QMLTYPE_77",
                                   "objectName": "",
                                   "bounds": [
                                    534.6,
@@ -3817,7 +3817,7 @@
                                 ]
                                },
                                {
-                                "className": "QQuickRectangle_QML_390",
+                                "className": "QQuickRectangle_QML_595",
                                 "objectName": "startSend",
                                 "bounds": [
                                  704.6,
@@ -3868,7 +3868,7 @@
                                     "source": "Form/StartComposer.qml"
                                    },
                                    {
-                                    "className": "Icon_QMLTYPE_59",
+                                    "className": "Icon_QMLTYPE_60",
                                     "objectName": "",
                                     "bounds": [
                                      791.0,
@@ -3897,7 +3897,7 @@
                                   "source": "Form/StartComposer.qml"
                                  },
                                  {
-                                  "className": "Tip_QMLTYPE_70",
+                                  "className": "Tip_QMLTYPE_77",
                                   "objectName": "",
                                   "bounds": [
                                    704.6,
@@ -3946,7 +3946,7 @@
                           "source": "Form/StartComposer.qml",
                           "children": [
                            {
-                            "className": "AgentReach_QMLTYPE_364",
+                            "className": "AgentReach_QMLTYPE_565",
                             "objectName": "agentReach",
                             "bounds": [
                              136.0,
@@ -3958,7 +3958,7 @@
                             "source": "Form/StartComposer.qml",
                             "children": [
                              {
-                              "className": "QQuickRectangle_QML_365",
+                              "className": "QQuickRectangle_QML_566",
                               "objectName": "reach_kernel",
                               "bounds": [
                                136.0,
@@ -3982,7 +3982,7 @@
                                 "source": "Form/AgentReach.qml",
                                 "children": [
                                  {
-                                  "className": "Icon_QMLTYPE_59",
+                                  "className": "Icon_QMLTYPE_60",
                                   "objectName": "",
                                   "bounds": [
                                    144.0,
@@ -3997,7 +3997,7 @@
                                   "source": "Form/AgentReach.qml"
                                  },
                                  {
-                                  "className": "Txt_QMLTYPE_52",
+                                  "className": "Txt_QMLTYPE_41",
                                   "objectName": "",
                                   "bounds": [
                                    160.0,
@@ -4026,7 +4026,7 @@
                                 "source": "Form/AgentReach.qml"
                                },
                                {
-                                "className": "Tip_QMLTYPE_70",
+                                "className": "Tip_QMLTYPE_77",
                                 "objectName": "",
                                 "bounds": [
                                  136.0,
@@ -4057,7 +4057,7 @@
                               ]
                              },
                              {
-                              "className": "QQuickRectangle_QML_365",
+                              "className": "QQuickRectangle_QML_566",
                               "objectName": "reach_web",
                               "bounds": [
                                205.6,
@@ -4081,7 +4081,7 @@
                                 "source": "Form/AgentReach.qml",
                                 "children": [
                                  {
-                                  "className": "Icon_QMLTYPE_59",
+                                  "className": "Icon_QMLTYPE_60",
                                   "objectName": "",
                                   "bounds": [
                                    213.6,
@@ -4096,7 +4096,7 @@
                                   "source": "Form/AgentReach.qml"
                                  },
                                  {
-                                  "className": "Txt_QMLTYPE_52",
+                                  "className": "Txt_QMLTYPE_41",
                                   "objectName": "",
                                   "bounds": [
                                    229.6,
@@ -4125,7 +4125,7 @@
                                 "source": "Form/AgentReach.qml"
                                },
                                {
-                                "className": "Tip_QMLTYPE_70",
+                                "className": "Tip_QMLTYPE_77",
                                 "objectName": "",
                                 "bounds": [
                                  205.6,
@@ -4156,7 +4156,7 @@
                               ]
                              },
                              {
-                              "className": "QQuickRectangle_QML_365",
+                              "className": "QQuickRectangle_QML_566",
                               "objectName": "reach_files",
                               "bounds": [
                                266.1,
@@ -4180,7 +4180,7 @@
                                 "source": "Form/AgentReach.qml",
                                 "children": [
                                  {
-                                  "className": "Icon_QMLTYPE_59",
+                                  "className": "Icon_QMLTYPE_60",
                                   "objectName": "",
                                   "bounds": [
                                    274.1,
@@ -4195,7 +4195,7 @@
                                   "source": "Form/AgentReach.qml"
                                  },
                                  {
-                                  "className": "Txt_QMLTYPE_52",
+                                  "className": "Txt_QMLTYPE_41",
                                   "objectName": "",
                                   "bounds": [
                                    290.1,
@@ -4224,7 +4224,7 @@
                                 "source": "Form/AgentReach.qml"
                                },
                                {
-                                "className": "Tip_QMLTYPE_70",
+                                "className": "Tip_QMLTYPE_77",
                                 "objectName": "",
                                 "bounds": [
                                  266.1,
@@ -4275,7 +4275,7 @@
                       "source": "Form/Home.qml"
                      },
                      {
-                      "className": "QQuickItem_QML_426",
+                      "className": "QQuickItem_QML_658",
                       "objectName": "startQuietRow",
                       "bounds": [
                        120.0,
@@ -4316,7 +4316,7 @@
                           "source": "Form/Home.qml",
                           "children": [
                            {
-                            "className": "QQuickRectangle_QML_412",
+                            "className": "QQuickRectangle_QML_644",
                             "objectName": "",
                             "bounds": [
                              130.0,
@@ -4343,7 +4343,7 @@
                             "source": "Form/Home.qml"
                            },
                            {
-                            "className": "QQuickText_QML_413",
+                            "className": "QQuickText_QML_645",
                             "objectName": "",
                             "bounds": [
                              156.0,
@@ -4370,7 +4370,7 @@
                             "source": "Form/Home.qml"
                            },
                            {
-                            "className": "Tip_QMLTYPE_70",
+                            "className": "Tip_QMLTYPE_77",
                             "objectName": "",
                             "bounds": [
                              130.0,
@@ -4418,7 +4418,7 @@
                           "source": "Form/Home.qml",
                           "children": [
                            {
-                            "className": "QQuickRectangle_QML_412",
+                            "className": "QQuickRectangle_QML_644",
                             "objectName": "",
                             "bounds": [
                              234.0,
@@ -4445,7 +4445,7 @@
                             "source": "Form/Home.qml"
                            },
                            {
-                            "className": "QQuickText_QML_413",
+                            "className": "QQuickText_QML_645",
                             "objectName": "",
                             "bounds": [
                              260.0,
@@ -4472,7 +4472,7 @@
                             "source": "Form/Home.qml"
                            },
                            {
-                            "className": "Tip_QMLTYPE_70",
+                            "className": "Tip_QMLTYPE_77",
                             "objectName": "",
                             "bounds": [
                              234.0,
@@ -4521,7 +4521,7 @@
                         "source": "Form/Home.qml",
                         "children": [
                          {
-                          "className": "QQuickRectangle_QML_412",
+                          "className": "QQuickRectangle_QML_644",
                           "objectName": "",
                           "bounds": [
                            682.0,
@@ -4533,7 +4533,7 @@
                           "source": "Form/Home.qml"
                          },
                          {
-                          "className": "QQuickText_QML_413",
+                          "className": "QQuickText_QML_645",
                           "objectName": "",
                           "bounds": [
                            692.0,
@@ -4548,7 +4548,7 @@
                           "source": "Form/Home.qml"
                          },
                          {
-                          "className": "Icon_QMLTYPE_59_QML_414",
+                          "className": "Icon_QMLTYPE_60_QML_646",
                           "objectName": "",
                           "bounds": [
                            808.0,
@@ -4575,7 +4575,7 @@
                           "source": "Form/Home.qml"
                          },
                          {
-                          "className": "Tip_QMLTYPE_70",
+                          "className": "Tip_QMLTYPE_77",
                           "objectName": "",
                           "bounds": [
                            682.0,
@@ -4610,7 +4610,7 @@
                     ]
                    },
                    {
-                    "className": "EmptyState_QMLTYPE_155",
+                    "className": "EmptyState_QMLTYPE_284",
                     "objectName": "homeEmpty",
                     "bounds": [
                      120.0,
@@ -4626,7 +4626,7 @@
                     "source": "Form/Home.qml",
                     "children": [
                      {
-                      "className": "Txt_QMLTYPE_52",
+                      "className": "Txt_QMLTYPE_41",
                       "objectName": "emptyTitle",
                       "bounds": [
                        120.0,
@@ -4641,7 +4641,7 @@
                       "source": "Form/EmptyState.qml"
                      },
                      {
-                      "className": "Txt_QMLTYPE_52",
+                      "className": "Txt_QMLTYPE_41",
                       "objectName": "",
                       "bounds": [
                        120.0,
@@ -4658,7 +4658,7 @@
                     ]
                    },
                    {
-                    "className": "QQuickRow_QML_433",
+                    "className": "QQuickRow_QML_665",
                     "objectName": "showpieceCaption",
                     "bounds": [
                      821.0,
@@ -4682,7 +4682,7 @@
                       "source": "Form/Home.qml"
                      },
                      {
-                      "className": "Txt_QMLTYPE_52",
+                      "className": "Txt_QMLTYPE_41",
                       "objectName": "",
                       "bounds": [
                        834.0,
@@ -4699,7 +4699,7 @@
                     ]
                    },
                    {
-                    "className": "Txt_QMLTYPE_52",
+                    "className": "Txt_QMLTYPE_41",
                     "objectName": "",
                     "bounds": [
                      514.0,
@@ -4714,7 +4714,7 @@
                     "source": "Form/Home.qml"
                    },
                    {
-                    "className": "Btn_QMLTYPE_67",
+                    "className": "Btn_QMLTYPE_237",
                     "objectName": "",
                     "bounds": [
                      1238.0,
@@ -4730,7 +4730,7 @@
                     "source": "Form/Home.qml",
                     "children": [
                      {
-                      "className": "QQuickRectangle_QML_76",
+                      "className": "QQuickRectangle_QML_240",
                       "objectName": "",
                       "bounds": [
                        1238.0,
@@ -4780,7 +4780,7 @@
                         "source": "Form/Btn.qml",
                         "children": [
                          {
-                          "className": "Icon_QMLTYPE_59",
+                          "className": "Icon_QMLTYPE_60",
                           "objectName": "",
                           "bounds": [
                            1248.0,
@@ -4826,7 +4826,7 @@
                       "source": "Form/Btn.qml"
                      },
                      {
-                      "className": "Tip_QMLTYPE_70",
+                      "className": "Tip_QMLTYPE_77",
                       "objectName": "",
                       "bounds": [
                        1238.0,
@@ -4863,7 +4863,7 @@
               ]
              },
              {
-              "className": "ScrollBar_QMLTYPE_136",
+              "className": "ScrollBar_QMLTYPE_242",
               "objectName": "",
               "bounds": [
                1434.0,
@@ -4933,7 +4933,7 @@
     "source": "Main.qml"
    },
    {
-    "className": "MorphFrame_QMLTYPE_706",
+    "className": "MorphFrame_QMLTYPE_951",
     "objectName": "",
     "bounds": [
      0.0,
@@ -4945,7 +4945,7 @@
     "source": "Main.qml"
    },
    {
-    "className": "DragWatch_QMLTYPE_946",
+    "className": "DragWatch_QMLTYPE_544",
     "objectName": "",
     "bounds": [
      0.0,
@@ -4957,7 +4957,7 @@
     "source": "Main.qml"
    },
    {
-    "className": "AppearanceFade_QMLTYPE_705",
+    "className": "AppearanceFade_QMLTYPE_772",
     "objectName": "",
     "bounds": [
      0.0,
@@ -4969,7 +4969,7 @@
     "source": "Main.qml"
    },
    {
-    "className": "SheetHost_QMLTYPE_131",
+    "className": "SheetHost_QMLTYPE_756",
     "objectName": "",
     "bounds": [
      0.0,
@@ -4981,7 +4981,7 @@
     "source": "Main.qml",
     "children": [
      {
-      "className": "QQuickRectangle_QML_146",
+      "className": "QQuickRectangle_QML_765",
       "objectName": "",
       "bounds": [
        0.0,
@@ -5007,7 +5007,7 @@
       ]
      },
      {
-      "className": "QQuickFocusScope_QML_147",
+      "className": "QQuickFocusScope_QML_766",
       "objectName": "sheetCard",
       "bounds": [
        120.0,
@@ -5032,7 +5032,7 @@
         "source": "Form/SheetHost.qml"
        },
        {
-        "className": "Glass_QMLTYPE_61",
+        "className": "Glass_QMLTYPE_42",
         "objectName": "",
         "bounds": [
          120.0,
@@ -5044,7 +5044,7 @@
         "source": "Form/SheetHost.qml",
         "children": [
          {
-          "className": "Shadow_QMLTYPE_62",
+          "className": "Shadow_QMLTYPE_43",
           "objectName": "",
           "bounds": [
            120.0,
@@ -5056,7 +5056,7 @@
           "source": "Form/Glass.qml",
           "children": [
            {
-            "className": "QQuickShaderEffect_QML_63",
+            "className": "QQuickShaderEffect_QML_44",
             "objectName": "",
             "bounds": [
              70.0,
@@ -5142,7 +5142,7 @@
               ]
              },
              {
-              "className": "QQuickShaderEffect_QML_65",
+              "className": "QQuickShaderEffect_QML_46",
               "objectName": "",
               "bounds": [
                120.0,
@@ -5246,7 +5246,7 @@
         "source": "Form/SheetHost.qml"
        },
        {
-        "className": "Btn_QMLTYPE_67",
+        "className": "Btn_QMLTYPE_237",
         "objectName": "",
         "bounds": [
          1276.0,
@@ -5261,7 +5261,7 @@
         "source": "Form/SheetHost.qml",
         "children": [
          {
-          "className": "QQuickRectangle_QML_76",
+          "className": "QQuickRectangle_QML_240",
           "objectName": "",
           "bounds": [
            1276.0,
@@ -5311,7 +5311,7 @@
             "source": "Form/Btn.qml",
             "children": [
              {
-              "className": "Icon_QMLTYPE_59",
+              "className": "Icon_QMLTYPE_60",
               "objectName": "",
               "bounds": [
                1284.0,
@@ -5342,7 +5342,7 @@
           "source": "Form/Btn.qml"
          },
          {
-          "className": "Tip_QMLTYPE_70",
+          "className": "Tip_QMLTYPE_77",
           "objectName": "",
           "bounds": [
            1276.0,
@@ -5436,7 +5436,7 @@
                 "source": "Form/SettingsSheet.qml",
                 "children": [
                  {
-                  "className": "Txt_QMLTYPE_52",
+                  "className": "Txt_QMLTYPE_41",
                   "objectName": "",
                   "bounds": [
                    150.0,
@@ -5451,7 +5451,7 @@
                   "source": "Form/SettingsSheet.qml"
                  },
                  {
-                  "className": "Field_QMLTYPE_49",
+                  "className": "Field_QMLTYPE_51",
                   "objectName": "settingsSearch",
                   "bounds": [
                    138.0,
@@ -5559,7 +5559,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -5574,7 +5574,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -5629,7 +5629,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -5644,7 +5644,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -5699,7 +5699,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -5714,7 +5714,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -5781,7 +5781,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -5796,7 +5796,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -5851,7 +5851,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -5866,7 +5866,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -5933,7 +5933,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -5948,7 +5948,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -6003,7 +6003,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -6018,7 +6018,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -6073,7 +6073,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -6088,7 +6088,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -6143,7 +6143,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -6158,7 +6158,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -6213,7 +6213,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -6228,7 +6228,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -6283,7 +6283,7 @@
                       "source": "Form/SettingsSheet.qml",
                       "children": [
                        {
-                        "className": "Icon_QMLTYPE_59",
+                        "className": "Icon_QMLTYPE_60",
                         "objectName": "",
                         "bounds": [
                          150.0,
@@ -6298,7 +6298,7 @@
                         "source": "Form/SettingsSheet.qml"
                        },
                        {
-                        "className": "Txt_QMLTYPE_52",
+                        "className": "Txt_QMLTYPE_41",
                         "objectName": "",
                         "bounds": [
                          177.0,
@@ -6343,7 +6343,7 @@
                   "source": "Form/SettingsSheet.qml",
                   "children": [
                    {
-                    "className": "Txt_QMLTYPE_52",
+                    "className": "Txt_QMLTYPE_41",
                     "objectName": "",
                     "bounds": [
                      150.0,
@@ -6358,7 +6358,7 @@
                     "source": "Form/SettingsSheet.qml"
                    },
                    {
-                    "className": "Txt_QMLTYPE_52",
+                    "className": "Txt_QMLTYPE_41",
                     "objectName": "",
                     "bounds": [
                      216.8,
@@ -6476,7 +6476,7 @@
                               "source": "Form/SettingsSheet.qml",
                               "children": [
                                {
-                                "className": "Txt_QMLTYPE_52",
+                                "className": "Txt_QMLTYPE_41",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -6491,7 +6491,7 @@
                               ]
                              },
                              {
-                              "className": "Txt_QMLTYPE_52",
+                              "className": "Txt_QMLTYPE_41",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -6519,7 +6519,7 @@
                             "source": "Form/SettingsSheet.qml",
                             "children": [
                              {
-                              "className": "SettingsRows_QMLTYPE_999",
+                              "className": "SettingsRows_QMLTYPE_1003",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -6545,7 +6545,7 @@
                                 "source": "Form/SettingsRows.qml",
                                 "children": [
                                  {
-                                  "className": "QQuickItem_QML_1000",
+                                  "className": "QQuickItem_QML_1004",
                                   "objectName": "",
                                   "bounds": [
                                    376.0,
@@ -6571,7 +6571,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -6584,7 +6584,7 @@
                                       "source": "Form/SettingsRows.qml"
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -6612,7 +6612,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        957.0,
@@ -6625,7 +6625,7 @@
                                       "source": "Form/SettingsRows.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          957.0,
@@ -6679,7 +6679,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              963.0,
@@ -6709,7 +6709,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          957.0,
@@ -6739,7 +6739,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Pick_QMLTYPE_500",
+                                      "className": "Pick_QMLTYPE_335",
                                       "objectName": "",
                                       "bounds": [
                                        991.0,
@@ -6752,7 +6752,7 @@
                                       "source": "Form/SettingsRows.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          1003.0,
@@ -6765,7 +6765,7 @@
                                         "source": "Form/Pick.qml"
                                        },
                                        {
-                                        "className": "Icon_QMLTYPE_59",
+                                        "className": "Icon_QMLTYPE_60",
                                         "objectName": "",
                                         "bounds": [
                                          1249.0,
@@ -6797,7 +6797,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "QQuickItem_QML_1000",
+                                  "className": "QQuickItem_QML_1004",
                                   "objectName": "",
                                   "bounds": [
                                    376.0,
@@ -6823,7 +6823,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -6836,7 +6836,7 @@
                                       "source": "Form/SettingsRows.qml"
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -6864,7 +6864,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Pick_QMLTYPE_500",
+                                      "className": "Pick_QMLTYPE_335",
                                       "objectName": "",
                                       "bounds": [
                                        991.0,
@@ -6877,7 +6877,7 @@
                                       "source": "Form/SettingsRows.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          1003.0,
@@ -6890,7 +6890,7 @@
                                         "source": "Form/Pick.qml"
                                        },
                                        {
-                                        "className": "Icon_QMLTYPE_59",
+                                        "className": "Icon_QMLTYPE_60",
                                         "objectName": "",
                                         "bounds": [
                                          1249.0,
@@ -6922,7 +6922,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "QQuickItem_QML_1000",
+                                  "className": "QQuickItem_QML_1004",
                                   "objectName": "",
                                   "bounds": [
                                    376.0,
@@ -6948,7 +6948,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -6961,7 +6961,7 @@
                                       "source": "Form/SettingsRows.qml"
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -6989,7 +6989,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Pick_QMLTYPE_500",
+                                      "className": "Pick_QMLTYPE_335",
                                       "objectName": "",
                                       "bounds": [
                                        991.0,
@@ -7002,7 +7002,7 @@
                                       "source": "Form/SettingsRows.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          1003.0,
@@ -7015,7 +7015,7 @@
                                         "source": "Form/Pick.qml"
                                        },
                                        {
-                                        "className": "Icon_QMLTYPE_59",
+                                        "className": "Icon_QMLTYPE_60",
                                         "objectName": "",
                                         "bounds": [
                                          1249.0,
@@ -7047,7 +7047,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "QQuickItem_QML_1000",
+                                  "className": "QQuickItem_QML_1004",
                                   "objectName": "",
                                   "bounds": [
                                    376.0,
@@ -7073,7 +7073,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -7086,7 +7086,7 @@
                                       "source": "Form/SettingsRows.qml"
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -7114,7 +7114,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Toggle_QMLTYPE_43",
+                                      "className": "Toggle_QMLTYPE_686",
                                       "objectName": "",
                                       "bounds": [
                                        1241.0,
@@ -7128,7 +7128,7 @@
                                       "source": "Form/SettingsRows.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_47",
+                                        "className": "QQuickRectangle_QML_687",
                                         "objectName": "",
                                         "bounds": [
                                          1241.0,
@@ -7141,7 +7141,7 @@
                                         "source": "Form/Toggle.qml",
                                         "children": [
                                          {
-                                          "className": "QQuickRectangle_QML_48",
+                                          "className": "QQuickRectangle_QML_688",
                                           "objectName": "",
                                           "bounds": [
                                            1255.0,
@@ -7222,7 +7222,7 @@
                               "source": "Form/SettingsSheet.qml",
                               "children": [
                                {
-                                "className": "Txt_QMLTYPE_52",
+                                "className": "Txt_QMLTYPE_41",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -7237,7 +7237,7 @@
                               ]
                              },
                              {
-                              "className": "Txt_QMLTYPE_52",
+                              "className": "Txt_QMLTYPE_41",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -7291,7 +7291,7 @@
                                 "source": "Form/SettingsSheet.qml",
                                 "children": [
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1052",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1052",
                                   "objectName": "agentRow",
                                   "bounds": [
                                    376.0,
@@ -7343,7 +7343,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -7356,7 +7356,7 @@
                                         "source": "Form/AgentRow.qml"
                                        },
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          477.9,
@@ -7371,7 +7371,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -7384,7 +7384,7 @@
                                       "source": "Form/AgentRow.qml"
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -7450,7 +7450,7 @@
                               "source": "Form/SettingsSheet.qml",
                               "children": [
                                {
-                                "className": "Txt_QMLTYPE_52",
+                                "className": "Txt_QMLTYPE_41",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -7465,7 +7465,7 @@
                               ]
                              },
                              {
-                              "className": "Txt_QMLTYPE_52",
+                              "className": "Txt_QMLTYPE_41",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -7516,7 +7516,7 @@
                                 "source": "Form/SettingsSheet.qml",
                                 "children": [
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1053",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1053",
                                   "objectName": "secretRow",
                                   "bounds": [
                                    376.0,
@@ -7568,7 +7568,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -7583,7 +7583,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -7611,7 +7611,7 @@
                                     "source": "Form/AgentRow.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "secretField",
                                       "bounds": [
                                        965.0,
@@ -7654,7 +7654,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1171.0,
@@ -7667,7 +7667,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -7721,7 +7721,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1177.0,
@@ -7751,7 +7751,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -7781,7 +7781,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1203.0,
@@ -7794,7 +7794,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -7876,7 +7876,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -7910,7 +7910,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1053",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1053",
                                   "objectName": "secretRow",
                                   "bounds": [
                                    376.0,
@@ -7962,7 +7962,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -7977,7 +7977,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -8005,7 +8005,7 @@
                                     "source": "Form/AgentRow.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "secretField",
                                       "bounds": [
                                        965.0,
@@ -8048,7 +8048,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1171.0,
@@ -8061,7 +8061,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -8115,7 +8115,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1177.0,
@@ -8145,7 +8145,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -8175,7 +8175,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1203.0,
@@ -8188,7 +8188,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -8270,7 +8270,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -8304,7 +8304,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1053",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1053",
                                   "objectName": "secretRow",
                                   "bounds": [
                                    376.0,
@@ -8354,7 +8354,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -8369,7 +8369,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -8398,7 +8398,7 @@
                                     "source": "Form/AgentRow.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "secretField",
                                       "bounds": [
                                        965.0,
@@ -8444,7 +8444,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1171.0,
@@ -8459,7 +8459,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -8509,7 +8509,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1177.0,
@@ -8540,7 +8540,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -8571,7 +8571,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1203.0,
@@ -8586,7 +8586,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -8666,7 +8666,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -8698,7 +8698,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1053",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1053",
                                   "objectName": "secretRow",
                                   "bounds": [
                                    376.0,
@@ -8746,7 +8746,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -8763,7 +8763,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -8792,7 +8792,7 @@
                                     "source": "Form/AgentRow.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "secretField",
                                       "bounds": [
                                        965.0,
@@ -8838,7 +8838,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1171.0,
@@ -8853,7 +8853,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -8903,7 +8903,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1177.0,
@@ -8934,7 +8934,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -8965,7 +8965,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1203.0,
@@ -8980,7 +8980,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -9059,7 +9059,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -9091,7 +9091,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1053",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1053",
                                   "objectName": "secretRow",
                                   "bounds": [
                                    376.0,
@@ -9139,7 +9139,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -9156,7 +9156,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -9185,7 +9185,7 @@
                                     "source": "Form/AgentRow.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "secretField",
                                       "bounds": [
                                        965.0,
@@ -9231,7 +9231,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1171.0,
@@ -9246,7 +9246,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -9296,7 +9296,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1177.0,
@@ -9327,7 +9327,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -9358,7 +9358,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1203.0,
@@ -9373,7 +9373,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -9452,7 +9452,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -9484,7 +9484,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1053",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1053",
                                   "objectName": "secretRow",
                                   "bounds": [
                                    376.0,
@@ -9532,7 +9532,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -9549,7 +9549,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -9578,7 +9578,7 @@
                                     "source": "Form/AgentRow.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "secretField",
                                       "bounds": [
                                        965.0,
@@ -9624,7 +9624,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1171.0,
@@ -9639,7 +9639,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -9689,7 +9689,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1177.0,
@@ -9720,7 +9720,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -9751,7 +9751,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1203.0,
@@ -9766,7 +9766,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -9845,7 +9845,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -9877,7 +9877,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1053",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1053",
                                   "objectName": "secretRow",
                                   "bounds": [
                                    376.0,
@@ -9925,7 +9925,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -9942,7 +9942,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -9971,7 +9971,7 @@
                                     "source": "Form/AgentRow.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "secretField",
                                       "bounds": [
                                        965.0,
@@ -10017,7 +10017,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1171.0,
@@ -10032,7 +10032,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -10082,7 +10082,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1177.0,
@@ -10113,7 +10113,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -10144,7 +10144,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1203.0,
@@ -10159,7 +10159,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -10238,7 +10238,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -10270,7 +10270,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1053",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1053",
                                   "objectName": "secretRow",
                                   "bounds": [
                                    376.0,
@@ -10318,7 +10318,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -10335,7 +10335,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -10364,7 +10364,7 @@
                                     "source": "Form/AgentRow.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "secretField",
                                       "bounds": [
                                        965.0,
@@ -10410,7 +10410,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1171.0,
@@ -10425,7 +10425,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -10475,7 +10475,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1177.0,
@@ -10506,7 +10506,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1171.0,
@@ -10537,7 +10537,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1203.0,
@@ -10552,7 +10552,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -10631,7 +10631,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1203.0,
@@ -10710,7 +10710,7 @@
                               "source": "Form/SettingsSheet.qml",
                               "children": [
                                {
-                                "className": "Txt_QMLTYPE_52",
+                                "className": "Txt_QMLTYPE_41",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -10727,7 +10727,7 @@
                               ]
                              },
                              {
-                              "className": "Txt_QMLTYPE_52",
+                              "className": "Txt_QMLTYPE_41",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -10769,7 +10769,7 @@
                               "source": "Form/SettingsSheet.qml",
                               "children": [
                                {
-                                "className": "ProviderEditor_QMLTYPE_984",
+                                "className": "ProviderEditor_QMLTYPE_1006",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -10805,7 +10805,7 @@
                                     "source": "Form/ProviderEditor.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        392.0,
@@ -10820,7 +10820,7 @@
                                       "source": "Form/ProviderEditor.qml"
                                      },
                                      {
-                                      "className": "Btn_QMLTYPE_67",
+                                      "className": "Btn_QMLTYPE_237",
                                       "objectName": "",
                                       "bounds": [
                                        1247.0,
@@ -10835,7 +10835,7 @@
                                       "source": "Form/ProviderEditor.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_76",
+                                        "className": "QQuickRectangle_QML_240",
                                         "objectName": "",
                                         "bounds": [
                                          1247.0,
@@ -10885,7 +10885,7 @@
                                           "source": "Form/Btn.qml",
                                           "children": [
                                            {
-                                            "className": "Icon_QMLTYPE_59",
+                                            "className": "Icon_QMLTYPE_60",
                                             "objectName": "",
                                             "bounds": [
                                              1253.0,
@@ -10916,7 +10916,7 @@
                                         "source": "Form/Btn.qml"
                                        },
                                        {
-                                        "className": "Tip_QMLTYPE_70",
+                                        "className": "Tip_QMLTYPE_77",
                                         "objectName": "",
                                         "bounds": [
                                          1247.0,
@@ -10949,7 +10949,7 @@
                                     ]
                                    },
                                    {
-                                    "className": "Txt_QMLTYPE_52",
+                                    "className": "Txt_QMLTYPE_41",
                                     "objectName": "",
                                     "bounds": [
                                      392.0,
@@ -10964,7 +10964,7 @@
                                     "source": "Form/ProviderEditor.qml"
                                    },
                                    {
-                                    "className": "QQuickGrid_QML_985",
+                                    "className": "QQuickGrid_QML_1007",
                                     "objectName": "",
                                     "bounds": [
                                      392.0,
@@ -10976,7 +10976,7 @@
                                     "source": "Form/ProviderEditor.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        392.0,
@@ -10991,7 +10991,7 @@
                                       "source": "Form/ProviderEditor.qml"
                                      },
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "providerUrl",
                                       "bounds": [
                                        496.0,
@@ -11037,7 +11037,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        392.0,
@@ -11052,7 +11052,7 @@
                                       "source": "Form/ProviderEditor.qml"
                                      },
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "providerKey",
                                       "bounds": [
                                        496.0,
@@ -11068,7 +11068,7 @@
                                       "source": "Form/ProviderEditor.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_57",
+                                        "className": "QQuickRectangle_QML_58",
                                         "objectName": "",
                                         "bounds": [
                                          493.0,
@@ -11096,7 +11096,7 @@
                                         "source": "Form/Field.qml",
                                         "children": [
                                          {
-                                          "className": "Caret_QMLTYPE_53",
+                                          "className": "Caret_QMLTYPE_54",
                                           "objectName": "",
                                           "bounds": [
                                            643.2,
@@ -11120,7 +11120,7 @@
                                             "source": "Form/Caret.qml",
                                             "children": [
                                              {
-                                              "className": "Glow_QMLTYPE_54",
+                                              "className": "Glow_QMLTYPE_55",
                                               "objectName": "",
                                               "bounds": [
                                                643.2,
@@ -11132,7 +11132,7 @@
                                               "source": "Form/Caret.qml",
                                               "children": [
                                                {
-                                                "className": "QQuickShaderEffect_QML_55",
+                                                "className": "QQuickShaderEffect_QML_56",
                                                 "objectName": "",
                                                 "bounds": [
                                                  622.2,
@@ -11154,7 +11154,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        392.0,
@@ -11169,7 +11169,7 @@
                                       "source": "Form/ProviderEditor.qml"
                                      },
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "providerName",
                                       "bounds": [
                                        496.0,
@@ -11229,7 +11229,7 @@
                                     "source": "Form/ProviderEditor.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        392.0,
@@ -11256,7 +11256,7 @@
                                       "source": "Form/ProviderEditor.qml",
                                       "children": [
                                        {
-                                        "className": "Btn_QMLTYPE_67",
+                                        "className": "Btn_QMLTYPE_237",
                                         "objectName": "",
                                         "bounds": [
                                          1044.0,
@@ -11271,7 +11271,7 @@
                                         "source": "Form/ProviderEditor.qml",
                                         "children": [
                                          {
-                                          "className": "QQuickRectangle_QML_76",
+                                          "className": "QQuickRectangle_QML_240",
                                           "objectName": "",
                                           "bounds": [
                                            1044.0,
@@ -11338,7 +11338,7 @@
                                           "source": "Form/Btn.qml"
                                          },
                                          {
-                                          "className": "Tip_QMLTYPE_70",
+                                          "className": "Tip_QMLTYPE_77",
                                           "objectName": "",
                                           "bounds": [
                                            1044.0,
@@ -11366,7 +11366,7 @@
                                         ]
                                        },
                                        {
-                                        "className": "Btn_QMLTYPE_67",
+                                        "className": "Btn_QMLTYPE_237",
                                         "objectName": "providerCheck",
                                         "bounds": [
                                          1120.0,
@@ -11381,7 +11381,7 @@
                                         "source": "Form/ProviderEditor.qml",
                                         "children": [
                                          {
-                                          "className": "QQuickRectangle_QML_76",
+                                          "className": "QQuickRectangle_QML_240",
                                           "objectName": "",
                                           "bounds": [
                                            1120.0,
@@ -11443,7 +11443,7 @@
                                             "source": "Form/Btn.qml",
                                             "children": [
                                              {
-                                              "className": "Icon_QMLTYPE_59",
+                                              "className": "Icon_QMLTYPE_60",
                                               "objectName": "",
                                               "bounds": [
                                                1133.0,
@@ -11489,7 +11489,7 @@
                                           "source": "Form/Btn.qml"
                                          },
                                          {
-                                          "className": "Tip_QMLTYPE_70",
+                                          "className": "Tip_QMLTYPE_77",
                                           "objectName": "",
                                           "bounds": [
                                            1120.0,
@@ -11570,7 +11570,7 @@
                               "source": "Form/SettingsSheet.qml",
                               "children": [
                                {
-                                "className": "Txt_QMLTYPE_52",
+                                "className": "Txt_QMLTYPE_41",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -11587,7 +11587,7 @@
                               ]
                              },
                              {
-                              "className": "Txt_QMLTYPE_52",
+                              "className": "Txt_QMLTYPE_41",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -11640,7 +11640,7 @@
                                 "source": "Form/SettingsSheet.qml",
                                 "children": [
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1055",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1055",
                                   "objectName": "localRow",
                                   "bounds": [
                                    376.0,
@@ -11688,7 +11688,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -11705,7 +11705,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -11724,7 +11724,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1055",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1055",
                                   "objectName": "localRow",
                                   "bounds": [
                                    376.0,
@@ -11772,7 +11772,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -11789,7 +11789,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -11808,7 +11808,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "AgentRow_QMLTYPE_768_QML_1055",
+                                  "className": "AgentRow_QMLTYPE_698_QML_1055",
                                   "objectName": "localRow",
                                   "bounds": [
                                    376.0,
@@ -11860,7 +11860,7 @@
                                       "source": "Form/AgentRow.qml",
                                       "children": [
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          408.0,
@@ -11875,7 +11875,7 @@
                                       ]
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        408.0,
@@ -11896,7 +11896,7 @@
                               ]
                              },
                              {
-                              "className": "Btn_QMLTYPE_67",
+                              "className": "Btn_QMLTYPE_237",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -11909,7 +11909,7 @@
                               "source": "Form/SettingsSheet.qml",
                               "children": [
                                {
-                                "className": "QQuickRectangle_QML_76",
+                                "className": "QQuickRectangle_QML_240",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -11963,7 +11963,7 @@
                                   "source": "Form/Btn.qml",
                                   "children": [
                                    {
-                                    "className": "Icon_QMLTYPE_59",
+                                    "className": "Icon_QMLTYPE_60",
                                     "objectName": "",
                                     "bounds": [
                                      386.0,
@@ -12006,7 +12006,7 @@
                                 "source": "Form/Btn.qml"
                                },
                                {
-                                "className": "Tip_QMLTYPE_70",
+                                "className": "Tip_QMLTYPE_77",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -12079,7 +12079,7 @@
                               "source": "Form/SettingsSheet.qml",
                               "children": [
                                {
-                                "className": "Txt_QMLTYPE_52",
+                                "className": "Txt_QMLTYPE_41",
                                 "objectName": "",
                                 "bounds": [
                                  376.0,
@@ -12094,7 +12094,7 @@
                               ]
                              },
                              {
-                              "className": "Txt_QMLTYPE_52",
+                              "className": "Txt_QMLTYPE_41",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -12122,7 +12122,7 @@
                             "source": "Form/SettingsSheet.qml",
                             "children": [
                              {
-                              "className": "SettingsRows_QMLTYPE_999",
+                              "className": "SettingsRows_QMLTYPE_1003",
                               "objectName": "",
                               "bounds": [
                                376.0,
@@ -12148,7 +12148,7 @@
                                 "source": "Form/SettingsRows.qml",
                                 "children": [
                                  {
-                                  "className": "QQuickItem_QML_1000",
+                                  "className": "QQuickItem_QML_1004",
                                   "objectName": "",
                                   "bounds": [
                                    376.0,
@@ -12174,7 +12174,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -12187,7 +12187,7 @@
                                       "source": "Form/SettingsRows.qml"
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -12215,7 +12215,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Toggle_QMLTYPE_43",
+                                      "className": "Toggle_QMLTYPE_686",
                                       "objectName": "",
                                       "bounds": [
                                        1241.0,
@@ -12229,7 +12229,7 @@
                                       "source": "Form/SettingsRows.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_47",
+                                        "className": "QQuickRectangle_QML_687",
                                         "objectName": "",
                                         "bounds": [
                                          1241.0,
@@ -12242,7 +12242,7 @@
                                         "source": "Form/Toggle.qml",
                                         "children": [
                                          {
-                                          "className": "QQuickRectangle_QML_48",
+                                          "className": "QQuickRectangle_QML_688",
                                           "objectName": "",
                                           "bounds": [
                                            1255.0,
@@ -12276,7 +12276,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "QQuickItem_QML_1000",
+                                  "className": "QQuickItem_QML_1004",
                                   "objectName": "",
                                   "bounds": [
                                    376.0,
@@ -12302,7 +12302,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -12330,7 +12330,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Toggle_QMLTYPE_43",
+                                      "className": "Toggle_QMLTYPE_686",
                                       "objectName": "",
                                       "bounds": [
                                        1241.0,
@@ -12344,7 +12344,7 @@
                                       "source": "Form/SettingsRows.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_47",
+                                        "className": "QQuickRectangle_QML_687",
                                         "objectName": "",
                                         "bounds": [
                                          1241.0,
@@ -12357,7 +12357,7 @@
                                         "source": "Form/Toggle.qml",
                                         "children": [
                                          {
-                                          "className": "QQuickRectangle_QML_48",
+                                          "className": "QQuickRectangle_QML_688",
                                           "objectName": "",
                                           "bounds": [
                                            1255.0,
@@ -12391,7 +12391,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "QQuickItem_QML_1000",
+                                  "className": "QQuickItem_QML_1004",
                                   "objectName": "",
                                   "bounds": [
                                    376.0,
@@ -12417,7 +12417,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -12430,7 +12430,7 @@
                                       "source": "Form/SettingsRows.qml"
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -12458,7 +12458,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Toggle_QMLTYPE_43",
+                                      "className": "Toggle_QMLTYPE_686",
                                       "objectName": "",
                                       "bounds": [
                                        1241.0,
@@ -12472,7 +12472,7 @@
                                       "source": "Form/SettingsRows.qml",
                                       "children": [
                                        {
-                                        "className": "QQuickRectangle_QML_47",
+                                        "className": "QQuickRectangle_QML_687",
                                         "objectName": "",
                                         "bounds": [
                                          1241.0,
@@ -12485,7 +12485,7 @@
                                         "source": "Form/Toggle.qml",
                                         "children": [
                                          {
-                                          "className": "QQuickRectangle_QML_48",
+                                          "className": "QQuickRectangle_QML_688",
                                           "objectName": "",
                                           "bounds": [
                                            1255.0,
@@ -12519,7 +12519,7 @@
                                   ]
                                  },
                                  {
-                                  "className": "QQuickItem_QML_1000",
+                                  "className": "QQuickItem_QML_1004",
                                   "objectName": "",
                                   "bounds": [
                                    376.0,
@@ -12545,7 +12545,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -12558,7 +12558,7 @@
                                       "source": "Form/SettingsRows.qml"
                                      },
                                      {
-                                      "className": "Txt_QMLTYPE_52",
+                                      "className": "Txt_QMLTYPE_41",
                                       "objectName": "",
                                       "bounds": [
                                        394.0,
@@ -12586,7 +12586,7 @@
                                     "source": "Form/SettingsRows.qml",
                                     "children": [
                                      {
-                                      "className": "Field_QMLTYPE_49",
+                                      "className": "Field_QMLTYPE_51",
                                       "objectName": "",
                                       "bounds": [
                                        1151.0,
@@ -12612,7 +12612,7 @@
                                         "source": "Form/Field.qml"
                                        },
                                        {
-                                        "className": "Txt_QMLTYPE_52",
+                                        "className": "Txt_QMLTYPE_41",
                                         "objectName": "",
                                         "bounds": [
                                          1242.5,
@@ -12647,7 +12647,7 @@
                   ]
                  },
                  {
-                  "className": "ScrollBar_QMLTYPE_136",
+                  "className": "ScrollBar_QMLTYPE_242",
                   "objectName": "",
                   "bounds": [
                    1313.0,
@@ -12661,7 +12661,7 @@
                 ]
                },
                {
-                "className": "Fade_QMLTYPE_132_QML_1037",
+                "className": "Fade_QMLTYPE_352_QML_1037",
                 "objectName": "",
                 "bounds": [
                  358.0,
@@ -12673,7 +12673,7 @@
                 "source": "Form/SettingsSheet.qml",
                 "children": [
                  {
-                  "className": "QQuickShaderEffect_QML_133",
+                  "className": "QQuickShaderEffect_QML_353",
                   "objectName": "",
                   "bounds": [
                    358.0,
@@ -12699,7 +12699,7 @@
                 ]
                },
                {
-                "className": "Fade_QMLTYPE_132_QML_1038",
+                "className": "Fade_QMLTYPE_352_QML_1038",
                 "objectName": "",
                 "bounds": [
                  358.0,
@@ -12711,7 +12711,7 @@
                 "source": "Form/SettingsSheet.qml",
                 "children": [
                  {
-                  "className": "QQuickShaderEffect_QML_133",
+                  "className": "QQuickShaderEffect_QML_353",
                   "objectName": "",
                   "bounds": [
                    358.0,
