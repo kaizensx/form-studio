@@ -20,6 +20,8 @@ Fixes for Windows: first start, setup and the study library, plus design and sta
 - **Concepts keep the material you asked for.** When a request names a material or texture ("a handle in carbon"), every concept shows that look; the full texture is added to the one you pick.
 - **Picking a concept finishes the request.** A pick on the concept board now runs the agent again ("Picked B. Continue with the rest of the request"), so the texture, holes or sizes the concepts left out get done. It runs once per board and never opens a second board.
 - **New conversations use Opus.** With no model chosen, Form Studio now asks Claude Code for the newest Opus your account offers instead of Claude Code's own default, which is Sonnet on some plans. A model you picked, Default included, is kept.
+- **Words over the part stay readable.** The build cue, the step line and the plan beside the part now stand on a veiled pane, so they read over a light or a dark part in either theme.
+- **No stray Dock icons on macOS.** FreeCAD checks use its command-line program, and Freerouting runs without its window or Dock icon.
 
 ## 1.0.0 (2026-12-02)
 
