@@ -36,6 +36,18 @@ COMMAND_LINE_MAX_WINDOWS = 7000                   # below cmd.exe's 8191, with r
 COMMAND_LINE_MAX = 100_000                        # elsewhere (Linux caps one argument at 131072 bytes)
 
 
+def find_cli(name: str) -> str | None:
+    """shutil.which, after this process got the PATH a terminal has (a desktop app starts with a minimal one)."""
+    if not name:
+        return None
+    from .. import userpath
+    try:
+        userpath.widen_process_path()
+    except Exception:                                    # noqa: BLE001 (detection must never fail on this)
+        pass
+    return shutil.which(name)
+
+
 @dataclass
 class Run:
     """One message to one agent."""
@@ -156,7 +168,7 @@ class Adapter:
     def executable(self, cfg: dict) -> str | None:
         c = cfg.get("chat", {})
         name = c.get(f"{self.id}_cli") or (c.get("cli") if self.id == "claude" else None) or self.cli
-        return shutil.which(name)
+        return find_cli(name)
 
     def models(self, cfg: dict, exe: str | None) -> list[dict]:
         """[{id, label, note, efforts?}] . The first entry is always the CLI's own default."""

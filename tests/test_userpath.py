@@ -175,6 +175,7 @@ class Rows(unittest.TestCase):
         exe.write_text("@echo off\n" if name.endswith(".cmd") else "#!/bin/sh\necho 1.0\n", encoding="utf-8")
         exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
         with mock.patch.object(userpath, "npm_bin", return_value=npm), \
+                mock.patch.object(userpath, "widen_process_path", return_value=[]), \
                 mock.patch.dict(os.environ, {"PATH": os.pathsep.join(["/usr/bin", "/bin"])}), \
                 mock.patch.object(installer, "_run", return_value=(0, "codex-cli 1.0")), \
                 mock.patch.object(userpath, "note", return_value="NPM-NOTE") as note:

@@ -102,9 +102,10 @@ class Cursor(Adapter):
     images, cost = False, False
 
     def executable(self, cfg):
-        import shutil
+        from .base import find_cli
         c = cfg.get("chat", {})
-        return shutil.which(c.get("cursor_cli") or "cursor-agent")
+        return find_cli(c.get("cursor_cli") or "cursor-agent") or (None if c.get("cursor_cli") else find_cli("agent")
+                                                                      if _is_cursor_agent(find_cli("agent")) else None)
 
     def signin(self, cfg, exe):
         if os.environ.get("CURSOR_API_KEY"):
@@ -153,3 +154,15 @@ class Cursor(Adapter):
 
     def parser(self) -> Parser:
         return CursorParser()
+
+
+def _is_cursor_agent(path: str | None) -> bool:
+    """Cursor's CLI now installs as `agent` too; only take an `agent` that is Cursor's (it lives next to cursor-agent
+    or under Cursor's own install folder), never another program of that name."""
+    if not path:
+        return False
+    try:
+        real = str(Path(path).resolve()).lower()
+    except OSError:
+        real = str(path).lower()
+    return "cursor" in real

@@ -155,6 +155,8 @@ def chat_rows(cfg: dict, agents: list[dict] | None = None) -> list[dict]:
     """Every agent the chat can run, with its state in plain words and one next action:
     ready (Test connection) · signin (Sign in) · install (Install and sign in) · node (Get Node.js first) · local."""
     from .agents import ADAPTERS
+    from . import userpath
+    userpath.widen_process_path()                        # what a terminal finds, the chat finds
     rows = []
     if any(time.time() - w["opened"] < 1800 for w in _WINDOWS.values()):
         getattr(ADAPTERS.get("claude"), "_AUTH", {}).clear()       # a sign-in may have just finished: ask again

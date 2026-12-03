@@ -210,9 +210,99 @@ def npm_bin() -> Path | None:
         return _NPM["bin"]
 
 
+_WIDE: dict = {}                  # {"done": True} once this process's PATH was widened
+
+
+def known_dirs(platform: str | None = None, home: Path | None = None, env: dict | None = None) -> list[str]:
+    """Folders agent CLIs and model servers install into, whether or not a desktop app was started with them on PATH:
+    official install scripts (~/.local/bin), Homebrew, npm's global folder, Volta, Bun, Deno, Cargo, nvm's current
+    Node, and on Windows npm's roaming folder and the per-user Programs folders. Only folders that exist."""
+    env = os.environ if env is None else env
+    home = home or Path.home()
+    out: list[Path] = [home / ".local" / "bin"]
+    if windows(platform):
+        appdata, local = env.get("APPDATA"), env.get("LOCALAPPDATA")
+        if appdata:
+            out.append(Path(appdata) / "npm")
+        if local:
+            lp = Path(local)
+            out += [lp / "agy" / "bin", lp / "Programs" / "Ollama", lp / "Microsoft" / "WinGet" / "Links",
+                    lp / "Volta" / "bin", lp / "pnpm"]
+        out += [home / ".bun" / "bin", home / ".cargo" / "bin", home / "scoop" / "shims"]
+    else:
+        out += [Path("/opt/homebrew/bin"), Path("/usr/local/bin"), home / ".npm-global" / "bin", home / ".volta" / "bin",
+                home / ".bun" / "bin", home / ".deno" / "bin", home / ".cargo" / "bin", home / "bin",
+                home / ".local" / "share" / "pnpm", home / "Library" / "pnpm", home / ".opencode" / "bin"]
+        nvm = env.get("NVM_BIN")
+        if nvm:
+            out.append(Path(nvm))
+        else:
+            vers = home / ".nvm" / "versions" / "node"
+            try:
+                newest = sorted((d for d in vers.iterdir() if d.is_dir()), key=lambda d: d.name)[-1:] if vers.is_dir() else []
+            except OSError:
+                newest = []
+            out += [d / "bin" for d in newest]
+    seen, res = set(), []
+    for d in out:
+        try:
+            ok = d.is_dir()
+        except OSError:
+            ok = False
+        if ok and str(d) not in seen:
+            seen.add(str(d))
+            res.append(str(d))
+    return res
+
+
+def widen_process_path(force: bool = False) -> list[str]:
+    """Give this process (and every agent CLI it starts) the PATH a new terminal would have. A desktop app started
+    from the Dock, Finder, the Start menu or a launcher gets a minimal PATH, so `gemini`, `codex`, `agy` or `node`
+    were "not installed" in the chat although they work in a terminal. Adds, after the entries already there: the
+    login shell's PATH (macOS, Linux), the user and machine PATH from the registry (Windows: a CLI installed after
+    Form Studio started), npm's global folder and the known install folders. Nothing is removed or reordered; asked
+    once per process. Returns the folders added."""
+    with _LOCK:
+        if _WIDE.get("done") and not force:
+            return []
+        _WIDE["done"] = True
+    extra: list[str] = []
+    try:
+        if windows():
+            extra += [os.path.expandvars(p.strip()) for p in windows_entries()]
+        else:
+            extra += login_path() or []
+    except Exception:                                    # noqa: BLE001 (widening must never break detection)
+        pass
+    extra += known_dirs()
+    parts = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+    have = {_norm(p) for p in parts}
+    added: list[str] = []
+
+    def add(ps):
+        for p in ps:
+            if p and _norm(p) not in have and os.path.isdir(p):
+                have.add(_norm(p))
+                added.append(p)
+        if added:
+            os.environ["PATH"] = os.pathsep.join(parts + added)
+
+    add(extra)
+    try:                                                 # npm is now findable: its global folder too
+        with _LOCK:
+            if _NPM.get("bin") is None:
+                _NPM.pop("bin", None)
+        nb = npm_bin()
+        add([str(nb)] if nb else [])
+    except Exception:                                    # noqa: BLE001
+        pass
+    return added
+
+
 def reset() -> None:
     """Forget what was asked (tests)."""
     with _LOCK:
         _LOGIN.clear()
         _NPM.clear()
         _ADDED.clear()
+        _WIDE.clear()
