@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 (unreleased)
+
+- **Updates on Windows are put in place.** In 1.0.0 and 1.0.1, Restart to update closed the app and nothing happened. The helper ran inside the app folder, so Windows refused to move that folder, and the helper gave up without a word. The helper now runs outside the app folder, waits for Form Studio and its helpers to close, and retries a busy folder. A copy from the installer is updated by running the new installer silently. Every step goes to a log. If an update cannot be put in place, the old version starts again and says why, with Retry and a link to the installer. To get 1.0.2 on Windows, download `FormStudio-windows-x64-setup.exe` once: the updater in 1.0.0 and 1.0.1 cannot put an update in place.
+
 ## 1.0.1 (2026-12-03)
 
 Fixes for Windows: first start, setup and the study library, plus design and statistics fixes.

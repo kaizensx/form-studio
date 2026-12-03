@@ -112,13 +112,84 @@ def upgrade_command(kind: str | None = None) -> str:
 
 
 def asset_name() -> str:
-    """The release asset built for this machine (names from .github/workflows/app.yml)."""
+    """The release asset built for this machine (names from .github/workflows/app-build.yml)."""
     arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
     if sys.platform == "darwin":
         return f"FORM-macos-{arch}.zip"
     if sys.platform.startswith("win"):
         return "FORM-windows-x64.zip"
     return "FORM-linux-x64.tar.gz"
+
+
+# The Windows installer (packaging/windows/form-studio.iss). Its AppId never changes; Inno Setup records the install
+# under HKCU (per user, the default) or HKLM ...\Uninstall\<AppId>_is1 with InstallLocation, and leaves unins000.exe
+# next to FORM.exe.
+INNO_APP_ID = "{DC1E2C6B-7FE1-4E89-8F82-CBADFA4ED546}"
+SETUP_ASSET = "FormStudio-windows-x64-setup.exe"            # the same file under a name that never changes
+INSTALLER_URL = f"{RELEASES}/latest/download/{SETUP_ASSET}"
+
+
+def setup_asset(version: str) -> str:
+    return f"FormStudio-{version}-windows-x64-setup.exe"
+
+
+def _inno_locations() -> list[str]:
+    """InstallLocation of Form Studio's installer entry, per user and for the machine (Windows only)."""
+    try:
+        import winreg
+    except ImportError:
+        return []
+    out = []
+    key = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{INNO_APP_ID}_is1"
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(hive, key) as k:
+                out.append(str(winreg.QueryValueEx(k, "InstallLocation")[0]))
+        except OSError:
+            pass
+    return out
+
+
+def _same_folder(a, b) -> bool:
+    try:
+        na = os.path.normcase(os.path.normpath(os.path.abspath(str(a)).rstrip("\\/")))
+        nb = os.path.normcase(os.path.normpath(os.path.abspath(str(b)).rstrip("\\/")))
+        return na == nb
+    except (TypeError, ValueError):
+        return False
+
+
+def setup_installed(location=None, platform_name: str | None = None, frozen: bool | None = None,
+                    locations=None) -> bool:
+    """Was this copy put here by the Windows installer? Then it updates by running the next installer silently, never by
+    swapping its folder: the installer keeps Apps & features, the shortcuts and the uninstaller right. True when
+    unins000.exe (Inno Setup's uninstaller) sits next to FORM.exe, or the installer's registry entry names this
+    folder."""
+    plat = platform_name or sys.platform
+    if not plat.startswith("win"):
+        return False
+    if not (getattr(sys, "frozen", False) if frozen is None else frozen):
+        return False
+    loc = Path(location) if location else Path(sys.executable).resolve().parent
+    if any((loc / f"unins{n:03d}.exe").is_file() for n in range(10)):
+        return True
+    return any(_same_folder(loc, p) for p in (_inno_locations() if locations is None else locations))
+
+
+def pick_asset(assets: list, latest: str, installer: bool) -> dict | None:
+    """The asset this copy downloads: the installer for a copy the installer put there (the one named for this version,
+    else the one with the fixed name), otherwise the app archive for this machine. An installer copy with no installer
+    in the release falls back to the archive (its folder is swapped, as before). The Windows archive may also be
+    published as FORM-windows-x64-portable.zip: a release can leave out the old name so that the updater of 1.0.0 and
+    1.0.1, which cannot put an update in place on Windows, finds no download and points at the release page instead."""
+    names = ([setup_asset(latest), SETUP_ASSET] if installer else []) + [asset_name()]
+    if names[-1] == "FORM-windows-x64.zip":
+        names.append("FORM-windows-x64-portable.zip")
+    for n in names:
+        a = next((x for x in assets or [] if x.get("name") == n), None)
+        if a:
+            return a
+    return None
 
 
 # ---- the check --------------------------------------------------------------
@@ -240,7 +311,24 @@ def _fake(v: str) -> dict:
 
 
 def check(cfg: dict | None = None, force: bool = False, data_dir: str | None = None) -> dict:
-    """What is known about updates. Never raises, never takes longer than about TIMEOUT seconds."""
+    """What is known about updates. Never raises, never takes longer than about TIMEOUT seconds. A packaged copy's
+    answer also carries `apply_outcome` once, on the first check after an update was put in place or failed to be
+    (form/appupdate.py announce): the app says so at start."""
+    out = _check(cfg, force, data_dir)
+    if cfg and out.get("kind") == "packaged":
+        try:
+            from . import appupdate
+            got = appupdate.announce(cfg)
+            if got:
+                out["apply_outcome"] = got
+        except Exception:                               # noqa: BLE001 - never in the way of the check
+            pass
+    if sys.platform.startswith("win"):
+        out["installer_url"] = INSTALLER_URL
+    return out
+
+
+def _check(cfg: dict | None = None, force: bool = False, data_dir: str | None = None) -> dict:
     kind = install_kind()
     chan = channel(cfg)
     from . import shown_version
@@ -301,8 +389,9 @@ def _finish(out: dict, latest: dict | None, checked) -> dict:
                            "text": f"Form Studio {latest['version']} is reaching {pct}% of copies first; this one "
                                    "gets it as the rollout widens."}
     if out["available"]:
-        want = asset_name()
-        asset = next((a for a in latest.get("assets") or [] if a.get("name") == want), None)
+        installer = setup_installed()
+        out["install"] = "installer" if installer else "folder"
+        asset = pick_asset(latest.get("assets") or [], latest["version"], installer)
         out["release"] = {"name": latest.get("name"), "notes": latest.get("notes", ""), "url": latest.get("url") or RELEASES,
                           "published": latest.get("published", ""), "fake": bool(latest.get("fake"))}
         out["download"] = ({"name": asset["name"], "url": asset["url"], "size": asset.get("size", 0)} if asset

@@ -15,10 +15,12 @@ bundles, the network, and updates of the app and its modules. form/setup_app.py 
     POST /api/setup/bundle/forget              delete the offline files kept here
     GET  /api/network                          the proxy and certificates in use
     POST /api/network/test                     one request to the module mirror's host
-    GET  /api/updates/app                      a download in progress, an update waiting, the version kept for rollback
+    GET  /api/updates/app                      a download in progress, an update waiting, the version kept for rollback,
+                                               what the last update did (outcome: ok, or failed and why, from its log)
     POST /api/updates/download                 download and check the update in the background
-    POST /api/updates/apply                    put it in place on restart (refused while a job runs)
+    POST /api/updates/apply                    put it in place on restart (refused while a job runs); the app then quits
     POST /api/updates/rollback                 go back to the version kept (on restart)
+    POST /api/updates/dismiss                  forget the last update's outcome (the failure note in Settings)
     GET  /api/updates/modules[?force=1]        newer modules this app version may take (lockindex.py)
     POST /api/updates/modules/accept {ids?}    take the programs that are known to work;  POST …/revert
     GET  /api/updates/advisories[?force=1]     advisories for the libraries in use (OSV), only when asked
@@ -210,6 +212,9 @@ def route_post(st, path: str, body: dict):
             raise StudioError("This copy updates with its upgrade command, not a download.",
                               hint=info.get("command", ""))
         return _wrap(lambda: appupdate.start_download(cfg, info).public())
+    if path == "/api/updates/dismiss":
+        from . import appupdate
+        return appupdate.dismiss(cfg)
     if path in ("/api/updates/apply", "/api/updates/rollback"):
         from . import appupdate
         fn = appupdate.apply if path.endswith("apply") else appupdate.rollback

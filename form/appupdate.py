@@ -6,13 +6,18 @@
     status(cfg)                 the job, a pending update, the previous version kept for rollback
     apply(cfg, busy)            on the person's click and never mid-job: writes a small helper that waits for this
                                 process to end, keeps the running copy as the previous version, puts the new one in
-                                its place and starts it. Returns the helper; the app then quits.
+                                its place and starts it (a copy from the Windows installer: runs the new installer
+                                silently). Returns the helper and the words to show; the app then quits.
     rollback(cfg, busy)         the same helper, the other way round: the previous version goes back in place
+    reconcile(cfg)              at the next start: what the helper did, from its log (success, or failure and why)
+    exit_guard(), finish_exit() the app's side: as it closes for an update, it ends its child processes and itself
 
     <data>/.updates/<version>/download/<asset>(.part)      the download (kept while it is resumable)
     <data>/.updates/<version>/staged/                       the unpacked new version
     <data>/.updates/previous/<version>/                     the version before the last update, for rollback
     <data>/.updates/pending.json, previous.json             what is waiting, what can be rolled back to
+    <data>/.updates/applying.json                           handed to the helper; settled by the next start
+    <data>/.updates/apply-update.log, last-apply.json       every step of the helper; what the last one did
 
 Signatures: on macOS `codesign --verify --deep --strict` (and, for a Developer ID signature, `spctl --assess`); on
 Windows the Authenticode status of the executable (PowerShell Get-AuthenticodeSignature). A signature that is there and
@@ -224,7 +229,7 @@ def signature(target: Path) -> dict:
                          "developer-id": "Signed and notarized." if ok else "Its signature does not verify."}.get(
                              kind, "Signed." if ok else "Its signature does not verify.")}
     if sys.platform.startswith("win"):
-        exes = sorted(target.glob("*.exe"))
+        exes = [target] if target.is_file() else sorted(target.glob("*.exe"))
         if not exes:
             return {"signed": False, "valid": False, "kind": "", "text": "No program found to check."}
         r = subprocess.run(["powershell", "-NoProfile", "-Command",
@@ -303,7 +308,13 @@ def prepare(cfg: dict, info: dict, io=None) -> dict:
         raise UpdateError(f"The release's SHA256SUMS has no line for {dl['name']}. Nothing was kept.")
     base = root(cfg) / updates_safe(v)
     got = download(dl["url"], base / "download" / dl["name"], want, io)
-    target = unpack(got, base / "staged")
+    installer = dl["name"].lower().endswith(".exe")
+    if installer:                                        # the Windows installer runs as it is: nothing to unpack
+        shutil.rmtree(base / "staged", ignore_errors=True)
+        (base / "staged").mkdir(parents=True)
+        target = got.replace(base / "staged" / dl["name"])
+    else:
+        target = unpack(got, base / "staged")
     sig = signature(target)
     if not acceptable(sig, running_signature()):
         shutil.rmtree(base / "staged", ignore_errors=True)
@@ -312,12 +323,14 @@ def prepare(cfg: dict, info: dict, io=None) -> dict:
                               "not kept.")
         raise UpdateError(f"The update's signature does not verify ({sig['text']}). It was not kept.")
     rec = {"version": v, "staged": str(target), "sha256": want, "asset": dl["name"], "signature": sig,
-           "ts": time.time(), "from": updates.__version__, "notes": (info.get("release") or {}).get("notes", "")}
+           "ts": time.time(), "from": updates.__version__, "notes": (info.get("release") or {}).get("notes", ""),
+           "mode": "installer" if installer else "swap"}
     (root(cfg) / "pending.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
-    try:
-        (got).unlink()                                   # unpacked and checked: the archive is not needed
-    except OSError:
-        pass
+    if not installer:
+        try:
+            got.unlink()                                 # unpacked and checked: the archive is not needed
+        except OSError:
+            pass
     return {**rec, "text": f"Form Studio {v} is ready. It is put in place when you restart."}
 
 
@@ -337,27 +350,222 @@ def start_download(cfg: dict, info: dict | None = None) -> DownloadJob:
     return job
 
 
-def reconcile(cfg: dict) -> list[str]:
-    """Clear update state that another version left behind: a pending update made by a different running version (or
-    for the version already running), and a rollback record whose replacement is not the running version (the app
-    was replaced by hand since): neither the version it kept nor the one that replaced it is running. Returns what was
-    cleared."""
-    here, out = updates.__version__, []
-    pend_p, prev_p = root(cfg) / "pending.json", root(cfg) / "previous.json"
-    pend = _read(pend_p)
-    if pend is not None and (pend.get("from") != here or pend.get("version") == here):
-        staged = Path(pend.get("staged") or "")
-        v = updates_safe(str(pend.get("version") or ""))
-        if staged.parts and (root(cfg) / v) in staged.parents:
-            shutil.rmtree(root(cfg) / v, ignore_errors=True)
-        pend_p.unlink(missing_ok=True)
-        out.append("pending")
-    prev = _read(prev_p)
-    # written by apply/rollback with this version as "version" until the restart, then read with it as "replaced_by"
-    if prev is not None and here not in (prev.get("replaced_by"), prev.get("version")):
-        prev_p.unlink(missing_ok=True)                   # the kept folder stays on disk; it is only no longer offered
-        out.append("previous")
+APPLYING = "applying.json"           # an update or a rollback handed to the helper, until the next start reads its log
+OUTCOME = "last-apply.json"          # what the last one did: ok, or failed and why (shown until dismissed or retried)
+LOG = "apply-update.log"
+CLOSING = "closing.flag"             # the app has started to close for the update (the helper may end it if it hangs)
+STALE_S = 600                        # a helper that wrote no result this long after it started is taken as stopped
+
+
+def _write(p: Path, d: dict) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
+    tmp.replace(p)
+
+
+def read_log(p: Path) -> dict:
+    """What the helper wrote: {"result": "ok" | "failed" | None, "reason", "kept", "in_use": [...], "last"}.
+
+    The helper writes "RESULT ok" or "RESULT failed <why>" once, "KEPT <folder>" when it kept the version it replaced,
+    and "  in use by <program> (process <id>) <path>" for each program that still held the app folder."""
+    out = {"result": None, "reason": "", "kept": "", "in_use": [], "last": ""}
+    try:
+        raw = p.read_bytes()
+    except OSError:
+        return out
+    text = raw.decode("utf-8", "replace") if not raw.startswith(b"\xff\xfe") else raw.decode("utf-16", "replace")
+    for line in text.splitlines():
+        t = line.strip()
+        if not t:
+            continue
+        out["last"] = t
+        if t.startswith("RESULT "):
+            parts = t.split(" ", 2)
+            out["result"] = parts[1] if len(parts) > 1 else None
+            out["reason"] = parts[2].strip() if len(parts) > 2 else ""
+        elif t.startswith("KEPT "):
+            out["kept"] = t[5:].strip().strip('"')
+        elif t.startswith("in use by "):
+            out["in_use"].append(t[len("in use by "):])
     return out
+
+
+INNO_CODES = {1: "the installer could not start", 2: "the installer was cancelled",
+              3: "the installer could not prepare", 4: "the installer stopped part way",
+              5: "files of Form Studio were still in use", 6: "the installer was ended",
+              7: "files of Form Studio were still in use", 8: "Windows must restart first"}
+
+
+def _failure_text(action: str, version: str, reason: str, in_use: list) -> str:
+    why = (reason or "the helper stopped before it finished").rstrip(".")
+    for code, words in INNO_CODES.items():
+        if f"code {code} " in why + " ":
+            why = f"{why} ({words})"
+            break
+    if in_use:
+        why += ". Still running from the app folder: " + "; ".join(in_use[:3])
+    if action == "rollback":
+        return f"Going back to Form Studio {version} did not work: {why}. This version is unchanged."
+    return f"The update to {version} could not be put in place: {why}. Your version is unchanged."
+
+
+def _alive(pid) -> bool:
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    if sys.platform.startswith("win"):
+        try:
+            r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                               timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return str(pid) in (r.stdout or "")
+        except (OSError, subprocess.SubprocessError):
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+
+
+def _settle(cfg: dict) -> str:
+    """Read what the helper of an earlier run did. Returns "" (nothing), "ok", "failed", "running" or "cleared".
+
+    Nothing is recorded as done before the helper says so: pending.json stays until the new version runs (so a failed
+    swap can be retried), previous.json is written only by the version that replaced it, and a failure keeps
+    everything as it was, with the reason from the log."""
+    r = root(cfg)
+    m = _read(r / APPLYING)
+    if not m:
+        return ""
+    if m.get("pid") == os.getpid():                     # this process handed it over and is closing: not yet
+        return "running"
+    here, to, frm = updates.__version__, str(m.get("version") or ""), str(m.get("from") or "")
+    action = m.get("action") or "apply"
+    log = read_log(Path(m.get("log") or r / LOG))
+    (r / CLOSING).unlink(missing_ok=True)
+    if here == to and log["result"] != "failed":
+        kept = next((k for k in (log["kept"], m.get("keep"), m.get("old")) if k and Path(k).exists()), "")
+        if m.get("mode") == "installer":
+            (r / "previous.json").unlink(missing_ok=True)   # the installer keeps no earlier copy
+        elif kept:
+            prev = {"version": frm, "folder": kept, "replaced_by": to, "ts": time.time()}
+            if action == "rollback":
+                prev["rollback"] = True
+            _write(r / "previous.json", prev)
+        else:
+            (r / "previous.json").unlink(missing_ok=True)
+        pend = _read(r / "pending.json")
+        if pend and (action == "apply" or pend.get("version") == to):
+            (r / "pending.json").unlink(missing_ok=True)
+        if action == "apply":
+            shutil.rmtree(r / updates_safe(to), ignore_errors=True)
+        _write(r / OUTCOME, {"state": "ok", "action": action, "version": to, "from": frm, "ts": time.time(),
+                             "log": str(r / LOG),
+                             "text": (f"Back on Form Studio {to}." if action == "rollback"
+                                      else f"Form Studio {to} is in place.")})
+        (r / APPLYING).unlink(missing_ok=True)
+        return "ok"
+    if here != frm:                                     # neither: the app was replaced by hand since
+        (r / APPLYING).unlink(missing_ok=True)
+        return "cleared"
+    if log["result"] is None:
+        age = time.time() - float(m.get("ts") or 0)
+        if age < STALE_S and (_alive(m.get("helper_pid")) or age < 30):
+            return "running"
+        reason = "the helper stopped before it finished" + (f" (last step: {log['last'][:160]})" if log["last"] else "")
+    elif log["result"] == "ok":
+        reason = f"Form Studio {frm} is still the version running"
+    else:
+        reason = log["reason"]
+    _write(r / OUTCOME, {"state": "failed", "action": action, "version": to, "from": frm, "ts": time.time(),
+                         "reason": reason, "in_use": log["in_use"], "log": str(Path(m.get("log") or r / LOG)),
+                         "text": _failure_text(action, to, reason, log["in_use"])})
+    (r / APPLYING).unlink(missing_ok=True)
+    return "failed"
+
+
+def _collect(cfg: dict) -> None:
+    """Delete update folders nothing points at any more: staged versions not newer than this one (left by an update
+    that did not finish, or by the 1.0.0 updater), and kept copies that previous.json no longer names."""
+    r = root(cfg)
+    if not r.is_dir() or (r / APPLYING).exists() or any(j.state == "running" for j in _jobs.values()):
+        return
+    pend = _read(r / "pending.json") or {}
+    prev = _read(r / "previous.json") or {}
+    keep_name = updates_safe(str(pend.get("version") or "")) if pend else None
+    for d in r.iterdir():
+        if not d.is_dir() or d.name in ("previous", keep_name):
+            continue
+        if updates.parse(d.name) and not updates.newer(d.name, updates.__version__):
+            shutil.rmtree(d, ignore_errors=True)
+    kept = Path(prev["folder"]).resolve() if prev.get("folder") else None
+    if (r / "previous").is_dir():
+        for d in (r / "previous").iterdir():
+            if d.is_dir() and (kept is None or d.resolve() != kept):
+                shutil.rmtree(d, ignore_errors=True)
+
+
+def reconcile(cfg: dict) -> list[str]:
+    """Bring the update state in line with what is running. First what the helper of an earlier run did (_settle:
+    success, failure, or still at work). Then clear what another version left behind: a pending update made by a
+    different running version (or for the version already running), and a rollback record whose replacement is not
+    the running version (the app was replaced by hand since). Last, delete update folders nothing points at.
+    Returns what was cleared or settled."""
+    out = []
+    settled = _settle(cfg)
+    if settled in ("ok", "failed"):
+        out.append(settled)
+    here = updates.__version__
+    pend_p, prev_p = root(cfg) / "pending.json", root(cfg) / "previous.json"
+    if settled != "running":
+        pend = _read(pend_p)
+        if pend is not None and (pend.get("from") != here or pend.get("version") == here):
+            staged = Path(pend.get("staged") or "")
+            v = updates_safe(str(pend.get("version") or ""))
+            if staged.parts and (root(cfg) / v) in staged.parents:
+                shutil.rmtree(root(cfg) / v, ignore_errors=True)
+            pend_p.unlink(missing_ok=True)
+            out.append("pending")
+        prev = _read(prev_p)
+        if prev is not None and here not in (prev.get("replaced_by"), prev.get("version")):
+            prev_p.unlink(missing_ok=True)               # the kept folder stays on disk; it is only no longer offered
+            out.append("previous")
+        try:
+            _collect(cfg)
+        except OSError:
+            pass
+    return out
+
+
+def outcome(cfg: dict) -> dict | None:
+    return _read(root(cfg) / OUTCOME)
+
+
+def announce(cfg: dict) -> dict | None:
+    """The outcome of the last update, once: the first call after it was settled returns it, later calls None (the
+    app says it at start; Settings › Updates keeps showing a failure until it is dismissed or retried)."""
+    reconcile(cfg)
+    p = root(cfg) / OUTCOME
+    o = _read(p)
+    if not o or o.get("announced"):
+        return None
+    o["announced"] = True
+    try:
+        _write(p, o)
+    except OSError:
+        pass
+    return o
+
+
+def dismiss(cfg: dict) -> dict:
+    (root(cfg) / OUTCOME).unlink(missing_ok=True)
+    return status(cfg)
 
 
 def status(cfg: dict) -> dict:
@@ -370,95 +578,407 @@ def status(cfg: dict) -> dict:
     if prev and not Path(prev.get("folder", "")).exists():
         prev = None
     loc = current_location()
-    return {"job": job.public() if job else None, "pending": pend, "previous": prev, "packaged": loc is not None,
-            "location": str(loc) if loc else "", "kind": updates.install_kind()}
+    out = {"job": job.public() if job else None, "pending": pend, "previous": prev, "packaged": loc is not None,
+           "location": str(loc) if loc else "", "kind": updates.install_kind(), "outcome": outcome(cfg),
+           "applying": _read(root(cfg) / APPLYING), "log": str(root(cfg) / LOG),
+           "install": "installer" if loc is not None and updates.setup_installed(loc) else "folder",
+           "releases": updates.RELEASES}
+    if sys.platform.startswith("win"):
+        out["installer_url"] = updates.INSTALLER_URL
+    return out
 
 
 # ---- putting it in place --------------------------------------------------------------------------------------
+#
+# A small helper script does the swap after the app has quit. What it must survive, and how:
+#   - its working folder: it runs in the updates folder (or the temp folder), never in the app folder. Started from
+#     Explorer or the installer's shortcut (WorkingDir {app}), the app's own working folder IS the app folder, and
+#     Windows refuses to move a folder that a running process has as its working folder: the 1.0.0 and 1.0.1 helper
+#     inherited it, its first `move` failed, it exited, and nothing started again ("nothing happened").
+#   - processes that hold the app folder a little longer (CAD kernel workers, an agent's tool server, which is
+#     FORM.exe itself, Defender or OneDrive reading new files): the app ends its own child processes as it closes
+#     (exit_guard), and every move is retried for a while.
+#   - an app that does not end: the app ends itself hard once it has closed for an update (exit_guard, finish_exit);
+#     the helper waits for it, ends it if it is still closing after a minute, and gives up without changing anything
+#     if it never started to close.
+#   - a failed step: every step goes to <data>/.updates/apply-update.log; on failure the old folder goes back, the old
+#     app starts again, and its next start reads the log and says why (_settle), with Retry and the installer.
+# On Windows the paths reach the script in the environment (FU_*), never in its text: cmd reads a .cmd file in the
+# console code page, so a folder name with letters outside it (a user name in Cyrillic or with accents) would reach
+# `move` mangled. A copy put there by the Windows installer is updated by running the next installer silently.
 
-def _posix_script(pid: int, current: Path, new: Path, keep: Path, launch: str) -> str:
-    q = lambda p: "'" + str(p).replace("'", "'\\''") + "'"   # noqa: E731
+
+def _q(p) -> str:
+    return "'" + str(p).replace("'", "'\\''") + "'"
+
+
+def posix_script(v: dict) -> str:
+    """The macOS / Linux helper. v: pid, app, new, keep, check (the program inside the new copy), log, closing, cwd,
+    launch (a shell command), action, version; optional tries (moves of the running copy, 2 s apart), kill_after and
+    give_up (half-seconds of waiting for the app: ended once it said it is closing, or nothing changed). The order is the one that has always worked on macOS: the running
+    copy goes to the kept folder, the new one takes its place, the app starts."""
     return "\n".join([
         "#!/bin/sh",
-        "# Form Studio's update helper: waits for the app to close, swaps the copies, starts the app again.",
-        f"while kill -0 {pid} 2>/dev/null; do sleep 0.5; done",
-        f"mkdir -p {q(keep.parent)}",
-        f"rm -rf {q(keep)}",
-        f"mv {q(current)} {q(keep)} || exit 1",
-        f"if ! mv {q(new)} {q(current)}; then mv {q(keep)} {q(current)}; exit 1; fi",
-        launch,
+        "# Form Studio's update helper (form/appupdate.py): waits for the app to close, swaps the copies, starts the",
+        "# app again. Every step goes to the log; on any failure the old copy goes back and starts again.",
+        f"LOG={_q(v['log'])}", f"APP={_q(v['app'])}", f"NEW={_q(v['new'])}", f"KEEP={_q(v['keep'])}",
+        f"CHECK={_q(v['check'])}", f"CLOSING={_q(v['closing'])}", f"PID={int(v['pid'])}",
+        'log() { printf \'%s %s\\n\' "$(date \'+%Y-%m-%d %H:%M:%S\')" "$*" >>"$LOG"; }',
+        f"launch() {{ {v['launch']}; }}",
+        'relaunch() { if [ -e "$CHECK" ]; then launch; log "started the version that was there before"; fi; }',
+        f"cd {_q(v['cwd'])} 2>/dev/null || cd /",
+        f"log \"helper started: {v.get('action', 'apply')} to {v.get('version', '')}\"",
+        'log "app: $APP"', 'log "new copy: $NEW"', 'log "kept as: $KEEP"', 'log "working folder: $(pwd)"',
+        "waited=0",
+        'while kill -0 "$PID" 2>/dev/null; do',
+        "  waited=$((waited+1))",
+        f'  if [ -e "$CLOSING" ] && [ "$waited" -ge {int(v.get("kill_after", 120))} ]; then',
+        '    log "Form Studio is still closing after a minute; ending process $PID"; kill -9 "$PID" 2>/dev/null; sleep 1; break',
+        "  fi",
+        f'  if [ "$waited" -ge {int(v.get("give_up", 360))} ]; then',
+        '    log "Form Studio did not close; nothing was changed"',
+        '    echo "RESULT failed Form Studio did not close, so nothing was changed." >>"$LOG"; exit 1',
+        "  fi",
+        "  sleep 0.5",
+        "done",
+        'log "Form Studio has closed"',
+        'rm -rf "$KEEP"; mkdir -p "$(dirname "$KEEP")"',
+        "tries=0",
+        'until mv "$APP" "$KEEP" 2>>"$LOG"; do',
+        "  tries=$((tries+1))",
+        f'  if [ "$tries" -ge {int(v.get("tries", 30))} ]; then',
+        '    [ -e "$APP" ] && rm -rf "$KEEP"',
+        '    log "could not move the app aside"',
+        '    echo "RESULT failed The app could not be moved aside (see the log), so nothing was changed." >>"$LOG"',
+        "    relaunch; exit 1",
+        "  fi",
+        "  sleep 2",
+        "done",
+        'log "moved the app aside"',
+        'if ! mv "$NEW" "$APP" 2>>"$LOG" || [ ! -e "$CHECK" ]; then',
+        '  log "the new copy could not be put in place; putting the old one back"',
+        '  rm -rf "$APP"',
+        '  if mv "$KEEP" "$APP" 2>>"$LOG"; then',
+        '    echo "RESULT failed The new version could not be put in place (see the log)." >>"$LOG"; relaunch',
+        "  else",
+        '    echo "RESULT failed The new version could not be put in place and the old one is at $KEEP." >>"$LOG"',
+        "  fi",
+        "  exit 1",
+        "fi",
+        'echo "KEPT $KEEP" >>"$LOG"',
+        'echo "RESULT ok" >>"$LOG"',
+        f"log \"starting Form Studio {v.get('version', '')}\"",
+        "launch",
         ""])
 
 
-def _win_script(pid: int, current: Path, new: Path, keep: Path, launch: str) -> str:
-    return "\r\n".join([
+def _win_head() -> list[str]:
+    return [
         "@echo off",
-        "rem Form Studio's update helper: waits for the app to close, swaps the copies, starts the app again.",
-        ":wait",
-        f'tasklist /FI "PID eq {pid}" 2>NUL | find "{pid}" >NUL && (timeout /t 1 /nobreak >NUL & goto wait)',
-        f'if exist "{keep}" rmdir /S /Q "{keep}"',
-        f'if not exist "{keep.parent}" mkdir "{keep.parent}"',
-        f'move "{current}" "{keep}" || exit /b 1',
-        f'move "{new}" "{current}" || (move "{keep}" "{current}" & exit /b 1)',
-        launch,
-        ""])
+        "setlocal EnableExtensions DisableDelayedExpansion",
+        "rem Form Studio's update helper (form/appupdate.py). Its paths come from the environment (FU_*), so a folder",
+        "rem name in any language reaches it intact. Every step goes to FU_LOG; on any failure the old copy goes back",
+        "rem and starts again, and the next start of the app says why.",
+        'cd /d "%FU_CWD%" 2>NUL || cd /d "%TEMP%"',
+        "call :log helper started: %FU_ACTION% to %FU_VERSION%, %FU_MODE%",
+        '>>"%FU_LOG%" echo   app folder     "%FU_APP%"',
+        '>>"%FU_LOG%" echo   new copy       "%FU_NEW%"',
+        '>>"%FU_LOG%" echo   kept as        "%FU_KEEP%"',
+        '>>"%FU_LOG%" echo   working folder "%CD%"',
+        "set /a waited=0",
+        ":wait_app",
+        'tasklist /FI "PID eq %FU_PID%" /NH 2>NUL | find "%FU_PID%" >NUL || goto app_closed',
+        "set /a waited+=1",
+        "if %waited% EQU 1 call :log waiting for Form Studio, process %FU_PID%, to close",
+        'if exist "%FU_CLOSING%" if %waited% GEQ 60 goto app_stuck',
+        "if %waited% GEQ 180 goto app_never_closed",
+        "ping -n 2 127.0.0.1 >NUL",
+        "goto wait_app",
+        ":app_stuck",
+        "call :log Form Studio is still closing after a minute; ending process %FU_PID%",
+        'taskkill /F /T /PID %FU_PID% >>"%FU_LOG%" 2>&1',
+        "ping -n 3 127.0.0.1 >NUL",
+        "goto app_closed",
+        ":app_never_closed",
+        "call :log Form Studio did not close; nothing was changed",
+        '>>"%FU_LOG%" echo RESULT failed Form Studio did not close, so nothing was changed.',
+        "exit /b 1",
+    ]
 
 
-def helper(cfg: dict, current: Path, new: Path, keep: Path, pid: int | None = None) -> Path:
-    """Write the swap helper for this platform and return its path (not started)."""
+def _win_tail() -> list[str]:
+    return [
+        ":relaunch",
+        'if exist "%FU_APP%\\%FU_EXE%" start "" /D "%FU_APP%" "%FU_APP%\\%FU_EXE%"',
+        "call :log started the version that was there before",
+        "exit /b 1",
+        ":who",
+        "rem which programs still run from the app folder, for the log and the message",
+        'powershell -NoProfile -NonInteractive -Command "Get-Process | Where-Object { $_.Path -and '
+        "$_.Path.StartsWith($env:FU_APP + '\\', [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { 'in use by ' + "
+        "$_.ProcessName + ' (process ' + $_.Id + ') ' + $_.Path }\" >>\"%FU_LOG%\" 2>NUL",
+        "exit /b 0",
+        ":log",
+        '>>"%FU_LOG%" echo %date% %time% %*',
+        "exit /b 0",
+        ""]
+
+
+def win_swap_script() -> str:
+    """The Windows helper for a copy that is a folder (the zip): the folder is renamed aside within its own parent (a
+    rename, never a copy across drives), the new copy takes its place (moved, or copied with robocopy when it is on
+    another drive or a move keeps failing), the old one goes to the kept folder, the app starts."""
+    return "\r\n".join(_win_head() + [
+        ":app_closed",
+        "call :log Form Studio has closed",
+        'if exist "%FU_OLD%" rmdir /S /Q "%FU_OLD%" >>"%FU_LOG%" 2>&1',
+        'if exist "%FU_OLD%" set "FU_OLD=%FU_OLD%-%RANDOM%"',
+        "set /a tries=0",
+        ":aside",
+        'move "%FU_APP%" "%FU_OLD%" >>"%FU_LOG%" 2>&1 && goto aside_ok',
+        "set /a tries+=1",
+        "if %tries% EQU 1 call :who",
+        "if %tries% EQU 1 call :log the app folder is in use; trying again for up to 90 s",
+        "if %tries% GEQ 45 goto aside_failed",
+        "ping -n 3 127.0.0.1 >NUL",
+        "goto aside",
+        ":aside_failed",
+        "call :log could not move the app folder aside",
+        "call :who",
+        '>>"%FU_LOG%" echo RESULT failed The app folder is still in use by another program, so nothing was changed.',
+        "goto relaunch",
+        ":aside_ok",
+        "call :log moved the app folder aside",
+        "set /a tries=0",
+        ":place",
+        'move "%FU_NEW%" "%FU_APP%" >>"%FU_LOG%" 2>&1 && goto placed',
+        "set /a tries+=1",
+        "if %tries% GEQ 10 goto place_copy",
+        "ping -n 3 127.0.0.1 >NUL",
+        "goto place",
+        ":place_copy",
+        "call :log moving the new copy did not work; copying it instead",
+        'if exist "%FU_APP%" rmdir /S /Q "%FU_APP%" >>"%FU_LOG%" 2>&1',
+        'robocopy "%FU_NEW%" "%FU_APP%" /E /R:3 /W:2 /NFL /NDL /NP /NJH >>"%FU_LOG%" 2>&1',
+        "if errorlevel 8 goto place_failed",
+        ":placed",
+        'if not exist "%FU_APP%\\%FU_EXE%" goto place_failed',
+        "call :log the new copy is in place",
+        'if exist "%FU_KEEP%" rmdir /S /Q "%FU_KEEP%" >>"%FU_LOG%" 2>&1',
+        'if exist "%FU_KEEP%" goto kept_beside',
+        'if not exist "%FU_KEEPDIR%" mkdir "%FU_KEEPDIR%"',
+        'move "%FU_OLD%" "%FU_KEEP%" >>"%FU_LOG%" 2>&1 || goto kept_beside',
+        '>>"%FU_LOG%" echo KEPT "%FU_KEEP%"',
+        "goto launch_new",
+        ":kept_beside",
+        '>>"%FU_LOG%" echo KEPT "%FU_OLD%"',
+        ":launch_new",
+        '>>"%FU_LOG%" echo RESULT ok',
+        "call :log starting Form Studio %FU_VERSION%",
+        'start "" /D "%FU_APP%" "%FU_APP%\\%FU_EXE%"',
+        'if exist "%FU_NEW%" rmdir /S /Q "%FU_NEW%" >NUL 2>&1',
+        "exit /b 0",
+        ":place_failed",
+        "call :log the new copy could not be put in place; putting the old one back",
+        "set /a tries=0",
+        ":restore",
+        'if exist "%FU_APP%" rmdir /S /Q "%FU_APP%" >>"%FU_LOG%" 2>&1',
+        'if exist "%FU_APP%" goto restore_retry',
+        'move "%FU_OLD%" "%FU_APP%" >>"%FU_LOG%" 2>&1 && goto restored',
+        ":restore_retry",
+        "set /a tries+=1",
+        "if %tries% GEQ 20 goto restore_failed",
+        "ping -n 3 127.0.0.1 >NUL",
+        "goto restore",
+        ":restored",
+        "call :log the old copy is back",
+        '>>"%FU_LOG%" echo RESULT failed The new version could not be put in place, see the log.',
+        "goto relaunch",
+        ":restore_failed",
+        '>>"%FU_LOG%" echo RESULT failed The new version could not be put in place and the old one could not be moved back; it is at "%FU_OLD%".',
+        'if exist "%FU_OLD%\\%FU_EXE%" start "" /D "%FU_OLD%" "%FU_OLD%\\%FU_EXE%"',
+        "exit /b 2",
+    ] + _win_tail())
+
+
+INNO_ARGS = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS",
+             "/NORESTARTAPPLICATIONS")
+
+
+def win_installer_script() -> str:
+    """The Windows helper for a copy the installer put there: it runs the new installer silently into the same folder
+    (Inno Setup closes what still holds its files, keeps Apps & features and the shortcuts right), then starts the
+    app. The installer's own log goes to FU_SETUPLOG."""
+    return "\r\n".join(_win_head() + [
+        ":app_closed",
+        "call :log Form Studio has closed; running the installer",
+        'start "" /wait "%FU_NEW%" ' + " ".join(INNO_ARGS) + ' /DIR="%FU_APP%" /LOG="%FU_SETUPLOG%"',
+        'set "rc=%errorlevel%"',
+        "call :log the installer ended with code %rc%",
+        'if not "%rc%"=="0" goto setup_failed',
+        'if not exist "%FU_APP%\\%FU_EXE%" goto setup_failed',
+        '>>"%FU_LOG%" echo RESULT ok',
+        "call :log starting Form Studio %FU_VERSION%",
+        'start "" /D "%FU_APP%" "%FU_APP%\\%FU_EXE%"',
+        "exit /b 0",
+        ":setup_failed",
+        "call :who",
+        '>>"%FU_LOG%" echo RESULT failed The installer stopped with code %rc% (its log: "%FU_SETUPLOG%").',
+        "goto relaunch",
+    ] + _win_tail())
+
+
+def _cwd_for(cfg: dict, current: Path) -> Path:
+    """Where the helper runs: the updates folder, or the temp folder when that is inside the app folder."""
+    r = root(cfg)
+    try:
+        inside = r.resolve() == current.resolve() or current.resolve() in r.resolve().parents
+    except OSError:
+        inside = True
+    if inside:
+        import tempfile
+        return Path(tempfile.gettempdir())
+    return r
+
+
+def helper_env(base: dict | None = None) -> dict:
+    """The helper's environment: this one without what PyInstaller set for its own process (its library paths and
+    _PYI_ markers), so the helper's tools and the app it starts run as if started from the desktop."""
+    env = dict(os.environ if base is None else base)
+    for k in list(env):
+        if k.startswith(("_PYI_", "_MEIPASS")):
+            env.pop(k, None)
+    for k in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "LIBPATH"):
+        orig = env.pop(k + "_ORIG", None)
+        if orig is not None:
+            env[k] = orig
+        else:
+            env.pop(k, None)
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
+def helper(cfg: dict, current: Path, new: Path, keep: Path, pid: int | None = None, *, action: str = "apply",
+           version: str = "", mode: str = "swap", platform_name: str | None = None, exe_name: str | None = None,
+           launch: str | None = None) -> dict:
+    """Write the helper for this platform (not started). Returns {"script", "env", "cwd", "old", "log"}: the script's
+    path, the environment it needs (Windows: the paths, as FU_*), where it runs, and the folder the running copy is
+    renamed to first (Windows)."""
+    plat = platform_name or sys.platform
     pid = pid or os.getpid()
     d = root(cfg)
     d.mkdir(parents=True, exist_ok=True)
-    if sys.platform.startswith("win"):
-        exe = current / Path(sys.executable).name
+    log, closing, cwd = d / LOG, d / CLOSING, _cwd_for(cfg, current)
+    exe = exe_name or Path(sys.executable).name
+    env = helper_env()
+    old = current.with_name(current.name + ".form-old")
+    if plat.startswith("win"):
+        if old == new:
+            old = current.with_name(current.name + ".form-old2")
         p = d / "apply-update.cmd"
-        p.write_text(_win_script(pid, current, new, keep, f'start "" "{exe}"'), encoding="utf-8")
+        # exactly CRLF (cmd needs it; text mode on Windows would turn each \r\n into \r\r\n); ASCII: no path is in it
+        p.write_bytes((win_installer_script() if mode == "installer" else win_swap_script()).encode("ascii"))
+        env.update({"FU_ACTION": action, "FU_VERSION": version, "FU_MODE": mode, "FU_PID": str(pid),
+                    "FU_APP": str(current), "FU_NEW": str(new), "FU_OLD": str(old), "FU_KEEP": str(keep),
+                    "FU_KEEPDIR": str(keep.parent), "FU_EXE": exe, "FU_LOG": str(log), "FU_CLOSING": str(closing),
+                    "FU_SETUPLOG": str(d / f"setup-{updates_safe(version)}.log"), "FU_CWD": str(cwd)})
     else:
         if current.suffix == ".app":
-            launch = f"open '{current}'"
+            check = current / "Contents" / "MacOS" / exe
+            launch = launch or 'open "$APP"'
         else:
-            launch = f"'{current / Path(sys.executable).name}' >/dev/null 2>&1 &"
+            check = current / exe
+            launch = launch or '(cd "$APP" && nohup "$CHECK" >/dev/null 2>&1 &)'
         p = d / "apply-update.sh"
-        p.write_text(_posix_script(pid, current, new, keep, launch), encoding="utf-8")
+        p.write_text(posix_script({"pid": pid, "app": current, "new": new, "keep": keep, "check": check, "log": log,
+                                   "closing": closing, "cwd": cwd, "launch": launch, "action": action,
+                                   "version": version}), encoding="utf-8")
         p.chmod(0o755)
-    return p
+        old = keep
+    return {"script": p, "env": env, "cwd": cwd, "old": old, "log": log}
 
 
-def _spawn(script: Path) -> None:
+def _spawn(h: dict) -> int:
+    """Start the helper detached from the app, in its own folder, so it outlives the app."""
+    script, env, cwd = h["script"], h["env"], str(h["cwd"])
     if sys.platform.startswith("win"):
-        subprocess.Popen(["cmd", "/c", str(script)], creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) |
-                         getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                         close_fds=True)
-    else:
-        subprocess.Popen(["/bin/sh", str(script)], start_new_session=True, close_fds=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+        # no DETACHED_PROCESS: with it cmd has no console and every tasklist, ping and move it starts would open a
+        # console window of its own; CREATE_NO_WINDOW gives it a hidden one they share. Out of the app's job, when
+        # the app runs in one that allows it, so closing the app does not end the helper.
+        base = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        for flags in (base | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0), base):
+            try:
+                pr = subprocess.Popen(["cmd", "/d", "/c", str(script)], creationflags=flags, cwd=cwd, env=env,
+                                      close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL)
+                return pr.pid
+            except OSError:
+                if flags == base:
+                    raise
+    pr = subprocess.Popen(["/bin/sh", str(script)], start_new_session=True, close_fds=True, cwd=cwd, env=env,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    return pr.pid
 
 
-def apply(cfg: dict, busy: str = "", start: bool = True) -> dict:
+_exit = {"restarting": False, "helper_pid": 0, "closing": None}
+
+
+def _begin(cfg: dict, action: str, current: Path, new: Path, keep: Path, to: str, mode: str, start: bool,
+           pid: int | None) -> dict:
+    r = root(cfg)
+    r.mkdir(parents=True, exist_ok=True)
+    log = r / LOG
+    if log.exists():                                     # the run before stays readable next to it
+        try:
+            log.replace(r / (LOG + ".1"))
+        except OSError:
+            pass
+    (r / OUTCOME).unlink(missing_ok=True)
+    (r / CLOSING).unlink(missing_ok=True)
+    h = helper(cfg, current, new, keep, pid, action=action, version=to, mode=mode)
+    pid = pid or os.getpid()
+    marker = {"action": action, "version": to, "from": updates.__version__, "mode": mode, "app": str(current),
+              "staged": str(new), "keep": str(keep), "old": str(h["old"]), "log": str(log), "pid": pid,
+              "ts": time.time(), "helper_pid": 0, "script": str(h["script"])}
+    _write(r / APPLYING, marker)
+    if start:
+        try:
+            marker["helper_pid"] = _spawn(h)
+        except OSError as e:
+            (r / APPLYING).unlink(missing_ok=True)
+            raise UpdateError(f"The update helper could not start ({e}). Nothing was changed.")
+        _write(r / APPLYING, marker)
+        _exit.update(restarting=True, helper_pid=marker["helper_pid"], closing=r / CLOSING)
+    verb = "go back to" if action == "rollback" else "put"
+    return {"restart": True, "script": str(h["script"]), "version": to, "log": str(log), "mode": mode,
+            "text": f"Closing Form Studio to {verb} {to}" + (" in place…" if action != "rollback" else "…")}
+
+
+def apply(cfg: dict, busy: str = "", start: bool = True, pid: int | None = None) -> dict:
     if busy:
         raise UpdateError(f"Not now: {busy}. The update is put in place when that has finished and you restart.")
     reconcile(cfg)
+    if (root(cfg) / APPLYING).exists():
+        raise UpdateError("An update is already being put in place; Form Studio restarts when it is done.")
     pend = _read(root(cfg) / "pending.json")
     loc = current_location()
     if not pend or not Path(pend.get("staged", "")).exists():
         raise UpdateError("No update is waiting.")
     if loc is None:
         raise UpdateError("Only the packaged app updates itself; this copy uses its upgrade command.")
+    mode = pend.get("mode") or "swap"
+    if mode == "installer" and not sys.platform.startswith("win"):
+        raise UpdateError("This update is a Windows installer; it cannot be put in place here.")
     keep = root(cfg) / "previous" / updates_safe(updates.__version__)
-    script = helper(cfg, loc, Path(pend["staged"]), keep)
-    (root(cfg) / "previous.json").write_text(json.dumps({"version": updates.__version__, "folder": str(keep),
-                                                         "replaced_by": pend["version"], "ts": time.time()}),
-                                             encoding="utf-8")
-    (root(cfg) / "pending.json").unlink(missing_ok=True)
-    if start:
-        _spawn(script)
-    return {"restart": True, "script": str(script), "version": pend["version"]}
+    return _begin(cfg, "apply", loc, Path(pend["staged"]), keep, pend["version"], mode, start, pid)
 
 
-def rollback(cfg: dict, busy: str = "", start: bool = True) -> dict:
+def rollback(cfg: dict, busy: str = "", start: bool = True, pid: int | None = None) -> dict:
     if busy:
         raise UpdateError(f"Not now: {busy}.")
     reconcile(cfg)
+    if (root(cfg) / APPLYING).exists():
+        raise UpdateError("An update is already being put in place; Form Studio restarts when it is done.")
     prev = _read(root(cfg) / "previous.json")
     loc = current_location()
     if not prev or not Path(prev.get("folder", "")).exists():
@@ -469,13 +989,89 @@ def rollback(cfg: dict, busy: str = "", start: bool = True) -> dict:
     keep = root(cfg) / "previous" / updates_safe(updates.__version__)
     if keep == old:
         keep = keep.with_name(keep.name + "-rolled-back")
-    script = helper(cfg, loc, old, keep)
-    (root(cfg) / "previous.json").write_text(json.dumps({"version": updates.__version__, "folder": str(keep),
-                                                         "replaced_by": prev["version"], "ts": time.time(),
-                                                         "rollback": True}), encoding="utf-8")
-    if start:
-        _spawn(script)
-    return {"restart": True, "script": str(script), "version": prev["version"]}
+    return _begin(cfg, "rollback", loc, old, keep, prev["version"], "swap", start, pid)
+
+
+# ---- the app's side of closing for an update ------------------------------------------------------------------
+
+def restarting() -> bool:
+    """True once the helper was started: this process is closing so an update can be put in place."""
+    return bool(_exit["restarting"])
+
+
+def _children_win(pid: int) -> list[int]:
+    try:
+        import psutil                                   # optional
+        return [c.pid for c in psutil.Process(pid).children(recursive=False)]
+    except Exception:                                    # noqa: BLE001
+        pass
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                            f"(Get-CimInstance Win32_Process -Filter 'ParentProcessId={int(pid)}').ProcessId"],
+                           capture_output=True, text=True, timeout=15,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return [int(x) for x in (r.stdout or "").split() if x.strip().isdigit()]
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+
+
+def end_children() -> list[int]:
+    """Windows: end this process's child process trees (CAD kernel workers, agents and the tool servers they started,
+    which are FORM.exe from the app folder) except the helper, so none of them holds the app folder. On macOS and
+    Linux a running program does not stop its folder from being renamed, so nothing is ended there."""
+    if not sys.platform.startswith("win"):
+        return []
+    ended = []
+    for c in _children_win(os.getpid()):
+        if c in (_exit["helper_pid"], os.getpid()):
+            continue
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(c)], capture_output=True, timeout=15,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            ended.append(c)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return ended
+
+
+def _hard_exit(rc: int) -> None:
+    try:
+        end_children()
+    except Exception:                                    # noqa: BLE001
+        pass
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.flush()
+        except Exception:                                # noqa: BLE001
+            pass
+    os._exit(rc)
+
+
+def exit_guard(seconds: float = 25.0) -> None:
+    """Called as the app's window has closed. When an update is being put in place: tell the helper the app is
+    closing (it may then end a process that hangs), end the app's own child processes, and end this process for
+    certain after `seconds` even if a thread or a worker keeps it alive."""
+    if not restarting():
+        return
+    try:
+        if _exit["closing"] is not None:
+            Path(_exit["closing"]).write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
+    try:
+        end_children()
+    except Exception:                                    # noqa: BLE001
+        pass
+    t = threading.Timer(seconds, _hard_exit, args=(0,))
+    t.daemon = True
+    t.start()
+
+
+def finish_exit(rc: int = 0) -> None:
+    """Called after the app's own shutdown: when an update is being put in place, end now (no waiting on threads or
+    interpreter clean-up that could keep the folder busy)."""
+    if restarting():
+        _hard_exit(rc)
 
 
 def busy_reason(st) -> str:

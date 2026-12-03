@@ -34,6 +34,15 @@ Column {
     property var netInfo: null
     property var bundle: null
     property bool planLoading: false
+    property string closing: ""             // "Closing Form Studio to put 1.0.2 in place…" between the click and the quit
+    readonly property var failed: app && app.outcome && app.outcome.state === "failed" ? app.outcome : null
+    // Restart to update / Roll back / Retry: the engine starts the helper, the page says what happens, then the app
+    // quits (a moment later, so the words are seen). A refusal is shown and nothing quits.
+    function restartFor(path) {
+        return Store.post(path, {}).then(function (r) { sp.closing = r.text || "Closing Form Studio…"; quitSoon.start() },
+                                         function (e) { Store.fail(e); sp.loadApp() })
+    }
+    Timer { id: quitSoon; interval: 900; onTriggered: Qt.quit() }
     function size(n) { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : n >= 1e6 ? Math.round(n / 1e6) + " MB" : n > 0 ? Math.max(1, Math.round(n / 1e3)) + " kB" : "" }
     function time(s) { s = Math.round(Number(s) || 0); return s < 60 ? "under a minute" : s < 3600 ? "about " + Math.round(s / 60) + " min" : "about " + (s / 3600).toFixed(1) + " h" }
     function loadInv(refresh) { return Store.get("/setup/inventory" + (refresh ? "?refresh=1" : "")).then(function (r) { sp.inv = r; return r }, function () {}) }
@@ -241,7 +250,9 @@ Column {
                     Txt { mono: true; tone: 2; text: Bridge.version; anchors.verticalCenter: parent.verticalCenter } }
                 Txt { kind: "fine"; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap
                     color: Store.update && Store.update.available ? Theme.datum : Theme.ink3
-                    text: sp.app && sp.app.pending ? "Form Studio " + sp.app.pending.version + " is ready: it is put in place when you restart."
+                    text: sp.closing !== "" ? sp.closing
+                        : sp.app && sp.app.applying ? "Form Studio " + sp.app.applying.version + " is being put in place…"
+                        : sp.app && sp.app.pending ? "Form Studio " + sp.app.pending.version + " is ready: it is put in place when you restart."
                         : sp.app && sp.app.job && sp.app.job.state === "running" ? "Downloading " + sp.app.job.version + "… " + (sp.app.job.total ? Math.round(100 * sp.app.job.got / sp.app.job.total) + "%" : sp.size(sp.app.job.got))
                         : sp.app && sp.app.job && sp.app.job.state === "failed" ? sp.app.job.message
                         : Store.update && Store.update.available ? "Form Studio " + Store.update.latest + " is out."
@@ -252,9 +263,11 @@ Column {
                 Btn { objectName: "setupDownloadUpdate"; small: true; icon: "download"; text: "Download"
                     visible: !!Store.update && Store.update.available && !!sp.app && sp.app.packaged && !sp.app.pending && !(sp.app.job && sp.app.job.state === "running")
                     onClicked: run(function () { return Store.post("/updates/download", {}).then(function () { return sp.loadApp() }, Store.fail) }) }
-                Btn { objectName: "setupRestartUpdate"; small: true; kind: "primary"; icon: "refresh_cw"; text: "Restart to update"
-                    visible: !!sp.app && !!sp.app.pending
-                    onClicked: Store.post("/updates/apply", {}).then(function () { Qt.quit() }, Store.fail) }
+                Btn { objectName: "setupRestartUpdate"; small: true; kind: "primary"; icon: "refresh_cw"
+                    text: sp.closing !== "" ? "Restarting…" : sp.failed ? "Retry" : "Restart to update"
+                    busy: sp.closing !== ""; enabled: sp.closing === ""
+                    visible: !!sp.app && !!sp.app.pending && !sp.app.applying
+                    onClicked: run(function () { return sp.restartFor("/updates/apply") }) }
                 Btn { small: true; kind: "quiet"; icon: "refresh_cw"; text: "Check now"; visible: !(sp.app && sp.app.pending)
                     onClicked: run(function () { return Store.checkUpdates(true).then(function (u) {
                         if (u && u.available) { if (!(sp.app && sp.app.packaged)) { Store.updateHidden = false; Store.openSheet("update") } }
@@ -262,11 +275,24 @@ Column {
                         else if (u && !u.enabled) Store.toast("Update checks are off", "[updates] check = false or FORM_NO_UPDATE_CHECK=1")
                         else if (u && u.latest) Store.toast("Form Studio " + u.current + " is up to date")
                         else Store.toast("Could not reach GitHub", "Nothing changed. Try again later.") }) }) } } }
+        // the last update could not be put in place: why (from the helper's log), Retry, and the installer
+        Plate { objectName: "setupUpdateFailed"; visible: !!sp.failed
+            Line { title: sp.failed && sp.failed.action === "rollback" ? "Going back did not work" : "The update was not put in place"
+                dot: Theme.signal; line: sp.failed ? sp.failed.text : ""
+                Btn { objectName: "setupRetryUpdate"; small: true; kind: "primary"; icon: "refresh_cw"; text: "Retry"
+                    visible: !!sp.app && sp.app.packaged && !sp.app.pending && !!Store.update && Store.update.available
+                    onClicked: run(function () { return Store.post("/updates/download", {}).then(function () { return sp.loadApp() }, Store.fail) }) }
+                Btn { objectName: "setupInstallerLink"; small: true; kind: "quiet"; icon: "external_link"
+                    text: sp.app && sp.app.installer_url ? "Download the installer" : "Release page"
+                    onClicked: Bridge.openLink(sp.app && sp.app.installer_url ? sp.app.installer_url : sp.app.releases) }
+                Btn { objectName: "setupDismissUpdate"; small: true; kind: "quiet"; icon: "x"; tip: "Dismiss"
+                    onClicked: Store.post("/updates/dismiss", {}).then(function (r) { sp.app = r }, Store.fail) } } }
         Plate { visible: !!sp.app && !!sp.app.previous
             Line { title: "Go back to " + (sp.app && sp.app.previous ? sp.app.previous.version : ""); dot: Theme.ink3
                 line: "Kept from before the last update. Your designs are not touched; the app restarts."
                 Btn { objectName: "setupRollback"; small: true; kind: "quiet"; icon: "rotate_ccw"; text: "Roll back"
-                    onClicked: Store.post("/updates/rollback", {}).then(function () { Qt.quit() }, Store.fail) } } }
+                    enabled: sp.closing === ""
+                    onClicked: run(function () { return sp.restartFor("/updates/rollback") }) } } }
         Plate { objectName: "setupModuleUpdates"
             Line { title: "Modules"; dot: sp.mods && sp.mods.allowed && sp.mods.allowed.length ? Theme.datum : Theme.pass
                 line: !sp.mods ? "Reading…" : !sp.mods.offered ? "The modules this version pins (" + sp.mods.using + ") are the newest it may use."
