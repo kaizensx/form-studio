@@ -128,6 +128,7 @@ def start_window(icon_path: Path, text: str = "Starting Form Studio…"):
             self.setTitle("Form Studio")
             self.setFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
             self.img = QImage(str(icon_path))
+            self.painted = False
             self.resize(380, 220)
             screen = QGuiApplication.primaryScreen()
             if screen is not None:
@@ -138,7 +139,7 @@ def start_window(icon_path: Path, text: str = "Starting Form Studio…"):
             p = QPainter(self)
             p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            p.fillRect(self.rect(), QColor("#16171a"))
+            p.fillRect(QRect(0, 0, self.width(), self.height()), QColor("#16171a"))   # QRasterWindow has no rect()
             if not self.img.isNull():
                 p.drawImage(QRect(158, 48, 64, 64), self.img)
             p.setPen(QColor("#e6e6e6"))
@@ -147,7 +148,18 @@ def start_window(icon_path: Path, text: str = "Starting Form Studio…"):
             p.setFont(f)
             p.drawText(QRect(0, 132, 380, 30), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, text)
             p.end()
+            self.painted = True
 
     w = StartWindow()
     w.show()
+    # Windows shows a frameless window as a black box until its first paint, and the paint only happens once the event
+    # loop runs; the slow part of the start then blocks that loop, so the box stayed black until the app appeared.
+    # Turn the loop here until the window has drawn itself (at most half a second).
+    from PySide6.QtCore import QCoreApplication, QElapsedTimer, QEventLoop
+    t = QElapsedTimer()
+    t.start()
+    while not w.painted and t.elapsed() < 500:
+        QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 20)
+        if not w.painted:
+            w.requestUpdate()
     return w
