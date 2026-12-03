@@ -1637,7 +1637,32 @@ class Chat:
                 self.store.update(job.conversation, model="default")
             except ConversationError:
                 pass
-        who = getattr(self.adapters.get(job.agent), "label", None) or job.agent
+        adapter = self.adapters.get(job.agent)
+        who = getattr(adapter, "label", None) or job.agent
+        if not job.model or job.model == "default":
+            # Default is the CLI's own setting, and that setting names the model the account cannot use: switching to
+            # Default again would fail the same way. Take the first model the CLI lists that is not that one.
+            alt = None
+            try:
+                exe = adapter.executable(self.cfg) if adapter else None
+                for m in (adapter.models(self.cfg, exe) if adapter else []) or []:
+                    mid = m.get("id") if isinstance(m, dict) else None
+                    if mid and mid not in ("default", bad):
+                        alt = m
+                        break
+            except Exception:
+                alt = None
+            if alt and job.conversation:
+                try:
+                    self.store.update(job.conversation, model=alt["id"])
+                except ConversationError:
+                    alt = None
+            if alt:
+                return (f"{who} is set to use “{bad}”, which this account cannot use, so nothing was sent to it. "
+                        f"This conversation now uses {alt.get('label') or alt['id']}; send the message again, "
+                        "or pick another model in the menu.")
+            return (f"{who} is set to use “{bad}”, which this account cannot use, so nothing was sent to it. "
+                    "Pick another model in the menu.")
         return (f"{who} cannot use the model “{bad}” with this account, so nothing was sent to it. "
                 "This conversation now uses Default; send the message again, or pick another model in the menu.")
 

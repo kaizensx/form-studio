@@ -194,6 +194,32 @@ class Models(unittest.TestCase):
         self.assertEqual(learned.get("codex", "default")["id"], "gpt-6.1-sol")
         self.assertEqual(recent.last("codex"), "gpt-6.1-sol")
 
+    def test_default_that_names_the_bad_model_switches_to_a_listed_one(self):
+        """Codex's own config picks a model the account cannot use: Default would fail again, so the conversation
+        moves to the first other model the CLI lists (seen live: a loop of "now uses Default")."""
+        from types import SimpleNamespace
+        from form.chat import Chat
+        d = Path(tempfile.mkdtemp(prefix="form-models-"))
+        self.addCleanup(shutil.rmtree, d, True)
+        updates = []
+
+        class Store:
+            def update(self, cid, **kw):
+                updates.append((cid, kw))
+
+        adapter = SimpleNamespace(label="Codex", executable=lambda cfg: "codex",
+                                  models=lambda cfg, exe: [{"id": "default", "label": "Default"},
+                                                           {"id": "gpt-6.2-sol", "label": "GPT-6.2 Sol"},
+                                                           {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra"}])
+        me = SimpleNamespace(learned=Learned(d), recent=Recent(d), store=Store(), cfg={}, adapters={"codex": adapter})
+        job = SimpleNamespace(agent="codex", model="default", model_id="gpt-6.2-sol", conversation="c1")
+        msg = Chat._drop_model(me, job, "model is not supported")
+        self.assertEqual(updates, [("c1", {"model": "gpt-6.1-terra"})])
+        self.assertIn("GPT-6.1 Terra", msg)
+        self.assertNotIn("now uses Default", msg)
+        job2 = SimpleNamespace(agent="codex", model="gpt-6.2-sol", model_id=None, conversation="c2")
+        self.assertIn("now uses Default", Chat._drop_model(me, job2, "x"))
+
 
 class DraftCard(unittest.TestCase):
     def test_no_op_commit_is_not_a_build_failure(self):
