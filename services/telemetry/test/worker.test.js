@@ -68,7 +68,7 @@ describe("POST /v1/ingest", () => {
       batch(ID, [{ ...entry(), errors: { "File not found: bracket.step": 1 } }]),
       batch(ID, [{ ...entry(), features: { refine: "many" } }]),
       batch(ID, [{ ...entry(), routes: { "my lamp|kernel": { n: 1, ok: 1 } } }]),
-      batch(ID, [{ ...entry(0) }]),
+      batch(ID, [{ ...entry(-1) }]),
       { ...batch(), prompt: "make me a hook" },
     ];
     for (const b of bad) expect((await call("POST", "/v1/ingest", b)).status).toBe(400);
@@ -81,13 +81,17 @@ describe("POST /v1/ingest", () => {
     expect((await call("POST", "/v1/ingest", big)).status).toBe(413);
   });
 
-  it("accepts one batch per install id per day and refuses duplicates", async () => {
-    expect(INGESTS_PER_DAY).toBe(1);
+  it("accepts the hourly batches of a day, replacing the day, and refuses more than INGESTS_PER_DAY", async () => {
+    expect(INGESTS_PER_DAY).toBe(30);
     expect((await call("POST", "/v1/ingest", batch())).status).toBe(200);
     const again = { ...entry(), tools: {} };
-    const dup = await call("POST", "/v1/ingest", batch(ID, [again]));
+    expect((await call("POST", "/v1/ingest", batch(ID, [again]))).status).toBe(200);
+    expect(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM days").get().n).toBe(1); // one row per install, day and version
+    expect(JSON.parse(env.DB.raw.prepare("SELECT data FROM days").get().data).tools).toEqual({}); // replaced
+    for (let i = 2; i < INGESTS_PER_DAY; i++) await call("POST", "/v1/ingest", batch());
+    const dup = await call("POST", "/v1/ingest", batch(ID, [entry()]));
     expect(dup.status).toBe(409);
-    expect(JSON.parse(env.DB.raw.prepare("SELECT data FROM days").get().data).tools).not.toEqual({}); // unchanged
+    expect(JSON.parse(env.DB.raw.prepare("SELECT data FROM days").get().data).tools).not.toEqual({}); // the last stored
     expect((await call("POST", "/v1/ingest", batch(ID2))).status).toBe(200);
   });
 
@@ -108,11 +112,12 @@ describe("POST /v1/ingest", () => {
     broken = false;
     expect((await call("POST", "/v1/ingest", batch())).status).toBe(200);
     expect(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM days").get().n).toBe(1);
-    expect((await call("POST", "/v1/ingest", batch())).status).toBe(409); // the day's one batch is now used
+    expect(env.DB.raw.prepare("SELECT n FROM rate WHERE kind = 'ingest'").get().n).toBe(1); // the failed one was taken back
   });
 
-  it("refuses a day not yet finished in UTC with the reason the app tries again on (S3)", async () => {
-    const r = await call("POST", "/v1/ingest", batch(ID, [entry(2), entry(0)]));
+  it("takes today so far (the hourly schedule), and refuses a later day with the reason the app tries again on (S3)", async () => {
+    expect((await call("POST", "/v1/ingest", batch(ID, [entry(2), entry(0)]))).status).toBe(200);
+    const r = await call("POST", "/v1/ingest", batch(ID, [entry(2), entry(-1)]));
     expect(r.status).toBe(400);
     expect(await r.json()).toMatchObject({ at: "days[1]", error: "day is not a recent finished day" });
     expect((await call("POST", "/v1/ingest", batch(ID, [entry(2)]))).status).toBe(200);

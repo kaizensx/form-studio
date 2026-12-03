@@ -1,9 +1,10 @@
 // Form Studio's usage statistics service: a Cloudflare Worker with a D1 database in the EU jurisdiction.
 //
 //   POST   /v1/ping            the anonymous daily count (form/ping.py): adds one to a counter; no row per request
-//   POST   /v1/ingest          a batch of daily summaries (form/telemetry.py); the schema is checked, the size capped
+//   POST   /v1/ingest          a batch of day summaries, today so far included (form/telemetry.py); the schema is checked, the size capped
 //   DELETE /v1/install/:id     every row of one install id ("Delete my data" in the app)
 //   GET    /v1/tuning          the signed community tuning pack (form/tuning.py); anyone may read it
+//   GET    /v1/schedule        the signed sending schedule (form/stats_schedule.py): hourly, daily or off per kind
 //   GET    /v1/stats           the owner's dashboard data; needs `Authorization: Bearer <STATS_TOKEN>`
 //                              (crash and problem reports arrive in the daily batch: day field `crashes`, batch field
 //                              `crash_samples`, one record per signature, kept in table crash_samples)
@@ -12,6 +13,7 @@
 //   GET    /v1/stats/marketing the daily marketing snapshots (GitHub, site, Discord, sponsors); same token
 //   GET    /v1/stats/live      today so far (UTC): installs counted, new installs, versions, systems; same token
 //   GET    /v1/stats/github    stars, forks, watchers, issues, latest releases' downloads; cached 5 min; same token
+//   GET/POST /v1/stats/schedule the Sending page: read, or set and sign, the sending schedule; same token
 //   POST   /v1/marketing       one day's marketing snapshot from the collection workflow (upserts the day); same token
 //   GET    /dashboard[/...]    the owner's dashboard pages (static files in dashboard/, no data); data only via /v1/stats*
 //   cron (daily)               deletes rows older than 12 months, then builds and signs the tuning pack
@@ -29,7 +31,9 @@ export const MAX_BODY = 64 * 1024;
 export const MAX_DAYS = 14;
 export const MAX_AGE_DAYS = 35;
 export const RETENTION_MONTHS = 12;
-export const INGESTS_PER_DAY = 1; // per install id: one batch a day, a second is refused as a duplicate (409)
+// per install id and UTC day: a copy on the hourly schedule sends today so far each hour (replacing the day's row) and
+// the finished days; more than this is refused as a duplicate (409)
+export const INGESTS_PER_DAY = 30;
 export const DELETES_PER_DAY = 10; // per install id
 export const MIN_SAMPLES = 50; // a tuning value needs this many samples behind it
 export const MIN_INSTALLS = 20; // ... from at least this many installs
@@ -135,7 +139,8 @@ export function validateDay(d, today = utcDay()) {
   obj(d, "day entry");
   keysOnly(d, FIELDS, "day entry");
   for (const f of BASE_FIELDS) if (!(f in d)) throw new Invalid(`day entry has no ${f}`);
-  if (!DAY.test(d.day) || d.day >= today || d.day < addDays(today, -MAX_AGE_DAYS)) throw new Invalid("day is not a recent finished day");
+  // a finished day, or today so far (from 1.0.1, for the kinds the schedule sends hourly; replaced until the day is done)
+  if (!DAY.test(d.day) || d.day > today || d.day < addDays(today, -MAX_AGE_DAYS)) throw new Invalid("day is not a recent finished day");
   if (typeof d.app !== "string" || !APP.test(d.app)) throw new Invalid("app is not a version");
   if (!OS.includes(d.os) || !ARCH.includes(d.arch) || !RENDERER.includes(d.renderer)) throw new Invalid("os, arch or renderer is not known");
   timings(d.tools, "tools", TOOL, ["n", "fail", "p50", "p90", "p99"]);
@@ -462,6 +467,73 @@ async function tuningPack(env) {
   return json({ body: row.body, sig: row.sig }, 200, { "cache-control": "public, max-age=3600" });
 }
 
+// ---- the sending schedule (form/stats_schedule.py): how often each kind goes, set by the owner, signed -------------------
+
+/** The kinds a schedule sets and the frequencies each may take. The anonymous count is one per day by its nature. */
+export const SCHEDULE_FREQS = {
+  count: ["daily", "off"],
+  design_use: ["hourly", "daily", "off"],
+  app_use: ["hourly", "daily", "off"],
+  problems: ["hourly", "daily", "off"],
+};
+export const DEFAULT_SCHEDULE = { count: "daily", design_use: "hourly", app_use: "hourly", problems: "hourly" };
+
+/** Throws Invalid unless `c` names only known kinds with allowed frequencies; returns every kind filled in. */
+export function validateSchedule(c) {
+  obj(c, "categories");
+  keysOnly(c, Object.keys(SCHEDULE_FREQS), "categories");
+  for (const [k, v] of Object.entries(c)) if (!SCHEDULE_FREQS[k].includes(v)) throw new Invalid(`${k} is not one of ${SCHEDULE_FREQS[k].join(", ")}`);
+  return { ...DEFAULT_SCHEDULE, ...c };
+}
+
+/** The exact text that is signed: "kind" keeps a schedule and a tuning pack from ever being read as each other. */
+export function scheduleBody(categories, issued) {
+  return JSON.stringify({ schema: 1, kind: "form-schedule", issued, categories: validateSchedule(categories) });
+}
+
+async function readSchedule(env) {
+  return env.DB.prepare("SELECT body, sig, updated FROM schedule WHERE id = 1").first();
+}
+
+/** GET /v1/schedule: public, like the tuning pack (a plain GET, no id). The owner's schedule, or the defaults signed
+ *  now when none was set; 404 without a signing key (the app keeps its built-in defaults). */
+async function scheduleOut(env) {
+  const row = await readSchedule(env);
+  if (row) return json({ body: row.body, sig: row.sig }, 200, { "cache-control": "public, max-age=300" });
+  if (!env.TUNING_SIGNING_KEY) return fail(404, "No schedule yet.");
+  const body = scheduleBody(DEFAULT_SCHEDULE, "2026-12-03T00:00:00.000Z");
+  return json({ body, sig: await signPack(body, env.TUNING_SIGNING_KEY) }, 200, { "cache-control": "public, max-age=300" });
+}
+
+/** GET /v1/stats/schedule: what the dashboard shows; POST: the owner sets it (signed and kept). Same token. */
+async function scheduleAdmin(request, env, now = new Date()) {
+  if (!authorised(request, env)) return refused();
+  const meta = { freqs: SCHEDULE_FREQS, defaults: DEFAULT_SCHEDULE, signing: Boolean(env.TUNING_SIGNING_KEY) };
+  if (request.method === "POST") {
+    if (!env.TUNING_SIGNING_KEY) return fail(503, "The Worker has no signing key (TUNING_SIGNING_KEY), so it cannot sign a schedule.");
+    const text = await readBody(request);
+    if (text === null || text.length > 4096) return fail(413, "A schedule is small.");
+    let body;
+    try {
+      const b = JSON.parse(text);
+      obj(b, "request");
+      keysOnly(b, ["categories"], "request");
+      body = scheduleBody(b.categories, now.toISOString());
+    } catch (e) {
+      return fail(400, e instanceof Invalid ? e.message : "The schedule is not JSON.");
+    }
+    const sig = await signPack(body, env.TUNING_SIGNING_KEY);
+    await env.DB.prepare(
+      "INSERT INTO schedule (id, body, sig, updated) VALUES (1, ?1, ?2, ?3) " +
+        "ON CONFLICT (id) DO UPDATE SET body = excluded.body, sig = excluded.sig, updated = excluded.updated",
+    ).bind(body, sig, now.toISOString()).run();
+  }
+  const row = await readSchedule(env);
+  const current = row ? JSON.parse(row.body) : null;
+  return json({ ...meta, categories: current?.categories ?? DEFAULT_SCHEDULE, issued: current?.issued ?? null, updated: row?.updated ?? null, set: Boolean(row) },
+    200, { ...CORS, "cache-control": "no-store" });
+}
+
 function sameToken(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || !b) return false;
   const x = new TextEncoder().encode(a);
@@ -473,8 +545,8 @@ function sameToken(a, b) {
 
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, OPTIONS",
-  "access-control-allow-headers": "authorization",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "authorization, content-type",
   "access-control-max-age": "86400",
 };
 
@@ -1013,11 +1085,11 @@ async function algorithm(request, env, url) {
 // browser's localStorage, sent only as a bearer header). Strict headers: no inline script or style, no framing, no index.
 
 // every page is the same shell (index.html); app.js draws the page the path names
-export const DASHBOARD_PAGES = ["overview", "growth", "marketing", "health", "usage", "quality", "algorithm", "report"];
+export const DASHBOARD_PAGES = ["overview", "growth", "marketing", "health", "usage", "quality", "algorithm", "report", "sending"];
 export const DASHBOARD_FILES = {
   "": "index.html",
   ...Object.fromEntries(DASHBOARD_PAGES.map((p) => [p, "index.html"])),
-  ...Object.fromEntries(["app.css", "app.js", "common.js", "pages.js", "algorithm.js", "report.js", "mark.svg", "geist.woff2", "geist-mono.woff2"].map((f) => [f, f])),
+  ...Object.fromEntries(["app.css", "app.js", "common.js", "pages.js", "algorithm.js", "report.js", "sending.js", "mark.svg", "geist.woff2", "geist-mono.woff2"].map((f) => [f, f])),
 };
 const DASHBOARD_TYPES = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
   svg: "image/svg+xml", woff2: "font/woff2" };
@@ -1382,6 +1454,7 @@ export default {
       const m = url.pathname.match(/^\/v1\/install\/([^/]+)$/);
       if (m && request.method === "DELETE") return await remove(m[1], env, today);
       if (url.pathname === "/v1/tuning" && request.method === "GET") return await tuningPack(env);
+      if (url.pathname === "/v1/schedule" && request.method === "GET") return await scheduleOut(env);
       if (url.pathname === "/v1/stats" && request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
       if (url.pathname === "/v1/stats" && request.method === "GET") return await stats(request, env, url);
       if (url.pathname.startsWith("/v1/stats/") && request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -1390,6 +1463,7 @@ export default {
       if (url.pathname === "/v1/stats/marketing" && request.method === "GET") return await marketingOut(request, env, url);
       if (url.pathname === "/v1/stats/live" && request.method === "GET") return await live(request, env);
       if (url.pathname === "/v1/stats/github" && request.method === "GET") return await githubLive(request, env, url);
+      if (url.pathname === "/v1/stats/schedule" && (request.method === "GET" || request.method === "POST")) return await scheduleAdmin(request, env);
       if (url.pathname === "/v1/marketing" && request.method === "POST") return await marketingIn(request, env, today);
       if (/^\/dashboard(\/|$)/.test(url.pathname) && (request.method === "GET" || request.method === "HEAD")) return await dashboard(request, env, url);
       return fail(404, "Not found.");

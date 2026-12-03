@@ -1,0 +1,11 @@
+{
+ "note": "Signed by form/modules/ed25519.py with the seed in signed-pack.json; the Worker must sign this body to the same bytes.",
+ "categories": {
+  "count": "daily",
+  "design_use": "hourly",
+  "app_use": "daily",
+  "problems": "off"
+ },
+ "body": "{\"schema\":1,\"kind\":\"form-schedule\",\"issued\":\"2026-12-03T10:00:00.000Z\",\"categories\":{\"count\":\"daily\",\"design_use\":\"hourly\",\"app_use\":\"daily\",\"problems\":\"off\"}}",
+ "sig": "ce2cce05be0d1f92220aec208c9afbf8673ab9fa9d79cc916613eb807a97212f347e0c6ec0de206700fc7ed3064c8dd5588fa0d6efd61a8a49497f58a1ebc50c"
+}
