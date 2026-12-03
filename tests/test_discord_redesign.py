@@ -29,6 +29,18 @@ import urllib.error  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# The apply tests run as the owner whoever triggered CI (a Dependabot or a contributor's pull request): only
+# test_only_the_owner_applies_a_redesign looks at the actor, and it sets its own environment.
+_OWNER_RUN = mock.patch.dict(os.environ, {"GITHUB_ACTOR": "kaizensx", "GITHUB_TRIGGERING_ACTOR": "kaizensx"})
+
+
+def setUpModule():
+    _OWNER_RUN.start()
+
+
+def tearDownModule():
+    _OWNER_RUN.stop()
+
 BOT, OWNER = "900", "800"
 NOW = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
 
