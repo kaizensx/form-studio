@@ -1,7 +1,7 @@
 """Usage statistics, opt-in (docs/PRIVACY.md). Off until the person says yes; asked once, with an equal "No".
 
-What leaves the computer, and only after a yes: once a day, a summary of the local log (form/usage_log.py) for each
-finished day since the yes. The exact fields are FIELDS below; build() makes nothing else and test_telemetry.py
+What leaves the computer, and only after a yes: a summary of the local log (form/usage_log.py) for each finished day
+since the yes, and, for the kinds the owner's schedule sends hourly (form/stats_schedule.py), today so far. The exact fields are FIELDS below; build() makes nothing else and test_telemetry.py
 checks that no path, name, address, chat text, prompt or geometry can get in. Settings › Privacy shows the exact
 JSON that would be sent next (pending()).
 
@@ -25,7 +25,9 @@ Durations are milliseconds. Sizes are buckets, never counts. The install id is r
 
 Where it goes: [stats] endpoint (a Cloudflare Worker, services/telemetry/, storage in the EU). Until the endpoint is
 set (the default is a placeholder), the summary is kept here and nothing is sent. POST <endpoint>/v1/ingest, HTTPS
-only, at most once a day, a batch of the unsent days, three tries with a pause, then silence until the next day.
+only, at most once per interval of the signed schedule (form/stats_schedule.py: hourly, daily or off per kind; it can
+only narrow what the yes covered, never widen it), a batch of the unsent days, three tries with a pause, then silence
+until the next interval.
 
 Only after the yes: the yes records its moment (state since, since_t), and on that day only the lines written after it
 are summarised (day_lines). A day the Worker refuses (400, naming it in "at") is dropped, kept in state "rejected" with
@@ -512,8 +514,11 @@ def day_lines(cfg, day: str, st: dict | None = None) -> list[dict]:
     return lines
 
 
-def build(cfg, now: float | None = None, env: dict | None = None) -> dict:
-    """The batch that would be sent next (also when sharing is off: Settings shows what a yes would send)."""
+def build(cfg, now: float | None = None, env: dict | None = None, schedule: dict | None = None) -> dict:
+    """The batch that would be sent next (also when sharing is off: Settings shows what a yes would send).
+
+    schedule: {kind: "hourly" | "daily" | "off"} (form/stats_schedule.py effective()): a kind that is "off" is left
+    out, and the kinds that are "hourly" also carry today so far (the service replaces that day each hour)."""
     st = load_state(cfg)
     days = unsent_days(cfg, now) if st.get("since") else \
         [d for d in usage_log.days(data_dir(cfg)) if d < today(now)][-1:]
@@ -523,11 +528,15 @@ def build(cfg, now: float | None = None, env: dict | None = None) -> dict:
         entries += summarise(lines, d, env)
     # only the kinds the yes covered (all of them while nothing is shared: Settings shows what a yes would send)
     kinds = consented(cfg) if sharing(cfg) else DATA_KINDS
-    for e in entries:
-        for k, fields in KIND_FIELDS.items():
-            if k not in kinds:
-                for f in fields:
-                    e[f] = {}
+    if schedule is not None:                          # "off" wins: the schedule only ever narrows the kinds
+        kinds = tuple(k for k in kinds if schedule.get(k) in ("hourly", "daily"))
+    _blank(entries, kinds)
+    hourly = tuple(k for k in kinds if (schedule or {}).get(k) == "hourly")
+    t = today(now)
+    if hourly and st.get("since") and st.get("since") <= t and st.get("partial_refused") != t:
+        part = summarise(day_lines(cfg, t, st), t, env)
+        _blank(part, hourly)
+        entries += part
     batch = {"schema": SCHEMA, "install_id": install_id(cfg), "days": entries}
     samples = crash_samples(cfg, entries) if "problems" in kinds else {}
     if samples:
@@ -535,6 +544,14 @@ def build(cfg, now: float | None = None, env: dict | None = None) -> dict:
     while len(json.dumps(batch, separators=(",", ":"))) > MAX_BYTES and batch["days"]:
         batch["days"].pop(0)                          # the oldest waits for the next batch
     return batch
+
+
+def _blank(entries: list[dict], kinds) -> None:
+    for e in entries:
+        for k, fields in KIND_FIELDS.items():
+            if k not in kinds:
+                for f in fields:
+                    e[f] = {}
 
 
 def crash_samples(cfg, entries: list[dict]) -> dict:
@@ -620,6 +637,11 @@ def _try(fn, sleep=time.sleep) -> bool:
     return 200 <= _answer(fn, sleep)[0] < 300
 
 
+def _hash(entries: list[dict]) -> str:
+    import hashlib
+    return hashlib.sha256(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+
+
 def _refusal(body) -> tuple[str, str]:
     """(at, reason) of the Worker's 400: the part of the batch it refused ("days[3]", "crash_samples" or "") and why."""
     try:
@@ -652,8 +674,10 @@ def _reject(st: dict, days: list[str], reason: str, t: str) -> None:
     st["rejected"] = got[-MAX_REJECTED:]
 
 
-def send(cfg, now: float | None = None, sleep=time.sleep, force: bool = False) -> dict:
-    """Once a day: the pending deletions, then the unsent days. Never raises; says what it did."""
+def send(cfg, now: float | None = None, sleep=time.sleep, force: bool = False, schedule: dict | None = None) -> dict:
+    """The pending deletions, then the unsent days (and today so far for the kinds sent hourly), at most once per
+    interval of the schedule (form/stats_schedule.py: hourly, daily or off per kind, only ever narrowing what the yes
+    covered). Never raises; says what it did."""
     out = {"sent": [], "deleted": [], "skipped": ""}
     url = endpoint(cfg)
     if not url:
@@ -670,26 +694,39 @@ def send(cfg, now: float | None = None, sleep=time.sleep, force: bool = False) -
         if not sharing(cfg):
             out["skipped"] = "not sharing"
             return out
+        from . import stats_schedule
+        sched = schedule if schedule is not None else stats_schedule.effective(cfg, now=now)
+        freq = stats_schedule.combine(*(sched.get(k, "off") for k in consented(cfg)))
+        if freq == "off":
+            out["skipped"] = "off"
+            return out
         t = today(now)
-        if not force and st.get("last_try") == t:
-            out["skipped"] = "already today"
+        if not force and not stats_schedule.due(freq, st.get("last_try_t"), now, str(st.get("last_try") or "")):
+            out["skipped"] = "already today" if freq == "daily" else "not due"
             return out
         st["last_try"] = t
+        st["last_try_t"] = round(time.time() if now is None else float(now), 3)
         save_state(cfg, st)
         out["rejected"] = []
         # A day the Worker refuses (400, naming it in "at") is dropped and logged here (state "rejected"), and the
         # rest goes again at once: a refused batch is not stored and does not use the install's one batch of the
         # day. A few rounds at most, then silence until tomorrow, so one bad day never blocks the others.
         for _round in range(4):
-            batch = build(cfg, now)
-            if not batch["days"]:
+            batch = build(cfg, now, schedule=sched)
+            part = [d for d in batch["days"] if d["day"] == t]
+            part_hash = _hash(part) if part else ""
+            if not batch["days"] or (len(part) == len(batch["days"]) and st.get("partial_day") == t
+                                     and st.get("partial_hash") == part_hash and not batch.get("crash_samples")):
                 out["skipped"] = "nothing new"
                 return out
             code, body = _answer(lambda: _request("POST", f"{url}/v1/ingest", batch, cfg=cfg), sleep)
             days = sorted({d["day"] for d in batch["days"]})
-            if 200 <= code < 300 or code == 409:      # 409: this install's batch of the day had already arrived
+            if 200 <= code < 300 or code == 409:      # 409: this install's batches of the day had already arrived
                 st = load_state(cfg)
-                st["sent"] = sorted(set(st.get("sent") or []) | set(days))[-120:]
+                # today so far is sent again each hour and once more, whole, when the day is done: never marked sent
+                st["sent"] = sorted(set(st.get("sent") or []) | {d for d in days if d != t})[-120:]
+                if part:
+                    st["partial_day"], st["partial_hash"] = t, part_hash
                 st["last_sent"] = t
                 st["crash_sent"] = (list(st.get("crash_sent") or []) + sorted(batch.get("crash_samples") or {}))[-500:]
                 save_state(cfg, st)
@@ -699,6 +736,13 @@ def send(cfg, now: float | None = None, sleep=time.sleep, force: bool = False) -
                 return out                            # offline, busy, or refused for another reason: tomorrow
             at, reason = _refusal(body)
             i = int(at[5:-1]) if at.startswith("days[") else -1
+            if 0 <= i < len(batch["days"]) and batch["days"][i]["day"] == t and _later(reason):
+                # a service that does not take today so far yet (before 1.0.1): the finished days go now without it,
+                # and today waits until it is done
+                st = load_state(cfg)
+                st["partial_refused"] = t
+                save_state(cfg, st)
+                continue
             if at != "crash_samples" and (not 0 <= i < len(batch["days"]) or _later(reason)):
                 # a refusal of the whole batch (schema, install id, not JSON: "at" names no day), or a day the Worker
                 # does not yet see as finished (this clock is ahead of UTC midnight): nothing is dropped, every day
@@ -796,7 +840,16 @@ def status(cfg) -> dict:
             "privacy_url": PRIVACY_URL, "local_days": len(usage_log.days(data_dir(cfg))),
             "metrics_off": not usage_log.enabled(), "tuning": tuning.status(cfg), "count": ping.status(cfg),
             "count_notice": ping.enabled(cfg) and not ping.noticed(cfg),
-            "rejected": len([r for r in st.get("rejected") or [] if isinstance(r, dict)])}
+            "rejected": len([r for r in st.get("rejected") or [] if isinstance(r, dict)]),
+            "schedule": _schedule_status(cfg)}
+
+
+def _schedule_status(cfg) -> dict:
+    try:
+        from . import stats_schedule
+        return stats_schedule.status(cfg)
+    except Exception:                                 # noqa: BLE001
+        return {}
 
 
 # ---- the daily run in the engine --------------------------------------------------------------------------------------
@@ -828,6 +881,12 @@ def _loop() -> None:
     time.sleep(float(os.environ.get("FORM_STATS_DELAY_S", "120")))
     while True:
         cfg, ready = _daily.get("cfg"), _daily.get("ready") or (lambda: True)
+        try:                                          # how often each kind goes, as the owner set it (signed)
+            from . import ping, stats_schedule
+            if ping.enabled(cfg) or sharing(cfg):
+                stats_schedule.refresh(cfg)
+        except Exception:                             # noqa: BLE001
+            pass
         try:
             from . import ping
             ping.send(cfg, ready)

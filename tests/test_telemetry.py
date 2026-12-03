@@ -184,10 +184,15 @@ class NothingIdentifying(Env):
 
 
 class Sending(Env):
+    """The finished-day rounds, with every kind on the daily schedule (the hourly rounds: test_stats_schedule.py)."""
     def setUp(self):
         super().setUp()
         self.cfg["stats"]["endpoint"] = "https://form-telemetry.test.workers.dev"
         self.calls = []
+        from form import stats_schedule
+        daily = mock.patch.object(stats_schedule, "DEFAULTS", {k: "daily" for k in stats_schedule.CATEGORIES})
+        daily.start()
+        self.addCleanup(daily.stop)
 
     def fake(self, answers):
         answers = list(answers)

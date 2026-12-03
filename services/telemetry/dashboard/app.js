@@ -4,9 +4,11 @@ import { $, AuthError, addDays, ago, api, autoRefresh, dayList, h, pref, shortDa
 import { PAGES } from "./pages.js";
 import { algorithmPage } from "./algorithm.js";
 import { reportPage } from "./report.js";
+import { sendingPage } from "./sending.js";
 
-const ALL = { ...PAGES, algorithm: { title: "Algorithm", render: algorithmPage }, report: { title: "Weekly report", render: reportPage } };
-const ORDER = ["overview", "growth", "marketing", "health", "usage", "quality", "algorithm", "report"];
+const ALL = { ...PAGES, algorithm: { title: "Algorithm", render: algorithmPage }, report: { title: "Weekly report", render: reportPage },
+  sending: { title: "Sending", render: sendingPage } };
+const ORDER = ["overview", "growth", "marketing", "health", "usage", "quality", "algorithm", "report", "sending"];
 const RANGES = [7, 30, 90];
 
 theme.init();
@@ -32,6 +34,7 @@ const ctx = {
   marketing: () => once(`marketing:${long()}`, () => api(`/v1/stats/marketing?days=${long()}`)),
   algorithm: () => once(`algorithm:${range}`, () => api(`/v1/stats/algorithm?days=${Math.max(range, 90)}`)),
   tuning: () => once("tuning", () => api("/v1/tuning", { auth: false })),
+  schedule: () => once("schedule", () => api("/v1/stats/schedule")),
   // close to live: today so far, and GitHub's public numbers (null when GitHub did not answer: the page says so)
   live: () => once("live", () => api("/v1/stats/live")),
   github: () => once("github", () => api(`/v1/stats/github${forceGitHub ? "?refresh=1" : ""}`)).catch((e) => { if (e instanceof AuthError) throw e; return null; }),
@@ -43,7 +46,7 @@ const SOURCES = [
   ["live", "Today so far", "Live: a copy is counted on its first start of the UTC day, as it starts."],
   ["github", "GitHub", "Stars, forks, issues and downloads from GitHub, cached by the service for up to 5 minutes."],
   ["marketing", "Marketing", "Collected every hour. GitHub's repository traffic itself only updates about once a day on GitHub's side."],
-  ["summaries", "Usage summaries", "Daily: each sharing install sends one summary a day, for the days before, on its first run of the day."],
+  ["summaries", "Usage summaries", "As the Sending page sets it: hourly (today so far, each hour) or daily (the finished days, once a day), per kind."],
 ];
 function freshText(key) {
   const v = fresh[key];

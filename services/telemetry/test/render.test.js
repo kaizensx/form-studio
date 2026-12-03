@@ -133,7 +133,7 @@ describe("the dashboard in a DOM", () => {
     expect(fresh.live.textContent).toContain("updated just now");
     expect(fresh.marketing.textContent).toContain("updated 20 min ago");
     expect(fresh.marketing.title).toMatch(/about once a day on GitHub's side/);
-    expect(fresh.summaries.title).toMatch(/one summary a day/);
+    expect(fresh.summaries.title).toMatch(/hourly/);
     expect(fresh.summaries.textContent).toMatch(/through \d+ [A-Z][a-z]{2}/);
   });
 

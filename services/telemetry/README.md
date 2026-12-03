@@ -13,6 +13,8 @@ dashboard. What is collected, and why, is in [docs/PRIVACY.md](../../docs/PRIVAC
 | `POST /v1/ingest`, app use, answers and problems | The optional E11, E12 and E16 fields (`APP_FIELDS`, `FEEDBACK_FIELDS`, `CRASH_FIELDS`): every key and bucket on its list in `src/lists.json`, which is written from `form/usage_app.py` `lists()` (tests/test_app_use.py checks they agree); a batch may carry `crash_samples`, one record per problem signature (`kind`, `where`, `error`, `frames` as `module:function:line` of Form Studio's own code, `dropped`), stored with no install id in table `crash_samples` |
 | `DELETE /v1/install/:id` | Deletes every row of that install id ("Delete my data") |
 | `GET /v1/tuning` | The signed tuning pack: `{"body": "<JSON text>", "sig": "<Ed25519, hex>"}` |
+| `GET /v1/schedule` | The signed sending schedule (`form/stats_schedule.py`), same envelope and key as the tuning pack: body `{"schema": 1, "kind": "form-schedule", "issued", "categories": {"count", "design_use", "app_use", "problems"}}`, each `hourly`, `daily` or `off` (`count`: `daily` or `off`). The owner's, or the defaults (`DEFAULT_SCHEDULE`: count daily, the rest hourly) signed on the fly; 404 without `TUNING_SIGNING_KEY` |
+| `GET`/`POST /v1/stats/schedule` | The Sending page: the current schedule, the allowed values, whether the Worker can sign; `POST {"categories": {...}}` checks, signs and keeps it (table `schedule`). Same token |
 | `GET /v1/stats?days=30` | The dashboard's main data; `Authorization: Bearer <STATS_TOKEN>` |
 | `GET /v1/stats/growth?days=90` | Per day: active installs (anonymous count), weekly, monthly and new sharing installs, designs made, accepted and exported; retention (day 1, 7, 30) and weekly cohorts; the opt-in funnel; starts and failed starts per version; design outcomes per version. Same token; never an install id |
 | `GET /v1/stats/marketing?days=90` | The marketing snapshots, one per day and source (GitHub, site, Discord, sponsors), and `updated`: per source, when the Worker last wrote it. Same token |
@@ -25,8 +27,10 @@ dashboard. What is collected, and why, is in [docs/PRIVACY.md](../../docs/PRIVAC
 
 The Worker never reads the client's IP address and never writes to the console; Workers observability and Logpush
 are off in `wrangler.toml`. Every tuning value needs 50 samples from 20 installs over 3 days before it ships, no install
-counts for more than a tenth of its samples, and ingest takes one batch per install id a day (409 for another; a
-refused batch names the part it refused in `at`). Versions are plain `X.Y.Z`. The anonymous count has no id
+counts for more than a tenth of its samples, and ingest takes at most `INGESTS_PER_DAY` (30) batches per install id a
+day (409 beyond; a refused batch names the part it refused in `at`). A day may be today (from 1.0.1, the kinds the
+schedule sends hourly): the row for that install, day and version is replaced each hour until the finished day
+replaces it once more. Versions are plain `X.Y.Z`. The anonymous count has no id
 to rate-limit by: its payload is checked and capped at 1 KB, and a Cloudflare rate-limiting rule on `/v1/ping` (in
 the dashboard, by IP at the edge, never stored) is the way to blunt abuse if it is ever needed.
 
@@ -48,6 +52,7 @@ none of the request's headers to the asset store.
 | Usage | Panels opened, module installs by result, start and first-frame time, frame times per screen (p95, with the usual p50), sessions per day, the hardware mix (cores, memory, graphics), the first run step by step, languages (`app_use`, `hardware`, `usage`); screens, time per screen, session length, feature discovery, settings changed, features used, kinds of part, routes and their success, exports, concept picks, slicers, printers, MCP clients, models and effort, cost and tokens |
 | Quality | Tries until a design passes, edits after the agent, time to accept, proof-sheet results, feature failures by error class, retries, and all of it per release |
 | Algorithm | The current pack (date, number, installs and samples behind it, signature), what it learned per kind of part, routes, refine rules and deadlines, the pack-by-pack timeline of what moved (with the samples behind each value), the before and after of each pack (estimated: a correlation, not proof), and the values still short of their samples |
+| Sending | How often copies send each kind (hourly, daily, off), saved and signed with the tuning key; and the versions in use today, with the share on 1.0.1 or later (the first to read the schedule). It only sets the pace of what each person allowed; off always wins in the app |
 | Weekly report | The last 7 finished days against the 7 before (NPS from the 14-day counts less the last 7), laid out to print or save as PDF |
 
 **Close to live.** The Overview opens with **Today so far** (installs counted today, new installs, failed starts,
@@ -61,7 +66,7 @@ once a minute; the 60-second wait starts again after it. Under the header, each 
 | Today so far | Live: each copy is counted on its first start of the UTC day (`form/ping.py`), as it starts |
 | GitHub | Up to 5 minutes old (the Worker's cache) |
 | Marketing | Hourly (the collector); GitHub's repository traffic itself only updates about once a day on GitHub's side |
-| Usage summaries | Daily: a sharing install sends one summary a day, for the finished days before, on its first run of the day (`form/telemetry.py`); "through" names the newest day covered |
+| Usage summaries | As the Sending page sets it, per kind: hourly (the finished days and today so far, each hour) or daily (the finished days, once a day; copies before 1.0.1 always do this) (`form/telemetry.py`, `form/stats_schedule.py`); "through" names the newest day covered |
 
 Every panel has **CSV** to download its numbers, and the print button prints the page. A range picker sets 7, 30 or
 90 days; trends always read the last 61 days. Wherever nothing has arrived yet, a panel says **No data yet** and why;
@@ -148,7 +153,8 @@ and deploys nothing.
 To start the statistics from zero (before a launch, say), run the workflow by hand (Actions › Telemetry service › Run
 workflow) with **reset** ticked and **confirm** set to the exact words `empty the statistics`. Only when the run is
 started by `kaizensx`, it deletes every row of every data table
-(`days`, `rate`, `tuning`, `pings`, `tuning_history`, `marketing`, `crash_samples`, `live_cache`) with `wrangler d1 execute
+(`days`, `rate`, `tuning`, `pings`, `tuning_history`, `marketing`, `crash_samples`, `live_cache`, `schedule`; the
+sending schedule goes back to the defaults) with `wrangler d1 execute
 form-telemetry --remote`, before the deploy, and prints the row counts before and after. The schema and
 `d1_migrations` stay. It cannot be undone: D1 Time Travel (`wrangler d1 time-travel restore`) is the only way back.
 Anyone else ticking it gets a warning and nothing is deleted; with any other confirmation the run fails before it deletes

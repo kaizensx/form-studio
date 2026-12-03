@@ -14,8 +14,9 @@ off, and the usage statistics with problem and crash reports, which are off unle
   run. "Yes, help improve Form Studio" and "No thanks" are equal choices of the same size, nothing is chosen for you,
   and nothing is sent until you say yes. It asks again only when a new major version adds a kind of data, and then
   it says what is new. You can change your answer at any time in **Settings › Privacy**.
-- **A daily summary.** No events, no recordings. Once a day, Form Studio sends counts and timings for the previous day,
-  starting from the moment you said yes: nothing from before it, not even the earlier hours of that day.
+- **A summary, hourly or daily.** No events, no recordings. Form Studio sends counts and timings for the finished
+  days and, when the schedule says hourly, for today so far, starting from the moment you said yes: nothing from before
+  it, not even the earlier hours of that day.
 - **Never your work.** It never sends geometry, designs, chat text, prompts, file paths, project or file names,
   email addresses, account details, keys or tokens.
 - **Kept for 12 months**, in the EU, then deleted automatically. **Delete my data** removes it at any time.
@@ -211,6 +212,16 @@ dropped, noted on your computer with the reason, and the other days are sent; it
 Form Studio's own tests and its CI never contact the service: a test or CI run starts no daily thread, has no service
 address, and refuses any address but its own computer's.
 
+## How often
+
+How often each kind is sent (the anonymous count; design use, app use and problems when you share) is set by the
+maintainer in a small schedule that Form Studio reads from the same service at most every 6 hours, as a plain download
+that sends nothing about you. Each kind is hourly (the finished days and today so far, which the service replaces each
+hour until the day is done), daily (the finished days, once a day) or off. The schedule is signed and checked like the
+tuning pack; if it cannot be read or its signature does not verify, Form Studio uses its defaults (the count daily,
+the rest hourly). It only sets the pace: it never turns on anything you did not allow and never adds a field, and off,
+in your settings or in the schedule, always wins. One small request per interval at most, in the background.
+
 ## Delete my data
 
 Settings › Privacy › **Delete my data** asks the service to delete every summary sent with your install id
@@ -241,7 +252,7 @@ and effort per kind of part, and, per hardware class (GPU vendor class and RAM r
 class draw the workspace slowly. The suggestion is shown as a hint to the agent; it never changes your settings.
 Every value in it comes from many computers: at least 50 samples from at least 20 installs over at least 3 different
 days, and no one install counts for more than a tenth of a value's samples (a larger share is scaled down). The
-service takes one batch per install a day. The pack holds no install id and nothing about any one person. The pack is signed, and Form Studio checks the signature before it uses it.
+service takes at most 30 batches per install a day (today so far replaces itself). The pack holds no install id and nothing about any one person. The pack is signed, and Form Studio checks the signature before it uses it.
 What your own computer has learned takes precedence once it has enough of its own data. A pack fetched more than 14
 days ago is no longer used: Form Studio goes back to its built-in defaults until a fresh one arrives.
 

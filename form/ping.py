@@ -106,6 +106,12 @@ def send(cfg, ready=lambda: True, now: float | None = None, sleep=time.sleep) ->
     raises; failures are silent and tried again on the next hourly round."""
     if not enabled(cfg):
         return {"sent": False, "skipped": "off"}
+    try:                                              # the owner's schedule may turn the count off, never on
+        from . import stats_schedule
+        if stats_schedule.current(cfg, now).get("count") == "off":
+            return {"sent": False, "skipped": "off by schedule"}
+    except Exception:                                 # noqa: BLE001
+        pass
     if not noticed(cfg):
         return {"sent": False, "skipped": "not shown yet"}
     if not telemetry.app_version(__version__):
