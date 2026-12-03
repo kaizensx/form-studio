@@ -1,6 +1,6 @@
 // /bench/: build, check, slice and start-up times over time (data.json, copied from the ci-assets branch at deploy).
-import "./nav.js?v=f10c8131";
-import { ago, esc, lineChart, loadJSON, sampleNames, tile, when } from "./cidata.js?v=f10c8131";
+import "./nav.js?v=928b9200";
+import { ago, esc, lineChart, loadJSON, sampleNames, tile, when } from "./cidata.js?v=928b9200";
 
 const $ = (s) => document.querySelector(s);
 

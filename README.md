@@ -48,19 +48,63 @@ Open source, AGPL-3.0 licensed, on your own computer: macOS, Windows and Linux.<
 Six multi-part designs made in Form Studio's own engine, the way an agent works: a brief whose numbers become requirements, a feature plan, the first feature, then one feature per edit, then the parts, joints, mates and explode offsets, then the exports and the checks. Three are engineering assemblies (a gearbox, a pan-tilt head, a bench vise) and three are consumer products (headphones, a mechanical keyboard, a desk lamp). Each drawing is the kernel's own meshes, drawn as the app draws them (light-grey parts in the dark theme, each part in its design colour in the light theme), pulling apart along each part's declared explode offset. Every value below is read from the files the engine exported into [`showcase/`](showcase/); [`scripts/readme_showcase.py`](scripts/readme_showcase.py) draws the pictures and writes this section from them. All six are 3D models, not prints: nothing here was made or measured physically ([what each folder holds and what the checks show](showcase/README.md)).
 
 <!-- showcase:start (scripts/readme_showcase.py writes this section) -->
-### Two-stage planetary gearbox
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-planetary-gearbox-dark.svg">
-    <img src="docs/readme/showcase-planetary-gearbox-light.svg" width="828" alt="Two-stage planetary gearbox, drawn from the CAD kernel's meshes: 25 parts, 116.0 × 116.0 × 140.0 mm, pulling apart along each part's explode offset. Proof sheet: 9 of 9 requirements proved (r41).">
-  </picture>
-</p>
-
-**Proof sheet: 9 of 9 requirements proved (r41)** · checks: 49 of 49 pass · 25 parts · 116.0 × 116.0 × 140.0 mm · [`showcase/planetary-gearbox/`](showcase/planetary-gearbox/)
+<table>
+<tr>
+<td width="33%" valign="top">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-planetary-gearbox-dark.svg">
+<img src="docs/readme/showcase-planetary-gearbox-light.svg" width="100%" alt="Two-stage planetary gearbox, drawn from the CAD kernel's meshes: 25 parts, 116.0 × 116.0 × 140.0 mm, pulling apart along each part's explode offset. Proof sheet: 9 of 9 requirements proved (r41).">
+</picture>
+<br><b>Two-stage planetary gearbox</b><br>
+<sub>9 of 9 proved · 49 of 49 checks · <a href="showcase/planetary-gearbox/">files</a></sub>
+</td>
+<td width="33%" valign="top">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-headphones-dark.svg">
+<img src="docs/readme/showcase-headphones-light.svg" width="100%" alt="Over-ear headphones, drawn from the CAD kernel's meshes: 19 parts, 247.6 × 92.0 × 234.8 mm, pulling apart along each part's explode offset. Proof sheet: 3 of 3 requirements proved (r20).">
+</picture>
+<br><b>Over-ear headphones</b><br>
+<sub>3 of 3 proved · 26 of 26 checks · <a href="showcase/headphones/">files</a></sub>
+</td>
+<td width="33%" valign="top">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-keyboard-65-dark.svg">
+<img src="docs/readme/showcase-keyboard-65-light.svg" width="100%" alt="65 percent mechanical keyboard, drawn from the CAD kernel's meshes: 153 parts, 331.2 × 121.9 × 34.1 mm, pulling apart along each part's explode offset. Proof sheet: 4 of 4 requirements proved (r34).">
+</picture>
+<br><b>65 percent mechanical keyboard</b><br>
+<sub>4 of 4 proved · 235 of 235 checks · <a href="showcase/keyboard-65/">files</a></sub>
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-desk-lamp-dark.svg">
+<img src="docs/readme/showcase-desk-lamp-light.svg" width="100%" alt="Articulated desk lamp, drawn from the CAD kernel's meshes: 14 parts, 429.6 × 161.0 × 318.4 mm, pulling apart along each part's explode offset. Proof sheet: 4 of 4 requirements proved (r28).">
+</picture>
+<br><b>Articulated desk lamp</b><br>
+<sub>4 of 4 proved · 18 of 18 checks · <a href="showcase/desk-lamp/">files</a></sub>
+</td>
+<td width="33%" valign="top">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-pan-tilt-head-dark.svg">
+<img src="docs/readme/showcase-pan-tilt-head-light.svg" width="100%" alt="Pan-tilt head, drawn from the CAD kernel's meshes: 13 parts, 235.0 × 110.0 × 248.5 mm, pulling apart along each part's explode offset. Proof sheet: 8 of 8 requirements proved (r37).">
+</picture>
+<br><b>Pan-tilt head</b><br>
+<sub>8 of 8 proved · 19 of 19 checks · <a href="showcase/pan-tilt-head/">files</a></sub>
+</td>
+<td width="33%" valign="top">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-precision-vise-dark.svg">
+<img src="docs/readme/showcase-precision-vise-light.svg" width="100%" alt="Precision bench vise, drawn from the CAD kernel's meshes: 9 parts, 311.5 × 122.0 × 94.0 mm, pulling apart along each part's explode offset. Proof sheet: 6 of 6 requirements proved (r30).">
+</picture>
+<br><b>Precision bench vise</b><br>
+<sub>6 of 6 proved · 16 of 16 checks · <a href="showcase/precision-vise/">files</a></sub>
+</td>
+</tr>
+</table>
 
 <details>
-<summary>The brief, the proof sheet, the 36 features and every check</summary>
+<summary><b>Two-stage planetary gearbox</b>: the brief, the proof sheet, the 36 features and every check</summary>
 
 **The brief.** A two-stage planetary gearbox, 25:1, machined aluminium housing and steel gears: input pinion shaft on a 6000 bearing in an O-ring sealed input cover, two planetary stages with three planets each, caged carriers on pressed dowels, keyed Ø12 output shaft on a 6201 and a 6001 bearing, and a mounting flange with 4 x Ø6.6 on a 100 mm bolt circle.
 
@@ -195,19 +239,8 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 
 </details>
 
-### Over-ear headphones
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-headphones-dark.svg">
-    <img src="docs/readme/showcase-headphones-light.svg" width="828" alt="Over-ear headphones, drawn from the CAD kernel's meshes: 19 parts, 247.6 × 92.0 × 234.8 mm, pulling apart along each part's explode offset. Proof sheet: 3 of 3 requirements proved (r20).">
-  </picture>
-</p>
-
-**Proof sheet: 3 of 3 requirements proved (r20)** · checks: 26 of 26 pass · 19 parts · 247.6 × 92.0 × 234.8 mm · [`showcase/headphones/`](showcase/headphones/)
-
 <details>
-<summary>The brief, the proof sheet, the 15 features and every check</summary>
+<summary><b>Over-ear headphones</b>: the brief, the proof sheet, the 15 features and every check</summary>
 
 **The brief.** Wireless over-ear headphones of original design: sculpted ear cups lofted through soft superellipse sections with an inlaid cap and a shadow gap, pillow ear cushions, a baffle and driver inside each cup, a power button and a USB-C port in the right cup, cups that tilt in arc yokes, sliders for size, fold hinges at the headband ends, and a lofted headband with a soft pad.
 
@@ -279,19 +312,8 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 
 </details>
 
-### 65 percent mechanical keyboard
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-keyboard-65-dark.svg">
-    <img src="docs/readme/showcase-keyboard-65-light.svg" width="828" alt="65 percent mechanical keyboard, drawn from the CAD kernel's meshes: 153 parts, 331.2 × 121.9 × 34.1 mm, pulling apart along each part's explode offset. Proof sheet: 4 of 4 requirements proved (r34).">
-  </picture>
-</p>
-
-**Proof sheet: 4 of 4 requirements proved (r34)** · checks: 235 of 235 pass · 153 parts · 331.2 × 121.9 × 34.1 mm · [`showcase/keyboard-65/`](showcase/keyboard-65/)
-
 <details>
-<summary>The brief, the proof sheet, the 24 features and every check</summary>
+<summary><b>65 percent mechanical keyboard</b>: the brief, the proof sheet, the 24 features and every check</summary>
 
 **The brief.** A gasket-mounted 65 percent mechanical keyboard of original design: 68 keys on a 19.05 mm pitch, a split case (top half and bottom half) with a tucked underside and a crowned top frame, a floating plate on four gasket strips, MX-style switch envelopes on a PCB with a USB-C receptacle, plate stabilisers under the four long keys, sculpted keycaps on a cylindrical row profile, two flip-out feet and two front pads.
 
@@ -584,19 +606,8 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 
 </details>
 
-### Articulated desk lamp
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-desk-lamp-dark.svg">
-    <img src="docs/readme/showcase-desk-lamp-light.svg" width="828" alt="Articulated desk lamp, drawn from the CAD kernel's meshes: 14 parts, 429.6 × 161.0 × 318.4 mm, pulling apart along each part's explode offset. Proof sheet: 4 of 4 requirements proved (r28).">
-  </picture>
-</p>
-
-**Proof sheet: 4 of 4 requirements proved (r28)** · checks: 18 of 18 pass · 14 parts · 429.6 × 161.0 × 318.4 mm · [`showcase/desk-lamp/`](showcase/desk-lamp/)
-
 <details>
-<summary>The brief, the proof sheet, the 23 features and every check</summary>
+<summary><b>Articulated desk lamp</b>: the brief, the proof sheet, the 23 features and every check</summary>
 
 **The brief.** An articulated LED desk lamp of original design: a weighted base turned from a tense spline profile with a steel weight and a soft pad, a turret that swivels on a spigot, a lower arm of side plates joined by spacer tubes, a single tapering upper arm, torsion springs and knurled tension knobs at the shoulder and the elbow, a knurled knob at the head, and a sculpted head lofted through superellipse sections with vent slots, an LED board on posts and a recessed diffuser; cable guides through the arm spacers, a channel under the upper arm and an exit under the base.
 
@@ -670,19 +681,8 @@ Bought parts: 4 x M4 x 35 socket screw (ISO 4762); 3 x M3 x 6 socket screw (ISO 
 
 </details>
 
-### Pan-tilt head
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-pan-tilt-head-dark.svg">
-    <img src="docs/readme/showcase-pan-tilt-head-light.svg" width="828" alt="Pan-tilt head, drawn from the CAD kernel's meshes: 13 parts, 235.0 × 110.0 × 248.5 mm, pulling apart along each part's explode offset. Proof sheet: 8 of 8 requirements proved (r37).">
-  </picture>
-</p>
-
-**Proof sheet: 8 of 8 requirements proved (r37)** · checks: 19 of 19 pass · 13 parts · 235.0 × 110.0 × 248.5 mm · [`showcase/pan-tilt-head/`](showcase/pan-tilt-head/)
-
 <details>
-<summary>The brief, the proof sheet, the 34 features and every check</summary>
+<summary><b>Pan-tilt head</b>: the brief, the proof sheet, the 34 features and every check</summary>
 
 **The brief.** A two-axis pan-tilt head driven by two NEMA 17 steppers (31 mm square bolt pattern, Ø22 pilot): the pan motor under the base deck drives the yoke spindle through a beam coupling, the spindle runs in two 608 bearings in a ribbed column and is held by a DIN 705 collar; the tilt cradle runs on Ø8 trunnions in a 608 in each ribbed yoke arm and is driven by the second NEMA 17 through a beam coupling. Cable channels run through the base deck, the yoke plate and up both arms.
 
@@ -775,19 +775,8 @@ Bought parts: 4 x M3 x 8 socket screw (ISO 4762); 4 x M3 x 8 socket screw (ISO 4
 
 </details>
 
-### Precision bench vise
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/showcase-precision-vise-dark.svg">
-    <img src="docs/readme/showcase-precision-vise-light.svg" width="828" alt="Precision bench vise, drawn from the CAD kernel's meshes: 9 parts, 311.5 × 122.0 × 94.0 mm, pulling apart along each part's explode offset. Proof sheet: 6 of 6 requirements proved (r30).">
-  </picture>
-</p>
-
-**Proof sheet: 6 of 6 requirements proved (r30)** · checks: 16 of 16 pass · 9 parts · 311.5 × 122.0 × 94.0 mm · [`showcase/precision-vise/`](showcase/precision-vise/)
-
 <details>
-<summary>The brief, the proof sheet, the 24 features and every check</summary>
+<summary><b>Precision bench vise</b>: the brief, the proof sheet, the 24 features and every check</summary>
 
 **The brief.** A precision bench vise with 90 mm jaws and 0.5 to 80 mm opening: a Tr16x4 lead screw (ISO 2904, 4 mm lead) turns in a 6002 bearing (15 x 32 x 9) in the end block, held by a DIN 705 collar, and drives a replaceable nut under the moving jaw; the moving jaw is guided by a tongue in a T-slot and held down by the nut's flange under the ways; both jaws carry replaceable jaw plates on ISO 10642 M6 countersunk screws; a crank handle on a 14 mm hex.
 

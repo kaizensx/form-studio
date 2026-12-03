@@ -1,10 +1,11 @@
 // The designs gallery: one card per design in site/assets/showcase/index.json with the `gallery` role, however many
 // there are. Each card turns and comes apart along the engine's explode vectors when hovered or focused, or, on a
-// touch screen, when it is the card in the middle of the screen. One off-screen renderer draws every card.
+// touch screen, when it is the card in the middle of the screen. One off-screen renderer draws every card; a card
+// off the screen is not drawn (it is drawn again as it comes back), and nothing moves with reduced motion.
 import * as THREE from "three";
-import { reduced } from "./motion.js?v=f10c8131";
-import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=f10c8131";
-import { fresh } from "./data.js?v=f10c8131";
+import { reduced } from "./motion.js?v=928b9200";
+import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=928b9200";
+import { fresh } from "./data.js?v=928b9200";
 
 const $ = (s) => document.querySelector(s);
 const YAW = THREE.MathUtils.degToRad(18);
@@ -31,7 +32,7 @@ export async function initGallery() {
   const cards = [];
   for (const [i, li] of [...list.children].entries()) {
     const d = items[i];
-    const card = { li, d, c: li.querySelector("canvas"), t: 0, target: 0, spin: 0, ready: false, dirty: true };
+    const card = { li, d, c: li.querySelector("canvas"), t: 0, target: 0, spin: 0, ready: false, dirty: true, vis: true };
     cards.push(card);
     loadDesign(d.slug).then(({ m, nodes }) => {
       const scene = new THREE.Scene(); lights(scene, renderer);
@@ -62,6 +63,12 @@ export async function initGallery() {
     if (!touch) { li.addEventListener("pointerenter", on); li.addEventListener("pointerleave", offF); }
     li.addEventListener("focus", on); li.addEventListener("blur", offF);
   }
+  // a card off the screen is left as it is: no drawing, no spin, until it is back
+  const seen = new IntersectionObserver((es) => es.forEach((e) => {
+    const card = cards.find((c) => c.li === e.target); if (!card) return;
+    card.vis = e.isIntersecting; if (card.vis) { card.dirty = true; kick(); }
+  }));
+  cards.forEach((c) => seen.observe(c.li));
   // on a touch screen: the card nearest the middle of the screen comes apart
   if (touch) {
     const io = new IntersectionObserver((es) => es.forEach((e) => {
@@ -71,7 +78,8 @@ export async function initGallery() {
     cards.forEach((c) => io.observe(c.li));
   }
 
-    const dir = viewDir(-34, 20);
+  const size = { w: 0, h: 0, dpr: 0 };
+  const dir = viewDir(-34, 20);
   const draw = (card) => {
     const { c, li } = card, el = c.parentElement, w = el.clientWidth, h = el.clientHeight;
     if (!w || !h) return;
@@ -80,14 +88,16 @@ export async function initGallery() {
     card.root.rotation.z = YAW * Math.sin(card.spin);            // a gentle yaw about the vertical only
     card.root.updateMatrixWorld(true);
     const dpr = Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+    // the buffers are sized only when the card's size changes: resizing a canvas reallocates it, on every frame
+    if (size.w !== w || size.h !== h || size.dpr !== dpr) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); Object.assign(size, { w, h, dpr }); }
     renderer.setClearColor(0x000000, 0);
     const [b0, b1] = card.boxes;
     card.frameBox.min.lerpVectors(b0.min, b1.min, a); card.frameBox.max.lerpVectors(b0.max, b1.max, a);
     fit(card.camera, card.frameBox, dir, w, h, { cx: w / 2, cy: h / 2, w, h }, 0.92);
     renderer.render(card.scene, card.camera);
-    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-    const ctx = c.getContext("2d"); ctx.clearRect(0, 0, c.width, c.height); ctx.drawImage(off, 0, 0, c.width, c.height);
+    const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const ctx = card.ctx || (card.ctx = c.getContext("2d")); ctx.clearRect(0, 0, cw, ch); ctx.drawImage(off, 0, 0, cw, ch);
     li.classList.toggle("open", card.target > 0);
   };
   let raf = 0, last = 0;
@@ -96,7 +106,7 @@ export async function initGallery() {
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     let moving = false;
     for (const card of cards) {
-      if (!card.ready) continue;
+      if (!card.ready || !card.vis) continue;
       const goal = card.target;
       if (reduced) card.t = goal; else card.t += (goal - card.t) * (1 - Math.exp(-dt * 4));
       if (Math.abs(goal - card.t) < 0.002) card.t = goal;
