@@ -1,8 +1,8 @@
 // Form Studio website, home page. Plain modules, no build step, no third-party requests.
 // The 3D views read site/assets/showcase (its README is the data contract) and site/assets/data.
-import "./nav.js?v=f10c8131";
-import { reveals, countUp, scrub, span } from "./motion.js?v=f10c8131";
-import { fresh } from "./data.js?v=f10c8131";
+import "./nav.js?v=928b9200";
+import { reveals, countUp, scrub, span } from "./motion.js?v=928b9200";
+import { fresh } from "./data.js?v=928b9200";
 
 const $ = (s) => document.querySelector(s);
 const SHOW = "assets/showcase/";
@@ -66,7 +66,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&
 heroSlug.then(async (slug) => {
   const host = $("#hx-cards");
   if (!host) return;
-  const { m } = await import("./showcase.js?v=f10c8131").then((s) => s.loadDesign(slug));      // the hero's own load, shared
+  const { m } = await import("./showcase.js?v=928b9200").then((s) => s.loadDesign(slug));      // the hero's own load, shared
   const check = (id) => (m.checks || []).find((c) => c.id === id && c.status === "PASS");
   const a = check("asm_interference"), c = check("conversion"), step = m.exports?.files?.step;
   const tag = (t, cls) => `<span class="tag ${cls}">${t}</span>`;
@@ -86,12 +86,12 @@ heroSlug.then(async (slug) => {
   }, { mode: "pin", smooth: 9 });
 }).catch(console.error);
 
-Promise.all([import("./hero.js?v=f10c8131"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
-near($("#history"), () => import("./history.js?v=f10c8131").then((m) => m.initHistory()).catch(console.error));
-near($("#designs"), () => import("./gallery.js?v=f10c8131").then((m) => m.initGallery()).catch(console.error));
-near($("#demos"), () => import("./demos.js?v=f10c8131").then((m) => m.initDemos()).catch(console.error));
-near($("#capabilities"), () => import("./caps.js?v=f10c8131").then((m) => m.initCaps()).catch(console.error));
-near($("#agent"), () => import("./session.js?v=f10c8131").then((m) => m.initSession()).catch(console.error));
+Promise.all([import("./hero.js?v=928b9200"), heroSlug]).then(([m, slug]) => m.initHero(slug)).catch((e) => { console.error(e); $("#hx-view")?.classList.add("flat"); });
+near($("#history"), () => import("./history.js?v=928b9200").then((m) => m.initHistory()).catch(console.error));
+near($("#designs"), () => import("./gallery.js?v=928b9200").then((m) => m.initGallery()).catch(console.error));
+near($("#demos"), () => import("./demos.js?v=928b9200").then((m) => m.initDemos()).catch(console.error));
+near($("#capabilities"), () => import("./caps.js?v=928b9200").then((m) => m.initCaps()).catch(console.error));
+near($("#agent"), () => import("./session.js?v=928b9200").then((m) => m.initSession()).catch(console.error));
 
 // ---------- the drawing: the engine's sheet of one part of the hero's design, inked by the stylesheet ----------
 async function initDrawing() {

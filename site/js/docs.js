@@ -1,4 +1,4 @@
-import { fresh } from "./data.js?v=f10c8131";
+import { fresh } from "./data.js?v=928b9200";
 // The docs pages: copy buttons on code blocks, On this page following the scroll, and the menu folded on a phone.
 
 // code: the button copies the block's text

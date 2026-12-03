@@ -5,9 +5,9 @@
 // The drawer lists its feature tree, as the app's Tree panel does, and its checks. Every number on the page is
 // read from the design's own export (site/tools/export_showcase.py); nothing is typed by hand.
 import * as THREE from "three";
-import { clamp, easeInOut } from "./motion.js?v=f10c8131";
-import { reducedMotion as reduced, fresh } from "./data.js?v=f10c8131";
-import { setShowBase, loadDesign, buildParts, sectionCaps, inks, lights, viewDir, fitPoints, makeRenderer, onTheme, esc, fmtBytes } from "./showcase.js?v=f10c8131";
+import { clamp, easeInOut } from "./motion.js?v=928b9200";
+import { reducedMotion as reduced, fresh } from "./data.js?v=928b9200";
+import { setShowBase, loadDesign, buildParts, sectionCaps, inks, lights, viewDir, fitPoints, makeRenderer, onTheme, esc, fmtBytes } from "./showcase.js?v=928b9200";
 
 setShowBase("../assets/showcase/");
 const BASE = "../assets/showcase/";

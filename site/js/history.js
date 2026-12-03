@@ -5,9 +5,9 @@
 // a plate, or at its row, lifts it and shows what it is and the values it reads. Drawn only when something changes.
 // Reduced motion: the part assembled, with the same rows.
 import * as THREE from "three";
-import { scrub, span, easeInOut, reduced } from "./motion.js?v=f10c8131";
-import { loadDesign, geometry, inks, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=f10c8131";
-import { fresh } from "./data.js?v=f10c8131";
+import { scrub, span, easeInOut, reduced } from "./motion.js?v=928b9200";
+import { loadDesign, geometry, inks, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=928b9200";
+import { fresh } from "./data.js?v=928b9200";
 
 const SLUG = "pan-tilt-head", PART = "yoke";
 const $ = (s) => document.querySelector(s);
