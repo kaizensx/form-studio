@@ -32,6 +32,8 @@ import time
 import unicodedata
 from pathlib import Path
 
+from . import library_pack
+
 LABEL = "study reference, not the Form API"
 NEEDS = ("index.sqlite", "emb.f16.npy", "sig.f32.npy", "sig_cols.json")
 MODEL = Path("models") / "potion-base-8M"
@@ -242,7 +244,9 @@ def _code(row, root: Path) -> str:
     if not path or "#" in path or row["format"] == "step":
         return ""
     try:
-        p = (Path(path) if Path(path).is_absolute() else root / path).resolve()   # the pack stores paths relative
+        # the pack stores paths relative, with its own names; on Windows the file on disk has the safe name
+        # (library_pack.local: "Wheel-RC-1:8-17mm-hex" is unpacked as "Wheel-RC-1-8-17mm-hex")
+        p = (Path(path) if Path(path).is_absolute() else root / library_pack.local(path)).resolve()
         if root not in p.parents or p.suffix.lower() not in (".py", ".scad", ".txt", ".json", ".fcmacro"):
             return ""
         with open(p, encoding="utf-8", errors="replace") as fh:

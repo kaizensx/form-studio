@@ -44,6 +44,10 @@ STUDY_NOTE = ("Downloads the study-only and copyleft sets from their original pu
               "repositories under their own terms). For your own study only: their code is never copied into a "
               "design. About 4 GB to download; the index is rebuilt here.")
 CHUNK = 1 << 20
+# Windows refuses these in a file or folder name, a name ending in a dot or a space, and these device names (with or
+# without an extension). The study library once shipped "Wheel-RC-1:8-17mm-hex" and failed with WinError 267.
+WIN_BAD = '<>:"|?*'
+WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 CACHE_S = 24 * 3600
 
 
@@ -239,6 +243,29 @@ def _safe_name(name: str) -> str | None:
     return str(p)
 
 
+def win_safe(part: str) -> str:
+    """One path part as Windows accepts it: each of <>:"|?* becomes "-", trailing dots and spaces go, and a reserved
+    device name (CON, NUL, COM1, LPT9, also as CON.txt) gets a "_" in front. The pack builder (form-library
+    scripts/build_pack.py win_safe) uses the same rule, so a name it already made safe comes back unchanged."""
+    out = "".join("-" if c in WIN_BAD else c for c in part).rstrip(". ")
+    if out.split(".")[0].rstrip(" ").upper() in WIN_RESERVED:
+        out = "_" + out
+    return out or "_"
+
+
+def _on_windows() -> bool:
+    return os.name == "nt"
+
+
+def local(rel: str, windows: bool | None = None) -> str:
+    """Where a pack path (as the manifest and the index name it, POSIX) is on this computer's disk. On Windows every
+    part is made safe (win_safe); elsewhere it is the pack's own name. The manifest and the index keep the pack's
+    names; only the file on disk is renamed."""
+    if not (_on_windows() if windows is None else windows):
+        return rel
+    return "/".join(win_safe(x) for x in rel.split("/"))
+
+
 def _unpack(archive: Path, staging: Path, wanted: dict[str, dict]) -> int:
     """Write the archive's plain files that the manifest lists into staging. Anything else stops the install."""
     n = 0
@@ -250,7 +277,7 @@ def _unpack(archive: Path, staging: Path, wanted: dict[str, dict]) -> int:
             if not m.isfile() or name is None or name not in wanted:
                 raise PackError(f"{archive.name} holds {m.name!r}, which the manifest does not list. Nothing was "
                                 "installed.")
-            out = staging / name
+            out = staging / local(name)
             out.parent.mkdir(parents=True, exist_ok=True)
             src = tf.extractfile(m)
             h = hashlib.sha256()
@@ -327,7 +354,7 @@ def install(dest: Path, io=None, tag: str | None = None, opener=None) -> str:
                 raise PackError("Cancelled before the library was installed. The checked archives are kept.")
             _say(io, f"Unpacking {a['name']}")
             n += _unpack(dl / a["name"], staging, wanted)
-        missing = [p for p in wanted if not (staging / p).is_file()]
+        missing = [p for p in wanted if not (staging / local(p)).is_file()]
         if missing:
             raise PackError(f"{len(missing)} files of the manifest are not in the archives (first: {missing[0]}). "
                             "Nothing was installed.")
@@ -348,8 +375,10 @@ def install(dest: Path, io=None, tag: str | None = None, opener=None) -> str:
                 t.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(f, t)
             gone = {x["path"] for x in old.get("files") or []} - set(wanted)
+            keep = {local(p) for p in wanted}             # two pack names can share one safe name on Windows
             for p in gone:
-                (dest / p).unlink(missing_ok=True)
+                if local(p) not in keep:
+                    (dest / local(p)).unlink(missing_ok=True)
             if (dest / "study.json").is_file():          # the new index has no study rows: fetch them again
                 os.replace(dest / "study.json", dest / "study.json.before-update")
             shutil.rmtree(staging, ignore_errors=True)
@@ -478,9 +507,10 @@ print("Stand-in fetch script: nothing is downloaded.")
 """
 
 
-def mock_release(version: str = "1.0.0", corrupt: str = "") -> dict[str, bytes]:
+def mock_release(version: str = "1.0.0", corrupt: str = "", extra: dict[str, bytes] | None = None) -> dict[str, bytes]:
     """A tiny but real pack: an index with two rows, its arrays and a curated file, in one archive, with its manifest
-    and SHA256SUMS. corrupt names an asset whose bytes are changed after the sums are written (tests)."""
+    and SHA256SUMS. corrupt names an asset whose bytes are changed after the sums are written (tests). extra: more
+    files {pack path: bytes} in the archive and the manifest (tests)."""
     import sqlite3
     import tempfile
 
@@ -512,7 +542,7 @@ def mock_release(version: str = "1.0.0", corrupt: str = "") -> dict[str, bytes]:
                  "raw/ship/standin/box.py": b"import cadquery as cq\nresult = cq.Workplane().box(10, 10, 10).shell(-1)\n",
                  "raw/ship/standin/gear.py": b"import cadquery as cq\nresult = cq.Workplane().circle(10).extrude(4)\n",
                  "NOTICE.md": b"# NOTICE\n\nStand-in pack for tests.\n",
-                 STUDY_SCRIPT: _STAND_IN_STUDY}
+                 STUDY_SCRIPT: _STAND_IN_STUDY, **(extra or {})}
     buf = _io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tf:
         for k, v in files.items():

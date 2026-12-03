@@ -308,5 +308,41 @@ class StudyScript(Base):
         self.assertEqual(Path(io_.ran[0][2]).read_bytes(), self.script_bytes(lp.mock_release()))
 
 
+
+class WindowsNames(Base):
+    """Windows refuses <>:"|?*, a trailing dot or space, and device names. The study library once shipped
+    "Wheel-RC-1:8-17mm-hex" and failed with WinError 267. On Windows every part is made safe on disk; the manifest and
+    the index keep the pack's names. Run on every OS with Windows switched on (the rule is pure)."""
+    BAD = "raw/ship/standin/Wheel-RC-1:8-17mm-hex/CON.py"
+    SAFE = "raw/ship/standin/Wheel-RC-1-8-17mm-hex/_CON.py"
+
+    def test_the_rule(self):
+        self.assertEqual(lp.win_safe("Wheel-RC-1:8-17mm-hex"), "Wheel-RC-1-8-17mm-hex")
+        self.assertEqual(lp.win_safe('a<b>c:d"e|f?g*h'), "a-b-c-d-e-f-g-h")
+        self.assertEqual(lp.win_safe("name. . "), "name")
+        for r in ("CON", "con", "NUL.txt", "COM1", "lpt9.step", "AUX"):
+            self.assertEqual(lp.win_safe(r), "_" + r, r)
+        for ok in ("CONSOLE", "COM10", "nul-box", "box.py", "_CON.py", "Wheel-RC-1-8-17mm-hex"):
+            self.assertEqual(lp.win_safe(ok), ok, "a name already safe comes back unchanged")
+        self.assertEqual(lp.win_safe(lp.win_safe("CON:.")), lp.win_safe("CON:."), "applying it twice changes nothing")
+        self.assertEqual(lp.local(self.BAD, windows=True), self.SAFE)
+        self.assertEqual(lp.local(self.BAD, windows=False), self.BAD, "other systems keep the pack's names")
+
+    def test_unpack_check_and_update_use_the_safe_names(self):
+        body = b"result = 'wheel'\n"
+        with mock.patch.object(lp, "_on_windows", return_value=True):
+            self.install(lp.mock_release(extra={self.BAD: body}))
+            self.assertEqual((self.dest / self.SAFE).read_bytes(), body)
+            self.assertFalse((self.dest / "raw/ship/standin/Wheel-RC-1:8-17mm-hex").exists())
+            self.assertIn(self.BAD, [f["path"] for f in lp.manifest(self.dest)["files"]], "the manifest keeps its name")
+            # the index reads the file under its pack name
+            row = {"code": None, "path": self.BAD, "format": "cadquery"}
+            self.assertEqual(library._code(row, self.dest.resolve()), body.decode())
+            # an update without the file removes the safe-named copy
+            self.install(lp.mock_release("1.0.1"))
+            self.assertFalse((self.dest / self.SAFE).exists())
+            self.assertTrue((self.dest / "raw/ship/standin/box.py").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
