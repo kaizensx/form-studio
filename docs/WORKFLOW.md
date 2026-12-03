@@ -211,14 +211,18 @@ the latest compatibility list and the radar's open reports (below), and start fr
 
 | Secret | What it is | Scope |
 |---|---|---|
-| `FORM_OPS_TOKEN` | A fine-grained personal access token, resource owner `kaizensx`, repositories `kaizensx/form-studio-modules` and `kaizensx/form-studio-ops` only | Contents: read and write (the `compat` branch and new modules tags on the mirror); Issues: read and write (the reports); Metadata: read |
+| `FORM_OPS_TOKEN` | A fine-grained personal access token, resource owner `kaizensx`, repositories `kaizensx/form-studio`, `kaizensx/form-studio-modules` and `kaizensx/form-studio-ops` | Contents: read and write (releases and the automation's branches here, the `compat` branch and new modules tags on the mirror); Pull requests: read and write (the lock-bump pull requests); Issues: read and write (the reports); Metadata: read |
 | `COMPAT_SIGNING_KEY` (optional) | The Ed25519 seed the list is signed with, from `python scripts/compat/keygen.py --out <file>` on the owner's computer; put the printed public key in `form/modules/compat.py` `PUBKEY` in the same change | — |
 
 Without `FORM_OPS_TOKEN` both workflows still run and keep their results as artifacts; nothing is published or
 posted. The nightly run and the weekly mirror check (`nightly.yml`, `mirror-integrity.yml`;
 [RELEASING.md](RELEASING.md), *The release system*) use the same token for their issues on
 `kaizensx/form-studio-ops` (Issues: read and write), and the workflow's own token for their records on `ci-assets`.
-The signing secrets are listed in [RELEASING.md](RELEASING.md), *Signing*. The lock-bump pull requests use the workflow's own token, which needs *Allow GitHub Actions to create and
+The signing secrets are listed in [RELEASING.md](RELEASING.md), *Signing*. The release (`app.yml`), the *Unreleased* draft (`release-draft.yml`), the lock-bump pull requests
+(`compat-watch.yml`, `upstream-radar.yml`) and the broken-links issue (`links.yml`) are made with `FORM_OPS_TOKEN`, so
+`kaizensx` is their author and a lock-bump pull request runs CI at once (`scripts/ci/as_owner.sh`). When the token is
+not set, or does not cover `kaizensx/form-studio` with the permission, each step does it again with the workflow's
+own token, as `github-actions[bot]`, and says so in a warning; that fallback needs *Allow GitHub Actions to create and
 approve pull requests* (Settings › Actions › General). No workflow ever prints a secret.
 
 ## Handing off when context runs out

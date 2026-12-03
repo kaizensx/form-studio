@@ -28,4 +28,7 @@ jobs:
       - name: Update the draft
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # the draft is created with the owner's token when it is set and can, so kaizensx is its author;
+          # otherwise with the workflow's own (release_notes.py cmd_draft)
+          FORM_OWNER_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
         run: python3 scripts/ci/release_notes.py draft --base dev
