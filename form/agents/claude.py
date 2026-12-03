@@ -121,6 +121,10 @@ class Claude(Adapter):
     # tools with this prefix for Claude: a bare "design_guide" is not a tool in its list ("No such tool available").
     tool_prefix = "mcp__form__"
     install_hint = "Install Claude Code (claude) to chat here. Everything else works without it."
+    # With no --model Claude Code takes its own default for the account, which is Sonnet on some plans (a fresh Windows
+    # install chatted with claude-sonnet-4-6). Form Studio asks for the "opus" alias instead, which Claude Code
+    # resolves to the newest Opus the account offers, unless the person picked a model (Default included).
+    best_model = "opus"
     verified = "run on this Form Studio version"
     web_tool = True               # honours run.web (web search and fetch)
     images, cost = True, True

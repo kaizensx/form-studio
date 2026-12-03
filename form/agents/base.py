@@ -68,6 +68,8 @@ class Adapter:
     label = ""
     cli = ""                      # default command name
     install_hint = ""
+    # the model a new conversation asks for when the person chose none ([chat] model unset): "" = the agent's own default
+    best_model = ""
     verified = ""                 # how this adapter was checked; shown as it is
     images = False                # the CLI takes images as input
     cost = False                  # the CLI reports cost in money

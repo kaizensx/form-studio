@@ -62,8 +62,10 @@ DEFAULTS = {
     # Chat runs the agent you choose with Form Studio's tools: an agent CLI headless on your account, or a model
     # provider's API (key in Settings › Agents & models), or a local model server. agent / model / effort are what a new
     # conversation starts with (the app's model picker writes them here); agent "" = the first one available.
-    # model: an alias or id that agent accepts, or "default". effort: "" = the agent's own. cli: Claude Code's command.
-    "chat": {"enabled": True, "cli": "claude", "model": "default", "web": True, "budget_usd_per_message": 3.0, "ask_timeout_s": 900,
+    # model: an alias or id that agent accepts, or "default" (the agent chooses for your account). Unset (""): the
+    # agent's best (Claude Code: "opus", the newest Opus your account offers; Claude Code's own default is Sonnet on
+    # some plans), else "default". effort: "" = the agent's own. cli: Claude Code's command.
+    "chat": {"enabled": True, "cli": "claude", "model": "", "web": True, "budget_usd_per_message": 3.0, "ask_timeout_s": 900,
              "agent": "", "effort": "", "auto_effort": True,
              # Claude Code: "auto" lets it defer Form Studio's tools behind its ToolSearch tool; "false" loads every
              # tool up front

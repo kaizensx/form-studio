@@ -7,6 +7,10 @@ Fixes for the first setup on Windows.
 - **Claude Code finds Form Studio on Windows.** Setup registered Form Studio's tools with the path in single quotes, which Windows keeps as part of the path, so Claude Code could not start them and setup reported it could not find them. Setup now quotes the path the Windows way and repairs a registration that has the quotes. The same applies to Codex.
 - **No more console windows.** On Windows, every program Form Studio starts in the background (installers, checks, engines) now runs without opening a console window.
 - **The study library installs on Windows.** Two files in the library pack had a ":" in their folder name, which Windows does not allow. The pack is fixed on GitHub (form-library 1.0.1), so this works in 1.0.0 too.
+- **Carbon looks like carbon.** A carbon or weave texture now shows as carbon twill under a clear coat in the view, the GLB, photos and game assets, and a wood texture as oak, unless the design gives those faces a look of its own. Exported GLB files carry the design's colours and finishes.
+- **Concepts keep the material you asked for.** When a request names a material or texture ("a handle in carbon"), every concept shows that look; the full texture is added to the one you pick.
+- **Picking a concept finishes the request.** A pick on the concept board now runs the agent again ("Picked B. Continue with the rest of the request"), so the texture, holes or sizes the concepts left out get done. It runs once per board and never opens a second board.
+- **New conversations use Opus.** With no model chosen, Form Studio now asks Claude Code for the newest Opus your account offers instead of Claude Code's own default, which is Sonnet on some plans. A model you picked, Default included, is kept.
 
 ## 1.0.0 (2026-12-02)
 
