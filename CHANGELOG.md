@@ -7,6 +7,7 @@ Fixes for the first setup on Windows.
 - **Claude Code finds Form Studio on Windows.** Setup registered Form Studio's tools with the path in single quotes, which Windows keeps as part of the path, so Claude Code could not start them and setup reported it could not find them. Setup now quotes the path the Windows way and repairs a registration that has the quotes. The same applies to Codex.
 - **No more console windows.** On Windows, every program Form Studio starts in the background (installers, checks, engines) now runs without opening a console window.
 - **The study library installs on Windows.** Two files in the library pack had a ":" in their folder name, which Windows does not allow. The pack is fixed on GitHub (form-library 1.0.1), so this works in 1.0.0 too.
+- **Fresher statistics, at the pace the maintainer sets.** How often each kind of statistics is sent (the anonymous count; design use, app use and problems for those who share) now follows a small signed schedule from the statistics service: hourly, daily or off per kind. By default the shared summaries go hourly (today so far, replaced each hour) instead of once a day. It only sets the pace of what you allowed: it never turns anything on and never adds a field, and off, in your settings or in the schedule, always wins. A schedule that cannot be read or does not verify leaves the defaults. See docs/PRIVACY.md, "How often".
 
 ## 1.0.0 (2026-12-02)
 
