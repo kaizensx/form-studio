@@ -1,0 +1,1 @@
+flaky retry: test_viewport_parts_calm (viewport_parts_calm.py) passed on the retry; the first run: FAIL journey_setup (11.4s)  screenshot: /home/runner/work/_temp/ui-shots/fail-viewport_parts_calm-journey_setup.png  tree: /home/runner/work/_temp/ui-shots/fail-viewport_parts_calm-journey_setup.json
