@@ -6,8 +6,11 @@ unless the user asks for it.
 """
 __version__ = "1.0.1"
 
-from . import _quiet as _q          # noqa: E402  no console windows for child programs on Windows
-_q.install()
+try:                                 # no console windows for child programs on Windows
+    from . import _quiet as _q        # noqa: E402
+    _q.install()
+except ImportError:                   # a partial copy of the package (an engine environment's engine_src) runs without it
+    pass
 
 
 def shown_version(version: str | None = None) -> str:

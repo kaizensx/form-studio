@@ -65,7 +65,7 @@ except Exception:
 # imports the engine's code from these files, shipped as plain source under engine_src/ (never on the app's own path).
 # CADFit (form/recon/cadfit, CC BY-NC 4.0, included with its author's permission) ships whole, LICENSE and
 # PERMISSION.md included; no compiled file.
-ENGINE_SRC = [(ROOT / "form" / "__init__.py", "engine_src/form"),
+ENGINE_SRC = [(ROOT / "form" / "__init__.py", "engine_src/form"), (ROOT / "form" / "_quiet.py", "engine_src/form"),
               (ROOT / "form" / "recon" / "__init__.py", "engine_src/form/recon")]
 ENGINE_SRC += [(p, "engine_src/form/recon/learned") for p in sorted((ROOT / "form" / "recon" / "learned").glob("*.py"))]
 for sub in ("", "vendor"):

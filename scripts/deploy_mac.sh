@@ -17,6 +17,8 @@ DEST_APP="/Applications/$APP"
 OLD_APP=/Applications/FORM.app
 "$PY" -m pip --version >/dev/null 2>&1 || true
 "$PY" -c "import PyInstaller" 2>/dev/null || uv pip install --python "$PY" pyinstaller
+# a bundle built without Qt starts nowhere: a fresh checkout's .venv has only what `uv run` synced
+"$PY" -c "import PySide6" 2>/dev/null || uv pip install --python "$PY" -e ".[app]"
 VER=$("$PY" -c "import form; print(form.__version__)")
 echo "Building Form Studio $VER"
 rm -rf "dist/$APP"
