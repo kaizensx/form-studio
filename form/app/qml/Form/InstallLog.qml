@@ -18,8 +18,11 @@ Column {
     readonly property var steps: job && job.steps ? job.steps : []
     readonly property int done: steps.filter(function (s) { return s.state === "done" }).length
     readonly property int failed: steps.filter(function (s) { return s.state === "failed" }).length
-    readonly property var now: { for (var i = 0; i < steps.length; i++) if (steps[i].state === "running" || steps[i].state === "needs_user") return steps[i]; return null }
+    // the step being worked on; a step waiting for the person only when nothing else runs (waiting does not hold up the rest)
+    readonly property var now: { for (var i = 0; i < steps.length; i++) if (steps[i].state === "running") return steps[i]
+        for (var j = 0; j < steps.length; j++) if (steps[j].state === "needs_user") return steps[j]; return null }
     readonly property var you: job && job.waiting_for_you ? job.waiting_for_you : null     // hands-free setup paused for the person
+    readonly property bool onlyYou: !!job && !!job.only_waiting                             // nothing else left: the clock is stopped
     readonly property bool auto: !!job && job.kind === "auto"
     readonly property bool running: !!job && job.state === "running"
     function items(n) { return n === 1 ? "1 item" : n + " items" }
@@ -37,11 +40,12 @@ Column {
                 name: lg.failed ? "circle_alert" : lg.job && lg.job.state === "cancelled" ? "circle_x" : "circle_check"
                 color: lg.failed ? Theme.signal : lg.job && lg.job.state === "cancelled" ? Theme.ink3 : Theme.pass }
             Txt { font.weight: Theme.wMedium; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap
-                text: !lg.job ? "" : lg.you ? "Waiting for you · " + lg.label(lg.you) : lg.running && lg.auto ? "Setting up " + Math.min(lg.steps.length, lg.done + lg.failed + 1) + " of " + lg.steps.length + (lg.now ? " · " + lg.label(lg.now) : "") + lg.pct
+                text: !lg.job ? "" : lg.you && (lg.onlyYou || !lg.now || lg.now.state !== "running") ? "Waiting for you: " + lg.label(lg.you) + ", or Skip" : lg.running && lg.auto ? "Setting up " + Math.min(lg.steps.length, lg.done + lg.failed + 1) + " of " + lg.steps.length + (lg.now ? " · " + lg.label(lg.now) : "") + lg.pct
                     : lg.running ? "Installing " + Math.min(lg.steps.length, lg.done + lg.failed + 1) + " of " + lg.steps.length + (lg.now ? " · " + lg.label(lg.now) : "") + lg.pct
                     : lg.failed ? lg.items(lg.failed) + " did not install" : lg.job.state === "cancelled" ? "Cancelled. " + lg.done + " of " + lg.steps.length + " installed"
                     : "Installed " + lg.done + " of " + lg.steps.length }
-            Txt { kind: "fine"; mono: true; anchors.verticalCenter: parent.verticalCenter; visible: !!lg.job; text: lg.job ? Math.round(lg.job.seconds) + " s" : "" }
+            // the clock counts only the time Form Studio itself works: it stops while only the person can move the setup on
+            Txt { kind: "fine"; mono: true; anchors.verticalCenter: parent.verticalCenter; visible: !!lg.job; text: lg.job ? Math.round(lg.job.seconds) + " s" + (lg.onlyYou ? " · paused" : "") : "" }
             Tag { visible: !!lg.job && lg.job.fake; text: "simulated"; kind: "simulated"; anchors.verticalCenter: parent.verticalCenter } }
         Btn { small: true; kind: "quiet"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             icon: lg.open ? "chevron_up" : "chevron_down"; text: (lg.open ? "Hide the log" : "Show the log") + " · " + lg.lines.length
@@ -73,11 +77,17 @@ Column {
             Row { spacing: 8
                 Icon { name: lg.you && lg.you.action && lg.you.action.kind === "signin" ? "shield_check" : "download"; size: 14; color: Theme.amber; anchors.verticalCenter: parent.verticalCenter }
                 Txt { font.weight: Theme.wSemi; anchors.verticalCenter: parent.verticalCenter
-                    text: lg.you ? (lg.you.action && lg.you.action.kind === "signin" ? "Sign in to continue" : "Install " + lg.label(lg.you) + " to continue") : "" } }
+                    text: !lg.you ? "" : "Waiting for you: " + (lg.you.action && lg.you.action.kind === "signin" ? "sign in" : lg.you.action && lg.you.action.kind === "command" ? "run one command" : "install " + lg.label(lg.you)) + ", or Skip" } }
             Txt { kind: "fine"; tone: 2; width: parent.width; text: lg.you && lg.you.action ? lg.you.action.text : "" }
+            // a registration Form Studio could not do: the exact command, ready to copy (this installation's path)
+            Repeater { model: lg.you && lg.you.action && lg.you.action.commands ? lg.you.action.commands : []
+                Rectangle { required property var modelData; width: yt.width; height: cmdTxt.implicitHeight + 16; radius: Theme.rSm; color: Theme.glassWell; border.color: Theme.rule
+                    Txt { id: cmdTxt; x: 10; y: 8; width: parent.width - 96; mono: true; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; text: parent.modelData }
+                    Btn { small: true; kind: "quiet"; icon: "copy"; text: "Copy"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                        onClicked: { Bridge.copy(parent.modelData); Store.toast("Copied the command") } } } }
             Row { spacing: 8
                 Btn { small: true; kind: "primary"; icon: "external_link"; visible: !!lg.you && !!lg.you.action && !!lg.you.action.url
-                    text: lg.you && lg.you.action && lg.you.action.kind === "signin" ? "Open the sign-in page" : "Open the download page"
+                    text: lg.you && lg.you.action && lg.you.action.kind === "signin" ? "Open the sign-in page" : lg.you && lg.you.action && lg.you.action.kind === "command" ? "How to do it by hand" : "Open the download page"
                     onClicked: Bridge.openLink(lg.you.action.url) }
                 Btn { small: true; kind: "quiet"; text: "Skip this"; onClicked: Store.skipInstall(lg.you.id) }
                 Row { spacing: 6; anchors.verticalCenter: parent.verticalCenter

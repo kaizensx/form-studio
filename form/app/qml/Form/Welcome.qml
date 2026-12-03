@@ -291,7 +291,9 @@ Rectangle {
                                 Rectangle { visible: ir.index > 0; width: parent.width; height: 1; color: Theme.rule }
                                 Item { x: 18; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
                                     Icon { visible: !!ir.st && ir.st.state === "done"; anchors.centerIn: parent; name: "circle_check"; size: 16; color: Theme.pass }
-                                    Spinner { visible: !!ir.st && (ir.st.state === "running" || ir.st.state === "needs_user"); anchors.centerIn: parent; size: 12 }
+                                    Spinner { visible: !!ir.st && ir.st.state === "running"; anchors.centerIn: parent; size: 12 }
+                                    // waiting for the person, not working: no spinner
+                                    Icon { visible: !!ir.st && ir.st.state === "needs_user"; anchors.centerIn: parent; name: "pause"; size: 14; color: Theme.amber }
                                     Rectangle { visible: !ir.st || ["waiting", "failed", "skipped", "cancelled"].indexOf(ir.st.state) >= 0; anchors.centerIn: parent; width: 8; height: 8; radius: 4
                                         color: ir.st && ir.st.state === "failed" ? Theme.signal : Theme.ink3 } }
                                 Column { x: 50; width: parent.width - 50 - 140; anchors.verticalCenter: parent.verticalCenter; spacing: 2
@@ -299,7 +301,7 @@ Rectangle {
                                     Txt { kind: "fine"; tone: 2; width: parent.width; wrapMode: Text.NoWrap; elide: Text.ElideRight
                                         text: ir.st && ir.st.message ? ir.st.message : ir.modelData.why } }
                                 Txt { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; kind: "fine"; mono: true
-                                    text: ir.st ? (ir.st.state === "needs_user" ? "your turn" : ir.st.state) : ir.modelData.installable ? (ir.modelData.size || "")
+                                    text: ir.st ? (ir.st.state === "needs_user" ? "waiting for you" : ir.st.state) : ir.modelData.installable ? (ir.modelData.size || "")
                                         : ir.modelData.plan && ir.modelData.plan.kind === "login" || ir.modelData.id.indexOf(".signin") > 0 ? "sign-in" : "download page" }
                             }
                         }

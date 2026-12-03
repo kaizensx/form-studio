@@ -39,8 +39,7 @@ def run(ui):
     ui.check(all(i in ids or i in ticked for i in steps), "nothing that was not listed")
     # it stops for the sign-in and says so
     ui.wait_until(lambda: ui.find(name="installYourTurn") is not None, 60, "the sign-in pause")
-    ui.expect("Sign in to continue")
-    ui.expect("Waiting for you")
+    ui.expect("Waiting for you: sign in, or Skip")
     ui.shot("install-your-turn")
     w = ui.js("Store.installJob.waiting_for_you")
     ui.eq((w["id"], w["action"]["kind"]), ("claude.signin", "signin"), "waiting for the sign-in")

@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Callable
 
 CLAUDE_DOCS = "https://code.claude.com/docs/en/setup"       # the official install page (docs.claude.com redirects here)
+MCP_DOCS = "https://github.com/kaizensx/form-studio/blob/main/docs/MCP.md"   # adding Form Studio's tools to an agent by hand
 PARTS_PINS = ("bd_warehouse==0.4.0", "py_gearworks==0.0.24")  # the same pins as the [parts] extra in pyproject.toml
 KERNEL_PIN = "build123d==0.13.0"
 DEFAULT_TIMEOUT_S = 1800
@@ -146,6 +147,30 @@ def ensure_user_bin_on_path() -> None:
     parts = os.environ.get("PATH", "").split(os.pathsep)
     if d not in parts and Path(d).is_dir():
         os.environ["PATH"] = os.pathsep.join([d] + [p for p in parts if p])
+
+
+def _same_dir(a: Path | str | None, b: Path | str | None) -> bool:
+    if not a or not b:
+        return False
+    try:
+        return Path(a).resolve() == Path(b).resolve()
+    except OSError:
+        return str(a) == str(b)
+
+
+def path_note(exe: str, command: str) -> str:
+    """What a row says when `exe` lives in a folder the person's terminal may not have on PATH: ~/.local/bin (the
+    official Claude Code installer, and other publishers' install scripts) or npm's global folder (Codex, Gemini CLI
+    and the other npm CLIs). On Windows the folder is added to the user PATH (form/userpath.py); on macOS and Linux
+    the row says the one line that adds it. "" when nothing needs saying."""
+    from . import userpath
+    folder = Path(exe).parent
+    if not (_same_dir(folder, user_bin()) or _same_dir(folder, userpath.npm_bin())):
+        return ""
+    try:
+        return userpath.note(str(folder), f"`{command}`")
+    except Exception:                                    # noqa: BLE001 (a PATH check must never break detection)
+        return ""
 
 
 def _pretend_missing(sid: str) -> bool:
@@ -252,7 +277,8 @@ def _d_claude(cfg, ctx) -> Found:
         return Found("missing", "Not found. Chat can run Claude Code on your own account, or any other agent you choose.")
     code, out = _run([exe, "--version"], timeout=20)
     v = out.splitlines()[0].strip() if code == 0 and out else ""
-    return Found("ok", (v or "installed") + f" · {exe}", version=v, path=exe)
+    note = path_note(exe, "claude")
+    return Found("ok", (v or "installed") + f" · {exe}" + (f". {note}" if note else ""), version=v, path=exe)
 
 
 def _d_signin(cfg, ctx) -> Found:
@@ -424,14 +450,31 @@ def _m_signin(platform, ctx) -> list[Method]:
 def _m_agent(aid: str):
     def methods(platform, ctx) -> list[Method]:
         it = _agents(ctx).get(aid)
+        docs = _open(MCP_DOCS, "How to add Form Studio's tools by hand")
         if it is None or it.fix is None:
-            return [_open("https://github.com/kaizensx/form-studio/blob/main/docs/MCP.md", "How to add Form Studio's tools")]
+            return [docs]
         f = it.fix
         if f.action:
             return [Method("edit", f.summary, kind="action", action=f.action,
-                           note="Edits that file directly. A backup copy is saved next to it first.")]
-        return [Method("register", f.summary, commands=list(f.commands), note=f.note)]
+                           note="Edits that file directly. A backup copy is saved next to it first."), docs]
+        return [Method("register", f.summary, commands=list(f.commands), note=f.note), docs]
     return methods
+
+
+def by_hand(sw: Software, platform: str | None = None, ctx: dict | None = None) -> list[str]:
+    """What the person runs (or adds) themselves when Form Studio could not register its tools with an agent: the
+    same commands Form Studio ran, with this installation's path, quoted for this computer's shell (setup._arg). For an
+    agent configured by a JSON file, the entry to add to it. [] for anything else."""
+    if not sw.id.startswith("agent."):
+        return []
+    it = _agents(ctx if ctx is not None else {}).get(sw.id)
+    if it is None or it.fix is None:
+        return []
+    if it.fix.commands:
+        return list(it.fix.commands)
+    from . import setup
+    entry = {"command": setup.mcp_command(), **({"args": setup.mcp_args()} if setup.mcp_args() else {})}
+    return [f'{it.fix.summary}: "mcpServers": {{"form": {json.dumps(entry)}}}']
 
 
 def _d_cli(cli: str, label: str):
@@ -440,12 +483,32 @@ def _d_cli(cli: str, label: str):
         from .agents import ADAPTERS
         ad = ADAPTERS.get(cli)
         exe = ad.executable(cfg) if ad else shutil.which(cli)
+        if not exe and _npm_on_path((ad.cli if ad else "") or cli):               # `npm install -g` put it in a folder this app's PATH lacks
+            exe = ad.executable(cfg) if ad else shutil.which(cli)
         if not exe:
             return Found("missing", f"Not found. Form Studio works without it; {label} is one more agent to choose in chat.")
         code, out = _run([exe, "--version"], timeout=30)
         v = out.strip().splitlines()[-1].strip() if code == 0 and out.strip() else ""
-        return Found("ok", (v or "installed") + f" · {exe}", version=v, path=exe)
+        note = path_note(exe, (ad.cli if ad else "") or cli)
+        return Found("ok", (v or "installed") + f" · {exe}" + (f". {note}" if note else ""), version=v, path=exe)
     return detect
+
+
+def _npm_on_path(cli: str) -> bool:
+    """npm's global folder holds `cli` but is not on this process's PATH: put it there (Form Studio's own process
+    only; the person's terminal is path_note's business). True when PATH changed."""
+    from . import userpath
+    d = userpath.npm_bin()
+    if d is None:
+        return False
+    names = (f"{cli}.cmd", f"{cli}.exe", cli) if platform_key() == "windows" else (cli,)
+    if not any((d / n).is_file() for n in names):
+        return False
+    parts = os.environ.get("PATH", "").split(os.pathsep)
+    if str(d) in parts:
+        return False
+    os.environ["PATH"] = os.pathsep.join([str(d)] + [p for p in parts if p])
+    return True
 
 
 def _m_npm_cli(package: str, brew_cask: str, docs: str):
@@ -871,6 +934,7 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
                      "version": f.version, "homepage": sw.homepage, "one_of": sw.one_of, "needs": list(sw.needs),
                      "methods": [m.public() for m in ms], "plan": chosen.public() if chosen else None,
                      "manual": manual(sw, platform, ctx) if f.status != "ok" else "",
+                     "by_hand": by_hand(sw, platform, ctx) if f.status != "ok" else [],
                      "installable": bool(chosen) and (f.status in ("missing", "warn") or offer) and chosen.kind != "login",
                      "absent": sw.id.startswith("agent.") and f.status == "info"})
         try:                                             # the Modules page: label, purpose, size, state
@@ -1147,6 +1211,10 @@ class Job:
                     continue
                 if ok:
                     ok, msg = self._verify(sw, msg)
+                if not ok:
+                    hand = by_hand(sw)
+                    if hand:                              # never a dead end: the command to run, and the page
+                        msg = f"{msg}. Run it yourself in a terminal: {' , then '.join(hand)} (how: {MCP_DOCS})"
                 step.update(state="done" if ok else "failed", message=msg)
                 self.say(sw.id, ("Done: " if ok else "Failed: ") + msg, "note" if ok else "err")
             self._prefetch_clean()
@@ -1652,9 +1720,22 @@ def _fake_s() -> float:
         return 6.0
 
 
+class _Wait:
+    """A step that waits for the person (a download page, a sign-in, a command to run by hand). It is checked every
+    poll while the other steps go on; steps that need it wait behind it."""
+
+    def __init__(self, sw: Software, step: dict, action: dict, login=None):
+        self.sw, self.step, self.action, self.login = sw, step, action, login
+        self.t0 = time.time()
+
+
 class AutoJob(Job):
-    """Installs, signs in and waits for downloads, one item after another. Step states: waiting | running |
-    needs_user (the person has to do something; `action` says what) | done | failed | skipped | cancelled."""
+    """Installs, signs in and waits for downloads. Step states: waiting | running | needs_user (the person has to do
+    something; `action` says what) | done | failed | skipped | cancelled.
+
+    A step that needs the person does not hold up the others: it waits (checked every poll_s) while every other step
+    runs; a step that needs it (claude.signin after claude) waits behind it. While only such steps are left, the
+    elapsed clock (`seconds`) stops: the 3200 s the owner once saw counted the time the setup waited for him."""
 
     def __init__(self, cfg: dict, ids: list[str], installer: "Installer | None" = None, poll_s: float = AUTO_POLL_S,
                  wait_s: float = AUTO_WAIT_S, timeout_s: float = DEFAULT_TIMEOUT_S, on_done=None):
@@ -1663,41 +1744,73 @@ class AutoJob(Job):
         self.kind = "auto"
         self.installer, self.poll_s, self.wait_s = installer, poll_s, wait_s
         self._skip: set = set()
+        self._waits: dict[str, _Wait] = {}
+        self._paused = 0.0                                # seconds spent with only waiting steps left
+        self._paused_since: float | None = None
         for s in self.steps:
             s.update(action=None, commands=[])
 
     def skip(self, sid: str) -> None:
         self._skip.add(sid)
 
+    # -- the clock --
+    def _pause(self, on: bool) -> None:
+        now = time.time()
+        with self._lock:
+            if on and self._paused_since is None:
+                self._paused_since = now
+            elif not on and self._paused_since is not None:
+                self._paused += now - self._paused_since
+                self._paused_since = None
+
     def public(self, start: int = 0) -> dict:
         out = super().public(start)
+        with self._lock:
+            paused = self._paused + ((self.ended or time.time()) - self._paused_since if self._paused_since else 0.0)
+        out["seconds"] = round(max(0.0, (self.ended or time.time()) - self.started - paused), 1)
         out["kind"] = "auto"
-        out["waiting_for_you"] = next((s for s in out["steps"] if s["state"] == "needs_user"), None)
+        waiting = [s for s in out["steps"] if s["state"] == "needs_user"]
+        out["waiting_for_you"] = waiting[0] if waiting else None
+        out["waiting"] = waiting
+        out["only_waiting"] = self.state == "running" and self._paused_since is not None   # the clock is stopped
         return out
 
+    # -- run --
     def run(self) -> None:
         try:
             ensure_user_bin_on_path()
             pre = self._prefetch()
-            for step, (sw, _m) in zip(self.steps, self.pairs):
+            pending = list(zip(self.steps, self.pairs))
+            while pending or self._waits:
                 if self._cancel.is_set():
-                    step.update(state="cancelled", message="not started")
-                    continue
-                if sw.id in self._skip:
-                    step.update(state="skipped", message="skipped")
-                    continue
-                if pre.get(sw.id):
-                    step.update(state="failed", message=pre[sw.id], action=None)
-                    self.say(sw.id, "Not done: " + pre[sw.id], "err")
-                    continue
-                step["state"] = "running"
-                ok, msg = self._auto_one(sw, step)
-                if self._cancel.is_set() and not ok:
-                    step.update(state="cancelled", message="cancelled", action=None)
-                    continue
-                if step["state"] != "skipped":
-                    step.update(state="done" if ok else "failed", message=msg, action=None)
-                    self.say(sw.id, ("Done: " if ok else "Not done: ") + msg, "note" if ok else "err")
+                    break
+                ran = False
+                for item in list(pending):
+                    step, (sw, _m) = item
+                    if self._cancel.is_set():
+                        break
+                    first = next((n for n in sw.needs if n in self._waits), None)
+                    if first:                             # needs a step that waits for the person: after it
+                        step["message"] = f"after {self._waits[first].sw.label}"
+                        continue
+                    pending.remove(item)
+                    ran = True
+                    self._start_one(sw, step, pre)
+                    self._poll_waits()                    # a sign-in done meanwhile lets its dependants run next
+                if self._cancel.is_set():
+                    break
+                if not ran:                               # every step left waits for the person, or behind one
+                    self._pause(True)                     # only the person can move it on: the clock stops
+                    self._cancel.wait(self.poll_s)
+                    self._poll_waits()
+            self._pause(False)
+            if self._cancel.is_set():
+                for w in list(self._waits.values()):
+                    self._end_wait(w, False, "cancelled", state="cancelled")
+                for step in self.steps:
+                    if step["state"] in ("waiting", "running", "needs_user"):
+                        step.update(state="cancelled", message="not started" if step["state"] == "waiting" else "cancelled",
+                                    action=None)
             self._prefetch_clean()
             self.after = {r["id"]: r for r in survey(self.cfg, only=[s["id"] for s in self.steps])}
             states = {s["state"] for s in self.steps}
@@ -1706,12 +1819,70 @@ class AutoJob(Job):
             self.state = "failed"
             self.say("_", f"{type(e).__name__}: {e}", "err")
         finally:
+            self._pause(False)
             self.ended = time.time()
             if self.on_done:
                 try:
                     self.on_done(self)
                 except Exception:
                     pass
+
+    def _start_one(self, sw: Software, step: dict, pre: dict) -> None:
+        if sw.id in self._skip:
+            step.update(state="skipped", message="skipped")
+            return
+        if pre.get(sw.id):
+            step.update(state="failed", message=pre[sw.id], action=None)
+            self.say(sw.id, "Not done: " + pre[sw.id], "err")
+            return
+        self._pause(False)
+        step["state"] = "running"
+        res = self._auto_one(sw, step)
+        if isinstance(res, _Wait):
+            return                                        # checked by _poll_waits from now on
+        self._finish(sw, step, *res)
+
+    def _finish(self, sw: Software, step: dict, ok: bool, msg: str) -> None:
+        if self._cancel.is_set() and not ok:
+            step.update(state="cancelled", message="cancelled", action=None)
+            return
+        if step["state"] != "skipped":
+            step.update(state="done" if ok else "failed", message=msg, action=None)
+            self.say(sw.id, ("Done: " if ok else "Not done: ") + msg, "note" if ok else "err")
+
+    def _end_wait(self, w: _Wait, ok: bool, msg: str, state: str | None = None) -> None:
+        self._waits.pop(w.sw.id, None)
+        if w.login is not None and not ok and getattr(w.login, "state", "") == "running":
+            try:
+                w.login.cancel()
+            except Exception:                             # noqa: BLE001
+                pass
+        if state:
+            w.step.update(state=state, message=msg, action=None)
+            return
+        w.step["state"] = "running"
+        self._finish(w.sw, w.step, ok, msg)
+
+    def _poll_waits(self) -> None:
+        """Check every waiting step once."""
+        for w in list(self._waits.values()):
+            sw, action, login = w.sw, w.action, w.login
+            if sw.id in self._skip:
+                self.say(sw.id, "Skipped.", "note")
+                self._end_wait(w, False, "skipped", state="skipped")
+                continue
+            if login is not None and login.url and not action.get("url"):
+                action["url"] = login.url
+            if login is not None and login.state in ("failed", "cancelled"):
+                self._end_wait(w, False, login.message or "sign-in did not finish")
+                continue
+            f = Found("ok", "simulated") if os.environ.get("FORM_INSTALL_FAKE") and time.time() - w.t0 > _fake_s() \
+                else self._found(sw)
+            if f.status == "ok":
+                self._pause(False)
+                self._end_wait(w, True, f.detail or "found")
+            elif time.time() - w.t0 > self.wait_s:
+                self._end_wait(w, False, f"not there after {self.wait_s / 60:.0f} minutes")
 
     def _found(self, sw: Software) -> Found:
         if _pretend_missing(sw.id):
@@ -1721,7 +1892,8 @@ class AutoJob(Job):
         except Exception as e:
             return Found("warn", f"Could not check: {e}")
 
-    def _auto_one(self, sw: Software, step: dict) -> tuple[bool, str]:
+    def _auto_one(self, sw: Software, step: dict):
+        """(ok, message) when the step is finished, or a _Wait when it now waits for the person."""
         ctx: dict = {"cfg": self.cfg}
         if self._found(sw).status == "ok":
             return True, "already there"
@@ -1740,19 +1912,27 @@ class AutoJob(Job):
                 return ok, msg
             self.say(sw.id, f"{m.label} did not finish: {msg}", "note")
         page = manual(sw, ctx=ctx)
+        hand = by_hand(sw, ctx=ctx)
+        if hand:                                         # an agent registration: the command, and the page about it
+            why = "Form Studio could not do it by itself" if m is None else "the automatic step did not work"
+            return self._wait_for(sw, step, {"kind": "command", "url": page or MCP_DOCS, "commands": hand,
+                                             "short": "run the command shown in a terminal",
+                                             "text": f"Run this in a terminal to add {sw.label.replace('Form Studio tools in ', 'Form Studio to ')} "
+                                                     f"({why}): " + " , then ".join(hand) +
+                                                     ". The page explains it. Form Studio notices when it is done and continues."})
         if not page:
             return False, (m and "could not be installed here") or "Form Studio cannot install this by itself here"
         why = "Form Studio cannot install it by itself on this computer" if m is None else "the automatic install did not work"
-        return self._wait_for(sw, step, {"kind": "download", "url": page,
+        return self._wait_for(sw, step, {"kind": "download", "url": page, "short": f"install {sw.label} from its download page",
                                          "text": f"Download {sw.label} from its official page and install it ({why}). "
                                                  "Form Studio notices when it is there and continues."})
 
-    def _signin(self, sw: Software, step: dict) -> tuple[bool, str]:
+    def _signin(self, sw: Software, step: dict):
+        text = "Sign in to your Claude account in the browser page that opens. Form Studio continues when you are signed in."
         if os.environ.get("FORM_INSTALL_FAKE"):
             self.say(sw.id, "FORM_INSTALL_FAKE is set: the sign-in is simulated and ends by itself.", "note")
-            return self._wait_for(sw, step, {"kind": "signin", "url": "", "login": "",
-                                             "text": "Sign in to your Claude account in the browser page that opens. "
-                                                     "Form Studio continues when you are signed in."})
+            return self._wait_for(sw, step, {"kind": "signin", "url": "", "login": "", "short": "sign in in your browser",
+                                             "text": text})
         lj = None
         if self.installer is not None:
             try:
@@ -1763,33 +1943,19 @@ class AutoJob(Job):
         while lj is not None and not lj.url and lj.state == "running" and time.time() - t0 < 20 and not self._cancel.is_set():
             time.sleep(0.2)
         action = {"kind": "signin", "url": lj.url if lj else "", "login": lj.id if lj else "",
-                  "text": "Sign in to your Claude account in the browser page that opens. Form Studio continues when you are signed in."}
-        ok, msg = self._wait_for(sw, step, action, login=lj)
-        if not ok and lj is not None and lj.state == "running":
-            lj.cancel()
-        return ok, msg
+                  "short": "sign in in your browser", "text": text}
+        return self._wait_for(sw, step, action, login=lj)
 
-    def _wait_for(self, sw: Software, step: dict, action: dict, login=None) -> tuple[bool, str]:
-        step.update(state="needs_user", action=action)
-        self.say(sw.id, "Waiting for you: " + action["text"] + (f" ({action['url']})" if action.get("url") else ""), "note")
-        t0 = time.time()
-        while not self._cancel.is_set():
-            if sw.id in self._skip:
-                step.update(state="skipped", message="skipped", action=None)
-                self.say(sw.id, "Skipped.", "note")
-                return False, "skipped"
-            if login is not None and login.url and not action.get("url"):
-                action["url"] = login.url
-            if login is not None and login.state in ("failed", "cancelled"):
-                return False, login.message or "sign-in did not finish"
-            f = Found("ok", "simulated") if os.environ.get("FORM_INSTALL_FAKE") and time.time() - t0 > _fake_s() else self._found(sw)
-            if f.status == "ok":
-                step["state"] = "running"
-                return True, f.detail or "found"
-            if time.time() - t0 > self.wait_s:
-                return False, f"not there after {self.wait_s / 60:.0f} minutes"
-            self._cancel.wait(self.poll_s)
-        return False, "cancelled"
+    def _wait_for(self, sw: Software, step: dict, action: dict, login=None) -> _Wait:
+        """The step now waits for the person. It reads as such ("Waiting for you: …, or Skip"), and is checked on every
+        poll while the other steps go on."""
+        what = action.pop("short", "") or "finish it yourself"
+        step.update(state="needs_user", action=action, message=f"Waiting for you: {what}, or Skip")
+        self.say(sw.id, "Waiting for you: " + action["text"] + (f" ({action['url']})" if action.get("url") else "")
+                 + " Or skip it.", "note")
+        w = _Wait(sw, step, action, login)
+        self._waits[sw.id] = w
+        return w
 
 
 def _installer_auto(self: "Installer", ids: list[str] | None = None, start: bool = True, poll_s: float = AUTO_POLL_S) -> AutoJob:

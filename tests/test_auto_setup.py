@@ -103,14 +103,69 @@ class Auto(unittest.TestCase):
 
     def test_cancel_while_waiting(self):
         page = [Method("download", "Page", kind="open", url="https://example.invalid/y")]
-        inst = self.registry(fake("y", methods=page, group="slicer"), fake("z", group="slicer"))
+        inst = self.registry(fake("y", methods=page, group="slicer"), fake("z", found=[Found("ok", "here")], group="slicer"))
         job = inst.auto(["y", "z"], start=False, poll_s=0.05)
         threading.Thread(target=job.run, daemon=True).start()
-        self.assertTrue(wait(lambda: job.public()["waiting_for_you"] is not None))
+        self.assertTrue(wait(lambda: job.public()["only_waiting"]))
         job.cancel()
         self.assertTrue(wait(lambda: job.state != "running"))
         self.assertEqual(job.state, "cancelled")
-        self.assertEqual([s["state"] for s in job.steps], ["cancelled", "cancelled"])
+        self.assertEqual([s["state"] for s in job.steps], ["cancelled", "done"], "z did not wait behind y")
+
+    def test_a_waiting_row_does_not_hold_up_the_others_and_the_clock_stops(self):
+        """The owner saw 3200 s on a setup that only waited for him. A row that falls back to the person waits while
+        every other row runs; a row that needs it waits behind it; then the clock stops until the person acts."""
+        page = [Method("download", "Page", kind="open", url="https://example.invalid/p")]
+        app_marker, dep_marker = Path(self.tmp) / "app", Path(self.tmp) / "dep"
+        inst = self.registry(
+            fake("app", methods=page, marker=app_marker, label="Some App", group="slicer"),
+            fake("dep", [f"{PY} -c \"open(r'{dep_marker}', 'w').close()\""], marker=dep_marker, group="slicer", needs=("app",)),
+            fake("other", found=[Found("ok", "here")], group="slicer"))
+        job = inst.auto(["app", "dep", "other"], start=False, poll_s=0.05)
+        threading.Thread(target=job.run, daemon=True).start()
+        self.assertTrue(wait(lambda: job.public()["only_waiting"]))
+        p = job.public()
+        self.assertEqual([s["state"] for s in p["steps"]], ["needs_user", "waiting", "done"])
+        self.assertEqual(p["steps"][0]["message"], "Waiting for you: install Some App from its download page, or Skip")
+        self.assertEqual(p["steps"][1]["message"], "after Some App")
+        t = p["seconds"]
+        time.sleep(0.6)
+        self.assertLess(job.public()["seconds"] - t, 0.2, "the clock does not count while only the person can act")
+        app_marker.write_text("x", encoding="utf-8")
+        self.assertTrue(wait(lambda: job.state != "running"))
+        self.assertEqual([s["state"] for s in job.steps], ["done", "done", "done"], "dep ran once app was there")
+        self.assertTrue(dep_marker.exists())
+        self.assertLess(job.public()["seconds"], 5)
+
+    def test_an_agent_registration_that_fails_gives_the_command_and_the_page(self):
+        """agent.* had no page: the row said "could not be installed here". Now: docs/MCP.md and the exact command."""
+        from form import setup as setup_mod
+        cmd = f"{PY} -c \"import sys; sys.exit(2)\""
+        item = setup_mod.Item("agent.claude", "Claude Code", "missing", "not registered",
+                              setup_mod.Fix("Register Form Studio with Claude Code (user scope)", [cmd]))
+        sw = installer.Software("agent.claude", "Form Studio tools in Claude Code", "x", "recommended", "ai",
+                                lambda cfg, ctx: Found("missing", "no"), installer._m_agent("agent.claude"))
+        inst = self.registry(sw)
+        with mock.patch.object(setup_mod, "agent_items", return_value=[item]):
+            self.assertEqual(installer.manual(sw), installer.MCP_DOCS)
+            self.assertEqual(installer.by_hand(sw), [cmd])
+            job = inst.auto(["agent.claude"], start=False, poll_s=0.05)
+            threading.Thread(target=job.run, daemon=True).start()
+            self.assertTrue(wait(lambda: job.public()["waiting_for_you"] is not None))
+            w = job.public()["waiting_for_you"]
+            self.assertEqual((w["action"]["kind"], w["action"]["url"], w["action"]["commands"]),
+                             ("command", installer.MCP_DOCS, [cmd]))
+            self.assertIn(cmd, w["action"]["text"])
+            self.assertTrue(w["message"].startswith("Waiting for you: ") and w["message"].endswith(", or Skip"))
+            job.skip("agent.claude")
+            self.assertTrue(wait(lambda: job.state != "running"))
+            self.assertEqual(job.steps[0]["state"], "skipped")
+            # an Install press (a plain job) that fails says the same instead of a dead end
+            j = inst.install(["agent.claude"], start=False)
+            j.run()
+        self.assertEqual(j.steps[0]["state"], "failed")
+        self.assertIn(cmd, j.steps[0]["message"])
+        self.assertIn(installer.MCP_DOCS, j.steps[0]["message"])
 
     def test_signin_waits_for_the_login_job(self):
         sw = installer.Software("claude.signin", "Claude sign-in", "x", "recommended", "ai",
