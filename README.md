@@ -1084,7 +1084,7 @@ form app
 
 Download [`FormStudio-windows-x64-setup.exe`](https://github.com/kaizensx/form-studio/releases/latest/download/FormStudio-windows-x64-setup.exe) and run the setup. It installs for your user, without admin rights, and adds Form Studio to the Start menu. While the app is unsigned, SmartScreen asks first: choose **More info** › **Run anyway**.
 
-Portable: [`FORM-windows-x64.zip`](https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip). Extract all first, then run `FORM.exe`; it needs the `_internal` folder next to it, so it does not start from inside the zip. If it does not open, see [It does not open](docs/APP.md#it-does-not-open).
+Portable: [`FORM-windows-x64-portable.zip`](https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64-portable.zip). Extract all first, then run `FORM.exe`; it needs the `_internal` folder next to it, so it does not start from inside the zip. If it does not open, see [It does not open](docs/APP.md#it-does-not-open).
 
 Or from a terminal:
 

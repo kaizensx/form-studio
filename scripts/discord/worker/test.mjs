@@ -102,7 +102,7 @@ await t("/help, /download, /docs and /bug answer in plain text", async () => {
   assert.match(noEmbeds(await send(cmd("help"))).data.content, /Where to go/);
   const dl = noEmbeds(await send(cmd("download")));
   assert.equal(dl.data.components[0].components.length, 5);
-  assert.match(dl.data.content, /FORM-macos-arm64\.zip[\s\S]*FORM-windows-x64\.zip[\s\S]*FORM-linux-x64\.tar\.gz/);
+  assert.match(dl.data.content, /FORM-macos-arm64\.zip[\s\S]*FORM-windows-x64-portable\.zip[\s\S]*FORM-linux-x64\.tar\.gz/);
   assert.ok(dl.data.content.length <= 2000);
   const docs = noEmbeds(await send(cmd("docs")));
   assert.equal((docs.data.content.match(/^- \[/gm) || []).length, C.docs_pages.length);

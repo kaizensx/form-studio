@@ -13,7 +13,7 @@ Download the bundle for your system from the [latest release](https://github.com
 | macOS, Apple Silicon | `FORM-macos-arm64.zip` | Unzip, then right-click **Form Studio.app** › **Open** |
 | macOS, Intel | `FORM-macos-x64.zip` | The same |
 | Windows 10 and 11 | `FormStudio-windows-x64-setup.exe` | Run the setup (per user, no admin); in SmartScreen choose **More info** › **Run anyway** |
-| Windows, portable | `FORM-windows-x64.zip` | Extract all first, then run `FORM.exe`: it needs the `_internal` folder next to it |
+| Windows, portable | `FORM-windows-x64-portable.zip` | Extract all first, then run `FORM.exe`: it needs the `_internal` folder next to it |
 | Linux x64 | `FORM-linux-x64.tar.gz` | Unpack and run `FORM/FORM` |
 
 On first start a launcher asks three things. **What do you want to make?** shows a card for each thing Form Studio

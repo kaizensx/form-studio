@@ -34,7 +34,7 @@ jobs:
         include:
           - { name: macOS arm64, os: macos-latest, asset: FORM-macos-arm64.zip, app: Form Studio.app }
           - { name: macOS x64, os: macos-15-intel, asset: FORM-macos-x64.zip, app: Form Studio.app }
-          - { name: Windows x64, os: windows-latest, asset: FORM-windows-x64.zip, app: FORM/FORM.exe }
+          - { name: Windows x64, os: windows-latest, asset: FORM-windows-x64-portable.zip, app: FORM/FORM.exe }
           - { name: Linux x64, os: ubuntu-22.04, asset: FORM-linux-x64.tar.gz, app: FORM/FORM }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

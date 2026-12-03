@@ -31,7 +31,7 @@ The script installs its package installer if it is missing (after asking), then 
 
 Your projects and settings live outside the program folder, so updating or uninstalling keeps them.
 
-For a portable copy, download `FORM-windows-x64.zip` instead. Extract all first, then run `FORM.exe`: it needs the `_internal` folder next to it and does not start from inside the zip.
+For a portable copy, download `FORM-windows-x64-portable.zip` instead. Extract all first, then run `FORM.exe`: it needs the `_internal` folder next to it and does not start from inside the zip.
 
 Or from a terminal:
 
