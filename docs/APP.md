@@ -23,6 +23,29 @@ download updates as you tick. **Your agent** picks who designs with you: an agen
 when you have to sign in or download something, and carries on once that is done. Nothing is downloaded before that
 step. Change any of it later in Settings › General › Set up for.
 
+### It does not open
+
+Every start writes a short startup log: what was loaded, the graphics mode chosen, how long each step took, and the
+full error when something fails. The last five starts are kept.
+
+| System | Startup log |
+|---|---|
+| Windows | `%LOCALAPPDATA%\Form Studio\logs` |
+| macOS | `~/Library/Logs/Form Studio` |
+| Linux | `~/.local/state/form-studio/logs` |
+
+When a start fails, Form Studio says so in a system dialog with the log's location. To look without opening the app,
+run `FORM.exe --diagnose` (in CMD, `start /wait FORM.exe --diagnose`): it prints the versions, the graphics backends
+the system offers and where the log is. Attach the log when you [report it](https://github.com/kaizensx/form-studio/issues).
+
+- **Extract the whole zip first.** `FORM.exe` needs the `_internal` folder beside it; started from inside the zip,
+  it cannot find it.
+- **SmartScreen:** choose **More info**, then **Run anyway**.
+- **No window, a virtual machine or Remote Desktop:** a window that does not draw on the GPU is started again once in
+  safe graphics, and that choice is kept. Ask for it with `FORM.exe --safe-graphics` (the 3D view becomes sheets);
+  `--gpu-graphics` tries the GPU again.
+- **A second click** while it starts brings the running window to the front; it does not start another copy.
+
 ### From Python
 
 ```bash

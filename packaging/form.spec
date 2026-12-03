@@ -120,6 +120,10 @@ EXCLUDE = ["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtW
 
 a = Analysis([str(ROOT / "packaging" / "entry.py")], pathex=[str(ROOT)], binaries=binaries, datas=datas,
              hiddenimports=hidden, excludes=EXCLUDE, noarchive=False)
+if sys.platform == "win32":     # the MSVC runtime, always (packaging/winruntime.py): without it nothing starts
+    sys.path.insert(0, str(ROOT / "packaging"))
+    from winruntime import missing_runtime
+    a.binaries += missing_runtime(a.binaries)
 pyz = PYZ(a.pure)
 icon = str(ROOT / "form" / "app" / "assets" / ("icon.icns" if sys.platform == "darwin" else "icon.ico"))
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="FORM", console=False, icon=icon,

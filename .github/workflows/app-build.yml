@@ -123,6 +123,25 @@ jobs:
           # the Bench's example pictures: rendered by Form Studio from its bundled samples, only when one is stale
           "$PY" scripts/bench_examples.py --if-stale
           "$PY" -m PyInstaller packaging/form.spec --noconfirm
+      - name: Diagnose the packaged app
+        # FORM --diagnose answers without opening a window (what a person runs when the app does not open): it must
+        # exit 0, print its report and write its startup log
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then BIN="dist/Form Studio.app/Contents/MacOS/FORM"
+          elif [ "$RUNNER_OS" = "Windows" ]; then BIN=dist/FORM/FORM.exe
+          else BIN=dist/FORM/FORM; fi
+          export FORM_LOG_DIR="$RUNNER_TEMP/form-logs" FORM_DIAGNOSE_OUT="$RUNNER_TEMP/diagnose.txt" FORM_NO_DIALOG=1
+          set +e
+          "$BIN" --diagnose
+          rc=$?
+          set -e
+          echo "exit code: $rc"
+          cat "$FORM_DIAGNOSE_OUT"
+          [ "$rc" -eq 0 ] || { echo "--diagnose did not exit 0."; exit 1; }
+          grep -q "^startup log: " "$FORM_DIAGNOSE_OUT"
+          ls "$FORM_LOG_DIR"/diagnose-*.log || { echo "--diagnose wrote no startup log."; exit 1; }
+          "$BIN" --version | tee "$RUNNER_TEMP/version.txt"
       - name: Start the packaged app
         # Proves the bundle launches on this platform: the window loads, the engine answers, the CAD kernel starts.
         # Runners have no GPU, so interface warnings are printed but do not fail the build; not starting does.
