@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.0.2 (unreleased)
+## 1.0.2 (2026-12-03)
+
+Fixes for agents and updates on Windows, plus an easier way to connect agents.
+
+**Windows, from 1.0.0 or 1.0.1: install this version with the installer, once.** The updater in 1.0.0 and 1.0.1 cannot put an update in place on Windows (Restart to update closes the app and nothing changes). Download `FormStudio-windows-x64-setup.exe` from this release and run it; your projects and settings stay where they are (`%USERPROFILE%\FORM`). From 1.0.2 on, updates install from inside the app. macOS and Linux update from inside the app as before.
 
 - **The start window shows the logo, not a black box.** On Windows the small window that appears while Form Studio starts stayed black: its drawing code failed on its first line. It now draws the logo and "Starting Form Studio…" before the rest of the start begins.
 - **The chat finds every agent you have installed.** Started from the Dock, Finder or the Start menu, Form Studio got a minimal PATH, so agents installed with Homebrew, npm, nvm, Volta, Bun or an install script showed as not installed although they worked in a terminal. Form Studio now looks where a new terminal looks (the login shell's PATH on macOS and Linux, the user and system PATH on Windows) and in the usual install folders, and the agents it starts get the same PATH.
