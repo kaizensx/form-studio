@@ -1,4 +1,5 @@
-# Weekly dependency updates, as grouped pull requests against dev (where all work lands first).
+# Weekly dependency updates, as grouped pull requests against dev (where all work lands first). None is merged as it
+# is: dependabot-land.yml applies a green one to dev as a commit of kaizensx and closes it, so no bot is a contributor.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -10,8 +11,8 @@ updates:
     cooldown:
       default-days: 7          # let a new release settle for a week before it is proposed
     groups:
-      # minor and patch releases of actions together, in one pull request that can merge itself once CI passes
-      # (dependabot-auto-merge.yml); a major release comes on its own, for a person to read
+      # minor and patch releases of actions together, in one pull request that lands by itself once CI passes
+      # (dependabot-land.yml); a major release comes on its own, for a person to read
       actions:
         patterns: ["*"]
         update-types: [minor, patch]

@@ -1,0 +1,102 @@
+name: Dependabot land
+
+# Dependabot opens its pull requests against dev (.github/dependabot.yml) and keeps its alerts, but none of its pull
+# requests is merged as it is: that would make dependabot[bot] an author on dev and main, and the contributors are
+# people. Instead, for each green Dependabot pull request (scripts/ci/dependabot_land.py: every check passed; an update
+# of GitHub Actions without a major version, or any one named by hand), this workflow
+#   1. applies the pull request's diff to dev as a new commit authored and committed by kaizensx,
+#   2. pushes it to dev with the owner's token (FORM_OPS_TOKEN; the owner may push to dev past its ruleset); when that
+#      push is refused, it opens a pull request from the owner's token and merges it with a squash commit, whose
+#      author is kaizensx (GitHub's web-flow commits it),
+#   3. closes the Dependabot pull request with a short comment and deletes its branch.
+# Without FORM_OPS_TOKEN it lands nothing and says so. ci.yml's "Only kaizensx commits" step checks every push.
+#
+# Scheduled runs use the copy of this file on main. By hand: Actions › Dependabot land › Run workflow, with a pull
+# request number for a Python, npm or major update a person has read (it still has to be green).
+on:
+  schedule:
+    - cron: "37 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Land this Dependabot pull request (number; empty for every automatic one)
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: dependabot-land
+  cancel-in-progress: false
+
+jobs:
+  land:
+    if: github.repository == 'kaizensx/form-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read           # reading the pull requests and their checks; every write uses the owner's token
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - name: The green Dependabot pull requests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          case "${PR:-}" in ''|*[!0-9]*) PR=0;; esac
+          python3 scripts/ci/dependabot_land.py plan --pr "$PR" --out "$RUNNER_TEMP/plan.json"
+      - name: Apply each as a commit of kaizensx on dev, then close it
+        env:
+          OWNER_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          source scripts/ci/as_owner.sh
+          if [ "$(jq length "$RUNNER_TEMP/plan.json")" = 0 ]; then echo "Nothing to land."; exit 0; fi
+          if [ -z "$OWNER_TOKEN" ]; then
+            echo "::warning::FORM_OPS_TOKEN is not set: nothing lands (only kaizensx commits reach dev)."; exit 0
+          fi
+          owner_git_identity
+          apply() {   # $1 number, $2 title: dev as it is now, with the pull request's diff, committed as kaizensx
+            git fetch -q --depth=1 "https://github.com/$REPO.git" "+refs/heads/dev:refs/remotes/origin/dev"
+            git switch -q -C "land-$1" origin/dev
+            GH_TOKEN="$OWNER_TOKEN" gh api -H "Accept: application/vnd.github.diff" "repos/$REPO/pulls/$1" > "$RUNNER_TEMP/pr.diff"
+            git apply --index "$RUNNER_TEMP/pr.diff" || return 1
+            git commit -q -m "$2 (#$1)" -m "Dependabot's update from pull request #$1, applied as a commit of kaizensx (dependabot-land.yml)."
+          }
+          while read -r row; do
+            N=$(jq -r .number <<<"$row"); TITLE=$(jq -r .title <<<"$row"); HEAD=$(jq -r .head <<<"$row")
+            echo "::group::#$N $TITLE"
+            if ! apply "$N" "$TITLE"; then
+              echo "::warning::#$N does not apply to dev as it is now: left open for Dependabot to rebase."; echo "::endgroup::"; continue
+            fi
+            how=""
+            for _ in 1 2; do
+              if owner_only git_push "$REPO" "HEAD:refs/heads/dev"; then how="pushed to dev as $(git rev-parse --short HEAD)"; break; fi
+              apply "$N" "$TITLE" || break            # dev moved meanwhile: once more on the new dev
+            done
+            if [ -z "$how" ]; then
+              # the push was refused (the ruleset, or a race): a pull request of the owner's, squash-merged as kaizensx
+              apply "$N" "$TITLE" || { echo "::warning::#$N no longer applies."; echo "::endgroup::"; continue; }
+              branch="deps/pr-$N"
+              owner_only git_push "$REPO" "+HEAD:refs/heads/$branch"
+              url=$(owner_only gh pr create --repo "$REPO" --base dev --head "$branch" --title "$TITLE" \
+                --body "Dependabot's update from #$N, as a commit of kaizensx (dependabot-land.yml).")
+              if owner_only gh pr merge "$url" --squash --delete-branch --admin \
+                 || owner_only gh pr merge "$url" --squash --delete-branch --auto; then
+                how="merged as a squash commit of kaizensx through $url"
+              else
+                echo "::warning::#$N: $url could not be merged; it waits there."; how="opened as $url"
+              fi
+            fi
+            owner_only gh pr close "$N" --repo "$REPO" --delete-branch \
+              --comment "Landed on dev as a commit of kaizensx ($how). Dependabot's own commits are not merged here; see dependabot-land.yml." \
+              || owner_only gh api -X DELETE "repos/$REPO/git/refs/heads/$HEAD" || true
+            echo "- #$N $TITLE: $how" >> "$GITHUB_STEP_SUMMARY"
+            echo "::endgroup::"
+          done < <(jq -c '.[]' "$RUNNER_TEMP/plan.json")
