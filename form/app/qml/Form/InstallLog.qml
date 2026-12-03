@@ -28,6 +28,17 @@ Column {
     function items(n) { return n === 1 ? "1 item" : n + " items" }
     function label(s) { var it = Store.softwareItem(s.id); return it ? it.label : s.id }
     readonly property var failedStep: { for (var i = 0; i < steps.length; i++) if (steps[i].state === "failed") return steps[i]; return null }
+    // Skip on a failed item: set up without it; the card no longer lists it (Settings › Modules still can install it)
+    property var skippedFailed: ({})
+    readonly property var failedSteps: steps.filter(function (s) { return s.state === "failed" && !skippedFailed[(job ? job.id : "") + "/" + s.id] })
+    readonly property int skippedN: steps.filter(function (s) { return s.state === "skipped" || (s.state === "failed" && !!skippedFailed[(job ? job.id : "") + "/" + s.id]) }).length
+    function skipFailed(id) { var m = Object.assign({}, skippedFailed); m[(job ? job.id : "") + "/" + id] = true; skippedFailed = m }
+    // Retry runs the same kind of job again, for the items that failed only, in the same place
+    function retry(ids) {
+        if (!ids.length || Store.installing) return
+        if (auto) Store.runSetup(ids, Store.installFrom)
+        else Store.installSoftware(ids, Store.installFrom)
+    }
     readonly property string pct: now && now.progress >= 0 ? " · " + now.progress + "%" : ""
     visible: !!job && Store.installFrom === place
     spacing: 8
@@ -37,22 +48,53 @@ Column {
         Row { spacing: 8; anchors.verticalCenter: parent.verticalCenter
             Spinner { visible: lg.running; size: 13; anchors.verticalCenter: parent.verticalCenter }
             Icon { visible: !lg.running; size: 14; anchors.verticalCenter: parent.verticalCenter
-                name: lg.failed ? "circle_alert" : lg.job && lg.job.state === "cancelled" ? "circle_x" : "circle_check"
-                color: lg.failed ? Theme.signal : lg.job && lg.job.state === "cancelled" ? Theme.ink3 : Theme.pass }
+                name: lg.failedSteps.length ? "circle_alert" : lg.job && lg.job.state === "cancelled" ? "circle_x" : lg.done === 0 && lg.skippedN ? "skip_forward" : "circle_check"
+                color: lg.failedSteps.length ? Theme.signal : lg.job && lg.job.state === "cancelled" || (lg.done === 0 && lg.skippedN) ? Theme.ink3 : Theme.pass }
             Txt { font.weight: Theme.wMedium; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap
                 text: !lg.job ? "" : lg.you && (lg.onlyYou || !lg.now || lg.now.state !== "running") ? "Waiting for you: " + lg.label(lg.you) + ", or Skip" : lg.running && lg.auto ? "Setting up " + Math.min(lg.steps.length, lg.done + lg.failed + 1) + " of " + lg.steps.length + (lg.now ? " · " + lg.label(lg.now) : "") + lg.pct
                     : lg.running ? "Installing " + Math.min(lg.steps.length, lg.done + lg.failed + 1) + " of " + lg.steps.length + (lg.now ? " · " + lg.label(lg.now) : "") + lg.pct
-                    : lg.failed ? lg.items(lg.failed) + " did not install" : lg.job.state === "cancelled" ? "Cancelled. " + lg.done + " of " + lg.steps.length + " installed"
-                    : "Installed " + lg.done + " of " + lg.steps.length }
+                    : lg.failedSteps.length ? lg.items(lg.failedSteps.length) + " did not install" : lg.job.state === "cancelled" ? "Cancelled. " + lg.done + " of " + lg.steps.length + " installed"
+                    : lg.skippedN && lg.done === 0 ? "Skipped " + lg.items(lg.skippedN)
+                    : "Installed " + lg.done + " of " + lg.steps.length + (lg.skippedN ? " · " + lg.skippedN + " skipped" : "") }
             // the clock counts only the time Form Studio itself works: it stops while only the person can move the setup on
             Txt { kind: "fine"; mono: true; anchors.verticalCenter: parent.verticalCenter; visible: !!lg.job; text: lg.job ? Math.round(lg.job.seconds) + " s" + (lg.onlyYou ? " · paused" : "") : "" }
             Tag { visible: !!lg.job && lg.job.fake; text: "simulated"; kind: "simulated"; anchors.verticalCenter: parent.verticalCenter } }
         Btn { small: true; kind: "quiet"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             icon: lg.open ? "chevron_up" : "chevron_down"; text: (lg.open ? "Hide the log" : "Show the log") + " · " + lg.lines.length
             onClicked: Store.installLogOpen = !Store.installLogOpen } }
-    // why it did not install, when one item failed: nothing was changed, and Install tries again
-    Txt { visible: !lg.running && !!lg.failedStep && lg.failed === 1 && !!lg.failedStep.message; width: parent.width; kind: "fine"; color: Theme.signal
-        text: lg.failedStep ? lg.failedStep.message + ". Nothing was changed; press Install to try again." : "" }
+    // What did not install, each with why and what to do: Retry, its download page, the command to run by hand. A
+    // failure never pauses setup: the rest finished, and nothing here holds Form Studio up.
+    Rectangle { objectName: "installFailed"; visible: !lg.running && lg.failedSteps.length > 0; width: parent.width
+        height: fc.implicitHeight + 24; radius: 14; color: Theme.alpha(Theme.signal, 0.07)
+        Column { id: fc; x: 14; y: 12; width: parent.width - 28; spacing: 10
+            Item { width: parent.width; height: 24
+                Row { spacing: 8; anchors.verticalCenter: parent.verticalCenter
+                    Icon { name: "circle_alert"; size: 14; color: Theme.signal; anchors.verticalCenter: parent.verticalCenter }
+                    Txt { font.weight: Theme.wSemi; anchors.verticalCenter: parent.verticalCenter
+                        text: lg.items(lg.failedSteps.length) + " did not install. Everything else is set up." } }
+                Btn { objectName: "installRetryAll"; visible: lg.failedSteps.length > 1; small: true; kind: "primary"; icon: "refresh_cw"
+                    text: "Retry all"; enabled: !Store.installing; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    onClicked: lg.retry(lg.failedSteps.map(function (s) { return s.id })) } }
+            Repeater { model: lg.failedSteps
+                Column { id: fr; required property var modelData; width: fc.width; spacing: 6
+                    readonly property var help: modelData.help || ({})
+                    Txt { width: parent.width; font.weight: Theme.wMedium; text: lg.label(fr.modelData) }
+                    Txt { width: parent.width; kind: "fine"; tone: 2; text: fr.modelData.message || "It did not finish." }
+                    Repeater { model: fr.help.commands || []
+                        Rectangle { required property var modelData; width: fr.width; height: fcmd.implicitHeight + 16; radius: Theme.rSm; color: Theme.glassWell; border.color: Theme.rule
+                            Txt { id: fcmd; x: 10; y: 8; width: parent.width - 96; mono: true; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; text: parent.modelData }
+                            Btn { small: true; kind: "quiet"; icon: "copy"; text: "Copy"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                                onClicked: { Bridge.copy(parent.modelData); Store.toast("Copied the command") } } } }
+                    Row { spacing: 8
+                        Btn { objectName: "installRetry"; small: true; kind: lg.failedSteps.length > 1 ? "quiet" : "primary"; icon: "refresh_cw"; text: "Retry"
+                            enabled: !Store.installing; onClicked: lg.retry([fr.modelData.id]) }
+                        Btn { objectName: "installFailedSkip"; small: true; kind: "quiet"; text: "Skip"
+                            tip: "Go on without it. Settings › Modules can install it later."; onClicked: lg.skipFailed(fr.modelData.id) }
+                        Btn { objectName: "installFailedPage"; small: true; kind: "quiet"; icon: "external_link"; visible: !!fr.help.url
+                            text: (fr.help.commands || []).length ? "How to do it by hand" : "Download page"
+                            onClicked: Bridge.openLink(fr.help.url) }
+                        Btn { small: true; kind: "quiet"; icon: "list"; text: lg.open ? "Hide the log" : "Show the log"
+                            onClicked: Store.installLogOpen = !Store.installLogOpen } } } } } }
     // one segment per item. The model is the count, so a poll that brings the same steps again keeps the segments
     // (and the travelling light) instead of making them anew every 400 ms
     Row { width: parent.width; spacing: 4
@@ -60,7 +102,8 @@ Column {
             Rectangle { id: seg; required property int index
                 readonly property var modelData: lg.steps[index] || ({ id: "", state: "" })
                 width: (lg.width - (lg.steps.length - 1) * 4) / Math.max(1, lg.steps.length); height: 4; radius: 2
-                color: modelData.state === "done" ? Theme.pass : modelData.state === "failed" ? Theme.signal : modelData.state === "needs_user" ? Theme.amber
+                color: modelData.state === "done" ? Theme.pass : modelData.state === "failed" && !lg.skippedFailed[(lg.job ? lg.job.id : "") + "/" + modelData.id] ? Theme.signal
+                    : modelData.state === "failed" ? Theme.ink4 : modelData.state === "needs_user" ? Theme.amber
                     : modelData.state === "skipped" ? Theme.ink4 : modelData.state === "running" ? Theme.alpha(Theme.datum, 0.3) : Theme.rule2
                 Behavior on color { Tint { duration: Theme.base } }
                 // the item being installed: a light that travels, because how long a download takes is not known

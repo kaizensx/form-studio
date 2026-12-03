@@ -19,6 +19,7 @@ Development switches (screenshots and tests; they install nothing):
     FORM_INSTALL_FAKE=<seconds>         every install command is replaced by a harmless stand-in that prints
                                         a few lines for that long. The log says so on its first line.
     FORM_SETUP_PRETEND_MISSING=a,b      report these registry ids as not installed (e.g. claude,slicer.bambu)
+    FORM_INSTALL_FAKE_FAIL=a,b          with FORM_INSTALL_FAKE: these ids fail their install (screenshots of a failure)
     FORM_INSTALL_MOCK_DOWNLOADS=1       downloads Form Studio makes itself (the CADEvolve corpus) are served from a
                                         small local stand-in instead of the network; the result says so
 
@@ -1255,6 +1256,8 @@ class Job:
                     ok, msg = self._verify(sw, msg)
                 if not ok:
                     hand = by_hand(sw)
+                    page = manual(sw) if sw.by_hand_ok else ""
+                    step["help"] = {"url": page or (MCP_DOCS if hand else ""), "commands": list(hand or [])}
                     if hand:                              # never a dead end: the command to run, and the page
                         msg = f"{msg}. Run it yourself in a terminal: {' , then '.join(hand)} (how: {MCP_DOCS})"
                 step.update(state="done" if ok else "failed", message=msg)
@@ -1288,6 +1291,9 @@ class Job:
         return False, "the command finished, but Form Studio still cannot find it. " + f.detail
 
     def _one(self, sw: Software, m: Method) -> tuple[bool, str]:
+        if os.environ.get("FORM_INSTALL_FAKE") and sw.id in os.environ.get("FORM_INSTALL_FAKE_FAIL", "").split(","):
+            self.say(sw.id, "FORM_INSTALL_FAKE_FAIL names it: a simulated failure.", "note")
+            return False, "the download did not finish (simulated)"
         if m.kind == "action":
             if os.environ.get("FORM_INSTALL_FAKE"):
                 self.say(sw.id, "FORM_INSTALL_FAKE is set: simulated, no file was changed.", "note")
@@ -1635,6 +1641,11 @@ def run_blocking(cfg: dict, ids: list[str], methods: dict | None = None, echo: C
                 taskstore.progress(l["text"])
             seen = p["next"]
             if p["state"] != "running":
+                for st in p["steps"]:                    # in a terminal there is no card: what failed and where to get it
+                    if st["state"] == "failed" and echo:
+                        url = (st.get("help") or {}).get("url")
+                        echo(f"  Did not install {st['id']}: {st.get('message', '')}"
+                             + (f" (get it from {url})" if url else "") + ". Run `form setup` again to retry.")
                 return job
             time.sleep(0.2)
     except KeyboardInterrupt:
@@ -1955,20 +1966,29 @@ class AutoJob(Job):
             self.say(sw.id, f"{m.label} did not finish: {msg}", "note")
         if not sw.by_hand_ok:                           # nothing to download by hand: say why, the person retries
             reason = msg if m is not None else "Form Studio cannot install it here"
-            return False, (f"{reason}. Nothing else is needed: try again later with Retry. "
+            return False, (f"{reason}. Nothing to download by hand. "
                            f"{'Form Studio works fully without it.' if sw.level == 'optional' else ''}").strip()
         page = manual(sw, ctx=ctx)
         hand = by_hand(sw, ctx=ctx)
+        if m is not None:
+            # The automatic step failed. A failure never pauses setup: the step ends with its reason and what to do by
+            # hand (the command, or the page, also on the row in Settings › Modules), and every other step goes on.
+            # Waiting for the person is only for steps that need them by design (a sign-in, an app Form Studio
+            # cannot install on this computer).
+            step["help"] = {"url": page or (MCP_DOCS if hand else ""), "commands": list(hand or [])}
+            if hand:
+                return False, f"{msg}. Run it yourself in a terminal: {' , then '.join(hand)} (how: {page or MCP_DOCS})"
+            return False, msg or "could not be installed here"            # the card offers Retry and the page
         if hand:                                         # an agent registration: the command, and the page about it
-            why = "Form Studio could not do it by itself" if m is None else "the automatic step did not work"
+            why = "Form Studio could not do it by itself"
             return self._wait_for(sw, step, {"kind": "command", "url": page or MCP_DOCS, "commands": hand,
                                              "short": "run the command shown in a terminal",
                                              "text": f"Run this in a terminal to add {sw.label.replace('Form Studio tools in ', 'Form Studio to ')} "
                                                      f"({why}): " + " , then ".join(hand) +
                                                      ". The page explains it. Form Studio notices when it is done and continues."})
         if not page:
-            return False, (m and "could not be installed here") or "Form Studio cannot install this by itself here"
-        why = "Form Studio cannot install it by itself on this computer" if m is None else "the automatic install did not work"
+            return False, "Form Studio cannot install this by itself here"
+        why = "Form Studio cannot install it by itself on this computer"
         return self._wait_for(sw, step, {"kind": "download", "url": page, "short": f"install {sw.label} from its download page",
                                          "text": f"Download {sw.label} from its official page and install it ({why}). "
                                                  "Form Studio notices when it is there and continues."})

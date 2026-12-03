@@ -2,8 +2,10 @@
 
 ## 1.0.3 (2026-12-03)
 
-The study library never leaves you stuck.
+Setup never stops on a failure, and the study library never leaves you stuck.
 
+- **A failed install never pauses setup.** When an item could not be installed, setup used to wait on "Waiting for you: install it, or Skip" until you acted. Now the item ends as not installed, everything else carries on, and setup finishes. Waiting is only for what needs you by design: a sign-in, or an app Form Studio cannot install on your computer.
+- **Every failure says why, with Retry and Skip.** A card under the setup lists each item that did not install, with the reason, **Retry** (that item again, in the same place), **Skip** (go on without it; Settings › Modules can install it later), its download page or the command to run by hand, and **Retry all** when several failed. It replaces the toast that covered the launcher's own button. In a terminal, `form setup` prints the same.
 - **Study-only sets finish when a source is gone.** One GitHub repository on the list was deleted by its author, and on Windows its failed download stopped the whole fetch. The fetch now skips a source that is gone or down, names it, and fetches and indexes the rest (study library 1.0.3). Form Studio takes the newest library release's fetch script, checked against its manifest, so the fix arrives without downloading the 1.2 GB library again.
 - **No dead-end download page.** When the study library or the study-only sets could not be installed, setup asked you to download them from a page and install them by hand, which cannot be done. It now says what went wrong, with Retry; Form Studio works fully without them.
 - **The Study-only sets row says what was skipped.** When a publisher could not be reached, Settings › Modules names that set, and fetching again tries it.

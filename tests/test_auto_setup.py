@@ -87,19 +87,21 @@ class Auto(unittest.TestCase):
         self.assertEqual((job.state, job.steps[0]["state"]), ("done", "done"))
         self.assertIsNone(job.public()["waiting_for_you"])
 
-    def test_a_failed_command_falls_back_to_waiting_for_the_page(self):
-        marker = Path(self.tmp) / "x"
+    def test_a_failed_command_never_pauses_setup(self):
+        """A failure ends its step with the reason, Retry and the download page; setup never waits on it (a user's
+        setup sat on "Waiting for you: install …, or Skip" after one download failed)."""
+        marker, other = Path(self.tmp) / "x", Path(self.tmp) / "y"
         ms = [Method("cmd", "Test", commands=[f"{PY} -c \"import sys; sys.exit(3)\""]),
               Method("download", "Page", kind="open", url="https://example.invalid/x")]
-        inst = self.registry(fake("x", methods=ms, marker=marker, group="slicer"))
-        job = inst.auto(["x"], start=False, poll_s=0.05)
-        threading.Thread(target=job.run, daemon=True).start()
-        self.assertTrue(wait(lambda: job.public()["waiting_for_you"] is not None))
-        self.assertIn("did not work", job.public()["waiting_for_you"]["action"]["text"])
-        job.skip("x")
-        self.assertTrue(wait(lambda: job.state != "running"))
-        self.assertEqual(job.steps[0]["state"], "skipped")
-        self.assertEqual(job.state, "done")                                          # skipping is not a failure
+        ok = [Method("cmd", "Ok", commands=[f"{PY} -c \"open(r'{other}', 'w').write('x')\""])]
+        inst = self.registry(fake("x", methods=ms, marker=marker, group="slicer"), fake("y", methods=ok, marker=other))
+        job = inst.auto(["x", "y"], start=False, poll_s=0.05)
+        job.run()
+        self.assertEqual([s["state"] for s in job.steps], ["failed", "done"])          # the other one still installs
+        self.assertIsNone(job.public()["waiting_for_you"])
+        self.assertEqual(job.steps[0]["help"], {"url": "https://example.invalid/x", "commands": []})
+        self.assertEqual(job.steps[0]["message"], "exited with 3")                      # the reason; Retry is the card's
+        self.assertEqual(job.state, "failed")                                         # said, never waited on
 
     def test_data_only_form_studio_installs_never_sends_you_to_a_page(self):
         """The study library and its study sets are downloaded and checked by Form Studio itself: there is nothing to
@@ -116,7 +118,7 @@ class Auto(unittest.TestCase):
         self.assertIsNone(job.public()["waiting_for_you"])
         st = job.steps[0]
         self.assertEqual(st["state"], "failed")
-        self.assertIn("Retry", st["message"])
+        self.assertIn("Nothing to download by hand", st["message"])
         pub = job.public()
         self.assertNotIn("example.invalid", str(pub["steps"]) + str(pub["log"]))
         self.assertEqual(pub["after"]["lib"]["manual"], "")                        # no "Get it" / "Download page"
@@ -175,15 +177,12 @@ class Auto(unittest.TestCase):
             self.assertEqual(installer.by_hand(sw), [cmd])
             job = inst.auto(["agent.claude"], start=False, poll_s=0.05)
             threading.Thread(target=job.run, daemon=True).start()
-            self.assertTrue(wait(lambda: job.public()["waiting_for_you"] is not None))
-            w = job.public()["waiting_for_you"]
-            self.assertEqual((w["action"]["kind"], w["action"]["url"], w["action"]["commands"]),
-                             ("command", installer.MCP_DOCS, [cmd]))
-            self.assertIn(cmd, w["action"]["text"])
-            self.assertTrue(w["message"].startswith("Waiting for you: ") and w["message"].endswith(", or Skip"))
-            job.skip("agent.claude")
             self.assertTrue(wait(lambda: job.state != "running"))
-            self.assertEqual(job.steps[0]["state"], "skipped")
+            self.assertIsNone(job.public()["waiting_for_you"])                         # a failure never waits
+            st = job.steps[0]
+            self.assertEqual(st["state"], "failed")
+            self.assertEqual(st["help"], {"url": installer.MCP_DOCS, "commands": [cmd]})
+            self.assertIn(cmd, st["message"])
             # an Install press (a plain job) that fails says the same instead of a dead end
             j = inst.install(["agent.claude"], start=False)
             j.run()

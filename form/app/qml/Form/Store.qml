@@ -2340,8 +2340,10 @@ QtObject {
             if (installFrom === "connect") _connectInstalled(j)
             installPick = ({})
             checkSoftware(); checkSetup(); reloadStudio()
-            toast(j.state === "done" ? "Installed" : j.state === "cancelled" ? "Install cancelled" : "Some installs failed",
-                  j.state === "done" ? "Each item was checked again." : j.state === "cancelled" ? "" : "The log shows what happened.", j.state === "failed")
+            // a failure is said by the install log's card where the job was started (why, Retry, the page); a toast on
+            // top of it covered the launcher's own button
+            if (j.state !== "failed")
+                toast(j.state === "done" ? "Installed" : "Install cancelled", j.state === "done" ? "Each item was checked again." : "")
         }, function () { _installPoll.restart() })
     }
     function startClaudeLogin() {
