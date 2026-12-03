@@ -2548,10 +2548,15 @@ QtObject {
         for (var i = 0; i < ms.length; i++) if (ms[i].id === k) return ms[i]
         return null
     }
-    function look(part) {                      // { color, material, own } as drawn and printed
+    // { color, material, own } as drawn and printed. With a feature and the engine view (view.looks: the design's
+    // appearance zones and the looks its mesh textures imply, form/appearance.py), a colour the person set still wins,
+    // then the feature's look (a carbon texture is carbon), then the material's colour.
+    function look(part, feature, view) {
         var a = appearance, own = part && a.parts ? (a.parts[part] || {}) : {}
         var mat = material(own.material) || material(a.material)
-        return { color: own.color || a.color || (mat ? mat.color : null), material: mat ? mat.id : null, own: !!(own.color || own.material) }
+        var z = feature && view && view.looks ? view.looks[feature] : null
+        return { color: own.color || a.color || (z && z.color) || (mat ? mat.color : null), material: mat ? mat.id : null,
+                 own: !!(own.color || own.material), finish: z ? z.finish || null : null }
     }
     function setLook(part, color, material) {  // undefined keeps, null clears
         var body = { part: part || "" }
@@ -2876,6 +2881,14 @@ QtObject {
                 s.conv = Object.assign({}, s.conv, c) }, function () {})
             loadConvs()
             var alts = (r.alternatives || []).length
+            // the engine runs the proposing conversation once more with "Picked B. Continue with the rest of the
+            // request" (form/concepts.py continue_after_pick): the open conversation shows that run; when it could not
+            // start (the agent was still answering), the message waits in the box
+            var cont = r.continued || null
+            if (cont && cont.conversation && cont.conversation === convId) {
+                if (cont.sent) { chatBusy = true; talkOpen = true; _chatPoll.restart() }
+                else if (cont.message && cont.why === "running") chatPrefill(cont.message)
+            }
             return reloadStudio().then(function () { return open(project) }).then(function () {
                 buildTick++
                 toast("Continuing with " + (r.group && r.group.name ? r.group.name : "the concept you picked"),

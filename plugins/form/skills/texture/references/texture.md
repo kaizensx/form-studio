@@ -20,6 +20,14 @@ TEXTURE, two honest tiers
     facing="out" = only the outside of a shell, edge_falloff mm at borders and creases.
     region=((x0, y0, z0), (x1, y1, z1)) keeps it to a box (the flanks of a mouse, a band on a lofted face that is one
     feature), exclude=(box, ...) keeps areas smooth (a logo field, a seal face).
+    The look goes with it. A texture is relief, not colour: a carbon weave in clay grey reads as rough grey
+    plastic. Give the textured features their material's look in appearance():
+        def appearance(self, v):
+            return [{"features": ["grip"], "finish": "carbon", "color": "#2a2c30"}]
+    carbon/weave -> finish "carbon" (#2a2c30, clear coat); wood -> {"material": "oak"} or "walnut". When the design
+    names none for those features, carbon and weave textures get the carbon look and wood gets oak by default
+    (form/appearance.py TEXTURE_LOOKS), in the viewport, the GLB, photos and game assets; a zone of the design's own
+    for those features overrides it. Leather, knurl, cells and the other patterns imply no material: set one.
     Seeing it: the six-view sheet draws a 270 mm helmet at about 0.5 mm a pixel, so a 0.25 mm weave is invisible
     there; it shows in render_photo close-ups and in the app. Do not deepen it past what the material would have
     to make it show in the sheet.

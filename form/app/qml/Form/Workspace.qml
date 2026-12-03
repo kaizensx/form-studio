@@ -476,7 +476,8 @@ Item {
             altK: !Store.compare && Store.peek && Store.peek.on ? 1 : 0
             wipeX: Store.compare ? wipe.at : -1
             // colours and materials: re-made whenever the design's appearance or the catalogue changes
-            colorOf: { var a = Store.appearance, c = Store.materialCat; return function (part) { return Store.look(part).color || "" } }
+            colorOf: { var a = Store.appearance, c = Store.materialCat, m = vp.model
+                       return function (part, feature) { return Store.look(part, feature, m).color || "" } }
             // what the HUD leaves free (lay, below): the camera keeps the part there and eases when it changes
             insetLeft: lay.left; insetTop: lay.top; insetRight: centre.width - lay.right; insetBottom: centre.height - lay.bottom
             // The build's frame is taken the moment a build-up starts, at once and before its first feature is drawn, so

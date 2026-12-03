@@ -995,12 +995,13 @@ Item {
     // Hover is the same idea, fainter, and immediate.
     function rimColor(id) { return id === selected ? Qt.rgba(0.42, 0.85, 0.7, 1) : id === hovered ? Qt.rgba(0.30, 0.30, 0.28, 1) : Qt.rgba(0, 0, 0, 1) }
     function partColor(id, part) {
-        var b = colorOf(part || "")
+        var b = colorOf(part || "", id)
         if (!b) return id === selected ? "#b9e8d7" : flagged.indexOf(id) >= 0 ? "#a9bff5" : id === hovered ? "#f1eee6" : "#d8d3c8"
         return id === selected ? Qt.tint(b, "#9065d4b0") : flagged.indexOf(id) >= 0 ? Qt.tint(b, "#80a9bff5") : id === hovered ? Qt.lighter(b, 1.12) : b
     }
-    // colours of the design and its parts (Store.look: the part's own, else the design's, else its material's); none = clay
-    property var colorOf: function (part) { return "" }
+    // colours of the design and its parts (Store.look: the part's own, else the design's, else the feature's look from
+    // the design's appearance zones or its mesh texture (model.looks), else its material's); none = clay
+    property var colorOf: function (part, feature) { return "" }
     function edgeColor(part) {               // the kernel's edges stay readable on a dark part
         var c = colorOf(part || "")
         if (!c) return "#2b2925"
