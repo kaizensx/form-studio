@@ -17,6 +17,7 @@ ready to cut. It never publishes anything; maintainers turn it into the CHANGELO
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -214,13 +215,39 @@ def cmd_draft(a) -> int:
     if a.dry_run:
         print(body)
         return 0
+    write_draft(gh, existing, body, a.base)
+    log(f"draft release updated: {len(prs)} pull requests since {since_tag}")
+    return 0
+
+
+def write_draft(gh: GitHub, existing: dict | None, body: str, base: str) -> None:
+    """Create or update the draft. The owner's token (FORM_OWNER_TOKEN, the FORM_OPS_TOKEN secret) writes it when it is
+    set and can, so the owner's account is its author; a draft the bot made earlier is then made again by the owner.
+    Without that token, or when it cannot write here, the workflow's own token does it as before."""
+    new = {"tag_name": DRAFT_TAG, "target_commitish": base, "name": DRAFT_NAME, "body": body, "draft": True}
+    owner_token = os.environ.get("FORM_OWNER_TOKEN", "")
+    if owner_token:
+        owner = GitHub(token=owner_token, repo=gh.repo)
+        bot_draft = bool(existing) and str((existing.get("author") or {}).get("login", "")).endswith("[bot]")
+        try:
+            if existing and not bot_draft:
+                owner.request("PATCH", gh.r(f"/releases/{existing['id']}"), {"body": body})
+            else:
+                owner.request("POST", gh.r("/releases"), new)
+        except RuntimeError as e:
+            log(f"FORM_OPS_TOKEN could not write the draft here ({str(e).split(':', 1)[-1].strip()[:80]}); "
+                "the workflow's own token does it")
+        else:
+            if bot_draft:                    # the bot's draft, replaced by the owner's: removed once that exists
+                try:
+                    gh.request("DELETE", gh.r(f"/releases/{existing['id']}"))
+                except RuntimeError as e:
+                    log(f"the earlier draft {existing['id']} was not removed: {str(e)[:120]}")
+            return
     if existing:
         gh.request("PATCH", gh.r(f"/releases/{existing['id']}"), {"body": body})
     else:
-        gh.request("POST", gh.r("/releases"), {"tag_name": DRAFT_TAG, "target_commitish": a.base, "name": DRAFT_NAME,
-                                               "body": body, "draft": True})
-    log(f"draft release updated: {len(prs)} pull requests since {since_tag}")
-    return 0
+        gh.request("POST", gh.r("/releases"), new)
 
 
 def main(argv=None) -> int:

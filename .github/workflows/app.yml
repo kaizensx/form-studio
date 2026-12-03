@@ -149,18 +149,24 @@ jobs:
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
+          # the release is created with the owner's token when it is set and can, so kaizensx is its author;
+          # otherwise with the workflow's own (scripts/ci/as_owner.sh)
+          OWNER_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          BOT_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           # One release line: a tag vX.Y.Z makes a draft release, which the owner publishes. Any other tag is refused.
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a release tag (vX.Y.Z)"; exit 1; }
           VERSION="${TAG#v}"
+          source scripts/ci/as_owner.sh
           if gh release view "$TAG" >/dev/null 2>&1; then
             # only a draft (this workflow's own, from an earlier run of the tag) is updated; a published release of
             # the same tag is never touched: it is deleted by hand first, or the version is a new one
             DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft)
             [ "$DRAFT" = "true" ] || { echo "::error::$TAG is already a published release; nothing was uploaded"; exit 1; }
-            gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+            as_owner gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$TAG" dist/* --verify-tag --title "Form Studio $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --draft
+            # the empty draft first, then the files: each step is safe to repeat with the workflow's own token
+            as_owner gh release create "$TAG" --verify-tag --title "Form Studio $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --draft
           fi
+          as_owner gh release upload "$TAG" dist/* --clobber

@@ -144,6 +144,31 @@ class Data(unittest.TestCase):
         body = release_notes.draft_body([{"number": 3, "title": "Fix it", "labels": [{"name": "type:bug"}], "user": {"login": "a"}}], "v1")
         self.assertIn("### Fixed", body)
 
+    def test_draft_author(self):
+        """The owner's token writes the draft (and replaces the bot's); a refusal falls back to the workflow's token."""
+        calls = []
+
+        def fake(self, method, path, body=None, **_):
+            calls.append((self.token, method, path))
+            if self.token == "refused" and method != "GET":
+                raise RuntimeError(f"GitHub API {method} {path}: HTTP 403 no")
+            return {}
+
+        import os
+        from unittest import mock
+        bot = {"id": 7, "author": {"login": "github-actions[bot]"}}
+        cases = [("owner", None, [("owner", "POST", "/repos/r/releases")]),
+                 ("owner", bot, [("owner", "POST", "/repos/r/releases"), ("bot", "DELETE", "/repos/r/releases/7")]),
+                 ("owner", {"id": 8, "author": {"login": "kaizensx"}}, [("owner", "PATCH", "/repos/r/releases/8")]),
+                 ("refused", bot, [("refused", "POST", "/repos/r/releases"), ("bot", "PATCH", "/repos/r/releases/7")]),
+                 ("", None, [("bot", "POST", "/repos/r/releases")])]
+        with mock.patch.object(common.GitHub, "request", fake):
+            for token, existing, want in cases:
+                calls.clear()
+                with mock.patch.dict(os.environ, {"FORM_OWNER_TOKEN": token}), contextlib.redirect_stderr(io.StringIO()):
+                    release_notes.write_draft(common.GitHub(token="bot", repo="r"), existing, "b", "dev")
+                self.assertEqual(calls, want, token)
+
     def test_triage(self):
         p = triage.plan({"title": "fix(slicer): presets", "additions": 5, "deletions": 1, "labels": [],
                          "author_association": "CONTRIBUTOR", "user": {"login": "x"}, "assignees": []})

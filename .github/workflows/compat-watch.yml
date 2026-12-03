@@ -13,7 +13,9 @@ name: Compatibility watch
 #
 # Secrets (docs/WORKFLOW.md, "The compatibility watch and the radar"):
 #   FORM_OPS_TOKEN       fine-grained token: kaizensx/form-studio-modules (Contents: write) and kaizensx/form-studio-ops
-#                        (Issues: write). Without it the watch runs and keeps compat.json as an artifact only.
+#                        (Issues: write); on kaizensx/form-studio (Contents and Pull requests: write) it opens the
+#                        lock-bump pull request as kaizensx, else the workflow's own token does (scripts/ci/as_owner.sh).
+#                        Without it the watch runs and keeps compat.json as an artifact only.
 #   COMPAT_SIGNING_KEY   optional: the Ed25519 seed (hex) the list is signed with (scripts/compat/keygen.py).
 # Never a pass that did not run: no build, a failed download or a release without the adapter stay "untested".
 on:
@@ -243,10 +245,14 @@ jobs:
           "$PY" scripts/modules/publish_mirror.py --staging "$RUNNER_TEMP/mirror" --yes
       - name: Open the lock-bump pull request
         env:
-          GH_TOKEN: ${{ github.token }}
+          # pushed and opened with the owner's token when it is set and can, so kaizensx is the author and CI runs
+          # at once; otherwise with the workflow's own (scripts/ci/as_owner.sh)
+          OWNER_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          BOT_TOKEN: ${{ github.token }}
           TAG: ${{ steps.bump.outputs.tag }}
           REPO: ${{ github.repository }}
         run: |
+          source scripts/ci/as_owner.sh
           git config user.name "kaizensx"
           git config user.email "186626266+kaizensx@users.noreply.github.com"
           branch="compat-bump-${TAG#modules-}"
@@ -263,8 +269,8 @@ jobs:
           EOF
           )
           git commit -m "Modules: move to the newest versions that pass the compatibility watch ($TAG)"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$branch"
-          gh pr create --repo "$REPO" --base dev --head "$branch" --title "Modules: $TAG" --body "$body"
+          as_owner git_push "$REPO" "$branch"
+          as_owner gh pr create --repo "$REPO" --base dev --head "$branch" --title "Modules: $TAG" --body "$body"
 
   mirror:
     name: Every released lock still resolves
