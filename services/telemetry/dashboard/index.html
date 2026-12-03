@@ -38,13 +38,14 @@
       <nav class="tabs" id="tabs" aria-label="Pages"></nav>
       <div class="ctl">
         <div class="seg" id="range" role="group" aria-label="Days shown"></div>
+        <button class="icon-btn" id="refresh" type="button" aria-label="Refresh all numbers now" title="Refresh now (GitHub at most once a minute)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4.2h-4.2"/></svg></button>
         <button class="icon-btn" id="print" type="button" aria-label="Print or save as PDF" title="Print or save as PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17.5H4.5v-7a1.5 1.5 0 011.5-1.5h12a1.5 1.5 0 011.5 1.5v7H17M7 14h10v6.5H7z"/></svg></button>
         <button class="icon-btn" id="theme" type="button" aria-label="Switch between light and dark" title="Light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 3v18"/><path d="M12 3a9 9 0 010 18z" fill="currentColor" stroke="none"/></svg></button>
         <button class="btn ghost" id="signout" type="button">Sign out</button>
       </div>
     </div>
   </header>
-  <div class="wrap"><p id="status" class="status" role="status" aria-live="polite"></p></div>
+  <div class="wrap statusbar"><p id="status" class="status" role="status" aria-live="polite"></p><p id="fresh" class="fresh" aria-label="How fresh each source is"></p></div>
   <main id="main" class="wrap"></main>
   <footer class="foot wrap">
     <span>Private: opened with the owner's token. Aggregates only; no person can be picked out.</span>

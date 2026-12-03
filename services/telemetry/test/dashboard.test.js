@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker, { DASHBOARD_FILES, DASHBOARD_PAGES, daily, packDiff, tuningInputs, validateMarketing } from "../src/index.js";
 import { fakeAssets } from "./assets.js";
 import { makeD1 } from "./d1.js";
+import { fakeGitHub } from "./sample.js";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 const day = (n) => { const d = new Date(); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
@@ -72,7 +73,8 @@ describe("GET /dashboard", () => {
   });
 
   it("still needs the token for every data route", async () => {
-    for (const p of ["/v1/stats", "/v1/stats/algorithm", "/v1/stats/growth", "/v1/stats/marketing"]) {
+    env.UPSTREAM_FETCH = fakeGitHub();
+    for (const p of ["/v1/stats", "/v1/stats/algorithm", "/v1/stats/growth", "/v1/stats/marketing", "/v1/stats/live", "/v1/stats/github", "/v1/stats/github?refresh=1"]) {
       expect((await call("GET", p)).status, p).toBe(401);
       expect((await call("GET", p, undefined, { authorization: "Bearer wrong" })).status, p).toBe(401);
       expect((await call("GET", p, undefined, TOKEN)).status, p).toBe(200);

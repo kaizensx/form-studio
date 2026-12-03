@@ -505,6 +505,32 @@ class ResetInput(unittest.TestCase):
         self.assertLess(wf.index("Reset refused (confirmation missing)"), wf.index("- name: Cloudflare credentials present?"))
 
 
+class HourlyMarketing(unittest.TestCase):
+    """The marketing numbers are collected hourly and each run upserts the day's snapshot (one row per day and
+    source on the Worker), re-reading yesterday's final numbers only while the day is being closed."""
+
+    def test_workflow_runs_hourly_from_the_default_branch(self):
+        wf = (ROOT / ".github" / "workflows" / "marketing-collect.yml").read_text(encoding="utf-8")
+        self.assertIn('- cron: "40 * * * *"', wf)
+        self.assertIn("cancel-in-progress: false", wf)
+        self.assertIn("permissions: {}", wf)
+        self.assertNotIn("${{ inputs", wf[wf.index("run: python"):])        # no input expanded into the script
+
+    def test_a_run_posts_today_and_closes_yesterday_only_early(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("collect_marketing", ROOT / "scripts" / "telemetry" / "collect_marketing.py")
+        cm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cm)
+        utc = _dt.timezone.utc
+        self.assertEqual(cm.plan(_dt.datetime(2026, 12, 3, 0, 40, tzinfo=utc)), ("2026-12-03", "2026-12-02"))
+        self.assertEqual(cm.plan(_dt.datetime(2026, 12, 3, 5, 40, tzinfo=utc)), ("2026-12-03", "2026-12-02"))
+        self.assertEqual(cm.plan(_dt.datetime(2026, 12, 3, 6, 40, tzinfo=utc)), ("2026-12-03", None))
+        self.assertEqual(cm.plan(_dt.datetime(2026, 12, 3, 23, 40, tzinfo=utc), True), ("2026-12-03", "2026-12-02"))
+        # the same hour twice gives the same days: the Worker replaces the day's row, so a rerun adds nothing
+        t = _dt.datetime(2026, 12, 3, 14, 40, tzinfo=utc)
+        self.assertEqual(cm.plan(t), cm.plan(t))
+
+
 class DevelopmentRuns(unittest.TestCase):
     """S5: --shot, --check, --tree and --uitest started by hand on a developer's machine send nothing."""
 

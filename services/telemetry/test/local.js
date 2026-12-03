@@ -8,11 +8,12 @@ import { readFile } from "node:fs/promises";
 import worker from "../src/index.js";
 import { makeD1 } from "./d1.js";
 import { fakeAssets } from "./assets.js";
-import { fillSample } from "./sample.js";
+import { fakeGitHub, fillSample } from "./sample.js";
 
 const args = process.argv.slice(2);
 const port = Number(args[args.indexOf("--port") + 1]) || 8787;
-const env = { DB: makeD1(), STATS_TOKEN: "local", ASSETS: fakeAssets() };
+// GitHub stays unasked here too: the sample has made-up numbers, the empty run a GitHub that does not answer
+const env = { DB: makeD1(), STATS_TOKEN: "local", ASSETS: fakeAssets(), UPSTREAM_FETCH: fakeGitHub({ fail: !args.includes("--sample") }) };
 if (args.includes("--sample")) {
   const fx = JSON.parse(await readFile(new URL("./fixtures/signed-pack.json", import.meta.url), "utf8"));
   env.TUNING_SIGNING_KEY = fx.seed; // the test seed: never the real signing key

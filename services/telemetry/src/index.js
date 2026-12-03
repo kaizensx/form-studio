@@ -10,7 +10,9 @@
 //   GET    /v1/stats/algorithm every tuning pack built, what fed it and what it changed; the same bearer token
 //   GET    /v1/stats/growth    active, new and retained installs, the funnel, adoption, quality per version; same token
 //   GET    /v1/stats/marketing the daily marketing snapshots (GitHub, site, Discord, sponsors); same token
-//   POST   /v1/marketing       one day's marketing snapshot from the collection workflow; same token
+//   GET    /v1/stats/live      today so far (UTC): installs counted, new installs, versions, systems; same token
+//   GET    /v1/stats/github    stars, forks, watchers, issues, latest releases' downloads; cached 5 min; same token
+//   POST   /v1/marketing       one day's marketing snapshot from the collection workflow (upserts the day); same token
 //   GET    /dashboard[/...]    the owner's dashboard pages (static files in dashboard/, no data); data only via /v1/stats*
 //   cron (daily)               deletes rows older than 12 months, then builds and signs the tuning pack
 //
@@ -1244,11 +1246,15 @@ async function marketingIn(request, env, today) {
   } catch (e) {
     return fail(400, e instanceof Invalid ? e.message : "The snapshot is not JSON.");
   }
+  // one row per day and source: the hourly collector posts the same day again and again, and each post replaces the
+  // day's numbers (an upsert, never a new row), with the time it was written
   const stmt = env.DB.prepare(
-    "INSERT INTO marketing (day, source, data) VALUES (?1, ?2, ?3) ON CONFLICT (day, source) DO UPDATE SET data = excluded.data",
+    "INSERT INTO marketing (day, source, data, updated) VALUES (?1, ?2, ?3, ?4) " +
+      "ON CONFLICT (day, source) DO UPDATE SET data = excluded.data, updated = excluded.updated",
   );
   const sources = MARKETING_SOURCES.filter((s) => s in snap);
-  await env.DB.batch(sources.map((s) => stmt.bind(snap.day, s, JSON.stringify(snap[s]))));
+  const now = new Date().toISOString();
+  await env.DB.batch(sources.map((s) => stmt.bind(snap.day, s, JSON.stringify(snap[s]), now)));
   return json({ ok: true, day: snap.day, sources });
 }
 
@@ -1256,10 +1262,114 @@ async function marketingOut(request, env, url) {
   if (!authorised(request, env)) return refused();
   const days = Math.max(1, Math.min(400, Number(url.searchParams.get("days")) || 90));
   const since = addDays(utcDay(), -days);
-  const { results } = await env.DB.prepare("SELECT day, source, data FROM marketing WHERE day >= ?1 ORDER BY day").bind(since).all();
+  const { results } = await env.DB.prepare("SELECT day, source, data, updated FROM marketing WHERE day >= ?1 ORDER BY day").bind(since).all();
   const out = {};
-  for (const r of results || []) (out[r.day] ??= {})[r.source] = JSON.parse(r.data);
-  return json({ since, days: out }, 200, { ...CORS, "cache-control": "no-store" });
+  const updated = {}; // per source, the newest time any of its rows was written (null for rows from before 0007)
+  for (const r of results || []) {
+    (out[r.day] ??= {})[r.source] = JSON.parse(r.data);
+    if (r.updated && !(updated[r.source] > r.updated)) updated[r.source] = r.updated;
+  }
+  return json({ since, days: out, updated }, 200, { ...CORS, "cache-control": "no-store" });
+}
+
+// ---- close to live (GET /v1/stats/live, GET /v1/stats/github): the current UTC day as it fills, and the public
+// GitHub numbers through a short cache. Same bearer token; counts only, never an install id. ------------------------
+
+/** Today so far, from the anonymous count's counters (each copy adds one on its first start of the UTC day, so this
+ * moves as copies start) and the rate table (one row per sharing install whose batch arrived today; counted, never
+ * read out). Reads only the rows of today and yesterday: pings by its primary key (day first), rate is two days. */
+async function live(request, env) {
+  if (!authorised(request, env)) return refused();
+  const today = utcDay();
+  const yesterday = addDays(today, -1);
+  const { results } = await env.DB.prepare("SELECT day, app, os, arch, started_ok, n, first FROM pings WHERE day >= ?1 AND day <= ?2")
+    .bind(yesterday, today)
+    .all();
+  const totals = pingTotals(results || []);
+  const firsts = {};
+  for (const r of results || []) firsts[r.day] = (firsts[r.day] ?? 0) + (r.first ?? 0);
+  const of = (day) => ({ installs: totals[day]?.total ?? 0, failed: totals[day]?.failed ?? 0, new: firsts[day] ?? 0, by_version: totals[day]?.by_version ?? {}, by_os: totals[day]?.by_os ?? {} });
+  const batches = await env.DB.prepare("SELECT COUNT(*) AS n FROM rate WHERE kind = 'ingest' AND day = ?1 AND n > 0").bind(today).first();
+  const latest = await env.DB.prepare("SELECT MAX(day) AS day FROM days").first();
+  return json(
+    {
+      day: today,
+      now: new Date().toISOString(),
+      today: of(today),
+      yesterday: of(yesterday),
+      summaries: { batches_today: batches?.n ?? 0, latest_day: latest?.day ?? null },
+      note: "Live: a copy is counted on its first start of the UTC day. Usage summaries cover finished days only and arrive once a day per sharing install.",
+    },
+    200,
+    { ...CORS, "cache-control": "no-store" },
+  );
+}
+
+export const GITHUB_REPO = "kaizensx/form-studio";
+export const GITHUB_TTL_MS = 5 * 60 * 1000; // the dashboard's numbers are at most this old
+export const GITHUB_FORCE_MS = 60 * 1000; // a forced refresh (the dashboard's Refresh button) asks GitHub at most this often
+const GITHUB_RELEASES = 5;
+
+async function githubJson(env, path) {
+  const headers = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "form-telemetry" };
+  if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`; // optional Worker secret; public routes need none
+  const r = await (env.UPSTREAM_FETCH ?? fetch)(`https://api.github.com${path}`, { headers });
+  if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+  return r.json();
+}
+
+/** The public numbers from GitHub's REST API: the repository's counts and the latest releases' downloads per asset. */
+export async function fetchGitHub(env, repo = GITHUB_REPO) {
+  const [r, rel, prs] = await Promise.all([
+    githubJson(env, `/repos/${repo}`),
+    githubJson(env, `/repos/${repo}/releases?per_page=${GITHUB_RELEASES}`),
+    // open_issues_count counts pull requests too: the search's total splits them (a missing search leaves it out)
+    githubJson(env, `/search/issues?q=${encodeURIComponent(`repo:${repo} is:pr is:open`)}&per_page=1`).catch(() => null),
+  ]);
+  const openPrs = Number.isInteger(prs?.total_count) ? prs.total_count : null;
+  const releases = (Array.isArray(rel) ? rel : []).filter((x) => !x.draft).slice(0, GITHUB_RELEASES).map((x) => {
+    const assets = (x.assets || []).slice(0, 50).map((a) => ({ name: String(a.name).slice(0, 200), downloads: a.download_count | 0 }));
+    return { tag: String(x.tag_name).slice(0, 64), published: String(x.published_at || "").slice(0, 10), prerelease: Boolean(x.prerelease), downloads: assets.reduce((s, a) => s + a.downloads, 0), assets };
+  });
+  return {
+    repo,
+    stars: r.stargazers_count | 0,
+    forks: r.forks_count | 0,
+    watchers: r.subscribers_count | 0,
+    open_issues: openPrs === null ? r.open_issues_count | 0 : Math.max(0, (r.open_issues_count | 0) - openPrs),
+    open_prs: openPrs,
+    issues_include_prs: openPrs === null,
+    releases,
+  };
+}
+
+/** GET /v1/stats/github[?refresh=1]: the cached answer while it is under 5 minutes old; ?refresh=1 asks GitHub now,
+ * unless anyone asked in the last minute (then the cached answer comes back with `throttled`). One row in live_cache,
+ * shared by every Cloudflare location, so the limit holds however many tabs click. A failed ask keeps the last good
+ * answer and says `stale`. */
+async function githubLive(request, env, url, now = Date.now()) {
+  if (!authorised(request, env)) return refused();
+  const force = url.searchParams.get("refresh") === "1";
+  const row = await env.DB.prepare("SELECT fetched, tried, data FROM live_cache WHERE key = 'github'").first();
+  const cached = row && row.fetched ? JSON.parse(row.data) : null;
+  const fresh = cached && now - row.fetched < GITHUB_TTL_MS;
+  const recent = row && now - row.tried < GITHUB_FORCE_MS;
+  const answer = (data, fetched, extra = {}) =>
+    json({ ...data, fetched_at: new Date(fetched).toISOString(), age_s: Math.round((now - fetched) / 1000), ...extra }, 200, { ...CORS, "cache-control": "no-store" });
+  if (cached && (fresh && !force || recent)) return answer(cached, row.fetched, { cached: true, throttled: force && recent, retry_after_s: recent ? Math.ceil((GITHUB_FORCE_MS - (now - row.tried)) / 1000) : 0 });
+  if (!cached && recent) return fail(503, "GitHub was asked less than a minute ago; try again shortly.");
+  // claim the attempt first, so concurrent requests see it and do not all go to GitHub
+  await env.DB.prepare(
+    "INSERT INTO live_cache (key, fetched, tried, data) VALUES ('github', 0, ?1, '{}') ON CONFLICT (key) DO UPDATE SET tried = excluded.tried",
+  ).bind(now).run();
+  try {
+    const data = await fetchGitHub(env);
+    await env.DB.prepare("UPDATE live_cache SET fetched = ?1, data = ?2 WHERE key = 'github'").bind(now, JSON.stringify(data)).run();
+    return answer(data, now, { cached: false });
+  } catch (e) {
+    if (cached) return answer(cached, row.fetched, { cached: true, stale: true, error: String(e?.message || "GitHub did not answer").slice(0, 120) });
+    return fail(502, "GitHub did not answer.");
+  }
 }
 
 export default {
@@ -1278,6 +1388,8 @@ export default {
       if (url.pathname === "/v1/stats/algorithm" && request.method === "GET") return await algorithm(request, env, url);
       if (url.pathname === "/v1/stats/growth" && request.method === "GET") return await growth(request, env, url);
       if (url.pathname === "/v1/stats/marketing" && request.method === "GET") return await marketingOut(request, env, url);
+      if (url.pathname === "/v1/stats/live" && request.method === "GET") return await live(request, env);
+      if (url.pathname === "/v1/stats/github" && request.method === "GET") return await githubLive(request, env, url);
       if (url.pathname === "/v1/marketing" && request.method === "POST") return await marketingIn(request, env, today);
       if (/^\/dashboard(\/|$)/.test(url.pathname) && (request.method === "GET" || request.method === "HEAD")) return await dashboard(request, env, url);
       return fail(404, "Not found.");

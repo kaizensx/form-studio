@@ -197,11 +197,12 @@ Skill text is instructions an agent follows: no steps that fetch, download or ru
   never send anything before the yes and never weaken the kill switches (`FORM_NO_TELEMETRY`, `FORM_NO_TUNING`,
   `FORM_NO_METRICS`, `FORM_NO_CRASH`). The owner's dashboard is served by the Worker at `/dashboard` (static files in
   `services/telemetry/dashboard/`, no data in them, strict CSP: no inline script or style, no `innerHTML`); its data
-  routes (`/v1/stats`, `/v1/stats/growth`, `/v1/stats/marketing`, `/v1/stats/algorithm`) all need the bearer
+  routes (`/v1/stats`, `/v1/stats/growth`, `/v1/stats/marketing`, `/v1/stats/algorithm`, `/v1/stats/live`,
+  `/v1/stats/github`) all need the bearer
   `STATS_TOKEN` and never return an install id. A new field the app sends gets a panel there with an honest empty
   state ("No data yet"), never a made-up number; sample data lives only in `services/telemetry/test/sample.js`
   (`npm run dashboard:sample` to look locally). Marketing numbers come from `scripts/telemetry/collect_marketing.py`
-  (`.github/workflows/marketing-collect.yml`, daily, every source optional). The site's only third-party request is
+  (`.github/workflows/marketing-collect.yml`, hourly and idempotent: one row per day and source, every source optional). The site's only third-party request is
   the Cloudflare Web Analytics beacon (`site/tools/chrome.py` `WEB_ANALYTICS_TOKEN`; empty turns it off).
 - **Licence.** Form Studio's own code is AGPL-3.0-or-later (`LICENSE`) with the design exception
   (`LICENSE-EXCEPTION.md`: designs, recipes and exported files belong to their authors; MCP, CLI and HTTP clients

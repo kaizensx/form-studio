@@ -8,13 +8,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import worker, { DASHBOARD_PAGES } from "../src/index.js";
 import { fakeAssets } from "./assets.js";
 import { makeD1 } from "./d1.js";
-import { fillSample } from "./sample.js";
+import { fakeGitHub, fillSample } from "./sample.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const shell = readFileSync(join(HERE, "..", "dashboard", "index.html"), "utf8");
 const body = shell.slice(shell.indexOf("<body>") + 6, shell.indexOf("</body>"));
 const empty = { DB: makeD1(), STATS_TOKEN: "local", ASSETS: fakeAssets() };
-const sample = { DB: makeD1(), STATS_TOKEN: "local", ASSETS: fakeAssets() };
+const sample = { DB: makeD1(), STATS_TOKEN: "local", ASSETS: fakeAssets(), UPSTREAM_FETCH: fakeGitHub() };
+empty.UPSTREAM_FETCH = fakeGitHub({ fail: true }); // GitHub never answers here: the pages must say so, not break
 
 beforeAll(async () => {
   sample.TUNING_SIGNING_KEY = JSON.parse(readFileSync(join(HERE, "fixtures", "signed-pack.json"), "utf8")).seed;
@@ -113,6 +114,58 @@ describe("the dashboard in a DOM", () => {
     const { main } = await render(empty, "overview");
     const npsTile = [...main.querySelectorAll(".tile")].find((t) => t.querySelector(".k").textContent === "NPS");
     expect(npsTile.classList.contains("none")).toBe(true);
+  });
+
+  it("shows today so far, GitHub now, and how fresh each source is", async () => {
+    const { main } = await render(sample, "overview");
+    const today = [...main.querySelectorAll(".sec")].find((x) => x.querySelector(".eyebrow")?.textContent === "Today so far");
+    expect(today).toBeDefined();
+    const seen = [...today.querySelectorAll(".tile")].find((t) => t.querySelector(".k").textContent === "Installs seen today");
+    expect(Number(seen.querySelector(".v").textContent)).toBeGreaterThan(0);
+    expect(today.querySelectorAll(".bar").length).toBeGreaterThan(0);
+    const gh = [...main.querySelectorAll(".card")].find((c) => c.querySelector("h3 span")?.textContent === "GitHub now");
+    expect(gh.textContent).toContain("312");
+    expect(gh.textContent).toContain("FORM-windows-x64.zip");
+    expect(gh.textContent).not.toContain("v9.9.9"); // a draft is never shown
+    for (let i = 0; i < 100 && document.querySelectorAll("#fresh .fresh-item").length < 4; i++) await new Promise((r) => setTimeout(r, 5));
+    const fresh = Object.fromEntries([...document.querySelectorAll("#fresh .fresh-item")].map((x) => [x.dataset.source, x]));
+    expect(Object.keys(fresh)).toEqual(["live", "github", "marketing", "summaries"]);
+    expect(fresh.live.textContent).toContain("updated just now");
+    expect(fresh.marketing.textContent).toContain("updated 20 min ago");
+    expect(fresh.marketing.title).toMatch(/about once a day on GitHub's side/);
+    expect(fresh.summaries.title).toMatch(/one summary a day/);
+    expect(fresh.summaries.textContent).toMatch(/through \d+ [A-Z][a-z]{2}/);
+  });
+
+  it("says GitHub is not available when it does not answer, and draws the rest", async () => {
+    const { main } = await render(empty, "overview");
+    const gh = [...main.querySelectorAll(".card")].find((c) => c.querySelector("h3 span")?.textContent === "GitHub now");
+    expect(gh.querySelector(".empty").textContent).toContain("Not available");
+    expect(main.textContent).not.toMatch(/NaN|undefined/);
+  });
+
+  it("refreshes everything with a real button: busy while it runs, GitHub's cache skipped, then updated", async () => {
+    const { calls } = await render(sample, "overview");
+    for (let i = 0; i < 100 && !calls.some((c) => c.url.startsWith("/v1/stats/github")); i++) await new Promise((r) => setTimeout(r, 5));
+    const btn = document.querySelector("#refresh");
+    expect(btn.tagName).toBe("BUTTON");
+    expect(btn.getAttribute("type")).toBe("button");
+    expect(btn.getAttribute("aria-label")).toMatch(/Refresh/);
+    const before = calls.length;
+    btn.click();
+    expect(btn.getAttribute("aria-busy")).toBe("true");
+    expect(btn.classList.contains("spinning")).toBe(true);
+    expect(document.querySelector("#status").textContent).toBe("Refreshing…");
+    btn.click(); // a second click while it runs starts nothing new
+    for (let i = 0; i < 200 && btn.getAttribute("aria-busy"); i++) await new Promise((r) => setTimeout(r, 5));
+    expect(btn.getAttribute("aria-busy")).toBeNull();
+    expect(btn.classList.contains("spinning")).toBe(false);
+    expect(document.querySelector("#status").textContent).toMatch(/^Updated /);
+    const again = calls.slice(before);
+    expect(again.filter((c) => c.url === "/v1/stats/github?refresh=1").length).toBe(1);
+    expect(again.some((c) => c.url.startsWith("/v1/stats/live"))).toBe(true);
+    expect(again.some((c) => c.url.startsWith("/v1/stats/growth"))).toBe(true);
+    for (const c of again) if (c.url.startsWith("/v1/stats")) expect(c.auth).toBe("Bearer local");
   });
 
   it("signs out when the token stops working", async () => {
