@@ -25,9 +25,13 @@ The script installs its package installer if it is missing (after asking), then 
 
 ## Install on Windows
 
-1. Download `FORM-windows-x64.zip` from the [latest release](https://github.com/kaizensx/form-studio/releases/latest).
-2. Unzip it and run `FORM.exe`.
-3. In SmartScreen choose **More info**, then **Run anyway**.
+1. Download `FormStudio-windows-x64-setup.exe` from the [latest release](https://github.com/kaizensx/form-studio/releases/latest).
+2. Run the setup. It installs for your user, without admin rights, into `%LOCALAPPDATA%\Programs\Form Studio` and adds a Start menu entry.
+3. While the app is unsigned, SmartScreen asks first: choose **More info**, then **Run anyway**.
+
+Your projects and settings live outside the program folder, so updating or uninstalling keeps them.
+
+For a portable copy, download `FORM-windows-x64.zip` instead. Extract all first, then run `FORM.exe`: it needs the `_internal` folder next to it and does not start from inside the zip.
 
 Or from a terminal:
 

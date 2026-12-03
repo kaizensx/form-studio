@@ -369,12 +369,12 @@ function cmdDownload() {
     `## Download Form Studio\nFree and open source, for macOS, Windows and Linux. The first start installs what it needs after asking you.\n\n` +
     `- **macOS, Apple silicon:** [FORM-macos-arm64.zip](${d("FORM-macos-arm64.zip")}). Unzip, then right-click **Form Studio.app** › **Open** the first time.\n` +
     `- **macOS, Intel:** [FORM-macos-x64.zip](${d("FORM-macos-x64.zip")}). The same.\n` +
-    `- **Windows 10 and 11:** [FORM-windows-x64.zip](${d("FORM-windows-x64.zip")}). Unzip and run \`FORM.exe\`; in SmartScreen choose **More info** › **Run anyway**.\n` +
+    `- **Windows 10 and 11:** [FormStudio-windows-x64-setup.exe](${d("FormStudio-windows-x64-setup.exe")}). Run the setup; in SmartScreen choose **More info** › **Run anyway**. Portable: [FORM-windows-x64.zip](${d("FORM-windows-x64.zip")}), extract all first.\n` +
     `- **Linux x64:** [FORM-linux-x64.tar.gz](${d("FORM-linux-x64.tar.gz")}). Unpack and run \`FORM/FORM\`.\n\n` +
     `Or from a terminal on macOS and Linux:\n\`\`\`bash\ncurl -LsSf https://raw.githubusercontent.com/kaizensx/form-studio/main/install.sh | sh\nform app\n\`\`\`\n` +
     `Every release ships with \`SHA256SUMS\`. The guide Getting started (\`/guide\`) covers each system and your first design.`,
     components: [row(linkBtn("macOS (Apple silicon)", d("FORM-macos-arm64.zip")), linkBtn("macOS (Intel)", d("FORM-macos-x64.zip")),
-                     linkBtn("Windows", d("FORM-windows-x64.zip")), linkBtn("Linux", d("FORM-linux-x64.tar.gz")),
+                     linkBtn("Windows", d("FormStudio-windows-x64-setup.exe")), linkBtn("Linux", d("FORM-linux-x64.tar.gz")),
                      linkBtn("All releases", C.repo + "/releases"))] }, false);
 }
 
