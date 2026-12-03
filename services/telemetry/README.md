@@ -15,9 +15,11 @@ dashboard. What is collected, and why, is in [docs/PRIVACY.md](../../docs/PRIVAC
 | `GET /v1/tuning` | The signed tuning pack: `{"body": "<JSON text>", "sig": "<Ed25519, hex>"}` |
 | `GET /v1/stats?days=30` | The dashboard's main data; `Authorization: Bearer <STATS_TOKEN>` |
 | `GET /v1/stats/growth?days=90` | Per day: active installs (anonymous count), weekly, monthly and new sharing installs, designs made, accepted and exported; retention (day 1, 7, 30) and weekly cohorts; the opt-in funnel; starts and failed starts per version; design outcomes per version. Same token; never an install id |
-| `GET /v1/stats/marketing?days=90` | The daily marketing snapshots (GitHub, site, Discord, sponsors). Same token |
+| `GET /v1/stats/marketing?days=90` | The marketing snapshots, one per day and source (GitHub, site, Discord, sponsors), and `updated`: per source, when the Worker last wrote it. Same token |
+| `GET /v1/stats/live` | Today so far (UTC), read at request time from the anonymous count's counters: `today` and `yesterday` as `{installs, failed, new, by_version, by_os}`, and `summaries`: `{batches_today, latest_day}` (sharing installs whose batch arrived today, counted from the `rate` table, and the newest day any summary covers). Same token; never an install id |
+| `GET /v1/stats/github[?refresh=1]` | Stars, forks, watchers, open issues and open pull requests, and the latest 5 releases' downloads per asset, from GitHub's public REST API (no token unless the Worker secret `GITHUB_TOKEN` exists). Cached in D1 (`live_cache`) for 5 minutes; `refresh=1` skips the cache, but GitHub is asked at most once a minute whatever the clicks (`throttled`, `retry_after_s`); a failed ask serves the last good answer with `stale`. Same token |
 | `GET /v1/stats/algorithm?packs=120&days=90` | Every tuning pack built (table `tuning_history`), its inputs (samples and installs behind every candidate value), what moved from the pack before, whether the current pack's signature verifies (and the public key, to compare with `form/tuning.py` `PUBKEY`), and the design outcomes per day for the before and after. Same token |
-| `POST /v1/marketing` | One day's marketing snapshot from `.github/workflows/marketing-collect.yml`: `{day, github?, discord?, site?, sponsors?}`, shape and size checked (256 KB). Same token |
+| `POST /v1/marketing` | One day's marketing snapshot from `.github/workflows/marketing-collect.yml`: `{day, github?, discord?, site?, sponsors?}`, shape and size checked (256 KB). An upsert: one row per day and source, so the hourly collector replaces the day's numbers (and `updated`) instead of adding rows. Same token |
 | `GET /dashboard`, `/dashboard/<page>` | The owner's dashboard (static files in `dashboard/`, through the `ASSETS` binding). Pages: overview, growth, marketing, health, usage, quality, algorithm, report |
 | cron, 03:17 UTC daily | Deletes rows older than 12 months, then builds and signs the tuning pack and adds it to the history |
 
@@ -47,6 +49,19 @@ none of the request's headers to the asset store.
 | Quality | Tries until a design passes, edits after the agent, time to accept, proof-sheet results, feature failures by error class, retries, and all of it per release |
 | Algorithm | The current pack (date, number, installs and samples behind it, signature), what it learned per kind of part, routes, refine rules and deadlines, the pack-by-pack timeline of what moved (with the samples behind each value), the before and after of each pack (estimated: a correlation, not proof), and the values still short of their samples |
 | Weekly report | The last 7 finished days against the 7 before (NPS from the 14-day counts less the last 7), laid out to print or save as PDF |
+
+**Close to live.** The Overview opens with **Today so far** (installs counted today, new installs, failed starts,
+sharing batches in, today by version and by system) and **GitHub now** (also on the Marketing page). The page
+refreshes every 60 seconds while its tab is visible and pauses while it is hidden; the **Refresh** button (a real
+button, next to print) reloads everything now and asks the Worker to skip its GitHub cache, which it allows at most
+once a minute; the 60-second wait starts again after it. Under the header, each source says how fresh it is:
+
+| Source | Freshness |
+|---|---|
+| Today so far | Live: each copy is counted on its first start of the UTC day (`form/ping.py`), as it starts |
+| GitHub | Up to 5 minutes old (the Worker's cache) |
+| Marketing | Hourly (the collector); GitHub's repository traffic itself only updates about once a day on GitHub's side |
+| Usage summaries | Daily: a sharing install sends one summary a day, for the finished days before, on its first run of the day (`form/telemetry.py`); "through" names the newest day covered |
 
 Every panel has **CSV** to download its numbers, and the print button prints the page. A range picker sets 7, 30 or
 90 days; trends always read the last 61 days. Wherever nothing has arrived yet, a panel says **No data yet** and why;
@@ -85,9 +100,13 @@ Then open http://localhost:8787/dashboard/ with the token `local`. Sample data n
 
 ## Marketing numbers
 
-`.github/workflows/marketing-collect.yml` runs `scripts/telemetry/collect_marketing.py` every day at 04:40 UTC (and
-on demand) and posts to `POST /v1/marketing`. Each source is optional; one that is missing or refused is skipped with
-a notice and the others still go:
+`.github/workflows/marketing-collect.yml` runs `scripts/telemetry/collect_marketing.py` every hour at :40 (and on
+demand) and posts to `POST /v1/marketing`. Every run is idempotent: it posts today's snapshot (GitHub, sponsors, and
+the site and Discord so far today), and in the first six hours of a UTC day (or with **close_day** on a manual run)
+re-reads yesterday's final site and Discord numbers; the Worker keeps one row per day and source, so a run replaces
+the day's numbers rather than adding one. GitHub's traffic numbers (views, clones, referrers, pages) only change about
+once a day on GitHub's side, however often they are read. Scheduled runs come from the default branch. Each source is
+optional; one that is missing or refused is skipped with a notice and the others still go:
 
 | Source | Needs |
 |---|---|
@@ -112,7 +131,10 @@ The tests run the Worker's own SQL on Node's built-in SQLite (`test/d1.js`), so 
 fixtures in `test/fixtures/` are written by the app's code: `day-from-app.json` is what `form/telemetry.py` makes, and
 `signed-pack.json` is signed by `form/modules/ed25519.py`; both sides' tests read them. `test/dashboard.test.js` checks
 the dashboard's headers, that every data route needs the token, the pack history and diff, growth and the marketing
-snapshots; `test/render.test.js` draws every page in a DOM (happy-dom), empty and with the sample.
+snapshots; `test/render.test.js` draws every page in a DOM (happy-dom), empty and with the sample, and clicks Refresh;
+`test/live.test.js` checks today so far, the GitHub cache and its once-a-minute limit (GitHub is a stand-in,
+`fakeGitHub` in `test/sample.js`: the tests never reach the network), the hourly marketing upsert and the refresh
+timer.
 
 ## Deploying
 
@@ -126,7 +148,7 @@ and deploys nothing.
 To start the statistics from zero (before a launch, say), run the workflow by hand (Actions › Telemetry service › Run
 workflow) with **reset** ticked and **confirm** set to the exact words `empty the statistics`. Only when the run is
 started by `kaizensx`, it deletes every row of every data table
-(`days`, `rate`, `tuning`, `pings`, `tuning_history`, `marketing`, `crash_samples`) with `wrangler d1 execute
+(`days`, `rate`, `tuning`, `pings`, `tuning_history`, `marketing`, `crash_samples`, `live_cache`) with `wrangler d1 execute
 form-telemetry --remote`, before the deploy, and prints the row counts before and after. The schema and
 `d1_migrations` stay. It cannot be undone: D1 Time Travel (`wrangler d1 time-travel restore`) is the only way back.
 Anyone else ticking it gets a warning and nothing is deleted; with any other confirmation the run fails before it deletes

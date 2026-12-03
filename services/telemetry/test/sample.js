@@ -108,7 +108,8 @@ export async function fillSample(env, { days = 75, installs = 90, seed = 7 } = {
   samp.run("c3d0b8a1e2f45690", "hang", "ui", "Hang", JSON.stringify(["form.app.bridge:Bridge.refresh:440", "form.app.workspace:Workspace.load:118"]), 2, "1.1.0", dayOf(-20), dayOf(-1));
 
   // marketing snapshots, one a day
-  const mk = db.prepare("INSERT OR REPLACE INTO marketing (day, source, data) VALUES (?, ?, ?)");
+  const mk = db.prepare("INSERT OR REPLACE INTO marketing (day, source, data, updated) VALUES (?, ?, ?, ?)");
+  const stamp = new Date(Date.now() - 20 * 60000).toISOString(); // as if the hourly collector ran 20 minutes ago
   let stars = 120, members = 60, dl = { "v1.0.0": [0, 0, 0], "v1.0.1": [0, 0, 0], "v1.1.0": [0, 0, 0] };
   const assets = ["FORM-macos-arm64.zip", "FORM-windows-x64.zip", "FORM-linux-x64.AppImage"];
   const starsByDay = {};
@@ -128,19 +129,19 @@ export async function fillSample(env, { days = 75, installs = 90, seed = 7 } = {
       paths: [{ path: "/kaizensx/form-studio", title: "form-studio", count: 900, uniques: 500 }, { path: "/kaizensx/form-studio/releases", title: "Releases", count: 300, uniques: 210 }],
       releases: Object.entries(dl).map(([tag, v]) => ({ tag, assets: assets.map((name, i) => ({ name, downloads: v[i] })) })),
       ...(n === 0 ? { stars_by_day: starsByDay } : {}),
-    }));
+    }), stamp);
     if (n < 0) {
       const joins = int(1, 7), leaves = int(0, 2);
       members += joins - leaves;
-      mk.run(day, "discord", JSON.stringify({ members, joins, leaves, messages: int(20, 140) }));
+      mk.run(day, "discord", JSON.stringify({ members, joins, leaves, messages: int(20, 140) }), stamp);
       mk.run(day, "site", JSON.stringify({
         visits: int(300, 900) + (n === -30 ? 2400 : 0), pageviews: int(900, 2600),
         paths: [{ path: "/form-studio/", n: int(200, 500) }, { path: "/form-studio/docs/", n: int(50, 150) }, { path: "/form-studio/showcase/", n: int(40, 120) }],
         referrers: [{ host: "news.ycombinator.com", n: int(10, 80) }, { host: "github.com", n: int(30, 90) }, { host: "google.com", n: int(10, 40) }],
         countries: [{ code: "US", n: int(100, 300) }, { code: "DE", n: int(40, 90) }, { code: "BR", n: int(30, 80) }, { code: "GB", n: int(20, 60) }],
         devices: [{ type: "desktop", n: int(250, 600) }, { type: "mobile", n: int(50, 200) }],
-      }));
-      mk.run(day, "sponsors", JSON.stringify({ count: 3 + Math.floor((days + n) / 12) }));
+      }), stamp);
+      mk.run(day, "sponsors", JSON.stringify({ count: 3 + Math.floor((days + n) / 12) }), stamp);
     }
   }
 
@@ -151,4 +152,27 @@ export async function fillSample(env, { days = 75, installs = 90, seed = 7 } = {
     while (i < pending.length && pending[i][0] < n) row.run(...pending[i++][1]);
     if (n >= -40) await daily(env, new Date(`${dayOf(n)}T03:17:00Z`));
   }
+}
+
+/** A stand-in for GitHub's REST API (env.UPSTREAM_FETCH): made-up public numbers for the repository, its releases and
+ *  the open pull request search. `calls` records every address asked, so a test can count how often GitHub was asked.
+ *  `fail` makes every answer a 503. Nothing goes to the network. */
+export function fakeGitHub({ calls = [], fail = false, stars = 312 } = {}) {
+  const f = async (url) => {
+    calls.push(String(url));
+    const path = String(url).replace("https://api.github.com", "");
+    const ok = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    if (fail) return new Response("{}", { status: 503 });
+    if (/^\/repos\/[^/]+\/[^/?]+$/.test(path)) return ok({ stargazers_count: f.stars, forks_count: 31, subscribers_count: 12, open_issues_count: 17 });
+    if (path.includes("/releases")) return ok([
+      { tag_name: "v1.1.0", published_at: "2026-12-01T10:00:00Z", draft: false, prerelease: false, assets: [{ name: "FORM-macos-arm64.zip", download_count: 140 }, { name: "FORM-windows-x64.zip", download_count: 61 }] },
+      { tag_name: "v1.1.0-rc.1", published_at: "2026-11-28T10:00:00Z", draft: false, prerelease: true, assets: [{ name: "FORM-macos-arm64.zip", download_count: 9 }] },
+      { tag_name: "v9.9.9", draft: true, assets: [] },
+    ]);
+    if (path.startsWith("/search/issues")) return ok({ total_count: 5, items: [] });
+    return new Response("{}", { status: 404 });
+  };
+  f.stars = stars;
+  f.calls = calls;
+  return f;
 }

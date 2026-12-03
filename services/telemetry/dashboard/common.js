@@ -349,3 +349,41 @@ export function funnel(steps) {
       h("div", { class: "f-foot" }, h("span", { text: st.note || "" }), i ? h("span", { class: "f-conv", text: st.n === null || prev === null ? "no data yet" : `${pct(conv, 1)} of the step before` }) : null));
   }));
 }
+
+// ---- freshness ----
+/** "just now", "4 min ago", "2 h ago", "3 d ago" from an ISO time (or ms), against `now`; "—" when unknown. */
+export function ago(when, now = Date.now()) {
+  const t = typeof when === "number" ? when : Date.parse(when ?? "");
+  if (!Number.isFinite(t)) return "—";
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 172800) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+}
+
+/** Runs `run` every `every` ms while the page is visible, and not at all while it is hidden (visibilitychange). Coming
+ *  back after the interval has passed runs it at once. `reset()` restarts the wait (after a manual refresh);
+ *  `stop()` ends it. `doc` and the timer functions are parameters so the test can drive them. */
+export function autoRefresh(run, { every = 60000, doc = document, now = () => Date.now(), timers = globalThis } = {}) {
+  let timer = null;
+  let last = now();
+  let stopped = false;
+  const visible = () => doc.visibilityState !== "hidden";
+  const clear = () => { if (timer !== null) timers.clearTimeout(timer); timer = null; };
+  const arm = (wait) => { clear(); if (!stopped && visible()) timer = timers.setTimeout(tick, Math.max(0, wait)); };
+  async function tick() {
+    timer = null;
+    last = now();
+    try { await run(); } catch { /* the page shows its own error; the next tick tries again */ }
+    arm(every);
+  }
+  const onVisibility = () => { if (visible()) arm(last + every - now()); else clear(); };
+  doc.addEventListener("visibilitychange", onVisibility);
+  arm(every);
+  return {
+    reset() { last = now(); arm(every); },
+    stop() { stopped = true; clear(); doc.removeEventListener("visibilitychange", onVisibility); },
+    get armed() { return timer !== null; },
+  };
+}

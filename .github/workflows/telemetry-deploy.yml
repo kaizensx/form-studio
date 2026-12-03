@@ -127,7 +127,7 @@ jobs:
         run: |
           # every data table in migrations/ (tests/test_telemetry.py checks this list against them); d1_migrations
           # and the tables themselves stay, so the next deploy applies nothing again
-          tables="days rate tuning pings tuning_history marketing crash_samples"
+          tables="days rate tuning pings tuning_history marketing crash_samples live_cache"
           counts() {
             # one table at a time: D1 refuses a long compound SELECT
             for t in $tables; do

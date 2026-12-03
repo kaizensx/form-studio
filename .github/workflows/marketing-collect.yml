@@ -4,12 +4,20 @@
 # DISCORD_GUILD_ID (members, joins, messages), CLOUDFLARE_API_TOKEN with Account Analytics: Read and
 # CLOUDFLARE_ACCOUNT_ID (the site's Web Analytics), SPONSORS_TOKEN (the sponsor count). services/telemetry/README.md
 # lists the owner steps. Scheduled workflows run from the default branch.
+# Hourly and idempotent: each run upserts today's snapshot (one row per day and source on the Worker, never one per
+# hour) and, in the first hours of a UTC day, re-reads yesterday's final site and Discord numbers. GitHub's own traffic
+# numbers (views, clones, referrers, pages) only change about once a day on GitHub's side.
 name: Marketing numbers
 
 on:
   schedule:
-    - cron: "40 4 * * *"            # 04:40 UTC, after the Worker's daily job
+    - cron: "40 * * * *"            # every hour at :40 (the Worker's daily job runs at 03:17)
   workflow_dispatch:
+    inputs:
+      close_day:
+        description: "Also re-read yesterday's final site and Discord numbers (done anyway before 06:00 UTC)."
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -21,7 +29,7 @@ jobs:
   collect:
     name: Collect
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read               # the repository's own numbers, releases and star history
     steps:
@@ -53,4 +61,5 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SPONSORS_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
+          MARKETING_CLOSE_DAY: ${{ inputs.close_day && '1' || '' }}
         run: python scripts/telemetry/collect_marketing.py

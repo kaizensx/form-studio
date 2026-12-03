@@ -262,10 +262,12 @@ The website (kaizensx.github.io/form-studio) counts visits with **Cloudflare Web
 stored in your browser, no fingerprinting, and no consent banner needed. It records the page, the referring site, the
 country and the kind of device, in aggregate only; it is not linked to Form Studio, its install id or its statistics.
 
-The maintainer's dashboard also keeps a daily copy of numbers that are public or ours: the repository's stars, forks,
+The maintainer's dashboard also keeps a copy of numbers that are public or ours, one per day (refreshed every hour): the repository's stars, forks,
 watchers, release downloads and its own traffic totals from GitHub; the Discord server's member count, joins and
 messages per day, counted by the Form Studio bot (no message text and no member names are kept); and the number of
-sponsors. These are counts, kept 12 months, like the rest.
+sponsors. These are counts, kept 12 months, like the rest. The dashboard also reads the repository's public counts
+from GitHub directly (kept a few minutes) and shows the current day's anonymous count as it arrives; neither changes
+what Form Studio sends or how often.
 
 ## Switches
 

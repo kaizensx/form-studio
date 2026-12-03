@@ -2,8 +2,10 @@
 
     TELEMETRY_STATS_TOKEN=... python scripts/telemetry/collect_marketing.py [--dry-run]
 
-Run daily by .github/workflows/marketing-collect.yml. Every source is optional except the Worker's token: a source
-whose credentials are missing, or refused, is left out with a notice, and the rest still go. Nothing here is about a
+Run hourly by .github/workflows/marketing-collect.yml. Every run is idempotent: it posts today's snapshot (and, in the
+first hours of a UTC day, yesterday's final one), and the Worker keeps one row per day and source, so a run replaces
+the day's numbers instead of adding a row. Every source is optional except the Worker's token: a source whose
+credentials are missing, or refused, is left out with a notice, and the rest still go. Nothing here is about a
 person: public repository counts, our own repository's traffic totals, the Discord server's counts, the site's
 cookieless Web Analytics totals, and the sponsor count.
 
@@ -17,6 +19,11 @@ cookieless Web Analytics totals, and the sponsor count.
                             the token needs Account › Account Analytics › Read                      optional
     WEB_ANALYTICS_TOKEN     the site's public beacon token (default: the one in site/tools/chrome.py)
     SPONSORS_TOKEN          a classic token of the owner with read:user, for the sponsor count     optional
+    MARKETING_CLOSE_DAY     1: also post yesterday's final site and Discord numbers (default: only in the first
+                            CLOSE_HOURS hours of the UTC day, so a missed run is caught by the next)
+
+Today's site and Discord numbers are the day so far; yesterday's are re-read whole while the day is being closed.
+GitHub's own traffic numbers (views, clones, referrers, pages) only change about once a day on GitHub's side.
 """
 from __future__ import annotations
 
@@ -35,6 +42,7 @@ OWNER = REPO.split("/")[0]
 ENDPOINT = os.environ.get("TELEMETRY_ENDPOINT", "").strip() or "https://form-telemetry.form-studio-bot.workers.dev"
 UA = "FormStudio-marketing-collector"
 MAX_STAR_PAGES = 200            # 20,000 stars
+CLOSE_HOURS = 6                 # UTC hours after midnight in which yesterday's site and Discord numbers are re-read
 
 
 def notice(msg: str) -> None:
@@ -227,16 +235,23 @@ def site(cf_token: str, account: str, day: str) -> dict:
             "countries": dim(acc["countries"], "countryName", "code"), "devices": dim(acc["devices"], "deviceType", "type")}
 
 
+def plan(now: dt.datetime, force_close: bool = False) -> tuple[str, str | None]:
+    """The days one run posts: today's snapshot always, and yesterday's final one while the day is being closed (the
+    first CLOSE_HOURS hours of a UTC day, or when forced). Both are upserts on the Worker: running twice is harmless."""
+    today = now.astimezone(dt.timezone.utc).date()
+    close = force_close or now.astimezone(dt.timezone.utc).hour < CLOSE_HOURS
+    return today.isoformat(), ((today - dt.timedelta(days=1)).isoformat() if close else None)
+
+
 def main(argv: list[str]) -> int:
     dry = "--dry-run" in argv
     stats_token = os.environ.get("TELEMETRY_STATS_TOKEN", "").strip()
     if not stats_token and not dry:
         notice("No TELEMETRY_STATS_TOKEN: nothing collected.")
         return 0
-    today = dt.datetime.now(dt.timezone.utc).date()
-    yesterday = (today - dt.timedelta(days=1)).isoformat()
-    now_snap: dict = {"day": today.isoformat()}
-    day_snap: dict = {"day": yesterday}
+    today, yesterday = plan(dt.datetime.now(dt.timezone.utc), os.environ.get("MARKETING_CLOSE_DAY", "").strip() == "1")
+    now_snap: dict = {"day": today}
+    day_snap: dict = {"day": yesterday} if yesterday else {}
 
     def attempt(name: str, fn, into: dict, key: str) -> None:
         try:
@@ -252,18 +267,21 @@ def main(argv: list[str]) -> int:
         attempt("Sponsors", lambda: sponsors(os.environ["SPONSORS_TOKEN"].strip()), now_snap, "sponsors")
     else:
         notice("Sponsors skipped: no SPONSORS_TOKEN (owner step in services/telemetry/README.md).")
+    days = [(today, now_snap)] + ([(yesterday, day_snap)] if yesterday else [])
     if os.environ.get("DISCORD_BOT_TOKEN", "").strip() and os.environ.get("DISCORD_GUILD_ID", "").strip():
-        attempt("Discord", lambda: discord(os.environ["DISCORD_GUILD_ID"].strip(), yesterday), day_snap, "discord")
+        for day, snap in days:
+            attempt(f"Discord {day}", lambda day=day: discord(os.environ["DISCORD_GUILD_ID"].strip(), day), snap, "discord")
     else:
         notice("Discord skipped: no DISCORD_BOT_TOKEN or DISCORD_GUILD_ID.")
     cf, account = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip(), os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     if cf and account and site_token():
-        attempt("Site", lambda: site(cf, account, yesterday), day_snap, "site")
+        for day, snap in days:
+            attempt(f"Site {day}", lambda day=day: site(cf, account, day), snap, "site")
     else:
         notice("Site skipped: needs CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and the beacon token.")
 
     for snap in (now_snap, day_snap):
-        if len(snap) == 1:
+        if len(snap) <= 1:
             continue
         if dry:
             print(json.dumps(snap, indent=1)[:4000])

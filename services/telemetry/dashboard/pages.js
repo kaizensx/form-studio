@@ -119,9 +119,47 @@ const lineCard = (title, dl, f, { desc, hint, fmt, meta, wide } = {}) => {
     body: allNull(vals) ? empty("No data yet", hint) : timeChart(dl, [{ key: title, values: vals.map((v) => v ?? 0) }], { line: true, fmt, wide }) });
 };
 
+// ---- close to live: today so far (the anonymous count, as copies start) and GitHub now (cached up to 5 minutes) ----
+const LIVE_HINT = "Counts copies on their first start of the UTC day, as they start. Usage summaries cover finished days only.";
+const GH_DOWN = "GitHub did not answer the service just now; the hourly numbers on the Marketing page still show.";
+
+export function todaySection(lv) {
+  const t = lv?.today, y = lv?.yesterday;
+  const seen = (t?.installs ?? 0) > 0;
+  const k = [
+    { k: "Installs seen today", v: lv ? num(t.installs) : null, sub: `yesterday ${num(y?.installs ?? 0)} (whole day)`, noTrend: true, hint: "Could not read today's count." },
+    { k: "New installs today", v: lv ? num(t.new) : null, sub: "first day of counting (a local flag, no id)", noTrend: true, hint: "Could not read today's count." },
+    { k: "Failed starts today", v: lv ? num(t.failed) : null, sub: seen ? `${pct(t.failed / t.installs, 1)} of today's starts` : "of today's starts", noTrend: true, hint: "Could not read today's count." },
+    { k: "Summaries in today", v: lv ? num(lv.summaries.batches_today) : null, sub: lv?.summaries.latest_day ? `daily; they cover days up to ${shortDay(lv.summaries.latest_day)}` : "daily, once per sharing install", noTrend: true, hint: OPTIN },
+  ];
+  const rowsFrom = (m, label = (x) => x) => sorted(m).map(([key, v]) => ({ label: label(key), value: v }));
+  return section("Today so far", `${lv ? shortDay(lv.day) : "Today"} (UTC), live`, LIVE_HINT,
+    h("div", { class: "tiles wide-span" }, k.map(tile)),
+    card({ title: "Today by version", meta: "live", csv: () => [["version", "installs"], ...sorted(t?.by_version).map(([key, v]) => [key, v])],
+      body: seen ? bars(rowsFrom(t.by_version)) : empty("None yet today", LIVE_HINT) }),
+    card({ title: "Today by system", meta: "live", csv: () => [["system", "installs"], ...sorted(t?.by_os).map(([key, v]) => [key, v])],
+      body: seen ? bars(rowsFrom(t.by_os, pretty)) : empty("None yet today", LIVE_HINT) }));
+}
+
+export function githubNowCard(gh, { wide = false } = {}) {
+  const rel = gh?.releases || [];
+  const latest = rel[0];
+  const meta = gh ? `${gh.stale ? "last good answer" : "cached up to 5 min"}` : null;
+  return card({ title: "GitHub now", meta, wide,
+    desc: "Stars, forks, watchers, open issues and the latest releases' downloads, from GitHub's API. Repository traffic is not here: GitHub only updates it about once a day.",
+    csv: () => (gh ? [["what", "value"], ["stars", gh.stars], ["forks", gh.forks], ["watchers", gh.watchers], ["open issues", gh.open_issues], ["open pull requests", gh.open_prs ?? ""],
+      ...rel.flatMap((r) => r.assets.map((a) => [`${r.tag} ${a.name}`, a.downloads]))] : null),
+    body: gh ? h("div", {},
+      h("dl", { class: "kv" }, [["Stars", gh.stars], ["Forks", gh.forks], ["Watchers", gh.watchers], [gh.issues_include_prs ? "Open issues and PRs" : "Open issues", gh.open_issues], ...(gh.open_prs === null ? [] : [["Open pull requests", gh.open_prs]])]
+        .map(([key, v]) => h("div", {}, h("dt", { text: key }), h("dd", { class: "big", text: num(v) })))),
+      latest ? table(["Release", "Asset", ["Downloads", "r"]], rel.flatMap((r) => (r.assets.length ? r.assets : [{ name: "(no assets)", downloads: 0 }]).map((a) => [`${r.tag}${r.prerelease ? " (pre)" : ""}`, a.name, num(a.downloads)])))
+        : empty("No releases yet", "Downloads appear with the first published release."))
+      : empty("Not available", GH_DOWN) });
+}
+
 // ---- Overview ----
 async function overview(ctx) {
-  const [g, m, st, sl] = await Promise.all([ctx.growth(), ctx.marketing(), ctx.stats(), ctx.statsLong()]);
+  const [g, m, st, sl, lv, gh] = await Promise.all([ctx.growth(), ctx.marketing(), ctx.stats(), ctx.statsLong(), ctx.live().catch(() => null), ctx.github()]);
   const nps = npsOf(st.nps);
   // problem reports per day, summed over signatures (opt-in); a day without any is a gap until the first report
   const probDays = {};
@@ -157,7 +195,9 @@ async function overview(ctx) {
   return [
     h("div", { class: "head" }, h("div", { class: "eyebrow", text: "Overview" }), h("h1", { text: "How Form Studio is doing" }),
       h("p", { text: "Every number is an aggregate. Trends compare the last 7 and 30 finished days with the ones before." })),
+    todaySection(lv),
     h("div", { class: "tiles" }, k.map(tile)),
+    section("GitHub", "Right now", "Live from GitHub through the service's 5-minute cache; the Refresh button asks again (at most once a minute).", githubNowCard(gh, { wide: true })),
     section("Growth", "Installs and interest", null,
       lineCard("Daily active installs", dl, dai, { desc: "The anonymous daily count: one per running copy per day.", hint: "Appears with the first anonymous count.", wide: true }),
       lineCard("Release downloads per day", dl, mk.downloads, { hint: "Counted from the second daily collection." }),
@@ -230,7 +270,7 @@ async function growthPage(ctx) {
 
 // ---- Marketing ----
 async function marketingPage(ctx) {
-  const [m, st] = await Promise.all([ctx.marketing(), ctx.stats()]);
+  const [m, st, now] = await Promise.all([ctx.marketing(), ctx.stats(), ctx.github()]);
   const mk = market(m);
   const dl = ctx.days();
   const gh = mk.latest("github");
@@ -253,13 +293,14 @@ async function marketingPage(ctx) {
   const heard = st.heard_from;
   return [
     h("div", { class: "head" }, h("div", { class: "eyebrow", text: "Marketing" }), h("h1", { text: "Who finds Form Studio, and where" }),
-      h("p", { text: "Public GitHub and Discord numbers, our own repository traffic, and the site's cookieless Web Analytics. Collected once a day." })),
+      h("p", { text: "Public GitHub and Discord numbers, our own repository traffic, and the site's cookieless Web Analytics. Collected every hour; each run replaces the day's numbers. GitHub's repository traffic only updates about once a day on GitHub's side." })),
     section("GitHub", "Repository", null,
+      githubNowCard(now, { wide: true }),
       card({ title: "Stars", csv: () => [["day", "stars"], ...dl.map((d) => [d, mk.stars(d) ?? ""])],
         body: mk.hasStars ? timeChart(dl, [{ key: "stars", values: dl.map((d) => mk.stars(d) ?? 0) }], { line: true }) : empty("No data yet", NOGH) }),
       card({ title: "Forks and watchers", csv: () => [["day", "forks", "watchers"], ...dl.map((d) => [d, mk.forks(d) ?? "", mk.watchers(d) ?? ""])],
         body: gh ? h("dl", { class: "kv" }, [["Forks", gh.forks], ["Watchers", gh.watchers], ["Open issues", gh.open_issues], ["Stars", gh.stars]].map(([k, v]) => h("div", {}, h("dt", { text: k }), h("dd", { class: "big", text: num(v) })))) : empty("No data yet", NOGH) }),
-      card({ title: "Traffic", desc: "Views and unique visitors of the repository, per day.", csv: () => [["day", "views", "unique", "clones"], ...dl.map((d) => [d, mk.views(d) ?? "", mk.viewers(d) ?? "", mk.clones(d) ?? ""])],
+      card({ title: "Traffic", meta: "daily on GitHub", desc: "Views and unique visitors of the repository, per day. GitHub updates these about once a day; the hourly collection only re-reads them.", csv: () => [["day", "views", "unique", "clones"], ...dl.map((d) => [d, mk.views(d) ?? "", mk.viewers(d) ?? "", mk.clones(d) ?? ""])],
         body: dl.some((d) => mk.views(d) !== null) ? timeChart(dl, [{ key: "unique visitors", values: dl.map((d) => mk.viewers(d) ?? 0) }, { key: "repeat views", values: dl.map((d) => Math.max(0, (mk.views(d) ?? 0) - (mk.viewers(d) ?? 0))) }]) : empty("No data yet", "Needs traffic access on the collector's token (FORM_OPS_TOKEN).") }),
       lineCard("Clones", dl, mk.clones, { hint: "Needs traffic access on the collector's token (FORM_OPS_TOKEN)." }),
       ghList("Top referrers", "referrers", (x) => x.referrer),
