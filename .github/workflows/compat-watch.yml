@@ -13,9 +13,10 @@ name: Compatibility watch
 #
 # Secrets (docs/WORKFLOW.md, "The compatibility watch and the radar"):
 #   FORM_OPS_TOKEN       fine-grained token: kaizensx/form-studio-modules (Contents: write) and kaizensx/form-studio-ops
-#                        (Issues: write); on kaizensx/form-studio (Contents and Pull requests: write) it opens the
-#                        lock-bump pull request as kaizensx, else the workflow's own token does (scripts/ci/as_owner.sh).
-#                        Without it the watch runs and keeps compat.json as an artifact only.
+#                        (Issues: write); on kaizensx/form-studio (Contents and Pull requests: write) it pushes and
+#                        opens the lock-bump pull request as kaizensx (scripts/ci/as_owner.sh, owner_only: never as
+#                        github-actions[bot]). Without it the watch runs and keeps compat.json as an artifact only,
+#                        and the failures stay in the job summary (scripts/ci/ops_report.py).
 #   COMPAT_SIGNING_KEY   optional: the Ed25519 seed (hex) the list is signed with (scripts/compat/keygen.py).
 # Never a pass that did not run: no build, a failed download or a release without the adapter stay "untested".
 on:
@@ -188,22 +189,13 @@ jobs:
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "FORM_OPS_TOKEN is not set: compat.json stays an artifact of this run."; exit 0; fi
           python scripts/compat/watch.py publish --file "$RUNNER_TEMP/out/compat.json" --yes
-      - name: Report what does not work (private operations repository)
+      - name: Report what does not work (private operations repository and this run's summary)
         env:
-          GH_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then echo "FORM_OPS_TOKEN is not set: no issues posted."; exit 0; fi
-          python - "$RUNNER_TEMP/out/issues.json" <<'EOF'
-          import json, subprocess, sys
-          repo = "kaizensx/form-studio-ops"
-          for i in json.load(open(sys.argv[1])):
-              seen = subprocess.run(["gh", "issue", "list", "--repo", repo, "--state", "open", "--search",
-                                     f'"{i["title"]}" in:title', "--json", "number"], capture_output=True, text=True)
-              if seen.returncode == 0 and json.loads(seen.stdout or "[]"):
-                  print("already open: " + i["title"])
-                  continue
-              subprocess.run(["gh", "issue", "create", "--repo", repo, "--title", i["title"], "--body", i["body"]], check=True)
-          EOF
+          # private repository only: without the token, or when it is refused, the summary keeps the reports and a
+          # warning says so; never an issue on this public repository (scripts/ci/ops_report.py)
+          OPS_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          OPS_REPO: kaizensx/form-studio-ops
+        run: python scripts/ci/ops_report.py batch --file "$RUNNER_TEMP/out/issues.json"
 
   promote:
     needs: merge
@@ -211,8 +203,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     permissions:
-      contents: write          # the lock-bump branch
-      pull-requests: write     # its pull request
+      contents: read           # the lock-bump branch and its pull request use the owner's token (owner_only)
     steps:
       - name: Room for every platform's files (the new tag carries the whole mirror)
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
@@ -245,16 +236,14 @@ jobs:
           "$PY" scripts/modules/publish_mirror.py --staging "$RUNNER_TEMP/mirror" --yes
       - name: Open the lock-bump pull request
         env:
-          # pushed and opened with the owner's token when it is set and can, so kaizensx is the author and CI runs
-          # at once; otherwise with the workflow's own (scripts/ci/as_owner.sh)
+          # committed, pushed and opened as kaizensx with the owner's token only, so no bot-authored commit reaches
+          # dev and CI runs at once; without the token nothing is pushed (scripts/ci/as_owner.sh, owner_only)
           OWNER_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
-          BOT_TOKEN: ${{ github.token }}
           TAG: ${{ steps.bump.outputs.tag }}
           REPO: ${{ github.repository }}
         run: |
           source scripts/ci/as_owner.sh
-          git config user.name "kaizensx"
-          git config user.email "186626266+kaizensx@users.noreply.github.com"
+          owner_git_identity        # author and committer kaizensx
           branch="compat-bump-${TAG#modules-}"
           git switch -c "$branch"
           git add form/modules/lock.json scripts/modules/tools.json
@@ -269,8 +258,8 @@ jobs:
           EOF
           )
           git commit -m "Modules: move to the newest versions that pass the compatibility watch ($TAG)"
-          as_owner git_push "$REPO" "$branch"
-          as_owner gh pr create --repo "$REPO" --base dev --head "$branch" --title "Modules: $TAG" --body "$body"
+          owner_only git_push "$REPO" "$branch"
+          owner_only gh pr create --repo "$REPO" --base dev --head "$branch" --title "Modules: $TAG" --body "$body"
 
   mirror:
     name: Every released lock still resolves

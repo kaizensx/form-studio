@@ -8,6 +8,7 @@
 # It can also run on the branch itself before the merge (HEAD is the branch). It refuses (exit 1) when:
 #   - <branch> is not contained in HEAD (merge it first),
 #   - a tracked file still holds conflict markers, or the index has unmerged paths,
+#   - a commit HEAD adds to BASE has a bot as its author or committer (scripts/ci/bot_commits.py),
 #   - ruff check fails (the rules in pyproject.toml, the version CI uses),
 #   - tests/test_neutral_names.py fails,
 #   - a test module the branch adds or changes imports a sibling without putting its folder on sys.path,
@@ -63,6 +64,9 @@ if [ -n "$MARKS" ]; then
   echo "$MARKS" | head -40 >&2
   fail "conflict markers remain in tracked files"
 fi
+
+step "only kaizensx commits"
+python3 scripts/ci/bot_commits.py git "$BASE..HEAD" || fail "a bot authored or committed a commit (scripts/ci/bot_commits.py)"
 
 step "ruff check"
 if command -v ruff >/dev/null 2>&1 && ruff --version | grep -q "$RUFF_VERSION"; then
