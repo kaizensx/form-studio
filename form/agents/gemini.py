@@ -126,8 +126,9 @@ class Gemini(Adapter):
         if all(k in s for k in NOT_SIGNED_IN[:1]) or ("auth method" in s and "gemini" in s):
             return {"message": "Gemini CLI is not signed in, so it cannot answer.",
                     "hint": "Press Sign in (Settings › Agents & models, or the Connect card in chat): a terminal window opens "
-                            "Gemini CLI, where you choose “Sign in with Google” (a Google AI Pro plan works). Or add a Gemini "
-                            "API key there; Form Studio keeps it in a private file on this computer and gives it only to Gemini CLI."}
+                            "Gemini CLI, where you sign in with a Google Cloud or Workspace account. Or add a Gemini "
+                            "API key there (Gemini CLI no longer serves personal Google accounts: with one, or with a "
+                            "Google AI Pro plan, use Antigravity CLI); Form Studio keeps it in a private file on this computer and gives it only to Gemini CLI."}
         return None
 
     def command(self, run: Run, exe: str) -> list[str]:

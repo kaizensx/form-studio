@@ -543,8 +543,9 @@ def gemini_signed_in(cfg: dict | None = None) -> tuple[bool, str]:
             return True, f"Gemini CLI is set to sign in with {kind}."
     except (OSError, ValueError, AttributeError):
         pass
-    return False, ("Not signed in. Press Sign in: a terminal window opens Gemini CLI, where you pick “Sign in with Google” "
-                   "(a Google AI Pro plan works). Or add a Gemini API key in Settings › Agents & models.")
+    return False, ("Not signed in. Press Sign in: a terminal window opens Gemini CLI, where you sign in with a Google Cloud "
+                   "or Workspace account. Or add a Gemini API key in Settings › Agents & models. A personal Google account "
+                   "or a Google AI Pro plan: use Antigravity CLI instead (Gemini CLI no longer serves personal accounts).")
 
 
 def _d_gemini_signin(cfg, ctx) -> Found:

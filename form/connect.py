@@ -34,8 +34,9 @@ CREATE_NEW_CONSOLE = 0x00000010
 LOGIN: dict[str, tuple[list[str], str]] = {
     "claude": (["auth", "login"], "Your browser opens Anthropic's sign-in page. Finish there; the window says when it is done."),
     "codex": (["login"], "Your browser opens OpenAI's sign-in page. Finish there; the window says when it is done."),
-    "gemini": ([], "Gemini CLI starts and asks how to sign in: choose “Sign in with Google” (a Google AI Pro plan "
-                   "works) and finish in your browser. Then type /quit."),
+    "gemini": ([], "Gemini CLI starts and asks how to sign in: choose how to sign in (a Google Cloud or Workspace "
+                   "account, or a Gemini API key) and finish in your browser. Then type /quit. A personal Google account "
+                   "or a Google AI Pro plan uses Antigravity CLI instead."),
     "qwen": ([], "Qwen Code starts: type /auth, choose how to sign in and finish in your browser. Then type /quit."),
     "opencode": (["auth", "login"], "Pick a provider and paste its key, or sign in with it in your browser."),
     "copilot": (["login"], "Your browser opens GitHub's sign-in page; enter the code the window shows."),

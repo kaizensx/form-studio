@@ -31,7 +31,7 @@ the sign-in needs you), then checks again when the window closes or when you com
 |---|---|---|
 | Claude Code | `claude auth login` | `claude auth status`, or `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN` |
 | Codex | `codex login` | `~/.codex/auth.json` (`$CODEX_HOME`), or `OPENAI_API_KEY` |
-| Gemini CLI | `gemini`, then **Sign in with Google** (a Google AI Pro plan works), then `/quit` | `~/.gemini/oauth_creds.json`, an auth type in `~/.gemini/settings.json`, or `GEMINI_API_KEY` |
+| Gemini CLI | `gemini`, then sign in with a Google Cloud or Workspace account (personal accounts and Google AI Pro: use Antigravity CLI; Gemini CLI stopped serving them on 2026-06-18), then `/quit` | `~/.gemini/oauth_creds.json`, an auth type in `~/.gemini/settings.json`, or `GEMINI_API_KEY` |
 | Qwen Code | `qwen`, then `/auth` | an auth type in `~/.qwen/settings.json`, or an API key |
 | OpenCode | `opencode auth login` | the providers it has connected |
 | GitHub Copilot CLI | `copilot login` | `~/.copilot/config.json`, or `COPILOT_GITHUB_TOKEN` (the keychain cannot be read: **Test** tells) |
