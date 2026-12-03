@@ -1,1 +1,1 @@
-flaky retry: test_smooth_slides (smooth_slides.py) failed again; the first run: FAIL journey_bounds (0.5s)  screenshot: /home/runner/work/_temp/ui-shots/fail-smooth_slides-journey_bounds.png  tree: /home/runner/work/_temp/ui-shots/fail-smooth_slides-journey_bounds.json
+flaky retry: test_smooth_slides_small (smooth_slides.py) failed again; the first run: FAIL journey_bounds (0.3s)  screenshot: /home/runner/work/_temp/ui-shots/fail-smooth_slides-journey_bounds.png  tree: /home/runner/work/_temp/ui-shots/fail-smooth_slides-journey_bounds.json
