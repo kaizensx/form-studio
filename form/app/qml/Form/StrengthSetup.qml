@@ -22,9 +22,16 @@ Column {
     property string picking: ""                // "held" | "load" while the next click on the part is taken
     property string said: ""                   // what the engine answered, in place
     property bool saving: false
+    // a material whose Poisson's ratio no source gives (PETG, ASA): the person gives it, with where it is from
+    property string poisson: ""
+    property string poissonFrom: ""
+    readonly property string matKey: material !== "" ? material : (Store.project && Store.project.material ? Store.project.material : "")
+    readonly property bool needPoisson: { var c = Store.materialCat ? Store.materialCat.materials : []
+        for (var i = 0; i < c.length; i++) if (c[i].id === matKey) return c[i].poisson_sourced === false; return false }
+    readonly property bool poissonOk: !needPoisson || (parseFloat(poisson) > 0 && parseFloat(poisson) < 0.5)
     // a design with no material of its own needs one picked here: the solver assumes none
     readonly property bool needMaterial: !(Store.project && Store.project.material)
-    readonly property bool ready: held.length > 0 && loads.length > 0 && (!needMaterial || material !== "")
+    readonly property bool ready: held.length > 0 && loads.length > 0 && (!needMaterial || material !== "") && poissonOk
     spacing: 8
     readonly property var dirs: ({ "-z": [0, 0, -1], "+z": [0, 0, 1], "-x": [-1, 0, 0], "+x": [1, 0, 0], "-y": [0, -1, 0], "+y": [0, 1, 0] })
     function pt(a) { return a ? a.map(function (v) { return F.fmt(v, 1) }).join(", ") : "" }
@@ -45,6 +52,8 @@ Column {
                   fixtures: held.map(function (p) { return { type: "fixed", faces: [p] } }),
                   loads: loads.map(function (l) { var u = ss.dirs[l.dir]; return { type: "force", faces: [l.at], vector: u.map(function (x) { return x * Number(l.n) }) } }) }
         if (material) d.material = material
+        if (needPoisson && poissonOk)
+            d.material = { key: matKey, poisson: parseFloat(poisson), source: poissonFrom.trim() }
         if (layers) d.layers = { orientation: "setup", sweep: "auto" }
         return d
     }
@@ -97,12 +106,21 @@ Column {
     Pick { objectName: "strengthMaterial"; width: Math.min(ss.width, 240); height: 28; value: ss.material
         model: (ss.needMaterial ? [{ value: "", text: "Pick a material" }] : [{ value: "", text: "The design’s material" }]).concat((Store.materialCat ? Store.materialCat.materials : []).map(function (m) { return { value: m.id, text: m.label } }))
         onPicked: function (v) { ss.material = v } }
+    // no source gives this material's Poisson's ratio: the study cannot run without one, and nothing is assumed
+    Column { objectName: "strengthPoisson"; visible: ss.needPoisson; width: parent.width; spacing: 6
+        Txt { width: parent.width; kind: "fine"; tone: 2
+            text: "No datasheet in Form Studio's library gives Poisson's ratio for this material, and the study needs one. Give it from your material's datasheet; it is kept with the study as given by you." }
+        Row { spacing: 8
+            Field { objectName: "strengthPoissonValue"; width: 96; height: 28; numeric: true; placeholder: "0.38"
+                onEdited: function (t) { ss.poisson = t } }
+            Field { objectName: "strengthPoissonFrom"; width: Math.min(ss.width - 104, 260); height: 28; placeholder: "From (datasheet, page)"
+                onEdited: function (t) { ss.poissonFrom = t } } } }
     Txt { visible: ss.layers; width: parent.width; kind: "fine"; tone: 3
         text: "Solved as the print setup lies on the plate, and in the other orientations to compare; the orientation is changed in Make › Print orient." }
 
     Txt { objectName: "strengthSetupError"; visible: text !== ""; width: parent.width; kind: "fine"; color: Theme.signal; text: ss.said }
     Row { spacing: 8
         Btn { objectName: "strengthSave"; small: true; kind: "primary"; enabled: ss.ready && !ss.saving; busy: ss.saving
-            text: "Save the study"; tip: ss.ready ? "" : ss.needMaterial && ss.material === "" && ss.held.length && ss.loads.length ? "This design has no material: pick the one it is made of." : "A study needs at least one held face and one load."; onClicked: ss.save() }
+            text: "Save the study"; tip: ss.ready ? "" : ss.needMaterial && ss.material === "" && ss.held.length && ss.loads.length ? "This design has no material: pick the one it is made of." : !ss.poissonOk ? "Give the material's Poisson's ratio (between 0 and 0.5)." : "A study needs at least one held face and one load."; onClicked: ss.save() }
         Btn { objectName: "strengthCancel"; small: true; kind: "quiet"; text: "Cancel"; onClicked: { if (ss.picking) Store.endPick(); Store.strengthSetup = null } } }
 }

@@ -1847,3 +1847,46 @@ DATA = {'ABS': {'grade': 'Bambu ABS',
                                      'unit': '',
                                      'url': 'https://research.fs.usda.gov/download/treesearch/62200.pdf',
                                      'value': 0.55}}}}
+
+
+# Poisson's ratios added 2026-12-03, each read from the document at its url that day (the strength study needs one, and
+# no filament had it: a PETG study stopped with "No source gives Poisson's ratio"). They come from a different document
+# than the material's other values, named in each. PETG and ASA are left out: no manufacturer document found states
+# one. TPU is left out: Covestro gives 0.45-0.50 by grade, near-incompressible, and no grade stands for "TPU".
+_BAYER_GUIDE = ("Bayer, A Design Guide: Part and Mold Design, Engineering Polymers (KU-GE028, 2000), Table 3-1",
+                "https://kompozit.org.tr/wp-content/uploads/2021/11/A_Design_Guide_Part_and_Mold_Design_Engi.pdf")
+POISSON_ADDED = {
+    "PLA": {"value": 0.35, "unit": "", "quote": "Poisson-Number ISO 527 0.35 (XY)",
+            "source": "Forward AM (BASF), Ultrafuse PLA Technical Data Sheet v1.4",
+            "url": "https://www.matterhackers.com/r/u8sJ8y",
+            "condition": "printed specimens, X-Y; Ultrafuse PLA, not the grade of the other PLA values"},
+    "ABS": {"value": 0.39, "unit": "", "quote": "ABS 0.34 — 6 0.39 (last column: Poisson's Ratio)",
+            "source": _BAYER_GUIDE[0], "url": _BAYER_GUIDE[1], "condition": "generic ABS, no grade or temperature given"},
+    "PC": {"value": 0.38, "unit": "", "quote": "Poisson's Ratio ASTM E 132 – 0.38",
+           "source": "Bayer, Makrolon FD sheet product data sheet PDS002",
+           "url": "https://modernplastics.com//wp-content/uploads/2015/05/PDS002_FD.pdf",
+           "condition": "Makrolon FD polycarbonate sheet, ASTM E132 (the Bayer design guide, Table 3-1, also gives 0.38)"},
+    "PA": {"value": 0.40, "unit": "", "quote": "PA* Unfilled 0.16 8 6 0.40 (* Conditioned)",
+           "source": _BAYER_GUIDE[0], "url": _BAYER_GUIDE[1],
+           "condition": "unfilled polyamide, conditioned; the guide does not say PA6 or PA66"},
+    "NYLON-PA6": {"value": 0.40, "unit": "", "quote": "PA* Unfilled 0.16 8 6 0.40 (* Conditioned)",
+                  "source": _BAYER_GUIDE[0], "url": _BAYER_GUIDE[1],
+                  "condition": "unfilled polyamide, conditioned; the guide does not say PA6 or PA66"},
+    "PMMA": {"value": 0.37, "unit": "",
+             "quote": "Poisson's ratio μb (dilatation speed of 5% per min; up to 2% dilatation; at 23 °C) 0.37 0.37 ISO 527-1",
+             "source": "Röhm, Technical Information PLEXIGLAS GS/XT, Ref. No. 211-1, 04/25",
+             "url": "https://www.voskunststoffen.nl/files/166151/datasheet%20plexiglas%20XT%20GS.pdf",
+             "condition": "PLEXIGLAS GS (cast) and XT (extruded), 23 °C"},
+    "PEEK": {"value": 0.37, "unit": "", "quote": "Table 3.1 Poisson's ratio of selected KetaSpire PEEK grades … KT-820 NT 0.37",
+             "source": "Solvay, KetaSpire PEEK Design & Processing Guide, Table 3.1",
+             "url": "https://drakeplastics.com/wp-content/uploads/2020/01/Ketaspire-Design-Guide.pdf",
+             "condition": "unfilled KT-820 NT, ASTM D638 Type 1, 5 mm/min, conditioned per ASTM D618"},
+    "COPPER": {"value": 0.35, "unit": "", "quote": "for copper v=0.35",
+               "source": "Ledbetter & Naimon, Elastic Properties of Metals and Alloys. II. Copper, J. Phys. Chem. Ref. "
+                         "Data 3, 897 (1974), NBS",
+               "url": "https://srd.nist.gov/jpcrdreprint/1.3253150.pdf",
+               "condition": "polycrystalline copper, room temperature; not specific to one alloy"},
+}
+for _k, _v in POISSON_ADDED.items():
+    if _k in DATA and "poisson" not in DATA[_k]["properties"]:
+        DATA[_k]["properties"]["poisson"] = {**_v, "retrieved": "2026-12-03"}

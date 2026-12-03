@@ -713,6 +713,9 @@ class Journeys(unittest.TestCase):
         self.journey("install.py", env_extra={"FORM_INSTALL_FAKE": "3", "FORM_SETUP_PRETEND_MISSING": "parts,claude.signin",
                                               "FORM_NO_AUTO_SETUP": ""})
 
+    def test_strength_poisson(self):        # a material with no sourced Poisson's ratio: the setup asks for it
+        self.journey("strength_poisson.py")
+
     def test_install_failed(self):          # a failure ends with its card (why, Retry, page), never a pause
         self.journey("install_failed.py", env_extra={"FORM_INSTALL_FAKE": "1", "FORM_INSTALL_FAKE_FAIL": "parts",
                                                      "FORM_SETUP_PRETEND_MISSING": "parts", "FORM_NO_AUTO_SETUP": ""})

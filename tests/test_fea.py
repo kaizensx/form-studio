@@ -301,17 +301,23 @@ class Materials(unittest.TestCase):
 
     @unittest.skipUnless(material.library_ready(), "this build's materials library has no sourced mechanical properties")
     def test_a_real_filament_needs_its_poisson_ratio_given_and_is_judged_across_the_layers(self):
-        with self.assertRaises(StudioError) as cm:
-            material.resolve("PLA")
-        self.assertIn("Poisson's ratio for PLA", str(cm.exception))
-        m = material.resolve({"key": "PLA", "poisson": 0.35})
+        with self.assertRaises(StudioError) as cm:                  # PETG: no document found gives one (2026-12-03)
+            material.resolve("PETG")
+        self.assertIn("Poisson's ratio for PETG", str(cm.exception))
+        m = material.resolve({"key": "PETG", "poisson": 0.38})
         self.assertEqual(m["sources"]["nu"]["evidence"], material.ASSUMED)
         self.assertEqual(m["sources"]["E"]["evidence"], ml.EVIDENCE_SPECIFIED)
-        self.assertEqual(m["E"], 1000 * ml.prop("PLA", "E")["value"])                   # the in-plane modulus
-        self.assertEqual(m["yield"], ml.prop("PLA", "uts", "z")["value"])
+        self.assertEqual(m["E"], 1000 * ml.prop("PETG", "E")["value"])                   # the in-plane modulus
+        self.assertEqual(m["yield"], ml.prop("PETG", "uts", "z")["value"])
         self.assertIn("across the layers", m["strength_basis"])
-        self.assertAlmostEqual(m["knockdown"]["ratio"], ml.knockdown_z("PLA")["uts"]["ratio"])
+        self.assertAlmostEqual(m["knockdown"]["ratio"], ml.knockdown_z("PETG")["uts"]["ratio"])
         self.assertIn("not simulated", " ".join(m["notes"]))
+
+    def test_a_sourced_poisson_ratio_runs_without_one_given(self):
+        m = material.resolve("PLA")                                    # Ultrafuse PLA TDS, printed X-Y (2026-12-03)
+        self.assertEqual(m["nu"], 0.35)
+        self.assertEqual(m["sources"]["nu"]["evidence"], ml.EVIDENCE_SPECIFIED)
+        self.assertIn("matterhackers", m["sources"]["nu"]["url"])
 
     def test_a_name_needs_a_library_with_mechanical_properties(self):
         if material.library_ready():

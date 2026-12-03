@@ -560,7 +560,7 @@ def _d_gemini_signin(cfg, ctx) -> Found:
 
 def _m_gemini_signin(platform, ctx) -> list[Method]:
     return [_m_terminal_signin("gemini"), Method("key", "Create an API key", kind="open", url="https://aistudio.google.com/apikey",
-                   note="Create a key on Google's page, then paste it in Settings, Agents tab. Form Studio keeps it in a private "
+                   note="Create a key on Google's page, then paste it in Settings › Agents & models. Form Studio keeps it in a private "
                         "file on this computer and gives it only to Gemini CLI.")]
 
 

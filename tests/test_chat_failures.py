@@ -211,7 +211,8 @@ class Models(unittest.TestCase):
                                   models=lambda cfg, exe: [{"id": "default", "label": "Default"},
                                                            {"id": "gpt-6.2-sol", "label": "GPT-6.2 Sol"},
                                                            {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra"}])
-        me = SimpleNamespace(learned=Learned(d), recent=Recent(d), store=Store(), cfg={}, adapters={"codex": adapter})
+        me = SimpleNamespace(learned=Learned(d), recent=Recent(d), store=Store(), cfg={}, adapters={"codex": adapter}, data=d)
+        me._unusable_default = lambda *a, **k: Chat._unusable_default(me, *a, **k)
         job = SimpleNamespace(agent="codex", model="default", model_id="gpt-6.2-sol", conversation="c1")
         msg = Chat._drop_model(me, job, "model is not supported")
         self.assertEqual(updates, [("c1", {"model": "gpt-6.1-terra"})])
@@ -219,6 +220,14 @@ class Models(unittest.TestCase):
         self.assertNotIn("now uses Default", msg)
         job2 = SimpleNamespace(agent="codex", model="gpt-6.2-sol", model_id=None, conversation="c2")
         self.assertIn("now uses Default", Chat._drop_model(me, job2, "x"))
+        # a NEW conversation does not fail the same way: Default becomes the model that worked (seen live in the
+        # agent audit: every new Codex conversation failed again), until the CLI's config names another model
+        adapter.models = lambda cfg, exe: [{"id": "default", "configured": "gpt-6.2-sol"}]
+        self.assertEqual(Chat._usable(me, "codex", adapter, "codex", "default"), "gpt-6.1-terra")
+        self.assertEqual(Chat._usable(me, "codex", adapter, "codex", "gpt-6.1-sol"), "gpt-6.1-sol")    # a pick stays
+        adapter.models = lambda cfg, exe: [{"id": "default", "configured": "gpt-6.3-sol"}]            # config changed
+        self.assertEqual(Chat._usable(me, "codex", adapter, "codex", "default"), "default")
+        self.assertIsNone(Chat._unusable_default(me, "codex"))
 
 
 class DraftCard(unittest.TestCase):

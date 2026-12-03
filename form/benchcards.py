@@ -162,11 +162,31 @@ READY_FIX = {
 }
 
 
-def _install(e: dict) -> dict | None:
-    """The module entry e runs, as the one step that makes it run here: {kind: install, module, label, size}."""
+_SEEN: dict = {}                                       # module id -> (time, installed): the Bench asks per row
+
+
+def _installed(mid: str, cfg: dict | None) -> bool:
+    """Is module mid installed here? (installer detection, kept 5 s; False when it cannot tell)"""
+    import time
+    hit = _SEEN.get(mid)
+    if hit and time.monotonic() - hit[0] < 5:
+        return hit[1]
+    try:
+        from . import config, installer
+        ok = installer.get(mid).detect(cfg if cfg is not None else config.load(), {}).status == "ok"
+    except Exception:                                  # noqa: BLE001 - unknown: offer the install, as before
+        ok = False
+    _SEEN[mid] = (time.monotonic(), ok)
+    return ok
+
+
+def _install(e: dict, cfg: dict | None = None) -> dict | None:
+    """The module entry e runs, as the one step that makes it run here: {kind: install, module, label, size}. None when
+    every module it runs is installed: then the reason is something else (a material value, say), never "install"
+    (a user saw "Install the Strength module" with the module installed, while PETG's Poisson's ratio was missing)."""
     for mid in MODULES.get(e.get("id", ""), []):
         m = _module(mid)
-        if m.get("kind") == "builtin":
+        if m.get("kind") == "builtin" or _installed(mid, cfg):
             continue
         size = (m.get("size") or "").replace(" download", "")
         return {"kind": "install", "module": mid, "label": f"Install the {m['label']}" + (f" · {size}" if size else ""),
@@ -204,7 +224,7 @@ def next_step(e: dict, cfg: dict | None = None) -> dict:
     if setup and not (e.get("studies") or []):
         out = {"kind": "setup", "setup": setup, "label": SETUP_LABEL[setup], "layers": sid == "print.strength",
                "why": "Nothing is defined yet: say which faces are held and which are loaded, and with what."}
-        then = _install(e) if state == "unavailable" else None
+        then = _install(e, cfg) if state == "unavailable" else None
         if then:
             out["then"] = then
         return out
@@ -213,5 +233,12 @@ def next_step(e: dict, cfg: dict | None = None) -> dict:
         for n in e.get("needs") or []:
             if n in READY_FIX and any(w in low for w in READY_FIX[n][1]):
                 return {**READY_FIX[n][0], "why": why}
-        return _install(e) or {"kind": "none", "why": why or "It cannot run on this computer yet."}
+        inst = _install(e, cfg)
+        if inst:
+            return inst
+        if setup and any(w in low for w in ("poisson", "young's modulus", "material", "thermal conductivity")):
+            # a material value no source gives: the setup is where the material (and a value with its source) is set
+            return {"kind": "setup", "setup": setup, "label": "Set the material", "layers": sid == "print.strength",
+                    "why": why}
+        return {"kind": "none", "why": why or "It cannot run on this computer yet."}
     return {"kind": "run"}

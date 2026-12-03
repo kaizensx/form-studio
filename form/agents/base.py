@@ -53,6 +53,8 @@ class Run:
     """One message to one agent."""
     message: str                                  # the prompt, attachment notes included
     system: str = ""                              # FORM's standing instructions
+    turn: str = ""                                # what this message adds to them (the beauty protocol): a CLI with
+    #                                               no system-prompt option gets it with every message, not only the first
     model: str = ""                               # "" or "default": let the CLI choose
     effort: str = ""                              # "" = the CLI's default
     session: str | None = None                    # the CLI's own session id, to continue it
@@ -77,9 +79,10 @@ class Run:
 
 def opening(run: Run) -> str:
     """The prompt of a CLI with no system-prompt option: FORM's standing instructions open the first message of a
-    session; a resumed session already has them."""
+    session; a resumed session already has them, and gets only what this message adds (run.turn)."""
     if run.session or not run.system:
-        return run.message
+        # a resumed session has the standing instructions from its first message, but not what this message adds
+        return (run.turn.strip() + "\n\n" + run.message) if run.session and run.turn.strip() else run.message
     return run.system + "\n\n" + run.message
 
 

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from form import benchcards, studies  # noqa: E402
@@ -54,6 +55,23 @@ class Cards(unittest.TestCase):
 
 class NextStep(unittest.TestCase):
     """What a row's button does now (owner-fix-1): never a Run that does nothing."""
+
+    def setUp(self):                                    # modules not installed, unless a test says so
+        p = mock.patch.object(benchcards, "_installed", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_an_installed_module_is_never_offered_again(self):
+        """A user saw "Install the Strength module" with the module installed; the study could not run because no
+        source gives PETG's Poisson's ratio. With the module here, the button sets the material instead."""
+        with mock.patch.object(benchcards, "_installed", return_value=True):
+            why = "No source gives Poisson's ratio for PETG, and this study cannot run without it. Nothing is assumed."
+            n = benchcards.next_step({**fake("strength", "unavailable"), "studies": [{"id": "s1"}], "why": why})
+            self.assertEqual((n["kind"], n["label"]), ("setup", "Set the material"))
+            n = benchcards.next_step({**fake("strength", "unavailable"), "studies": [{"id": "s1"}], "why": "Something odd."})
+            self.assertEqual(n["kind"], "none")
+            n = benchcards.next_step({**fake("print.strength", "unavailable"), "studies": []})
+            self.assertNotIn("then", n)
 
     def test_strength_with_nothing_defined_opens_its_setup(self):
         for sid in ("strength", "print.strength"):

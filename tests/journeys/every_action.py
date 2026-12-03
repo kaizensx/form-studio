@@ -242,6 +242,11 @@ def do_strength_setup(ui, name, pid):
             ui.wait_until(lambda: ui.exists(text="PETG", exact=False), 4, "the materials")
             ui.click_text("PETG", exact=False)
             ui.settle(200)
+            # no source in the library gives PETG's Poisson's ratio: the setup asks for it, with where it is from
+            if ui.item("strengthSetup").property("needPoisson"):
+                ui.fill("strengthPoissonValue", "0.38")
+                ui.fill("strengthPoissonFrom", "journey test value")
+                ui.settle(150)
         picture(ui, f"strength-setup-{eid}-{name.replace(' ', '-')}")         # the setup in its card, and the part
         press(ui, f"{name} · setup", "Save the study", lambda: ui.click("strengthSave"), timeout=10)
         defs = ui.api("/projects/" + pid)["project"].get("strength") or {}

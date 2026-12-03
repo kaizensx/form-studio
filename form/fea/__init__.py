@@ -38,8 +38,8 @@ KIND_LABEL = {"static": "linear static", "modal": "modal", "buckling": "linear b
 ENGINE_KIND = {"thermal_stress": "static"}        # what the solver runs: thermal stress is a static study with a
                                                   # temperature field as a load
 NEEDS = ("netgen", "skfem", "scipy", "pyamg", "numpy")
-HOW_TO_GET = ("The strength solver is an optional engine: install “Strength studies (FEA)” in Settings, Engines & "
-              "software (or `form setup`). It gets a Python of its own with Netgen, scikit-fem, SciPy and PyAMG.")
+HOW_TO_GET = ("The strength solver is an optional engine: install the “Strength module” in Settings › Modules "
+              "(or `form install fea`). It gets a Python of its own with Netgen, scikit-fem, SciPy and PyAMG.")
 
 
 def python(cfg: dict | None = None) -> Path | None:

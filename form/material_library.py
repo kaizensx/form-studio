@@ -212,7 +212,7 @@ def properties(key) -> dict:
     m = _data().get(_store_key(key))
     if not m:
         return {}
-    return {k: {**v, "retrieved": RETRIEVED, "evidence": EVIDENCE_SPECIFIED} for k, v in m["properties"].items()}
+    return {k: {"retrieved": RETRIEVED, **v, "evidence": EVIDENCE_SPECIFIED} for k, v in m["properties"].items()}
 
 
 def prop(key, name: str, direction: str = "") -> dict:

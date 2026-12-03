@@ -237,5 +237,23 @@ class OtherCallers(unittest.TestCase):
         self.assertEqual(sent["message"], "long\nmessage")
 
 
+
+class TurnNotes(unittest.TestCase):
+    """Codex, Gemini, Antigravity, Qwen, OpenCode and Copilot have no system-prompt option: Form Studio's instructions
+    open the first message of a session. What a later message adds (the beauty protocol for "make it premium") never
+    reached them; Claude Code and Cursor got it with every message. Found in the agent audit."""
+
+    def test_a_resumed_session_gets_what_this_message_adds(self):
+        from form.agents.base import opening
+        beauty = chat.beauty_protocol("Make it look premium and beautiful", None)
+        self.assertTrue(beauty)
+        first = Run(message="m1", system="SYS", turn=beauty)
+        self.assertEqual(opening(first), "SYS\n\nm1")                 # the first message: the whole instructions
+        later = Run(message="m2", system="SYS", turn=beauty, session="s1")
+        self.assertEqual(opening(later), beauty.strip() + "\n\nm2")   # later: what this message adds, not all again
+        plain = Run(message="m3", system="SYS", turn="", session="s1")
+        self.assertEqual(opening(plain), "m3")
+
+
 if __name__ == "__main__":
     unittest.main()

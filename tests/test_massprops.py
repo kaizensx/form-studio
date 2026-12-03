@@ -260,8 +260,8 @@ class MaterialLibrary(unittest.TestCase):
 
     def test_unsourced_is_said_never_filled(self):
         self.assertEqual(ml.prop("PTFE", "E")["status"], "unsourced")
-        self.assertIn("poisson", ml.record("PLA")["unsourced"])
-        self.assertEqual(ml.prop("PLA", "poisson")["status"], "unsourced")
+        self.assertIn("poisson", ml.record("PETG")["unsourced"])
+        self.assertEqual(ml.prop("PETG", "poisson")["status"], "unsourced")
 
     def test_printed_filaments_carry_both_directions_and_a_modelled_knockdown(self):
         for k in materials.MATERIALS:

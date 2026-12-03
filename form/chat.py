@@ -688,6 +688,7 @@ class Chat:
             # the configured default model and effort belong to the default agent: "opus" means nothing to Codex
             mine = agent == d["agent"]
             model = model or (meta["model"] if meta else (d["model"] if mine else "")) or "default"
+            model = self._usable(agent, adapter, exe, model)
             effort = effort if effort is not None else (meta["effort"] if meta else (d["effort"] if mine else ""))
             if meta is None:
                 meta = self.store.create(project, agent, model, effort or "")
@@ -1142,7 +1143,7 @@ class Chat:
                     fdir = self.store.files_dir(job.conversation) if job.conversation else cwd
                     files = [fdir / a["file"] for a in job.attachments]
                     run = Run(message=self._prompt(job, with_recap=had_history and not job.session),
-                              system=self._system(job),
+                              system=self._system(job), turn=beauty_protocol(job.message, adapter),
                               model=job.model, effort=self._effort(job, adapter, exe), session=job.session, cwd=cwd, scratch=tmp, mcp=self._mcp(job),
                               tool_timeout_s=self._ask_timeout() + 300, tool_search=str(c.get("tool_search", "auto")),
                               web=bool(c.get("web", True)) and getattr(job, "web", None) is not False, budget_usd=float(c.get("budget_usd_per_message", 3.0)),
@@ -1683,6 +1684,46 @@ class Chat:
             made = []
         return limits.usage_limit(text, who, made)
 
+    def _unusable_default(self, agent: str, value: dict | None = None, drop: bool = False) -> dict | None:
+        """The agent's own default model (its CLI's config) that this account cannot use, and the model to use instead:
+        {"configured": id, "use": id}. Kept in <data>/unusable-defaults.json, so a new conversation does not fail the
+        same way again (seen live: Codex's config named a model the account could not use, every new conversation)."""
+        f = self.data / "unusable-defaults.json"
+        try:
+            known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+        except (OSError, ValueError):
+            known = {}
+        if value is None and not drop:
+            got = known.get(agent)
+            return got if isinstance(got, dict) and got.get("use") else None
+        if drop:
+            known.pop(agent, None)
+        else:
+            known[agent] = value
+        try:
+            f.write_text(json.dumps(known, indent=1), encoding="utf-8")
+        except OSError:
+            pass
+        return value
+
+    def _usable(self, agent: str, adapter, exe, model: str) -> str:
+        """model, or the remembered replacement when it is Default and the CLI's own default is still the one the
+        account cannot use. A config that now names another model makes Default usable again."""
+        if model not in ("", "default"):
+            return model
+        u = self._unusable_default(agent)
+        if not u:
+            return model
+        try:
+            first = (adapter.models(self.cfg, exe) or [{}])[0]
+            now = first.get("configured") if isinstance(first, dict) else None
+        except Exception:                                # noqa: BLE001 - when the CLI cannot say, keep what worked
+            now = u["configured"]
+        if now and now != u["configured"]:
+            self._unusable_default(agent, drop=True)
+            return model
+        return u["use"]
+
     def _drop_model(self, job: ChatJob, err: str) -> str:
         """The account cannot use the model this conversation asked for. Forget it (so it is no one's default) and
         switch the conversation to Default, so the next message is answered instead of failing the same way."""
@@ -1715,6 +1756,8 @@ class Chat:
                     self.store.update(job.conversation, model=alt["id"])
                 except ConversationError:
                     alt = None
+            if alt and bad:                             # and every new conversation with this agent, not this one only
+                self._unusable_default(job.agent, {"configured": bad, "use": alt["id"]})
             if alt:
                 return (f"{who} is set to use “{bad}”, which this account cannot use, so nothing was sent to it. "
                         f"This conversation now uses {alt.get('label') or alt['id']}; send the message again, "

@@ -134,9 +134,19 @@ SWATCHES = ["#e9e5dc", "#2b2d30", "#8a9097", "#c8483c", "#e08a2c", "#e6c34a", "#
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 
+def _poisson_sourced(k: str) -> bool:
+    """Does a source give this material's Poisson's ratio? A strength study cannot run without one; the study's setup
+    asks for it (with where it is from) when none does."""
+    try:
+        from . import material_library
+        return material_library.prop(k, "poisson").get("status") != material_library.UNSOURCED
+    except Exception:                                    # noqa: BLE001
+        return False
+
+
 def catalogue() -> dict:
-    return {"materials": [{"id": k, "kind": "filament", **v} for k, v in MATERIALS.items()]
-            + [{"id": k, **v} for k, v in engineering().items()], "swatches": SWATCHES,
+    return {"materials": [{"id": k, "kind": "filament", **v, "poisson_sourced": _poisson_sourced(k)} for k, v in MATERIALS.items()]
+            + [{"id": k, **v, "poisson_sourced": _poisson_sourced(k)} for k, v in engineering().items()], "swatches": SWATCHES,
             "source": "Typical values from filament datasheets; brands differ. Engineering materials: bd_materials "
                       "typical values (form/material_library.py)."}
 

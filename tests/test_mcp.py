@@ -46,6 +46,11 @@ class MCPEndToEnd(unittest.TestCase):
                 ov = data(await c.call_tool("form_overview", {}))
                 self.assertIn("gridfinity_bin", [r["id"] for r in ov["recipes"]])
                 self.assertNotIn("dock", [r["id"] for r in ov["recipes"]])      # legacy: still builds by id (below)
+                # the optional modules, ready or not, so an agent plans with what is here (the agent audit)
+                mods = ov["modules"]
+                seen = {m["id"] for m in mods["ready"] + mods["not_installed"]}
+                self.assertTrue({"fea", "blender", "freecad", "recon.cadfit", "exemplars.library"} <= seen, seen)
+                self.assertIn("Settings › Modules", mods["note"])
 
                 p = data(await c.call_tool("create_project", {"name": "Test dock", "recipe": "dock",
                                                               "values": {"device_width": 70}, "run": True}))

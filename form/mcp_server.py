@@ -111,6 +111,28 @@ OVERVIEW_WORKFLOW = {
     "guides": 'design_guide(topic="index") lists every guide with when to read it',
 }
 
+# Optional modules that add tools or abilities, said up front in form_overview so an agent plans with what is here
+# instead of finding out when a tool refuses (the agent audit: a strength study was planned, then refused "not installed").
+MODULE_IDS = ("parts", "fea", "blender", "freecad", "openscad", "recon.cadfit", "recon.learned", "game.coacd",
+              "robot.mujoco", "kicad", "freerouting", "exemplars.cadevolve", "exemplars.library", "exemplars.library.study")
+
+
+def _modules(cfg: dict) -> dict:
+    """{"ready": [...], "not_installed": [...], "note"} for the optional modules, each {id, label, gives}."""
+    try:
+        from . import installer
+        rows = installer.survey(cfg, only=list(MODULE_IDS))
+    except Exception as e:                                  # noqa: BLE001 - the overview never fails on a module check
+        return {"note": f"Could not check the modules: {e}"}
+    ready, missing = [], []
+    for r in sorted(rows, key=lambda r: MODULE_IDS.index(r["id"])):
+        (ready if r["status"] == "ok" else missing).append({"id": r["id"], "label": r["label"], "gives": r["why"]})
+    return {"ready": ready, "not_installed": missing,
+            "note": "Plan with the ready modules. A tool that needs one that is not installed refuses and says how to get "
+                    "it: tell the person what it would add (Settings › Modules installs it); install_software only after "
+                    "they agree."}
+
+
 S: dict[str, Any] = {"studio": None, "bench": {"url": None}, "lock": threading.Lock()}
 
 
@@ -596,6 +618,7 @@ def build() -> MCPServer:
                 "has_printer": env["purpose"]["printing"], "purpose_default": env["purpose"]["default"],
                 "capabilities": env["purpose"].get("capabilities", []),
                 "print_tools": list(PRINT_TOOLS),
+                "modules": _modules(st.cfg),
                 "workflow": OVERVIEW_WORKFLOW,
             }
             if not env["purpose"]["printing"]:      # printing is off (the default): no printer talk at all

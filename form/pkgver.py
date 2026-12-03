@@ -3,7 +3,7 @@
 importlib.metadata.version() searches every folder on sys.path and parses the package's METADATA each time: a few
 milliseconds per call, and the Bench, the parts catalogue and every design view asked it hundreds of times while a
 design opened, on the engine's threads, holding the interpreter lock the interface's own Python waits on. A version
-changes only when a package is installed or removed (Settings › Engines & software), so a minute is fresh enough and
+changes only when a package is installed or removed (Settings › Modules), so a minute is fresh enough and
 forget() makes it fresh at once.
 """
 from __future__ import annotations
