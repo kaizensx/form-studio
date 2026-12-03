@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -125,6 +126,14 @@ def _codex_command() -> str | None:
     return srv.get("command") if srv else None
 
 
+def _arg(a: str, windows: bool | None = None) -> str:
+    """Quote one argument for the shell the register command runs in: cmd.exe on Windows, sh elsewhere. POSIX single
+    quotes reach a Windows program literally, so `claude mcp add` stored 'C:\\...\\FORM.exe' with its quotes."""
+    if (os.name == "nt") if windows is None else windows:
+        return f'"{a}"' if re.search(r'[\s&()^%!"]', a) or not a else a
+    return shlex.quote(a)
+
+
 def _same(a: str, b: str) -> bool:
     try:
         return Path(a).resolve() == Path(b).resolve()
@@ -135,6 +144,9 @@ def _same(a: str, b: str) -> bool:
 def _agent_item(iid, label, current, mcp, summary, add_cmds, replace_cmds) -> Item:
     if not current:
         return Item(iid, label, "missing", "Installed; Form Studio is not registered", Fix(summary, add_cmds))
+    if current[:1] in "'\"" or current[-1:] in "'\"":
+        return Item(iid, label, "warn", f"Registered with quotes around the path ({current}), so {label} cannot start it",
+                    Fix(f"Register Form Studio with {label} again", replace_cmds))
     if not Path(current).exists():
         return Item(iid, label, "warn", f"Registered, but {current} no longer exists",
                     Fix(f"Point {label} at this installation", replace_cmds))
@@ -148,14 +160,14 @@ def agent_items(mcp: str | None = None) -> list[Item]:
     """One item per MCP-capable agent found on this computer: is FORM registered, and the fix if not.
     Shared by `form setup` and the installer registry (form/installer.py)."""
     mcp = mcp or mcp_command()
-    tail = "".join(" " + shlex.quote(a) for a in mcp_args())
+    tail = "".join(" " + _arg(a) for a in mcp_args())
     items: list[Item] = []
     if shutil.which("claude"):
-        add = f"claude mcp add --scope user form -- {shlex.quote(mcp)}{tail}"
+        add = f"claude mcp add --scope user form -- {_arg(mcp)}{tail}"
         items.append(_agent_item("agent.claude", "Claude Code", _claude_command(), mcp, "Register Form Studio with Claude Code (user scope)",
                                  [add], ["claude mcp remove --scope user form", add]))
     if shutil.which("codex"):
-        add = f"codex mcp add form -- {shlex.quote(mcp)}{tail}"
+        add = f"codex mcp add form -- {_arg(mcp)}{tail}"
         items.append(_agent_item("agent.codex", "Codex", _codex_command(), mcp, "Register Form Studio with Codex", [add],
                                  ["codex mcp remove form", add]))
     gem = HOME / ".gemini" / "settings.json"
