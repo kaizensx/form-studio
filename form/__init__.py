@@ -6,6 +6,9 @@ unless the user asks for it.
 """
 __version__ = "1.0.0"
 
+from . import _quiet as _q          # noqa: E402  no console windows for child programs on Windows
+_q.install()
+
 
 def shown_version(version: str | None = None) -> str:
     """The version as people see it: plain X.Y.Z. There is one release line (docs/RELEASING.md), so a suffix such as
