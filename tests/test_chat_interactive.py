@@ -22,6 +22,7 @@ from form.agents.copilot import CopilotParser  # noqa: E402
 from form.agents.cursor import CursorParser  # noqa: E402
 from form.agents.models import Learned, pretty  # noqa: E402
 from form.agents.opencode import OpenCodeParser  # noqa: E402
+from form.agents.gemini import STDIN_PROMPT  # noqa: E402
 from form.agents.qwen import QwenParser  # noqa: E402
 from tests.test_conversations import Fake, wait  # noqa: E402
 
@@ -329,11 +330,13 @@ class MoreAgents(unittest.TestCase):
             self.assertTrue(a.verified.startswith("not run"), "untested adapters say so")
 
     def test_qwen(self):
-        cmd = ADAPTERS["qwen"].command(self.run_for(model="qwen3-coder-plus", session="s1"), "qwen")
-        self.assertEqual(cmd[:3], ["qwen", "-p", "hi"])
-        conf = json.loads(cmd[cmd.index("--mcp-config") + 1])["mcpServers"]["form"]
+        run = self.run_for(model="qwen3-coder-plus", session="s1")
+        cmd = ADAPTERS["qwen"].command(run, "qwen")
+        self.assertEqual(cmd[:3], ["qwen", "-p", STDIN_PROMPT])
+        self.assertEqual(run.stdin, "hi", "the message goes on stdin; a resumed session already has the instructions")
+        conf = json.loads(Path(cmd[cmd.index("--mcp-config") + 1]).read_text(encoding="utf-8"))["mcpServers"]["form"]
         self.assertEqual((conf["timeout"], conf["trust"], conf["command"]), (1200000, True, "/x/form-mcp"))
-        self.assertIn("--append-system-prompt", cmd)
+        self.assertNotIn("--append-system-prompt", cmd)
         self.assertEqual(cmd[cmd.index("-r") + 1], "s1")
         evs = feed(QwenParser(), [
             {"type": "system", "subtype": "init", "session_id": "s9", "model": "qwen3-coder-plus"},
@@ -356,7 +359,8 @@ class MoreAgents(unittest.TestCase):
         self.assertEqual(env["permission"], {"*": "deny", "form_*": "allow"})
         cmd = a.command(run, "opencode")
         self.assertEqual(cmd[:4], ["opencode", "run", "--format", "json"])
-        self.assertTrue(cmd[-1].startswith("SYS"), "the standing instructions open the first message")
+        self.assertEqual(run.stdin, "SYS\n\nhi", "the standing instructions open the first message, on stdin")
+        self.assertNotIn("hi", " ".join(cmd))
         evs = feed(OpenCodeParser(), [
             {"type": "step_start", "sessionID": "ses_1", "part": {"type": "step-start"}},
             {"type": "tool_use", "sessionID": "ses_1", "part": {"type": "tool", "callID": "c1", "tool": "form_render",
@@ -402,7 +406,11 @@ class MoreAgents(unittest.TestCase):
         cmd = ADAPTERS["copilot"].command(run, "copilot")
         self.assertIn("--allow-tool=form", cmd)
         self.assertIn("--deny-tool=shell", cmd)
-        conf = json.loads(cmd[cmd.index("--additional-mcp-config") + 1])["mcpServers"]["form"]
+        ref = cmd[cmd.index("--additional-mcp-config") + 1]
+        self.assertTrue(ref.startswith("@"), "the MCP config is a file")
+        conf = json.loads(Path(ref[1:]).read_text(encoding="utf-8"))["mcpServers"]["form"]
+        self.assertNotIn("-p", cmd)
+        self.assertEqual(run.stdin, "SYS\n\nhi")
         self.assertEqual((conf["type"], conf["timeout"]), ("local", 1200000))
         self.assertEqual(cmd[cmd.index("--attachment") + 1], "/tmp/a.png")
         evs = feed(CopilotParser(), [

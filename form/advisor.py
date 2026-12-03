@@ -127,7 +127,9 @@ def consult(cfg: dict, recipe, values: dict, context: dict, text: str, feature: 
                         "feature": p.feature, "doc": p.doc} for p in recipe.params],
         **context, "request": text,
     }
-    cmd = [exe, "-p", json.dumps(payload), "--model", model, "--output-format", "json",
+    # the request on stdin (`claude -p` reads it there), never the command line: Windows caps that, and a design's
+    # parameters can run long
+    cmd = [exe, "-p", "--model", model, "--output-format", "json",
            "--json-schema", json.dumps(SCHEMA), "--system-prompt", SYSTEM, "--tools", "",
            "--strict-mcp-config", "--no-session-persistence"]
     if tier != "default":
@@ -135,7 +137,8 @@ def consult(cfg: dict, recipe, values: dict, context: dict, text: str, feature: 
     t0 = time.time()
     with tempfile.TemporaryDirectory() as cwd:
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=m["timeout_s"], cwd=cwd)
+            r = subprocess.run(cmd, input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=m["timeout_s"], cwd=cwd)
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"The model did not answer within {m['timeout_s']} s.")
     try:

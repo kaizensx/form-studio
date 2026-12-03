@@ -109,7 +109,8 @@ class ClaudeToolNames(unittest.TestCase):
             cmd = ad.command(run, sys.executable)              # help text of python: no --restricted, still a command
             self.assertIn("ToolSearch", cmd[cmd.index("--tools") + 1].split(","))   # deferred tools stay reachable
             self.assertIn("mcp__form__*", cmd[cmd.index("--allowedTools") + 1])
-            self.assertIn("mcp__form__design_guide", cmd[cmd.index("--append-system-prompt") + 1])
+            system = Path(cmd[cmd.index("--append-system-prompt-file") + 1]).read_text(encoding="utf-8")
+            self.assertIn("mcp__form__design_guide", system)
             mcp = json.loads((Path(tmp) / "mcp.json").read_text(encoding="utf-8"))
             self.assertIn("form", mcp["mcpServers"])           # the server name the prefix is made from
 

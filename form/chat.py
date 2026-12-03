@@ -32,7 +32,7 @@ from . import ask as ask_mod
 from .agents import compat
 from .agents import providers as providers_mod
 from .agents.models import Learned, Recent
-from .agents.base import Run, short as _short  # noqa: F401  (_short: kept for callers of the old name)
+from .agents.base import CommandTooLong, Run, check_command_line, feed_stdin, short as _short  # noqa: F401  (_short: kept for callers of the old name)
 from . import cite
 from . import verdict as verdict_mod
 from .conversations import ConversationError, Conversations, run_cost
@@ -1138,10 +1138,15 @@ class Chat:
                     saved0 = self.store.meta(job.conversation).get("events", 0) if job.conversation else 0
                     try:
                         cmd = adapter.command(run, exe)
-                        job.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                        # the prompt goes on stdin (run.stdin), never the command line: cmd.exe refuses a line over
+                        # 8191 characters ("The input line is too long."), so a longer one is refused here, plainly
+                        check_command_line(cmd, adapter.label)
+                        job.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                                    stdin=subprocess.PIPE if run.stdin is not None else subprocess.DEVNULL,
                                                     text=True, encoding="utf-8", errors="replace", cwd=str(cwd), bufsize=1,
                                                     env=dict(os.environ, **getattr(adapter, "env", {}), **secrets.agent_env(adapter.id),
                                                              **adapter.run_env(run)))
+                        feed_stdin(job.proc, run.stdin)
                         if job.stop_asked:                  # Stop pressed while this run was being started (after a
                             try:                            # network wait): stop() saw the previous process
                                 job.proc.terminate()
@@ -1224,7 +1229,7 @@ class Chat:
                             self._add(job, {"t": "error", "text": job.error})
                     job.state = "failed"
                 break
-        except (OSError, ConversationError) as e:
+        except (OSError, ConversationError, CommandTooLong) as e:
             job.error = str(e)
             self._add(job, {"t": "error", "text": job.error})
             job.state = "failed"
@@ -1743,13 +1748,14 @@ def left_out(full: str) -> list:
 # ---- command line: `form chat …`, `form conversations …` ----------------------------------------------------------
 
 def main_chat(argv: list[str]) -> int:
-    """form chat "message" [--project ID] [--conversation ID] [--model X] [--agent ID] [--effort L]
+    """form chat "message" | - [--project ID] [--conversation ID] [--model X] [--agent ID] [--effort L]
     [--attach FILE ...] [--json]: send one message, stream the reply, save the conversation.
     form chat --resume --conversation ID: retry its last request from the last finished step (Chat.resume)."""
     import argparse
     from . import config
     ap = argparse.ArgumentParser(prog="form chat", description="Send one message to an agent with Form Studio's tools; the conversation is saved.")
-    ap.add_argument("message", nargs="?", default="")
+    ap.add_argument("message", nargs="?", default="",
+                    help='the message; "-" reads it from stdin (for a long message: Windows caps a command line)')
     ap.add_argument("--resume", action="store_true",
                     help="retry the conversation's last request: continue from the last finished step when tool calls "
                          "already ran (the request is not sent again), else send it again")
@@ -1763,6 +1769,8 @@ def main_chat(argv: list[str]) -> int:
     ap.add_argument("--attach", action="append", default=[], metavar="FILE", help="image, PDF, part, mesh, scan or zip (any format `form formats` lists; repeat)")
     ap.add_argument("--json", action="store_true", help="print one JSON event per line instead of text")
     a = ap.parse_args(argv)
+    if a.message == "-":
+        a.message = sys.stdin.read()
     cfg = config.load()
     from .setup import mcp_command
     chat = Chat(cfg, Path(cfg["data"]["dir"]), mcp_command())

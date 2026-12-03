@@ -2,9 +2,10 @@
 system/init with the model id, assistant, user tool_result, stream_event deltas, result).
 
 Not yet verified with a live run. It follows `qwen --help` (Qwen Code 0.28.0) and its stream-json output adapter; the
-stream parser is tested with samples in that shape. FORM's MCP server is passed with `--mcp-config` (inline JSON;
-nothing is written to the user's settings). Shell commands and file edits need an approval nobody can give in a
-headless run, so they are refused; FORM's server is marked trusted so its tools run.
+stream parser is tested with samples in that shape. FORM's MCP server is passed with `--mcp-config` (a JSON file in the
+run's scratch folder; nothing is written to the user's settings). The prompt goes on stdin, never on the command
+line. Shell commands and file edits need an approval nobody can give in a headless run, so they are refused; FORM's
+server is marked trusted so its tools run.
 """
 from __future__ import annotations
 
@@ -12,8 +13,9 @@ import json
 import os
 from pathlib import Path
 
-from .base import Adapter, Parser, Run, read_json, setting
+from .base import Adapter, Parser, Run, opening, read_json, setting
 from .claude import ClaudeParser
+from .gemini import STDIN_PROMPT
 
 KEY_VARS = ("OPENAI_API_KEY", "DASHSCOPE_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")
 
@@ -65,10 +67,15 @@ class Qwen(Adapter):
         return [row]
 
     def command(self, run: Run, exe: str) -> list[str]:
-        mcp = {"mcpServers": {"form": dict(run.mcp, trust=True, timeout=int(run.tool_timeout_s * 1000))}}
-        cmd = [exe, "-p", run.message, "-o", "stream-json", "--include-partial-messages",
-               "--mcp-config", json.dumps(mcp), "--allowed-mcp-server-names", "form",
-               "--approval-mode", "default", "--append-system-prompt", run.system]
+        mcp_file = Path(run.scratch) / "mcp.json"
+        mcp_file.write_text(json.dumps({"mcpServers": {"form": dict(run.mcp, trust=True, timeout=int(run.tool_timeout_s * 1000))}}),
+                            encoding="utf-8")
+        # the prompt goes on stdin (Qwen Code, like Gemini CLI, puts piped stdin before -p's text), FORM's instructions
+        # opening a session's first message: never on the command line, which cmd.exe caps at 8191 characters
+        run.stdin = opening(run)
+        cmd = [exe, "-p", STDIN_PROMPT, "-o", "stream-json", "--include-partial-messages",
+               "--mcp-config", str(mcp_file), "--allowed-mcp-server-names", "form",
+               "--approval-mode", "default"]
         if run.model and run.model != "default":
             cmd += ["-m", run.model]
         if run.session:

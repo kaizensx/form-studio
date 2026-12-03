@@ -19,12 +19,21 @@ Model names are never invented here: an adapter lists only what its CLI or the C
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
 LIVE_TEXT_MAX = 24000
+
+# The command line of an agent run carries flags and paths, never FORM's instructions or the person's message: on
+# Windows an npm-installed CLI is a .cmd shim run through cmd.exe, which refuses a line over 8191 characters ("The
+# input line is too long."), and CreateProcess stops at 32767. The text goes on stdin (Run.stdin) or into a file.
+ARG_TEXT_MAX = 1000                               # the longest text argument an adapter puts on the command line
+COMMAND_LINE_MAX_WINDOWS = 7000                   # below cmd.exe's 8191, with room for what a .cmd shim adds
+COMMAND_LINE_MAX = 100_000                        # elsewhere (Linux caps one argument at 131072 bytes)
 
 
 @dataclass
@@ -50,6 +59,68 @@ class Run:
     sandboxed: bool = False                       # the run is inside a container that is its sandbox (the bench's
     #                                               task environment): the CLI's own tools are left as they come
     cli_help: str = ""                            # the CLI's --help text when the CLI is not on this machine (in a container)
+    stdin: str | None = None                      # set by Adapter.command(): text the CLI reads on stdin (the
+    #                                               prompt); chat writes it and closes stdin. None: stdin is empty
+
+
+def opening(run: Run) -> str:
+    """The prompt of a CLI with no system-prompt option: FORM's standing instructions open the first message of a
+    session; a resumed session already has them."""
+    if run.session or not run.system:
+        return run.message
+    return run.system + "\n\n" + run.message
+
+
+class CommandTooLong(ValueError):
+    """A command line longer than this system takes. Raised before the process starts, so the person reads what
+    happened instead of cmd.exe's "The input line is too long."."""
+
+    def __init__(self, label: str, length: int, limit: int):
+        self.length, self.limit = length, limit
+        super().__init__(f"The command line for {label} would be {length:,} characters, more than the {limit:,} this "
+                         f"system allows, so it was not started. Shorten the message or attach long text as a file.")
+
+
+def feed_stdin(proc: subprocess.Popen, text: str | None) -> threading.Thread | None:
+    """Write a run's stdin text (Run.stdin) to a process started with stdin=PIPE, then close stdin, so the CLI sees
+    the end of its input. In a thread: a pipe holds a few KB, and the caller is reading the process's output."""
+    if text is None or proc.stdin is None:
+        return None
+
+    def write():
+        try:
+            raw = getattr(proc.stdin, "buffer", None)   # text mode: write UTF-8 bytes as they are (no \r\n on Windows)
+            if raw is not None:
+                raw.write(text.encode("utf-8"))
+                raw.flush()
+            else:
+                proc.stdin.write(text)
+                proc.stdin.flush()
+        except (OSError, ValueError):               # the process ended or closed its stdin before reading it all
+            pass
+        finally:
+            try:
+                proc.stdin.close()
+            except (OSError, ValueError):
+                pass
+    t = threading.Thread(target=write, daemon=True, name="form-agent-stdin")
+    t.start()
+    return t
+
+
+def command_line_length(cmd: list[str]) -> int:
+    """How long the command line is: on Windows as CreateProcess (and cmd.exe for a .cmd shim) receives it."""
+    if os.name == "nt":
+        return len(subprocess.list2cmdline([str(c) for c in cmd]))
+    return sum(len(str(c)) + 1 for c in cmd)
+
+
+def check_command_line(cmd: list[str], label: str = "the agent") -> None:
+    """Raise CommandTooLong when the command line would be refused (or cut) by this system."""
+    limit = COMMAND_LINE_MAX_WINDOWS if os.name == "nt" else COMMAND_LINE_MAX
+    n = command_line_length(cmd)
+    if n > limit:
+        raise CommandTooLong(label, n, limit)
 
 
 class Parser:
@@ -116,6 +187,8 @@ class Adapter:
 
     # -- one run -------------------------------------------------------------
     def command(self, run: Run, exe: str) -> list[str]:
+        """The command line for one run. Long text (FORM's instructions, the message) never goes on it: set
+        run.stdin for the CLI to read, or write a file in run.scratch and pass its path."""
         raise NotImplementedError
 
     def parser(self) -> Parser:

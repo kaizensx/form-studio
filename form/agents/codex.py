@@ -13,7 +13,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from .base import Adapter, Parser, Run, short, tool_name
+from .base import Adapter, Parser, Run, opening, short, tool_name
 
 
 def _home() -> Path:
@@ -203,13 +203,14 @@ class Codex(Adapter):
             cmd += ["-c", "model_reasoning_effort=" + _toml(run.effort)]
         for img in run.images:
             cmd += ["-i", str(img)]
-        # Codex has no system-prompt flag: FORM's standing instructions open the first message of a session
-        prompt = run.message if run.session else (run.system + "\n\n" + run.message if run.system else run.message)
+        # Codex has no system-prompt flag: FORM's standing instructions open the first message of a session. The
+        # prompt is read from stdin ("-"), never put on the command line (cmd.exe caps a .cmd shim's at 8191 characters)
+        run.stdin = opening(run)
         if run.images:
             cmd.append("--")           # -i takes several files; end the list before the positional arguments
         if run.session:
             cmd.append(run.session)
-        cmd.append(prompt)
+        cmd.append("-")
         return cmd
 
     def parser(self) -> Parser:

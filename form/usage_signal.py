@@ -242,7 +242,7 @@ OCCT_ERROR = re.compile(r"^(Standard|StdFail|BRep|BRepAlgo|Geom|GeomAbs|TopoDS|T
 FORM_ERRORS = frozenset((
     "ApiError", "AppError", "ArchiveError", "Ask", "AskError", "BackupError", "BenchError", "BlenderFailed",
     "BlenderMissing", "BooleanError", "BuildError", "BundleError", "CacheError", "CacheTooNew", "CalcError",
-    "CompareError", "CompatError", "ConfigError", "ContainerError", "ContractError", "ConversationError", "DataError",
+    "CommandTooLong", "CompareError", "CompatError", "ConfigError", "ContainerError", "ContractError", "ConversationError", "DataError",
     "DrawingError", "EngineError", "FcstdError", "FeatureTimeout", "FitError", "GLBError", "GameError",
     "GenerateError", "InstallError", "Iso286Error", "JobError", "KernelCrash", "KernelFailure", "KernelTimeout",
     "KitError", "KnowledgeError", "LatticeError", "LibraryError", "LinkageError", "LintError", "LockError",

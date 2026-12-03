@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 (unreleased)
+
+- **Agents answer long messages on Windows.** Gemini CLI said "input too long" to a two-word message because Form Studio's instructions went on the command line, which Windows caps at 8191 characters for npm-installed agents; every agent CLI now gets the instructions and the message on stdin or in a file, and a command line that is still too long fails with a plain message.
+
 ## 1.0.1 (2026-12-03)
 
 Fixes for Windows: first start, setup and the study library, plus design and statistics fixes.

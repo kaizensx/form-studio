@@ -442,7 +442,7 @@ def run_agent(meta: dict, task: Path, trial: Path, agent: str, model: str, effor
               freecad: str | None, timeout: float | None = None) -> dict:
     """Development path: the agent on this computer (--sandbox host). Not comparable with the leaderboard; the
     container path (run_agent_container) is the one that scores."""
-    from ..agents.base import Run
+    from ..agents.base import Run, check_command_line, feed_stdin
     trial = Path(trial).resolve()                     # H1: every rule and the prompt name absolute paths
     ws = trial / "app"
     ws.mkdir(parents=True, exist_ok=True)
@@ -469,9 +469,12 @@ def run_agent(meta: dict, task: Path, trial: Path, agent: str, model: str, effor
     t0 = time.time()
     try:
         cmd = adapter.command(run, exe)
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
+        check_command_line(cmd, adapter.label)
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                stdin=subprocess.PIPE if run.stdin is not None else subprocess.DEVNULL, text=True,
                                 encoding="utf-8", errors="replace", cwd=str(ws), bufsize=1,
                                 env=dict(os.environ, **env, **adapter.run_env(run)))
+        feed_stdin(proc, run.stdin)
         killer = threading.Timer(timeout or meta["agent_timeout_s"], proc.kill)
         killer.start()
         events = _stream(proc, trial, parser, timings)
@@ -527,6 +530,7 @@ def run_agent_container(meta: dict, task: Path, trial: Path, agent: str, model: 
                                               "form.mcp_server", "--no-bench"], "env": dict(C.FORM_ENV)}
         user = C.AGENT_USER
         cli = {}
+        stdin = None                                    # what the agent reads on stdin (its prompt), if anything
         if aid == "oracle":
             # the oracle reads solution/, copied in only now (after the isolation search) and only for the oracle
             box.put(task / "solution", "/solution", owner="root")
@@ -547,6 +551,10 @@ def run_agent_container(meta: dict, task: Path, trial: Path, agent: str, model: 
                 cmd = adapter.command(run, "claude")
                 box.put(scratch / "mcp.json", f"{C.HOME}/bench")
                 cmd[cmd.index("--mcp-config") + 1] = f"{C.HOME}/bench/mcp.json"
+                if "--append-system-prompt-file" in cmd:       # FORM's instructions, when there are any: a file
+                    box.put(scratch / "system.md", f"{C.HOME}/bench")
+                    cmd[cmd.index("--append-system-prompt-file") + 1] = f"{C.HOME}/bench/system.md"
+                stdin = run.stdin
                 env.update(adapter.run_env(run))
             finally:
                 shutil.rmtree(scratch, ignore_errors=True)
@@ -561,7 +569,7 @@ def run_agent_container(meta: dict, task: Path, trial: Path, agent: str, model: 
              "env": sorted(k for k in env if "KEY" not in k and "TOKEN" not in k)}, indent=1), encoding="utf-8")
         timings = _Timings()
         t0 = time.time()
-        proc = box.popen(["timeout", "--kill-after=30", str(limit), *cmd], env=env, user=user)
+        proc = box.popen(["timeout", "--kill-after=30", str(limit), *cmd], env=env, user=user, stdin=stdin)
         if parser is None:
             out, err = proc.communicate()
             (trial / "trajectory.jsonl").write_text("", encoding="utf-8")

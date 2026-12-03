@@ -416,7 +416,9 @@ class Adapters(unittest.TestCase):
             run = Run(message="hi", system="SYS", model="sonnet", effort="high", session="s-1", cwd=Path(d) / "conv", scratch=Path(d),
                       mcp={"command": "/a b/form-mcp", "args": ["--no-bench"], "env": {}}, web=True, files=[Path(d) / "conv/files/x.png"])
             cmd = Claude().command(run, "/x/claude")
-            self.assertEqual(cmd[:3], ["/x/claude", "-p", "hi"])
+            self.assertEqual(cmd[:3], ["/x/claude", "-p", "--output-format"])
+            self.assertEqual(run.stdin, "hi")
+            self.assertEqual(Path(cmd[cmd.index("--append-system-prompt-file") + 1]).read_text(encoding="utf-8"), "SYS")
             for flag, val in (("--model", "sonnet"), ("--effort", "high"), ("--resume", "s-1"), ("--tools", "WebSearch,WebFetch,Read,ToolSearch")):
                 self.assertEqual(cmd[cmd.index(flag) + 1], val)
             allowed = cmd[cmd.index("--allowedTools") + 1].split(",")
@@ -440,10 +442,11 @@ class Adapters(unittest.TestCase):
         self.assertEqual(tomllib.loads("x = " + _toml({"FORM_DATA": '/d "q"'}))["x"], {"FORM_DATA": '/d "q"'})
         self.assertIn('sandbox_mode="read-only"', cmd)
         self.assertEqual(cmd[cmd.index("-m") + 1], "some-model")
-        self.assertEqual(cmd[-2:], ["--", "SYS\n\nhi"])
+        self.assertEqual(cmd[-2:], ["--", "-"])
+        self.assertEqual(run.stdin, "SYS\n\nhi")
         run.session, run.images = "th-1", []
         cmd = Codex().command(run, "codex")
-        self.assertEqual((cmd[:3], cmd[-2:]), (["codex", "exec", "resume"], ["th-1", "hi"]))
+        self.assertEqual((cmd[:3], cmd[-2:], run.stdin), (["codex", "exec", "resume"], ["th-1", "-"], "hi"))
         p = CodexParser()
         lines = [
             {"type": "thread.started", "thread_id": "th-1"}, {"type": "turn.started"},

@@ -4,7 +4,8 @@ system/init, assistant, tool_call started/completed, result).
 Not yet verified with a live run. It follows Cursor's CLI reference (parameters, output format, MCP, permissions) and its parser is tested with
 samples in that documented shape. FORM's MCP server goes into `.cursor/mcp.json` inside the conversation's own
 folder, with `.cursor/cli.json` allowing only Form Studio's tools (shell and file writes denied); the user's own
-Cursor settings are not touched.
+Cursor settings are not touched. FORM's instructions are a rule in `.cursor/rules/`; a message longer than one short
+line goes in `.cursor/form-message.md`, which the agent is asked to read (nothing long goes on the command line).
 """
 from __future__ import annotations
 
@@ -12,7 +13,13 @@ import json
 import os
 from pathlib import Path
 
-from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, short, tool_name
+from .base import ARG_TEXT_MAX, LIVE_TEXT_MAX, Adapter, Parser, Run, short, tool_name
+
+RULE_FILE = "form-studio.mdc"                     # .cursor/rules/: FORM's instructions, applied to every request
+MESSAGE_FILE = "form-message.md"                  # .cursor/: a message the command line cannot carry as it is
+CMD_UNSAFE = '\r\n"%^&|<>!'                     # characters cmd.exe may read, cut at or change in an argument
+MESSAGE_PROMPT = (f"Form Studio's message for you is in the file .cursor/{MESSAGE_FILE} in this workspace. "
+                  "Read that file first, then reply to it as the message itself.")
 
 
 class CursorParser(Parser):
@@ -109,10 +116,33 @@ class Cursor(Adapter):
         conf.mkdir(parents=True, exist_ok=True)
         (conf / "mcp.json").write_text(json.dumps({"mcpServers": {"form": dict(run.mcp, type="stdio")}}, indent=1),
                                        encoding="utf-8")
-        allow = ["Mcp(form:*)"] + (["Read(**)"] if run.files else []) + (["WebFetch(*)"] if run.web else [])
+        # FORM's instructions: a rule Cursor applies to every request in this workspace (.cursor/rules), never the
+        # command line, which cmd.exe caps at 8191 characters for a .cmd shim and cuts at the first line break
+        rules = conf / "rules"
+        rules.mkdir(parents=True, exist_ok=True)
+        rule = rules / RULE_FILE
+        if run.system:
+            rule.write_text("---\ndescription: Form Studio's instructions\nalwaysApply: true\n---\n\n" + run.system + "\n",
+                            encoding="utf-8")
+        elif rule.exists():
+            rule.unlink()
+        # the message: on the command line only when it is one short line that cmd.exe passes through unchanged
+        # (no line break, quote, %, ^, &, |, <, > or !); otherwise in a file the agent reads first (Cursor documents
+        # no prompt on stdin)
+        message = conf / MESSAGE_FILE
+        if len(run.message) <= ARG_TEXT_MAX and not any(c in run.message for c in CMD_UNSAFE):
+            prompt = run.message
+            if message.exists():
+                message.unlink()
+        else:
+            message.write_text(run.message, encoding="utf-8")
+            prompt = MESSAGE_PROMPT
+        allow = (["Mcp(form:*)", f"Read(.cursor/{MESSAGE_FILE})"] + (["Read(**)"] if run.files else [])
+                 + (["WebFetch(*)"] if run.web else []))
         (conf / "cli.json").write_text(json.dumps({"permissions": {"allow": allow, "deny": ["Shell(*)", "Write(**)"]}},
                                                   indent=1), encoding="utf-8")
-        prompt = run.message if run.session else (run.system + "\n\n" + run.message if run.system else run.message)
+        if prompt.startswith("-"):
+            prompt = " " + prompt                      # never read as an option
         cmd = [exe, "-p", prompt, "--output-format", "stream-json", "--stream-partial-output",
                "--approve-mcps", "--trust", "--workspace", str(run.cwd)]
         if run.model and run.model != "default":

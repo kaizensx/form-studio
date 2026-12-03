@@ -189,11 +189,14 @@ class Claude(Adapter):
             if name not in tools:
                 tools.append(name)
             allowed.append(rule)
-        cmd = [exe, "-p", run.message, "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+        # the message on stdin (`claude -p` reads it there) and FORM's instructions from a file: neither on the
+        # command line, which Windows caps (and the instructions keep growing)
+        run.stdin = run.message
+        cmd = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                "--mcp-config", str(mcp_file), "--strict-mcp-config",
                "--tools", ",".join(tools) if tools else "",
                "--allowedTools", ",".join(allowed),
-               "--append-system-prompt", run.system,
+               *self._system_args(run, text),
                "--max-budget-usd", str(run.budget_usd)]
         if "--restricted" in text:
             cmd.append("--restricted")
@@ -219,19 +222,30 @@ class Claude(Adapter):
         allowed = ["mcp__form__*", "Bash", "Read", "Glob", "Grep", "TodoWrite", "ToolSearch",
                    f"Write(/{folder}/**)", f"Edit(/{folder}/**)", "Write(//tmp/**)", "Edit(//tmp/**)"]
         allowed += [r for r in (getattr(run, "extra_tools", None) or []) if r not in allowed]
-        cmd = [exe, "-p", run.message, "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+        run.stdin = run.message
+        cmd = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                "--mcp-config", str(mcp_file), "--strict-mcp-config",
                "--allowedTools", ",".join(allowed),
                "--disallowedTools", "WebSearch,WebFetch",
                "--permission-mode", getattr(run, "permission_mode", "") or "acceptEdits",
                "--max-budget-usd", str(run.budget_usd)]
         if run.system:
-            cmd += ["--append-system-prompt", run.system]
+            cmd += self._system_args(run, text)
         if run.model and run.model != "default":
             cmd += ["--model", run.model]
         if run.effort and ("--effort" in text or not text):
             cmd += ["--effort", run.effort]
         return cmd
+
+    @staticmethod
+    def _system_args(run: Run, text: str) -> list[str]:
+        """FORM's instructions as --append-system-prompt-file (a file in the run's scratch folder). A Claude Code whose
+        --help names --append-system-prompt but not its file form (older than that flag) gets them inline, as before."""
+        if "--append-system-prompt" in text and not re.search(r"--append-system-prompt(-file|\[-file\])", text):
+            return ["--append-system-prompt", run.system]
+        f = Path(run.scratch) / "system.md"
+        f.write_text(run.system, encoding="utf-8")
+        return ["--append-system-prompt-file", str(f)]
 
     @staticmethod
     def tool_search(run: Run) -> str:

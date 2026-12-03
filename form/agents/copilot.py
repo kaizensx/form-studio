@@ -14,7 +14,7 @@ import os
 import re
 from pathlib import Path
 
-from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, help_text, short, tool_name
+from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, help_text, opening, short, tool_name
 
 TOKEN_VARS = ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
 
@@ -132,9 +132,13 @@ class Copilot(Adapter):
         mcp = {"mcpServers": {"form": {"type": "local", "command": run.mcp.get("command", ""),
                                        "args": list(run.mcp.get("args", [])), "env": run.mcp.get("env", {}),
                                        "tools": ["*"], "timeout": int(run.tool_timeout_s * 1000)}}}
-        prompt = run.message if run.session else (run.system + "\n\n" + run.message if run.system else run.message)
-        cmd = [exe, "-p", prompt, "--output-format", "json", "--stream", "on",
-               "--additional-mcp-config", json.dumps(mcp), "--disable-builtin-mcps", "--no-ask-user",
+        mcp_file = Path(run.scratch) / "mcp.json"
+        mcp_file.write_text(json.dumps(mcp), encoding="utf-8")
+        # piped stdin is a prompt-mode run, as -p is: the prompt never goes on the command line (cmd.exe caps a .cmd
+        # shim's at 8191 characters); FORM's standing instructions open the first message of a session
+        run.stdin = opening(run)
+        cmd = [exe, "--output-format", "json", "--stream", "on",
+               "--additional-mcp-config", "@" + str(mcp_file), "--disable-builtin-mcps", "--no-ask-user",
                "--allow-tool=form", "--deny-tool=shell", "--deny-tool=write"]
         if run.web:
             cmd.append("--allow-all-urls")

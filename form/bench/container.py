@@ -356,12 +356,18 @@ class Box:
         Path(dst).parent.mkdir(parents=True, exist_ok=True)
         return _dk("cp", f"{self.name}:{src}", str(dst), check=False).returncode == 0
 
-    def popen(self, argv: list[str], env: dict | None = None, user: str = AGENT_USER, workdir: str = APP):
+    def popen(self, argv: list[str], env: dict | None = None, user: str = AGENT_USER, workdir: str = APP,
+              stdin: str | None = None):
+        """stdin: text the command reads on its stdin (written, then closed); None: an empty stdin."""
+        from ..agents.base import feed_stdin
         exe = docker()
         names, denv = env_args(env)
-        return subprocess.Popen([exe, "exec", "-i", "-u", user, "-w", workdir, *names, self.name, *argv],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
+        proc = subprocess.Popen([exe, "exec", "-i", "-u", user, "-w", workdir, *names, self.name, *argv],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL, text=True,
                                 encoding="utf-8", errors="replace", bufsize=1, env=denv)
+        feed_stdin(proc, stdin)
+        return proc
 
     def memory_peak(self) -> int | None:
         r = self.sh("cat /sys/fs/cgroup/memory.peak 2>/dev/null || cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes",

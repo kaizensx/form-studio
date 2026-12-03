@@ -1,5 +1,5 @@
 """Gemini CLI, headless: `gemini -p … --output-format stream-json` (JSON Lines: init, message, tool_use,
-tool_result, error, result).
+tool_result, error, result), the prompt on stdin.
 
 Not yet verified with a live reply (that needs a Gemini sign-in or API key). It follows the Gemini CLI
 headless-mode reference and MCP settings documentation, and its stream parser is tested with samples in that
@@ -13,13 +13,16 @@ import os
 import subprocess
 from pathlib import Path
 
-from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, read_json, setting, short, tool_name
+from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, opening, read_json, setting, short, tool_name
 from .models import pretty
 
 _LISTS: dict = {}
 
 # What Gemini CLI prints when it has no way to sign in (seen with Gemini CLI 0.68.0, never signed in).
 NOT_SIGNED_IN = ("please set an auth method", "gemini_api_key")
+
+# -p's text when the prompt itself comes on stdin: -p still makes the run headless, and its text follows the stdin
+STDIN_PROMPT = "Reply to the message above."
 
 
 class GeminiParser(Parser):
@@ -132,8 +135,10 @@ class Gemini(Adapter):
         # trust: FORM's own tools run without a confirmation prompt (there is nobody to answer one in a headless run)
         (conf / "settings.json").write_text(json.dumps({"mcpServers": {"form": dict(run.mcp, trust=True, timeout=int(run.tool_timeout_s * 1000))}}, indent=1),
                                             encoding="utf-8")
-        prompt = run.message if run.session else (run.system + "\n\n" + run.message if run.system else run.message)
-        cmd = [exe, "-p", prompt, "--output-format", "stream-json", "--allowed-mcp-server-names", "form"]
+        # the prompt goes on stdin: Gemini CLI puts piped stdin before -p's text ("<stdin>\n\n<-p>"), and on Windows
+        # its .cmd shim runs through cmd.exe, which refuses a command line over 8191 characters
+        run.stdin = opening(run)
+        cmd = [exe, "-p", STDIN_PROMPT, "--output-format", "stream-json", "--allowed-mcp-server-names", "form"]
         if run.model and run.model != "default":
             cmd += ["-m", run.model]
         if run.session:

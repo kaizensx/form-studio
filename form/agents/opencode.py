@@ -14,7 +14,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from .base import Adapter, Parser, Run, read_json, short, tool_name
+from .base import Adapter, Parser, Run, opening, read_json, short, tool_name
 
 _LISTS: dict = {}
 
@@ -141,10 +141,9 @@ class OpenCode(Adapter):
         return {"OPENCODE_CONFIG_CONTENT": json.dumps(conf)}
 
     def command(self, run: Run, exe: str) -> list[str]:
-        # no system-prompt flag: FORM's standing instructions open the first message of a session
-        prompt = run.message if run.session else (run.system + "\n\n" + run.message if run.system else run.message)
-        if prompt.startswith("-"):
-            prompt = " " + prompt                      # never read as an option
+        # no system-prompt flag: FORM's standing instructions open the first message of a session. With no message
+        # argument `opencode run` reads the whole message from stdin, so it never goes on the command line
+        run.stdin = opening(run)
         cmd = [exe, "run", "--format", "json"]
         if run.model and run.model != "default":
             cmd += ["-m", run.model]
@@ -152,7 +151,6 @@ class OpenCode(Adapter):
             cmd += ["-s", run.session]
         for img in run.images:
             cmd += ["-f", str(img)]
-        cmd.append(prompt)
         return cmd
 
     def resolve_model(self, session):
