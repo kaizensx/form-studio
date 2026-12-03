@@ -90,6 +90,11 @@ def create(st, name: str, concepts: list, brief: str = "", group: str | None = N
     conversation: the conversation proposing them. When it already has an open group with room, they join that group
     (one picker that fills in, never a second one); without room the new group supersedes the old one."""
     from . import start
+    done = picked_in_this_request(st, conversation)
+    if done:                                           # the person picked; this run continues it: no second board
+        raise StudioError(f"The person already picked “{done['name']}” from the concepts; this request continues it.",
+                          f"Work on the picked design ({done.get('picked')}) with edit_design: add what the concept left "
+                          "out (material, texture, holes, sizes). Do not propose concepts again.", status=409)
     if not group and conversation:
         old = open_group_of(st, conversation)
         if old:
@@ -125,6 +130,7 @@ def create(st, name: str, concepts: list, brief: str = "", group: str | None = N
     if len(free) < len(concepts):
         raise StudioError(f"A group holds at most {MAX_TOTAL} concepts.", "Let the person pick, or start a new group.")
     built, failed = [], []
+    asked = _asked_look(st, g, conversation)       # a look the request names (carbon, wood): every concept carries it
     early = _prebuild(st, concepts)                 # every concept built at the same time, one kernel worker each
     for i, (c, letter) in enumerate(zip(concepts, free)):
         c = c if isinstance(c, dict) else {}
@@ -151,6 +157,7 @@ def create(st, name: str, concepts: list, brief: str = "", group: str | None = N
                 materials.set_appearance(st, p["id"], "", "keep", str(c["material"]), by=by)
             except StudioError as e:
                 mat_err = e.public()
+        look = _carry_look(st, p, asked, by) if asked else None
         info = {"group": g["id"], "letter": letter, "title": title, "rationale": why}
         with st.lock(p["id"]):
             q = st.load(p["id"])
@@ -158,7 +165,7 @@ def create(st, name: str, concepts: list, brief: str = "", group: str | None = N
             st.decide(q, "concept", f"Concept {letter} of “{g['name']}”: {title}." + (f" {why}" if why else ""))
             st.save(q)
         built.append({"project": p["id"], "letter": letter, "title": title, "rationale": why, "trashed": False,
-                      **({"material_error": mat_err} if mat_err else {})})
+                      **({"material_error": mat_err} if mat_err else {}), **({"look": look} if look else {})})
     if not built:
         raise StudioError("None of the concepts built.",
                           "; ".join(f"{f['letter']} ({f['title']}): {f['error'].get('message')}" for f in failed)[:1500]
@@ -172,11 +179,60 @@ def create(st, name: str, concepts: list, brief: str = "", group: str | None = N
                 + (f" ({len(failed)} did not build: {', '.join(f['letter'] for f in failed)})" if failed else ""),
                 group=g["id"], by=by)
     out = {**board(st, g["id"]), "failed": failed}
+    if asked:
+        given = [b["letter"] for b in built if (b.get("look") or {}).get("by") == "board"]
+        out["look"] = {"asked": asked[0], "given_by_the_board": given,
+                       "note": f"The request asks for a {asked[0]} look. Each concept shows it: its own appearance() or "
+                               "mesh texture, or" + (f" (concepts {', '.join(given)}) " if given else " ")
+                               + "the look's colour set on the design. The full texture is added to the picked concept "
+                                 "after the pick."}
     if failed:
         out["next"] = (f"{len(built)} of {len(built) + len(failed)} concepts built and are on the board. The others "
                        "failed with the diagnosis shown: fix one and add it with propose_concepts(group=\"" + g["id"]
                        + "\", concepts=[...]), or leave the person to pick from what built.")
     return out
+
+
+def _asked_look(st, g: dict, conversation: str | None):
+    """(kind, look) when the group's name, its brief or the conversation's request names a look a texture implies
+    (form/appearance.py asked_look), else None."""
+    from . import appearance
+    words = [g.get("name") or "", g.get("brief") or ""]
+    if conversation:
+        from .conversations import Conversations, ConversationError
+        try:
+            store = Conversations(st.root)
+            i = store.request_index(conversation)
+            evs = store.events(conversation)
+            if i is not None and i < len(evs):
+                words.append(str(evs[i].get("text") or ""))
+        except ConversationError:
+            pass
+    return appearance.asked_look(" ".join(words))
+
+
+def _carry_look(st, p: dict, asked, by: str) -> dict | None:
+    """Make a concept show the look its request asked for. A concept whose design gives it (an appearance() zone or a
+    mesh texture that implies it) keeps its own; one that gives none gets the look's colour on the design (the person
+    can change it), so no concept of a "carbon handle" shows as grey clay. Returns what was done, or None."""
+    from . import appearance, materials
+    kind, look = asked
+    try:
+        r = st.recipe(p)
+        zones = appearance.declared(r, r.validate(st.rev(p)["values"]))
+    except Exception:                                  # noqa: BLE001 - a broken appearance() counts as none
+        zones = []
+    if any((look.get("finish") and z.get("finish") == look["finish"])
+           or (look.get("material") and z.get("material") == look["material"]) for z in zones):
+        return {"kind": kind, "by": "design"}
+    col = appearance.look_color(look)
+    if not col:
+        return None
+    try:
+        materials.set_appearance(st, p["id"], "", col, "keep", by=by)
+    except StudioError:
+        return None
+    return {"kind": kind, "by": "board", "color": col}
 
 
 def _prebuild(st, concepts: list) -> dict:
@@ -436,6 +492,109 @@ def _follow_pick(st, store, cid: str, gid: str, project: str, before: str | None
         _write(st, o)
         store.record(cid, None, "concept", group=og, front=False, state="superseded")
     return out
+
+
+def proposer(st, gid: str) -> str | None:
+    """The conversation that proposed group gid (the newest one listing it), or None."""
+    from .conversations import Conversations
+    store = Conversations(st.root)
+    for c in store.list(limit=100000):
+        if any(isinstance(e, dict) and e.get("group") == gid for e in c.get("designs") or []) \
+                or gid in (c.get("concepts") or []):
+            return c["id"]
+    return None
+
+
+def _request_text(store, cid: str, gid: str) -> str:
+    """The words of the request that asked for group gid (its user event), or of the conversation's first request."""
+    try:
+        meta = store.meta(cid)
+        evs = store.events(cid)
+    except Exception:                                  # noqa: BLE001 - the message then names no request
+        return ""
+    idx = next((e.get("request") for e in meta.get("designs") or [] if isinstance(e, dict) and e.get("group") == gid
+                and e.get("request") is not None), None)
+    if isinstance(idx, int) and 0 <= idx < len(evs) and evs[idx].get("t") == "user":
+        return str(evs[idx].get("text") or "").strip()
+    return next((str(e.get("text") or "").strip() for e in evs if e.get("t") == "user" and not e.get("resume")), "")
+
+
+def continue_message(letter: str, title: str, request: str) -> str:
+    """What the agent is told after the person picks a concept on the board: carry on with the rest of the request."""
+    req = " ".join(request.split())[:600]
+    return (f"Picked {letter} ({title}). Continue with the rest of the request" + (f" (“{req}”)" if req else "")
+            + ": add on this design what the concept left out (material, finish or texture, holes, sizes, features). "
+              "The pick is made: do not propose concepts again.")
+
+
+def continue_after_pick(st, gid: str, project: str) -> dict:
+    """After the person picks concept `project` of group gid on the board, run the conversation that proposed it once
+    more, so what the concepts left out gets done. Once per group: a second call (or a pick the agent made with
+    pick_concept, which never comes here) sends nothing. Returns {"sent": bool, "conversation", "message", "why"}."""
+    g = _read(st, gid)
+    if g.get("state") != "picked" or g.get("picked") != project:
+        return {"sent": False, "why": "not picked"}
+    if g.get("continued"):
+        return {"sent": False, "why": "already continued", "conversation": g["continued"].get("conversation")}
+    cid = proposer(st, gid)
+    if not cid:
+        return {"sent": False, "why": "no conversation proposed these concepts"}
+    from .conversations import Conversations
+    store = Conversations(st.root)
+    mem = next((m for m in g["members"] if m["project"] == project), {})
+    msg = continue_message(mem.get("letter") or "?", mem.get("title") or "", _request_text(store, cid, gid))
+    chat = getattr(st, "chat", None)
+    out = {"sent": False, "conversation": cid, "message": msg}
+    if chat is None:
+        return {**out, "why": "no chat engine"}
+    if chat.running(cid):                              # the agent is still answering: the app puts it in the box
+        return {**out, "why": "running"}
+    # recorded before the run starts, so a second pick request (a double click) cannot send it twice, and with the
+    # index the message's user event will have, so the run it starts can never open a second board
+    try:
+        nxt = len(store.events(cid))
+    except Exception:                                  # noqa: BLE001
+        nxt = None
+    g["continued"] = {"conversation": cid, "ts": time.time(), "request": nxt}
+    _write(st, g)
+    try:
+        job = chat.send(msg, conversation=cid, project=project)
+    except Exception as e:                             # noqa: BLE001 - the pick stands; the app offers the message
+        g.pop("continued", None)
+        _write(st, g)
+        return {**out, "why": str(e)}
+    try:                                               # the user event just written: the request that continues
+        g["continued"]["request"] = store.request_index(cid)
+        _write(st, g)
+    except Exception:                                  # noqa: BLE001 - the index written before stands
+        pass
+    return {**out, "sent": True, "job": job.id}
+
+
+def picked_in_this_request(st, conversation: str | None) -> dict | None:
+    """The group whose pick this conversation's current request is continuing (continue_after_pick), or None: such a
+    request carries on with the picked design and never proposes concepts again."""
+    if not conversation:
+        return None
+    from .conversations import Conversations, ConversationError
+    store = Conversations(st.root)
+    try:
+        meta = store.meta(conversation)
+        now = store.request_index(conversation)
+    except ConversationError:
+        return None
+    for e in meta.get("designs") or []:
+        gid = e.get("group") if isinstance(e, dict) else None
+        if not gid or e.get("project"):
+            continue
+        try:
+            g = _read(st, gid)
+        except StudioError:
+            continue
+        c = g.get("continued") or {}
+        if c.get("conversation") == conversation and c.get("request") is not None and c.get("request") == now:
+            return g
+    return None
 
 
 def dismiss(st, gid: str, keep: str = "all", by: str = "you") -> dict:

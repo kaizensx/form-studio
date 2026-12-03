@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from form import contract, telemetry, tuning, usage_log
+from form import config, contract, telemetry, tuning, usage_log
 from form import usage_signal as us
 from form.modules import ed25519
 
@@ -232,7 +232,7 @@ class Tuning(Base):
         self.assertEqual(hint["part_kind"], "bracket")
         self.assertEqual(hint["read_first"], ["dfm", "core"])
         self.assertIn("never a rule", hint["note"])
-        self.assertEqual(self.cfg["chat"]["model"], "default", "a model hint never changes the settings")
+        self.assertEqual(self.cfg["chat"]["model"], config.DEFAULTS["chat"]["model"], "a model hint never changes the settings")
 
     def test_no_pack_no_hint(self):
         self.assertIsNone(tuning.brief_hint(self.cfg, "an L bracket"))

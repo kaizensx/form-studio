@@ -2985,7 +2985,10 @@ concepts: [{"title": short name, "rationale": one line on the approach, "source"
 create_design (see design_guide), "language": "python", "values": {...} or null, "material": "PETG" | "AL-6061" | ...
 (optional; set_appearance's keys)}]. Give each concept the material it would be made in: its card shows the mass
 (computed on the B-rep in that material; without one a print concept is shown in PLA, marked assumed). Make them different
-structural approaches (how it holds, mounts, opens), not size variants. Each becomes its own project
+structural approaches (how it holds, mounts, opens), not size variants. When the request names a material,
+finish or texture ("in carbon", "wooden"), every concept carries its look: an appearance() zone in each source
+(e.g. {"features": [...], "finish": "carbon", "color": "#2a2c30"}); the full mesh texture comes after the pick.
+A concept that declares no look gets the asked look's colour on the design. Each becomes its own project
 ("<name> · A", "· B", ...). A concept that fails to build comes back in "failed" with its error; the others are
 kept. group: an open group's id to add concepts to (at most 6 in a group), e.g. one mixed concept when the
 person asks for "the base of A with the hook of C". With run=True each is exported and checked.
@@ -3005,7 +3008,8 @@ numbers: size, volume, mass_g with its material and how it is known.
 Pick a concept. The person picked a concept (in words; in the app they pick on the board). The picked project takes the
 group's name, records the choice and becomes the conversation's design; the other concepts stay as its alternatives
 (in its family, never separate designs) unless keep_others keeps them as designs of their own.
-Then refine the picked design with update_design. Only call this when the person said which one.
+Then carry on with the rest of the request on the picked design (edit_design) in the same reply. Only call this
+when the person said which one.
 
 | Argument | Type | Required |
 |---|---|---|

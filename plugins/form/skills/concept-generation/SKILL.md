@@ -20,11 +20,14 @@ text as `design_guide(topic="concepts")`.
    reaches the support, how many parts. Three wall thicknesses or three corner radii are one concept.
 4. **One call:** `propose_concepts(name, concepts=[{title, rationale, source, material}, ...], brief=...)`. Each
    source is a complete design as for `create_design()`, small and honest: the load path and the interface, no
-   decoration. Give each the material it would be made in, so its card shows a computed mass.
+   decoration. Give each the material it would be made in, so its card shows a computed mass. When the request
+   names a material, finish or texture, every concept carries its look as an `appearance()` zone (the mesh texture
+   itself comes after the pick).
 5. **Stop.** Reply with one line per concept (letter, title, rationale, size, mass) and ask which one. Call
    `suggest_replies()` with the letters. No more design tools in this turn.
-6. **After the answer:** `pick_concept(group, project)` when the person chose in words (on the board they pick
-   themselves). A mix ("the base of A with the hook of C") is one more concept on the same board:
+6. **After the answer:** `pick_concept(group, project)` when the person chose in words, then carry on in the same
+   reply. A pick on the board runs the conversation again with "Picked B. Continue with the rest of the request":
+   do the rest of the request (texture, holes, sizes) on the picked design, and never open a second board. A mix ("the base of A with the hook of C") is one more concept on the same board:
    `propose_concepts(name, [mixed], group=<id>)`. None of them: `dismiss_concepts(group, keep="none")` only when the
    person says so, then ask what was missing.
 7. **Then one design.** The picked project keeps its id, takes the board's name and becomes the conversation's

@@ -152,7 +152,8 @@ SCHEMA: dict[str, dict] = {
     "chat.agent": {"type": "agent", "tab": "chat", "label": "Agent for new conversations",
                    "help": "Empty: the first one available. Each conversation can also pick its own."},
     "chat.model": {"type": "model", "tab": "chat", "label": "Model",
-                   "help": "“Default” lets the agent choose. You can also pick it per conversation."},
+                   "help": "“Default” lets the agent choose. Unset, Claude Code gets “opus”, the newest Opus your "
+                           "account offers. You can also pick it per conversation."},
     "chat.effort": {"type": "effort", "tab": "chat", "label": "Effort", "help": "Empty: the agent's default."},
     "chat.auto_effort": {"type": "bool", "tab": "chat", "label": "Raise effort for hard tasks",
                          "help": "A mesh to make editable, a mechanism, gears, a styled form or several parts run at high "

@@ -18,6 +18,9 @@ FORM tools: `texture()`, `design_guide()`, `add_feature()`, `edit_design()`, `re
    with no value lists the catalogue (knurl, hex, leather, wood, carbon, brick, voronoi, noise, grain, ribs,
    heightmap with `image=`). Masks: `features=`, `region=`, `exclude=`, `skip_up_deg`, `skip_down_deg`.
    `texture(file=, out=)` textures a mesh file and audits the result (closed, oriented, no self-intersection).
+   Set the look with it: a carbon texture needs `{"finish": "carbon", "color": "#2a2c30"}` on those features in
+   `appearance()` (carbon and weave get it by default when the design names none; wood gets oak). Relief alone in
+   clay grey reads as rough plastic, not as the material asked for.
 4. A B-rep texture is its own feature, added last with `add_feature(kind="code", role="finish")`, so it can be
    removed or retried without touching the rest. Keep logo fields, seal faces and mating faces smooth, and leave the
    wall under a cut texture its minimum plus the cut depth (`craft.finish_cut`).

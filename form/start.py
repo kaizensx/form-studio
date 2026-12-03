@@ -563,7 +563,13 @@ def route_post(st, path: str, body):
         return st._summary(m.group(1))
     m = re.fullmatch(r"/api/concepts/([0-9a-f]{10})/pick", path)
     if m:
-        return concepts.pick(st, m.group(1), str(b.get("project") or ""), bool(b.get("keep_others")), by="you")
+        r = concepts.pick(st, m.group(1), str(b.get("project") or ""), bool(b.get("keep_others")), by="you")
+        if not r.get("already"):                       # the person picked on the board: the agent carries on with
+            try:                                       # the rest of the request (once per group, never in a loop)
+                r["continued"] = concepts.continue_after_pick(st, m.group(1), r["picked"])
+            except Exception as e:                     # noqa: BLE001 - the pick stands either way
+                r["continued"] = {"sent": False, "why": str(e)}
+        return r
     m = re.fullmatch(r"/api/concepts/([0-9a-f]{10})/dismiss", path)
     if m:
         return concepts.dismiss(st, m.group(1), str(b.get("keep") or "all"), by="you")

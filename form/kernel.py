@@ -908,11 +908,29 @@ def op_view(key, recipe_id, values, tol=0.05, edges=True, dock_mass_g=None):
             # per-part meshes; the parts that carry a mesh texture keep it (the viewer and the render sheets)
             out["mesh"] = tm or asm.mesh(model, _b64, smooth_facets if facets else None)
     out.update(bodies_of(model, out.get("assembly")))
+    lk = _looks(model)
+    if lk:                                             # per-feature looks (appearance zones and the ones a texture implies)
+        out["looks"] = lk
     if edges:
         out["edges"] = _b64(_mesh_edges(*_mesh_arrays(model), float(getattr(model["recipe"], "crease_deg", 30.0)))
                             if getattr(model["recipe"], "mesh", False)
                             else _edges(model["shape"], facets))
     return out
+
+
+def _zones(model) -> list:
+    """The design's appearance zones with the ones its mesh textures imply (form/appearance.py); [] when it has none or
+    they cannot be read (the view and the exports then use one neutral look)."""
+    from . import appearance
+    try:
+        return appearance.declared(model["recipe"], model["values"])
+    except Exception:                                  # noqa: BLE001 - a broken appearance() never hides the part
+        return []
+
+
+def _looks(model) -> dict:
+    from . import appearance
+    return appearance.looks(_zones(model))
 
 
 def bodies_of(model, asm_view: dict | None = None) -> dict:
@@ -1156,12 +1174,17 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
     if not mesh:
         export_step(model["shape"], str(step))
     tex = None if mesh else _textured(model, meshtex.EXPORT_BUDGET)
+    zones = [] if mesh else _zones(model)
+    glb = out / f"{name}.glb"
     if tex is not None:
         V, F, _tags, info = tex
         V = V @ _rotation_matrix(orientation).T
         lo, hi = V.min(axis=0), V.max(axis=0)
         V = V - np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
         meshtex.write_stl(stl, V, F)
+        if zones:                                      # the GLB carries the design's looks, zone by zone
+            from . import appearance
+            glb.write_bytes(appearance.glb_zones(V, F, _tags, zones, name))
         from . import meshclose
         topo = meshclose.topology(*meshclose.weld(V[F].astype(np.float32).astype(np.float64)))
         closure = {"closed": meshclose.closed(topo), "rung": "texture", "solids": 1,
@@ -1178,6 +1201,8 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
                "mesh_texture": {"label": meshtex.LABEL, "triangles": info["triangles_out"],
                                 "textures": [{k: x[k] for k in ("kind", "amplitude", "scale", "features")} for x in info["textures"]],
                                 **({"coarser": info["coarser"]} if info.get("coarser") else {})}}
+        if zones:
+            out["glb"] = str(glb)
         return out
     oriented = _oriented(model["shape"], orientation)
     used = write_stl(oriented, stl, tol, ang)
@@ -1186,6 +1211,13 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
            "stl_tolerance_mm": used["tolerance"], "print_bbox": [bb.size.X, bb.size.Y, bb.size.Z],
            "brep_volume_mm3": model["volume"], "seconds": round(time.perf_counter() - t, 3),
            "closure": used["closure"]}                     # closed or why not, the rung and the stated deviation
+    if zones:                                          # the GLB carries the design's looks: the view tessellation, laid
+        from . import appearance                       # as the STL is (rotated, centred, standing on z = 0)
+        P, T = _mesh_arrays(model)
+        tags = np.concatenate([np.full(len(f["T"]), f["feature"], dtype=object) for f in model["faces"]])
+        M = np.asarray(_flat_matrix(model["shape"], orientation))
+        glb.write_bytes(appearance.glb_zones(P @ M[:, :3].T + M[:, 3], T, tags, zones, name))
+        out["glb"] = str(glb)
     if mesh:
         out["unavailable"] = {"step": "Not available for mesh designs: OpenSCAD produces triangles, not a CAD solid."}
     return out

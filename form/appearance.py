@@ -15,6 +15,12 @@ Features no zone names take the material and colour asked for in render_photo. F
 (form/adapters/blender.py FINISHES): matte, petg, silk, gloss, carbon, smoke, rubber, metal. A zone is an
 illustration choice, like the photo itself: it is not evidence of any material property.
 
+A mesh texture whose kind is a material's own surface implies that material's look (TEXTURE_LOOKS): a "carbon" or
+"weave" texture is carbon twill under a clear coat (#2a2c30), a "wood" texture is oak. declared() adds that zone for the
+textured features no zone of the design names, so a carbon texture never shows as grey clay in the viewport, the GLB,
+a photo or a game asset. The design overrides it by naming those features in its own appearance() zone; a colour the
+person sets in the app wins in the viewport.
+
 op_photo_zones runs in the kernel worker: it textures the mesh (the design's mesh textures, as the exported STL has
 them) and writes one STL per zone, in the design's own frame.
 """
@@ -61,16 +67,132 @@ def validate(zones, features: set, finishes) -> list[dict]:
     return out
 
 
+# mesh texture kind -> the look of the material it is the surface of (a zone without "features"); kinds missing here
+# (noise, cells, hex, knurl, ribs, leather, ...) are patterns any material can carry, so they imply nothing
+_CARBON = {"finish": "carbon", "color": "#2a2c30", "label": "Carbon fibre"}
+TEXTURE_LOOKS = {"carbon": _CARBON, "weave": _CARBON, "wood": {"material": "oak"}}
+
+
+# words a request uses for a look a texture implies, in the languages people write to Form Studio in
+LOOK_WORDS = {
+    "carbon": re.compile(r"\b(carbon|carbono|carbone|carbonio|kohlefaser\w*|karbon|carbon-?fib(re|er)s?)\b", re.I),
+    "wood": re.compile(r"\b(wood|wooden|madeira|madera|bois|holz|legno|oak|carvalho|roble|walnut|nogueira|nogal)\b", re.I),
+}
+
+
+def asked_look(text: str) -> tuple[str, dict] | None:
+    """(texture kind, its look as a zone without features) when a request names a material whose look a texture
+    implies ("faz-me um handle com textura em carbono" -> carbon), else None."""
+    for kind, rx in LOOK_WORDS.items():
+        if rx.search(text or ""):
+            return kind, TEXTURE_LOOKS[kind]
+    return None
+
+
+def look_color(look: dict) -> str | None:
+    """The colour of a TEXTURE_LOOKS entry (its own, or its material's)."""
+    if look.get("color"):
+        return look["color"]
+    if look.get("material"):
+        from . import material_library
+        try:
+            return material_library.get(look["material"])["color"]
+        except KeyError:
+            return None
+    return None
+
+
+def implied(recipe, values, zones: list[dict]) -> list[dict]:
+    """The zones a design's mesh textures imply (TEXTURE_LOOKS) for the features its own zones do not name, validated
+    like declared ones and marked {"implied": "<kind> texture"}. [] when it declares no such texture."""
+    from .adapters.blender import FINISHES
+    from .craft import meshtex
+    try:
+        specs = meshtex.declared(recipe, values)
+    except Exception:                            # a broken mesh_texture() is reported by the build, not here
+        return []
+    ids = [f.id for f in getattr(recipe, "features", None) or []]
+    taken = {f for z in zones for f in z.get("features", [])}
+    out = []
+    for s in specs:
+        look = TEXTURE_LOOKS.get(s.kind)
+        if not look:
+            continue
+        fs = [f for f in (list(s.features) or ids) if f in ids and f not in taken]
+        if not fs:
+            continue
+        taken.update(fs)
+        row = validate([{**look, "features": fs}], set(ids), FINISHES)[0]
+        row["implied"] = f"{s.kind} texture"
+        out.append(row)
+    return out
+
+
 def declared(recipe, values) -> list[dict]:
+    """The design's appearance() zones, then the zones its mesh textures imply for the features left (implied())."""
     from .adapters.blender import FINISHES
     fn = getattr(recipe, "appearance", None)
-    if fn is None:
-        return []
-    try:
-        zones = fn(values) or []
-    except Exception as e:                       # a broken appearance() must not hide the photo
-        raise ValueError(f"appearance() raised {type(e).__name__}: {e}")
-    return validate(zones, {f.id for f in recipe.features}, FINISHES)
+    zones = []
+    if fn is not None:
+        try:
+            raw = fn(values) or []
+        except Exception as e:                   # a broken appearance() must not hide the photo
+            raise ValueError(f"appearance() raised {type(e).__name__}: {e}")
+        zones = validate(raw, {f.id for f in recipe.features}, FINISHES)
+    return zones + implied(recipe, values, zones)
+
+
+def looks(zones: list[dict]) -> dict:
+    """{feature: {color, finish, label, implied?}} for the viewport: the first zone naming a feature gives its look."""
+    out = {}
+    for z in zones:
+        for f in z["features"]:
+            if f not in out:
+                out[f] = {k: z[k] for k in ("color", "finish", "label", "implied") if z.get(k)}
+    return out
+
+
+def _linear(hex_: str) -> list:
+    c = [int(hex_[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+    return [round(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4, 5) for x in c] + [1.0]
+
+
+def glb_material(zone: dict | None) -> dict:
+    """A glTF PBR material (form/meshio.glb_scene) for a zone: its colour (linear) and its finish's roughness and
+    metalness (form/adapters/blender.py FINISHES). None: the neutral clay the plain GLB uses."""
+    from .adapters.blender import FINISHES
+    if not zone or not zone.get("color"):
+        return {"name": "Default", "base_color": [0.85, 0.83, 0.78, 1], "metallic": 0.0, "roughness": 0.6}
+    f = FINISHES.get(zone.get("finish") or "matte") or FINISHES["matte"]
+    rough = float(f.get("roughness", 0.5))
+    if f.get("coat"):                            # a clear coat reads glossier than its base layer in a plain PBR viewer
+        rough = min(rough, 0.25)
+    return {"name": str(zone.get("label") or zone.get("finish") or "zone"), "base_color": _linear(zone["color"]),
+            "metallic": float(f.get("metallic", 0.0)), "roughness": round(rough, 3)}
+
+
+def glb_zones(V, F, tags, zones: list[dict], name: str = "part") -> bytes:
+    """A binary glTF of the mesh (V in mm, Z up; F; the feature of each triangle) with one node and material per zone
+    and one for the features no zone names: what the plain GLB is, with the design's looks."""
+    from . import meshio
+    tags = np.asarray(tags).astype(str)
+    V = np.asarray(V, dtype=np.float64)
+    F = np.asarray(F, dtype=np.int64)
+    P = np.stack([V[:, 0], V[:, 2], -V[:, 1]], axis=1) * 0.001          # Z-up mm -> Y-up m, as meshio.glb_bytes
+    assigned = np.zeros(len(F), bool)
+    nodes, mats = [], []
+    for z in list(zones) + [None]:
+        sel = ~assigned if z is None else (np.isin(tags, z["features"]) & ~assigned)
+        assigned |= sel
+        if not sel.any():
+            continue
+        used, inv = np.unique(F[sel], return_inverse=True)
+        p = P[used]
+        idx = inv.reshape(-1, 3)
+        nodes.append({"name": f"{name} {z['label'] if z else 'rest'}", "P": p, "idx": idx,
+                      "N": meshio._normals(p, idx), "material": len(mats)})
+        mats.append(glb_material(z))
+    return meshio.glb_scene(nodes, mats)
 
 
 def op_photo_zones(key, recipe_id, values, out_dir, tol=0.05):

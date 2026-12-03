@@ -2158,7 +2158,8 @@ class Studio:
             from . import meshio
             for kind, (_, _, make) in meshio.FORMATS.items():
                 f = tmp / f"{name}.{kind}"
-                f.write_bytes(make(tmp / files["stl"]["name"], p["name"]))
+                if not (kind == "glb" and r.get("glb") and f.is_file()):   # the kernel wrote it with the design's looks
+                    f.write_bytes(make(tmp / files["stl"]["name"], p["name"]))
                 files[kind] = {"name": f.name, "bytes": f.stat().st_size, "sha256": sha_file(f)}
         unavailable = dict(r.get("unavailable") or {})
         if "stl" in files:                                # USDZ for AR Quick Look, when usd-core is installed (form/usdz.py)

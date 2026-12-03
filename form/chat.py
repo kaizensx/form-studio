@@ -259,7 +259,11 @@ def defaults(cfg: dict, agent_status: list[dict] | None = None) -> dict:
     ok = [a["id"] for a in st if a["available"]]
     if agent not in ok and ok:
         agent = ok[0]
-    return {"agent": agent, "model": str(c.get("model") or "default"), "effort": str(c.get("effort") or "")}
+    model = str(c.get("model") or "")
+    if not model:                                      # none chosen: the agent's best (Claude Code: "opus"), else its own
+        ad = _adapters(cfg).get(agent)
+        model = (getattr(ad, "best_model", "") if ad is not None else "") or "default"
+    return {"agent": agent, "model": model, "effort": str(c.get("effort") or "")}
 
 
 def status(cfg: dict) -> dict:
