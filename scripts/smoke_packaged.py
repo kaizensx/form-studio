@@ -277,6 +277,8 @@ def main(argv: list[str]) -> int:
     try:
         asyncio.run(mcp_steps(exe, env))
     except Exception as e:
+        while isinstance(e, BaseExceptionGroup) and len(e.exceptions) == 1:   # the MCP client's TaskGroup wraps
+            e = e.exceptions[0]                                                   # the real error: name that one
         step("MCP steps", "FAIL", f"{type(e).__name__}: {e}"[:200])
 
     failed = [n for n, s, _ in RESULTS if s == "FAIL"]

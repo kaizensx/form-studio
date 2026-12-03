@@ -81,7 +81,7 @@ jobs:
         run: |
           RUN=""; [ "$RUNNER_OS" = "Linux" ] && RUN="xvfb-run -a"
           A="$RUNNER_TEMP/rel/$APP"; [ -e "$A" ] || A="$RUNNER_TEMP/rel/FORM.app"   # releases before 1.1 shipped FORM.app
-          $RUN uv run --no-project --python 3.12 --with "mcp>=2.3,<3" python scripts/smoke_packaged.py "$A" \
+          $RUN uv run --no-project --python 3.12 --with "mcp>=2.3,<3" --with numpy python scripts/smoke_packaged.py "$A" \
             | tee "$RUNNER_TEMP/smoke.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
