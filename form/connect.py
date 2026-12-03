@@ -1,0 +1,395 @@
+"""Connecting an agent, the two ways, in plain words.
+
+1. Chat here: Form Studio's own chat runs an agent CLI (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Copilot,
+   Cursor CLI), a model provider's API, or a local model. It needs the CLI installed and signed in.
+2. Use Form Studio from your app: Cursor, Claude Desktop, VS Code, Antigravity, Windsurf (and the agent CLIs in a
+   terminal) call Form Studio's tools over MCP. Same tools, the full set. It needs one entry in that app's config.
+
+    GET  /api/connect                       both lists, each row's state and its one next action; "recommended"
+    POST /api/connect/signin {id}           open a terminal window running the CLI's own sign-in (visible on purpose)
+    POST /api/connect/test {id}             a tiny real run ("Reply with OK") → job; GET /api/connect/test/<job>
+    POST /api/connect/app {id}              add Form Studio's tools to one app (config merge, backup first)
+    POST /api/connect/app/all               add them to every app found here that does not have them
+    POST /api/connect/app/remove {id}       take them out again (other servers in the file stay)
+
+Sign-in needs the person (a browser page, a menu choice), so the window is shown, never hidden. Nothing here reads a
+password or a token: it only tells whether one is there, from the files and settings each CLI documents.
+"""
+from __future__ import annotations
+
+import os
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+CREATE_NEW_CONSOLE = 0x00000010
+
+# The CLI's own sign-in, as each publisher documents it: (arguments after the executable, what to do in the window).
+LOGIN: dict[str, tuple[list[str], str]] = {
+    "claude": (["auth", "login"], "Your browser opens Anthropic's sign-in page. Finish there; the window says when it is done."),
+    "codex": (["login"], "Your browser opens OpenAI's sign-in page. Finish there; the window says when it is done."),
+    "gemini": ([], "Gemini CLI starts and asks how to sign in: choose “Sign in with Google” (a Google AI Pro plan "
+                   "works) and finish in your browser. Then type /quit."),
+    "qwen": ([], "Qwen Code starts: type /auth, choose how to sign in and finish in your browser. Then type /quit."),
+    "opencode": (["auth", "login"], "Pick a provider and paste its key, or sign in with it in your browser."),
+    "copilot": (["login"], "Your browser opens GitHub's sign-in page; enter the code the window shows."),
+    "cursor": (["login"], "Your browser opens Cursor's sign-in page. Finish there; the window says when it is done."),
+}
+CHAT_ORDER = ("claude", "codex", "gemini", "copilot", "cursor", "qwen", "opencode")
+# agent CLIs that can also use Form Studio's tools from a terminal (setup.agent_items registers them)
+APP_OF_CLI = {"claude": "agent.claude", "codex": "agent.codex", "gemini": "agent.gemini"}
+NODE_URL = "https://nodejs.org/en/download"
+
+_WINDOWS: dict[str, dict] = {}            # agent id → {"proc", "opened"}: the sign-in window Form Studio opened
+_TESTS: dict[str, "TestJob"] = {}         # job id → test
+_LAST: dict[str, dict] = {}               # agent id → the last test's result
+
+
+# ---- the terminal window -------------------------------------------------------------------------------------------
+
+def login_argv(aid: str, exe: str) -> list[str]:
+    return [exe] + list(LOGIN[aid][0])
+
+
+def login_label(aid: str) -> str:
+    from .agents import ADAPTERS
+    ad = ADAPTERS.get(aid)
+    return " ".join([(ad.cli if ad else aid) or aid] + LOGIN.get(aid, ([], ""))[0])
+
+
+def _applescript_str(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def terminal_command(argv: list[str], platform: str | None = None, which=shutil.which) -> tuple[list[str] | str, int] | None:
+    """How to show `argv` in a new terminal window on this computer: (command for Popen, creationflags), or None when
+    no terminal program was found. The window stays open after the CLI exits, so its last words can be read."""
+    platform = platform or sys.platform
+    if platform.startswith("win"):
+        # cmd /k keeps the window; CREATE_NEW_CONSOLE gives it its own console (form/_quiet.py leaves that flag alone).
+        # A string, not a list: Popen would quote the inner command again for cmd.exe.
+        return f"cmd.exe /k {subprocess.list2cmdline(argv)}", CREATE_NEW_CONSOLE
+    line = shlex.join(argv)
+    if platform == "darwin":
+        return (["osascript", "-e", f'tell application "Terminal" to do script {_applescript_str(line)}',
+                 "-e", 'tell application "Terminal" to activate'], 0)
+    hold = f'{line}; echo; printf "Done. Press Enter to close this window. "; read _'
+    for prog, flag in (("x-terminal-emulator", "-e"), ("gnome-terminal", "--wait --"), ("konsole", "-e"),
+                       ("xfce4-terminal", "-x"), ("kitty", ""), ("alacritty", "-e"), ("xterm", "-e")):
+        exe = which(prog)
+        if exe:
+            return [exe, *flag.split(), "sh", "-c", hold], 0
+    return None
+
+
+def open_signin(aid: str, cfg: dict | None = None, popen=subprocess.Popen, platform: str | None = None) -> dict:
+    """Open a visible terminal window running agent `aid`'s sign-in. Returns {opened, message, command, help}."""
+    from .agents import ADAPTERS
+    if aid not in LOGIN:
+        raise ValueError(f"Form Studio does not know how {aid} signs in.")
+    if cfg is None:
+        from . import config
+        cfg = config.load()
+    ad = ADAPTERS[aid]
+    exe = ad.executable(cfg)
+    if not exe:
+        raise RuntimeError(f"{ad.label} is not installed yet.")
+    argv = login_argv(aid, exe)
+    shown = login_label(aid)
+    out = {"id": aid, "command": shown, "help": LOGIN[aid][1]}
+    if os.environ.get("FORM_INSTALL_FAKE"):
+        return {**out, "opened": False, "message": f"FORM_INSTALL_FAKE is set: would open a terminal running `{shown}`."}
+    how = terminal_command(argv, platform)
+    if how is None:
+        return {**out, "opened": False,
+                "message": f"No terminal program was found. Open a terminal and run `{shown}`, then come back."}
+    cmd, flags = how
+    kw = {"creationflags": flags} if flags else {}
+    proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                 cwd=str(Path.home()), **kw)
+    _WINDOWS[aid] = {"proc": proc, "opened": time.time()}
+    return {**out, "opened": True, "message": f"A terminal window runs `{shown}`. {LOGIN[aid][1]} "
+                                              "Then come back here: Form Studio checks again."}
+
+
+def window_open(aid: str) -> bool:
+    """The sign-in window Form Studio opened is still open (known on Windows and for terminals that wait; on macOS
+    Terminal answers at once, so the app checks again when it is in front again)."""
+    w = _WINDOWS.get(aid)
+    if not w:
+        return False
+    p = w["proc"]
+    try:
+        return p.poll() is None and time.time() - w["opened"] < 1800
+    except Exception:
+        return False
+
+
+# ---- chat here -----------------------------------------------------------------------------------------------------
+
+def _install(aid: str, cfg: dict) -> dict:
+    """The install the setup registry would run for this CLI, and whether Node.js is missing for it."""
+    from . import installer
+    try:
+        sw = installer.get(aid)
+    except KeyError:
+        return {"runnable": False, "commands": [], "url": "", "needs_node": False}
+    ms = installer.methods_for(sw)
+    m = installer.plan(sw)
+    npm = any(x.id == "npm" for x in ms)
+    needs_node = npm and not shutil.which("npm") and (m is None or m.id == "npm")
+    url = next((x.url for x in ms if x.kind == "open" and x.url), sw.homepage)
+    return {"runnable": m is not None and m.kind in ("command", "action"), "commands": list(m.commands) if m else [],
+            "method": m.label if m else "", "url": url, "needs_node": needs_node,
+            **({"node_url": NODE_URL} if needs_node else {})}
+
+
+def chat_rows(cfg: dict, agents: list[dict] | None = None) -> list[dict]:
+    """Every agent the chat can run, with its state in plain words and one next action:
+    ready (Test connection) · signin (Sign in) · install (Install and sign in) · node (Get Node.js first) · local."""
+    from .agents import ADAPTERS
+    rows = []
+    if any(time.time() - w["opened"] < 1800 for w in _WINDOWS.values()):
+        getattr(ADAPTERS.get("claude"), "_AUTH", {}).clear()       # a sign-in may have just finished: ask again
+    for aid in CHAT_ORDER:
+        ad = ADAPTERS.get(aid)
+        if ad is None:
+            continue
+        exe = ad.executable(cfg)
+        row = {"id": aid, "label": ad.label, "ways": ["chat"] + (["app"] if aid in APP_OF_CLI else []),
+               "installed": bool(exe), "signed_in": None, "how": "", "window": window_open(aid),
+               "test": _LAST.get(aid), "login": login_label(aid), "login_help": LOGIN[aid][1]}
+        if exe:
+            try:
+                si = ad.signin(cfg, exe) or {"signed_in": None, "how": "Sign-in is not checked here."}
+            except Exception as e:
+                si = {"signed_in": None, "how": f"Sign-in could not be checked ({type(e).__name__})."}
+            row.update(signed_in=si.get("signed_in"), how=si.get("how") or "")
+            if si.get("signed_in") is False:
+                row.update(state="signin", line="Installed, not signed in", action={"kind": "signin", "label": "Sign in"})
+            elif si.get("signed_in"):
+                row.update(state="ready", line="Installed and signed in", action={"kind": "test", "label": "Test connection"})
+            else:
+                row.update(state="ready", line="Installed; sign-in not confirmed",
+                           action={"kind": "test", "label": "Test connection"})
+            t = _LAST.get(aid)
+            if t and t.get("ok"):
+                row["line"] = "Connected: the last test got a reply"
+        else:
+            inst = _install(aid, cfg)
+            row["install"] = inst
+            if inst["needs_node"] and not inst["runnable"]:
+                row.update(state="node", line="Not installed; needs Node.js first",
+                           how="Gemini CLI, Codex and the other npm agents need Node.js. Install it, then come back.",
+                           action={"kind": "open", "label": "Get Node.js", "url": NODE_URL})
+            elif inst["runnable"]:
+                row.update(state="install", line="Not installed",
+                           how="Installs with: " + " && ".join(inst["commands"]),
+                           action={"kind": "install", "label": "Install and sign in"})
+            else:
+                row.update(state="install", line="Not installed", how="Install it from its page, then come back.",
+                           action={"kind": "open", "label": "Open the install page", "url": inst["url"]})
+        rows.append(row)
+    # the no-account option: a model running on this computer
+    local = [a for a in agents or [] if a.get("kind") == "api" and a.get("local") and not a.get("custom")]
+    oll = next((a for a in local if a.get("id") == "ollama"), None)
+    ready = next((a for a in local if a.get("available")), None)
+    installed = bool(shutil.which("ollama")) or (sys.platform == "darwin" and Path("/Applications/Ollama.app").exists())
+    row = {"id": (ready or oll or {}).get("id") or "ollama", "label": (ready or {}).get("label") or "Ollama (a model on this computer)",
+           "ways": ["chat"], "installed": bool(ready) or installed, "signed_in": None, "local": True,
+           "test": _LAST.get((ready or {}).get("id") or "ollama")}
+    if ready:
+        row.update(state="ready", line="Running on this computer; no account needed",
+                   how=(ready.get("why") or "") or "Replies come from the model server on this computer.",
+                   action={"kind": "use", "label": "Use it"})
+    elif installed:
+        row.update(state="local", line="Installed, not running",
+                   how="Start Ollama and pull a model that calls tools (for example `ollama pull qwen3`), then look again.",
+                   action={"kind": "recheck", "label": "Look again"})
+    else:
+        row.update(state="local", line="No account needed; runs on this computer",
+                   how="Install Ollama, pull a model that calls tools (for example `ollama pull qwen3`), then look again.",
+                   action={"kind": "open", "label": "Get Ollama", "url": "https://ollama.com/download"})
+    rows.append(row)
+    return rows
+
+
+def recommend(rows: list[dict], default: str = "") -> str | None:
+    """ONE row to suggest: an installed, signed-in CLI > an installed CLI not signed in > a CLI to install > a local
+    model (the no-account option). Within a rank, the chat's default agent first, then CHAT_ORDER."""
+    def rank(r):
+        if r.get("local"):
+            return 3
+        if r["installed"]:
+            return 0 if r.get("signed_in") is True or (r.get("test") or {}).get("ok") else 0.5 if r.get("signed_in") is None else 1
+        return 2 if r.get("state") == "install" and (r.get("install") or {}).get("runnable") else 2.5
+    if not rows:
+        return None
+    best = min(rows, key=lambda r: (rank(r), r["id"] != default, CHAT_ORDER.index(r["id"]) if r["id"] in CHAT_ORDER else 99))
+    return best["id"]
+
+
+# ---- use Form Studio from your app ---------------------------------------------------------------------------------
+
+def app_rows() -> list[dict]:
+    """Each app found here that can use Form Studio's tools: added or not, and its one action."""
+    from . import setup
+    items = {i.id: i for i in setup.agent_items()}
+    clients = {c.id: c for c in setup.json_clients()}
+    names = {"agent.claude": "Claude Code", "agent.codex": "Codex", "agent.gemini": "Gemini CLI"}
+    out = []
+    for iid, it in items.items():
+        c = clients.get(iid)
+        label = c.label if c else names.get(iid, it.label)
+        row = {"id": iid, "label": label, "line": f"Form Studio's tools in {label}",
+               "state": {"ok": "added", "missing": "not_added", "warn": "repair"}.get(it.status, it.status),
+               "detail": it.detail,
+               "restart": (c.restart if c else "") if it.status != "ok" else "",
+               "action": None if it.status == "ok" else {"kind": "add", "label": "Repair" if it.status == "warn" else "Add"},
+               "removable": it.status != "missing"}
+        if iid == "agent.cursor":
+            row["deeplink"] = setup.cursor_deeplink()
+        if iid == "agent.vscode":
+            row["deeplink"] = setup.vscode_deeplink()
+        if c is not None:
+            row["config"] = str(c.current()[0])
+        out.append(row)
+    return out
+
+
+def add_app(iid: str) -> dict:
+    from . import setup
+    it = next((i for i in setup.agent_items() if i.id == iid), None)
+    if it is None:
+        raise ValueError(f"{iid} was not found on this computer.")
+    if it.fix is None:
+        return {"id": iid, "ok": True, "message": "Already added."}
+    from .setup_app import _execute
+    ok, msg, log = _execute(it.fix)
+    c = setup.json_client(iid)
+    return {"id": iid, "ok": ok, "message": msg, "log": log, "restart": c.restart if c and ok else ""}
+
+
+def add_all() -> list[dict]:
+    from . import setup
+    return [add_app(i.id) for i in setup.agent_items() if i.fix is not None and i.status in ("missing", "warn")]
+
+
+def view(cfg: dict, agents: list[dict] | None = None, default: str = "") -> dict:
+    rows = chat_rows(cfg, agents)
+    return {"chat": rows, "recommended": recommend(rows, default), "apps": app_rows(),
+            "ways": {"chat": "Chat here: Form Studio's own chat runs the agent on your account.",
+                     "app": "Use Form Studio from your app: its tools inside Cursor, Claude Desktop, VS Code, "
+                            "Antigravity and others (over MCP). Same tools, the full set."}}
+
+
+# ---- test connection -----------------------------------------------------------------------------------------------
+
+class TestJob:
+    """A tiny real run: the agent gets "Reply with the single word OK." with Form Studio's tools attached, and the
+    result is what came back, or the error it gave, as it is (with the adapter's plain-words reading when known)."""
+    PROMPT = "This is a connection test from Form Studio. Reply with the single word OK and do nothing else."
+
+    def __init__(self, cfg: dict, aid: str, timeout_s: float = 150, popen=subprocess.Popen):
+        self.id = secrets.token_hex(5)
+        self.cfg, self.aid, self.timeout_s, self.popen = cfg, aid, timeout_s, popen
+        self.state, self.ok, self.reply, self.error, self.hint = "running", None, "", "", ""
+        self.started = time.time()
+
+    def public(self) -> dict:
+        return {"id": self.id, "agent": self.aid, "state": self.state, "ok": self.ok, "reply": self.reply[:400],
+                "error": self.error[:1200], "hint": self.hint, "seconds": round(time.time() - self.started, 1)}
+
+    def start(self) -> "TestJob":
+        _TESTS[self.id] = self
+        threading.Thread(target=self.run, daemon=True, name="form-connect-test").start()
+        return self
+
+    def _mcp(self) -> dict:
+        from . import setup
+        env = {}
+        if self.cfg.get("data", {}).get("dir"):
+            env["FORM_DATA"] = str(self.cfg["data"]["dir"])
+        if self.cfg.get("_path"):
+            env["FORM_CONFIG"] = str(self.cfg["_path"])
+        return {"command": setup.mcp_command(), "args": setup.mcp_args() + ["--no-bench"], "env": env}
+
+    def run(self) -> None:
+        from .agents import ADAPTERS
+        from .agents.base import Run
+        from . import secrets as agent_keys
+        ad = ADAPTERS.get(self.aid)
+        tmp = Path(tempfile.mkdtemp(prefix="form-connect-"))
+        try:
+            if ad is None or getattr(ad, "inline", False):
+                self._end(None, "", "This agent is tested by sending a message in chat.")
+                return
+            exe = ad.executable(self.cfg)
+            if not exe:
+                self._end(False, "", f"{ad.label} is not installed.")
+                return
+            run = Run(message=self.PROMPT, cwd=tmp, scratch=tmp, mcp=self._mcp(), web=False, budget_usd=0.2,
+                      tool_timeout_s=60)
+            cmd = ad.command(run, exe)
+            parser = ad.parser()
+            proc = self.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
+                              encoding="utf-8", errors="replace", cwd=str(tmp),
+                              env=dict(os.environ, **getattr(ad, "env", {}), **agent_keys.agent_env(ad.id), **ad.run_env(run)))
+            try:
+                out, err = proc.communicate(timeout=self.timeout_s)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                out, err = proc.communicate()
+                self._end(False, "", f"No reply within {int(self.timeout_s)} seconds.", ad, err)
+                return
+            events = []
+            for line in (out or "").splitlines():
+                try:
+                    events += parser.feed(line)
+                except Exception:
+                    pass
+            events += parser.finish()
+            text = " ".join(str(e.get("text") or "") for e in events if e.get("t") == "text").strip()
+            errs = [str(e.get("text") or e.get("error") or "") for e in events
+                    if e.get("t") == "error" or (e.get("t") == "end" and e.get("error"))]
+            if proc.returncode == 0 and not errs and (text or any(e.get("t") == "end" for e in events)):
+                self._end(True, text or "(an empty reply)", "")
+            else:
+                self._end(False, text, "; ".join(x for x in errs if x) or (err or "").strip()[-1200:]
+                          or f"{ad.label} exited with {proc.returncode}.", ad, err)
+        except Exception as e:
+            self._end(False, "", f"{type(e).__name__}: {e}")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _end(self, ok, reply: str, error: str, ad=None, stderr: str = "") -> None:
+        self.ok, self.reply, self.error = ok, reply, error
+        if ok is False and ad is not None:
+            try:
+                known = ad.explain(error + " " + (stderr or ""))
+            except Exception:
+                known = None
+            if known:
+                self.hint = (known.get("message") or "") + " " + (known.get("hint") or "")
+        self.state = "done"
+        _LAST[self.aid] = {"ok": ok, "error": error[:300], "at": time.time()}
+
+
+def start_test(cfg: dict, aid: str) -> TestJob:
+    from .agents import ADAPTERS
+    if aid not in ADAPTERS:
+        raise ValueError(f"Unknown agent “{aid}”.")
+    return TestJob(cfg, aid).start()
+
+
+def test_job(jid: str) -> TestJob:
+    j = _TESTS.get(jid)
+    if j is None:
+        raise KeyError(jid)
+    return j

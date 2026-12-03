@@ -56,7 +56,7 @@ class Qwen(Adapter):
                 return {"signed_in": True, "how": f"Qwen Code is set to sign in with {kind}."}
         except (OSError, ValueError, AttributeError):
             pass
-        return {"signed_in": False, "how": "No API key found. Set one up by running `qwen` once in a terminal."}
+        return {"signed_in": False, "how": "Not signed in. Press Sign in: a terminal window starts Qwen Code; type /auth there."}
 
     def models(self, cfg, exe):
         home = Path(os.environ.get("QWEN_HOME") or Path.home() / ".qwen")

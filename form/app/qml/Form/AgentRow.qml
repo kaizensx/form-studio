@@ -15,6 +15,9 @@ Item {
     readonly property bool api: a.kind === "api"
     readonly property int count: (a.models || []).filter(function (m) { return m.id !== "default" }).length
     readonly property bool needsKey: !!k && !k.set && !k.from_env
+    readonly property var t: Store.connectTest[a.id] || null          // the last Test connection, when there was one
+    readonly property bool canSignIn: a.available && !api && ["claude", "codex", "gemini", "qwen", "opencode", "copilot", "cursor"].indexOf(a.id) >= 0
+                                      && !(ag.si && ag.si.signed_in === true)
     readonly property bool untested: a.available && String(a.verified).indexOf("not run") === 0
     function status() {
         if (!a.available) {
@@ -43,6 +46,9 @@ Item {
         Txt { kind: "fine"; tone: 4; mono: true; font.pixelSize: 11; width: parent.width; elide: Text.ElideMiddle; wrapMode: Text.NoWrap
             visible: ag.a.available && !ag.api
             text: (ag.a.cli || "") + (ag.count ? "  ·  " + ag.count + " listed models" : "") }
+        Txt { objectName: "agentTest"; kind: "fine"; width: parent.width; wrapMode: Text.Wrap; visible: !!ag.t && ag.t.state === "done"
+            color: ag.t && ag.t.ok ? Theme.pass : Theme.signal
+            text: !ag.t ? "" : ag.t.ok ? "Connected: it replied “" + ag.t.reply + "”" : "Test failed: " + ((ag.t.hint ? ag.t.hint + " " : "") + (ag.t.error || "no reply")) }
         Txt { kind: "fine"; tone: 4; width: parent.width; visible: ag.untested
             text: ag.api ? "Follows the provider's documented API; not yet verified with a live reply."
                          : "Follows the CLI's documented options and output; not yet verified with a live reply." } }
@@ -57,6 +63,13 @@ Item {
             anchors.verticalCenter: parent.verticalCenter; onClicked: ag.saveKey(kf.text) }
         Btn { visible: !!ag.k && ag.k.set; small: true; kind: "quiet"; icon: "trash_2"; text: "Remove"
             anchors.verticalCenter: parent.verticalCenter; onClicked: { kf.text = ""; ag.clearKey() } }
+        Btn { objectName: "agentSignIn"; visible: ag.canSignIn; small: true; kind: ag.si && ag.si.signed_in === false ? "primary" : "quiet"
+            text: "Sign in"; anchors.verticalCenter: parent.verticalCenter
+            tip: "Opens a terminal window with " + (ag.a.label || "the agent") + "'s own sign-in; Form Studio checks again when you come back"
+            onClicked: Store.connectSignIn(ag.a.id) }
+        Btn { objectName: "agentTestBtn"; visible: ag.a.available && !ag.api && !(ag.si && ag.si.signed_in === false); small: true; kind: "quiet"
+            text: "Test"; busy: !!ag.t && ag.t.state === "running"; anchors.verticalCenter: parent.verticalCenter
+            tip: "Sends one short message and shows the reply or the real error"; onClicked: Store.testAgent(ag.a.id) }
         Btn { visible: ag.a.available && Store.chatDefault.agent !== ag.a.id; small: true; kind: "quiet"; text: "Make default"
             anchors.verticalCenter: parent.verticalCenter
             onClicked: Store.post("/chat/defaults", { agent: ag.a.id, model: ag.a.last_model || "default", effort: "" }).then(function () { Store.reloadStudio() }, Store.fail) } }

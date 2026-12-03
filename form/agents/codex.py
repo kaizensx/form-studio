@@ -149,7 +149,7 @@ class Codex(Adapter):
             return {"signed_in": True, "how": "An OpenAI API key is set in the environment."}
         if (_home() / "auth.json").exists():
             return {"signed_in": True, "how": "Signed in to Codex on this computer."}
-        return {"signed_in": False, "how": "Not signed in. Run `codex login` once in a terminal."}
+        return {"signed_in": False, "how": "Not signed in. Press Sign in: a terminal window runs `codex login`."}
 
     def resolve_model(self, session):
         """Codex's stream does not name the model; its own session file does (turn_context.model)."""

@@ -556,13 +556,24 @@ Item {
     // ── Agents & models: every way chat can reach a model, set up or not ─────────────────────────────────────────
     Component { id: agentsPage
         Column { spacing: 26
-            Note { visible: !Store.chat.available; kind: "amber"; title: "No agent is connected yet"
-                text: "Chat works with the agent you choose: an agent app installed here, a model provider's API key, or a model running on this computer." }
+            // the two ways, in plain words (form/connect.py)
+            Rectangle { objectName: "twoWays"; width: parent.width; radius: 16; color: Theme.glass; implicitHeight: ways.implicitHeight + 28
+                Grid { id: ways; x: 18; y: 14; width: parent.width - 36; columns: 2; columnSpacing: 24; rowSpacing: 4
+                    readonly property real cw: (width - columnSpacing) / 2
+                    Txt { width: ways.cw; font.weight: Theme.wSemi; text: "Chat here" }
+                    Txt { width: ways.cw; font.weight: Theme.wSemi; text: "Use Form Studio from your app" }
+                    Txt { width: ways.cw; kind: "fine"; tone: 2; wrapMode: Text.Wrap
+                        text: "Form Studio's own chat runs an agent on your account: Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Copilot, Cursor CLI, a provider's API key or a model on this computer. The agent needs to be installed and signed in." }
+                    Txt { width: ways.cw; kind: "fine"; tone: 2; wrapMode: Text.Wrap
+                        text: "Form Studio's tools inside Cursor, Claude Desktop, VS Code, Antigravity, Windsurf or an agent in your terminal (over MCP). Same tools, the full set; you chat in that app. It needs one entry in the app's settings, which Add writes." }
+                    Btn { small: true; kind: "quiet"; icon: "chevron_down"; text: "Agents for chat"; onClicked: st.reveal(chatAgentsGroup) }
+                    Btn { small: true; kind: "quiet"; icon: "chevron_down"; text: "Your apps"; onClicked: st.reveal(appsGroup) } } }
+            ConnectCard { visible: !Store.chat.available; width: parent.width; onUseFromApp: st.reveal(appsGroup) }
             Group { title: "Defaults for new conversations"; sub: "Each conversation can also pick its own agent and model."
                 visible: st.rowsOf("chat").length > 0
                 SettingsRows { sheet: st; rows: st.rowsOf("chat", st.isDefaultsRow) } }
-            Group { title: "Agent apps on this computer"
-                sub: "Each runs on its own account with Form Studio's tools. Install more under Modules."
+            Group { id: chatAgentsGroup; title: "Chat here: agent apps on this computer"
+                sub: "Each runs on your own account with all of Form Studio's tools. Sign in opens a terminal window with the agent's own sign-in; Test sends one short message."
                 Rectangle { visible: st.cliAgents.length > 0; width: parent.width; height: agList.implicitHeight; radius: 16
                     color: Theme.glass
                     Column { id: agList; width: parent.width
@@ -573,6 +584,9 @@ Item {
                                 required property int index
                                 onInstall: st.go("software") }
                         } } } }
+            Group { id: appsGroup; title: "Use Form Studio from your app"
+                sub: "Form Studio's tools inside the apps found on this computer (over MCP). Add writes one entry in the app's settings and keeps a backup; the app's other tools stay."
+                AppsCard { width: parent.width } }
             Group { title: "Model provider APIs"
                 sub: "Form Studio talks to the provider directly, with its own tools; no other app is needed. A key set in your environment is found by itself. Keys you add are kept in a private file on this computer and sent only to their provider."
                 Rectangle { visible: st.apiAgents.length > 0; width: parent.width; height: apList.implicitHeight; radius: 16

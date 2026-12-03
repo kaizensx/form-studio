@@ -473,8 +473,9 @@ def by_hand(sw: Software, platform: str | None = None, ctx: dict | None = None) 
     if it.fix.commands:
         return list(it.fix.commands)
     from . import setup
-    entry = {"command": setup.mcp_command(), **({"args": setup.mcp_args()} if setup.mcp_args() else {})}
-    return [f'{it.fix.summary}: "mcpServers": {{"form": {json.dumps(entry)}}}']
+    c = setup.json_client(sw.id)
+    key, entry = (c.key, setup.mcp_entry(c.extra)) if c else ("mcpServers", setup.mcp_entry())
+    return [f'{it.fix.summary}: "{key}": {{"form": {json.dumps(entry)}}}']
 
 
 def _d_cli(cli: str, label: str):
@@ -542,7 +543,8 @@ def gemini_signed_in(cfg: dict | None = None) -> tuple[bool, str]:
             return True, f"Gemini CLI is set to sign in with {kind}."
     except (OSError, ValueError, AttributeError):
         pass
-    return False, "Not signed in. Add a Gemini API key in Settings, Agents tab, or sign in once with Google in Gemini CLI."
+    return False, ("Not signed in. Press Sign in: a terminal window opens Gemini CLI, where you pick “Sign in with Google” "
+                   "(a Google AI Pro plan works). Or add a Gemini API key in Settings › Agents & models.")
 
 
 def _d_gemini_signin(cfg, ctx) -> Found:
@@ -553,7 +555,7 @@ def _d_gemini_signin(cfg, ctx) -> Found:
 
 
 def _m_gemini_signin(platform, ctx) -> list[Method]:
-    return [Method("key", "Create an API key", kind="open", url="https://aistudio.google.com/apikey",
+    return [_m_terminal_signin("gemini"), Method("key", "Create an API key", kind="open", url="https://aistudio.google.com/apikey",
                    note="Create a key on Google's page, then paste it in Settings, Agents tab. Form Studio keeps it in a private "
                         "file on this computer and gives it only to Gemini CLI.")]
 
@@ -592,9 +594,20 @@ def _d_agent_signin(aid: str, label: str):
     return detect
 
 
-def _m_agent_signin(how: str, docs: str):
+def _m_terminal_signin(aid: str) -> Method:
+    """Sign in in a terminal window Form Studio opens on purpose: the CLI's own sign-in needs the person."""
+    from . import connect
+    label = connect.login_label(aid)
+    return Method("terminal", "Sign in in a terminal window", kind="action", commands=[],
+                  action=lambda: connect.open_signin(aid)["message"],
+                  note=f"Opens a terminal window that runs `{label}`. Finish there (your password goes only to the "
+                       "provider's page), then come back: Form Studio checks again.")
+
+
+def _m_agent_signin(how: str, docs: str, aid: str = ""):
     def methods(platform, ctx) -> list[Method]:
-        return [Method("docs", "How to sign in", kind="open", url=docs, note=how)]
+        out = [_m_terminal_signin(aid)] if aid else []
+        return out + [Method("docs", "How to sign in", kind="open", url=docs, note=how)]
     return methods
 
 
@@ -624,7 +637,7 @@ def _agent_software() -> list["Software"]:
     for aid, label, why, methods, how, docs in AGENT_CLIS:
         out.append(Software(aid, label, why, "optional", "agents", _d_cli(aid, label), methods, homepage=docs))
         out.append(Software(f"{aid}.signin", f"{label} sign-in", f"{label} answers only when it is signed in.",
-                            "optional", "agents", _d_agent_signin(aid, label), _m_agent_signin(how, docs), needs=(aid,)))
+                            "optional", "agents", _d_agent_signin(aid, label), _m_agent_signin(how, docs, aid), needs=(aid,)))
     return out
 
 
@@ -795,6 +808,10 @@ REGISTRY: list[Software] = [
     Software("codex", "Codex", "OpenAI's agent. Pick it per conversation; it runs on your own OpenAI account.",
              "optional", "agents", _d_cli("codex", "Codex"), _m_npm_cli("@openai/codex", "codex", "https://developers.openai.com/codex/cli"),
              size="about 90 MB", homepage="https://developers.openai.com/codex/cli"),
+    Software("codex.signin", "Codex sign-in", "Codex answers only when it is signed in or has an API key.",
+             "optional", "agents", _d_agent_signin("codex", "Codex"),
+             _m_agent_signin("Press Sign in: a terminal window runs `codex login`. Or set OPENAI_API_KEY.",
+                             "https://developers.openai.com/codex/auth", "codex"), needs=("codex",)),
     Software("gemini", "Gemini CLI", "Google's agent. Pick it per conversation; it runs on your own Google account or API key.",
              "optional", "agents", _d_cli("gemini", "Gemini CLI"),
              _m_npm_cli("@google/gemini-cli", "", "https://github.com/google-gemini/gemini-cli"),
@@ -810,6 +827,15 @@ REGISTRY: list[Software] = [
              "recommended", "agents", _d_agent("agent.cursor", "Cursor"), _m_agent("agent.cursor")),
     Software("agent.desktop", "Form Studio tools in Claude Desktop", "Lets the Claude desktop app call Form Studio. Restart Claude Desktop afterwards.",
              "optional", "agents", _d_agent("agent.desktop", "Claude Desktop"), _m_agent("agent.desktop")),
+    Software("agent.antigravity", "Form Studio tools in Antigravity", "Lets Google Antigravity's agent call Form Studio. Refresh its MCP servers (or restart it) afterwards.",
+             "optional", "agents", _d_agent("agent.antigravity", "Antigravity"), _m_agent("agent.antigravity"),
+             homepage="https://antigravity.google/docs/mcp"),
+    Software("agent.vscode", "Form Studio tools in VS Code", "Lets VS Code's agent mode call Form Studio.",
+             "optional", "agents", _d_agent("agent.vscode", "VS Code"), _m_agent("agent.vscode"),
+             homepage="https://code.visualstudio.com/docs/copilot/customization/mcp-servers"),
+    Software("agent.windsurf", "Form Studio tools in Windsurf", "Lets Windsurf's agent call Form Studio. Refresh its MCP list afterwards.",
+             "optional", "agents", _d_agent("agent.windsurf", "Windsurf"), _m_agent("agent.windsurf"),
+             homepage="https://docs.windsurf.com/windsurf/cascade/mcp"),
     Software("openscad", "OpenSCAD", "Builds designs written in OpenSCAD (mesh designs: no STEP).",
              "optional", "cad", _d_openscad, _app_methods("openscad", "OpenSCAD.OpenSCAD", "org.openscad.OpenSCAD",
                                                          "https://openscad.org/downloads.html", apt="openscad"),

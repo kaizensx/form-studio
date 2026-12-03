@@ -105,7 +105,7 @@ class OpenCode(Adapter):
         if ps:
             return {"signed_in": True, "how": "Connected providers: " + ", ".join(ps[:4]) + "."}
         return {"signed_in": None, "how": "No provider is connected; OpenCode's free models may still answer. "
-                                          "Run `opencode auth login` in a terminal to add one."}
+                                          "Press Sign in to add one (`opencode auth login` in a terminal window)."}
 
     def models(self, cfg, exe):
         """`opencode models` lists provider/model ids; only the providers you connected (and OpenCode's own) are shown."""

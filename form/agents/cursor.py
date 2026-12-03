@@ -109,7 +109,7 @@ class Cursor(Adapter):
     def signin(self, cfg, exe):
         if os.environ.get("CURSOR_API_KEY"):
             return {"signed_in": True, "how": "CURSOR_API_KEY is set in the environment."}
-        return {"signed_in": None, "how": "Sign-in is not checked here. If replies fail, run `cursor-agent login` once."}
+        return {"signed_in": None, "how": "Sign-in cannot be read from Cursor's files. Test sends one message to find out; Sign in runs `cursor-agent login`."}
 
     def command(self, run: Run, exe: str) -> list[str]:
         conf = Path(run.cwd) / ".cursor"

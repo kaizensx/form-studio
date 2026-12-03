@@ -542,7 +542,8 @@ class Bridge(QObject):
     def openLink(self, url: str):
         if self._outside("link", url):
             return
-        if url.startswith(("https://", "http://")):
+        # an app's own install link for Form Studio's tools (Cursor, VS Code): the app shows it for review first
+        if url.startswith(("https://", "http://", "cursor://anysphere.cursor-deeplink/mcp/install?", "vscode:mcp/install?")):
             QDesktopServices.openUrl(QUrl(url))
 
     @Slot(str, bool, result=bool)

@@ -79,32 +79,230 @@ def _run(cmd: list[str], timeout=30) -> tuple[int, str]:
         return 127, str(e)
 
 
-def _json_register(path: Path, key: str = "mcpServers") -> Callable[[], str]:
-    """Add {"form": {"command": ...}} to a JSON MCP config, with a backup. Refuses to touch unreadable files."""
+def mcp_entry(extra: dict | None = None) -> dict:
+    """The server entry an app's JSON config gets for Form Studio: this installation's launcher, its args, and any
+    keys that app's format needs (VS Code: "type": "stdio")."""
+    return {**(extra or {}), "command": mcp_command(), **({"args": mcp_args()} if mcp_args() else {})}
+
+
+def _json_load(path: Path) -> dict:
+    """The JSON object in an MCP config file ({} when there is none). Raises ValueError on a file that is not JSON."""
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8") or "{}")
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} does not hold a JSON object")
+    return data
+
+
+def _backup(path: Path) -> Path | None:
+    if not path.exists():
+        return None
+    backup = path.with_name(path.name + f".bak-form-{int(time.time())}")
+    shutil.copyfile(path, backup)
+    return backup
+
+
+def _json_register(path: Path, key: str = "mcpServers", extra: dict | None = None) -> Callable[[], str]:
+    """Add (or point again) {"form": {...}} in a JSON MCP config, with a backup. Every other server in the file, and
+    every other key, stays as it was. Refuses to touch unreadable files."""
     def act() -> str:
-        data = {}
-        if path.exists():
-            try:
-                data = json.loads(path.read_text(encoding="utf-8") or "{}")
-            except ValueError:
-                raise RuntimeError(f"{path} is not valid JSON (comments?). Add Form Studio by hand: "
-                                   f'"{key}": {{"form": {{"command": "{mcp_command()}"}}}}')
-        backup = None
-        if path.exists():
-            backup = path.with_name(path.name + f".bak-form-{int(time.time())}")
-            shutil.copyfile(path, backup)
+        try:
+            data = _json_load(path)
+        except ValueError:
+            raise RuntimeError(f"{path} is not valid JSON (comments?). Add Form Studio by hand: "
+                               f'"{key}": {{"form": {json.dumps(mcp_entry(extra))}}}')
+        backup = _backup(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        data.setdefault(key, {})["form"] = {"command": mcp_command(), **({"args": mcp_args()} if mcp_args() else {})}
+        servers = data.get(key)
+        if not isinstance(servers, dict):
+            servers = data[key] = {}
+        servers["form"] = mcp_entry(extra)
         path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         return f"added “form” to {path}" + (f" (backup: {backup.name})" if backup else "")
     return act
 
 
-def _json_has(path: Path, key: str = "mcpServers") -> bool:
+def _json_unregister(path: Path, key: str = "mcpServers") -> str:
+    """Remove Form Studio's entry from a JSON MCP config (backup first); other servers stay."""
     try:
-        return "form" in json.loads(path.read_text(encoding="utf-8")).get(key, {})
+        data = _json_load(path)
+    except ValueError:
+        raise RuntimeError(f"{path} is not valid JSON; remove the “form” entry by hand.")
+    servers = data.get(key)
+    if not isinstance(servers, dict) or "form" not in servers:
+        return f"Form Studio was not in {path}"
+    backup = _backup(path)
+    del servers["form"]
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return f"removed “form” from {path}" + (f" (backup: {backup.name})" if backup else "")
+
+
+def _json_has(path: Path, key: str = "mcpServers") -> bool:
+    return _json_command(path, key) is not None
+
+
+def _json_command(path: Path, key: str = "mcpServers") -> str | None:
+    """The command Form Studio's entry in a JSON config starts ("" for an entry without one), None: no entry."""
+    try:
+        srv = (json.loads(path.read_text(encoding="utf-8")).get(key) or {}).get("form")
     except (OSError, ValueError, AttributeError):
-        return False
+        return None
+    if srv is None:
+        return None
+    return str(srv.get("command") or srv.get("serverUrl") or srv.get("url") or "") if isinstance(srv, dict) else ""
+
+
+# ---- apps that use Form Studio's tools through a JSON config file ----------------------------------------------------
+
+def _appdata() -> Path:
+    return Path(os.environ.get("APPDATA") or HOME / "AppData" / "Roaming")
+
+
+def _localappdata() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA") or HOME / "AppData" / "Local")
+
+
+def _app_installed(mac: str = "", win: str = "", clis: tuple = ()) -> bool:
+    if mac and sys.platform == "darwin" and (Path("/Applications") / mac).exists():
+        return True
+    if mac and sys.platform == "darwin" and (HOME / "Applications" / mac).exists():
+        return True
+    if win and sys.platform.startswith("win") and (_localappdata() / "Programs" / win).exists():
+        return True
+    return any(shutil.which(c) for c in clis)
+
+
+@dataclass
+class JsonClient:
+    """An app configured by a JSON file. paths[0] is where Form Studio writes; later paths are older places the same
+    app read (written too when they already exist, and read when paths[0] has no entry)."""
+    id: str
+    label: str
+    paths: list[Path]
+    present: bool
+    key: str = "mcpServers"
+    extra: dict = field(default_factory=dict)
+    restart: str = ""                 # what the person does afterwards, in plain words ("" : nothing)
+    recommended: bool = True
+
+    def targets(self) -> list[Path]:
+        return [self.paths[0]] + [p for p in self.paths[1:] if p.exists()]
+
+    def current(self) -> tuple[Path, str | None]:
+        for p in self.paths:
+            c = _json_command(p, self.key)
+            if c is not None:
+                return p, c
+        return self.paths[0], None
+
+
+def antigravity_paths() -> list[Path]:
+    """Antigravity's MCP config: ~/.gemini/config/mcp_config.json (antigravity.google/docs/mcp), and the file earlier
+    releases read, ~/.gemini/antigravity/mcp_config.json."""
+    return [HOME / ".gemini" / "config" / "mcp_config.json", HOME / ".gemini" / "antigravity" / "mcp_config.json"]
+
+
+def vscode_user_dir() -> Path:
+    if sys.platform == "darwin":
+        return HOME / "Library/Application Support/Code/User"
+    if sys.platform.startswith("win"):
+        return _appdata() / "Code" / "User"
+    return HOME / ".config" / "Code" / "User"
+
+
+def json_clients() -> list[JsonClient]:
+    """Every app Form Studio can add its tools to by editing a JSON file, found on this computer or not (present)."""
+    gem = HOME / ".gemini" / "settings.json"
+    cur = HOME / ".cursor" / "mcp.json"
+    desk = (HOME / "Library/Application Support/Claude/claude_desktop_config.json" if sys.platform == "darwin"
+            else _appdata() / "Claude/claude_desktop_config.json" if sys.platform.startswith("win")
+            else HOME / ".config/Claude/claude_desktop_config.json")
+    ag = antigravity_paths()
+    wind = HOME / ".codeium" / "windsurf" / "mcp_config.json"
+    vsc = vscode_user_dir()
+    return [
+        JsonClient("agent.gemini", "Gemini CLI", [gem], bool(shutil.which("gemini")) or gem.parent.exists(),
+                   restart="then start Gemini CLI again"),
+        JsonClient("agent.cursor", "Cursor", [cur], cur.parent.exists() or _app_installed("Cursor.app", "cursor", ("cursor",)),
+                   restart="then restart Cursor"),
+        JsonClient("agent.desktop", "Claude Desktop", [desk],
+                   desk.parent.exists() and (_app_installed("Claude.app") or sys.platform != "darwin"),
+                   restart="then restart Claude Desktop", recommended=False),
+        JsonClient("agent.antigravity", "Antigravity", ag,
+                   ag[0].parent.exists() or ag[1].parent.exists() or _app_installed("Antigravity.app", "Antigravity", ("agy", "antigravity")),
+                   restart="then press Refresh under Manage MCP Servers, or restart Antigravity"),
+        JsonClient("agent.windsurf", "Windsurf", [wind], wind.parent.exists() or _app_installed("Windsurf.app", "Windsurf", ("windsurf",)),
+                   restart="then press Refresh in Windsurf's MCP list, or restart Windsurf"),
+        JsonClient("agent.vscode", "VS Code", [vsc / "mcp.json"], key="servers", extra={"type": "stdio"},
+                   present=vsc.exists() or _app_installed("Visual Studio Code.app", "Microsoft VS Code", ("code",)),
+                   restart="then start “form” from the MCP servers list in VS Code (or reload the window)"),
+    ]
+
+
+def json_client(iid: str) -> JsonClient | None:
+    return next((c for c in json_clients() if c.id == iid), None)
+
+
+def _register_all(c: JsonClient) -> Callable[[], str]:
+    acts = [_json_register(p, c.key, c.extra) for p in c.targets()]
+    return lambda: "; ".join(a() for a in acts)
+
+
+def _json_item(c: JsonClient, mcp: str) -> Item:
+    """Registered, missing, or registered to a path that is gone or another installation (then repaired)."""
+    where, current = c.current()
+    act = _register_all(c)
+    after = f" ({c.restart})" if c.restart.startswith("then") else ""
+    if current is None:
+        return Item(c.id, c.label, "missing", f"Form Studio is not in {where}",
+                    Fix(f"Add Form Studio to {where}{after}", action=act, recommended=c.recommended))
+    if not current:
+        return Item(c.id, c.label, "warn", f"The “form” entry in {where} has no command",
+                    Fix(f"Point {c.label} at this installation", action=act, recommended=c.recommended))
+    if not Path(current).exists():
+        return Item(c.id, c.label, "warn", f"Registered, but {current} no longer exists",
+                    Fix(f"Point {c.label} at this installation{after}", action=act))
+    if not _same(current, mcp):
+        return Item(c.id, c.label, "warn", f"Registered to another Form Studio installation: {current}",
+                    Fix(f"Point {c.label} at this installation{after}", action=act, recommended=False))
+    return Item(c.id, c.label, "ok", "Form Studio is registered")
+
+
+def unregister(iid: str) -> str:
+    """Take Form Studio's tools out of one app or agent CLI. Other servers in its config stay."""
+    c = json_client(iid)
+    if c is not None:
+        return "; ".join(_json_unregister(p, c.key) for p in c.paths if p.exists()) or "Form Studio was not registered"
+    cmds = {"agent.claude": ["claude", "mcp", "remove", "--scope", "user", "form"],
+            "agent.codex": ["codex", "mcp", "remove", "form"]}.get(iid)
+    if not cmds:
+        raise ValueError(f"Unknown app “{iid}”.")
+    if not shutil.which(cmds[0]):
+        raise RuntimeError(f"{cmds[0]} is not installed.")
+    code, out = _run(cmds)
+    if code != 0:
+        raise RuntimeError(out or f"{' '.join(cmds)} exited with {code}")
+    return f"removed “form” ({' '.join(cmds)})"
+
+
+# ---- one-click install links -------------------------------------------------------------------------------------
+
+def cursor_deeplink(name: str = "form", entry: dict | None = None) -> str:
+    """Cursor's MCP install link (cursor.com/docs/mcp/install-links): config is the base64 of the server object only,
+    without the mcpServers wrapper; the name travels in name=."""
+    import base64
+    from urllib.parse import quote
+    cfg = base64.b64encode(json.dumps(entry or mcp_entry(), separators=(",", ":")).encode()).decode()
+    return f"cursor://anysphere.cursor-deeplink/mcp/install?name={quote(name)}&config={quote(cfg, safe='')}"
+
+
+def vscode_deeplink(name: str = "form", entry: dict | None = None, insiders: bool = False) -> str:
+    """VS Code's MCP install link (code.visualstudio.com/api/extension-guides/ai/mcp): vscode:mcp/install?<the
+    URL-encoded JSON of the server, its name included>. VS Code shows it for review before anything is added."""
+    from urllib.parse import quote
+    obj = {"name": name, **(entry or mcp_entry({"type": "stdio"}))}
+    return ("vscode-insiders" if insiders else "vscode") + ":mcp/install?" + quote(json.dumps(obj, separators=(",", ":")), safe="")
 
 
 def _claude_command() -> str | None:
@@ -170,27 +368,9 @@ def agent_items(mcp: str | None = None) -> list[Item]:
         add = f"codex mcp add form -- {_arg(mcp)}{tail}"
         items.append(_agent_item("agent.codex", "Codex", _codex_command(), mcp, "Register Form Studio with Codex", [add],
                                  ["codex mcp remove form", add]))
-    gem = HOME / ".gemini" / "settings.json"
-    if shutil.which("gemini") or gem.parent.exists():
-        ok = _json_has(gem)
-        items.append(Item("agent.gemini", "Gemini CLI", "ok" if ok else "missing",
-                          "Form Studio is registered" if ok else f"Form Studio is not in {gem}",
-                          None if ok else Fix(f"Add Form Studio to {gem}", action=_json_register(gem))))
-    cur = HOME / ".cursor" / "mcp.json"
-    if cur.parent.exists() or Path("/Applications/Cursor.app").exists():
-        ok = _json_has(cur)
-        items.append(Item("agent.cursor", "Cursor", "ok" if ok else "missing",
-                          "Form Studio is registered" if ok else f"Form Studio is not in {cur}",
-                          None if ok else Fix(f"Add Form Studio to {cur}", action=_json_register(cur))))
-    desk = (HOME / "Library/Application Support/Claude/claude_desktop_config.json" if sys.platform == "darwin"
-            else Path(os.environ.get("APPDATA", HOME / "AppData/Roaming")) / "Claude/claude_desktop_config.json"
-            if sys.platform.startswith("win") else HOME / ".config/Claude/claude_desktop_config.json")
-    if desk.parent.exists() and (Path("/Applications/Claude.app").exists() or sys.platform != "darwin"):
-        ok = _json_has(desk)
-        items.append(Item("agent.desktop", "Claude Desktop", "ok" if ok else "missing",
-                          "Form Studio is registered" if ok else f"Form Studio is not in {desk.name}",
-                          None if ok else Fix(f"Add Form Studio to {desk.name} (restart Claude Desktop afterwards)",
-                                              action=_json_register(desk), recommended=False)))
+    for c in json_clients():
+        if c.present:
+            items.append(_json_item(c, mcp))
     return items
 
 
@@ -391,7 +571,16 @@ def main(argv=None) -> int:
     ap.add_argument("--auto", action="store_true", help="hands-free: install everything needed, wait where you must act "
                                                        "(sign in, a download page) and continue by itself")
     ap.add_argument("--no-wait", action="store_true", help="with --auto: skip what needs you instead of waiting")
+    ap.add_argument("--remove", metavar="ID", help="take Form Studio's tools out of one app (agent.cursor, "
+                                                    "agent.antigravity, agent.vscode, …); its other servers stay")
     a = ap.parse_args(argv)
+    if a.remove:
+        try:
+            print(unregister(a.remove if a.remove.startswith("agent.") else "agent." + a.remove))
+            return 0
+        except (ValueError, RuntimeError) as e:
+            print(f"{MARK['missing']} {e}")
+            return 1
     if a.auto:
         return _auto(not a.no_wait, a.dry_run)
     items = check()

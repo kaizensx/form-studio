@@ -1441,6 +1441,7 @@ QtObject {
     // a provider with many models and none used yet has no Default: the first message asks for a model first
     readonly property bool chatNeedsModel: chatReady && (chatModel === "" || (chatModel === "default" && !!chatAgentInfo.pick))
     property string pendingSend: ""          // the message waiting for that pick; sent as soon as a model is chosen
+    signal connectWanted(string chip)   // open the Connect card under an agent chip (no agent yet): "startModel" (Home), "modelChip" (the conversation); "": the one in sight
     signal modelPickWanted()
     readonly property string chatAgentLabel: chatAgentInfo ? chatAgentInfo.label : "your agent"
     function modelLabel(agent, model) {
@@ -1899,6 +1900,144 @@ QtObject {
             if (studio) studio = Object.assign({}, studio, { chat: r })
         }, function (e) { agentsChecking = false; fail(e) })
     }
+    // ── connecting an agent (form/connect.py): the two ways, each agent's state, and the one-button chain ──
+    // connect: GET /connect. connectRun: the chain for one agent, every step shown as it goes:
+    //   {id, label, state: running|you|done|failed, steps: [{key, label, state: wait|run|you|done|fail|skip, note}]}
+    property var connectInfo: null
+    property bool connectLoading: false
+    property var connectRun: null
+    property var connectTest: ({})             // agent id → the last test job, as GET /connect/test/<id> gives it
+    function loadConnect() {
+        connectLoading = true
+        return get("/connect").then(function (r) { connectInfo = r; connectLoading = false; _connectAdvance(); return r },
+                                    function (e) { connectLoading = false; return null })
+    }
+    function connectRow(id) { var rs = connectInfo ? connectInfo.chat : []; for (var i = 0; i < rs.length; i++) if (rs[i].id === id) return rs[i]; return null }
+    function _step(key, patch) {
+        if (!connectRun) return
+        var r = Object.assign({}, connectRun)
+        r.steps = r.steps.map(function (x) { return x.key === key ? Object.assign({}, x, patch) : x })
+        connectRun = r
+    }
+    function _runState(state) { if (connectRun) connectRun = Object.assign({}, connectRun, { state: state }) }
+    // one button: install if needed, sign in in a terminal window, check again, then a tiny real test message
+    function connectAgent(id) {
+        var row = connectRow(id)
+        if (!row) return
+        var a = row.action || {}
+        if (a.kind === "open") { Bridge.openLink(a.url); return }
+        if (a.kind === "recheck") { loadConnect(); refreshAgents(); return }
+        if (a.kind === "use") { useAgent(id); return }
+        var steps = []
+        if (!row.installed) steps.push({ key: "install", label: "Install " + row.label, state: "wait", note: (row.install && row.install.commands || []).join(" && ") })
+        if (row.signed_in !== true) steps.push({ key: "signin", label: "Sign in", state: "wait", note: "Opens a terminal window that runs " + row.login })
+        steps.push({ key: "test", label: "Test connection", state: "wait", note: "Sends one short message and shows the reply" })
+        connectRun = { id: id, label: row.label, state: "running", steps: steps }
+        _connectNext()
+    }
+    function _connectNext() {
+        if (!connectRun || connectRun.state !== "running") return
+        var next = connectRun.steps.filter(function (x) { return x.state === "wait" })[0]
+        if (!next) { _runState("done"); return }
+        if (next.key === "install") {
+            var row = connectRow(connectRun.id), shown = ({})
+            shown[connectRun.id] = row.install.commands
+            _step("install", { state: "run" })
+            startInstallJob("connect", post("/install", { ids: [connectRun.id], shown: shown }), false,
+                            function (e) { _step("install", { state: "fail", note: e.message || "The install did not start." }); _runState("failed") })
+        } else if (next.key === "signin") {
+            connectSignIn(connectRun.id)
+        } else if (next.key === "test") {
+            testAgent(connectRun.id)
+        }
+    }
+    // the install job ended (_installTick): go on, or stop at the failure with its log
+    function _connectInstalled(j) {
+        if (!connectRun || connectRun.state !== "running") return
+        if (j.state !== "done") { _step("install", { state: "fail", note: "The install did not finish. The log below shows what happened." }); _runState("failed"); return }
+        _step("install", { state: "done", note: "Installed" })
+        loadConnect().then(function () {
+            var row = connectRow(connectRun.id)
+            if (row && row.signed_in === true) _step("signin", { state: "skip", note: "Already signed in" })
+            _connectNext()
+        })
+    }
+    function connectSignIn(id) {
+        if (connectRun && connectRun.id === id) _step("signin", { state: "run" })
+        return post("/connect/signin", { id: id }).then(function (r) {
+            if (r.opened) signinAt = Date.now()
+            if (connectRun && connectRun.id === id) {
+                _step("signin", { state: "you", note: r.opened ? r.help : r.message })
+                _runState("you")
+            } else toast(r.opened ? "A terminal window is open" : "Sign in in a terminal", r.opened ? r.help : r.message, !r.opened)
+            _signinPoll.restart()
+            return r
+        }, function (e) { if (connectRun && connectRun.id === id) { _step("signin", { state: "fail", note: e.message }); _runState("failed") } else fail(e) })
+    }
+    // checked again every few seconds while a sign-in waits, and whenever Form Studio is in front again
+    property var _signinPoll: Timer { interval: 3000; repeat: true; onTriggered: { if (s.connectRun && s.connectRun.state === "you") s.loadConnect(); else stop() } }
+    property var _focus: Connections { target: Qt.application
+        function onStateChanged() {
+            if (Qt.application.state !== Qt.ApplicationActive) return
+            var waiting = (s.connectRun && s.connectRun.state === "you") || Date.now() - s.signinAt < 1800000
+            if (s.connectInfo || waiting) s.loadConnect()
+            if (waiting) s.refreshAgents() } }
+    property real signinAt: 0                   // when Form Studio last opened a sign-in window (checked again on return)
+    function _connectAdvance() {
+        if (!connectRun || connectRun.state !== "you") return
+        var row = connectRow(connectRun.id)
+        if (row && row.signed_in === true) { _step("signin", { state: "done", note: row.how }); _runState("running"); _connectNext() }
+    }
+    // "I signed in": for CLIs whose sign-in cannot be read from their files, or when the person knows it is done
+    function connectSignedIn() {
+        if (!connectRun || connectRun.state !== "you") return
+        _step("signin", { state: "done", note: "Done in the terminal window" }); _runState("running"); _connectNext()
+    }
+    function testAgent(id) {
+        if (connectRun && connectRun.id === id) _step("test", { state: "run", note: "Waiting for the reply (up to two minutes)…" })
+        var t = Object.assign({}, connectTest); t[id] = { state: "running" }; connectTest = t
+        return post("/connect/test", { id: id }).then(function (j) { _pollTest(j) },
+            function (e) { var t2 = Object.assign({}, connectTest); t2[id] = { state: "done", ok: false, error: e.message }; connectTest = t2
+                           if (connectRun && connectRun.id === id) { _step("test", { state: "fail", note: e.message }); _runState("failed") } })
+    }
+    function _pollTest(j) {
+        var t = Object.assign({}, connectTest); t[j.agent] = j; connectTest = t
+        if (j.state === "running") { Qt.callLater(function () { s._testTimer.jid = j.id; s._testTimer.restart() }); return }
+        var mine = connectRun && connectRun.id === j.agent
+        if (j.ok) {
+            if (mine) { _step("test", { state: "done", note: "It replied: " + j.reply }); _runState("done") }
+            useAgent(j.agent, true)
+        } else if (mine) {
+            _step("test", { state: "fail", note: (j.hint ? j.hint + " " : "") + (j.error || "No reply.") }); _runState("failed")
+        }
+        loadConnect()
+    }
+    property var _testTimer: Timer { property string jid: ""; interval: 1200
+        onTriggered: s.get("/connect/test/" + jid).then(function (j) { s._pollTest(j) }, function () { s._testTimer.restart() }) }
+    // make it the agent new conversations use, and refresh the chat's list
+    function useAgent(id, quiet) {
+        return post("/chat/defaults", { agent: id }).then(function () {
+            return refreshAgents().then(function () { reloadStudio(); if (!quiet) toast("New conversations use " + ((agentInfo(id) || {}).label || id)) })
+        }, fail)
+    }
+    function addApp(id) {
+        return post("/connect/app", { id: id }).then(function (r) {
+            connectInfo = Object.assign({}, r)
+            toast(r.ok ? "Form Studio's tools were added" : "Could not add them", r.ok ? (r.restart ? r.restart.charAt(0).toUpperCase() + r.restart.slice(1) + "." : r.message) : r.message, !r.ok)
+            return r
+        }, fail)
+    }
+    function addAllApps() {
+        return post("/connect/app/all", {}).then(function (r) {
+            connectInfo = Object.assign({}, r)
+            var bad = r.results.filter(function (x) { return !x.ok })
+            toast(bad.length ? "Some apps could not be changed" : r.results.length + (r.results.length === 1 ? " app now has" : " apps now have") + " Form Studio's tools",
+                  bad.length ? bad.map(function (x) { return x.message }).join(" ") : "Restart each app that was open so it loads them.", bad.length > 0)
+        }, fail)
+    }
+    function removeApp(id) {
+        return post("/connect/app/remove", { id: id }).then(function (r) { connectInfo = Object.assign({}, r); toast("Removed", r.message) }, fail)
+    }
     // a label for a model id on a message footer, when the engine did not name it
     function modelName(ev) { return ev ? (ev.label || ev.model || "") : "" }
     function recallChat(text) { chatRecall = ""; chatRecall = text || lastUserText(); chatFocus++ }
@@ -2198,6 +2337,7 @@ QtObject {
             if (j.log.length) installLog = installLog.concat(j.log).slice(-800)
             installJob = j
             if (j.state === "running") { _installPoll.restart(); return }
+            if (installFrom === "connect") _connectInstalled(j)
             installPick = ({})
             checkSoftware(); checkSetup(); reloadStudio()
             toast(j.state === "done" ? "Installed" : j.state === "cancelled" ? "Install cancelled" : "Some installs failed",
@@ -2845,7 +2985,7 @@ QtObject {
         if (!text) text = chatAttach.some(function (a) { return a.kind === "sketch" }) ? "Design this from my sketch."
                         : chatAttach.some(function (a) { return a.kind === "image" }) ? "Design a part from this photo."
                         : chatAttach.length ? "Design a part around this file." : "Start from this link."
-        if (!chatReady) { toast("No agent is connected", "Start blank, or connect an agent in Settings › Agents & models.", true); return }
+        if (!chatReady) { toast("No agent is connected", "Connect one here, or start blank.", true); connectWanted(""); return }
         if (pid) { pid = ""; data = null; view = null }
         designingSince = Date.now() / 1000
         blankCanvas = false; convNoDesign = false; steered = false; agentElsewhere = null
