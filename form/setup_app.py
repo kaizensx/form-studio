@@ -339,6 +339,15 @@ def route_get(st, path: str, q: dict):
         return got
     if path == "/api/install":
         return software(st.cfg)
+    if path == "/api/connect":                    # the two ways to connect an agent (form/connect.py)
+        return connect_view(st)
+    m = re.fullmatch(r"/api/connect/test/([0-9a-f]{10})", path)
+    if m:
+        from . import connect
+        try:
+            return connect.test_job(m.group(1)).public()
+        except KeyError:
+            raise StudioError("Unknown test.", status=404)
     m = re.fullmatch(r"/api/install/job/([0-9a-f]{10})", path)
     if m:
         return _wrap(lambda: sa.installer.job(m.group(1)).public(int(q.get("from") or 0)))
@@ -441,6 +450,8 @@ def route_post(st, path: str, body):
         j = _wrap(lambda: sa.installer.job(m.group(1)))
         j.cancel()
         return {"ok": True}
+    if path.startswith("/api/connect/"):
+        return _connect_post(st, path, body)
     if path == "/api/claude/login":
         return _wrap(lambda: sa.installer.login().public())
     m = re.fullmatch(r"/api/claude/login/([0-9a-f]{10})/(code|cancel)", path)
@@ -485,6 +496,50 @@ def route_post(st, path: str, body):
             st.activity(None, "settings", "Set up for: " + ", ".join(on) + ".", by="you")
         return out
     return None
+
+
+def connect_view(st) -> dict:
+    from . import connect
+    agents, default = [], ""
+    try:
+        cs = st.chat.status()
+        agents, default = cs.get("agents") or [], (cs.get("default") or {}).get("agent") or ""
+    except Exception:
+        pass
+    return connect.view(st.cfg, agents, default)
+
+
+def _connect_post(st, path: str, body: dict):
+    try:
+        return _connect_post1(st, path, body)
+    except (ValueError, KeyError) as e:
+        raise StudioError(str(e).strip("'\""), status=400)
+
+
+def _connect_post1(st, path: str, body: dict):
+    from . import connect
+    aid = str(body.get("id") or "")
+    if path == "/api/connect/signin":
+        done = _wrap(lambda: connect.open_signin(aid, st.cfg))
+        st.activity(None, "setup", f"Sign-in window opened: {done['command']}", by="you")
+        return done
+    if path == "/api/connect/test":
+        return _wrap(lambda: connect.start_test(st.cfg, aid)).public()
+    if path == "/api/connect/app":
+        done = _wrap(lambda: connect.add_app(aid))
+        st.activity(None, "setup", done["message"], by="you")
+        return {**done, **connect_view(st)}
+    if path == "/api/connect/app/all":
+        done = _wrap(connect.add_all)
+        if done:
+            st.activity(None, "setup", "; ".join(d["message"] for d in done), by="you")
+        return {"results": done, **connect_view(st)}
+    if path == "/api/connect/app/remove":
+        from . import setup as setup_mod2
+        msg = _wrap(lambda: setup_mod2.unregister(aid))
+        st.activity(None, "setup", msg, by="you")
+        return {"message": msg, **connect_view(st)}
+    raise StudioError("Not found.", status=404)
 
 
 def _providers_post(st, path: str, body: dict):

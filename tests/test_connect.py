@@ -1,0 +1,244 @@
+"""Connecting an agent (form/connect.py, form/setup.py): app registration in a temp HOME, the install links, the
+sign-in terminal per OS (mocked: no window opens), and which agent the chat's connect card recommends."""
+import base64
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, unquote, urlparse
+
+from form import connect, setup
+
+
+class TempHome(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="form-connect-home-"))
+        self.addCleanup(shutil.rmtree, self.home, True)
+        p = mock.patch.object(setup, "HOME", self.home)
+        p.start()
+        self.addCleanup(p.stop)
+        self.exe = self.home / "FORM"
+        self.exe.write_text("")
+        for target in ("mcp_command",):
+            q = mock.patch.object(setup, target, return_value=str(self.exe))
+            q.start()
+            self.addCleanup(q.stop)
+        q = mock.patch.object(setup, "mcp_args", return_value=[])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def write(self, path: Path, data: dict):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    def read(self, path: Path) -> dict:
+        return json.loads(path.read_text(encoding="utf-8"))
+
+
+class Antigravity(TempHome):
+    def client(self):
+        return setup.json_client("agent.antigravity")
+
+    def test_paths_and_detection(self):
+        ag = setup.antigravity_paths()
+        self.assertEqual(ag[0], self.home / ".gemini" / "config" / "mcp_config.json")
+        self.assertEqual(ag[1], self.home / ".gemini" / "antigravity" / "mcp_config.json")
+        with mock.patch.object(setup, "_app_installed", return_value=False):
+            self.assertFalse(self.client().present)
+            (self.home / ".gemini" / "config").mkdir(parents=True)
+            self.assertTrue(self.client().present)
+
+    def test_merge_keeps_other_servers_and_keys(self):
+        path = setup.antigravity_paths()[0]
+        self.write(path, {"mcpServers": {"github": {"serverUrl": "https://x.example/mcp"}}, "other": 1})
+        it = setup._json_item(self.client(), str(self.exe))
+        self.assertEqual(it.status, "missing")
+        it.fix.action()
+        d = self.read(path)
+        self.assertEqual(d["mcpServers"]["github"], {"serverUrl": "https://x.example/mcp"})
+        self.assertEqual(d["mcpServers"]["form"], {"command": str(self.exe)})
+        self.assertEqual(d["other"], 1)
+        self.assertTrue(list(path.parent.glob("mcp_config.json.bak-form-*")))
+        self.assertEqual(setup._json_item(self.client(), str(self.exe)).status, "ok")
+
+    def test_legacy_file_is_written_too_when_it_exists(self):
+        new, old = setup.antigravity_paths()
+        self.write(old, {"mcpServers": {"x": {"command": "x"}}})
+        setup._json_item(self.client(), str(self.exe)).fix.action()
+        self.assertIn("form", self.read(new)["mcpServers"])
+        self.assertEqual(set(self.read(old)["mcpServers"]), {"x", "form"})
+
+    def test_stale_path_is_repaired(self):
+        path = setup.antigravity_paths()[0]
+        self.write(path, {"mcpServers": {"form": {"command": str(self.home / "gone" / "FORM")}, "y": {"command": "y"}}})
+        it = setup._json_item(self.client(), str(self.exe))
+        self.assertEqual(it.status, "warn")
+        self.assertIn("no longer exists", it.detail)
+        it.fix.action()
+        self.assertEqual(self.read(path)["mcpServers"]["form"]["command"], str(self.exe))
+        self.assertIn("y", self.read(path)["mcpServers"])
+
+    def test_unregister_keeps_others(self):
+        path = setup.antigravity_paths()[0]
+        self.write(path, {"mcpServers": {"form": {"command": str(self.exe)}, "y": {"command": "y"}}})
+        msg = setup.unregister("agent.antigravity")
+        self.assertIn("removed", msg)
+        self.assertEqual(self.read(path)["mcpServers"], {"y": {"command": "y"}})
+        self.assertIn("not", setup.unregister("agent.antigravity"))
+
+    def test_invalid_json_is_not_touched(self):
+        path = setup.antigravity_paths()[0]
+        path.parent.mkdir(parents=True)
+        path.write_text("{ // comment\n}", encoding="utf-8")
+        with self.assertRaises(RuntimeError):
+            setup._json_item(self.client(), str(self.exe)).fix.action()
+        self.assertEqual(path.read_text(encoding="utf-8"), "{ // comment\n}")
+
+
+class OtherJsonApps(TempHome):
+    def test_cursor_and_vscode_formats(self):
+        cur = setup.json_client("agent.cursor")
+        setup._json_item(cur, str(self.exe)).fix.action()
+        self.assertEqual(self.read(self.home / ".cursor" / "mcp.json")["mcpServers"]["form"], {"command": str(self.exe)})
+        vs = setup.json_client("agent.vscode")
+        self.assertEqual(vs.key, "servers")
+        setup._json_item(vs, str(self.exe)).fix.action()
+        self.assertEqual(self.read(vs.paths[0])["servers"]["form"], {"type": "stdio", "command": str(self.exe)})
+
+    def test_agent_items_list_only_present_apps(self):
+        with mock.patch.object(setup, "_app_installed", return_value=False), mock.patch.object(setup.shutil, "which", return_value=None):
+            self.assertEqual([i.id for i in setup.agent_items()], [])
+            (self.home / ".codeium" / "windsurf").mkdir(parents=True)
+            self.assertEqual([i.id for i in setup.agent_items()], ["agent.windsurf"])
+
+    def test_unknown_app(self):
+        with self.assertRaises(ValueError):
+            setup.unregister("agent.nope")
+
+
+class Links(unittest.TestCase):
+    def test_cursor_deeplink(self):
+        entry = {"command": "/Applications/Form Studio.app/Contents/MacOS/FORM", "args": ["-m", "form.mcp_server"]}
+        u = setup.cursor_deeplink("form", entry)
+        self.assertTrue(u.startswith("cursor://anysphere.cursor-deeplink/mcp/install?name=form&config="))
+        q = parse_qs(urlparse(u).query)
+        self.assertEqual(json.loads(base64.b64decode(q["config"][0])), entry)     # server object only, no wrapper
+
+    def test_vscode_deeplink(self):
+        u = setup.vscode_deeplink("form", {"type": "stdio", "command": "C:\\FORM\\FORM.exe"})
+        self.assertTrue(u.startswith("vscode:mcp/install?"))
+        self.assertEqual(json.loads(unquote(u.split("?", 1)[1])),
+                         {"name": "form", "type": "stdio", "command": "C:\\FORM\\FORM.exe"})
+
+
+class Terminal(unittest.TestCase):
+    def test_windows_new_console(self):
+        cmd, flags = connect.terminal_command([r"C:\Users\A B\AppData\Roaming\npm\gemini.cmd"], "win32")
+        self.assertEqual(flags, connect.CREATE_NEW_CONSOLE)
+        self.assertEqual(cmd, r'cmd.exe /k "C:\Users\A B\AppData\Roaming\npm\gemini.cmd"')
+        from form import _quiet
+        self.assertEqual(_quiet.flags(flags), flags)            # the quiet patch leaves an asked-for console alone
+
+    def test_macos_terminal(self):
+        cmd, flags = connect.terminal_command(["/opt/x y/codex", "login"], "darwin")
+        self.assertEqual(cmd[0], "osascript")
+        self.assertIn('do script "\'/opt/x y/codex\' login"', cmd[2])
+        self.assertIn("activate", cmd[4])
+        self.assertEqual(flags, 0)
+
+    def test_linux_first_terminal_found(self):
+        have = {"gnome-terminal": "/usr/bin/gnome-terminal"}
+        cmd, _ = connect.terminal_command(["/usr/bin/claude", "auth", "login"], "linux", which=have.get)
+        self.assertEqual(cmd[:3], ["/usr/bin/gnome-terminal", "--wait", "--"])
+        self.assertEqual(cmd[3:5], ["sh", "-c"])
+        self.assertTrue(cmd[5].startswith("/usr/bin/claude auth login;"))
+        self.assertIsNone(connect.terminal_command(["x"], "linux", which=lambda n: None))
+
+    def test_open_signin_uses_mocked_popen(self):
+        calls = []
+
+        class P:
+            def poll(self):
+                return None
+
+        def popen(cmd, **kw):
+            calls.append((cmd, kw))
+            return P()
+        from form.agents import ADAPTERS
+        with mock.patch.object(ADAPTERS["codex"], "executable", return_value="/bin/codex"), \
+                mock.patch.dict(os.environ, {"FORM_INSTALL_FAKE": ""}):
+            r = connect.open_signin("codex", {}, popen=popen, platform="win32")
+        self.assertTrue(r["opened"])
+        self.assertEqual(calls[0][0], "cmd.exe /k /bin/codex login")
+        self.assertEqual(calls[0][1]["creationflags"], connect.CREATE_NEW_CONSOLE)
+        self.assertTrue(connect.window_open("codex"))
+        connect._WINDOWS.clear()
+
+    def test_login_commands(self):
+        self.assertEqual(connect.login_argv("gemini", "g"), ["g"])
+        self.assertEqual(connect.login_argv("codex", "c"), ["c", "login"])
+        self.assertEqual(connect.login_argv("claude", "c"), ["c", "auth", "login"])
+        self.assertEqual(connect.login_argv("cursor", "c"), ["c", "login"])
+        with self.assertRaises(ValueError):
+            connect.open_signin("nope", {})
+
+
+class Recommend(unittest.TestCase):
+    def row(self, i, installed, signed=None, state="ready", runnable=True, local=False):
+        return {"id": i, "installed": installed, "signed_in": signed, "state": state, "local": local,
+                "install": {"runnable": runnable}}
+
+    def test_order(self):
+        rows = [self.row("claude", False, state="install"), self.row("gemini", True, False, "signin"),
+                self.row("ollama", False, local=True, state="local")]
+        self.assertEqual(connect.recommend(rows), "gemini")
+        rows.append(self.row("codex", True, True))
+        self.assertEqual(connect.recommend(rows), "codex")
+        self.assertEqual(connect.recommend([rows[0], rows[2]]), "claude")
+        self.assertEqual(connect.recommend([self.row("claude", False, state="install", runnable=False), rows[2]]), "claude")
+        self.assertEqual(connect.recommend([rows[2]]), "ollama")
+
+    def test_default_wins_a_tie(self):
+        rows = [self.row("claude", True, True), self.row("gemini", True, True)]
+        self.assertEqual(connect.recommend(rows, "gemini"), "gemini")
+
+
+class TestRun(unittest.TestCase):
+    def test_reply_is_ok_and_error_is_shown(self):
+        from form.agents import ADAPTERS
+        ad = ADAPTERS["gemini"]
+        out = "\n".join(json.dumps(e) for e in ({"type": "init", "session_id": "s"},
+                                                 {"type": "message", "role": "assistant", "content": "OK"},
+                                                 {"type": "result", "status": "success"}))
+
+        class P:
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                return out, ""
+
+        with mock.patch.object(ad, "executable", return_value="/bin/gemini"):
+            j = connect.TestJob({}, "gemini", popen=lambda *a, **k: P())
+            j.run()
+        self.assertTrue(j.ok, j.public())
+        self.assertEqual(j.reply, "OK")
+
+        class Bad(P):
+            returncode = 41
+
+            def communicate(self, timeout=None):
+                return "", "Please set an Auth method in your settings.json"
+
+        with mock.patch.object(ad, "executable", return_value="/bin/gemini"):
+            j = connect.TestJob({}, "gemini", popen=lambda *a, **k: Bad())
+            j.run()
+        self.assertFalse(j.ok)
+        self.assertIn("Auth method", j.error)
+
+
+if __name__ == "__main__":
+    unittest.main()
