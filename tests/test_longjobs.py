@@ -95,7 +95,8 @@ class TimeoutWords(unittest.TestCase):
             k.call("export", timeout=0.4, _limit={"base": 0.3, "stretch": 1.35, "queued": 7.0})
         info = cm.exception.info
         self.assertEqual(info["kind"], "timeout")
-        self.assertIn("did not finish export in 0 s (limit 0 s: 0 s on a quiet machine, ×1.35", info["message"])
+        # the elapsed time is the runner's: a slow one rounds it to 1 s (a macOS runner in the 1.0.0 release check)
+        self.assertRegex(info["message"], r"did not finish export in \d+ s \(limit 0 s: 0 s on a quiet machine, ×1\.35")
         self.assertEqual(info["queued_s"], 7.0)
         self.assertIn("elapsed_s", info)
 

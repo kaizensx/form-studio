@@ -407,8 +407,15 @@ class InADesign(unittest.TestCase):
 
     @unittest.skipUnless(HAS_M3, "manifold3d is not installed")
     def test_a_tpms_too_large_for_a_brep_is_a_mesh_design(self):
+        from unittest import mock
+        from form import studio as studio_mod
         from form.lattice import tools
         st = self.st
+        if sys.platform == "win32":
+            # GitHub's Windows runners took over 180 s (the limit sized from the build) for the mesh design's summary
+            # in two nightlies running, where macOS and Linux runners take a fraction of it: the kernel gets 600 s
+            # there, so this test checks the route and its result, not a Windows runner's speed
+            self.enterContext(mock.patch.object(studio_mod, "DEADLINE_MIN", 600.0))
         p = st.create_design("Lattice block mesh", BLOCK.replace("18, 10, 80", "34, 10, 80"), purpose="model")
         r = tools.fill(st, p["id"], "gyroid", 6.0, density=0.25, skin=1.0, process="sla")
         self.assertEqual(r["plan"]["output"], "mesh")
