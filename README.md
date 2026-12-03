@@ -1117,7 +1117,10 @@ Every release ships with `SHA256SUMS`, signed build provenance and an SBOM, and 
   </picture>
 </p>
 
-Form Studio is an MCP server. Add it once and your agent can design, check, review and prepare a release from its own window while the open app follows along. `form setup` finds the agents on your computer and writes the entry for you.
+There are two ways to connect an agent, with the same tools, the full set:
+
+- **Chat here.** The app's own chat runs an agent on your account. When none is set up, the chat offers one: a single button installs it, opens its sign-in in a terminal window and sends a test message.
+- **Use Form Studio from your app.** Form Studio is an MCP server. Add it once to Cursor, Claude Desktop, VS Code, Google Antigravity, Windsurf or an agent in your terminal, and it can design, check, review and prepare a release from its own window while the open app follows along. Settings › Agents & models adds it to the apps it finds with one click; `form setup` does the same from a terminal.
 
 <details>
 <summary><b>Claude Code</b></summary>
@@ -1163,7 +1166,27 @@ codex mcp add form -- form-mcp
 </details>
 
 <details>
-<summary><b>Claude Desktop and any other MCP client</b></summary>
+<summary><b>Google Antigravity</b> &nbsp;·&nbsp; <code>~/.gemini/config/mcp_config.json</code></summary>
+<br>
+
+```json
+{ "mcpServers": { "form": { "command": "form-mcp" } } }
+```
+
+Then press Refresh under … › MCP Servers › Manage MCP Servers.
+</details>
+
+<details>
+<summary><b>VS Code</b> &nbsp;·&nbsp; <code>code --add-mcp</code></summary>
+<br>
+
+```bash
+code --add-mcp '{"name":"form","type":"stdio","command":"form-mcp"}'
+```
+</details>
+
+<details>
+<summary><b>Claude Desktop, Windsurf and any other MCP client</b></summary>
 <br>
 
 ```json

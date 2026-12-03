@@ -397,8 +397,11 @@ Rectangle {
             text: Store.project ? "Ask about this design,\nor describe a change." : "Describe a change,\nor a new part." }
         Txt { tone: 2; width: parent.width; lineHeight: 1.4
             text: "The agent works on the design with Form Studio's tools. Changes arrive as a draft or a new revision you can compare and undo." }
-        Note { visible: !Store.chat.available && !!Store.studio; kind: "amber"; title: "No agent is connected"
-            text: (Store.chat.note || "") + " You can still start a blank design and edit everything by hand." }
+        // no working agent: connect one right here (form/connect.py), not in Settings
+        ConnectCard { visible: !Store.chat.available && !!Store.studio; width: parent.width; compact: true
+            onUseFromApp: Store.openSettings("chat") }
+        Txt { visible: !Store.chat.available && !!Store.studio; kind: "fine"; tone: 3; width: parent.width; wrapMode: Text.Wrap
+            text: "Without an agent you can still start a blank design and edit everything by hand." }
     }
     // suggestions for the open design fill the space the feed will use
     Flickable {

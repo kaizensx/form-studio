@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (unreleased)
+
+- **Connect an agent where you are.** When no agent works, the chat shows a Connect card: it lists what is on this computer, recommends one, and one button installs it, opens its sign-in in a terminal window, checks again and sends a test message, every step in sight. Settings › Agents & models now explains the two ways to connect in plain words: chat here, or use Form Studio from your app.
+- **Sign in and Test for every agent.** Gemini CLI, Codex, Claude Code, Qwen Code, OpenCode, Copilot and Cursor CLI get a Sign in button that opens a terminal window with the agent's own sign-in (Gemini CLI: Sign in with Google, which a Google AI Pro plan covers), and the row says honestly whether it is signed in. Test sends one short message and shows the reply or the real error.
+- **Form Studio's tools in Google Antigravity, VS Code and Windsurf**, next to Cursor and Claude Desktop: each app found gets Add (or Add to all), which merges one entry into its config with a backup, keeps its other servers, repairs an entry pointing at a Form Studio that is gone, and says when to restart the app. Cursor and VS Code also get their install links.
+
 ## 1.0.1 (2026-12-03)
 
 Fixes for Windows: first start, setup and the study library, plus design and statistics fixes.

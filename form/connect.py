@@ -155,6 +155,8 @@ def chat_rows(cfg: dict, agents: list[dict] | None = None) -> list[dict]:
     ready (Test connection) · signin (Sign in) · install (Install and sign in) · node (Get Node.js first) · local."""
     from .agents import ADAPTERS
     rows = []
+    if any(time.time() - w["opened"] < 1800 for w in _WINDOWS.values()):
+        getattr(ADAPTERS.get("claude"), "_AUTH", {}).clear()       # a sign-in may have just finished: ask again
     for aid in CHAT_ORDER:
         ad = ADAPTERS.get(aid)
         if ad is None:
@@ -247,7 +249,7 @@ def app_rows() -> list[dict]:
         label = c.label if c else names.get(iid, it.label)
         row = {"id": iid, "label": label, "line": f"Form Studio's tools in {label}",
                "state": {"ok": "added", "missing": "not_added", "warn": "repair"}.get(it.status, it.status),
-               "detail": it.detail + " (over MCP: same tools, the full set)",
+               "detail": it.detail,
                "restart": (c.restart if c else "") if it.status != "ok" else "",
                "action": None if it.status == "ok" else {"kind": "add", "label": "Repair" if it.status == "warn" else "Add"},
                "removable": it.status != "missing"}

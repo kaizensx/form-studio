@@ -185,7 +185,7 @@ Item {
                         font.pixelSize: ta.font.pixelSize; font.letterSpacing: -0.2; color: Theme.ink3; wrapMode: Text.NoWrap; elide: Text.ElideRight
                         property int n: 0
                         readonly property bool front: Window.active          // (the Timer below is no Item: it reads the window through this one)
-                        readonly property var lines: !Store.chatReady && Store.studio ? ["No agent is connected. Start blank, or connect one in Settings › Agents & models."]
+                        readonly property var lines: !Store.chatReady && Store.studio ? ["No agent is connected yet. Press “Connect an agent” to set one up here, or start blank."]
                             : ["Describe it, or drop a photo, a sketch, a part or a link…",
                                "A planetary gearbox for a NEMA 17 motor, about 1:16",
                                "A case for the board in this STEP file, with a snap lid",

@@ -165,6 +165,26 @@ class Claude(Adapter):
             return {"configured": own.strip(), "note": f"From your Claude Code settings: {own.strip()}"}
         return {}
 
+    _AUTH: dict = {}              # exe → (time, answer): `claude auth status` asked at most once a minute
+
+    def signin(self, cfg, exe):
+        """An API key or token in the environment; else `claude auth status` (local: the keychain or
+        ~/.claude/.credentials.json, no network), remembered for a minute."""
+        for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
+            if os.environ.get(v):
+                return {"signed_in": True, "how": f"{v} is set in the environment."}
+        import time
+        hit = self._AUTH.get(exe)
+        if hit and time.time() - hit[0] < 60:
+            return hit[1]
+        from ..installer import claude_auth
+        a = claude_auth(cfg, exe)
+        ans = {"signed_in": None if a.get("unknown") else bool(a.get("signed_in")),
+               "how": a.get("detail") if a.get("signed_in") or a.get("unknown")
+               else "Not signed in. Press Sign in: a terminal window runs `claude auth login`."}
+        self._AUTH[exe] = (time.time(), ans)
+        return ans
+
     def efforts(self, cfg, exe):
         m = re.search(r"--effort <level>.*?\(([a-z, \n]+)\)", help_text(exe), re.S)
         return [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []

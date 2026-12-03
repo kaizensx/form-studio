@@ -108,11 +108,11 @@ class Copilot(Adapter):
         try:
             conf = json.loads((home / "config.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {"signed_in": False, "how": "Not signed in. Run `copilot` once in a terminal and use /login."}
+            return {"signed_in": False, "how": "Not signed in. Press Sign in: a terminal window runs `copilot login`."}
         users = [v for k, v in conf.items() if "user" in k.lower() and v] if isinstance(conf, dict) else []
         if users:
             return {"signed_in": True, "how": "Signed in to GitHub in Copilot CLI."}
-        return {"signed_in": None, "how": "Sign-in could not be confirmed. If replies fail, run `copilot` and use /login."}
+        return {"signed_in": None, "how": "Sign-in could not be confirmed here (Copilot keeps it in the system keychain). Test sends one message to find out; Sign in runs `copilot login`."}
 
     def models(self, cfg, exe):
         """The choices `copilot --help` lists for --model, when it lists them."""

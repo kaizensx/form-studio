@@ -240,5 +240,70 @@ class TestRun(unittest.TestCase):
         self.assertIn("Auth method", j.error)
 
 
+class Routes(TempHome):
+    """GET /api/connect and the app routes, through the engine's handler, in a temp HOME with no agent installed."""
+    def setUp(self):
+        super().setUp()
+        import threading
+        from http.server import ThreadingHTTPServer
+        from types import SimpleNamespace
+        from form import setup_app
+        from form.agents.base import Adapter
+        from form.server import make_handler
+        from tests.test_installer import cfg_for
+        for p in (mock.patch.object(Adapter, "executable", return_value=None),
+                  mock.patch.object(setup, "_app_installed", return_value=False),
+                  mock.patch.object(setup.shutil, "which", return_value=None)):
+            p.start()
+            self.addCleanup(p.stop)
+        cfg = cfg_for(str(self.home))
+        st = SimpleNamespace(cfg=cfg, root=self.home, chat=object(), activity=lambda *a, **k: None,
+                             slicer_info=lambda refresh=False: {}, list=lambda: [])
+        st.setup_app = setup_app.Setup(cfg)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st))
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.addCleanup(self.httpd.server_close)
+        self.addCleanup(self.httpd.shutdown)
+
+    def call(self, method, path, body=None):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=60)
+        c.request(method, path, body=json.dumps(body).encode() if body is not None else None,
+                  headers={"Content-Type": "application/json"} if body is not None else {})
+        r = c.getresponse()
+        out = r.status, json.loads(r.read())
+        c.close()
+        return out
+
+    def test_view_add_and_remove(self):
+        (self.home / ".cursor").mkdir()
+        self.write(self.home / ".cursor" / "mcp.json", {"mcpServers": {"other": {"command": "o"}}})
+        code, v = self.call("GET", "/api/connect")
+        self.assertEqual(code, 200)
+        self.assertEqual({r["id"] for r in v["chat"]} >= {"claude", "codex", "gemini", "ollama"}, True)
+        self.assertTrue(all(r["action"] for r in v["chat"]))
+        self.assertIn(v["recommended"], {r["id"] for r in v["chat"]})
+        self.assertEqual([(a["id"], a["state"]) for a in v["apps"]], [("agent.cursor", "not_added")])
+        self.assertEqual(v["apps"][0]["line"], "Form Studio's tools in Cursor")
+        self.assertTrue(v["apps"][0]["deeplink"].startswith("cursor://"))
+        code, r = self.call("POST", "/api/connect/app/all", {})
+        self.assertEqual(code, 200)
+        self.assertTrue(r["results"][0]["ok"], r)
+        self.assertEqual(r["results"][0]["restart"], "then restart Cursor")
+        self.assertEqual(r["apps"][0]["state"], "added")
+        self.assertEqual(set(self.read(self.home / ".cursor" / "mcp.json")["mcpServers"]), {"other", "form"})
+        code, r = self.call("POST", "/api/connect/app/remove", {"id": "agent.cursor"})
+        self.assertEqual(code, 200)
+        self.assertEqual(r["apps"][0]["state"], "not_added")
+        self.assertEqual(set(self.read(self.home / ".cursor" / "mcp.json")["mcpServers"]), {"other"})
+
+    def test_refusals(self):
+        self.assertEqual(self.call("POST", "/api/connect/signin", {"id": "nope"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/connect/signin", {"id": "gemini"})[0], 400)      # not installed
+        self.assertEqual(self.call("POST", "/api/connect/app", {"id": "agent.nope"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/connect/test", {"id": "nope"})[0], 400)
+        self.assertEqual(self.call("GET", "/api/connect/test/0000000000")[0], 404)
+
+
 if __name__ == "__main__":
     unittest.main()

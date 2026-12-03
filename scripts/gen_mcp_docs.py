@@ -17,24 +17,80 @@ INTRO = """\
 # MCP reference
 
 Form Studio's engine is an [MCP](https://modelcontextprotocol.io) server. Any MCP client (Claude Code, Codex,
-Gemini CLI, Cursor, Claude Desktop and others) can design, check, slice, simulate and prepare a release through it,
-with the same engine, project folder and rules as the desktop app. The app follows those changes live.
+Gemini CLI, Cursor, Claude Desktop, VS Code, Google Antigravity, Windsurf and others) can design, check, slice,
+simulate and prepare a release through it, with the same engine, project folder and rules as the desktop app. The
+app follows those changes live.
 
 This page is generated from the server's own tool definitions by `scripts/gen_mcp_docs.py`.
 
 ## Connect
 
-The server speaks MCP over stdio. Its command is `form-mcp` (or `form mcp`).
+There are two ways to connect an agent. Both use the same tools, the full set.
+
+- **Chat here.** The app's own chat runs an agent CLI on your account (Claude Code, Codex, Gemini CLI, Qwen Code,
+  OpenCode, GitHub Copilot CLI, Cursor CLI), a model provider's API key, or a local model (Ollama, LM Studio,
+  llama.cpp). The CLI must be installed and signed in. When no agent works yet, the chat shows a **Connect an agent**
+  card: it recommends one agent and its one button installs it, opens its sign-in in a terminal window, checks
+  again and sends a test message. Settings › Agents & models has **Sign in** and **Test** for each agent.
+- **Use Form Studio from your app.** Form Studio's tools inside Cursor, Claude Desktop, VS Code, Antigravity,
+  Windsurf, or an agent in your terminal, over MCP. You chat in that app. Settings › Agents & models lists the apps
+  found on this computer, each with **Add** (and **Add to all**); `form setup` does the same from a terminal. Add
+  merges one entry into the app's config, keeps a backup, leaves its other servers as they are, and repairs an entry
+  that points at a Form Studio that is gone.
+
+### Signing in an agent CLI
+
+Each CLI signs in with its own command, once. **Sign in** in the app opens a terminal window running it (on purpose:
+the sign-in needs you), then checks again when the window closes or when you come back to the app.
+
+| Agent | Sign-in command | How Form Studio tells it is signed in |
+|---|---|---|
+| Claude Code | `claude auth login` | `claude auth status`, or `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN` |
+| Codex | `codex login` | `~/.codex/auth.json` (`$CODEX_HOME`), or `OPENAI_API_KEY` |
+| Gemini CLI | `gemini`, then **Sign in with Google** (a Google AI Pro plan works), then `/quit` | `~/.gemini/oauth_creds.json`, an auth type in `~/.gemini/settings.json`, or `GEMINI_API_KEY` |
+| Qwen Code | `qwen`, then `/auth` | an auth type in `~/.qwen/settings.json`, or an API key |
+| OpenCode | `opencode auth login` | the providers it has connected |
+| GitHub Copilot CLI | `copilot login` | `~/.copilot/config.json`, or `COPILOT_GITHUB_TOKEN` (the keychain cannot be read: **Test** tells) |
+| Cursor CLI | `cursor-agent login` | `CURSOR_API_KEY` (otherwise not readable: **Test** tells) |
+
+**Test** sends one short message with Form Studio's tools attached and shows the reply, or the agent's own error.
+
+### By hand
+
+The server speaks MCP over stdio. Its command is `form-mcp` (or `form mcp`); the desktop app is its own server
+(`FORM -m form.mcp_server`), which is what the app's **Add** writes.
 
 ```bash
 claude mcp add --scope user form -- form-mcp      # Claude Code
 codex mcp add form -- form-mcp                    # Codex
 ```
 
-Clients configured with a JSON file (Gemini CLI, Cursor, Claude Desktop and most others) use:
+Clients configured with a JSON file use:
 
 ```json
 { "mcpServers": { "form": { "command": "form-mcp" } } }
+```
+
+| App | Config file | Afterwards |
+|---|---|---|
+| Gemini CLI | `~/.gemini/settings.json` | start Gemini CLI again |
+| Cursor | `~/.cursor/mcp.json` | restart Cursor |
+| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\\Claude\\claude_desktop_config.json` (Windows), `~/.config/Claude/claude_desktop_config.json` (Linux) | restart Claude Desktop |
+| Google Antigravity | `~/.gemini/config/mcp_config.json` (earlier releases: `~/.gemini/antigravity/mcp_config.json`) | press Refresh under **…** › MCP Servers › Manage MCP Servers, or restart Antigravity |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` | press Refresh in its MCP list, or restart Windsurf |
+| VS Code | `mcp.json` in your user folder (`~/Library/Application Support/Code/User/` on macOS, `%APPDATA%\\Code\\User\\` on Windows, `~/.config/Code/User/` on Linux), under `"servers"` with `"type": "stdio"` | start `form` from the MCP servers list |
+
+Antigravity reads the same `mcpServers` shape (`command`, `args`, `env`; a remote server uses `serverUrl`); its
+config opens from the agent panel: **…** › MCP Servers › Manage MCP Servers › View raw config
+([antigravity.google/docs/mcp](https://antigravity.google/docs/mcp)). Antigravity also has a headless CLI, `agy -p`,
+which a later release may offer as a chat agent.
+
+Cursor and VS Code also take an install link, which opens their own review screen (Settings › Agents & models has
+it next to Add):
+
+```text
+cursor://anysphere.cursor-deeplink/mcp/install?name=form&config=<base64 of {"command": "form-mcp"}>
+vscode:mcp/install?<URL-encoded {"name": "form", "type": "stdio", "command": "form-mcp"}>
 ```
 
 `form setup` finds the agents installed on this computer and adds the entry for the ones you select.

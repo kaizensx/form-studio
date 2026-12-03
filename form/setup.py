@@ -223,7 +223,7 @@ def json_clients() -> list[JsonClient]:
     vsc = vscode_user_dir()
     return [
         JsonClient("agent.gemini", "Gemini CLI", [gem], bool(shutil.which("gemini")) or gem.parent.exists(),
-                   restart="Gemini CLI loads it the next time it starts."),
+                   restart="then start Gemini CLI again"),
         JsonClient("agent.cursor", "Cursor", [cur], cur.parent.exists() or _app_installed("Cursor.app", "cursor", ("cursor",)),
                    restart="then restart Cursor"),
         JsonClient("agent.desktop", "Claude Desktop", [desk],
@@ -571,7 +571,16 @@ def main(argv=None) -> int:
     ap.add_argument("--auto", action="store_true", help="hands-free: install everything needed, wait where you must act "
                                                        "(sign in, a download page) and continue by itself")
     ap.add_argument("--no-wait", action="store_true", help="with --auto: skip what needs you instead of waiting")
+    ap.add_argument("--remove", metavar="ID", help="take Form Studio's tools out of one app (agent.cursor, "
+                                                    "agent.antigravity, agent.vscode, …); its other servers stay")
     a = ap.parse_args(argv)
+    if a.remove:
+        try:
+            print(unregister(a.remove if a.remove.startswith("agent.") else "agent." + a.remove))
+            return 0
+        except (ValueError, RuntimeError) as e:
+            print(f"{MARK['missing']} {e}")
+            return 1
     if a.auto:
         return _auto(not a.no_wait, a.dry_run)
     items = check()

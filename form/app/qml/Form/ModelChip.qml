@@ -4,8 +4,8 @@ import FormNative
 
 // The agent and model (and effort) that answer: one chip and its menu, the same in the conversation's composer
 // (Talk.qml, "modelChip") and in Home's composer (StartComposer.qml, "startModel"). The menu is TalkModelPicker:
-// only the agents and models the app reports, never a made-up one. Without an agent it says so and opens
-// Settings › Agents & models; when the agent needs a model picked before it can answer (Store.chatNeedsModel) the
+// only the agents and models the app reports, never a made-up one. Without an agent the same menu is the Connect
+// card (ConnectCard.qml): connect one right here, no trip to Settings; when the agent needs a model picked before it can answer (Store.chatNeedsModel) the
 // chip says "Choose a model" before anything is sent.
 //   room     the width it may take: its words shorten first, and under 110 only the icon and the chevron stay
 //   chevron  the chevron after the words (the slim bar leaves it out)
@@ -25,7 +25,10 @@ Item {
     readonly property bool needsModel: Store.chatNeedsModel
     function pick() { if (Store.chatReady && !mpop.opened) mpop.open() }      // opened from elsewhere (Store.modelPickWanted)
     function open() { if (!mpop.opened) mpop.open() }
-    function act() { if (!Store.chatReady) Store.openSettings("agents"); else if (mpop.opened) mpop.close(); else mpop.open() }
+    Connections { target: Store; function onConnectWanted(chip) {
+        if (Store.chatReady || !mchip.visible || mpop.opened) return
+        if ((chip || (Store.pid ? "modelChip" : "startModel")) === mchip.objectName) mpop.open() } }
+    function act() { if (mpop.opened) mpop.close(); else mpop.open() }
     width: (bare ? 0 : ml.width + 9) + (chevron ? 49 : 37); height: 34
     activeFocusOnTab: true
     Keys.onPressed: function (e) { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { e.accepted = true; mchip.act() } }
@@ -43,7 +46,7 @@ Item {
     FocusRing { on: mchip.activeFocus; radius: mchip.height / 2 + 2 }
     MouseArea { id: mcm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: mchip.act() }
     Tip { show: mcm.containsMouse && !mpop.opened
-        text: !Store.chatReady ? "No agent is connected: add one in Settings › Agents & models"
+        text: !Store.chatReady ? "No agent is connected yet: connect one here"
             : mchip.needsModel ? Store.chatAgentLabel + " has no default model yet: pick one before you send" : mchip.tipText }
     Pop {
         id: mpop; objectName: mchip.objectName + "Pop"; width: mchip.popW; padding: 6
@@ -52,15 +55,18 @@ Item {
         x: isNaN(mchip.popX) ? Math.round(mchip.width - width) : mchip.popX
         y: up ? -height - 6 : mchip.height + 6
         origin: up ? (isNaN(mchip.popX) ? Popup.BottomRight : Popup.BottomLeft) : (isNaN(mchip.popX) ? Popup.TopRight : Popup.TopLeft)
-        height: Math.min(mp.implicitHeight + 12, mchip.popMaxH)
+        height: Math.min((Store.chatReady ? mp.implicitHeight : cc.implicitHeight + 24) + 12, mchip.popMaxH)
         onAboutToShow: { var at = mchip.mapToItem(null, 0, 0).y, h = mchip.Window.height || 800
             up = mchip.upOnly || h - (at + mchip.height + 6) - 8 < height && at - 6 - 8 > h - (at + mchip.height + 6) - 8
-            mp.reset() }
-        onOpened: mp.opened()
+            if (Store.chatReady) mp.reset(); else Store.loadConnect() }
+        onOpened: if (Store.chatReady) mp.opened()
         onClosed: Qt.callLater(function () {     // after a pick in the same moment has had its turn: it sends the message
             Store.retryAfterPick = false
             if (Store.pendingSend) { Store.chatPrefill(Store.pendingSend); Store.pendingSend = "" } })
-        Flickable { anchors.fill: parent; clip: true; contentHeight: mp.implicitHeight; boundsBehavior: Flickable.StopAtBounds
+        Flickable { anchors.fill: parent; clip: true; contentHeight: Store.chatReady ? mp.implicitHeight : cc.implicitHeight + 24
+            boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { width: 6 }
-            TalkModelPicker { id: mp; width: parent.width; onDone: mpop.close() } } }
+            TalkModelPicker { id: mp; visible: Store.chatReady; width: parent.width; onDone: mpop.close() }
+            ConnectCard { id: cc; objectName: "chipConnect"; visible: !Store.chatReady; x: 12; y: 12; width: parent.width - 24; compact: true
+                onUseFromApp: { mpop.close(); Store.openSettings("chat") } } } }
 }
