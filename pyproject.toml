@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "form-studio"
-version = "1.0.2"
+version = "1.0.3"
 description = "Desktop app, engine and MCP server for designing 3D-printable parts with an AI agent: real CAD, real slicing and an honest evidence record."
 readme = "README.md"
 # Form Studio is AGPL-3.0-or-later, with the additional permission in

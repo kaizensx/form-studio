@@ -101,6 +101,30 @@ class Auto(unittest.TestCase):
         self.assertEqual(job.steps[0]["state"], "skipped")
         self.assertEqual(job.state, "done")                                          # skipping is not a failure
 
+    def test_data_only_form_studio_installs_never_sends_you_to_a_page(self):
+        """The study library and its study sets are downloaded and checked by Form Studio itself: there is nothing to
+        get by hand. A user on Windows was sent to the form-library README when one study source was gone, extracted
+        the archives and did not know what to do next. A failure now ends with its reason and Retry."""
+        marker = Path(self.tmp) / "lib"
+        ms = [Method("cmd", "Test", commands=[f"{PY} -c \"import sys; sys.exit(3)\""])]
+        sw = fake("lib", methods=ms, marker=marker, group="engine")
+        sw.homepage, sw.by_hand_ok, sw.level = "https://example.invalid/readme", False, "optional"
+        inst = self.registry(sw)
+        job = inst.auto(["lib"], start=False, poll_s=0.05)
+        threading.Thread(target=job.run, daemon=True).start()
+        self.assertTrue(wait(lambda: job.state != "running"))
+        self.assertIsNone(job.public()["waiting_for_you"])
+        st = job.steps[0]
+        self.assertEqual(st["state"], "failed")
+        self.assertIn("Retry", st["message"])
+        pub = job.public()
+        self.assertNotIn("example.invalid", str(pub["steps"]) + str(pub["log"]))
+        self.assertEqual(pub["after"]["lib"]["manual"], "")                        # no "Get it" / "Download page"
+
+    def test_the_library_rows_are_installed_by_form_studio_only(self):
+        for i in ("exemplars.library", "exemplars.library.study"):
+            self.assertFalse(installer.get(i).by_hand_ok, i)
+
     def test_cancel_while_waiting(self):
         page = [Method("download", "Page", kind="open", url="https://example.invalid/y")]
         inst = self.registry(fake("y", methods=page, group="slicer"), fake("z", found=[Found("ok", "here")], group="slicer"))

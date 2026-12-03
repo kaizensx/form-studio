@@ -114,6 +114,8 @@ class Software:
     noncommercial: bool = False # the app asks for the licence to be accepted (one line, then Install) before downloading
     about: str = ""             # Settings › Modules's card: what it does for the person and when they would want it
     gives: str = ""             # the card's one line "What this gives you"
+    by_hand_ok: bool = True     # False: only Form Studio can install it (data it downloads and checks itself); a failed
+                                # install ends with its reason and Retry, never "download it from its page"
 
     def __post_init__(self):
         if not self.capability:
@@ -801,7 +803,8 @@ REGISTRY: list[Software] = [
              "Form Studio's own examples. Read as data, never run.",
              "optional", "engine", _d_library, _m_library, size="about 1.2 GB",
              homepage="https://github.com/kaizensx/form-library", licence="CC0-1.0, Apache-2.0, MIT, BSD, CC-BY (per file)",
-             licence_url="https://github.com/kaizensx/form-library/blob/main/NOTICE.md"),
+             licence_url="https://github.com/kaizensx/form-library/blob/main/NOTICE.md",
+             by_hand_ok=False),
     Software("exemplars.library.study", "Study-only sets",
              "Optional, non-commercial and copyleft: fetches the study-only sets from their original publishers onto "
              "this computer and indexes them. Shown as patterns and notes, never as code to copy.",
@@ -809,7 +812,8 @@ REGISTRY: list[Software] = [
              homepage="https://github.com/kaizensx/form-library#study-only-and-copyleft-sets",
              licence="per set: CC-BY-NC-4.0, non-commercial research, CC-BY-NC-SA-4.0, GPL/LGPL, or none stated",
              licence_url="https://github.com/kaizensx/form-library#study-only-and-copyleft-sets", noncommercial=True,
-             needs=("exemplars.library",)),
+             needs=("exemplars.library",),
+             by_hand_ok=False),
     Software("claude", "Claude Code", "Anthropic's agent. Chat can run it on your own Claude account. Everything else works without it.",
              "recommended", "ai", _d_claude, _m_claude, size="about 280 MB", homepage=CLAUDE_DOCS),
     Software("claude.signin", "Claude sign-in", "Claude Code answers in chat only when it is signed in to your account.",
@@ -971,7 +975,7 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
                      "status": f.status, "detail": f.detail.replace(home, "~") if len(home) > 1 else f.detail,
                      "version": f.version, "homepage": sw.homepage, "one_of": sw.one_of, "needs": list(sw.needs),
                      "methods": [m.public() for m in ms], "plan": chosen.public() if chosen else None,
-                     "manual": manual(sw, platform, ctx) if f.status != "ok" else "",
+                     "manual": manual(sw, platform, ctx) if f.status != "ok" and sw.by_hand_ok else "",
                      "by_hand": by_hand(sw, platform, ctx) if f.status != "ok" else [],
                      "installable": bool(chosen) and (f.status in ("missing", "warn") or offer) and chosen.kind != "login",
                      "absent": sw.id.startswith("agent.") and f.status == "info"})
@@ -1949,6 +1953,10 @@ class AutoJob(Job):
             if ok or self._cancel.is_set():
                 return ok, msg
             self.say(sw.id, f"{m.label} did not finish: {msg}", "note")
+        if not sw.by_hand_ok:                           # nothing to download by hand: say why, the person retries
+            reason = msg if m is not None else "Form Studio cannot install it here"
+            return False, (f"{reason}. Nothing else is needed: try again later with Retry. "
+                           f"{'Form Studio works fully without it.' if sw.level == 'optional' else ''}").strip()
         page = manual(sw, ctx=ctx)
         hand = by_hand(sw, ctx=ctx)
         if hand:                                         # an agent registration: the command, and the page about it

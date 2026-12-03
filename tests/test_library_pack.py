@@ -272,6 +272,41 @@ class StudyScript(Base):
         self.assertEqual(io_.ran[0][2], str(self.dest / self.SCRIPT))
         self.assertEqual(calls, [])
 
+    def fetch_with_latest(self, assets, version, calls=None):
+        from form.modules import items
+        io_ = RunIo()
+        with mock.patch.object(lp, "_http", lp.mock_opener(assets, calls)), \
+                mock.patch.object(lp, "latest", lambda **k: {"version": version, "tag": "v" + version, "checked": 1}):
+            items._library_study_action(config.load())(io_)
+        return io_
+
+    def test_a_newer_release_brings_its_fixed_script_without_a_pack_update(self):
+        """Library 1.0.3 fixed the fetch (a deleted repository stopped it on Windows). A pack 1.0.2 already installed
+        ran its own old script; now the newest release's script is taken, checked the same way."""
+        self.install(lp.mock_release("1.0.0"))
+        new = lp.mock_release("1.1.0")
+        calls = []
+        io_ = self.fetch_with_latest(new, "1.1.0", calls)
+        script = Path(io_.ran[0][2])
+        self.assertNotEqual(script, self.dest / self.SCRIPT)
+        self.assertIn("form-library-1.1.0-core.tar.gz", [n for n, _ in calls])
+        self.assertEqual(lp.manifest(self.dest)["version"], "1.0.0")           # the pack itself is not touched
+
+    def test_a_newer_release_that_cannot_be_read_falls_back_to_the_installed_script(self):
+        self.install(lp.mock_release("1.0.0"))
+        io_ = self.fetch_with_latest({}, "1.1.0")                                 # nothing served: every asset fails
+        self.assertEqual(io_.ran[0][2], str(self.dest / self.SCRIPT))
+        self.assertTrue(any("could not be read" in s for s in io_.lines), io_.lines)
+
+    def test_skipped_sets_show_on_the_row(self):
+        from form.modules import items
+        self.install(lp.mock_release())
+        (self.dest / "study.json").write_text(json.dumps({"sets": ["deepcad"], "skipped": [
+            {"set": "github_repos", "reason": "HTTP 404"}]}), encoding="utf-8")
+        f = items._d_library_study(config.load(), {})
+        self.assertEqual(f.status, "ok")
+        self.assertIn("github repos", f.detail)
+
     def test_a_changed_script_in_the_pack_is_not_run(self):
         assets = lp.mock_release()
         self.install(assets)

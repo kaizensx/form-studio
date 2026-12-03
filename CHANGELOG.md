@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 (2026-12-03)
+
+The study library never leaves you stuck.
+
+- **Study-only sets finish when a source is gone.** One GitHub repository on the list was deleted by its author, and on Windows its failed download stopped the whole fetch. The fetch now skips a source that is gone or down, names it, and fetches and indexes the rest (study library 1.0.3). Form Studio takes the newest library release's fetch script, checked against its manifest, so the fix arrives without downloading the 1.2 GB library again.
+- **No dead-end download page.** When the study library or the study-only sets could not be installed, setup asked you to download them from a page and install them by hand, which cannot be done. It now says what went wrong, with Retry; Form Studio works fully without them.
+- **The Study-only sets row says what was skipped.** When a publisher could not be reached, Settings › Modules names that set, and fetching again tries it.
+
 ## 1.0.2 (2026-12-03)
 
 Fixes for agents and updates on Windows, plus an easier way to connect agents.

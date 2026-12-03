@@ -401,18 +401,31 @@ def _entry(man: dict, path: str) -> dict | None:
     return next((f for f in man.get("files") or [] if isinstance(f, dict) and f.get("path") == path), None)
 
 
-def study_script(dest: Path, io=None, tag: str | None = None, opener=None) -> Path:
+def study_script(dest: Path, io=None, tag: str | None = None, opener=None, _fresh: bool = False) -> Path:
     """The release's fetch script for the study-only sets, its SHA-256 checked against a manifest. A pack Form Studio
     installed carries it (dest/fetch_study.py, checked against dest's manifest). Any other library, one built on this
     computer say, has none: the script is then taken from the release, as install() takes files: SHA256SUMS, the
     manifest checked against it, the core archive downloaded and checked against both before it is opened, and the
     script checked against the manifest. It is kept in the download folder beside dest, never inside a folder Form
-    Studio did not install. Raises PackError."""
+    Studio did not install. When a newer release is out, its script is taken (checked the same way) instead of the
+    installed pack's own: a fix to the fetch (a source that moved or is gone) reaches a library without downloading the
+    whole pack again; when that release cannot be read, the pack's own copy is used. Raises PackError."""
     dest = Path(dest).expanduser()
-    if ours(dest):
-        own, e = dest / STUDY_SCRIPT, _entry(manifest(dest), STUDY_SCRIPT)
+    if ours(dest) and not _fresh:                       # _fresh: the newer release's script was asked for
+        man_own = manifest(dest)
+        own, e = dest / STUDY_SCRIPT, _entry(man_own, STUDY_SCRIPT)
         if e and own.is_file() and sha256_file(own) == e.get("sha256"):
-            return own
+            if tag:
+                return own
+            new = latest(refresh=True)
+            if not newer(new.get("version", ""), str(man_own.get("version") or "")) or not new.get("tag"):
+                return own
+            try:
+                return study_script(dest, io, tag=new["tag"], opener=opener, _fresh=True)
+            except (PackError, OSError, ValueError) as err:
+                _say(io, f"The fetch script of the study library {new['tag']} could not be read ({err}); "
+                         f"using the one installed with {man_own.get('version')}")
+                return own
     opener = opener or _http
     if not tag and ours(dest):
         try:

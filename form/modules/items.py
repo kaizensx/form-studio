@@ -246,6 +246,14 @@ def _d_library_study(cfg, ctx) -> Found:
     from ..exemplars import library
     folder = _library_dir()
     if library.installed(folder) and (folder / "study.json").is_file():
+        try:
+            skipped = json.loads((folder / "study.json").read_text(encoding="utf-8")).get("skipped") or []
+        except (OSError, ValueError, AttributeError):
+            skipped = []
+        if skipped:                                     # fetched, but a publisher could not be reached: say which
+            names = ", ".join(str(x.get("set", "?")).replace("_", " ") for x in skipped if isinstance(x, dict))
+            return Found("ok", f"Fetched from their publishers; skipped because the source could not be reached: "
+                               f"{names}. Fetch again later to try them.", path=str(folder))
         return Found("ok", "Study-only and copyleft sets fetched from their publishers", path=str(folder))
     return Found("missing", "Optional. Not fetched.", path=str(folder))
 
