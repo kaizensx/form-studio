@@ -1,13 +1,13 @@
-cycle 1: resident 937.6 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 2: resident 956.9 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 3: resident 975.0 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 4: resident 975.0 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 5: resident 972.2 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 6: resident 979.0 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 7: resident 979.2 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 8: resident 979.6 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 9: resident 977.7 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 10: resident 981.9 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 11: resident 984.7 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-cycle 12: resident 981.1 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
-growth after the first two cycles: +1.02 MB a cycle, least squares over 10 cycles (975.0 to 981.1 MB; at most 2.0)
+cycle 1: resident 944.0 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 2: resident 900.0 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 3: resident 964.7 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 4: resident 964.8 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 5: resident 970.6 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 6: resident 974.1 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 7: resident 976.3 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 8: resident 1036.4 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 9: resident 970.7 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 10: resident 974.8 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 11: resident 974.6 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+cycle 12: resident 978.8 MB, 3122 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242
+growth after the first two cycles: +1.61 MB a cycle, least squares over 10 cycles (964.7 to 978.8 MB; at most 2.0)
