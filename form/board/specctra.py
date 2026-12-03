@@ -23,6 +23,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from . import geom
@@ -304,6 +305,22 @@ def command(exe: str, dsn: Path, ses: Path, passes: int, cfg: dict | None = None
     return base + ["-de", str(dsn), "-do", str(ses), "-mp", str(int(passes))]
 
 
+def quiet_env(base: dict | None = None) -> dict:
+    """The environment Freerouting runs in: without its window and, on macOS, without a Dock icon.
+
+    Freerouting opens its board window unless its GUI is switched off (gui.enabled, here through its environment
+    setting, which a version without it ignores). A Java program that touches AWT also gets a Dock icon on macOS;
+    apple.awt.UIElement makes it an agent application with none, whatever the version. JDK_JAVA_OPTIONS is read by
+    the `java` launcher (JDK 9 and later; the pinned runtime is one) and adds to what the person set there."""
+    env = dict(os.environ if base is None else base)
+    env["FREEROUTING__GUI__ENABLED"] = "false"
+    if sys.platform == "darwin":
+        opts = env.get("JDK_JAVA_OPTIONS", "")
+        if "apple.awt.UIElement" not in opts:
+            env["JDK_JAVA_OPTIONS"] = (opts + " -Dapple.awt.UIElement=true").strip()
+    return env
+
+
 def run(doc: Pcb, work: Path, cfg: dict | None = None, passes: int = 20, nets=None, timeout: int = TIMEOUT_S) -> dict:
     """Write the .dsn, run the person's Freerouting on it, read the .ses and add its copper to doc."""
     st = status(cfg)
@@ -317,7 +334,8 @@ def run(doc: Pcb, work: Path, cfg: dict | None = None, passes: int = 20, nets=No
     wrote = write_dsn(doc, dsn, nets)
     cmd = command(st["path"], dsn, ses, passes, cfg)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL, cwd=str(work))
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL, cwd=str(work),
+                           env=quiet_env())
         log, code = ((r.stdout or "") + (r.stderr or ""))[-4000:], r.returncode
     except subprocess.TimeoutExpired:
         return {"ran": False, "engine": "freerouting", "why": f"Freerouting did not finish in {timeout} s.", "cmd": cmd}

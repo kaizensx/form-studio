@@ -27,6 +27,10 @@ Item {
     property bool flat: false                // no blur and no shadow: a thin tinted pane inside something that scrolls
     property bool shadow: true
     property real strength: 1                // 0..1: how much of the tint (a slim bar over the part may ask for less)
+    // 0..1: a veil of the solid pane over the blur, for large words that stand over the part itself (the build's cue):
+    // the thin tint keeps a bright part bright behind it, and white words on it go grey. 0 (the default) leaves the
+    // pane as every other pane is.
+    property real legible: 0
     property int arrive: -1                  // >= 0: the pane arrives with its screen, this many beats after it
     // the opacity the pane rests at (a pane that fades away while its screen asks for it binds this, not opacity):
     // the arrival fades `come` from 0 to 1 and the pane shows rest × come, so a pane asked away while it was still
@@ -72,6 +76,8 @@ Item {
     // the tint: thin over a blur, nearly opaque without one
     Rectangle { anchors.fill: parent; radius: g.radius; antialiasing: true; visible: !g.bare
         color: g.flat ? "transparent" : g.blurred ? Theme.alpha(Theme.glassTint, Theme.glassTint.a * g.strength) : Theme.glassSolid }
+    Rectangle { objectName: "glassVeil"; anchors.fill: parent; radius: g.radius; antialiasing: true; visible: g.blurred && g.legible > 0
+        color: Theme.alpha(Theme.glassSolid, g.legible) }
     Rectangle { anchors.fill: parent; radius: g.radius; antialiasing: true; visible: (g.blurred || g.flat) && !g.bare; color: Theme.glass }
     // the edge of light, and the highlight just inside the top edge
     Rectangle { anchors.fill: parent; radius: g.radius; antialiasing: true; color: "transparent"; visible: g.edge && !g.bare

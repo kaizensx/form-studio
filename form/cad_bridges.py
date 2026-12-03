@@ -86,9 +86,26 @@ def find_freecad(cfg: dict | None = None) -> str | None:
     from .modules import apps
     pinned = apps.pinned("freecad", cfg)
     if pinned:
-        return pinned
+        return headless_freecad(pinned)
     conf = ((cfg or {}).get("cad") or {}).get("freecad", "") or os.environ.get("FORM_FREECADCMD", "")
-    return _find(conf, ("freecadcmd", "FreeCADCmd"), _candidates_freecad())
+    found = _find(conf, ("freecadcmd", "FreeCADCmd"), _candidates_freecad())
+    return headless_freecad(found) if found else None
+
+
+def headless_freecad(exe: str) -> str:
+    """FreeCAD's command-line program for a path that names its window program on macOS (FreeCAD.app, or the app's
+    Contents/MacOS/FreeCAD, as a person may set it in [cad] freecad). The window program registers as an app even for
+    --version: a Dock icon for as long as it runs (12 s on a 2026 Mac). Any other path comes back as it is."""
+    if sys.platform != "darwin" or not exe:
+        return exe
+    p = Path(exe)
+    app = p if p.suffix == ".app" else next((a for a in p.parents if a.suffix == ".app"), None)
+    if app is None or p.name.lower() in ("freecadcmd",):
+        return exe
+    for sub in ("Contents/Resources/bin/freecadcmd", "Contents/Resources/bin/FreeCADCmd", "Contents/MacOS/FreeCADCmd"):
+        if (app / sub).is_file():
+            return str(app / sub)
+    return exe
 
 
 def freecad_gui_app(cfg: dict | None = None) -> str | None:

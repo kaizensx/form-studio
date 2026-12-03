@@ -180,11 +180,25 @@ Item {
             Rectangle { y: -30; width: parent.width; height: 30
                 gradient: Gradient { GradientStop { position: 0; color: Theme.alpha(Theme.datum, 0) } GradientStop { position: 1; color: Theme.alpha(Theme.datum, 0.13) } } }
             Rectangle { anchors.fill: parent; color: Theme.datum; Glow { blur: 10; strength: 0.7 } }
-            Txt { objectName: "scanLabel"; x: parent.width + 10; y: -Math.round(height / 2); mono: true; kind: "fine"; color: Theme.datum; wrapMode: Text.NoWrap
-                font.letterSpacing: 1.2; font.weight: Theme.wMedium; text: scan.label } }
+            // the feature's name rides on a small solid tag: it reads over the part, the floor and the line's own glow
+            Rectangle { objectName: "scanTag"; x: parent.width + 6; y: -Math.round(height / 2); width: scanLabel.implicitWidth + 14; height: scanLabel.implicitHeight + 6
+                radius: height / 2; color: Theme.alpha(Theme.glassSolid, 0.9); border.width: 1; border.color: Theme.rule2
+                Txt { id: scanLabel; objectName: "scanLabel"; x: 7; anchors.verticalCenter: parent.verticalCenter; mono: true; kind: "fine"; color: Theme.datum; wrapMode: Text.NoWrap
+                    font.letterSpacing: 1.2; font.weight: Theme.wMedium; text: scan.label } } }
     }
 
     // ── before there is geometry: the composition in the middle of the free stage ──
+    // When a part stands behind it all the same (a design being rewritten builds over the saved one, a run that goes
+    // on after its build stopped leaves the last stage drawn), the words get a pane: the room blurred under a veil of
+    // the solid pane, so the step reads over a light part and a dark one, in either theme.
+    Glass {
+        id: stateBack; objectName: "designingBacking"; source: studio; radius: 30; legible: Theme.dark ? 0.72 : 0.55
+        readonly property bool over: !!dvp.model && dvp.model.mesh && dvp.model.mesh.length > 0
+        readonly property int pad: 24
+        rest: over && state.visible ? state.opacity : 0; visible: opacity > 0.01
+        width: Math.min(state.width + 2 * pad, dz.width - 2 * Theme.edge); height: state.height + 2 * pad
+        x: Math.round(state.x + (state.width - width) / 2); y: Math.round(state.y - pad)
+    }
     Column {
         id: state; objectName: "designingState"; visible: !dz.empty && opacity > 0.01
         opacity: dz.staged ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Theme.cross } }
@@ -290,7 +304,7 @@ Item {
     }
     // the plan beside the part while it builds: the same rows, in a pane
     Glass {
-        id: dprog; objectName: "designingProgram"; source: studio; z: 6
+        id: dprog; objectName: "designingProgram"; source: studio; z: 6; legible: Theme.dark ? 0.72 : 0.55     // it stands over the turning part
         width: Theme.paneW; radius: Theme.rPane; x: dz.width - Theme.edge - width; y: Theme.paneTop
         readonly property int fit: Math.max(3, Math.floor((dz.height - Theme.paneTop - Theme.edge - 64) / side.rowH))
         height: 52 + side.height + 12

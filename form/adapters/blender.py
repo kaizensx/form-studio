@@ -137,7 +137,7 @@ def version(app: str) -> str:
     if app in _version_cache:
         return _version_cache[app]
     try:
-        r = subprocess.run([app, "--version"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+        r = subprocess.run([app, "-b", "--version"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
                            encoding="utf-8", errors="replace")
         m = re.search(r"Blender\s+(\d+\.\d+(?:\.\d+)?)", r.stdout + r.stderr)
         v = m.group(1) if m else ""

@@ -29,7 +29,8 @@ Item {
     width: 600
     implicitHeight: col.implicitHeight; height: implicitHeight
 
-    Glass { id: back; objectName: "cueBacking"; visible: cue.backed; source: cue.source; radius: 30
+    // the veil: the words stand over the part, which may be as bright as the paper or as dark as the room
+    Glass { id: back; objectName: "cueBacking"; visible: cue.backed; source: cue.source; radius: 30; legible: Theme.dark ? 0.72 : 0.55
         y: -cue.padV; width: cue.width; height: cue.height + 2 * cue.padV }
     Column {
         id: col; x: cue.padH; width: parent.width - 2 * cue.padH; spacing: 0
