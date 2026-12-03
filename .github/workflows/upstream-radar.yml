@@ -150,9 +150,13 @@ jobs:
           PACKAGE: ${{ matrix.package }}
           VERSION: ${{ matrix.version }}
           MODULES: ${{ steps.try.outputs.modules }}
-          GH_TOKEN: ${{ github.token }}
+          # pushed and opened with the owner's token when it is set and can, so kaizensx is the author and CI runs
+          # at once; otherwise with the workflow's own (scripts/ci/as_owner.sh)
+          OWNER_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          BOT_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
+          source scripts/ci/as_owner.sh
           branch="radar-${PACKAGE}-${VERSION}"
           if git ls-remote --exit-code "https://github.com/${REPO}.git" "refs/heads/$branch" >/dev/null 2>&1; then
             echo "$branch exists already"; exit 0
@@ -164,6 +168,6 @@ jobs:
           git switch -c "$branch"
           git add form/modules/envs.py form/modules/lock.json
           git commit -m "Modules: ${PACKAGE} ${VERSION} (the upstream radar; our tests pass with it)"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$branch"
-          gh pr create --repo "$REPO" --base dev --head "$branch" --title "Modules: ${PACKAGE} ${VERSION}" --body \
+          as_owner git_push "$REPO" "$branch"
+          as_owner gh pr create --repo "$REPO" --base dev --head "$branch" --title "Modules: ${PACKAGE} ${VERSION}" --body \
             "The upstream radar found ${PACKAGE} ${VERSION}. The module environments that pin it (${MODULES}) install and import with it, and the module tests pass. The lock is resolved again; the mirror needs a publish of the new lock (a new modules tag, scripts/modules/publish_mirror.py) before release. The full report is on the operations repository."
