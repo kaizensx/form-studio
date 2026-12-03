@@ -1113,7 +1113,7 @@ Every release ships with `SHA256SUMS`, signed build provenance and an SBOM, and 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-talk-dark.svg">
-    <img src="docs/readme/feature-talk-light.svg" width="414" alt="Talk to any model. Agent apps: Claude Code, Codex, Gemini CLI, Cursor CLI, OpenCode, Qwen Code, GitHub Copilot CLI. Model APIs: Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek, Groq. Local: Ollama, LM Studio, llama.cpp.">
+    <img src="docs/readme/feature-talk-light.svg" width="414" alt="Talk to any model. Agent apps: Claude Code, Codex, Gemini CLI, Cursor CLI, OpenCode, Qwen Code, GitHub Copilot CLI, Antigravity CLI. Model APIs: Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek, Groq. Local: Ollama, LM Studio, llama.cpp.">
   </picture>
 </p>
 
@@ -1150,6 +1150,8 @@ codex mcp add form -- form-mcp
 <details>
 <summary><b>Gemini CLI</b> &nbsp;·&nbsp; <code>~/.gemini/settings.json</code></summary>
 <br>
+
+Gemini CLI needs a Google Cloud or Workspace account or a Gemini API key. On a personal Google account, use Antigravity CLI.
 
 ```json
 { "mcpServers": { "form": { "command": "form-mcp" } } }

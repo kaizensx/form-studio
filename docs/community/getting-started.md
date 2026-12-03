@@ -31,6 +31,8 @@ The script installs its package installer if it is missing (after asking), then 
 
 Your projects and settings live outside the program folder, so updating or uninstalling keeps them.
 
+Coming from 1.0.0 or 1.0.1 on Windows? Run `FormStudio-windows-x64-setup.exe` once. Your projects stay in `%USERPROFILE%\FORM`. From 1.0.2 on, updates install from inside the app.
+
 For a portable copy, download `FORM-windows-x64-portable.zip` instead. Extract all first, then run `FORM.exe`: it needs the `_internal` folder next to it and does not start from inside the zip.
 
 Or from a terminal:
@@ -60,11 +62,13 @@ Every release ships with `SHA256SUMS`, signed build provenance and an SBOM. Comp
 
 The first start installs what Form Studio needs and shows every command before it runs. It pauses only when you have to sign in or download something, then carries on.
 
-From version 1.1 the first start is a launcher that asks three things:
+The first start is a launcher that asks three things:
 
 1. **What do you want to make?** One card for each thing Form Studio can be set up for: parametric CAD (always on), mechanical parts, mesh to CAD, photoreal renders (Blender), CAD exchange (FreeCAD and OpenSCAD) and, last and optional, 3D printing (one slicer). Each card names what it installs, and the total download updates as you tick.
 2. **Your agent.** An agent app, a model API key or a local model.
 3. **Set up.** Only what you chose is installed, one item after another, with every command in the log.
+
+To change or add an agent later, open **Settings › Agents & models › Connect an agent**. **Chat here** finds the agent apps installed on your computer, installs one with a click, opens its sign-in and sends a test message. **Use Form Studio from your app** adds Form Studio to Cursor, Claude Desktop, VS Code, Google Antigravity or Windsurf.
 
 You can change all of it later in **Settings › General › Set up for**. Turning a card on installs only what it needs. Turning one off hides it and never uninstalls anything. From a terminal, `form capabilities` shows the same list and `form capabilities on <id>` or `off <id>` changes it.
 
@@ -95,7 +99,7 @@ You can change all of it later in **Settings › General › Set up for**. Turni
 
 ## Updates
 
-Form Studio checks for a newer version once a day: the releases published on GitHub, one release line for everyone. **Settings › Updates** shows the version you have and downloads a newer one when you ask. `form update --check` shows the same from a terminal.
+Form Studio checks for a newer version once a day: the releases published on GitHub, one release line for everyone. **Settings › Setup & Updates** shows the version you have and downloads a newer one when you ask; **Restart to update** installs it. If an update cannot be installed, the old version stays and the app says why. `form update --check` shows the same from a terminal.
 
 ## Next
 
