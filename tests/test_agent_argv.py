@@ -26,7 +26,7 @@ STDIN_AGENT = Path(__file__).resolve().parent / "fixtures" / "stdin_agent.py"
 SYSTEM = "Standing instructions. " * 900                       # about 20,700 characters
 MESSAGE = "make a box"
 LONG_MESSAGE = "A long message with a pasted spec.\n" * 600       # about 21,000 characters, with line breaks
-CLIS = ("claude", "codex", "gemini", "qwen", "opencode", "cursor", "copilot")
+CLIS = ("claude", "codex", "gemini", "qwen", "opencode", "cursor", "copilot", "antigravity")
 
 
 def wait(job, timeout=20):
@@ -53,6 +53,8 @@ class AdapterArgv(unittest.TestCase):
     def delivered(self, aid, run, cmd) -> str:
         """Everything the CLI gets as its prompt, by the channel its adapter chose."""
         got = run.stdin or ""
+        if aid == "antigravity":                               # one stream-json user event: its content is the prompt
+            got = "".join(json.loads(x)["message"]["content"] for x in got.splitlines())
         if "--append-system-prompt-file" in cmd:
             got += Path(cmd[cmd.index("--append-system-prompt-file") + 1]).read_text(encoding="utf-8")
         for f in (run.cwd / ".cursor" / "rules").glob("*.mdc") if aid == "cursor" else ():

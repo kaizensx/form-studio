@@ -1123,7 +1123,7 @@ and what to do.
 ![A conversation: the agent's steps, the view it looked at and its answer](images/app-chat.webp)
 
 - **An agent per conversation.** Each conversation picks its agent, model and reasoning effort: Claude Code, Codex,
-  Gemini CLI, Cursor CLI, OpenCode, Qwen Code or GitHub Copilot CLI, a model API, a local model, or a provider you
+  Antigravity CLI, Gemini CLI, Cursor CLI, OpenCode, Qwen Code or GitHub Copilot CLI, a model API, a local model, or a provider you
   added. Model names carry their version ("Opus 5.5"), taken from what the agent reports, in the picker and on every
   reply. Effort follows the task: a mesh to make editable, a mechanism, a styled form, a texture or several parts
   runs at high effort, a new design at least medium; it is never lowered (`[chat] auto_effort`).

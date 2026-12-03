@@ -11,7 +11,7 @@ Both use the same engine, the same checks and the same refusals.
 
 ## Agents and models the app can run
 
-- **Agent apps:** Claude Code, Codex, Gemini CLI, Cursor CLI, OpenCode, Qwen Code and GitHub Copilot CLI. Each runs on your own account.
+- **Agent apps:** Claude Code, Codex, Antigravity CLI (Google), Gemini CLI, Cursor CLI, OpenCode, Qwen Code and GitHub Copilot CLI. Each runs on your own account.
 - **Model APIs:** Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek and Groq, found from your keys. No agent app is needed: Form Studio runs the conversation and gives the model its tools.
 - **Local models:** Ollama, LM Studio and llama.cpp, found from their running servers.
 - **Any other provider:** Settings › Agents & models › **Add a provider…** (or `form providers add URL`) takes a base URL and an optional key, finds the format (OpenAI-, Anthropic- or Gemini-compatible, or Ollama), reads the models and which of them call tools, and shows what it found before you save.

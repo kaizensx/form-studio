@@ -32,7 +32,7 @@ from . import ask as ask_mod
 from .agents import compat
 from .agents import providers as providers_mod
 from .agents.models import Learned, Recent
-from .agents.base import CommandTooLong, Run, check_command_line, feed_stdin, short as _short  # noqa: F401  (_short: kept for callers of the old name)
+from .agents.base import CommandTooLong, Parser, Run, check_command_line, feed_stdin, short as _short  # noqa: F401  (_short: kept for callers of the old name)
 from . import cite
 from . import verdict as verdict_mod
 from .conversations import ConversationError, Conversations, run_cost
@@ -412,6 +412,18 @@ NET_WAIT_MAX_S = 600.0                  # about ten minutes of waiting for the n
 NET_RESUMES_MAX = 6                     # agent restarts after a network drop per message (each one costs a respawn)
 
 
+STALL_POLL_S = 1.0                      # how often _stall_watch looks at a silent stream
+
+
+def stall_card(label: str, seconds: float) -> dict:
+    """A run Form Studio stopped because its CLI went silent (Chat._stall_watch)."""
+    mins = seconds / 60
+    span = f"{mins:g} minutes" if mins >= 1 else f"{seconds:g} seconds"
+    return {"message": f"{label} sent nothing for {span} while no tool was running, so Form Studio stopped it. "
+                       f"It looked stuck; what it did before is kept.",
+            "hint": "Send the message again to continue the same conversation, or pick another agent."}
+
+
 def is_network_error(text: str) -> bool:
     """The run ended because the model's server could not be reached (not the account, a limit or the request)."""
     return bool(_NETWORK.search(text or ""))
@@ -520,6 +532,8 @@ class ChatJob:
         self.net_resumes = 0                   # agent restarts after a network drop for this message (NET_RESUMES_MAX)
         self.call_started: dict = {}           # tool call id -> when it started (the live block's elapsed time)
         self.recent: list = []                 # the last finished calls: {"name", "s", "ok"}
+        self.last_line = time.time()           # when the CLI last printed a line (Chat._stall_watch)
+        self.stalled = 0.0                     # > 0: the run was stopped after this many silent seconds
 
     def public(self, start: int = 0) -> dict:
         return {"id": self.id, "state": self.state, "session": self.session, "cost_usd": self.cost,
@@ -1155,12 +1169,21 @@ class Chat:
                         err_buf: list[str] = []
                         drain = threading.Thread(target=lambda p=job.proc: err_buf.extend(p.stderr), daemon=True)
                         drain.start()
+                        job.last_line, job.stalled = time.time(), 0.0
+                        if type(job.parser).silence_limit is not Parser.silence_limit:
+                            threading.Thread(target=self._stall_watch, args=(job, job.proc), daemon=True,
+                                             name=f"form-stall-{job.id}").start()
                         for line in job.proc.stdout:
+                            job.last_line = time.time()
                             if line.strip() and not line.lstrip().startswith(("{", "[")):
                                 job.unread += 1
                             self._event(job, line)
                         job.proc.wait()
                         self._event(job, None)                      # what the parser still owes (CLIs without an end event)
+                        if job.stalled and not job.stop_asked:      # stopped by _stall_watch: say why, plainly
+                            card = stall_card(adapter.label, job.stalled)
+                            job.error = card["message"]
+                            self._add(job, {"t": "error", "text": card["message"], "hint": card["hint"], "kind": "stalled"})
                         drain.join(timeout=2)
                         err_text = "".join(err_buf)
                         for pipe in (job.proc.stdout, job.proc.stderr):
@@ -1224,7 +1247,8 @@ class Chat:
                             job.error = known["message"]
                             self._add(job, {"t": "error", "text": known["message"], "hint": known.get("hint", ""),
                                             **({k: known[k] for k in ("kind", "agent", "until") if known.get(k)}
-                                               if known.get("kind") == "usage_limit" else {})})
+                                               if known.get("kind") == "usage_limit" else
+                                               {k: known[k] for k in ("kind", "link") if known.get(k)})})
                         else:
                             self._add(job, {"t": "error", "text": job.error})
                     job.state = "failed"
@@ -1236,6 +1260,31 @@ class Chat:
         finally:
             job.live = None
             self._close_asks(job)
+
+    def _stall_watch(self, job: ChatJob, proc) -> None:
+        """Stop a CLI whose stream went silent longer than its parser says is normal (Parser.silence_limit), so a CLI
+        that hangs after its reply (Antigravity CLI, agy#318) ends with a plain error instead of a chat that never
+        finishes. A question waiting for the person (ask_user) is never a stall."""
+        while proc.poll() is None and not job.stop_asked:
+            time.sleep(STALL_POLL_S)
+            parser = job.parser
+            try:
+                limit = parser.silence_limit() if parser is not None else None
+            except Exception:
+                limit = None
+            if not limit or job.waiting or proc.poll() is not None:
+                continue
+            if time.time() - job.last_line > limit:
+                job.stalled = float(limit)
+                try:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                except OSError:
+                    pass
+                return
 
     # ---- the network ------------------------------------------------------------------------------------------------
     def _can_wait(self, job: ChatJob) -> bool:
@@ -1530,8 +1579,17 @@ class Chat:
                         self._add(job, {"t": "error", "text": card["message"], "hint": card["hint"], "kind": "usage_limit",
                                     "agent": card["agent"], "until": card["until"], "again": card.get("again")})
                 elif err:
-                    job.error = str(err)
-                    self._add(job, {"t": "error", "text": job.error})
+                    try:
+                        known = adapter.explain(str(err))       # a known failure (a sign-in, an account), said plainly
+                    except Exception:
+                        known = None
+                    if known:
+                        job.error = known["message"]
+                        self._add(job, {"t": "error", "text": known["message"], "hint": known.get("hint", ""),
+                                        **{k: known[k] for k in ("kind", "link") if known.get(k)}})
+                    else:
+                        job.error = str(err)
+                        self._add(job, {"t": "error", "text": job.error})
                 else:
                     if job.model_id and job.model_id != job.model:
                         self.learned.learn(job.agent, job.model, job.model_id, adapter.model_label(job.model_id))                          # a reply came: this model goes first in the menu and is the agent's last
@@ -1786,7 +1844,7 @@ def main_chat(argv: list[str]) -> int:
                          "already ran (the request is not sent again), else send it again")
     ap.add_argument("--project")
     ap.add_argument("--conversation", help="continue this conversation (id from `form conversations list`)")
-    ap.add_argument("--agent", help="an agent CLI (claude, codex, gemini, cursor, opencode, qwen, copilot) or an API provider "
+    ap.add_argument("--agent", help="an agent CLI (claude, codex, antigravity, gemini, cursor, opencode, qwen, copilot) or an API provider "
                                     "(anthropic, openai, google, openrouter, mistral, xai, deepseek, groq, ollama, lmstudio, "
                                     "llamacpp), or a provider you added (custom-<name>, see `form providers list`); default: [chat] agent")
     ap.add_argument("--model", help="a model alias or id the agent accepts (default: [chat] model)")
