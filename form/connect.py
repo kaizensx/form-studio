@@ -41,10 +41,13 @@ LOGIN: dict[str, tuple[list[str], str]] = {
     "opencode": (["auth", "login"], "Pick a provider and paste its key, or sign in with it in your browser."),
     "copilot": (["login"], "Your browser opens GitHub's sign-in page; enter the code the window shows."),
     "cursor": (["login"], "Your browser opens Cursor's sign-in page. Finish there; the window says when it is done."),
+    "antigravity": ([], "Antigravity CLI starts and opens Google's sign-in in your browser (a personal Google account or "
+                        "a Google AI Pro or Ultra plan). Finish there, then close the window."),
 }
-CHAT_ORDER = ("claude", "codex", "gemini", "copilot", "cursor", "qwen", "opencode")
+CHAT_ORDER = ("claude", "codex", "antigravity", "gemini", "copilot", "cursor", "qwen", "opencode")
 # agent CLIs that can also use Form Studio's tools from a terminal (setup.agent_items registers them)
-APP_OF_CLI = {"claude": "agent.claude", "codex": "agent.codex", "gemini": "agent.gemini"}
+APP_OF_CLI = {"claude": "agent.claude", "codex": "agent.codex", "gemini": "agent.gemini",
+              "antigravity": "agent.antigravity"}
 NODE_URL = "https://nodejs.org/en/download"
 
 _WINDOWS: dict[str, dict] = {}            # agent id → {"proc", "opened"}: the sign-in window Form Studio opened

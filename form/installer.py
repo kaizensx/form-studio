@@ -563,12 +563,15 @@ def _m_gemini_signin(platform, ctx) -> list[Method]:
 
 # ---- more agent CLIs (chat workstream): install commands as each publisher documents them -------------------------
 
-def _m_agent_cli(npm: str = "", brew: str = "", curl: str = "", winget: str = "", docs: str = ""):
+def _m_agent_cli(npm: str = "", brew: str = "", curl: str = "", winget: str = "", docs: str = "", win_cmd: str = ""):
     def methods(platform, ctx) -> list[Method]:
         out = []
         if curl and platform != "windows":
             out.append(Method("script", "Official installer", commands=[curl], needs=("curl", "bash"),
                               note="The publisher's install script. It installs into your home folder; no password needed."))
+        if win_cmd and platform == "windows":
+            out.append(Method("script", "Official installer", commands=[win_cmd], needs=("curl",),
+                              note="The publisher's installer for Windows CMD. No administrator rights needed."))
         if brew and platform == "darwin":
             out.append(Method("brew", "Homebrew", commands=[f"brew install {brew}"], needs=("brew",)))
         if winget and platform == "windows":
@@ -614,6 +617,13 @@ def _m_agent_signin(how: str, docs: str, aid: str = ""):
 
 AGENT_CLIS = [
     # (id, label, why, methods, sign-in note, docs)
+    ("antigravity", "Antigravity CLI", "Google's agent (it replaced Gemini CLI for personal Google accounts). Pick it per "
+     "conversation; it runs on your own Google account, a Google AI Pro or Ultra plan included.",
+     _m_agent_cli(curl="curl -fsSL https://antigravity.google/cli/install.sh | bash",
+                  win_cmd="curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd",
+                  docs="https://antigravity.google/docs/cli/getting-started"),
+     "Press Sign in: a terminal window runs `agy`, which opens Google's sign-in in your browser.",
+     "https://antigravity.google/docs/cli/getting-started"),
     ("cursor", "Cursor CLI", "Cursor's agent. Pick it per conversation; it runs on your own Cursor account.",
      _m_agent_cli(curl="curl https://cursor.com/install -fsS | bash", docs="https://cursor.com/docs/cli/headless"),
      "Run `cursor-agent login` once in a terminal, or set CURSOR_API_KEY.", "https://cursor.com/docs/cli/headless"),
