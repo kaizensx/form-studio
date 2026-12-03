@@ -1,17 +1,17 @@
-back: the press itself 161.0 ms, first frame 41.5 ms, p95 frame 133.6 ms, worst frame 154.8 ms, frames 12 (median of 5)
-  back: the conversation pane faded by 318 ms; 1 place and shape while it could be seen
-  back: Home's menu drawn away from its place in 0 of 7 frames ([])
-  back: the conversation pane faded by 321 ms; 1 place and shape while it could be seen
-  back: Home's menu drawn away from its place in 0 of 4 frames ([])
-  back: the conversation pane faded by 336 ms; 1 place and shape while it could be seen
-  back: Home's menu drawn away from its place in 0 of 6 frames ([])
-  back: the conversation pane faded by 321 ms; 1 place and shape while it could be seen
-  back: Home's menu drawn away from its place in 0 of 6 frames ([])
-  back: the conversation pane faded by 319 ms; 1 place and shape while it could be seen
-  back: Home's menu drawn away from its place in 0 of 6 frames ([])
-column folds to the bar: the press itself 551.5 ms, first frame 6.8 ms, p95 frame 6.8 ms, worst frame 6.8 ms, frames 1 (median of 5)
-column opens: the press itself 536.4 ms, first frame 9.2 ms, p95 frame 9.2 ms, worst frame 9.2 ms, frames 1 (median of 5)
-history folds to its rail: the press itself 4.8 ms, first frame 6.4 ms, p95 frame 140.5 ms, worst frame 140.5 ms, frames 5 (median of 5)
-history opens: the press itself 4.3 ms, first frame 6.7 ms, p95 frame 120.2 ms, worst frame 120.2 ms, frames 6 (median of 5)
-into a design straight after Back: the press itself 0.9 ms, first frame 29.5 ms, p95 frame 134.1 ms, worst frame 134.7 ms, frames 11 (median of 5)
+back: the press itself 183.9 ms, first frame 34.3 ms, p95 frame 179.3 ms, worst frame 179.3 ms, frames 8 (median of 5)
+  back: the conversation pane faded by 331 ms; 1 place and shape while it could be seen
+  back: Home's menu drawn away from its place in 0 of 3 frames ([])
+  back: the conversation pane faded by 335 ms; 1 place and shape while it could be seen
+  back: Home's menu drawn away from its place in 0 of 3 frames ([])
+  back: the conversation pane faded by 330 ms; 1 place and shape while it could be seen
+  back: Home's menu drawn away from its place in 0 of 3 frames ([])
+  back: the conversation pane faded by 328 ms; 1 place and shape while it could be seen
+  back: Home's menu drawn away from its place in 0 of 3 frames ([])
+  back: the conversation pane faded by 352 ms; 1 place and shape while it could be seen
+  back: Home's menu drawn away from its place in 0 of 3 frames ([])
+column folds to the bar: the press itself 4.5 ms, first frame 6.2 ms, p95 frame 686.8 ms, worst frame 686.8 ms, frames 2 (median of 5)
+column opens: the press itself 685.4 ms, first frame 6.9 ms, p95 frame 6.9 ms, worst frame 6.9 ms, frames 1 (median of 5)
+history folds to its rail: the press itself 2.2 ms, first frame 5.8 ms, p95 frame 165.5 ms, worst frame 165.5 ms, frames 4 (median of 5)
+history opens: the press itself 2.3 ms, first frame 6.5 ms, p95 frame 161.5 ms, worst frame 161.5 ms, frames 4 (median of 5)
+into a design straight after Back: the press itself 1.0 ms, first frame 23.8 ms, p95 frame 155.4 ms, worst frame 160.2 ms, frames 11 (median of 5)
   the window let go of its 3D caches while the design opened: [0, 0, 0, 0, 0]
