@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-03T02:07:18Z",
+ "updated": "2026-12-03T03:44:39Z",
  "runs": [
   {
    "date": "2026-12-01T04:19:48Z",
@@ -730,6 +730,82 @@
     "essentials:macOS arm64": "passed",
     "essentials:Linux x64": "passed",
     "essentials:Windows x64": "passed",
+    "journeys:Linux x64:1/6": "missing",
+    "journeys:Linux x64:2/6": "missing",
+    "journeys:Linux x64:3/6": "missing",
+    "journeys:Linux x64:4/6": "missing",
+    "journeys:Linux x64:5/6": "missing",
+    "journeys:Linux x64:6/6": "missing",
+    "journeys:macOS arm64:1/6": "missing",
+    "journeys:macOS arm64:2/6": "missing",
+    "journeys:macOS arm64:3/6": "missing",
+    "journeys:macOS arm64:4/6": "missing",
+    "journeys:macOS arm64:5/6": "missing",
+    "journeys:macOS arm64:6/6": "missing",
+    "journeys:Windows x64:1/6": "missing",
+    "journeys:Windows x64:2/6": "missing",
+    "journeys:Windows x64:3/6": "missing",
+    "journeys:Windows x64:4/6": "missing",
+    "journeys:Windows x64:5/6": "missing",
+    "journeys:Windows x64:6/6": "missing"
+   },
+   "partial": [
+    "essentials:Linux x64",
+    "essentials:Windows x64",
+    "essentials:macOS arm64"
+   ],
+   "carried": {}
+  },
+  {
+   "date": "2026-12-03T03:44:39Z",
+   "commit": "38614f2573f83069cc2c611d8d28a910ec4f4073",
+   "version": "1.0.0",
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/47018011627",
+   "result": "failed",
+   "release": "passed",
+   "release_parts": [
+    "unit",
+    "essentials"
+   ],
+   "systems": {
+    "linux": {
+     "unit": "passed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    },
+    "macos": {
+     "unit": "passed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    },
+    "windows": {
+     "unit": "passed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    }
+   },
+   "shards": {
+    "unit:linux": "passed",
+    "unit:macos": "passed",
+    "unit:windows": "passed",
+    "essentials:Windows x64": "passed",
+    "essentials:macOS arm64": "passed",
+    "essentials:Linux x64": "passed",
     "journeys:Linux x64:1/6": "missing",
     "journeys:Linux x64:2/6": "missing",
     "journeys:Linux x64:3/6": "missing",
