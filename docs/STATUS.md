@@ -105,6 +105,12 @@ where it is written; the source is the record, this list is the index.
 
 ## Open items
 
+- **Releases 1.0.1, 1.0.2 and 1.0.3 (2026-12-03), published by hand** from their Desktop app builds (the release
+  gate refuses without the full CI): SHA256SUMS, no attestations. Never seen on a real Windows desktop: the setup
+  over 1.0.1, the 1.0.2 updater (first real run: 1.0.2 to 1.0.3 in the app), the start window, long messages over
+  stdin, the sign-in terminal, Antigravity CLI, the Windsurf and VS Code configs, the setup failure card. Agents
+  run live only with Claude Code and Codex (the 1.0.3 agent audit). PETG and ASA have no sourced Poisson's ratio.
+  Next: a bug-fix release from the full Nightly on `v1.0.3`.
 - **Untracked in the main checkout, in no commit on any branch:** `scripts/ui_headless.sh` and
   `scripts/headless/Dockerfile` (2026-11-25; journeys on a virtual screen in a Linux container). Commit them on a
   branch or delete them on purpose.

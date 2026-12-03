@@ -603,7 +603,8 @@ def build() -> MCPServer:
     @mcp.tool(annotations=RO, meta=ALWAYS)
     async def form_overview() -> dict:
         """Get an overview of Form Studio: engine, slicer, printer, available recipes, existing projects, the bench
-        URL, and workflow: the calls each kind of request starts with. Start here."""
+        URL, the optional modules that are installed and the ones that are not (strength, Blender, FreeCAD, mesh to
+        CAD, boards, study library...), and workflow: the calls each kind of request starts with. Start here."""
         st = studio()
         def go():
             env = st.environment()

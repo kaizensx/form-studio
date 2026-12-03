@@ -21,8 +21,10 @@ can be set up for: parametric CAD (always on), mechanical parts, mesh to CAD, ph
 (FreeCAD and OpenSCAD) and, last and optional, 3D printing (one slicer). Each card names what it installs, and the total
 download updates as you tick. **Your agent** picks who designs with you: an agent app, a model API key or a local model.
 **Set up** then installs only what you chose, one item after another, with every command in the log; it pauses only
-when you have to sign in or download something, and carries on once that is done. Nothing is downloaded before that
-step. Change any of it later in Settings › General › Set up for.
+when you have to sign in or download something yourself, and carries on once that is done. An item that cannot be
+installed never pauses it: the run finishes, and a card under it names each item that did not install, with why,
+**Retry**, **Skip**, its download page or the command to run by hand, and **Retry all**. Nothing is downloaded before
+that step. Change any of it later in Settings › General › Set up for.
 
 ### It does not open
 

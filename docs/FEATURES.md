@@ -703,7 +703,8 @@ answer stops changing. The full method and the verification table are in [STRENG
 - **Singularities are named.** Stress at a sharp inside corner, or at the edge of a rigid support where it keeps
   growing, is listed with its location and growth and left out of the verdict.
 - **Sourced materials.** Young's modulus, Poisson's ratio, yield and density come with their documents; nothing is
-  defaulted.
+  defaulted. PLA, ABS, PC, nylon, PMMA and PEEK have a sourced Poisson's ratio; for PETG and ASA, which have none, the
+  study's setup asks for the value from your datasheet and keeps it as given by you.
 - **Verified.** Sixteen cases, each quantity within its tolerance: beams, a plate with a hole, a thick cylinder,
   NAFEMS LE1 and LE10, frequencies, Euler buckling, heat through a wall and a pipe, thermal stress.
 - **Curved elements.** Mid-side nodes lie on the geometry, so fillets and bores are curved in the model.
@@ -997,9 +998,9 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 - **A sourced materials library** (`form/material_data.py`, read through `form/material_library.py`): density,
   Young's modulus, Poisson's ratio, yield and ultimate strength, elongation, thermal expansion and conductivity, heat
   deflection, for 10 printing filaments and 18 engineering metals, plastics and woods. Every value carries its source
-  document, URL, the line it was read from and the date it was read (2026-11-28). Printed filaments carry the
+  document, URL, the line it was read from and the date it was read (2026-11-28; Poisson's ratios of PLA, ABS, PC, nylon, PMMA, PEEK and copper 2026-12-03). Printed filaments carry the
   manufacturer's X-Y and Z specimen values and the Z knock-down that follows from them (labelled modelled). A value no
-  source gave is reported as unsourced (PLA's Poisson's ratio, PTFE's tensile modulus, ...), never filled in.
+  source gave is reported as unsourced (PETG's Poisson's ratio, PTFE's tensile modulus, ...), never filled in.
 - **In the window:** the grams on the size line, pressed, show the centre of mass and the principal axes on the
   part and a glass readout with the mass, its material and density source, the centre, the principal moments and one
   line per part; the same toggle is in Analyze. Concept cards show each concept's mass and material.

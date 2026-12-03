@@ -22,10 +22,15 @@ verification table: `references/strength.md`.
 3. **Hold it the way it is held.** `fixed` for a face that is clamped or glued, `pin` for a hole on a shaft or a bolt
    that may turn, `roller` for a face resting on a surface or a symmetry plane, `hold` for single directions. The
    supports together must stop the part moving and turning as a whole, or the study is refused.
-4. **Give the material.** `material="AL-6061"` reads Young's modulus, Poisson's ratio, yield and density with their
-   sources. When a value is missing the study says which; give it with where it is from
-   (`{"key": "PLA", "poisson": 0.35, "source": "..."}`), and say that it is assumed when you have no source. Without a
-   yield strength there is no safety factor: do not make one up from a typical number.
+4. **Give the material.** When the person has not said what it is made of and the design has no material, ask
+   (`ask_user` with the likely choices): the material decides the answer, so never pick one silently.
+   `material="AL-6061"` reads Young's modulus, Poisson's ratio, yield and density with their sources (PLA, ABS, PC,
+   nylon, PMMA, PEEK, the metals and POM have a sourced Poisson's ratio). When a value is missing the study says which
+   (PETG and ASA have no sourced Poisson's ratio); give it with where it is from
+   (`{"key": "PETG", "poisson": 0.38, "source": "<datasheet, page>"}`), and say that it is assumed when you have no
+   source. Without a yield strength there is no safety factor: do not make one up from a typical number.
+   `form_overview` says whether the Strength module is installed; when it is not, the study refuses: tell the person
+   what it adds (Settings › Modules installs it).
 5. **Run and wait.** `strength_study(...)` starts it in the background; `get_strength_study(project, study,
    wait_s=60)` returns it. A typical bracket takes 10 to 30 s.
 6. **Read the result in this order:**
