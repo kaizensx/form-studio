@@ -544,5 +544,18 @@ class ClosingForAnUpdate(unittest.TestCase):
         self.assertEqual(calls, [["taskkill", "/F", "/T", "/PID", "12"]])
 
 
+class UpdateSheetStaysInTheApp(unittest.TestCase):
+    """The update chip, the palette and About open the update sheet. For the packaged app its button downloads the update
+    in the app and opens Settings › Setup & Updates (Restart to update); it never sends you to a browser download."""
+
+    def test_packaged_button_downloads_in_the_app(self):
+        qml = (Path(__file__).resolve().parent.parent / "form" / "app" / "qml" / "Form" / "UpdateSheet.qml").read_text(encoding="utf-8")
+        i = qml.index("function accept()")
+        body = qml[i:qml.index("}", qml.index("Store.installUpdate()", i))]
+        self.assertIn('"/updates/download"', body)
+        self.assertIn('openSettings("updates")', body)
+        self.assertNotIn("openLink", body)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,8 @@
 import QtQuick
 import FormNative
 
-// A newer FORM release exists. Shows its notes and gets it: the packaged app opens its download; a pip / uv / source
+// A newer FORM release exists. Shows its notes and gets it: the packaged app downloads it in the app and opens
+// Settings › Setup & Updates, where Restart to update puts it in place (never a browser download); a pip / uv / source
 // install runs its upgrade command here ("Update now") with the output shown, then asks for a restart. Nothing is
 // upgraded until the button is pressed, and the command that runs is the one shown.
 Column {
@@ -18,7 +19,7 @@ Column {
     property int sheetWidth: Theme.sheetM
     spacing: 14
     function accept() {
-        if (packaged) Bridge.openLink(u.download.url)
+        if (packaged) Store.post("/updates/download", {}).then(function () { Store.openSettings("updates") }, Store.fail)
         else if (phase === "done") Qt.quit()
         else if (phase !== "running") Store.installUpdate()
     }
@@ -29,8 +30,8 @@ Column {
             onClicked: { Store.updateHidden = true; Store.openSheet(null) } }
         Btn { visible: us.phase === "running"; icon: "x"; text: "Cancel"; onClicked: Store.cancelUpdate() }
         Btn { objectName: "updatePrimary"; kind: "primary"; busy: us.phase === "running"; keys: "Return"
-            icon: us.packaged ? "external_link" : us.phase === "done" ? "power" : "download"
-            text: us.packaged ? (us.u && us.u.download && us.u.download.name ? "Download " + us.u.download.name : "Open the download page")
+            icon: us.packaged ? "download" : us.phase === "done" ? "power" : "download"
+            text: us.packaged ? "Download the update"
                 : us.phase === "running" ? "Updating…" : us.phase === "done" ? "Quit Form Studio" : us.phase === "idle" ? "Update now" : "Try again"
             onClicked: us.accept() } }
 
