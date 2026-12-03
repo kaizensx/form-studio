@@ -189,3 +189,39 @@ jobs:
           name: ${{ matrix.asset }}
           path: ${{ matrix.asset }}
           if-no-files-found: error
+      - name: Installer (Windows)
+        # The signed (or unsigned) dist\FORM above, wrapped by Inno Setup (packaging/windows/form-studio.iss): a per-user
+        # setup, no admin. FormStudio-<version>-windows-x64-setup.exe, plus the same file as
+        # FormStudio-windows-x64-setup.exe so releases/latest/download/ links (README, site, Discord) never change. The
+        # zip above stays, for portable use and the in-app updater.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup's ISCC.exe was not found at $iscc" }
+          $v = (Select-String -Path form\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+          $num = ($v -split '[^0-9.]')[0]
+          & $iscc /Qp "/DAppVersion=$v" "/DAppVersionNum=$num" "/DBundleDir=$PWD\dist\FORM" "/DOutputDir=$PWD\dist\setup" packaging\windows\form-studio.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          $setup = "dist\setup\FormStudio-$v-windows-x64-setup.exe"
+          if (-not (Test-Path $setup)) { throw "no installer at $setup" }
+      - name: Sign the installer (Windows, with the Authenticode secrets; unsigned without them)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          CERT_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: |
+          scripts/ci/sign_windows.sh dist/setup
+          cp dist/setup/FormStudio-*-windows-x64-setup.exe dist/setup/FormStudio-windows-x64-setup.exe
+          ls -la dist/setup
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Windows'
+        with:
+          name: FORM-windows-x64-setup
+          path: dist/setup/FormStudio-*setup.exe
+          if-no-files-found: error

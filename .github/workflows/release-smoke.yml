@@ -85,6 +85,39 @@ jobs:
           A="$RUNNER_TEMP/rel/$APP"; [ -e "$A" ] || A="$RUNNER_TEMP/rel/FORM.app"   # releases before 1.1 shipped FORM.app
           $RUN uv run --no-project --python 3.12 --with "mcp>=2.3,<3" --with numpy python scripts/smoke_packaged.py "$A" \
             | tee "$RUNNER_TEMP/smoke.txt"
+      - name: Install and uninstall with the Windows installer
+        # The setup.exe attached since 1.0.1 (packaging/windows/form-studio.iss), silent and per user: FORM.exe must be
+        # in the install folder, and gone after the uninstaller. A release without an installer skips this.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.dl.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "$env:RUNNER_TEMP\setup"; New-Item -ItemType Directory -Force $dir | Out-Null
+          gh release download $env:TAG -R $env:GITHUB_REPOSITORY -p FormStudio-windows-x64-setup.exe -D $dir
+          if ($LASTEXITCODE -ne 0) { Write-Output "$env:TAG has no Windows installer; skipping."; exit 0 }
+          $setup = "$dir\FormStudio-windows-x64-setup.exe"
+          if (Test-Path "$env:RUNNER_TEMP\rel\SHA256SUMS") {
+            $want = (Select-String -Path "$env:RUNNER_TEMP\rel\SHA256SUMS" -Pattern ' FormStudio-windows-x64-setup\.exe$').Line.Split(' ')[0]
+            $got = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLower()
+            if ($want -and $want -ne $got) { throw "the installer's SHA-256 does not match SHA256SUMS" }
+          }
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/NORESTART',"/LOG=$dir\install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$dir\install.log" -Tail 40; throw "setup exited with $($p.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\Form Studio"
+          if (-not (Test-Path "$app\FORM.exe")) { throw "FORM.exe is not in $app" }
+          if (-not (Test-Path "$app\_internal")) { throw "_internal is not in $app" }
+          Write-Output "Installed: $app\FORM.exe"
+          $un = Get-ChildItem $app -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $un) { throw "no uninstaller in $app" }
+          Start-Process -FilePath $un.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          # the uninstaller hands over to a copy of itself in the temp folder: wait for the files to go
+          for ($i = 0; $i -lt 60 -and (Test-Path "$app\FORM.exe"); $i++) { Start-Sleep -Seconds 2 }
+          if (Test-Path "$app\FORM.exe") { throw "FORM.exe is still in $app after uninstalling" }
+          Write-Output "Uninstalled."
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

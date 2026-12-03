@@ -5,8 +5,9 @@ name: Desktop app
 # (a fix is a patch release, vX.Y.Z+1) attaches them to a draft release; no other tag builds or publishes anything
 # (docs/RELEASING.md). The release job (tags only) also writes the notes from the tag's CHANGELOG.md
 # section, attaches SHA256SUMS and an SPDX SBOM of the source tree, and signs build provenance and SBOM attestations
-# for the four bundles (verify with `gh attestation verify <file> --repo kaizensx/form-studio`), and a CycloneDX SBOM
-# of the app as built plus the module lock it pins (scripts/ci/sbom.py), attested too.
+# for the four bundles and the Windows installer (verify with `gh attestation verify <file> --repo
+# kaizensx/form-studio`), and a CycloneDX SBOM of the app as built plus the module lock it pins (scripts/ci/sbom.py),
+# attested too.
 # A version tag is published only when the release gate passes on its commit (scripts/ci/release_gate.py, job
 # "Release gate"): the release job needs it, so a refused tag builds but publishes nothing.
 on:
@@ -98,7 +99,9 @@ jobs:
         run: |
           ls -la
           test "$(find . -maxdepth 1 -name 'FORM-*' | wc -l)" -eq 4
-          sha256sum FORM-* > SHA256SUMS
+          # the Windows installer, versioned and under the fixed name the download links use (app-build.yml)
+          test "$(find . -maxdepth 1 -name 'FormStudio-*-setup.exe' | wc -l)" -eq 2
+          sha256sum FORM-* FormStudio-*-setup.exe > SHA256SUMS
           cat SHA256SUMS
       - name: Build provenance attestations
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

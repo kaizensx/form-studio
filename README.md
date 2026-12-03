@@ -11,7 +11,7 @@ Open source, AGPL-3.0 licensed, on your own computer: macOS, Windows and Linux.<
 <p align="center">
   <a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-macos-arm64.zip"><img src="docs/readme/download-macos-arm64.svg" width="168" height="56" alt="Download for macOS, Apple silicon"></a>
   <a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-macos-x64.zip"><img src="docs/readme/download-macos-x64.svg" width="168" height="56" alt="Download for macOS, Intel"></a>
-  <a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip"><img src="docs/readme/download-windows-x64.svg" width="168" height="56" alt="Download for Windows, x64"></a>
+  <a href="https://github.com/kaizensx/form-studio/releases/latest/download/FormStudio-windows-x64-setup.exe"><img src="docs/readme/download-windows-x64.svg" width="168" height="56" alt="Download for Windows, x64"></a>
   <a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-linux-x64.tar.gz"><img src="docs/readme/download-linux-x64.svg" width="168" height="56" alt="Download for Linux, x64"></a>
 </p>
 
@@ -1082,7 +1082,11 @@ form app
 <summary><b>Windows</b> &nbsp;·&nbsp; 10 and 11</summary>
 <br>
 
-Download [`FORM-windows-x64.zip`](https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip), unzip it and run `FORM.exe`; in SmartScreen choose **More info** › **Run anyway**. Or from a terminal:
+Download [`FormStudio-windows-x64-setup.exe`](https://github.com/kaizensx/form-studio/releases/latest/download/FormStudio-windows-x64-setup.exe) and run the setup. It installs for your user, without admin rights, and adds Form Studio to the Start menu. While the app is unsigned, SmartScreen asks first: choose **More info** › **Run anyway**.
+
+Portable: [`FORM-windows-x64.zip`](https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip). Extract all first, then run `FORM.exe`; it needs the `_internal` folder next to it, so it does not start from inside the zip.
+
+Or from a terminal:
 
 ```powershell
 uv tool install --python 3.12 "form-studio[all] @ git+https://github.com/kaizensx/form-studio"

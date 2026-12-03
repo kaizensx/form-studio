@@ -4,6 +4,7 @@
 
 Fixes for the first setup on Windows.
 
+- **A Windows installer.** `FormStudio-windows-x64-setup.exe` installs Form Studio for your user, without admin rights, with a Start menu entry, an optional desktop shortcut and an uninstaller in Apps & features. Updating keeps your projects and settings. The zip stays for a portable copy: extract all first, because `FORM.exe` needs the `_internal` folder next to it.
 - **Claude Code finds Form Studio on Windows.** Setup registered Form Studio's tools with the path in single quotes, which Windows keeps as part of the path, so Claude Code could not start them and setup reported it could not find them. Setup now quotes the path the Windows way and repairs a registration that has the quotes. The same applies to Codex.
 - **No more console windows.** On Windows, every program Form Studio starts in the background (installers, checks, engines) now runs without opening a console window.
 - **The study library installs on Windows.** Two files in the library pack had a ":" in their folder name, which Windows does not allow. The pack is fixed on GitHub (form-library 1.0.1), so this works in 1.0.0 too.
