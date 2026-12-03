@@ -137,7 +137,12 @@ def installed_folders(cfg: dict) -> list[dict]:
 def _smoke_argv(aid: str, exe: str) -> list[str] | None:
     if aid.startswith("slicer."):
         return [exe, "--help"]
-    if aid in ("openscad", "freecad", "blender"):
+    if aid == "freecad":                                 # its command-line program, never the window one (no Dock icon)
+        from ..cad_bridges import headless_freecad
+        return [headless_freecad(exe), "--version"]
+    if aid == "blender":                                 # headless: Blender never opens its window for this
+        return [exe, "-b", "--version"]
+    if aid == "openscad":
         return [exe, "--version"]
     if aid == "kicad":
         return [exe, "version"]

@@ -446,9 +446,9 @@ endsolid c
 """
 
 
-def _run(cmd: list, timeout: float, cwd: str | None = None) -> tuple[int, str]:
+def _run(cmd: list, timeout: float, cwd: str | None = None, env: dict | None = None) -> tuple[int, str]:
     r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, timeout=timeout, cwd=cwd,
-                       stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+                       stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace", env=env)
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
@@ -500,13 +500,14 @@ def quick_smoke(aid: str, exe: str, cfg: dict | None = None, budget: float = SMO
                 return "FORM_OK" in out, "it started and ran a script" if "FORM_OK" in out else out.strip()[-200:]
             if aid == "freecad":
                 (w / "t.py").write_text("import FreeCAD, Part\nprint('FORM_OK', Part.makeBox(1, 1, 1).Volume)\n", encoding="utf-8")
-                code, out = _run([exe, str(w / "t.py")], left(), cwd=d)
+                from ..cad_bridges import headless_freecad
+                code, out = _run([headless_freecad(exe), str(w / "t.py")], left(), cwd=d)
                 return "FORM_OK" in out, "it ran a script" if "FORM_OK" in out else out.strip()[-200:]
             if aid == "freerouting":
                 from ..board import specctra
                 java = specctra._java(exe, cfg) if exe.lower().endswith(".jar") else None
                 cmd = ([java or "java", "-jar", exe] if exe.lower().endswith(".jar") else [exe]) + ["-help"]
-                code, out = _run(cmd, left())
+                code, out = _run(cmd, left(), env=specctra.quiet_env())     # no window, no Dock icon
                 return bool(out.strip()), "it started" if out.strip() else "it printed nothing"
     except subprocess.TimeoutExpired:
         return False, f"it did not finish within {budget:g} s"
