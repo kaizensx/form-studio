@@ -7,6 +7,10 @@ Fixes for the first setup on Windows.
 - **Claude Code finds Form Studio on Windows.** Setup registered Form Studio's tools with the path in single quotes, which Windows keeps as part of the path, so Claude Code could not start them and setup reported it could not find them. Setup now quotes the path the Windows way and repairs a registration that has the quotes. The same applies to Codex.
 - **No more console windows.** On Windows, every program Form Studio starts in the background (installers, checks, engines) now runs without opening a console window.
 - **The study library installs on Windows.** Two files in the library pack had a ":" in their folder name, which Windows does not allow. The pack is fixed on GitHub (form-library 1.0.1), so this works in 1.0.0 too.
+- **`claude` works in your own terminal.** The Claude Code installer for Windows does not add its folder to PATH. Setup now adds it to your user PATH once Claude Code is installed or found, and says to reopen a terminal that was already open. On macOS and Linux, and for Codex and Gemini CLI installed with npm, the setup row gives the one line to run when the folder is missing from your PATH.
+- **No dead end when an agent cannot be set up.** When adding Form Studio's tools to Claude Code, Codex or another agent does not work, the row shows the exact command for this installation, ready to copy, and the guide that explains it.
+- **The setup clock stops while it waits for you.** A step that needs you (a download page, a sign-in, a command) reads "Waiting for you", lets every other step finish first, and the elapsed time pauses until you act or press Skip.
+- **Study library names are made safe on Windows.** Any file or folder name Windows does not accept is renamed when the library is unpacked, so a future pack cannot fail the same way.
 
 ## 1.0.0 (2026-12-02)
 

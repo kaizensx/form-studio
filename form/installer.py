@@ -902,7 +902,8 @@ def manual(sw: Software, platform: str | None = None, ctx: dict | None = None) -
 # ---- the registry as the app, CLI and MCP see it --------------------------------------------------------------------
 
 def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] | None = None) -> list[dict]:
-    """Detect everything (or `only` these ids) and describe it. Read-only."""
+    """Detect everything (or `only` these ids) and describe it. Read-only, with one exception: on Windows, Claude Code
+    or an npm CLI found in a folder missing from the user PATH puts that folder on it (path_note, form/userpath.py)."""
     from . import use as use_mod
     ctx: dict = {"cfg": cfg}
     home = str(Path.home())
