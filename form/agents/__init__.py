@@ -4,6 +4,7 @@ CLI agents run a CLI headless on the user's own account; API agents (api.py) tal
 Form Studio's tools and need no CLI (providers.py lists them)."""
 from __future__ import annotations
 
+from .antigravity import Antigravity
 from .api import all_api_adapters, sync
 from .base import Adapter, Parser, Run
 from .claude import Claude
@@ -14,9 +15,9 @@ from .gemini import Gemini
 from .opencode import OpenCode
 from .qwen import Qwen
 
-ADAPTERS: dict[str, Adapter] = {a.id: a for a in (Claude(), Codex(), Gemini(), Cursor(), OpenCode(), Qwen(), Copilot(),
-                                                  *all_api_adapters())}
-CLI_IDS = ("claude", "codex", "gemini", "cursor", "opencode", "qwen", "copilot")
+ADAPTERS: dict[str, Adapter] = {a.id: a for a in (Claude(), Codex(), Antigravity(), Gemini(), Cursor(), OpenCode(), Qwen(),
+                                                  Copilot(), *all_api_adapters())}
+CLI_IDS = ("claude", "codex", "antigravity", "gemini", "cursor", "opencode", "qwen", "copilot")
 
 
 def refresh(adapters: dict | None = None) -> dict:

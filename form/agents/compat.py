@@ -19,13 +19,14 @@ TESTED: dict[str, tuple[str, str]] = {
     "opencode": ("1.19.6", "1.19.x"),         # `opencode run --help` and its run command's source
     "qwen": ("0.28.0", "0.28.x"),             # `qwen --help` and its stream-json output adapter
     "copilot": ("1.0.113", "1.0.x"),          # `copilot --help` and `copilot help permissions`
+    "antigravity": ("1.5.23", "1.5.x"),       # `agy --help` and live runs up to the account's own error
 }
 
 # what a CLI prints when it does not know a flag or a value Form Studio passed (clap, commander, yargs, argparse)
 FLAG_ERRORS = re.compile(
     r"unexpected argument|unknown (?:option|argument|flag|command)|unrecognized (?:option|argument|arguments)"
     r"|invalid value .{0,40}for|no such (?:option|flag|subcommand)|found argument .{0,80} which wasn't expected"
-    r"|error: unknown|not a valid (?:option|flag)|did you mean", re.I)
+    r"|error: unknown|not a valid (?:option|flag)|did you mean|flags? provided but not defined", re.I)
 
 _VERSIONS: dict = {}
 

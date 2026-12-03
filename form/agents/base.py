@@ -133,6 +133,11 @@ class Parser:
         """Called once the CLI's output has ended: events still owed (for CLIs without a final event)."""
         return []
 
+    def silence_limit(self) -> float | None:
+        """Seconds the CLI's output may stay silent at this point of the run before Form Studio stops it as stuck
+        (form/chat.py _stall_watch), or None: no limit. Only a parser that overrides this gets a watch."""
+        return None
+
 
 class Adapter:
     id = ""

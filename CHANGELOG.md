@@ -3,6 +3,7 @@
 ## 1.0.2 (unreleased)
 
 - **Agents answer long messages on Windows.** Gemini CLI said "input too long" to a two-word message because Form Studio's instructions went on the command line, which Windows caps at 8191 characters for npm-installed agents; every agent CLI now gets the instructions and the message on stdin or in a file, and a command line that is still too long fails with a plain message.
+- **Antigravity CLI in the chat.** Google's agent for your Google account (Google AI Pro and Ultra plans) is a chat agent: pick "Antigravity CLI (Google)" for a conversation, with the models `agy models` lists and their efforts. It gets Form Studio's tools for that conversation only (your Antigravity settings are not changed), shell commands and file writes are denied, an account or sign-in problem is said plainly with what to do, and a run that goes silent after its reply is stopped with a message instead of waiting forever.
 - **Codex no longer loops on a model your account cannot use.** When Codex's own setting names such a model, the conversation now moves to another model Codex lists, instead of going back to the same setting and failing again.
 
 ## 1.0.1 (2026-12-03)

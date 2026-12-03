@@ -5,7 +5,7 @@ Form Studio is an open-source desktop app for macOS, Windows and Linux. You desc
 ## What you need
 
 - **A computer running** macOS (Apple silicon or Intel), Windows 10 or 11 (x64), or Linux x64 (glibc 2.35 or newer).
-- **Someone to design with you.** An agent app (Claude Code, Codex, Gemini CLI, Cursor CLI, OpenCode, Qwen Code or GitHub Copilot CLI), a model API key (Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek or Groq) or a local model (Ollama, LM Studio or llama.cpp). You can also work without an agent: **Start blank** opens an empty design.
+- **Someone to design with you.** An agent app (Claude Code, Codex, Antigravity CLI, Gemini CLI, Cursor CLI, OpenCode, Qwen Code or GitHub Copilot CLI), a model API key (Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek or Groq) or a local model (Ollama, LM Studio or llama.cpp). You can also work without an agent: **Start blank** opens an empty design.
 - **Nothing else.** A 3D printer and a slicer are optional. The first start installs what is missing after asking you.
 
 ## Install on macOS
