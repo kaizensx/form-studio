@@ -560,30 +560,37 @@ class ApplyAndRollback(Base):
                 "sums_url": sums.as_uri(), "release": {"notes": "x"}}, arc
 
     def test_download_check_stage_apply_then_roll_back(self):
+        # the whole path, from the release to the swap and back (the helper itself: tests/test_appupdate_apply.py)
         info, arc = self.make_release()
         got = appupdate.prepare(self.cfg, info)
         self.assertTrue(Path(got["staged"]).is_dir())
         current = self.tmp / "installed" / "Form Studio"
         current.mkdir(parents=True)
         (current / "form").write_text("old\n", encoding="utf-8")
+        d = Path(self.cfg["data"]["dir"]) / ".updates"
+
+        def swap(fn):
+            p = subprocess.Popen(["true"])                                 # the app: a process that has ended
+            p.wait()
+            with mock.patch.object(appupdate, "current_location", return_value=current), \
+                    mock.patch.object(sys, "executable", str(current / "form")):
+                out = fn(self.cfg, start=False, pid=p.pid)
+            r = subprocess.run(["/bin/sh", out["script"]], env=appupdate.helper_env(), cwd=str(d), timeout=60,
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, (d / appupdate.LOG).read_text(encoding="utf-8"))
+            return out
         with mock.patch.object(appupdate, "current_location", return_value=current):
             with self.assertRaises(appupdate.UpdateError):
                 appupdate.apply(self.cfg, busy="a design is building")             # never mid-job
-            out = appupdate.apply(self.cfg, start=False)
-        script = Path(out["script"])
-        text = script.read_text(encoding="utf-8")
-        self.assertIn("kill -0", text)
-        # run the swap part only (the launch line would start an app): every line but the last
-        body = "\n".join(line for line in text.splitlines() if not line.startswith(("'", "open ")))
-        subprocess.run(["/bin/sh", "-c", body.replace(f"kill -0 {os.getpid()}", "false")], check=True, timeout=30)
+        swap(appupdate.apply)
         self.assertEqual((current / "form").read_text(encoding="utf-8"), "new\n")
-        st = appupdate.status(self.cfg)
-        self.assertEqual(st["previous"]["version"], updates.__version__)
-        with mock.patch.object(appupdate, "current_location", return_value=current):
-            out = appupdate.rollback(self.cfg, start=False)
-        text = Path(out["script"]).read_text(encoding="utf-8")
-        body = "\n".join(line for line in text.splitlines() if not line.startswith(("'", "open ")))
-        subprocess.run(["/bin/sh", "-c", body.replace(f"kill -0 {os.getpid()}", "false")], check=True, timeout=30)
+        here = updates.__version__
+        with mock.patch.object(updates, "__version__", "9.9.9"):                     # the new version's first start
+            st = appupdate.status(self.cfg)
+            self.assertEqual(st["previous"]["version"], here)
+            self.assertEqual(st["outcome"]["state"], "ok")
+            self.assertIsNone(st["pending"])
+            swap(appupdate.rollback)
         self.assertEqual((current / "form").read_text(encoding="utf-8"), "old\n")
 
     def test_a_wrong_hash_or_no_sums_is_refused(self):
@@ -672,10 +679,10 @@ class ApplyAndRollback(Base):
             self.assertEqual(appupdate.reconcile(self.cfg), ["pending"])
 
     def test_windows_helper_waits_swaps_and_restores_on_failure(self):
-        s = appupdate._win_script(42, Path("C:/A/Form Studio"), Path("C:/U/new"), Path("C:/U/prev"), 'start "" x')
-        self.assertIn('tasklist /FI "PID eq 42"', s)
-        self.assertIn('move "C:/A/Form Studio" "C:/U/prev"', s)
-        self.assertIn('|| (move "C:/U/prev" "C:/A/Form Studio"', s)
+        s = appupdate.win_swap_script()
+        self.assertIn('tasklist /FI "PID eq %FU_PID%"', s)
+        self.assertIn('move "%FU_APP%" "%FU_OLD%"', s)
+        self.assertIn('move "%FU_OLD%" "%FU_APP%"', s)
 
 
 # ---- module updates ------------------------------------------------------------------------------------------------

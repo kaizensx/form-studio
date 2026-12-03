@@ -2409,7 +2409,14 @@ QtObject {
         }, function () { _updatePoll.restart() })
     }
     function checkUpdates(force) {
-        return get("/updates" + (force ? "?force=1" : "")).then(function (u) { update = u; return u }, function () {})
+        return get("/updates" + (force ? "?force=1" : "")).then(function (u) {
+            update = u
+            // the first start after an update was put in place, or could not be (its helper's log says why; once)
+            var o = u ? u.apply_outcome : null
+            if (o && o.state === "failed") toast(o.text, "Settings › Setup & Updates has Retry and the installer.", true)
+            else if (o && o.state === "ok") toast(o.text, "")
+            return u
+        }, function () {})
     }
     // ── design review on demand (skills workstream) ─────────
     // Sends the design-review approach (silhouette / relationships / details, three passes, six-criterion rubric)

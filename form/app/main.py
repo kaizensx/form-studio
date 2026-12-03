@@ -583,13 +583,18 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGINT, lambda *_: app.quit())
     tick = QTimer(); tick.start(250); tick.timeout.connect(lambda: None)     # let Python see Ctrl+C
     app.exec()
+    from .. import appupdate
+    # closing to put an update in place: the helper is waiting for this process to end. End its child processes now
+    # (they would hold the app folder on Windows) and make sure the process ends within seconds, whatever still runs.
+    appupdate.exit_guard()
     slog.close(code["rc"])
     use["end"]()
     httpd.shutdown()
     if getattr(st, "chat", None) is not None:        # end agent runs and their tool servers with the app
-        st.chat.shutdown()
+        st.chat.shutdown(5.0 if appupdate.restarting() else 15.0)
     st.stop_jobs()                                   # running jobs end as cancelled, not as a kernel crash
     st.kernel.shutdown()                             # for good: a job still running in a thread starts no worker again
+    appupdate.finish_exit(code["rc"])                # an update waits: end now, no interpreter clean-up in the way
     return code["rc"]
 
 

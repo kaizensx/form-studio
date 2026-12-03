@@ -11,7 +11,29 @@ from setup_plan import crop, open_page, tag
 
 def run(ui):
     t = tag(ui)
+    # the last update could not be put in place (what the helper's log said, as appupdate._settle records it): the page
+    # says why, offers the installer, and the note goes when dismissed
+    import json
+    from pathlib import Path
+
+    from form import appupdate
+    r = appupdate.root(ui.studio.cfg)
+    r.mkdir(parents=True, exist_ok=True)
+    (r / appupdate.OUTCOME).write_text(json.dumps({
+        "state": "failed", "action": "apply", "version": "1.9.0", "from": "1.0.0", "reason": "x", "announced": True,
+        "text": "The update to 1.9.0 could not be put in place: The app folder is still in use by another program. "
+                "Your version is unchanged."}), encoding="utf-8")
     page = open_page(ui)
+    note = ui.wait_until(lambda: ui.find(name="setupUpdateFailed"), 20, "the failed update's note")
+    ui.scroll_to(note, 0.1)
+    ui.wait_until(lambda: any("could not be put in place" in s for s in ui.texts(note)), 20, "why it failed")
+    ui.check(any("unchanged" in s for s in ui.texts(note)), f"says nothing changed: {ui.texts(note)}")
+    ui.check(ui.find(name="setupInstallerLink") is not None, "a way to the installer or the release page")
+    ui.settle(300)
+    crop(ui, note, f"update-failed-{t}")
+    ui.click(ui.item("setupDismissUpdate"))
+    ui.wait_until(lambda: not ui.find(name="setupUpdateFailed"), 20, "the note goes when dismissed")
+    ui.check(not Path(r / appupdate.OUTCOME).exists(), "dismissed for good")
     up = ui.wait_until(lambda: ui.find(name="setupUpdates"), 20, "the Updates group")
     ui.scroll_to(up, 0.1)
     ui.wait_until(lambda: ui.js("Store.update") is not None, 30, "the update check (a fake release)")

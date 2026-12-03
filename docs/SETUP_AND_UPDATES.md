@@ -93,9 +93,33 @@ says why it was broken. Your own copies are never touched.
   `codesign --verify --deep --strict` (and `spctl` for a Developer ID signature), on Windows the executable's
   Authenticode status. A signature that is there and does not verify refuses the update; an unsigned artifact is
   accepted on its SHA-256 and the page says it is not signed. **Restart to update** is refused while a design builds or
-  an install runs; a small helper waits for the app to close, keeps the running copy as the previous version, puts the
-  new one in its place and starts it. **Roll back** does the same the other way. A source checkout or a pip/uv
-  install keeps its upgrade command.
+  an install runs. The page says "Closing Form Studio to put X in place…", the app closes, and a small helper waits
+  for it to end, keeps the running copy as the previous version, puts the new one in its place and starts it.
+  **Roll back** does the same the other way. A source checkout or a pip/uv install keeps its upgrade command.
+- **How the helper puts it in place** (`form/appupdate.py`):
+  - It runs in `<data>/.updates/` (or the temp folder), never in the app folder. Windows does not move a folder that a
+    running process uses as its working folder, and an app started from Explorer or a shortcut has its own folder as
+    its working folder.
+  - As it closes for an update, the app ends its own child processes (CAD kernel workers, agents and the tool servers
+    they started) and then ends for certain, even if a thread is still running. The helper waits for it. It ends an
+    app that is still closing after a minute. If the app never starts to close, the helper changes nothing.
+  - Windows, a copy from the zip: the app folder is renamed aside within its own parent, then the new copy takes its
+    place. A move is retried for up to 90 seconds while something still holds the folder: a tool server, Defender, or
+    OneDrive. The new copy is copied with `robocopy` when a move keeps failing (for example, across drives).
+  - Windows, a copy from the installer (`unins000.exe` next to `FORM.exe`, or the installer's entry in the registry
+    names the folder): the update downloads the new `FormStudio-<version>-windows-x64-setup.exe` and runs it silently
+    (`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS`) into the same folder. Apps &
+    features and the shortcuts stay right. No earlier copy is kept to roll back to.
+  - On Windows the helper gets its paths from the environment, not from its text, so a folder name in any language
+    reaches it intact.
+  - Every step goes to `<data>/.updates/apply-update.log` (the run before is kept as `apply-update.log.1`). When a step
+    fails, the old copy goes back and starts again. On that start the app says why: "The update to X could not be put
+    in place: … Your version is unchanged." Settings › Setup & Updates shows the same, with **Retry** and **Download
+    the installer** (Windows) or the release page.
+  - Nothing is recorded as done before the helper says so. `pending.json` stays until the new version runs, so a
+    failed update can be retried without downloading it again. `previous.json` is written by the new version on its
+    first start. While the helper works, `applying.json` says what it does. Staged folders that are not newer than the
+    running version are deleted.
 - **Modules**: a newer modules tag is taken only when the mirror's index names it for your app version
   (`"app": ">=X.Y.Z"`), so an older app keeps being served its own lock, and only for programs the
   compatibility list says work with your version. The lock then in use is the shipped lock with just those programs
