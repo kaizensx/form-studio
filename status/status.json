@@ -1,8 +1,13 @@
 {
  "schema": 1,
- "generated": "2026-12-03T03:45:33Z",
+ "generated": "2026-12-03T09:20:24Z",
  "versions": {
-  "stable": null,
+  "stable": {
+   "version": "1.0.0",
+   "tag": "v1.0.0",
+   "date": "2026-12-03T08:52:04Z",
+   "url": "https://github.com/kaizensx/form-studio/releases/tag/v1.0.0"
+  },
   "preview": null,
   "dev": {
    "version": "1.0.0",
@@ -117,8 +122,13 @@
   }
  },
  "compat": {
-  "date": "2026-12-02T04:25:07Z",
+  "date": "2026-12-03T04:23:33Z",
   "apps": {
+   "dev": {
+    "works": 86,
+    "not_working": 0,
+    "untested": 1
+   },
    "retired-1.1.0": {
     "works": 39,
     "not_working": 14,
@@ -128,11 +138,6 @@
     "works": 54,
     "not_working": 14,
     "untested": 15
-   },
-   "dev": {
-    "works": 82,
-    "not_working": 0,
-    "untested": 1
    }
   },
   "form_studio": {
@@ -142,16 +147,14 @@
   }
  },
  "mirror": {
-  "date": "2026-12-01T22:51:15Z",
+  "date": "2026-12-03T09:18:57Z",
   "result": "passed",
   "tags": [
    {
     "tag": "modules-1.0.0",
     "files": 346,
     "sampled": [
-     "transformers-4.57.6-py3-none-any.whl",
-     "embreex-4.4.0.post1-cp312-cp312-win_amd64.whl",
-     "jsonschema-4.26.0-py3-none-any.whl"
+     "websockets-17.4-cp312-cp312-macosx_10_13_x86_64.whl"
     ],
     "bad": []
    },
@@ -159,20 +162,42 @@
     "tag": "modules-1.1.0",
     "files": 430,
     "sampled": [
-     "uv-aarch64-apple-darwin.tar.gz",
-     "ezdxf-1.4.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-     "LICENCE-parso-0.8.7.txt"
+     "LICENCE-narwhals-2.29.0.txt"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.1",
+    "files": 430,
+    "sampled": [
+     "rtree-1.4.1-py3-none-macosx_10_9_x86_64.whl"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.2",
+    "files": 429,
+    "sampled": [
+     "bd_materials-0.2.6-py3-none-any.whl"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.3",
+    "files": 431,
+    "sampled": [
+     "vhacdx-0.1.1-cp312-cp312-win_amd64.whl"
     ],
     "bad": []
    }
   ],
-  "assets": 430,
-  "resolved": 430,
-  "sampled": 6,
-  "verified": 6,
+  "assets": 429,
+  "resolved": 429,
+  "sampled": 5,
+  "verified": 5,
   "index": "ok",
   "compat": "ok",
   "problems": [],
-  "run_url": "https://github.com/kaizensx/form-studio/actions/runs/46763447740"
+  "run_url": "https://github.com/kaizensx/form-studio/actions/runs/47074394201"
  }
 }
