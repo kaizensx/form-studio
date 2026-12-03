@@ -7,6 +7,9 @@ Fixes for the first setup on Windows.
 - **Claude Code finds Form Studio on Windows.** Setup registered Form Studio's tools with the path in single quotes, which Windows keeps as part of the path, so Claude Code could not start them and setup reported it could not find them. Setup now quotes the path the Windows way and repairs a registration that has the quotes. The same applies to Codex.
 - **No more console windows.** On Windows, every program Form Studio starts in the background (installers, checks, engines) now runs without opening a console window.
 - **The study library installs on Windows.** Two files in the library pack had a ":" in their folder name, which Windows does not allow. The pack is fixed on GitHub (form-library 1.0.1), so this works in 1.0.0 too.
+- **A start you can see.** A window with the logo appears at once while Form Studio loads, and a second click brings the running app to the front instead of starting another copy. Windows shows Form Studio's own taskbar entry and icon.
+- **A failed start says why.** Every start writes a short startup log (Windows: `%LOCALAPPDATA%\Form Studio\logs`), and a start that fails shows a system dialog with what failed and where the log is. `FORM.exe --diagnose` prints the versions, the graphics backends and the log's place in the terminal.
+- **Safe graphics.** A window that does not draw on the GPU (an old driver, a virtual machine, Remote Desktop) is started again once with software drawing, and that is kept for the next start. `--safe-graphics` asks for it; `--gpu-graphics` tries the GPU again. The Windows download always carries the Microsoft C++ runtime it needs.
 
 ## 1.0.0 (2026-12-02)
 

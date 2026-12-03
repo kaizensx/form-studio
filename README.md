@@ -1082,7 +1082,7 @@ form app
 <summary><b>Windows</b> &nbsp;·&nbsp; 10 and 11</summary>
 <br>
 
-Download [`FORM-windows-x64.zip`](https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip), unzip it and run `FORM.exe`; in SmartScreen choose **More info** › **Run anyway**. Or from a terminal:
+Download [`FORM-windows-x64.zip`](https://github.com/kaizensx/form-studio/releases/latest/download/FORM-windows-x64.zip), unzip it and run `FORM.exe`; in SmartScreen choose **More info** › **Run anyway**. If it does not open, see [It does not open](docs/APP.md#it-does-not-open). Or from a terminal:
 
 ```powershell
 uv tool install --python 3.12 "form-studio[all] @ git+https://github.com/kaizensx/form-studio"
