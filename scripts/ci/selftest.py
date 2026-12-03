@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import shutil
 import struct
 import sys
@@ -20,9 +21,12 @@ HERE = Path(__file__).resolve().parent
 FIX = HERE / "fixtures"
 sys.path.insert(0, str(HERE))
 
+import bot_commits  # noqa: E402
 import common  # noqa: E402
 import compat  # noqa: E402
+import dependabot_land  # noqa: E402
 import issue_recipe  # noqa: E402
+import ops_report  # noqa: E402
 import pr_preview  # noqa: E402
 import release_notes  # noqa: E402
 import test_shards  # noqa: E402
@@ -227,6 +231,182 @@ class Shards(unittest.TestCase):
         (d / "t.json").write_text(json.dumps(got), encoding="utf-8")
         self.assertEqual(test_shards.timings(d / "t.json", "macos-latest"), {"test_a.A": 9.0})
         self.assertEqual(test_shards.cost("test_b", test_shards.timings(d / "t.json", "ubuntu-latest")), 2.0)
+
+
+class FakeOps:
+    """A stand-in for the GitHub client: the operations repository's issues in memory, every write recorded."""
+
+    def __init__(self, repo="kaizensx/form-studio-ops", private=True, issues=None, fail=False):
+        self.repo, self.private, self.fail = repo, private, fail
+        self.issues = issues or []
+        self.calls = []
+
+    def r(self, path):
+        return f"/repos/{self.repo}{path}"
+
+    def request(self, method, path, body=None, **kw):
+        if self.fail and method != "GET":
+            raise RuntimeError("GitHub API: HTTP 403 Resource not accessible by personal access token")
+        self.calls.append((method, path, body))
+        if method == "GET" and path == f"/repos/{self.repo}":
+            return {"private": self.private, "full_name": self.repo}
+        if method == "GET" and path.startswith("/search/issues"):
+            return {"items": self.issues}
+        if method == "POST" and path.endswith("/issues"):
+            n = 100 + len(self.issues)
+            self.issues.append({"number": n, "title": body["title"], "state": "open"})
+            return {"number": n}
+        return {}
+
+    def paginate(self, path, limit=1000):
+        return [i for i in self.issues if i.get("state") == "open"]
+
+
+class OpsReports(unittest.TestCase):
+    """Failure reports go to the private operations repository, or only to the job summary; never a public issue."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.env = {k: os.environ.get(k) for k in ("GITHUB_STEP_SUMMARY", "OPS_TOKEN", "OPS_REPO")}
+        os.environ["GITHUB_STEP_SUMMARY"] = str(self.tmp / "summary.md")
+        os.environ.pop("OPS_REPO", None)
+
+    def tearDown(self):
+        for k, v in self.env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def quiet(self, fn, *a, **kw):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            res = fn(*a, **kw)
+        return res, out.getvalue()
+
+    def test_failure_opens_then_comments_then_closes(self):
+        gh = FakeOps()
+        ops, _ = self.quiet(ops_report.Ops.open, gh=gh)
+        self.assertIsNotNone(ops)
+        r, _ = self.quiet(ops_report.report, "Nightly: dev fails", "fail", "details", ops)
+        self.assertEqual(r, "opened #100")
+        r, _ = self.quiet(ops_report.report, "Nightly: dev fails", "fail", "again", ops)
+        self.assertEqual(r, "commented on #100")
+        r, _ = self.quiet(ops_report.report, "Nightly: dev fails", "pass", "", ops)
+        self.assertEqual(r, "closed #100")
+        self.assertIn(("PATCH", "/repos/kaizensx/form-studio-ops/issues/100", {"state": "closed", "state_reason": "completed"}), gh.calls)
+        self.assertTrue(all(p.startswith("/repos/kaizensx/form-studio-ops") for _, p, _ in gh.calls))
+        text = (self.tmp / "summary.md").read_text(encoding="utf-8")
+        self.assertIn("### Nightly: dev fails", text)
+        self.assertIn("details", text)
+
+    def test_no_token_means_summary_and_warning_only(self):
+        os.environ["OPS_TOKEN"] = ""
+        ops, out = self.quiet(ops_report.Ops.open)
+        self.assertIsNone(ops)
+        self.assertIn("::warning::FORM_OPS_TOKEN is not set", out)
+        r, _ = self.quiet(ops_report.report, "Broken links", "fail", "a.md: 404", None)
+        self.assertEqual(r, "summary only")
+        self.assertIn("a.md: 404", (self.tmp / "summary.md").read_text(encoding="utf-8"))
+
+    def test_never_the_public_repository_nor_a_public_one(self):
+        ops, out = self.quiet(ops_report.Ops.open, token="t", repo="kaizensx/form-studio")
+        self.assertIsNone(ops)
+        self.assertIn("never go to the public repository", out)
+        ops, out = self.quiet(ops_report.Ops.open, gh=FakeOps(private=False))
+        self.assertIsNone(ops)
+        self.assertIn("is not private", out)
+
+    def test_a_refused_token_keeps_the_summary_and_never_fails_the_step(self):
+        ops, _ = self.quiet(ops_report.Ops.open, gh=FakeOps(fail=True))
+        r, out = self.quiet(ops_report.report, "Mirror integrity", "fail", "bad hash", ops)
+        self.assertEqual(r, "not written")
+        self.assertIn("::warning::The operations issue could not be written", out)
+        self.assertIn("bad hash", (self.tmp / "summary.md").read_text(encoding="utf-8"))
+
+    def test_batch_dedupes_by_title(self):
+        gh = FakeOps(issues=[{"number": 5, "title": "compat: a 2 does not work", "state": "open"},
+                             {"number": 6, "title": "radar: b 3", "state": "closed"}])
+        ops, _ = self.quiet(ops_report.Ops.open, gh=gh)
+        items = [{"title": "compat: a 2 does not work", "body": "x"}, {"title": "compat: c 1 does not work", "body": "y"}]
+        res, _ = self.quiet(ops_report.batch, items, ops, False)
+        self.assertEqual(res, ["already open", "opened #102"])
+        res, _ = self.quiet(ops_report.batch, [{"title": "radar: b 3", "body": "z"}], ops, True)
+        self.assertEqual(res, ["reported before"])
+
+    def test_no_workflow_opens_an_issue_on_this_repository(self):
+        wf = HERE.parents[1] / ".github" / "workflows"
+        for name in ("nightly", "release-smoke", "links", "mirror-integrity", "compat-watch", "upstream-radar"):
+            y = (wf / f"{name}.yml").read_text(encoding="utf-8")
+            self.assertNotIn("gh issue create", y, name)
+            self.assertNotIn("issues: write", y, name)
+            self.assertIn("scripts/ci/ops_report.py", y, name)
+            self.assertIn("OPS_REPO: kaizensx/form-studio-ops", y, name)
+
+
+class BotCommits(unittest.TestCase):
+    OWNER = {"name": "kaizensx", "email": "186626266+kaizensx@users.noreply.github.com"}
+    WEB = {"name": "GitHub", "email": "noreply@github.com", "login": "web-flow"}
+    DEP = {"name": "dependabot[bot]", "email": "49699333+dependabot[bot]@users.noreply.github.com"}
+    GHA = {"name": "github-actions[bot]", "email": "41898282+github-actions[bot]@users.noreply.github.com"}
+
+    def c(self, author, committer):
+        return {"sha": "abc1234567", "subject": "x", "author": author, "committer": committer}
+
+    def test_owner_and_web_flow_squash_pass(self):
+        self.assertEqual(bot_commits.problems([self.c(self.OWNER, self.OWNER), self.c(self.OWNER, self.WEB)]), [])
+
+    def test_bots_fail(self):
+        self.assertEqual(len(bot_commits.problems([self.c(self.DEP, self.WEB)])), 1)
+        self.assertEqual(len(bot_commits.problems([self.c(self.OWNER, self.GHA)])), 1)
+        self.assertEqual(len(bot_commits.problems([self.c({"name": "x", "email": "x@y", "login": "renovate[bot]",
+                                                          "type": "Bot"}, self.OWNER)])), 1)
+        self.assertEqual(len(bot_commits.problems([self.c({"name": "Someone", "email": "s@example.com"}, self.WEB)])), 1)
+        self.assertTrue(bot_commits.is_bot("Form Studio automation", common.BOT_EMAIL))
+        self.assertFalse(bot_commits.is_bot("kaizensx", "186626266+kaizensx@users.noreply.github.com", "kaizensx", "User"))
+
+    def test_the_guard_runs_on_dev_and_main(self):
+        y = (HERE.parents[1] / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("scripts/ci/bot_commits.py api", y)
+        self.assertIn("bot_commits.py git", (HERE.parents[1] / "scripts" / "premerge.sh").read_text(encoding="utf-8"))
+
+
+class DependabotLand(unittest.TestCase):
+    MSG = ("CI: Bump the actions group with 2 updates\n\n---\nupdated-dependencies:\n- dependency-name: actions/checkout\n"
+           "  update-type: version-update:semver-minor\n- dependency-name: x/y\n  update-type: version-update:semver-patch\n")
+
+    def test_policy(self):
+        self.assertEqual(dependabot_land.ecosystem("dependabot/github_actions/dev/actions-1"), "github_actions")
+        self.assertTrue(dependabot_land.automatic("dependabot/github_actions/dev/actions-1", self.MSG))
+        self.assertFalse(dependabot_land.automatic("dependabot/pip/dev/python-1", self.MSG))
+        self.assertFalse(dependabot_land.automatic("dependabot/github_actions/x",
+                                                   self.MSG + "  update-type: version-update:semver-major\n"))
+        self.assertFalse(dependabot_land.automatic("dependabot/github_actions/x", "no metadata"))
+
+    def test_green(self):
+        ok = {"name": "CI", "id": 1, "status": "completed", "conclusion": "success"}
+        self.assertEqual(dependabot_land.green([ok], [])[0], True)
+        self.assertEqual(dependabot_land.green([], [])[0], False)
+        self.assertEqual(dependabot_land.green([ok, {"name": "B", "id": 2, "status": "in_progress"}], [])[0], False)
+        rerun = [{"name": "CI", "id": 1, "status": "completed", "conclusion": "failure"}, dict(ok, id=3)]
+        self.assertEqual(dependabot_land.green(rerun, [])[0], True)
+        self.assertEqual(dependabot_land.green([ok], [{"context": "x", "state": "pending"}])[0], False)
+
+    def test_the_workflow_commits_as_kaizensx_and_never_merges_dependabot(self):
+        wf = HERE.parents[1] / ".github" / "workflows"
+        self.assertFalse((wf / "dependabot-auto-merge.yml").exists())
+        y = (wf / "dependabot-land.yml").read_text(encoding="utf-8")
+        self.assertIn("owner_git_identity", y)
+        self.assertIn("owner_only git_push", y)
+        self.assertIn("gh pr close", y)
+        self.assertNotIn("github.token }}\n          REPO", y)
+        sh = (HERE / "as_owner.sh").read_text(encoding="utf-8")
+        self.assertIn('git config user.email "186626266+kaizensx@users.noreply.github.com"', sh)
+        for name in ("compat-watch", "upstream-radar"):
+            y = (wf / f"{name}.yml").read_text(encoding="utf-8")
+            self.assertNotIn("as_owner git_push", y, name)
+            self.assertNotIn("as_owner gh pr create", y, name)
+            self.assertIn("owner_git_identity", y, name)
 
 
 if __name__ == "__main__":

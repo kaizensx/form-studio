@@ -3,7 +3,8 @@ name: Release smoke test
 # Every night, the latest published release is downloaded the way a person downloads it, checked against its
 # SHA256SUMS (when the release has one) and used on all four platforms with scripts/smoke_packaged.py: the window
 # opens, the CAD kernel starts, a design is built and checked, the app's own MCP server answers. When it fails, one
-# issue is opened (or updated) with the results; it is closed again by the next passing night.
+# issue on the private operations repository (kaizensx/form-studio-ops) is opened (or updated) and the job summary
+# has the result; the next passing night closes it. Never an issue on this public repository (scripts/ci/ops_report.py).
 # There is one release line (vX.Y.Z from main), so there is one release to test.
 on:
   schedule:
@@ -96,23 +97,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      issues: write
+      contents: read
     steps:
-      - name: Open, update or close the issue
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - name: Open, update or close the operations issue
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          OPS_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          OPS_REPO: kaizensx/form-studio-ops
           RESULT: ${{ needs.smoke.result }}
         run: |
           TITLE="The released app failed its nightly smoke test"
-          NUM=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
-          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [ "$RESULT" = "failure" ]; then
-            BODY="The latest release did not pass scripts/smoke_packaged.py on at least one platform. The results of each platform are in the [workflow run]($RUN_URL).
-
-          — Form Studio automation"
-            if [ -n "$NUM" ]; then gh issue comment "$NUM" --body "Still failing: [run]($RUN_URL). — Form Studio automation"
-            else gh issue create --title "$TITLE" --body "$BODY" --label "type:bug"; fi
-          elif [ "$RESULT" = "success" ] && [ -n "$NUM" ]; then
-            gh issue close "$NUM" --comment "The released app passes its smoke test again: [run]($RUN_URL). — Form Studio automation"
+            echo "The latest release did not pass scripts/smoke_packaged.py on at least one platform. The results of each platform are in the run." > "$RUNNER_TEMP/body.md"
+            python3 scripts/ci/ops_report.py report --title "$TITLE" --state fail --body-file "$RUNNER_TEMP/body.md"
+          elif [ "$RESULT" = "success" ]; then
+            python3 scripts/ci/ops_report.py report --title "$TITLE" --state pass
           fi

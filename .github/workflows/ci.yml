@@ -314,6 +314,18 @@ jobs:
           ref: ${{ inputs.ref || '' }}
       - name: The automation's own tests (fixtures, no network)
         run: python3 scripts/ci/selftest.py
+      - name: Only kaizensx commits (no bot author or committer on dev and main)
+        # a Dependabot pull request is never merged as it is: dependabot-land.yml applies its change as a commit of
+        # kaizensx, so its own commits are not held against it here (the push to dev is checked)
+        if: >-
+          (github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')) ||
+          (github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' &&
+           (github.base_ref == 'dev' || github.base_ref == 'main'))
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: python3 scripts/ci/bot_commits.py api "${BASE:--}" "$HEAD"
       - name: actionlint (with shellcheck)
         env:
           VERSION: 1.7.12
