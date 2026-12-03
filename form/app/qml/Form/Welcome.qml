@@ -56,6 +56,8 @@ Rectangle {
                        return on + " of " + wl.caps.length + " chosen" + (wl.pick.indexOf("print") >= 0 ? " · with 3D printing" : "") }
         if (i === 1) { var n = Store.chatAgents.filter(function (a) { return a.available }).length
                        return n ? n + (n === 1 ? " agent ready" : " agents ready") : "Choose one" }
+        if (wl.ran) { var bad = (Store.installJob.steps || []).filter(function (s) { return s.state === "failed" }).length
+                      return bad ? bad + " did not install" : "Everything is ready" }
         return wl.runIds.length ? wl.runIds.length + (wl.runIds.length === 1 ? " item to install" : " items to install") : "Everything is ready"
     }
     function go(n) { Store.setOnboardStep(n) }
@@ -198,7 +200,7 @@ Rectangle {
             Column { visible: wl.step === 1; width: parent.width; spacing: 16
                 Row { id: ways; width: parent.width; spacing: 10
                     Repeater {
-                        model: [{ id: "cli", icon: "monitor", title: "An agent app", sub: "Claude Code, Codex, Gemini CLI and others, on their own accounts" },
+                        model: [{ id: "cli", icon: "monitor", title: "An agent app", sub: "Claude Code, Codex, Antigravity CLI, Gemini CLI and others, on their own accounts" },
                                 { id: "api", icon: "globe", title: "A model API", sub: "Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek or Groq, with your key" },
                                 { id: "local", icon: "cuboid", title: "A local model", sub: "Ollama, LM Studio or llama.cpp on this computer" }]
                         Rectangle {
@@ -333,8 +335,8 @@ Rectangle {
                 Btn { kind: "quiet"; text: "Skip setup"; visible: wl.step < 2; enabled: !Store.installing; tip: "You can run it again from the command palette"
                     onClicked: Store.closeWelcome("skipped") } }
             Row { spacing: 10; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                Btn { objectName: "welcomeOpenWithout"; kind: "quiet"; visible: wl.step === 2 && !Store.installing && wl.runIds.length > 0
-                    text: wl.ran ? "Open Form Studio" : "Open without installing"; onClicked: Store.closeWelcome("done") }
+                Btn { objectName: "welcomeOpenWithout"; kind: "quiet"; visible: wl.step === 2 && !Store.installing && wl.runIds.length > 0 && !wl.ran
+                    text: "Open without installing"; onClicked: Store.closeWelcome("done") }
                 Btn { visible: Store.installing; large: true; icon: "x"; text: "Cancel setup"; onClicked: Store.cancelInstall() }
                 Btn { objectName: "welcomePrimary"; kind: "primary"; large: true; busy: Store.installing || !wl.sw || !Store.caps
                     autoBusy: false              // moving between steps saves the step in the background: never wait for it
@@ -342,8 +344,11 @@ Rectangle {
                     text: Store.installing ? "Setting up…" : !wl.sw || !Store.caps ? "Checking…"
                         : wl.step < 2 ? "Continue"
                         : wl.runIds.length && !wl.ran ? "Install " + wl.runIds.length + (wl.runIds.length === 1 ? " item" : " items")
-                        : wl.runIds.length ? "Try again" : "Open Form Studio"
-                    onClicked: wl.step === 2 && wl.ran && wl.runIds.length ? Store.runSetup(wl.runIds, "welcome") : wl.primary() } }
+                        : "Open Form Studio"
+                    // once the run ended, Form Studio opens: what did not install has its own Retry and Skip on the
+                    // failure card above, for those items only (a "Try again" here ran every missing item again,
+                    // agents nobody picked included)
+                    onClicked: wl.step === 2 && wl.ran ? Store.closeWelcome("done") : wl.primary() } }
         }
     }
 }

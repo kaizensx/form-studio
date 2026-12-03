@@ -198,6 +198,19 @@ class Adapter:
             out["signin"] = self.signin(cfg, exe)
         except Exception:                                         # never let a sign-in probe break the list
             out["signin"] = None
+        try:                                                      # how to remove it again (never done by Form Studio)
+            from ..installer import uninstall_hint
+            out["uninstall"] = uninstall_hint(self.id, exe)
+        except Exception:                                         # noqa: BLE001
+            out["uninstall"] = None
+        try:                                                      # its last run said it is not signed in: not ready
+            from ..connect import auth_failed
+            bad = auth_failed(self.id)
+        except Exception:                                         # noqa: BLE001
+            bad = None
+        if bad:
+            out["signin"] = {"signed_in": False, "how": bad["text"]}
+            out["available"], out["why"] = False, bad["text"] + " Press Sign in, then Test."
         try:
             out["models"], out["efforts"] = self.models(cfg, exe), self.efforts(cfg, exe)
         except Exception as e:                                    # a broken CLI must not break the app

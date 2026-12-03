@@ -123,8 +123,21 @@ class Gemini(Adapter):
 
     def explain(self, error: str) -> dict | None:
         s = (error or "").lower()
+        if any(k in s for k in ("resource_exhausted", "quota exceeded", "exceeded your current quota", "quota_exceeded")) \
+                or ("429" in s and "quota" in s):
+            # seen live: an AI Studio key made by a Google AI Pro user hit its quota before the first reply
+            return {"kind": "account", "message": "Gemini's quota for this key is used up, so it cannot answer.",
+                    "hint": "A Gemini API key from Google AI Studio has its own small free quota: a Google AI Pro plan does "
+                            "not add to it. Add billing to the key's Google Cloud project for more, or use Antigravity "
+                            "CLI with your Google account (AI Pro included): Settings › Agents & models › Connect an agent "
+                            "› Antigravity CLI › Install, then Sign in."}
+        if any(k in s for k in ("not eligible", "not supported for personal", "no longer supported", "personal account")):
+            return {"kind": "signin", "message": "Gemini CLI does not serve this Google account.",
+                    "hint": "Gemini CLI now needs a Google Cloud or Workspace account, or an API key. With a personal "
+                            "Google account or a Google AI Pro plan, use Antigravity CLI: Settings › Agents & models › "
+                            "Connect an agent › Antigravity CLI › Install, then Sign in."}
         if all(k in s for k in NOT_SIGNED_IN[:1]) or ("auth method" in s and "gemini" in s):
-            return {"message": "Gemini CLI is not signed in, so it cannot answer.",
+            return {"kind": "signin", "message": "Gemini CLI is not signed in, so it cannot answer.",
                     "hint": "Press Sign in (Settings › Agents & models, or the Connect card in chat): a terminal window opens "
                             "Gemini CLI, where you sign in with a Google Cloud or Workspace account. Or add a Gemini "
                             "API key there (Gemini CLI no longer serves personal Google accounts: with one, or with a "

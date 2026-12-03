@@ -1220,6 +1220,8 @@ class Chat:
                         had_history = True
                         continue
                     job.state = "done"
+                    from . import connect
+                    connect.clear_auth(adapter.id)                  # it answered: signed in after all
                 elif self._network_failed(job, err_text) and self._wait_network(job, adapter):
                     had_history = True                          # resumed: the same session, from the last step
                     continue
@@ -1246,6 +1248,9 @@ class Chat:
                             sum(1 for e in job.events[n0:] if e["t"] in ("start", "text", "tool", "end")), __version__)
                         if known:                                   # a known failure, said plainly with the fix inside FORM
                             job.error = known["message"]
+                            if known.get("kind") == "signin":       # Sign in and the Connect card show until it answers
+                                from . import connect
+                                connect.note_auth_failed(adapter.id, known["message"])
                             self._add(job, {"t": "error", "text": known["message"], "hint": known.get("hint", ""),
                                             **({k: known[k] for k in ("kind", "agent", "until") if known.get(k)}
                                                if known.get("kind") == "usage_limit" else

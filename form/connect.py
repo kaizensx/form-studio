@@ -1,6 +1,6 @@
 """Connecting an agent, the two ways, in plain words.
 
-1. Chat here: Form Studio's own chat runs an agent CLI (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Copilot,
+1. Chat here: Form Studio's own chat runs an agent CLI (Claude Code, Codex, Antigravity CLI, Gemini CLI, Qwen Code, OpenCode, Copilot,
    Cursor CLI), a model provider's API, or a local model. It needs the CLI installed and signed in.
 2. Use Form Studio from your app: Cursor, Claude Desktop, VS Code, Antigravity, Windsurf (and the agent CLIs in a
    terminal) call Form Studio's tools over MCP. Same tools, the full set. It needs one entry in that app's config.
@@ -154,6 +154,24 @@ def _install(aid: str, cfg: dict) -> dict:
             **({"node_url": NODE_URL} if needs_node else {})}
 
 
+# A CLI that said it is not signed in (its last run, or a Test): its own files can still hold credentials (an API key,
+# an old sign-in) that it no longer accepts. Until a run or a Test gets a reply, it reads as not signed in, so Sign in
+# and the chat's Connect card show (seen live: Gemini read "signed in" from a key its account could not use).
+_AUTH_FAILED: dict = {}
+
+
+def note_auth_failed(aid: str, text: str) -> None:
+    _AUTH_FAILED[aid] = {"at": time.time(), "text": text}
+
+
+def auth_failed(aid: str) -> dict | None:
+    return _AUTH_FAILED.get(aid)
+
+
+def clear_auth(aid: str) -> None:
+    _AUTH_FAILED.pop(aid, None)
+
+
 def chat_rows(cfg: dict, agents: list[dict] | None = None) -> list[dict]:
     """Every agent the chat can run, with its state in plain words and one next action:
     ready (Test connection) · signin (Sign in) · install (Install and sign in) · node (Get Node.js first) · local."""
@@ -176,6 +194,9 @@ def chat_rows(cfg: dict, agents: list[dict] | None = None) -> list[dict]:
                 si = ad.signin(cfg, exe) or {"signed_in": None, "how": "Sign-in is not checked here."}
             except Exception as e:
                 si = {"signed_in": None, "how": f"Sign-in could not be checked ({type(e).__name__})."}
+            bad = auth_failed(aid)
+            if bad:
+                si = {"signed_in": False, "how": bad["text"] + " Press Sign in, then Test."}
             row.update(signed_in=si.get("signed_in"), how=si.get("how") or "")
             if si.get("signed_in") is False:
                 row.update(state="signin", line="Installed, not signed in", action={"kind": "signin", "label": "Sign in"})
@@ -383,8 +404,12 @@ class TestJob:
                 known = None
             if known:
                 self.hint = (known.get("message") or "") + " " + (known.get("hint") or "")
+                if known.get("kind") == "signin":
+                    note_auth_failed(self.aid, known.get("message") or "It said it is not signed in.")
         self.state = "done"
         _LAST[self.aid] = {"ok": ok, "error": error[:300], "at": time.time()}
+        if ok:
+            clear_auth(self.aid)
 
 
 def start_test(cfg: dict, aid: str) -> TestJob:

@@ -16,7 +16,10 @@ Item {
     readonly property int count: (a.models || []).filter(function (m) { return m.id !== "default" }).length
     readonly property bool needsKey: !!k && !k.set && !k.from_env
     readonly property var t: Store.connectTest[a.id] || null          // the last Test connection, when there was one
-    readonly property bool canSignIn: a.available && !api && ["claude", "codex", "gemini", "qwen", "opencode", "copilot", "cursor"].indexOf(a.id) >= 0
+    // installed (a.cli), not only available: an agent whose last run said "not signed in" is not available, and that
+    // is exactly when Sign in is needed
+    readonly property bool installed: !api && !!a.cli
+    readonly property bool canSignIn: installed && ["claude", "codex", "gemini", "antigravity", "qwen", "opencode", "copilot", "cursor"].indexOf(a.id) >= 0
                                       && !(ag.si && ag.si.signed_in === true)
     readonly property bool untested: a.available && String(a.verified).indexOf("not run") === 0
     function status() {
@@ -67,9 +70,16 @@ Item {
             text: "Sign in"; anchors.verticalCenter: parent.verticalCenter
             tip: "Opens a terminal window with " + (ag.a.label || "the agent") + "'s own sign-in; Form Studio checks again when you come back"
             onClicked: Store.connectSignIn(ag.a.id) }
-        Btn { objectName: "agentTestBtn"; visible: ag.a.available && !ag.api && !(ag.si && ag.si.signed_in === false); small: true; kind: "quiet"
+        Btn { objectName: "agentTestBtn"; visible: ag.installed; small: true; kind: "quiet"
             text: "Test"; busy: !!ag.t && ag.t.state === "running"; anchors.verticalCenter: parent.verticalCenter
             tip: "Sends one short message and shows the reply or the real error"; onClicked: Store.testAgent(ag.a.id) }
+        Btn { objectName: "agentRemove"; visible: ag.installed && !!ag.a.uninstall; small: true; kind: "quiet"; icon: "trash_2"
+            tip: "How to remove " + (ag.a.label || "it") + ": Form Studio never uninstalls another installer's program itself"
+            anchors.verticalCenter: parent.verticalCenter
+            onClicked: { var u = ag.a.uninstall
+                if (u.commands && u.commands.length) { Bridge.copy(u.commands.join(" && "))
+                    Store.toast("Copied: " + u.commands.join(" && "), "Run it in a terminal to remove " + ag.a.label + ".") }
+                else if (u.url) Bridge.openLink(u.url) } }
         Btn { visible: ag.a.available && Store.chatDefault.agent !== ag.a.id; small: true; kind: "quiet"; text: "Make default"
             anchors.verticalCenter: parent.verticalCenter
             onClicked: Store.post("/chat/defaults", { agent: ag.a.id, model: ag.a.last_model || "default", effort: "" }).then(function () { Store.reloadStudio() }, Store.fail) } }

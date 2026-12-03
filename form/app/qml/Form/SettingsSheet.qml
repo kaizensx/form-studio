@@ -563,7 +563,7 @@ Item {
                     Txt { width: ways.cw; font.weight: Theme.wSemi; text: "Chat here" }
                     Txt { width: ways.cw; font.weight: Theme.wSemi; text: "Use Form Studio from your app" }
                     Txt { width: ways.cw; kind: "fine"; tone: 2; wrapMode: Text.Wrap
-                        text: "Form Studio's own chat runs an agent on your account: Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Copilot, Cursor CLI, a provider's API key or a model on this computer. The agent needs to be installed and signed in." }
+                        text: "Form Studio's own chat runs an agent on your account: Claude Code, Codex, Antigravity CLI, Gemini CLI, Qwen Code, OpenCode, Copilot, Cursor CLI, a provider's API key or a model on this computer. The agent needs to be installed and signed in." }
                     Txt { width: ways.cw; kind: "fine"; tone: 2; wrapMode: Text.Wrap
                         text: "Form Studio's tools inside Cursor, Claude Desktop, VS Code, Antigravity, Windsurf or an agent in your terminal (over MCP). Same tools, the full set; you chat in that app. It needs one entry in the app's settings, which Add writes." }
                     Btn { small: true; kind: "quiet"; icon: "chevron_down"; text: "Agents for chat"; onClicked: st.reveal(chatAgentsGroup) }

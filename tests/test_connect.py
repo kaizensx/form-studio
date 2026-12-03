@@ -240,6 +240,48 @@ class TestRun(unittest.TestCase):
         self.assertIn("Auth method", j.error)
 
 
+class SigninThatFails(unittest.TestCase):
+    """A user with Google AI Pro: Gemini's row said "signed in" (an API key was stored) while Gemini CLI answered "not
+    signed in", so Settings hid Sign in and the chat showed no Connect card. A failed run now counts."""
+
+    def tearDown(self):
+        connect._AUTH_FAILED.clear()
+
+    def test_a_failed_sign_in_shows_sign_in_until_it_answers(self):
+        from form.agents import ADAPTERS
+        g = ADAPTERS["gemini"]
+        why = g.explain("Please set an Auth method in your settings.json or GEMINI_API_KEY")
+        self.assertEqual(why["kind"], "signin")
+        q = g.explain("[API Error: RESOURCE_EXHAUSTED quota exceeded for this key]")
+        self.assertIn("AI Pro plan does not add to it", q["hint"])
+        self.assertIn("Antigravity CLI", q["hint"])
+        connect.note_auth_failed("gemini", why["message"])
+        with mock.patch.object(type(g), "executable", lambda self, cfg: "/usr/bin/gemini"), \
+                mock.patch.object(type(g), "signin", lambda self, cfg, exe: {"signed_in": True, "how": "a key is stored"}), \
+                mock.patch.object(type(g), "models", lambda self, cfg, exe: [{"id": "default", "label": "Default"}]):
+            st = g.status({})
+            self.assertFalse(st["available"])                       # the chat shows its Connect card
+            self.assertFalse(st["signin"]["signed_in"])
+            row = next(r for r in connect.chat_rows({}) if r["id"] == "gemini")
+            self.assertEqual((row["state"], row["action"]["kind"]), ("signin", "signin"))
+            connect.clear_auth("gemini")                            # a reply (a chat run or Test) clears it
+            self.assertTrue(g.status({})["available"])
+
+
+class RemoveAnAgent(unittest.TestCase):
+    """A user asked how to remove agent apps setup installed. Form Studio never uninstalls another installer's
+    program; each agent row says how, from where the program is."""
+
+    def test_the_command_follows_the_installer(self):
+        from form.installer import uninstall_hint as u
+        self.assertEqual(u("gemini", "C:/Users/x/AppData/Roaming/npm/gemini.cmd"), {"commands": ["npm uninstall -g @google/gemini-cli"]})
+        self.assertEqual(u("qwen", "/home/x/.nvm/versions/node/v22.1.0/bin/qwen"), {"commands": ["npm uninstall -g @qwen-code/qwen-code"]})
+        self.assertEqual(u("codex", "/opt/homebrew/Caskroom/codex/1/codex"), {"commands": ["brew uninstall --cask codex"]})
+        self.assertEqual(u("copilot", "C:/Users/x/AppData/Local/Microsoft/WinGet/Links/copilot.exe"), {"commands": ["winget uninstall GitHub.Copilot"]})
+        self.assertIn("url", u("claude", "C:/Users/x/.local/bin/claude.exe"))       # its own installer: its guide
+        self.assertIsNone(u("claude", None))
+
+
 class Routes(TempHome):
     """GET /api/connect and the app routes, through the engine's handler, in a temp HOME with no agent installed."""
     def setUp(self):

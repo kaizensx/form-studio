@@ -2269,7 +2269,10 @@ QtObject {
         return get("/install").then(function (r) {
             software = r; softwareChecking = false
             var p = ({})
-            r.software.forEach(function (it) { if (it.installable) p[it.id] = installPick[it.id] !== undefined ? installPick[it.id] : it["default"] })
+            // an agent app is the person's choice, never pre-ticked: a user who chose Gemini got Claude Code installed
+            // (and a failed sign-in) because it was recommended and missing
+            r.software.forEach(function (it) { if (it.installable) p[it.id] = installPick[it.id] !== undefined ? installPick[it.id]
+                                                    : (it.group === "ai" || it.group === "agents") ? false : it["default"] })
             installPick = p
             return r
         }, function (e) { softwareChecking = false; fail(e); return null })

@@ -528,6 +528,46 @@ def _m_npm_cli(package: str, brew_cask: str, docs: str):
     return methods
 
 
+def uninstall_hint(sid: str, exe: str | None) -> dict | None:
+    """How to remove an agent app Form Studio may have installed: {"commands": [...]} for a package manager it came
+    from (npm, Homebrew, winget, read from where the program is), else {"url": its install guide}. Form Studio never
+    removes another installer's program itself; it says how."""
+    if not exe:
+        return None
+    try:
+        sw = get(sid)
+    except KeyError:
+        return None
+    try:
+        real = os.path.realpath(exe)                      # an npm CLI in /opt/homebrew/bin links into node_modules
+    except OSError:
+        real = exe
+    p = (str(exe) + " " + str(real)).replace("\\", "/").lower()
+    meths = []
+    for plat in ("windows", "darwin", "linux"):
+        try:
+            meths += sw.methods(plat, {})
+        except Exception:                                # noqa: BLE001
+            pass
+    def first(prefix):
+        for m in meths:
+            for c in m.commands or []:
+                if c.startswith(prefix):
+                    return c
+        return ""
+    npm, brew, winget = first("npm install -g "), first("brew install "), first("winget install ")
+    if npm and ("node_modules" in p or "/npm/" in p or "/.nvm/" in p or "/.volta/" in p):
+        pkg = npm.split("npm install -g ", 1)[1].split()[0]
+        pkg = pkg.rsplit("@", 1)[0] if pkg.count("@") > 1 or (pkg.count("@") == 1 and not pkg.startswith("@")) else pkg
+        return {"commands": [f"npm uninstall -g {pkg}"]}
+    if brew and ("/homebrew/" in p or "/cellar/" in p or "/caskroom/" in p or p.startswith("/usr/local/bin/")):
+        return {"commands": [brew.replace("brew install", "brew uninstall", 1)]}
+    if winget and "winget" in p:
+        return {"commands": [winget.replace("winget install", "winget uninstall", 1)]}
+    url = next((m.url for m in meths if m.kind == "open" and m.url), "") or sw.homepage
+    return {"url": url} if url else None
+
+
 def gemini_signed_in(cfg: dict | None = None) -> tuple[bool, str]:
     """How Gemini CLI can sign in without its own screen: an API key (FORM's or the environment), or a sign-in it kept."""
     from . import secrets as agent_keys

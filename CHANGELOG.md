@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Agent apps are never pre-ticked in setup.** Claude Code was ticked by default in the launcher's agent step, so a user who chose Gemini got Claude Code installed (and a failed sign-in). An agent app is now installed only when you tick it.
+- **No "Try again" that installs everything.** After setup ran, the launcher's main button reran every item still missing, agents nobody chose included. It now opens Form Studio; what did not install has its own Retry and Skip, for those items only.
+- **A failed sign-in shows Sign in again.** An agent whose last reply said it is not signed in read as "signed in" when its files held a key or an old sign-in, so Settings hid Sign in and the chat showed no Connect card. Until it answers again, it shows Sign in and Test, and the chat offers Connect an agent. Antigravity CLI has Sign in too.
+- **Gemini's quota and AI Pro, said plainly.** A Gemini API key from AI Studio has its own small quota that a Google AI Pro plan does not add to; the error now says so and points to Antigravity CLI for a Google account.
+- **How to remove an agent app.** Each installed agent in Settings › Agents & models has Remove: it copies the command for the package manager it came from (npm, Homebrew, winget), or opens the publisher's guide. Form Studio never uninstalls another installer's program itself.
+
 ## 1.0.3 (2026-12-03)
 
 Setup never stops on a failure, the study library never leaves you stuck, and every agent gets the whole of Form Studio.
