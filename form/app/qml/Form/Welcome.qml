@@ -41,7 +41,11 @@ Rectangle {
     readonly property var runIds: wl.capInstall.concat(wl.agentInstall)
     readonly property var runRows: wl.runIds.map(function (id) { return Store.softwareItem(id) }).filter(function (r) { return !!r })
     readonly property int runMb: wl.runRows.reduce(function (a, r) { var m = /([\d.]+)\s*(MB|GB)/i.exec(r.size || ""); return a + (m ? Number(m[1]) * (m[2].toUpperCase() === "GB" ? 1000 : 1) : 0) }, 0)
+    // the last setup run covered what is listed now: every item has a step in it that ended (done, skipped or failed).
+    // A run earlier in the session does not count for an item added since (Back, another card or agent app ticked):
+    // then the button installs again instead of closing the launcher with items still listed.
     readonly property bool ran: !!Store.installJob && Store.installJob.kind === "auto" && Store.installJob.state !== "running"
+        && wl.runIds.every(function (id) { var st = Store.installStep(id); return !!st && ["done", "skipped", "failed"].indexOf(st.state) >= 0 })
     Connections { target: Store; function onInstallingChanged() { if (!Store.installing) Store.loadCaps() } }
 
     function stepState(i) {          // done | todo | open — for the rail
@@ -51,7 +55,7 @@ Rectangle {
         return wl.runIds.length ? "todo" : "done"
     }
     function stepNote(i) {
-        if (!sw || !Store.caps) return "Checking…"
+        if (!sw || !Store.caps) return wl.checkFailed ? "Could not check" : "Checking…"
         if (i === 0) { var on = wl.caps.filter(function (c) { return wl.pick.indexOf(c.id) >= 0 }).length
                        return on + " of " + wl.caps.length + " chosen" + (wl.pick.indexOf("print") >= 0 ? " · with 3D printing" : "") }
         if (i === 1) { var n = Store.chatAgents.filter(function (a) { return a.available }).length
@@ -73,7 +77,17 @@ Rectangle {
     property bool wayPicked: false
     onWayChanged: if (wl.way !== wl.firstWay) wl.wayPicked = true
     readonly property var absentAgents: sw ? sw.software.filter(function (r) { return r.absent }).map(function (r) { return r.label.replace("Form Studio tools in ", "") }) : []
-    Component.onCompleted: { wl.way = wl.firstWay; wl.loadKeys(); if (!Store.caps) Store.loadCaps(); else wl.pick = Store.caps.chosen.slice(); if (wl.step >= 1) wl.untickOthers() }
+    Component.onCompleted: { wl.way = wl.firstWay; wl.loadKeys(); wl.recheck(); if (Store.caps) wl.pick = Store.caps.chosen.slice(); if (wl.step >= 1) wl.untickOthers() }
+    // what is installed and what can be set up are read when the launcher opens, whoever opened it (the first start,
+    // a required item that is missing, the palette); a read that fails says so, with Try again, never a spinner forever
+    property bool checkFailed: false
+    function recheck() {
+        wl.checkFailed = false
+        var reads = []
+        if (!Store.software && !Store.softwareChecking) reads.push(Store.checkSoftware())
+        if (!Store.caps) reads.push(Store.loadCaps())
+        reads.forEach(function (p) { p.then(function (r) { if (!r) wl.checkFailed = true }) })
+    }
     property var keys: []
     function loadKeys() { Store.get("/secrets").then(function (r) { wl.keys = r.keys }, function () {}) }
     function keyFor(name) { for (var i = 0; i < wl.keys.length; i++) if (wl.keys[i].name === name) return wl.keys[i]; return null }
@@ -338,17 +352,19 @@ Rectangle {
                 Btn { objectName: "welcomeOpenWithout"; kind: "quiet"; visible: wl.step === 2 && !Store.installing && wl.runIds.length > 0 && !wl.ran
                     text: "Open without installing"; onClicked: Store.closeWelcome("done") }
                 Btn { visible: Store.installing; large: true; icon: "x"; text: "Cancel setup"; onClicked: Store.cancelInstall() }
-                Btn { objectName: "welcomePrimary"; kind: "primary"; large: true; busy: Store.installing || !wl.sw || !Store.caps
+                Btn { objectName: "welcomePrimary"; kind: "primary"; large: true
+                    readonly property bool unread: !wl.sw || !Store.caps
+                    busy: Store.installing || unread && !wl.checkFailed
                     autoBusy: false              // moving between steps saves the step in the background: never wait for it
-                    icon: wl.step < 2 ? "arrow_right" : wl.runIds.length && !wl.ran ? "download" : "check"
-                    text: Store.installing ? "Setting up…" : !wl.sw || !Store.caps ? "Checking…"
+                    icon: unread && wl.checkFailed ? "refresh_cw" : wl.step < 2 ? "arrow_right" : wl.runIds.length && !wl.ran ? "download" : "check"
+                    text: Store.installing ? "Setting up…" : unread ? (wl.checkFailed ? "Try again" : "Checking…")
                         : wl.step < 2 ? "Continue"
                         : wl.runIds.length && !wl.ran ? "Install " + wl.runIds.length + (wl.runIds.length === 1 ? " item" : " items")
                         : "Open Form Studio"
                     // once the run ended, Form Studio opens: what did not install has its own Retry and Skip on the
                     // failure card above, for those items only (a "Try again" here ran every missing item again,
                     // agents nobody picked included)
-                    onClicked: wl.step === 2 && wl.ran ? Store.closeWelcome("done") : wl.primary() } }
+                    onClicked: unread ? wl.recheck() : wl.step === 2 && wl.ran ? Store.closeWelcome("done") : wl.primary() } }
         }
     }
 }

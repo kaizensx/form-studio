@@ -8,17 +8,19 @@ import FormNative
 P.MenuBar {
     id: mb
     signal fullScreen()
-    readonly property bool work: Store.screen === "work"
+    // the first-run launcher covers the window: nothing here changes the screen under it (Settings and Help still work)
+    readonly property bool work: Store.screen === "work" && !Store.welcome
+    readonly property bool free: !Store.welcome
     P.Menu { title: "File"
-        P.MenuItem { text: "New Design"; shortcut: StandardKey.New; onTriggered: Store.startNew() }
-        P.MenuItem { text: "Sketch a New Design…"; onTriggered: { if (Store.screen !== "home") Store.home(); Store.openSheet("sketch") } }
-        P.MenuItem { text: "Import…"; onTriggered: Store.askImport() }
+        P.MenuItem { text: "New Design"; shortcut: StandardKey.New; enabled: mb.free; onTriggered: Store.startNew() }
+        P.MenuItem { text: "Sketch a New Design…"; enabled: mb.free; onTriggered: { if (Store.screen !== "home") Store.home(); Store.openSheet("sketch") } }
+        P.MenuItem { text: "Import…"; enabled: mb.free; onTriggered: Store.askImport() }
         P.MenuItem { text: "Export Design…"; enabled: mb.work; onTriggered: Store.exportProject(Store.pid) }
         P.MenuItem { text: "Export Conversation as Markdown…"; enabled: !!Store.convId; onTriggered: Store.exportConversation(Store.convId, "md") }
         P.MenuItem { text: "Export Conversation as JSON…"; enabled: !!Store.convId; onTriggered: Store.exportConversation(Store.convId, "json") }
-        P.MenuItem { text: "New Conversation"; shortcut: "Ctrl+Shift+O"; onTriggered: { Store.newChat(); Store.talkOpen = true } }
+        P.MenuItem { text: "New Conversation"; shortcut: "Ctrl+Shift+O"; enabled: mb.free; onTriggered: { Store.newChat(); Store.talkOpen = true } }
         P.MenuSeparator {}
-        P.MenuItem { text: "All Designs"; shortcut: "Ctrl+Shift+H"; onTriggered: Store.home() }
+        P.MenuItem { text: "All Designs"; shortcut: "Ctrl+Shift+H"; enabled: mb.free; onTriggered: Store.home() }
         P.MenuItem { text: "Open the Projects Folder"; onTriggered: Bridge.openDataFolder() }
         P.MenuSeparator {}
         P.MenuItem { text: "Import a Reference Part…"; enabled: mb.work; onTriggered: Store.askImportPart() }
@@ -32,10 +34,10 @@ P.MenuBar {
         P.MenuItem { text: "About Form Studio"; role: P.MenuItem.AboutRole; onTriggered: Store.openSheet("about") }
     }
     P.Menu { title: "Edit"
-        P.MenuItem { text: "Commit the Draft"; shortcut: "Ctrl+Return"; enabled: Store.hasDraft && !Store.draftError; onTriggered: Store.commit() }
-        P.MenuItem { text: "Discard the Draft"; enabled: Store.hasDraft; onTriggered: Store.discard() }
+        P.MenuItem { text: "Commit the Draft"; shortcut: "Ctrl+Return"; enabled: mb.free && Store.hasDraft && !Store.draftError; onTriggered: Store.commit() }
+        P.MenuItem { text: "Discard the Draft"; enabled: mb.free && Store.hasDraft; onTriggered: Store.discard() }
         P.MenuSeparator {}
-        P.MenuItem { text: "Search and Commands…"; shortcut: "Ctrl+K"; onTriggered: Store.paletteOpen = !Store.paletteOpen }
+        P.MenuItem { text: "Search and Commands…"; shortcut: "Ctrl+K"; enabled: mb.free; onTriggered: Store.paletteOpen = !Store.paletteOpen }
     }
     P.Menu { title: "View"
         P.MenuItem { text: Store.talkOpen ? "Hide the Conversation" : "Show the Conversation"; shortcut: "Ctrl+J"; enabled: mb.work; onTriggered: Store.toggleTalk() }
@@ -75,23 +77,19 @@ P.MenuBar {
         P.MenuItem { text: "Simulate the Print"; enabled: mb.work && Store.printUi; onTriggered: Store.simulate() }
         P.MenuSeparator {}
         P.MenuItem { text: "Ask for a Design Review"; enabled: mb.work && Store.canAskReview; onTriggered: Store.askReview() }
-        P.MenuItem { text: "Choose Printer…"; enabled: Store.printOn; onTriggered: Store.openSheet("printer") }
-        P.MenuItem { text: "Choose Slicer…"; enabled: Store.printOn; onTriggered: Store.openSheet("slicer") }
+        P.MenuItem { text: "Choose Printer…"; enabled: mb.free && Store.printOn; onTriggered: Store.openSheet("printer") }
+        P.MenuItem { text: "Choose Slicer…"; enabled: mb.free && Store.printOn; onTriggered: Store.openSheet("slicer") }
     }
     P.Menu { title: "Window"
-        P.MenuItem { text: "Software: Install or Check…"; onTriggered: Store.openSetup() }
-        P.MenuItem { text: "Run the First-time Setup Again"; onTriggered: { Store.setOnboardStep(0); Store.checkSoftware(); Store.welcome = true } }
-        P.MenuItem { text: "Show Me Around"; onTriggered: Store.startFirstRun(true) }
+        P.MenuItem { text: "Software: Install or Check…"; enabled: mb.free; onTriggered: Store.openSetup() }
+        P.MenuItem { text: "Run the First-time Setup Again"; enabled: !Store.welcome; onTriggered: { Store.setOnboardStep(0); Store.checkSoftware(); Store.welcome = true } }
     }
     P.Menu { title: "Help"
+        P.MenuItem { text: "Show Me Around"; enabled: !Store.welcome; onTriggered: Store.startFirstRun(true) }
         P.MenuItem { text: "What’s New"; onTriggered: Store.showWhatsNew() }
         P.MenuItem { text: "Keyboard Shortcuts"; onTriggered: Store.openSheet("shortcuts") }
         P.MenuItem { text: "Form Studio on GitHub"; onTriggered: Bridge.openLink("https://github.com/kaizensx/form-studio") }
         P.MenuItem { text: "Report a Problem…"; onTriggered: Store.reportProblem() }          // version, OS, latest problem signature only
-        P.MenuItem { text: "Check for Updates…"; onTriggered: Store.checkUpdates(true).then(function (u) {
-            if (u && u.available) { Store.updateHidden = false; Store.openSheet("update") }
-            else if (u && !u.enabled) Store.toast("Update checks are off", "[updates] check = false or FORM_NO_UPDATE_CHECK=1")
-            else if (u && u.latest) Store.toast("Form Studio " + u.current + " is up to date")
-            else Store.toast("Could not reach GitHub", "Nothing changed. Try again later.") }) }
+        P.MenuItem { text: "Check for Updates…"; onTriggered: Store.checkForUpdates() }
     }
 }

@@ -984,7 +984,7 @@ action: "status" (the job's stage and events, and the refine changes the head ca
 seconds for a running job), "rerun" (refine the head again now), "undo" (feature="refine_..." takes one change
 out, no feature takes all of them out, as a new revision; expect_head guards it), "off" (no automatic
 refinement for this design from now on; "on" turns it back on). Game assets (Beta) are not refined unless
-asked: "on" or "rerun" for this design, or Settings › Refine game assets for all. Measures are computed
+asked: "on" or "rerun" for this design, or Settings › General › Refine game assets for all. Measures are computed
 heuristics (form/refine/analyze.py); the checks are the kernel's.
 
 | Argument | Type | Required |
@@ -3582,7 +3582,7 @@ face, bore1, bore2, backlash, pressure_angle, x1, x2, torque (calculate lists th
 
 List the mesh generators (TRELLIS.2 on this computer; Meshy and Tripo on the person's own key; Hunyuan,
 listed but not wired) with whether each is ready and what it needs. There is no default: when none is ready,
-say so and point to Settings > Engines; never set one up yourself.
+say so and point to Settings › General › Engines; never set one up yourself.
 
 ### `generate_mesh`
 

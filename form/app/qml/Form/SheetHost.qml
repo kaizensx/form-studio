@@ -16,7 +16,7 @@ import QtQuick.Controls
 //   property bool fillsBody            the sheet lays out the whole body itself, edge to edge, and scrolls its own
 //                                      panes (Settings: a navigation rail beside the page); the host then does not scroll
 //   function accept()                  run by Enter when no field has taken it (and by nothing else)
-// Esc closes. Tab and Shift+Tab stay inside the sheet. The body scrolls under soft edges when it is longer than the window.
+// Esc closes (Store.closeSheet: a sheet with unsaved changes may ask first). Tab and Shift+Tab stay inside the sheet. The body scrolls under soft edges when it is longer than the window.
 // The card is a pane of glass over the room (Glass.qml) with a tint under its content, so a form stays legible.
 // Motion: it rises 12 px, scales 0.98 → 1 and fades in 200 ms; it leaves in 110 ms; only the fade with reduced motion.
 Item {
@@ -92,7 +92,7 @@ Item {
 
     Rectangle { id: scrim; anchors.fill: parent; color: Theme.scrim; opacity: host.open ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: host.open ? Theme.base : Theme.exit } }
-        MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: Store.openSheet(null); onWheel: function (w) { w.accepted = true } } }
+        MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: Store.closeSheet(); onWheel: function (w) { w.accepted = true } } }
 
     FocusScope {
         id: card
@@ -148,7 +148,7 @@ Item {
         Keys.onBacktabPressed: step(false)
         Keys.onReturnPressed: function (e) { if (host.sheet && host.sheet.accept) host.sheet.accept(); else e.accepted = false }
         Keys.onEnterPressed: function (e) { if (host.sheet && host.sheet.accept) host.sheet.accept(); else e.accepted = false }
-        Keys.onEscapePressed: Store.openSheet(null)
+        Keys.onEscapePressed: Store.closeSheet()
 
         Glass { id: pane; anchors.fill: parent; radius: Theme.rXl; source: Store.backdrop
             // the tint under the content: a sheet is read, so it is denser than a pane of the workspace
@@ -166,7 +166,7 @@ Item {
             Txt { kind: "fine"; visible: text !== ""; text: host.sheet && host.sheet.note ? host.sheet.note : ""; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap } }
         Item { id: head; width: parent.width; height: card.headH }
         Btn { kind: "quiet"; icon: "x"; tip: "Close"; keys: "Esc"; anchors.right: parent.right; anchors.rightMargin: 14; y: host.bare ? 14 : Math.round((card.headH - height) / 2); activeFocusOnTab: false; z: 2
-            onClicked: Store.openSheet(null) }
+            onClicked: Store.closeSheet() }
         Tabs { id: tabs; visible: !!host.sheet && !!host.sheet.tabs && host.sheet.tabs.length > 0
             x: card.pad; y: card.headH - 4; width: parent.width - card.pad * 2
             model: visible ? host.sheet.tabs : []; value: visible ? host.sheet.tab : null

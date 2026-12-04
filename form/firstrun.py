@@ -5,7 +5,7 @@ then a guided first edit on the part that opened and a five-step tour of the win
 
 State lives in <data>/.form-firstrun.json: {"pending", "step", "sample", "done", "how", "ts"}. It is started only when
 the launcher closes (start()), so a data folder made before this existed never sees it, and once it is done or
-skipped it is never shown again unless the person asks for it (Help › Show me around).
+skipped it is never shown again unless the person asks for it (Help › Show Me Around on macOS, the window menu elsewhere, or the palette).
 """
 from __future__ import annotations
 

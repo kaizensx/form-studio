@@ -237,7 +237,9 @@ Item {
                         Btn { objectName: "startLinkBtn"; kind: "quiet"; icon: "link"; text: sc.narrow ? "" : "Link"; active: sc.linking
                             tip: "A model page (Printables, Thingiverse…) or a direct link to an STL, STEP, 3MF or PDF. Only a file you link is downloaded."
                             onClicked: { sc.linking = !sc.linking; if (sc.linking) lf.input.forceActiveFocus(); else ta.forceActiveFocus() } }
-                        Btn { kind: "quiet"; icon: "mic"; tip: Theme.mac ? "Speak instead of typing: press Fn twice (macOS dictation), then talk" : "Speak instead of typing: Windows+H starts dictation in this field"
+                        // dictation is the system's own: Fn twice on macOS, Windows+H on Windows; Linux has no one way,
+                        // so the button is not shown there
+                        Btn { objectName: "startDictation"; visible: Theme.mac || Bridge.platform.indexOf("win") === 0; kind: "quiet"; icon: "mic"; tip: Theme.mac ? "Speak instead of typing: press Fn twice (macOS dictation), then talk" : "Speak instead of typing: Windows+H starts dictation in this field"
                             onClicked: { ta.forceActiveFocus(); Store.toast("Dictation", Theme.mac ? "Press Fn twice and speak; the words go into the field." : "Press Windows+H and speak; the words go into the field.") } } }
                     // the agent and model that design it: the conversation's own chip and menu (ModelChip.qml), next
                     // to Design it, so what answers is chosen where the request is written

@@ -15,7 +15,7 @@ made the design runs the job) and to the activity log (kind "refine"), stage by 
 same data folder is running in another process, the job runs there instead (POST /api/projects/<id>/refine), so it
 does not end with an agent's MCP server. Off: refine="off" on the call, `refine = False` on the design class,
 [refine] enabled = false (Settings), or FORM_REFINE=off. A game asset is refined only when asked: refine="on",
-the design turned on (set_project "on"), or [refine] game = true (Settings › Refine game assets).
+the design turned on (set_project "on"), or [refine] game = true (Settings › General › Refine game assets).
 """
 from __future__ import annotations
 

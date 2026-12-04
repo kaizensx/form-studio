@@ -110,20 +110,23 @@ Item {
             Btn { id: menuBtn; objectName: "titleMenu"; visible: bar.work || !Theme.mac; kind: "quiet"; small: true; icon: bar.work ? "chevron_down" : "menu"; tip: "Menu"
                 anchors.verticalCenter: parent.verticalCenter; active: appMenu.opened; onClicked: appMenu.opened ? appMenu.close() : appMenu.open()
                 PopMenu { id: appMenu; y: menuBtn.height + 12; width: 264
+                    // under the first-run launcher nothing here changes the screen it covers; Settings and Help still work
+                    readonly property bool free: !Store.welcome
                     model: [
-                        { icon: "plus", text: "New design", keys: "Ctrl+N", run: function () { Store.startNew() } },
-                        { icon: "message_square_plus", text: "New conversation", keys: "Ctrl+Shift+O", run: function () { Store.newChat(); Store.talkOpen = true } },
-                        { icon: "import", text: "Import…", run: function () { Store.askImport() } },
-                        { icon: "archive", text: "Export this design…", enabled: !!Store.project, run: function () { Store.exportProject(Store.pid) } },
+                        { icon: "plus", text: "New design", keys: "Ctrl+N", enabled: free, run: function () { Store.startNew() } },
+                        { icon: "message_square_plus", text: "New conversation", keys: "Ctrl+Shift+O", enabled: free, run: function () { Store.newChat(); Store.talkOpen = true } },
+                        { icon: "import", text: "Import…", enabled: free, run: function () { Store.askImport() } },
+                        { icon: "archive", text: "Export this design…", enabled: free && !!Store.project, run: function () { Store.exportProject(Store.pid) } },
                         { sep: true },
-                        { icon: "home", text: "All designs", keys: "Ctrl+Shift+H", run: function () { Store.home() } },
+                        { icon: "home", text: "All designs", keys: "Ctrl+Shift+H", enabled: free, run: function () { Store.home() } },
                         { icon: "folder_open", text: "Open the projects folder", run: function () { Bridge.openDataFolder() } },
                         { sep: true },
-                        { icon: "search", text: "Search and commands…", keys: "Ctrl+K", run: function () { Store.paletteOpen = true } },
+                        { icon: "search", text: "Search and commands…", keys: "Ctrl+K", enabled: free, run: function () { Store.paletteOpen = true } },
                         { icon: "keyboard", text: "Keyboard shortcuts", run: function () { Store.openSheet("shortcuts") } },
-                        { icon: "wrench", text: "Software: install or check…", run: function () { Store.openSetup() } },
+                        { icon: "wrench", text: "Software: install or check…", enabled: free, run: function () { Store.openSetup() } },
                         { icon: "settings", text: "Settings…", keys: "Ctrl+,", run: function () { Store.openSettings("general") } },
                         { sep: true },
+                        { icon: "mouse_pointer_click", text: "Show me around", enabled: free, run: function () { Store.startFirstRun(true) } },
                         { icon: "sparkle", text: "What’s new", run: function () { Store.showWhatsNew() } },
                         { icon: "info", text: "About Form Studio", run: function () { Store.openSheet("about") } }
                     ] } }

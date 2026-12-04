@@ -21,7 +21,7 @@ Column {
     function accept() {
         if (packaged) Store.post("/updates/download", {}).then(function () { Store.openSettings("updates") }, Store.fail)
         else if (phase === "done") Qt.quit()
-        else if (phase !== "running") Store.installUpdate()
+        else if (phase !== "running" && !Store.installing) Store.installUpdate()
     }
     property Component footerLeft: Row { spacing: 4
         Btn { kind: "quiet"; icon: "external_link"; text: "Release page"; visible: !!us.rel; onClicked: Bridge.openLink(us.rel.url) } }
@@ -29,7 +29,10 @@ Column {
         Btn { kind: "quiet"; visible: us.phase !== "running"; text: us.phase === "done" ? "Later" : "Not now"
             onClicked: { Store.updateHidden = true; Store.openSheet(null) } }
         Btn { visible: us.phase === "running"; icon: "x"; text: "Cancel"; onClicked: Store.cancelUpdate() }
+        // an upgrade waits for a module install that is running (both use the same Python): said, not ignored
         Btn { objectName: "updatePrimary"; kind: "primary"; busy: us.phase === "running"; keys: "Return"
+            enabled: us.packaged || us.phase === "running" || us.phase === "done" || !Store.installing
+            tip: enabled ? "" : "An install is running; update when it ends"
             icon: us.packaged ? "download" : us.phase === "done" ? "power" : "download"
             text: us.packaged ? "Download the update"
                 : us.phase === "running" ? "Updating…" : us.phase === "done" ? "Quit Form Studio" : us.phase === "idle" ? "Update now" : "Try again"
@@ -41,14 +44,16 @@ Column {
         width: parent.width; height: Math.min(notes.implicitHeight, 320) + 24; radius: 14; color: Theme.glass; clip: true
         Md { id: notes; x: 14; y: 12; width: parent.width - 28; color: Theme.ink2; lineHeight: 1.25; source: us.rel ? us.rel.notes : "" } }
 
-    // packaged app: open the download in the browser
+    // packaged app: the download runs here; Restart to update in Settings › Setup & Updates puts it in place
     Txt { visible: us.packaged; width: parent.width; tone: 2
-        text: "Download the new app in your browser, then replace this one with it. Your projects stay where they are, in the projects folder." }
+        text: "Download the update here; then Restart to update in Settings › Setup & Updates puts it in place. Your projects are not touched." }
 
     // pip / uv / source: FORM runs the upgrade itself
     Column { visible: !!us.u && !us.packaged; width: parent.width; spacing: 10
         Txt { visible: us.phase === "idle"; width: parent.width; tone: 2
             text: "Update now upgrades Form Studio in place, then asks you to restart it. Your projects are not touched." }
+        Txt { objectName: "updateWaits"; visible: us.phase !== "running" && us.phase !== "done" && Store.installing; width: parent.width; color: Theme.amber
+            text: "An install is running. Update now waits until it ends." }
         Note { visible: us.phase === "done"; kind: "green"; width: parent.width; title: "The new version is installed"
             text: "This window is still running " + (us.u ? us.u.shown : "the old version") + ". Quit Form Studio and open it again to use the new one."
                 + (us.job && us.job.fake ? " (FORM_INSTALL_FAKE is set: this was a simulation; nothing was installed.)" : "") }

@@ -1,6 +1,7 @@
 import QtQuick
 import FormNative
 import "F.js" as F
+import "SettingsPages.js" as Pages
 
 // Command palette: every action, design and conversation, from the keyboard. No animation: it is used all day.
 // A pane of glass over the room with the command line's prompt (the accent "›") before the search field.
@@ -73,11 +74,7 @@ Item {
     property alias query: q.text
     readonly property var groups: ["Recent", "Saved prompts", "Go to", "Tools", "In design", "Bench", "Designs", "Conversations", "Settings", "Everywhere"]
     function groupName(g) { return g === "In design" ? "In " + (Store.project ? Store.project.name : "this design") : g }
-    function updates() { Store.checkUpdates(true).then(function (u) {
-        if (u && u.available) { Store.updateHidden = false; Store.openSheet("update") }
-        else if (u && !u.enabled) Store.toast("Update checks are off", "[updates] check = false or FORM_NO_UPDATE_CHECK=1")
-        else if (u && u.latest) Store.toast("Form Studio " + u.current + " is up to date")
-        else Store.toast("Could not reach GitHub", "Nothing changed. Try again later.") }) }
+    function updates() { Store.checkForUpdates() }
     readonly property var all: {
         var c = [], w = Store.screen === "work"
         function add(g, id, icon, text, hint, run, keys) { c.push({ g: g, id: id, icon: icon, text: text, hint: hint || "", run: run, keys: keys || "" }) }
@@ -107,10 +104,11 @@ Item {
             add("Tools", "hand.tree", "list_filter", "Feature tree", "Roll back, suppress, rename or reorder features", function () { Store.setStage("shape") })
             Store.analysisMaps.forEach(function (m) { if (m.value) add("Tools", "map." + m.value, "layers", "Analysis map: " + m.text, Store.analysisMap === m.value ? "Showing now" : "Colour the part by " + m.text.toLowerCase(), function () { Store.setAnalysis(m.value) }) })
             if (Store.analysisMap) add("Tools", "map.off", "layers", "Hide the analysis map", Store.analysisLabel(Store.analysisMap), function () { Store.setAnalysis("") })
-            add("Tools", "orient", "move_3d", "Find a print orientation", "Ranks the ways it can sit on the plate", function () { Store.setStage("prove"); Store.findOrientation() })
+            // print tools only where printing is on and the design is made for printing (as the menu bar: Store.printUi)
+            if (Store.printUi) add("Tools", "orient", "move_3d", "Find a print orientation", "Ranks the ways it can sit on the plate", function () { Store.setStage("prove"); Store.findOrientation() })
             if (Store.printUi) add("Tools", "slicerOpen", "external_link", "Open in " + Store.slicerName, "Sliced with settings chosen for this part", function () { Store.setStage("prove"); Store.openInSlicer() })
-            add("Tools", "simulate", "film", "Simulate the print", "Layer by layer, from the real slice", function () { Store.simulate() })
-            add("Tools", "layers", "layers", Store.layers ? "Close the layer view" : "Show the sliced layers", "The toolpath of the current slice", function () { Store.showLayers(!Store.layers) })
+            if (Store.printUi) add("Tools", "simulate", "film", "Simulate the print", "Layer by layer, from the real slice", function () { Store.simulate() })
+            if (Store.printUi || Store.layers) add("Tools", "layers", "layers", Store.layers ? "Close the layer view" : "Show the sliced layers", "The toolpath of the current slice", function () { Store.showLayers(!Store.layers) })
             add("Tools", "run", "play", "Regenerate everything", "Solid, exports, checks, slice", function () { Store.run() })
             add("Tools", "alternatives", "boxes", "Compare alternatives", "Build a grid of candidates", function () { Store.openSheet("alternatives") })
             add("Tools", "lighter", "weight", "Make it lighter", "Thinner walls, pockets, less infill: every passing check kept", function () { Store.openSheet("lighter") })
@@ -168,12 +166,13 @@ Item {
         if (ai) (ai.models || []).forEach(function (m) { add("Conversations", "model." + ai.id + "." + m.id, "bot", "Model: " + m.label, Store.chatModel === m.id || (m.id === "default" && !Store.chatModel) ? "In use · " + ai.label : ai.label, function () { Store.setChatChoice(undefined, m.id) }) })
         ;(Store.chatAgents || []).forEach(function (a) { if (a.available && a.id !== Store.chatAgent) add("Conversations", "agent." + a.id, "bot", "Agent: " + a.label, "Switch the agent that answers", function () { Store.setChatChoice(a.id) }) })
         add("Settings", "settings", "settings", "Settings", "", function () { Store.openSettings("general") }, "Ctrl+,")
-        if (Store.printOn) add("Settings", "settings.printer", "printer", "Settings: printing", "Default printer, slicer, bed", function () { Store.openSettings("printer") })
+        // every page of Settings by its name (SettingsPages.js): "privacy", "modules", "backups" each find theirs
+        Pages.shown(Store.printOn).forEach(function (p) {
+            add("Settings", "settings." + p.value, p.icon, "Settings: " + p.text, p.hint, function () { Store.openSettings(p.value) }) })
         add("Settings", "settings.use", "printer", Store.printOn ? "Turn 3D printing off" : "Turn 3D printing on",
             "Set up for: printing is optional; off hides it and uninstalls nothing", function () { Store.setCap("print", !Store.printOn) })
         if (Store.project && Store.printOn) add("Settings", "purpose", Store.modelDesign ? "printer" : "box", Store.modelDesign ? "Make this design for 3D printing" : "Make this design just a 3D model",
             "What this design is for", function () { Store.setPurpose(Store.modelDesign ? "print" : "model") })
-        add("Settings", "settings.chat", "message_square", "Settings: agents", "Agent apps, API keys, local models", function () { Store.openSettings("chat") })
         if (Store.printOn) add("Settings", "printer", "printer", "Choose printer", "Printer, filament and process for this design", function () { Store.openSheet("printer") })
         if (Store.printOn) add("Settings", "slicer", "printer", "Choose slicer", Store.slicer.label || "", function () { Store.openSheet("slicer") })
         add("Settings", "software", "wrench", "Software: install or check", "Slicer, agents, CAD apps", function () { Store.openSettings("software") })
@@ -265,7 +264,7 @@ Item {
                                  hint: h.group === "Designs" ? (h.why === "description" ? "a design, by what it is" : "a design") : h.group.toLowerCase().replace(/s$/, "") + " in " + h.name,
                                  value: h.evidence || "", keys: "", run: function () { pal.openHit(h) } }) })
                 // every setting by name: it opens its page
-                var names = { general: "General", printer: "Printing", chat: "Agents & models", apps: "Other apps", costs: "Costs", appearance: "Appearance", backups: "Backups", updates: "Updates", advanced: "Advanced" }
+                var names = Pages.names
                 var sets = []
                 ;(Store.config ? Store.config.settings : []).forEach(function (r, k) {
                     if (r.hidden || (r.tab === "printer" && !Store.printOn) || !names[r.tab]) return

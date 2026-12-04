@@ -272,7 +272,7 @@ Column {
                     onClicked: run(function () { return Store.checkUpdates(true).then(function (u) {
                         if (u && u.available) { if (!(sp.app && sp.app.packaged)) { Store.updateHidden = false; Store.openSheet("update") } }
                         else if (u && u.held) Store.toast("Not yet for this copy", u.held.text)
-                        else if (u && !u.enabled) Store.toast("Update checks are off", "[updates] check = false or FORM_NO_UPDATE_CHECK=1")
+                        else if (u && !u.enabled) Store.updatesOff(u)
                         else if (u && u.latest) Store.toast("Form Studio " + u.current + " is up to date")
                         else Store.toast("Could not reach GitHub", "Nothing changed. Try again later.") }) }) } } }
         // the last update could not be put in place: why (from the helper's log), Retry, and the installer

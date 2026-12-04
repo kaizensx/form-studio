@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import FormNative
 import "F.js" as F
+import "SettingsPages.js" as Pages
 
 // Settings (direction I): a bare column of pages on the left under the word "Settings", one page on the right, on
 // one deep pane of glass. No title bar and no action bar: the sheet lays out its whole card (bareHead, fillsBody:
@@ -46,22 +47,10 @@ Item {
     readonly property bool narrow: width < 860
     // a quieter plate than `glass`: every other row of a list, a tile that is off
     readonly property color glass3: Theme.dark ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(1, 1, 1, 0.42)
-    readonly property var sections: [
-        { value: "general", text: "General", icon: "sliders_horizontal", group: "Studio" },
-        { value: "chat", text: "Agents & models", icon: "sparkles", group: "Studio" },
-        { value: "software", text: "Modules", icon: "package", group: "Studio",
-          badge: Store.setupAttention && Store.setupAttention.length ? Store.setupAttention.length : 0 }]
-        .concat(Store.printOn ? [{ value: "printer", text: "Printing", icon: "printer", group: "Making" }] : [])
-        .concat([
-        { value: "costs", text: "Costs", icon: "coins", group: "Making" },
-        { value: "apps", text: "Other apps", icon: "layout_grid", group: "Making" },
-        { value: "appearance", text: "Appearance", icon: "palette", group: "System" },
-        { value: "backups", text: "Backups", icon: "archive", group: "System" },
-        { value: "updates", text: "Setup & Updates", icon: "refresh_cw", group: "System" },
-        { value: "privacy", text: "Privacy", icon: "shield_check", group: "System" },
-        { value: "advanced", text: "Advanced", icon: "wrench", group: "System" },
-        { value: "about", text: "About", icon: "info", group: "System" }])
-    readonly property var tabNames: ({ general: "General", printer: "Printing", chat: "Agents & models", apps: "Other apps", costs: "Costs", appearance: "Appearance", backups: "Backups", updates: "Setup & Updates", privacy: "Privacy", advanced: "Advanced", software: "Modules", about: "About" })
+    // the pages (SettingsPages.js, shared with the palette); Modules carries how many items need attention
+    readonly property var sections: Pages.shown(Store.printOn).map(function (p) {
+        return p.value === "software" ? Object.assign({}, p, { badge: Store.setupAttention && Store.setupAttention.length ? Store.setupAttention.length : 0 }) : p })
+    readonly property var tabNames: Pages.names
     readonly property var section: { for (var i = 0; i < sections.length; i++) if (sections[i].value === tab) return sections[i]; return sections[0] }
     readonly property string pageTitle: searching ? "Search" : section.text        // the page in front, by name
     function accept() { if (dirty > 0) save() }
@@ -101,7 +90,20 @@ Item {
         var out = [{ value: "", text: "The agent's default" }].concat(e.map(function (x) { return { value: x, text: x } }))
         if (v && e.indexOf(v) < 0) out.push({ value: v, text: v })
         return out }
-    Component.onCompleted: { if (!Store.config) Store.loadConfig(); if (!Store.software) Store.checkSoftware(); if (!Store.caps) Store.loadCaps(); st.loadKeys(); st.loadProviders()
+    // closing with changes not saved: the first Esc, X or click beside the sheet keeps it open and the save bar asks
+    // Save or Discard; closing again discards them, and says so
+    property bool closeAsked: false
+    onDirtyChanged: if (dirty === 0) closeAsked = false
+    function canClose() {
+        if (st.dirty === 0) return true
+        if (!st.closeAsked) { st.closeAsked = true; return false }
+        Store.toast(F.plural(st.dirty, "change") + " not saved", "Settings kept what was saved before.")
+        return true
+    }
+    function discardAndClose() { st.edits = ({}); st.rev++; Store.openSheet(null) }
+    function saveAndClose() { Store.saveConfig(st.edits).then(function (r) { if (r) { st.edits = ({}); st.rev++; Store.openSheet(null) } }) }
+    Component.onDestruction: if (Store.sheetGuard === st.canClose) Store.sheetGuard = null
+    Component.onCompleted: { Store.sheetGuard = st.canClose; if (!Store.config) Store.loadConfig(); if (!Store.software) Store.checkSoftware(); if (!Store.caps) Store.loadCaps(); st.loadKeys(); st.loadProviders()
         if (props.addProvider) st.editingProvider = null }
 
     // API keys: kept by Form Studio in a private file, never shown back; only "set" or "not set" comes from the engine
@@ -357,13 +359,15 @@ Item {
         Shadow { radius: 16; spread: 22; drop: 10; strength: Theme.dark ? 0.8 : 0.35 }
         Rectangle { anchors.fill: parent; radius: 16; color: Theme.glassSolid; border.width: 1; border.color: Theme.dark ? Theme.glassEdge : Theme.rule2 }
         Txt { x: 18; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 36 - saveActs.width - 12; kind: "fine"; elide: Text.ElideMiddle; wrapMode: Text.NoWrap
-            color: st.cfg && st.cfg.env_overrides.length > 0 ? Theme.amber : Theme.ink2
-            text: !st.cfg ? "" : st.cfg.env_overrides.length > 0 ? "Set outside the file for this run: " + st.cfg.env_overrides.join(", ") + ". Those win."
+            color: st.closeAsked || st.cfg && st.cfg.env_overrides.length > 0 ? Theme.amber : Theme.ink2
+            text: !st.cfg ? "" : st.closeAsked ? F.plural(st.dirty, "change") + " not saved. Save before closing?"
+                : st.cfg.env_overrides.length > 0 ? "Set outside the file for this run: " + st.cfg.env_overrides.join(", ") + ". Those win."
                 : (st.cfg.exists ? "Saved to " : "Will create ") + st.cfg.path_short + " · a backup is kept on every save" }
         Row { id: saveActs; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-            Btn { objectName: "settingsRevert"; small: true; kind: "quiet"; text: "Revert"; onClicked: { st.edits = ({}); st.rev++ } }
+            Btn { objectName: "settingsRevert"; small: true; kind: "quiet"; text: st.closeAsked ? "Discard and close" : "Revert"
+                onClicked: { if (st.closeAsked) st.discardAndClose(); else { st.edits = ({}); st.rev++ } } }
             Btn { objectName: "settingsSave"; small: true; kind: "primary"; icon: "check"; keys: "Return"
-                text: "Save " + F.plural(Math.max(1, st.dirty), "change"); onClicked: st.save() } } }
+                text: st.closeAsked ? "Save and close" : "Save " + F.plural(Math.max(1, st.dirty), "change"); onClicked: st.closeAsked ? st.saveAndClose() : st.save() } } }
 
     // a titled group on a page: its title, a mono note for what applies at once, one quiet line, then its rows
     component Group: Column {
