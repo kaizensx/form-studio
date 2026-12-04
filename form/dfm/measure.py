@@ -18,7 +18,7 @@ import numpy as np
 
 from . import geom
 
-VERSION = 1
+VERSION = 2
 AXES = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], dtype=float)
 AXIS_NAMES = ["+X", "−X", "+Y", "−Y", "+Z", "−Z"]
 VERTICAL = 1e-3            # |n·d| under this: a face along the pull (or the tool axis)
@@ -112,8 +112,16 @@ def wall_max(model, surf, floor: float) -> dict:
         items.append({"value": round(v, 4), "faces": [int(fi)], "feature": model["faces"][int(fi)]["feature"],
                       "at": _pt(at)})
     items.sort(key=lambda x: -x["value"])
+    # wall rays look a few mm: a section thicker than that (a solid block) is the largest ball that fits inside
+    sec = geom.thickest_section(surf)
+    if sec and sec["value"] > (items[0]["value"] if items else 0.0) + max(0.5, 2 * sec["cell"]):
+        k = _nearest_sample(surf, np.asarray(sec["at"], float))
+        fi = int(surf.F[k])
+        items.insert(0, {"value": sec["value"], "faces": [fi], "feature": model["faces"][fi]["feature"],
+                         "at": _pt(sec["at"]), "how": f"thickest section: the largest ball inside, ±{sec['cell']:g} mm"})
     return _measured(items[:12], "Per face, the 90th percentile of the inward wall-ray thickness (form/thickness.py); "
-                     "the 12 thickest faces are listed.")
+                     "the 12 thickest faces are listed. A section thicker than the rays reach is the diameter of the "
+                     "largest ball inside the solid (voxel distance transform).")
 
 
 def hole_measures(shape) -> dict:

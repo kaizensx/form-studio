@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Cost estimates with believable cycle times, written to a file
+
+- Moulding cools through the thickest section: when a part is thicker than the wall rays look (6 mm), the thickest wall is the diameter of the largest ball inside the solid (a voxel distance transform). The head-to-head 40 × 20 × 15 mm ABS clamp went from a 61 s cycle (a "5.8 mm wall") to 258 s (12.1 mm), in line with the textbook cooling formula on its real section; manufacturability's maximum-wall rule sees the same section.
+- CNC without a CAM simulation adds finishing (the part's surface at an assumed 10 cm²/min) and 30 s per setup of tool changes and approaches to the roughing time, and every part pays loading per setup (1 min each, machine and operator): the clamp went from 105 s and 3.84 EUR a part to 399 s and 10.64 EUR, near a shop's 9 minutes.
+- A part that fails its own manufacturability check for CNC or moulding is priced as drawn and the result says so, with the failing rules, so a reply cannot call it done; `dfm` is in each process's result.
+- FDM labour is a 1.5 minute check, not 5 minutes of support removal, when the part has a side it prints on with no face overhanging past 45°.
+- Every cost comparison is written beside the design: `artifacts/cost/cost-report.md` (cost per part by quantity, crossovers, each process's lines, drivers and cycle) and `cost.csv` (every line at every quantity, with formula and evidence); the result's `files` names them.
+
 ### Drawings whose position tolerances are defined
 
 - A position frame's feature gets boxed basic dimensions from the frame's planar datums (the bore of the head-to-head bearing housing: 30 from B and 20 from C; its holes 10 and 50 from B), and the toleranced pitch (40 ±0.3) and location sizes of that feature, which conflicted with the frame, are gone. One basic dimension serves features on the same line. The report's `basic` names what was located from which datum, and what could not be.
