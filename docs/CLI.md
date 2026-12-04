@@ -35,7 +35,7 @@ form chat "Make the base 92 mm deep" --project phone-stand --agent codex
 
 | Command | Does |
 |---|---|
-| `form setup` | Find what is missing and fix what you choose. `--check` prints the findings as JSON, `--yes` accepts every fix, `--dry-run` shows the commands only, `--auto` installs everything needed hands-free and waits where you must act (`--no-wait` skips those steps) |
+| `form setup` | Find what is missing and fix what you choose. `--check` prints the findings as JSON, `--yes` accepts every fix, `--dry-run` shows the commands only, `--auto` installs everything needed hands-free and waits where you must act (`--no-wait` skips those steps). `--yes` never installs an agent app: which agent you use is your choice. `--remove-all` takes Form Studio's tools out of every agent app that starts this installation (the Windows uninstaller runs it); add `--modules` to also delete the modules Form Studio downloaded. Designs and settings are never deleted |
 | `form doctor` | The kernel, slicer, printer, purpose and agents Form Studio found, and the health check: each installed module against the SHA-256 of its files, each program started once (5 s), the data folder. `--quick` skips the program starts, `--repair` reinstalls what is broken (Form Studio's own copies only) and checks again |
 | `form modules inventory` | This computer, every program, agent and module Form Studio can use, and the printers (JSON; `--refresh` measures again) |
 | `form modules plan` | You have / You need / Optional with sizes, times and why, and the disk check (JSON) |
