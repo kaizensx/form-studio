@@ -25,6 +25,7 @@
 ### Creation bench, run again
 
 - docs/CREATION_BENCH.md has the numbers of 2026-12-04, the first run since refinement became opt-in: 8 of 22 designs changed by automatic refinement (fillet hierarchy and edge breaks only), a mean critic gain of 0.82, function checks identical on and off. Two gates fail and are said so: hero_helmet scores 65 instead of 89 with refinement on (a kept edge break folds its lofted skin, which refinement's own fold gate missed), and first visible missed its 5 % margin on a loaded machine.
+- After the fold fix, all 22 briefs ran twice on and twice off back to back: no brief scores lower with refinement on (critic mean 90.1 off, 93.6 and 93.3 on; hero_helmet 89 in every run; function checks identical), and 11 to 12 designs are refined instead of 8. First visible stays unsettled: on was 31 % faster in one pair and 52 % slower in the other on a Mac at load 5 to 14, a swing far larger than the 5 % margin.
 
 ### Renders in the design's looks
 
