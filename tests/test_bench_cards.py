@@ -107,7 +107,7 @@ class NextStep(unittest.TestCase):
         for s in studies.registry():
             for state in ("never", "current", "stale", "unavailable", "n/a", "failed", "running"):
                 n = benchcards.next_step({**fake(s.id, state), "why": "x"})
-                self.assertIn(n["kind"], ("run", "setup", "install", "settings", "start", "agent", "release", "running", "none"), (s.id, state))
+                self.assertIn(n["kind"], ("run", "setup", "install", "settings", "start", "agent", "release", "running", "none", "open"), (s.id, state))
                 if n["kind"] == "none":
                     self.assertTrue(n["why"], (s.id, state))
 

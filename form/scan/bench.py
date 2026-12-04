@@ -16,8 +16,9 @@ def summary(st, p: dict) -> dict:
     from . import last, latest
     rec = latest(st, p)
     if rec is None:
-        return {"state": "never", "headline": "",
-                "why": "No scan attached: scan_check(project, action=\"check\", scan=<path>) (or `form scan check`)."}
+        return {"state": "never", "headline": "", "empty": True,
+                "why": "No scan is attached. Attach the scan of the made part in a conversation and ask your agent to "
+                       "check it against the design."}
     r = last(st, p)
     if not r:
         return {"state": "never", "headline": "", "why": f"{rec['name']} is attached and not checked yet."}

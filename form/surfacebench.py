@@ -26,9 +26,9 @@ def texture_summary(st, p: dict) -> dict:
     from .texturing import current
     cur = current(st, p)
     if not cur:
-        return {"state": "never", "headline": "",
-                "why": "No texture on this design: texture(project, kind=\"knurl\", depth=0.4, scale=2) puts one on "
-                       "as a feature (or `form texture design`)."}
+        return {"state": "never", "headline": "", "empty": True,
+                "why": "No texture on this design. Ask your agent to put one on as a feature (a knurl, hex, leather "
+                       "or an image)."}
     f = _tdir(st, p) / f"{st.keys(p)['geometry'][:24]}.json"
     if f.is_file():
         try:

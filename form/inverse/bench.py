@@ -26,6 +26,18 @@ def _static(ctx) -> tuple:
         return "", f"{e} {getattr(e, 'hint', '')}".strip()
 
 
+def _no_static(ctx, why: str) -> dict:
+    """Nothing to run from the Bench: the design has no static strength study (its setup is the step), or several
+    (the agent names the one to read)."""
+    from ..fea import study as fea_study
+    if not any(d["kind"] == "static" for d in fea_study.definitions(ctx.p)):
+        return {"empty": True, "setup": "strength",
+                "why": "It needs a static strength study first: the faces that are held and the faces that are "
+                       "loaded, with the material."}
+    return {"empty": True, "why": "The design has several static strength studies. Ask your agent to run it with the "
+                                  "one the part must pass."}
+
+
 def _engine_missing(ctx) -> str:
     from ..fea import HOW_TO_GET, python
     return "" if python(ctx.st.cfg) is not None else HOW_TO_GET
@@ -42,6 +54,8 @@ def inverse_state(ctx) -> dict:
         out = {"state": "never", "headline": "",
                "why": "No search yet. inverse_design takes what the part must do (objectives and requirements) and "
                       "returns the variants that do it, each built and studied." + ("" if sid else " " + why)}
+        if not sid:
+            out.update(_no_static(ctx, why))
         if _engine_missing(ctx):
             out.update({"state": "unavailable", "state_before": "never", "why": _engine_missing(ctx)})
         return out
@@ -77,6 +91,8 @@ def topology_state(ctx) -> dict:
         out = {"state": "never", "headline": "",
                "why": "No run yet. topology_optimise finds where material carries the load and writes the rest as "
                       "lightening pockets, features of the design." + ("" if sid else " " + why)}
+        if not sid:
+            out.update(_no_static(ctx, why))
         if _engine_missing(ctx):
             out.update({"state": "unavailable", "state_before": "never", "why": _engine_missing(ctx)})
         return out

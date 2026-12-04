@@ -227,13 +227,19 @@ def _need_freecad(ctx):
     return None if ctx.st._freecad() else "FreeCAD is not installed (Settings, Modules)."
 
 
+def _need_warp_material(ctx):
+    from . import materials
+    from .printphys import warp
+    return warp.missing_for(materials.resolved(ctx.p).get("material")) or None
+
+
 def _need_review(ctx):
     return None
 
 
 # can-run-when: a reason is "unavailable" (it applies, something is missing here)
 READY = {"slice": _need_slice, "exports": _need_exports, "slicer": _need_slicer, "blender": _need_blender,
-         "freecad": _need_freecad}
+         "freecad": _need_freecad, "warp_material": _need_warp_material}
 
 
 def _applies(ctx, s: Study) -> tuple[bool, str]:
@@ -363,6 +369,11 @@ def entry(ctx, s: Study, full: bool = False) -> dict:
     try:
         if s.state_fn:
             e.update(s.state_fn(ctx))
+            # a run the Bench started (a job of kind "study") is said as running here too, whatever the entry's own
+            # record knows: its Run then shows the job and never starts a second one
+            run = _running(ctx.st, ctx.p, s.id, _key(ctx, s)) if s.run and s.by == "engine" else None
+            if run:
+                e.update({"state": "running", "job": run.get("job"), "since": run.get("ts")})
         elif s.node:
             e.update(_node_state(ctx, s))
         elif s.live:
@@ -538,6 +549,14 @@ def start(st, pid: str, sid: str, force: bool = False, wait: bool = False, **opt
         # nothing defined: a run would record an empty result and look like it did nothing (owner-fix-1)
         raise _err(f"{s.label} has nothing to run yet.", "Define a study first: the faces that are held and the faces "
                    "that are loaded, with the material (the strength setup in the app, or strength_study / print_strength).")
+    if s.state_fn and s.by == "engine":
+        # an entry with nothing defined to work on (no stack, no lattice, no scan, no texture, no static study): a run
+        # would end as "done" and change nothing, so it is refused with what it needs first
+        now = s.state_fn(ctx)
+        if now.get("empty"):
+            raise _err(f"{s.label} has nothing to run yet.", now.get("why") or "")
+        if now.get("state") == "unavailable":
+            raise _err(f"{s.label} cannot run yet.", now.get("why") or "")
     if s.node:
         from .studio import NODES
         nodes = NODES[:NODES.index(s.node) + 1]
@@ -548,12 +567,11 @@ def start(st, pid: str, sid: str, force: bool = False, wait: bool = False, **opt
     if s.live:
         return {"entry": entry(ctx, s, full=True)}
     key = _key(ctx, s)
-    if not force:
-        e = entry(ctx, s)
-        if e["state"] == "current":
-            return {"entry": e, "cached": True}
-        if e["state"] == "running":
-            return {"job": e.get("job"), "running": True}
+    e = entry(ctx, s)
+    if e["state"] == "running":                          # never a second run beside one under way, forced or not
+        return {"job": e.get("job"), "running": True}
+    if not force and e["state"] == "current":
+        return {"entry": e, "cached": True}
     job = {"id": uuid.uuid4().hex[:10], "project": pid, "state": "running", "started": time.time(), "kind": "study",
            "study": s.id, "steps": [{"node": "study:" + s.id, "label": s.label, "state": "running"}]}
     st.jobs[job["id"]] = job
@@ -573,14 +591,20 @@ def _execute(st, p, s: Study, key: str, job: dict, opts: dict) -> None:
     try:
         ctx = Ctx(st, p)
         ctx.opts = opts
+        ctx.job = job                                    # the runner may name it (a solver's own record) and stop
+        ctx.cancelled = lambda: st.jobs.cancel_requested(job["id"])
         res = s.run(ctx) or {}
         res.setdefault("evidence", s.evidence)
         _record(st, p, s.id, key, rev, True, res, seconds=round(time.perf_counter() - t0, 2))
         step["state"], job["state"] = "done", "done"
     except StudioError as e:
-        step["state"], step["error"] = "failed", e.public()
-        job["state"], job["error"] = "failed", e.public()
-        _record(st, p, s.id, key, rev, False, error=e.public())
+        if e.extra.get("kind") == "cancelled":           # stopped by the person: nothing is recorded as a failure
+            step["state"], job["state"] = "cancelled", "cancelled"
+            job["error"] = e.public()
+        else:
+            step["state"], step["error"] = "failed", e.public()
+            job["state"], job["error"] = "failed", e.public()
+            _record(st, p, s.id, key, rev, False, error=e.public())
     except Exception as e:                               # noqa: BLE001 - recorded, never lost
         err = {"message": f"Unexpected {type(e).__name__}: {e}", "hint": "The project is unchanged. Run it again; "
                "if it repeats, export the project and report it."}
@@ -593,6 +617,10 @@ def _execute(st, p, s: Study, key: str, job: dict, opts: dict) -> None:
         # retried on Windows, where a thread reading the marker at this moment makes the delete fail (WinError 32);
         # never raises, so the finished job below is always saved
         fsutil.unlink(_marker(st, p, s.id, key))
+        try:
+            st.jobs.clear_cancel(job["id"])
+        except Exception:                                # noqa: BLE001
+            pass
         try:
             st.jobs.save(job)
         except Exception:                                # noqa: BLE001
