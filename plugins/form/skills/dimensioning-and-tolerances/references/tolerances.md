@@ -73,6 +73,15 @@ PARAMETERS THAT STAY HONEST
   * Derive the mating size in code (cavity = nominal + 2 * clearance) and report it in derived(), so the drawing
     and the checks show the number that will be made.
 
+TOLERANCE STACK FROM NUMBERS (dimensions the person gives; no design)
+  tolerance_stack(rows=[{"name": "Pocket", "nominal": 22.30, "tol": 0.08, "sign": 1},
+                        {"name": "Bearing", "nominal": 7.00, "tol": "+0/-0.12", "sign": -1}, ...], spec=[0.05, 0.45])
+  * sign +1: the dimension opens the gap; -1: it closes it. tol: ±t, [lower, upper] deviations, "+0/-0.12", or
+    plus= and minus=. dist per row: normal (±3 sigma = tol, default) or uniform.
+  * Returns worst case, RSS, Monte Carlo, Cpk, each row's share, can_go_negative, and fix: the nominal change that
+    centres the gap (per row), or the tolerance to remove (one row alone, or all alike). files: report.md,
+    stack.csv, histogram.png, input.json (with project=, beside the design). Quote them; do not redo the arithmetic.
+
 TOLERANCE STACK (a gap between two faces, across parts)
   tolerance_stack(project, a={"at": [x, y, z], "part": "cell"}, b={"at": [x, y, z], "part": "bay"},
                   tolerances={"cell_h": [-0.2, 0.3], "bay_h": 0.2}, spec=[0.1, 1.2])
