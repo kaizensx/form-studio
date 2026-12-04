@@ -43,6 +43,12 @@ def _err(msg: str, hint: str = ""):
     return StudioError(msg, hint)
 
 
+def _given(it: dict, key: str, default: float) -> float:
+    """it[key] as a number, the default only when it was not given: an explicit 0 (no clearance) stays 0."""
+    v = it.get(key)
+    return float(default if v is None or v == "" else v)
+
+
 def _dim(value, source: str, provenance: str = SPECIFIED, unit: str = "mm") -> dict:
     return {"value": float(value), "unit": unit, "provenance": provenance, "source": source}
 
@@ -252,6 +258,8 @@ class Family:
                    "Sizes in the table: " + ", ".join(self.sizes()) + ".")
 
     def resolve(self, it: dict) -> dict:
+        from .strict import strict_keys
+        strict_keys(it, ("family", "size", *self.options), f"{self.label} ({self.id}) spec")
         out = {"family": self.id, "size": self.size_key(it.get("size") or self.sizes()[0])}
         for k, o in self.options.items():
             v = it.get(k, o.get("default"))
@@ -552,7 +560,7 @@ class ISO4032(Family):
 
     def mating(self, it, depth):
         from . import parts
-        trap = parts.nut_trap(it["size"], "hex", clearance=float(it.get("clearance") or 0.15))
+        trap = parts.nut_trap(it["size"], "hex", clearance=_given(it, "clearance", 0.15))
         if trap["depth"] > depth:
             raise _err(f"The nut trap ({trap['depth']:.1f} mm) is deeper than the host ({depth:.1f} mm).", "Use a thicker host.")
         d, _ = _clearance(it["size"], "normal")
@@ -562,7 +570,7 @@ class ISO4032(Family):
 
     def mating_dims(self, it, depth):
         r = self.row(it)
-        c = float(it.get("clearance") or 0.15)
+        c = _given(it, "clearance", 0.15)
         return {"pocket_af": _dim(r["s"] + 2 * c, f"s + 2 × {c:g} mm (assumed FDM clearance)", COMPUTED),
                 "pocket_depth": _dim(r["m"] + 0.3, "m + 0.3 mm", COMPUTED),
                 "hole_d": _dim(_clearance(it["size"], "normal")[0], _clearance(it["size"], "normal")[1])}
@@ -706,13 +714,13 @@ class Magnet(Family):
 
     def mating(self, it, depth):
         from . import parts
-        pk = parts.magnet_pocket(it["d"], it["h"], clearance=float(it.get("clearance") or 0.1))
+        pk = parts.magnet_pocket(it["d"], it["h"], clearance=_given(it, "clearance", 0.1))
         if pk["depth"] > depth:
             raise _err(f"The magnet pocket ({pk['depth']:.1f} mm) is deeper than the host ({depth:.1f} mm).", "Use a thicker host.")
         return pk
 
     def mating_dims(self, it, depth):
-        c = float(it.get("clearance") or 0.1)
+        c = _given(it, "clearance", 0.1)
         return {"pocket_d": _dim(it["d"] + 2 * c, f"d + 2 × {c:g} mm (assumed)", COMPUTED),
                 "pocket_depth": _dim(it["h"] + 0.2, "h + 0.2 mm", COMPUTED)}
 
@@ -1269,7 +1277,7 @@ class Nema(Family):
 
     def mating_dims(self, it, depth):
         sq, sp, hd, pd, ph, sd, scr = NEMA[it["size"]]
-        c = float(it.get("pilot_clearance") or 0.2)
+        c = _given(it, "pilot_clearance", 0.2)
         d, src = _clearance(scr, it.get("fit") or "normal")
         return {"pilot_pocket_d": _dim(pd + c, f"pilot + {c:g} mm (assumed)", COMPUTED),
                 "pilot_pocket_depth": _dim(ph + 0.2, "pilot height + 0.2 mm", COMPUTED),

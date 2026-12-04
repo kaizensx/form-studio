@@ -14,6 +14,20 @@
 - The BOM finds the board's schematic when the board was saved under a longer name (board-placed-routed beside board.kicad_sch), and board_fab takes schematic= when it is elsewhere.
 - `form chat` runs the tools from the same code as the chat itself; from a source checkout it could start another install's form-mcp.
 
+### Boards, threads, holes and parts: the number given is the number used
+
+- board_route reads net_classes strictly: a key other than track_width, clearance, via_diameter, via_drill and nets (a "width", say) is refused and named, and a size that is not more than zero is refused. It used to read four keys and drop the rest, so a class asked for 0.8 mm tracks routed at 0.2 mm and read as success.
+- A class's net written "VBUS" finds the schematic's "/VBUS" (KiCad's name for a local label); a class net that matches no net on the board comes back in unmatched_nets and in the headline. nets=, skip= and layers= name what the board does not have ("B.cu") instead of routing something else.
+- fab= raises every class to the fab's minimum track, clearance and via drill and its recommended via ring, for the fab's process at the board's copper layer count (4-layer boards get the multilayer rules); each change is listed in raised with the fab's quoted rule.
+- currents={"VBUS": 2.0}: each net's track at least the IPC-2221 external-layer width, at an assumed 10 °C rise and 1 oz copper, said in the result.
+- Without net classes and without a .kicad_pro, the headline says every net was routed at KiCad's assumed 0.2 mm Default.
+- board_place takes gap= (the room between courtyards) and reads keepouts, fixed and only strictly; board_schematic refuses an operation key it does not know; board_fab passes gerber, drill and position options to kicad-cli (layers, units, zeros, origin, side, SMD only and more), refusing any it does not take.
+- Threads: "M6x0.75" keeps its pitch (tap drill 5.25 mm, D - P) or is refused when the part comes only in the coarse thread; a pitch ISO 261 does not list is refused. The metric tables reach M20 (ISO 273 clearance holes, coarse and fine pitches). UNC, UNF, NPT and BSP are refused with what to do instead, never mapped to a metric size.
+- add_feature(kind="hole") reads hole= (tapped, clearance, iso286, plain) and hole_depth=, and pitch= for a tapped fine thread; any key a hole does not use is refused. Its hole= default no longer forces "tapped" on a picked hole.
+- Bosses use the one heat-set insert table (the insert datasheet's hole: M2.5 4.0 mm, M4 5.7 mm, M5 6.5 mm, where the boss used 3.6, 5.6 and 6.4) and refuse a key they do not use.
+- Standard parts: an explicit clearance=0 (nut traps, magnet pockets, motor pilots) stays 0; it was replaced by the default. A spec key a family does not have is refused with the closest name.
+- tests/test_no_silent_keys.py calls every tool argument that is an object or a list with a bogus key and checks it is refused by name; the arguments not strict yet are marked with the work that owns them.
+
 ### Fixes
 
 - Show me around (the palette, Help, the window menu) shows the tour at once. It waited for the engine to answer first, and with the engine busy the command showed nothing for seconds.

@@ -2234,7 +2234,7 @@ def build() -> MCPServer:
     @mcp.tool(annotations=RW, structured_output=False)
     async def add_feature(project: str, kind: str, at: list[float] | None = None, normal: list[float] | None = None,
                           size: str = "M3",
-                          hole: str = "tapped", height: float | None = None, outer_d: float | None = None,
+                          hole: str = "", height: float | None = None, outer_d: float | None = None,
                           hole_d: float | None = None, hole_depth: float | None = None, length: float | None = None,
                           thickness: float | None = None, width: float | None = None, lip: float | None = None,
                           lip_height: float | None = None, up: list[float] | None = None, allow_strain: float | None = None,
@@ -2254,13 +2254,18 @@ def build() -> MCPServer:
         kind="code" (a FeatureDesign): feature = id, code = `def <feature>(self, v, body): return body_after`,
         label/role, after (default: last); earlier features load from checkpoints. Parts it adds:
         `@feature("Lenses", parts=2)`; while parts are to come the revision is partial.
-        On a flat face (at / normal from analyze_selection): "boss" (size M2..M5; hole tapped = ISO tap drill,
-        clearance = ISO 273, insert; height, outer_d, hole_d, hole_depth), "snap_hook" (length, thickness, width,
-        lip, lip_height, up); checked: boss wall vs nozzle, hook strain 1.5·t·y/L² vs allow_strain.
+        On a flat face (at / normal from analyze_selection): "boss" (size M2..M20, "M6x0.75" a fine thread; hole
+        tapped (default) = tap drill (coarse M2..M6 from the table, otherwise D - P), clearance = ISO 273 (M2..M20),
+        insert = heat-set insert hole (M2..M5); height, outer_d, hole_d, hole_depth, up), "snap_hook" (length,
+        thickness, width, lip, lip_height, up); checked: boss wall vs nozzle, hook strain 1.5·t·y/L² vs allow_strain.
+        A key the kind does not use is refused and named, never dropped. Threads are ISO metric only: UNC, UNF, NPT
+        and BSP are refused (use a plain hole with its d).
         Picked (one named method plus parameters; refused with the reason when it cannot be made):
-        "fillet" (radius), "chamfer" (length), "hole" (one face pick; standard clearance (size M2..M6, fit
-        close|normal|loose), tapped, iso286 (nominal, fit e.g. H7, mid-tolerance) or plain (d); style
-        plain|counterbore|countersink; depth 0 = through), "pattern" (of = feature id; linear: axis, count, pitch;
+        "fillet" (radius), "chamfer" (length), "hole" (one face pick; standard (or hole=) clearance (size M2..M20,
+        fit close|normal|loose), tapped (size "M6" or "M6x0.75", or pitch=0.75: tap drill from the table for coarse
+        M2..M6, otherwise D - P), iso286 (nominal, fit e.g. H7, mid-tolerance) or plain (d); style
+        plain|counterbore|countersink (head_d, head_depth, head_clearance); depth (or hole_depth) 0 = through; any
+        other key is refused), "pattern" (of = feature id; linear: axis, count, pitch;
         polar: axis, origin, count, angle; or from a picked edge), "shell" (thickness; pick the open face or none).
         picks: [{"at": [x, y, z]}] in mm, kept as stable queries, not indexes.
         From a sketch: "extrude" | "cut" | "revolve" | "groove" (a revolve that cuts), sketch = {"plane": {"datum": "XY"|"XZ"|"YZ", "offset": mm}
@@ -2302,14 +2307,31 @@ def build() -> MCPServer:
                                 "analyze_selection.")
             picks = list(picks or []) + at
             sketch = {**sketch, "plane": {"datum": "XY", "offset": 0}}    # replaced by the picked face's plane
+        if kind == "hole":                           # a picked hole: the boss's own sizes are not a hole's
+            boss_only = {k: x for k, x in dict(height=height, outer_d=outer_d, hole_d=hole_d, length=length, lip=lip,
+                                                thickness=thickness, width=width, lip_height=lip_height, up=up,
+                                                allow_strain=allow_strain, radius=radius).items() if x is not None}
+            if boss_only:
+                raise ToolError(f"add_feature hole: {', '.join(sorted(boss_only))} "
+                                f"{'is' if len(boss_only) == 1 else 'are'} not used by a hole; nothing was made. Hint: a "
+                                "hole takes standard (or hole) = clearance | tapped | iso286 | plain, size (M2..M20, "
+                                "\"M6x0.75\" or pitch=0.75 for a fine thread), fit, nominal, d (a plain hole's Ø), style, "
+                                "depth (or hole_depth; 0 = through), head_d, head_depth.")
         if kind in modelling.KINDS:
             o = {k: x for k, x in dict(radius=radius, length=length, thickness=thickness, standard=standard or None,
                                         size=size if kind == "hole" else None, fit=fit or None, nominal=nominal, d=d,
                                         style=style or None, depth=depth, of=of or None, mode=mode or None, count=count,
                                         pitch=pitch, angle=angle, axis=axis, origin=origin, after=after or None,
                                         feature_id=feature or None, sketch=sketch, axis_entity=axis_entity,
-                                        label=label or None).items() if x is not None}
+                                        label=label or None,
+                                        hole=(hole or None) if kind == "hole" else None,
+                                        hole_depth=hole_depth if kind == "hole" else None).items() if x is not None}
             o.update({k: x for k, x in (options or {}).items() if x is not None})
+            if kind == "hole":                       # read strictly before the design is opened
+                try:
+                    modelling.hole_options(o)
+                except StudioError as e:
+                    raise _fail(e) from e
             draft = "draft-" + uuid.uuid4().hex[:10]
 
             def go_pick():
@@ -2364,9 +2386,10 @@ def build() -> MCPServer:
             return await _with_views(st, project, out)
         if at is None or normal is None:
             raise ToolError(f'kind="{kind}" needs at and normal (a point on a flat face and its outward normal).')
-        o = {k: v for k, v in dict(size=size, hole=hole, height=height, outer_d=outer_d, hole_d=hole_d, hole_depth=hole_depth,
+        o = {k: v for k, v in dict(size=size if kind == "boss" or size != "M3" else None, hole=hole or None,
+                                   height=height, outer_d=outer_d, hole_d=hole_d, hole_depth=hole_depth,
                                    length=length, thickness=thickness, width=width, lip=lip, lip_height=lip_height, up=up).items()
-             if v is not None}
+             if v is not None}       # a key the kind does not use is refused by feature_helpers.spec, never dropped
         def go():
             from . import feature_helpers as fh
             p = st.load(project)
@@ -2697,17 +2720,28 @@ def build() -> MCPServer:
         return await _run(go)
 
     @mcp.tool(annotations=RW)
-    async def board_fab(project: str, kinds: list[str] | None = None, schematic: str = "") -> dict:
+    async def board_fab(project: str, kinds: list[str] | None = None, schematic: str = "",
+                        options: dict | None = None) -> dict:
         """Fab files for a design's board through the person's KiCad (kicad-cli): kinds from gerbers, drill, pos
         (pick-and-place), bom (from the board's schematic) and step (the board STEP); default all. Written
         under <project>/board/fab/<board hash>/; nothing is uploaded or sent to a fab. schematic: the board's
         .kicad_sch when it was not beside the board at board_import (kept with the board from then on). Without KiCad
         only "step" is made, from Form Studio's plain board model (slab and part boxes), and said so; the rest name
-        the install route."""
+        the install route. options={"gerbers": {"layers": ["F.Cu", "B.Cu", "Edge.Cuts"], "precision": 6, "no_x2",
+        "no_netlist", "subtract_soldermask", "disable_aperture_macros", "use_drill_file_origin",
+        "include_border_title", "no_protel_ext", "exclude_refdes", "exclude_value"}, "drill": {"format":
+        excellon|gerber, "units": mm|in, "zeros": decimal|suppressleading|suppresstrailing|keep, "oval": route|alternate,
+        "origin": absolute|plot, "mirror_y", "min_header", "separate_th", "map" (true|false), "map_format":
+        pdf|gerberx2|ps|dxf|svg, "gerber_precision": 5|6}, "pos": {"side": front|back|both, "format": csv|ascii|gerber,
+        "units": mm|in, "bottom_negate_x", "use_drill_file_origin", "smd_only", "exclude_th", "exclude_dnp"}} pass
+        straight to kicad-cli's own flags (the switches take true or false); defaults: drill excellon with a PDF map,
+        pos CSV in mm for both sides. An option, a value or a kind kicad-cli does not take is refused and named."""
         st = studio()
+        from .board import kicad_cli
+        kicad_cli.check_options(options)
         def go():
             from .board import api
-            return api.fab_files(st, st.load(project), kinds, schematic=schematic or None)
+            return api.fab_files(st, st.load(project), kinds, schematic=schematic or None, options=options)
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -2747,7 +2781,8 @@ def build() -> MCPServer:
     @mcp.tool(annotations=RW)
     async def board_place(project: str = "", file: str = "", out: str = "", fixed: dict[str, str] | None = None,
                           keepouts: list[dict] | None = None, max_height: float | None = None, rotate: bool = True,
-                          only: list[str] | None = None, check_only: bool = False, overwrite: bool = False) -> dict:
+                          only: list[str] | None = None, check_only: bool = False, overwrite: bool = False,
+                          gap: float | None = None) -> dict:
         """Place a board's parts against its enclosure (force-directed, then every constraint made exact). project: a
         design with a KiCad board; the constraints come from its enclosure: a connector that mates through a wall
         stays on its opening, the standoff and screw head at each mounting hole are keep-outs, a part must fit under
@@ -2755,7 +2790,10 @@ def build() -> MCPServer:
         that forbid footprints, the outline, and a gap between courtyards. file: a .kicad_pcb on its own (the result
         goes to out=, default <name>-placed.kicad_pcb; give max_height for the room over the board). fixed={"U1":
         "why"} holds parts; keepouts=[{"polygon": [[x, y], ...] | "circle": [[x, y], r], "side": top|bottom|both,
-        "why"}] in the board file's mm; only=[refs] moves just those; rotate=False keeps rotations.
+        "why"}] in the board file's mm (any other key, or a side that is not one of those, is refused and named);
+        only=[refs] moves just those; rotate=False keeps rotations; gap= the room between two courtyards on one side
+        in mm (default 0.25, assumed: KiCad's courtyards carry the assembly margin). A ref in fixed or only that the
+        board does not have is refused and named.
         check_only=True measures the placement as it is and changes nothing. Returns what moved, the wire length
         before and after (half-perimeter estimate), the constraints with where each came from, and the check of the
         result: computed on courtyard rectangles in the plane, not a 3D fit (board_check what="fit" measures that on
@@ -2765,7 +2803,8 @@ def build() -> MCPServer:
         def go():
             from .board import k2
             return k2.place(st, project=project or None, file=file or None, out=out or None, fixed=fixed, keepouts=keepouts,
-                            max_height=max_height, rotate=rotate, only=only, check_only=check_only, overwrite=overwrite)
+                            max_height=max_height, rotate=rotate, only=only, check_only=check_only, overwrite=overwrite,
+                            gap=gap)
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -2774,7 +2813,7 @@ def build() -> MCPServer:
                           pitch: float | None = None, strategy: str = "auto", algorithm: str = "auto",
                           keep_existing: bool = True, vias: bool = True, smooth: bool = True, passes: int = 20,
                           time_limit: float = 120.0, kicad: bool = True, overwrite: bool = False,
-                          net_classes: dict | None = None, fab: str = "") -> dict:
+                          net_classes: dict | None = None, fab: str = "", currents: dict[str, float] | None = None) -> dict:
         """Route a KiCad board: real segments and vias written into the .kicad_pcb. project: a design's board (the
         previous version is kept in board/history/). file: a .kicad_pcb on its own (the result goes to out=, default
         <name>-routed.kicad_pcb; the file given is never changed). engine="form": Form Studio's own router: a grid
@@ -2782,7 +2821,9 @@ def build() -> MCPServer:
         rip-up and reroute, then PathFinder negotiated congestion for what is left (strategy=auto|ripup|negotiated),
         then a pull-tight pass to straight and 45 degree segments. Width, clearance and via size come from the net
         classes in the .kicad_pro beside the board; without one, KiCad's defaults are used and marked assumed.
-        nets=/skip= choose nets; layers=["F.Cu"] routes one side; keep_existing=False removes the tracks first;
+        nets=/skip= choose nets (a net the board does not have is refused and named; "VBUS" finds the schematic's
+        "/VBUS"); layers=["F.Cu"] routes one side (a name that is not one of the board's copper layers is refused);
+        keep_existing=False removes the tracks first;
         pitch= sets the grid (default: chosen from the rules). engine="freerouting": the person's own Freerouting (a
         separate GPL program, off until they install it and switch it on): Form Studio writes a Specctra .dsn, runs
         it, reads the .ses; when it is not there the result says so and nothing is routed. Every result is read back
@@ -2793,15 +2834,23 @@ def build() -> MCPServer:
         not seen: fill the zones again in KiCad. Never report a routed board as clean without saying who checked.
         net_classes={"Power": {"track_width": 0.8, "clearance": 0.2, "via_diameter": 0.8, "via_drill": 0.4,
         "nets": ["VBUS", "+5V", "GND"]}, "Default": {"track_width": 0.25}} writes net classes into the board's
-        .kicad_pro (router and KiCad's DRC both use them): give power and ground nets wider tracks. fab="jlcpcb" (or
-        another fab board_check knows) makes every class's vias at least that fab's recommended annular ring."""
+        .kicad_pro (router and KiCad's DRC both use them): give power and ground nets wider tracks. A class takes only
+        track_width, clearance, via_diameter, via_drill (mm, more than zero) and nets (names or KiCad wildcards); any
+        other key is refused and named. A class net the board names hierarchically ("VBUS" for "/VBUS") is written as
+        the board's name; one that matches no net is returned in "unmatched_nets" and named in the headline.
+        Without net classes and without a .kicad_pro the headline says every net was routed at KiCad's assumed
+        Default (0.2 mm). currents={"VBUS": 2.0} (amps): each net's track at least the IPC-2221 external-layer width
+        (assumed 10 °C rise, 1 oz copper; "currents" in the result), in a class of its own when its class is
+        narrower. fab="jlcpcb" (pcbway, oshpark) raises every class to that fab's minimum track, clearance and via
+        drill and its recommended via ring, for the fab's process at the board's copper layer count; every change is
+        listed in "raised" with the fab's quoted rule."""
         st = studio()
         def go():
             from .board import k2
             return k2.route(st, project=project or None, file=file or None, out=out or None, engine=engine, nets=nets,
                             skip=skip, layers=layers, pitch=pitch, strategy=strategy, algorithm=algorithm,
                             keep_existing=keep_existing, vias=vias, smooth=smooth, passes=passes, time_limit=time_limit,
-                            kicad=kicad, overwrite=overwrite, net_classes=net_classes, fab=fab)
+                            kicad=kicad, overwrite=overwrite, net_classes=net_classes, fab=fab, currents=currents)
         return await _run(go)
 
     @mcp.tool(annotations=RW)

@@ -536,6 +536,38 @@ def _param(key, label, default, lo, hi, fid, doc, step=0.1, unit="mm", prov="ass
             "step": step, "unit": unit, "group": "form", "feature": fid, "doc": doc, "provenance": prov}
 
 
+HOLE_KEYS = ("standard", "hole", "size", "pitch", "fit", "nominal", "d", "style", "depth", "hole_depth", "head_d",
+             "head_depth", "head_clearance", "feature_id", "label", "after")
+
+
+def hole_options(o: dict) -> dict:
+    """A picked hole's options read strictly: a key a hole does not use is refused and named (never dropped), and the
+    names the boss uses are read as the hole's own: hole= is standard= (tapped, clearance, iso286, plain), hole_depth=
+    is depth=, and pitch= on a tapped size makes its fine thread ("M6" + pitch 0.75 = "M6x0.75")."""
+    from .strict import strict_choice, strict_keys
+    o = dict(strict_keys(o, HOLE_KEYS, "add_feature hole"))
+    if o.get("hole") is not None:
+        if o.get("standard") and o["standard"] != o["hole"]:
+            raise _err(f"standard “{o['standard']}” and hole “{o['hole']}” name different holes.",
+                       "Give one: standard is the hole's kind (clearance, tapped, iso286 or plain).")
+        o["standard"] = o.pop("hole")
+    if o.get("standard") is not None:
+        strict_choice(o["standard"], ("clearance", "tapped", "iso286", "plain"), "add_feature hole standard")
+    if o.get("hole_depth") is not None:
+        if o.get("depth") is not None and float(o["depth"]) != float(o["hole_depth"]):
+            raise _err(f"depth {o['depth']} and hole_depth {o['hole_depth']} disagree.", "Give one: depth (0 = through).")
+        o["depth"] = o.pop("hole_depth")
+    if o.get("pitch") is not None:
+        if (o.get("standard") or "clearance") != "tapped":
+            raise _err("pitch is a thread's pitch: it is read only for a tapped hole.",
+                       'Give standard="tapped" (or hole="tapped") with size "M6" and pitch 0.75, or leave pitch out.')
+        size = str(o.get("size") or "M3")
+        if any(c in size.lower() for c in "x×-"):
+            raise _err(f"size “{size}” already names its pitch; pitch={o['pitch']} is a second one.", "Give one.")
+        o["size"] = f"{size}x{float(o.pop('pitch')):g}"
+    return o
+
+
 def hole_spec(sz: dict, o: dict) -> dict:
     """What a hole's sizes were taken from, written in its call (spec=) so its standard can be changed in place."""
     std = sz.get("standard") or "plain"
@@ -553,6 +585,8 @@ def plan(st, p: dict, kind: str, picks: list | None = None, **o) -> dict:
     """The edit ops that add one picked feature to the head, with what was picked (computed in the kernel)."""
     if kind not in KINDS:
         raise _err(f"Unknown feature kind “{kind}”.", "Kinds: " + ", ".join(KINDS) + ".")
+    if kind == "hole":
+        o = hole_options(o)
     c = _canonical(st, p)
     ids = featureprog.feature_ids(c["source"])
     fid, n = _free(ids, kind)
@@ -589,7 +623,7 @@ def plan(st, p: dict, kind: str, picks: list | None = None, **o) -> dict:
             except (TypeError, ValueError, AssertionError):
                 raise _err(f"Pick {i} is not a point.", "Each pick is {\"at\": [x, y, z]} in design millimetres.")
             clean.append({"at": at})
-        opts = {k: o[k] for k in ("standard", "size", "fit", "nominal", "d", "style", "head_d", "head_depth",
+        opts = {k: o[k] for k in ("standard", "hole", "size", "fit", "nominal", "d", "style", "head_d", "head_depth",
                                   "head_clearance") if o.get(k) is not None}
         picked = st._k("model_pick", key=st.geometry_key(p, c["rid"], vals), recipe_id=c["rid"], values=vals,
                        kind=kind, picks=clean, opts=opts, p=p)

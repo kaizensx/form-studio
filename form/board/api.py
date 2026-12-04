@@ -416,14 +416,21 @@ def _headline(out: dict) -> dict:
     return out
 
 
-def fab_files(st, p: dict, kinds: list[str] | None = None, schematic: str | None = None) -> dict:
+def fab_files(st, p: dict, kinds: list[str] | None = None, schematic: str | None = None,
+              options: dict | None = None) -> dict:
     """Gerbers, drill files, pick-and-place, BOM and the board STEP through the person's KiCad, into
-    <project>/board/fab/<board hash>/. Without KiCad only the board STEP can be made, from Form Studio's plain model."""
-    board = _need(st, p)
+    <project>/board/fab/<board hash>/. Without KiCad only the board STEP can be made, from Form Studio's plain model.
+    options: {kind: {option: value}} passed to kicad-cli (kicad_cli.OPTIONS), read strictly before anything runs."""
+    options = kicad_cli.check_options(options)
     kinds = list(kinds or ["gerbers", "drill", "pos", "bom", "step"])
     for k in kinds:
         if k not in kicad_cli.KINDS:
             raise _err(f"Unknown fab file “{k}”.", ", ".join(kicad_cli.KINDS))
+    for k in options:
+        if k not in kinds:
+            raise _err(f"board_fab options.{k}: {k} is not among the kinds asked for ({', '.join(kinds)}).",
+                       f"Add \"{k}\" to kinds, or leave its options out.")
+    board = _need(st, p)
     out_dir = board_dir(st, p["id"]) / "fab" / board["sha256"][:16]
     ks = kicad_cli.status(st.cfg)
     res = {"board": board["file"], "folder": str(out_dir), "kicad": ks, "files": {}}
@@ -437,9 +444,11 @@ def fab_files(st, p: dict, kinds: list[str] | None = None, schematic: str | None
             shutil.copyfile(f, sch)
     for k in kinds:
         if ks["available"] and pcb:
-            res["files"][k] = kicad_cli.export(ks["path"], pcb, k, out_dir, sch)
+            res["files"][k] = kicad_cli.export(ks["path"], pcb, k, out_dir, sch, options=options.get(k))
             res["files"][k]["by"] = f"KiCad ({ks['version']})"
         elif k == "step":
+            if options.get(k):
+                raise _err("The step options need KiCad; Form Studio's plain board model takes none.")
             out_dir.mkdir(parents=True, exist_ok=True)
             f = out_dir / (Path(board["file"]).stem + "-form-model.step")
             st._k("board_model", timeout=300, board=board, z0=0.0, out=str(f))

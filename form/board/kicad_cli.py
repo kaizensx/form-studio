@@ -155,25 +155,97 @@ def erc(exe: str, sch: Path, out_dir: Path) -> dict:
 
 # ---- fab outputs ---------------------------------------------------------------------------------------------------
 KINDS = ("gerbers", "drill", "pos", "step", "bom")
+# Options passed to kicad-cli (KiCad 8 and 9 `kicad-cli pcb export ... --help`), per kind: key -> (flag, kind of value)
+# where the value is True (a switch), "int", or a tuple of the accepted words. Defaults stay KiCad's, except the ones
+# this module always set: drill excellon with a PDF map, pos as CSV in mm for both sides.
+OPTIONS = {
+    "gerbers": {"layers": ("--layers", "layers"), "precision": ("--precision", (5, 6)),
+                "no_x2": ("--no-x2", True), "no_netlist": ("--no-netlist", True),
+                "subtract_soldermask": ("--subtract-soldermask", True),
+                "disable_aperture_macros": ("--disable-aperture-macros", True),
+                "use_drill_file_origin": ("--use-drill-file-origin", True),
+                "include_border_title": ("--include-border-title", True), "no_protel_ext": ("--no-protel-ext", True),
+                "exclude_refdes": ("--exclude-refdes", True), "exclude_value": ("--exclude-value", True)},
+    "drill": {"format": ("--format", ("excellon", "gerber")), "units": ("--excellon-units", ("mm", "in")),
+              "zeros": ("--excellon-zeros-format", ("decimal", "suppressleading", "suppresstrailing", "keep")),
+              "oval": ("--excellon-oval-format", ("route", "alternate")),
+              "origin": ("--drill-origin", ("absolute", "plot")), "mirror_y": ("--excellon-mirror-y", True),
+              "min_header": ("--excellon-min-header", True), "separate_th": ("--excellon-separate-th", True),
+              "map": ("--generate-map", "bool"), "map_format": ("--map-format", ("pdf", "gerberx2", "ps", "dxf", "svg")),
+              "gerber_precision": ("--gerber-precision", (5, 6))},
+    "pos": {"side": ("--side", ("front", "back", "both")), "format": ("--format", ("ascii", "csv", "gerber")),
+            "units": ("--units", ("in", "mm")), "bottom_negate_x": ("--bottom-negate-x", True),
+            "use_drill_file_origin": ("--use-drill-file-origin", True), "smd_only": ("--smd-only", True),
+            "exclude_th": ("--exclude-fp-th", True), "exclude_dnp": ("--exclude-dnp", True)},
+    "step": {}, "bom": {},
+}
+FIXED = {"drill": {"format": "excellon", "map": True, "map_format": "pdf"},
+         "pos": {"format": "csv", "units": "mm", "side": "both"}}
 
 
-def export(exe: str, pcb: Path, kind: str, out_dir: Path, sch: Path | None = None) -> dict:
-    """One kicad-cli export into out_dir. Returns the files it made and kicad-cli's log."""
+def check_options(options, where: str = "board_fab options") -> dict:
+    """{kind: {option: value}} read strictly: a kind, an option or a value kicad-cli does not take is refused and named."""
+    from ..strict import strict_choice, strict_keys
+    out = {}
+    for kind, o in strict_keys(options, KINDS, where).items():
+        o = strict_keys(o, OPTIONS[kind], f"{where}.{kind}")
+        for k, v in o.items():
+            spec = OPTIONS[kind][k][1]
+            if spec is True or spec == "bool":
+                if not isinstance(v, bool):
+                    from ..studio import StudioError
+                    raise StudioError(f"{where}.{kind}.{k} is true or false, not {v!r}.")
+            elif spec == "layers":
+                if isinstance(v, str):
+                    v = [x.strip() for x in v.split(",") if x.strip()]
+                if not isinstance(v, list) or not v or not all(isinstance(x, str) and x for x in v):
+                    from ..studio import StudioError
+                    raise StudioError(f"{where}.{kind}.layers is a list of layer names, such as [\"F.Cu\", \"Edge.Cuts\"].")
+                o[k] = v
+            else:
+                o[k] = strict_choice(v, spec, f"{where}.{kind}.{k}")
+        out[kind] = o
+    return out
+
+
+def _flags(kind: str, given: dict | None) -> list[str]:
+    o = {**FIXED.get(kind, {}), **(given or {})}
+    if kind == "drill" and not o.get("map"):
+        o.pop("map_format", None)
+    out = []
+    for k, v in o.items():
+        flag, spec = OPTIONS[kind][k]
+        if spec is True:
+            if v:
+                out.append(flag)
+        elif spec == "bool":
+            if v:
+                out.append(flag)
+        elif spec == "layers":
+            out += [flag, ",".join(v)]
+        else:
+            out += [flag, str(v)]
+    return out
+
+
+def export(exe: str, pcb: Path, kind: str, out_dir: Path, sch: Path | None = None, options: dict | None = None) -> dict:
+    """One kicad-cli export into out_dir. Returns the files it made and kicad-cli's log. options: this kind's options
+    from OPTIONS (check_options read them), passed to kicad-cli as its own flags and listed in the result."""
     pcb, out_dir = Path(pcb), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = pcb.stem
     if kind == "gerbers":
         d = out_dir / "gerbers"
         d.mkdir(exist_ok=True)
-        cmd = [exe, "pcb", "export", "gerbers", "--output", str(d) + os.sep, str(pcb)]
+        cmd = [exe, "pcb", "export", "gerbers", *_flags(kind, options), "--output", str(d) + os.sep, str(pcb)]
     elif kind == "drill":
         d = out_dir / "drill"
         d.mkdir(exist_ok=True)
-        cmd = [exe, "pcb", "export", "drill", "--format", "excellon", "--generate-map", "--map-format", "pdf",
-               "--output", str(d) + os.sep, str(pcb)]
+        cmd = [exe, "pcb", "export", "drill", *_flags(kind, options), "--output", str(d) + os.sep, str(pcb)]
     elif kind == "pos":
-        d = out_dir / f"{stem}-pos.csv"
-        cmd = [exe, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both", "--output", str(d), str(pcb)]
+        fmt = (options or {}).get("format", "csv")
+        d = out_dir / f"{stem}-pos.{ {'csv': 'csv', 'ascii': 'pos', 'gerber': 'gbr'}[fmt]}"
+        cmd = [exe, "pcb", "export", "pos", *_flags(kind, options), "--output", str(d), str(pcb)]
     elif kind == "step":
         d = out_dir / f"{stem}.step"
         cmd = [exe, "pcb", "export", "step", "--force", "--subst-models", "--output", str(d), str(pcb)]
@@ -202,6 +274,8 @@ def export(exe: str, pcb: Path, kind: str, out_dir: Path, sch: Path | None = Non
     if not made and Path(d).is_file():
         made = [str(d)]
     out = {"kind": kind, "ok": run["ok"] and bool(made), "files": made, "cmd": run["cmd"], "log": run["log"]}
+    if options:
+        out["options"] = options
     if kind == "gerbers" and made and not any("edge_cuts" in Path(f).name.lower() or f.lower().endswith(".gm1") for f in made):
         out["warning"] = "No Edge.Cuts Gerber was made: a fab needs the board outline."
     return out

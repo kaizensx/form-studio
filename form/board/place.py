@@ -98,6 +98,7 @@ class Constraints:
         self.max_h_from = {"top": "", "bottom": ""}
         self.zones: list[dict] = []                 # {"polygon", "side", "max_h", "why"}: less room in an area
         self.gap, self.edge = GAP, EDGE
+        self.gap_from = "assumed: KiCad's courtyards already carry the assembly margin"
         self.notes: list[str] = []
 
     def describe(self) -> dict:
@@ -106,7 +107,8 @@ class Constraints:
                                                       else {"polygon": [list(p) for p in k["polygon"]]})} for k in self.keepouts],
                 "max_height_mm": self.max_h, "max_height_from": self.max_h_from,
                 "height_zones": [{"why": z["why"], "side": z["side"], "max_h": z["max_h"]} for z in self.zones],
-                "courtyard_gap_mm": self.gap, "edge_margin_mm": self.edge, "notes": self.notes}
+                "courtyard_gap_mm": self.gap, "courtyard_gap_from": self.gap_from, "edge_margin_mm": self.edge,
+                "notes": self.notes}
 
     def problems(self, part: dict, rect, others: list) -> list[dict]:
         """Why a part cannot be at rect. others: (ref, rect, side, tht) of the parts already placed."""
@@ -371,16 +373,70 @@ def place(doc: Pcb, cons: Constraints, rotate: bool = True, iterations: int = 25
 
 
 # ---- constraints from the enclosure ------------------------------------------------------------------------------------
+KEEPOUT_KEYS = ("polygon", "circle", "side", "why")
+SIDES = ("top", "bottom", "both")
+
+
+def check_keepouts(keepouts, where: str = "board_place keepouts") -> list:
+    """keepouts read strictly, before any file is opened: [{"polygon": [[x, y], ...] | "circle": [[x, y], r],
+    "side": top | bottom | both, "why"}]; a key it does not know, a side, or a shape that is not one of those is
+    refused and named."""
+    from ..strict import strict_choice, strict_keys, strict_positive
+    if keepouts is None:
+        return []
+    if not isinstance(keepouts, (list, tuple)):
+        raise _err(f"{where} is a list of {{polygon | circle, side, why}}.")
+    out = []
+    for i, k in enumerate(keepouts):
+        k = strict_keys(k, KEEPOUT_KEYS, f"{where}[{i}]")
+        if ("circle" in k) == ("polygon" in k):
+            raise _err(f"{where}[{i}] needs exactly one of polygon or circle.",
+                       'polygon: [[x, y], ...] (3 or more points); circle: [[x, y], r], in the board file\'s mm.')
+        try:
+            if "circle" in k:
+                (x, y), r = k["circle"]
+                k["circle"] = [[float(x), float(y)], strict_positive(r, f"{where}[{i}].circle radius (mm)")]
+            else:
+                k["polygon"] = [[float(x), float(y)] for x, y in k["polygon"]]
+                if len(k["polygon"]) < 3:
+                    raise ValueError
+        except (TypeError, ValueError):
+            raise _err(f"{where}[{i}]: {'circle is [[x, y], r]' if 'circle' in k else 'polygon is [[x, y], ...], 3 or more points'}.") from None
+        k["side"] = strict_choice(k.get("side", "both"), SIDES, f"{where}[{i}].side")
+        out.append(k)
+    return out
+
+
+def _err(message: str, hint: str = ""):
+    from ..studio import StudioError
+    return StudioError(message, hint)
+
+
 def constraints(doc: Pcb, board: dict | None = None, layout: dict | None = None, values: dict | None = None,
-                fixed: dict | None = None, keepouts: list | None = None, max_height: float | None = None) -> Constraints:
+                fixed: dict | None = None, keepouts: list | None = None, max_height: float | None = None,
+                gap: float | None = None) -> Constraints:
     """The constraints of a board, and of its enclosure when there is one.
 
     board: the board model (form/board/model.py) for its connectors and mounting holes. layout and values: the
     enclosure's board_layout() and parameter values (the room under the lid, the lip, the standoffs). fixed: {ref:
     why} from the caller. keepouts: [{"polygon": [[x, y], ...] or "circle": [[x, y], r], "side", "why"}] in the
-    board file's coordinates. max_height: the room over the board when there is no enclosure to measure."""
+    board file's coordinates. max_height: the room over the board when there is no enclosure to measure. gap: the
+    room between two courtyards on one side (mm; default GAP, assumed). A fixed ref the board does not have is
+    refused and named."""
+    keepouts = check_keepouts(keepouts)
+    refs = {p["ref"] for p in parts_of(doc)}
+    for ref in fixed or {}:
+        if str(ref) not in refs:
+            import difflib
+            near = difflib.get_close_matches(str(ref), sorted(refs), n=3, cutoff=0.4)
+            raise _err(f"board_place fixed: the board has no part “{ref}”.",
+                       ("Nearest: " + ", ".join(near) + ". " if near else "") + "Parts: " + ", ".join(sorted(refs)) + ".")
     outline, cutouts, notes = doc.edges()
     c = Constraints(outline, cutouts)
+    if gap is not None:
+        from ..strict import strict_positive
+        c.gap = strict_positive(gap, "board_place gap (mm between courtyards)", allow_zero=True)
+        c.gap_from = "given by the caller"
     c.notes += notes
     origin = doc.frame_origin()
     F = lambda p: doc.from_frame(p, origin)

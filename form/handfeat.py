@@ -295,19 +295,20 @@ except Exception:                                   # importable without the ker
 
 def _hole_size(o: dict) -> dict:
     """The hole's diameters and their source, from the standard it names."""
+    from . import hardware_tables as ht
     from . import parts
-    std = o.get("standard") or ("tapped" if o.get("style") == "tapped" else "clearance")
+    std = o.get("standard") or o.get("hole") or ("tapped" if o.get("style") == "tapped" else "clearance")
+    if o.get("standard") and o.get("hole") and o["standard"] != o["hole"]:
+        raise RecipeError(f"standard “{o['standard']}” and hole “{o['hole']}” name different holes", "",
+                          "Give one of them: standard is the hole's kind (clearance, tapped, iso286 or plain).")
     size = str(o.get("size") or "M3")
     out = {"standard": std}
     if std == "clearance":
         d, src = parts.clearance_d(size, o.get("fit") or "normal")
-        out.update(d=d, source=f"{src}, {o.get('fit') or 'normal'}", size=size)
+        out.update(d=d, source=f"{src}, {o.get('fit') or 'normal'}", size=parts._size(size, pitch_ok=True))
     elif std == "tapped":
-        s = parts._size(size)
-        if s not in parts.TAP_DRILL:
-            raise RecipeError(f"No tap drill for {size} in the table", "", "Use M2 to M6, or a plain hole with its Ø.")
-        out.update(d=parts.TAP_DRILL[s][0], source=parts.TAP_SOURCE + " (soft)", size=s,
-                   pitch=parts.PITCH.get(s))
+        d, pitch, s, src = ht.tap_drill(size, "soft")
+        out.update(d=d, source=src + " (soft)", size=s, pitch=pitch)
     elif std == "iso286":
         from .craft import fits
         nominal = float(o.get("nominal") or 0)
