@@ -435,6 +435,16 @@ class Design(FeatureDesign):
         self.assertTrue(all(not x["built"] or not x["passes"] for x in out["tried"]))
         self.assertEqual(st.load(p["id"])["head"], 1)
 
+    def test_the_bench_entry_runs_as_the_window_starts_it(self):
+        # the server starts a study with the run's own flag (open=...): it is not a manufacturability option, so the
+        # strict option check must not refuse the run for it
+        from form import studies
+        p = self._new("Bench cup", self.CUP)
+        out = studies.start(self.st, p["id"], "dfm_cnc", wait=True, open=False)
+        e = out["entry"]
+        self.assertEqual(e["state"], "current", e.get("error"))
+        self.assertTrue(e["headline"].startswith("CNC machining"), e["headline"])
+
     def test_overlay_format(self):
         st = self.st
         p = self._new("Overlay", self.CUP)
