@@ -23,6 +23,7 @@ answers. Nothing is guessed.
 """
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import platform as _platform
@@ -84,6 +85,14 @@ def _cpu() -> str:
     return _platform.processor() or _platform.machine()
 
 
+class _MemoryStatus(ctypes.Structure):
+    """Windows MEMORYSTATUSEX, declared once (a structure declared in a function is a new ctypes type every call, kept
+    for good: form/app/qmlfree.py _HeapSummary)."""
+    _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                ("avail", ctypes.c_ulonglong), ("pt", ctypes.c_ulonglong), ("pa", ctypes.c_ulonglong),
+                ("vt", ctypes.c_ulonglong), ("va", ctypes.c_ulonglong), ("ve", ctypes.c_ulonglong)]
+
+
 def _ram() -> int:
     try:
         if sys.platform == "darwin":
@@ -93,14 +102,8 @@ def _ram() -> int:
                 if line.startswith("MemTotal:"):
                     return int(line.split()[1]) * 1024
         if sys.platform.startswith("win"):
-            import ctypes
-
-            class M(ctypes.Structure):
-                _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
-                            ("avail", ctypes.c_ulonglong), ("pt", ctypes.c_ulonglong), ("pa", ctypes.c_ulonglong),
-                            ("vt", ctypes.c_ulonglong), ("va", ctypes.c_ulonglong), ("ve", ctypes.c_ulonglong)]
-            m = M()
-            m.l = ctypes.sizeof(M)
+            m = _MemoryStatus()
+            m.l = ctypes.sizeof(_MemoryStatus)
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))   # type: ignore[attr-defined]
             return int(m.total)
     except (OSError, ValueError, AttributeError):

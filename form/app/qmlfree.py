@@ -24,6 +24,44 @@ import weakref
 _STATS = {"cleared": 0, "released": 0}
 
 
+class _HeapSummary(ctypes.Structure):
+    """HEAP_SUMMARY (HeapSummary). Declared once here: a ctypes structure declared inside a function is a new type on
+    every call, and ctypes keeps every one of them for good (its POINTER cache holds each type and its pointer type),
+    so heap_report, read once a cycle by the workspace_freed journey, left 3 types and 27 Python objects behind a
+    cycle on Windows (12-04)."""
+    _fields_ = [("cb", ctypes.c_uint32), ("allocated", ctypes.c_size_t), ("committed", ctypes.c_size_t),
+                ("reserved", ctypes.c_size_t), ("max_reserve", ctypes.c_size_t)]
+
+
+class _HeapOptimize(ctypes.Structure):
+    """HEAP_OPTIMIZE_RESOURCES_INFORMATION (HeapSetInformation's HeapOptimizeResources, Windows 8.1 and later)."""
+    _fields_ = [("version", ctypes.c_uint32), ("flags", ctypes.c_uint32)]
+
+
+_K32: list = []
+
+
+def _kernel32():
+    """Windows: kernel32 with the heap calls typed, made once (every call made a library object and typed it again)."""
+    if not _K32:
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle, dword = ctypes.c_void_p, ctypes.c_uint32
+        k32.GetProcessHeaps.argtypes = [dword, ctypes.POINTER(handle)]
+        k32.GetProcessHeaps.restype = dword
+        k32.GetProcessHeap.restype = handle
+        k32.HeapQueryInformation.argtypes = [handle, ctypes.c_int, ctypes.c_void_p, ctypes.c_size_t,
+                                             ctypes.POINTER(ctypes.c_size_t)]
+        k32.HeapQueryInformation.restype = ctypes.c_int
+        k32.HeapCompact.argtypes = [handle, dword]
+        k32.HeapCompact.restype = ctypes.c_size_t
+        k32.HeapSummary.argtypes = [handle, dword, ctypes.POINTER(_HeapSummary)]
+        k32.HeapSummary.restype = ctypes.c_int
+        k32.HeapSetInformation.argtypes = [handle, ctypes.c_int, ctypes.c_void_p, ctypes.c_size_t]
+        k32.HeapSetInformation.restype = ctypes.c_int
+        _K32.append(k32)
+    return _K32[0]
+
+
 def stats() -> dict:
     """How many Python objects QML let go of were cleared and released (for the workspace_freed journey)."""
     return dict(_STATS)
@@ -83,7 +121,8 @@ def trim_heap() -> str:
     keeps freed pages in its arenas: on Linux the heap in use stayed level over 14 trips into a design and back while
     the arenas' free space grew from 229 to 303 MB, and resident memory with it (launch B8). macOS and Windows have
     the same kind of call for their own allocators; on Windows every serialised heap of the process is compacted too
-    (_compact_heaps), not only the C runtime's.
+    (_compact_heaps), not only the C runtime's, and the low-fragmentation heaps give back the pages they keep free
+    (_optimize_heaps).
     """
     try:
         if sys.platform.startswith("linux"):
@@ -98,7 +137,11 @@ def trim_heap() -> str:
             ctypes.CDLL("ucrtbase")._heapmin()          # the C runtime's heap (the process heap since VS 2015)
             n = _compact_heaps()
             _STATS["heaps_compacted"] = _STATS.get("heaps_compacted", 0) + n
-            return "_heapmin+HeapCompact" if n else "_heapmin"
+            how = "_heapmin+HeapCompact" if n else "_heapmin"
+            if _optimize_heaps():
+                _STATS["heaps_optimized"] = _STATS.get("heaps_optimized", 0) + 1
+                how += "+HeapOptimizeResources"
+            return how
     except (OSError, AttributeError):       # another C library (musl), or no such call: nothing to give back
         pass
     return ""
@@ -106,12 +149,9 @@ def trim_heap() -> str:
 
 def _win_heaps() -> list:
     """Windows: the handles of every heap in this process (the C runtime's, Qt's and the graphics driver's own)."""
-    from ctypes import wintypes
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.GetProcessHeaps.argtypes = [wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
-    k32.GetProcessHeaps.restype = wintypes.DWORD
+    k32 = _kernel32()
     n = k32.GetProcessHeaps(0, None)
-    buf = (wintypes.HANDLE * max(1, n + 8))()
+    buf = (ctypes.c_void_p * max(1, n + 8))()
     got = k32.GetProcessHeaps(len(buf), buf)
     return [buf[i] for i in range(min(got, len(buf)))]
 
@@ -123,24 +163,32 @@ def _compact_heaps() -> int:
     only the C runtime's. Only heaps with the low-fragmentation front end are compacted: those always take the heap's
     own lock (a heap made with HEAP_NO_SERIALIZE cannot have it), so compacting one never races the thread that owns it.
     Returns how many were compacted."""
-    from ctypes import wintypes
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.HeapQueryInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, ctypes.c_size_t,
-                                         ctypes.POINTER(ctypes.c_size_t)]
-    k32.HeapQueryInformation.restype = wintypes.BOOL
-    k32.HeapCompact.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-    k32.HeapCompact.restype = ctypes.c_size_t
-    k32.GetProcessHeap.restype = wintypes.HANDLE
-    process = k32.GetProcessHeap()
+    k32 = _kernel32()
     n = 0
     for h in _win_heaps():
-        mode = ctypes.c_ulong(0)
-        if not k32.HeapQueryInformation(h, 0, ctypes.byref(mode), ctypes.sizeof(mode), None):   # HeapCompatibilityInformation
-            continue
-        if h == process or mode.value == 2:                                                   # 2: low-fragmentation heap
+        if _compactable(k32, h):
             k32.HeapCompact(h, 0)
             n += 1
     return n
+
+
+def _compactable(k32, h) -> bool:
+    """Windows: the process heap, or a heap with the low-fragmentation front end (always serialised)."""
+    mode = ctypes.c_ulong(0)
+    if not k32.HeapQueryInformation(h, 0, ctypes.byref(mode), ctypes.sizeof(mode), None):   # HeapCompatibilityInformation
+        return False
+    return h == k32.GetProcessHeap() or mode.value == 2                                     # 2: low-fragmentation heap
+
+
+def _optimize_heaps() -> bool:
+    """Windows 8.1 and later: decommit what the low-fragmentation heaps keep (HeapSetInformation, HeapOptimizeResources,
+    for every heap of the process). HeapCompact coalesces a heap's free blocks but leaves the LFH's own free
+    subsegments committed: on the Windows runners the heaps' bytes in use stayed level over ten trips into a design
+    and back (233.5 to 233.3 MB) while what they kept committed grew 1.4 to 1.8 MB a trip (312.9 to 328.8 MB), most of
+    the private bytes that grew (workspace_freed, 12-04). The call is the system's own, takes each heap's lock, and
+    gives back only pages no block uses. False where the system does not have it."""
+    info = _HeapOptimize(1, 0)                          # HEAP_CURRENT_OPTIMIZE_RESOURCES_INFORMATION_VERSION
+    return bool(_kernel32().HeapSetInformation(None, 3, ctypes.byref(info), ctypes.sizeof(info)))
 
 
 def heap_report() -> dict:
@@ -148,28 +196,26 @@ def heap_report() -> dict:
     they keep from the system), with how many heaps there are; {} elsewhere or when the system cannot say. The
     workspace_freed journey writes it every cycle: allocated growing is memory something still holds, committed
     growing with allocated level is the heaps keeping freed pages, neither growing while private bytes do is memory
-    taken outside the heaps (the graphics driver, the JavaScript engine's own pages)."""
+    taken outside the heaps (the graphics driver, the JavaScript engine's own pages). committed_other_mb is what the
+    heaps trim_heap does not compact keep (neither the process heap nor low-fragmentation ones); optimized counts
+    the HeapOptimizeResources calls that took."""
     if sys.platform != "win32":
         return {}
     try:
-        from ctypes import wintypes
-
-        class Summary(ctypes.Structure):
-            _fields_ = [("cb", wintypes.DWORD), ("allocated", ctypes.c_size_t), ("committed", ctypes.c_size_t),
-                        ("reserved", ctypes.c_size_t), ("max_reserve", ctypes.c_size_t)]
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.HeapSummary.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(Summary)]
-        k32.HeapSummary.restype = wintypes.BOOL
+        k32 = _kernel32()
         heaps = _win_heaps()
-        alloc = committed = 0
+        alloc = committed = other = 0
         for h in heaps:
-            s = Summary()
-            s.cb = ctypes.sizeof(Summary)
+            s = _HeapSummary()
+            s.cb = ctypes.sizeof(_HeapSummary)
             if k32.HeapSummary(h, 0, ctypes.byref(s)):
                 alloc += s.allocated
                 committed += s.committed
+                if not _compactable(k32, h):
+                    other += s.committed
         mb = 1024.0 * 1024.0
         return {"heaps": len(heaps), "allocated_mb": round(alloc / mb, 1), "committed_mb": round(committed / mb, 1),
-                "compacted": _STATS.get("heaps_compacted", 0)}
+                "committed_other_mb": round(other / mb, 1), "compacted": _STATS.get("heaps_compacted", 0),
+                "optimized": _STATS.get("heaps_optimized", 0)}
     except (OSError, AttributeError):
         return {}

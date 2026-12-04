@@ -23,6 +23,7 @@ accepted, and when the questions were asked. It never leaves the computer.
 """
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import re
@@ -348,6 +349,21 @@ def accepted(data_dir=None) -> int:
 
 # ---- the machine ------------------------------------------------------------------------------------------------------
 
+class _MemoryStatus(ctypes.Structure):
+    """Windows MEMORYSTATUSEX. The structures are declared once, here: one declared inside the function that reads it
+    is a new ctypes type on every call, and ctypes keeps each one for good (form/app/qmlfree.py _HeapSummary)."""
+    _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                ("a", ctypes.c_ulonglong), ("b", ctypes.c_ulonglong), ("c", ctypes.c_ulonglong),
+                ("d", ctypes.c_ulonglong), ("e", ctypes.c_ulonglong), ("f", ctypes.c_ulonglong)]
+
+
+class _MemoryCounters(ctypes.Structure):
+    """Windows PROCESS_MEMORY_COUNTERS."""
+    _fields_ = [("cb", ctypes.c_uint32), ("faults", ctypes.c_uint32), ("peak", ctypes.c_size_t),
+                ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
+                ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t)]
+
+
 def ram_gb() -> float:
     try:
         if sys.platform == "darwin":
@@ -360,14 +376,8 @@ def ram_gb() -> float:
                     if line.startswith("MemTotal:"):
                         return int(line.split()[1]) / 2**20
         if sys.platform == "win32":
-            import ctypes
-
-            class MS(ctypes.Structure):
-                _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
-                            ("a", ctypes.c_ulonglong), ("b", ctypes.c_ulonglong), ("c", ctypes.c_ulonglong),
-                            ("d", ctypes.c_ulonglong), ("e", ctypes.c_ulonglong), ("f", ctypes.c_ulonglong)]
-            m = MS()
-            m.l = ctypes.sizeof(MS)
+            m = _MemoryStatus()
+            m.l = ctypes.sizeof(_MemoryStatus)
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
             return m.total / 2**30
     except Exception:                                # noqa: BLE001
@@ -433,15 +443,8 @@ def language(code: str, data_dir=None) -> bool:
 def peak_memory_mb() -> int:
     try:
         if sys.platform == "win32":
-            import ctypes
-            from ctypes import wintypes
-
-            class PMC(ctypes.Structure):
-                _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), ("peak", ctypes.c_size_t),
-                            ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
-                            ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t)]
-            c = PMC()
-            c.cb = ctypes.sizeof(PMC)
+            c = _MemoryCounters()
+            c.cb = ctypes.sizeof(_MemoryCounters)
             ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb)
             return int(c.peak / 2**20)
         import resource
