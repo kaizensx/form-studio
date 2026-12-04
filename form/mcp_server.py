@@ -652,6 +652,8 @@ def _explained(fn):
         token = _CALL.set(f"{name}:{digest}")
         _agent_on(args.get("project"))
         try:
+            from . import argcheck                  # dicts, lists and choices read strictly before anything opens
+            argcheck.run(name, args)
             return await fn(*a, **kw)
         except Exception as e:
             from mcp.server.mcpserver.exceptions import MCPServerError
