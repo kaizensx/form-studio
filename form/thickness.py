@@ -35,6 +35,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import surfuv
+
 VERSION = 1
 H_COARSE = 5.0           # mm: long triangle edges are split to this, everywhere (curved faces are already finer)
 CELL = 0.75              # mm: grid cell, and the step a ray is marched by
@@ -424,22 +426,28 @@ class ThicknessField:
             if fi < 0:
                 continue
             face = faces[fi]["face"]
-            p = _on_face(face, self.S[i])               # the sample is on a triangle; the ray starts on the face itself
-            try:
-                n = face.normal_at(Vector(*p))
-                n = (n.X, n.Y, n.Z)
+            p, uv = surfuv.on_face(face, self.S[i])     # the sample is on a triangle; the ray starts on the face itself
+            n = None
+            try:                                         # the normal at that point's own (u, v): no second projection
+                n = surfuv.normal_uv(face, *uv) if uv is not None else None
+                if n is None:
+                    nv = face.normal_at(Vector(*p))
+                    n = (nv.X, nv.Y, nv.Z)
             except Exception:
+                n = None
+            if n is None:
                 n = tuple(float(x) for x in self.N[i])
             try:
-                hit = analysis.wall_hit(inter_for(face), p, n, want_face=True)
+                hit = analysis.wall_hit(inter_for(face), p, n, want_uv=True)
             except Exception:
                 hit = None
             if hit is None:
                 continue
-            w, q, hf = hit
+            w, q, hf, huv = hit
             w += 1e-4                                    # wall_hit measures from 1e-4 inside; from the surface point
             if best is None or w < best["t"] - 1e-12:
-                best = {"t": round(float(w), 4), "at": _pt(p), "to": _pt(q), "face": fi, "hit_face": hf, "n": n}
+                best = {"t": round(float(w), 4), "at": _pt(p), "to": _pt(q), "face": fi, "hit_face": hf, "hit_uv": huv,
+                        "n": n}
         return best
 
     def _region(self, members, model, faces, inter_for, floor, upto):
@@ -495,18 +503,7 @@ class ThicknessField:
 
 def _on_face(face, p):
     """The point of a curved face nearest p (a triangle's point lies up to the tessellation tolerance inside it)."""
-    try:
-        if face.geom_type.name == "PLANE":
-            return np.asarray(p, dtype=np.float64)
-        from OCP.BRep import BRep_Tool
-        from OCP.ShapeAnalysis import ShapeAnalysis_Surface
-        from OCP.gp import gp_Pnt
-        sa = ShapeAnalysis_Surface(BRep_Tool.Surface_s(face.wrapped))
-        q = sa.Value(sa.ValueOfUV(gp_Pnt(*map(float, p)), 1e-7))
-        r = np.array([q.X(), q.Y(), q.Z()])
-        return r if np.linalg.norm(r - p) < 0.2 else np.asarray(p, dtype=np.float64)
-    except Exception:
-        return np.asarray(p, dtype=np.float64)
+    return surfuv.on_face(face, p)[0]
 
 
 def _pt(p):
@@ -679,9 +676,11 @@ def _kind(b, faces, extent, floor) -> str:
     from build123d import Face, Vector
     try:
         hf = Face(b["hit_face"])
-        q = b["to"]
-        m = hf.normal_at(Vector(*q))
-        opposed = -(m.X * b["n"][0] + m.Y * b["n"][1] + m.Z * b["n"][2])
+        m = surfuv.normal_uv(hf, *b["hit_uv"]) if b.get("hit_uv") is not None else None    # at the hit's (u, v)
+        if m is None:
+            mv = hf.normal_at(Vector(*b["to"]))
+            m = (mv.X, mv.Y, mv.Z)
+        opposed = -(m[0] * b["n"][0] + m[1] * b["n"][1] + m[2] * b["n"][2])
     except Exception:
         hf, opposed = None, 1.0
     if opposed >= PARALLEL_WALL:
@@ -716,12 +715,13 @@ def model_of_shape(shape, tol: float = 0.05, feature: str = "body") -> dict:
     from .kernel import _tessellate
     faces = []
     for face in shape.faces():
-        P, T = _tessellate(face, tol)
+        P, T, UV = _tessellate(face, tol, uv=True)
         if not len(T):
             continue
         a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
         faces.append({"feature": feature, "P": P, "T": np.asarray(T, dtype=np.int64), "face": face,
-                      "area": float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2)})
+                      "area": float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2),
+                      "UV": UV if np.isfinite(UV).all() else None})
     bb = shape.bounding_box()
     return {"recipe": None, "shape": shape, "faces": faces, "tol": tol,
             "bbox": [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]]}

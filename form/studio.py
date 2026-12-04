@@ -1576,7 +1576,8 @@ class Studio:
         design with marks gets the label text and the revision (rev, or the one the values belong to).
         timeout: seconds on a quiet machine; None: deadline() from the design's predicted build cost."""
         self.cancel_point()
-        if timeout is None:
+        sized = timeout is None
+        if sized:
             timeout = self.deadline(op, p, kw.get("recipe_id"))
         floor = kw.pop("_floor", None)              # a design built before its project exists (create_design)
         if p is None and floor is not None:
@@ -1607,8 +1608,8 @@ class Studio:
             except (OSError, ValueError):
                 pass
         if p is not None and "_why" not in kw:
-            try:
-                kw["_why"] = self.limit_why(op, p)
+            try:                                     # a limit the caller set is its own, not sized from the build
+                kw["_why"] = self.limit_why(op, p) if sized else "the fixed limit of this operation"
             except Exception:                        # noqa: BLE001 - only words for a message
                 pass
         from . import progress as progress_mod

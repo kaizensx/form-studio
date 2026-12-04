@@ -234,11 +234,22 @@ def _params(recipe, values: dict, include=None, exclude=None) -> dict:
     return out
 
 
+def stack_limit(build_s: float, budget_s: float) -> tuple:
+    """(seconds, why) for one stack_loop call on a quiet machine. The kernel may build the design once (a fresh
+    worker), then nudges within budget_s; it starts a parameter's two rebuilds only when they fit in what is left of
+    the budget, so it overruns by at most the first parameter's two rebuilds, before it knows what one costs."""
+    b = max(1.0, float(build_s))
+    t = b + max(float(budget_s), 2 * b) + 90.0
+    return t, (f"sized from the build time: {b:.0f} s to build the design, then the {float(budget_s):g} s budget "
+               "for the nudged rebuilds")
+
+
 def compute(st, p: dict, a: dict, b: dict, direction=None, tolerances: dict | None = None, dist: dict | None = None,
             spec=None, t_min=None, t_max=None, alpha: dict | None = None, samples: int = AN.DEFAULT_SAMPLES,
             seed: int = AN.DEFAULT_SEED, params: list | None = None, exclude: list | None = None,
-            rev: int | None = None, name: str = "", budget_s: float = 120.0) -> dict:
-    """The stack of the gap between faces a and b of a revision (head by default). Nothing is saved."""
+            rev: int | None = None, name: str = "", budget_s: float = 120.0, on_progress=None) -> dict:
+    """The stack of the gap between faces a and b of a revision (head by default). Nothing is saved.
+    on_progress({"text", "fraction"}): where the kernel is (the loop, then each nudged rebuild), about once a second."""
     r = st.rev(p, rev)
     n = r["n"]
     recipe = st.recipe(p, n)
@@ -252,9 +263,11 @@ def compute(st, p: dict, a: dict, b: dict, direction=None, tolerances: dict | No
     steps = _params(recipe, values, params, exclude)
     gk = st.keys(p, n)["geometry"]
     t0 = time.perf_counter()
-    raw = st._k("stack_loop", timeout=max(120.0, budget_s * 2 + 60), key=gk, recipe_id=st.rid(p, n), values=values,
+    rid = st.rid(p, n)
+    limit, why = stack_limit(st.predicted_build_s(p, rid), budget_s)
+    raw = st._k("stack_loop", timeout=limit, key=gk, recipe_id=rid, values=values,
                 p=p, rev=n, a=a, b=b, direction=list(direction) if direction is not None else None, params=steps,
-                budget_s=budget_s)
+                budget_s=budget_s, _why=why, on_progress=on_progress or (lambda _ev: None), _progress="events")
     if raw.get("error"):
         raise StackError(raw["error"], raw.get("hint", ""))
     # each face's triangles go to `draw` only (the viewport lights the faces of the loop); the rest stays plain numbers
@@ -316,7 +329,8 @@ def compute(st, p: dict, a: dict, b: dict, direction=None, tolerances: dict | No
            "capability": {"rss": cap, "monte_carlo": {k: v for k, v in cap_mc.items() if k != "assumes"}},
            "contributions": shares, "chart": [{"id": x["id"], "label": x["label"], "percent": round(100 * x["variance_share"], 2)}
                                                for x in shares],
-           "t_fd_s": raw.get("t_fd"), "t_s": round(time.perf_counter() - t0, 3)}
+           "t_fd_s": raw.get("t_fd"), "t_s": round(time.perf_counter() - t0, 3),
+           **({"rebuild": raw["rebuild"]} if raw.get("rebuild") else {})}
     out["thermal"] = _thermal(p, raw, nominal, wc, rs, _num(t_min, "t_min"), _num(t_max, "t_max"), alpha or {})
     out["suggestions"] = _suggest(nominal, contributors, shares, rs, wc, lsl, usl, ctx, raw)
     out["draw"] = _draw(raw, meshes)
@@ -654,7 +668,7 @@ def stored(st, p: dict, sid: str) -> tuple:
     return cur, newest
 
 
-def run(st, pid: str, sid: str) -> dict:
+def run(st, pid: str, sid: str, on_progress=None) -> dict:
     """Compute a stored stack for the head revision and keep the result under its key."""
     from .. import fsutil
     p = st.load(pid)
@@ -662,7 +676,7 @@ def run(st, pid: str, sid: str) -> dict:
     if d is None:
         raise StackError(f"No stack {sid}.", "get_tolerance_stack(project) lists them.", status=404)
     k = key(st, p, d)
-    res = compute(st, p, **{f: d[f] for f in FIELDS if f in d})
+    res = compute(st, p, **{f: d[f] for f in FIELDS if f in d}, on_progress=on_progress)
     res.update({"stack": sid, "key": k, "computed_at": time.time()})
     rd = _rdir(st, pid, sid)
     rd.mkdir(parents=True, exist_ok=True)

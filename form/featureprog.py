@@ -64,6 +64,7 @@ Two things live here.
 from __future__ import annotations
 
 import ast
+import contextlib
 import hashlib
 import json
 import os
@@ -755,6 +756,9 @@ def _build_features(self, v: dict) -> list[Stage]:
     steps = list(cls._form_steps)
     if not steps:
         raise RecipeError("This FeatureDesign has no features.", "", "Mark each feature method with @feature(...).")
+    cut = self.__dict__.get("_form_upto")              # upto(): only the first n features (form/stack/kernel.py)
+    if cut:
+        steps = steps[:max(1, int(cut))]
     codes = feature_codes(cls)
     meta = getattr(cls, "_form_meta", {}) or {}
     declared = max(1, int(getattr(cls, "solids", 1) or 1))
@@ -1000,6 +1004,19 @@ def _diagnosis(e: BaseException, recipe, fid: str) -> dict:
 # ---- what one build did (read by the kernel after build()) ---------------------------------------------------------
 
 _REPORT: dict = {"log": [], "skipped": []}
+
+
+@contextlib.contextmanager
+def upto(design, n: int):
+    """Build only the first n features of a FeatureDesign instance while inside (each from its checkpoint when its
+    values did not change); the instance is as it was afterwards. For work that reads only what those features make:
+    a tolerance stack's nudged rebuilds need the features that make the loop's parts, not the gears after them."""
+    design.__dict__["_form_upto"] = int(n)
+    try:
+        yield design
+    finally:
+        for a in ("_form_upto", "solids", "assembly"):   # what a short build sets on the instance (skeleton first)
+            design.__dict__.pop(a, None)
 
 
 def begin() -> None:
