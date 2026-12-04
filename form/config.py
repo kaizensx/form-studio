@@ -137,7 +137,8 @@ def env_config() -> Path | None:
     if not raw:
         return None
     p = Path(raw).expanduser()
-    return p / "studio.toml" if p.is_dir() else p
+    # a folder named studio.toml is a config path that is a folder by mistake: kept, so load() reports it
+    return p / "studio.toml" if p.is_dir() and p.name.lower() != "studio.toml" else p
 
 
 def _find_config() -> Path | None:
