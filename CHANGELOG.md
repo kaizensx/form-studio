@@ -186,6 +186,15 @@
 - Bosses use the one heat-set insert table (the insert datasheet's hole: M2.5 4.0 mm, M4 5.7 mm, M5 6.5 mm, where the boss used 3.6, 5.6 and 6.4) and refuse a key they do not use.
 - Standard parts: an explicit clearance=0 (nut traps, magnet pockets, motor pilots) stays 0; it was replaced by the default. A spec key a family does not have is refused with the closest name.
 - tests/test_no_silent_keys.py calls every tool argument that is an object or a list with a bogus key and checks it is refused by name; the arguments not strict yet are marked with the work that owns them.
+### Large assemblies
+
+- Identical parts are found and done once. Copies of one shape (a pin moved into place twelve times) and parts built again with the same numbers and turned (a piston made in a loop) are recognised by their geometry; a mirror image stays a part of its own. The STEP is written as an assembly with each shape once and every copy an instance of it, the STL and the 3MF of a 3D model mesh each shape once and place the copies, and the wall-thickness check measures one of each. On a V12-like engine of 208 solids (tests/fixtures/assemblies/v12_like.py) the exports take 6.7 s instead of 18.6 s, the checks 13.8 s instead of 103.5 s, the STEP is 0.76 MB instead of 9.7 MB and the 3MF 0.31 MB instead of 4.6 MB. The export's record says what was found.
+- The export and check limits grow with the design: one more floor for each 50 solids and each 3,000 faces, and never under twice its measured build. The 257-solid engine that failed its export at the fixed 180 s three times now gets about 1,080 s. A feature's default budget grows with the parts already in the body (one more per 40 solids, up to four times).
+- export_part exports one part's STEP and STL in seconds; with no part it lists the parts and how many copies each has.
+- When the exports or checks of a design of several parts run out of time, a light check runs at once: each part valid, and an interference sample (the part pairs whose boxes overlap most, intersected on the B-rep). get_project shows its rows and a WARN row that the full exports or checks were deferred, so the verdict is never UNCHECKED without a word.
+- A call that runs out of time says which cheaper call to make next (one part, a section map instead of a full map, fewer parameters, a background job and get_job) and which other kernel work was running meanwhile. The identical call is refused for ten minutes with that advice, unless force=True or the competing work has ended. An analysis map, mass, manufacturability or render call that this computer has learned will not fit its limit for a design of that size is refused before it starts.
+- backup(action="run") with no destination is refused in the call itself, not after waiting behind long kernel work.
+- A new guide, design_guide(topic="large"): build part by part, make a repeated part once and place copies, keep features small, build with run=False and export at the end, check per part, and what a timeout's next call is. design_brief points to it for an engine, a gearbox or a brief that counts twenty or more parts.
 
 ### Fixes
 

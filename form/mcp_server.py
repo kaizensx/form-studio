@@ -176,6 +176,8 @@ REPEAT_S = 900.0            # the same refusal again within this time is said to
 import contextvars as _cv
 #: the tool being called and a digest of its arguments: a refusal repeats only for the same call (form/mcp_server.py)
 _CALL: _cv.ContextVar[str] = _cv.ContextVar("form_mcp_call", default="")
+#: that call's arguments, for the cheaper next calls of a timeout (form/recovery.py)
+_ARGS: _cv.ContextVar[dict] = _cv.ContextVar("form_mcp_args", default={})
 
 
 def _fail(e: StudioError) -> ToolError:
@@ -191,6 +193,14 @@ def _fail(e: StudioError) -> ToolError:
         hint = (hint + " " if hint else "") + ("An exception is not a way to print from a design: return the solid, and "
                                               "read what the build says in the tool's result (notes, checks, proof). "
                                               "For an API, read design_guide(topic=...).")
+    if pub.get("kind") == "timeout":                 # the cheaper next calls, and this call remembered (form/recovery.py)
+        from . import recovery
+        call = _CALL.get()
+        tool = call.split(":", 1)[0]
+        nexts = recovery.next_calls(tool, _ARGS.get(), pub, pub.get("size"))
+        msg = msg + " " + recovery.text(nexts, pub.get("competing"))
+        pub["next"] = nexts
+        recovery.remember(call, msg, nexts, pub.get("competing"), tool)
     extra = {k: v for k, v in pub.items() if v not in (None, [], "")}
     details = json.dumps(extra, default=str) if extra else ""
     if len(details) > 4 * MESSAGE_MAX:
@@ -643,17 +653,24 @@ def _explained(fn):
     if not inspect.iscoroutinefunction(fn):
         return fn
     name = getattr(fn, "__name__", "")
+    has_force = "force" in inspect.signature(fn).parameters
 
     @functools.wraps(fn)
     async def run(*a, **kw):
         import hashlib
         args = {k: v for k, v in kw.items() if k != "ctx"}
-        digest = hashlib.sha256(json.dumps([a, args], sort_keys=True, default=str).encode()).hexdigest()[:12]
+        core = {k: v for k, v in args.items() if k != "force"}     # force=True is the same call, asked again on purpose
+        digest = hashlib.sha256(json.dumps([a, core], sort_keys=True, default=str).encode()).hexdigest()[:12]
         token = _CALL.set(f"{name}:{digest}")
+        atok = _ARGS.set(args)
         _agent_on(args.get("project"))
         try:
             from . import argcheck                  # dicts, lists and choices read strictly before anything opens
             argcheck.run(name, args)
+            from . import progress, recovery
+            hit = recovery.refused(_CALL.get(), args.get("force") is True, busy_now=progress.others())
+            if hit is not None:                       # the same call timed out a moment ago: say what to do instead
+                raise ToolError(recovery.refusal_text(hit, has_force))
             return await fn(*a, **kw)
         except Exception as e:
             from mcp.server.mcpserver.exceptions import MCPServerError
@@ -687,6 +704,7 @@ def _explained(fn):
                             "input fails the same way.") from e
         finally:
             _CALL.reset(token)
+            _ARGS.reset(atok)
             _agent_on(args.get("project"))
     return run
 
@@ -2198,6 +2216,21 @@ def build() -> MCPServer:
         job = await _wait_job(st, jid, max(1.0, min(wait_s, 300)))
         return job_digest(job) | ({"project": await _run(digest, st, project)} if job["state"] != "running" else
                                   {"next": f"get_job(project='{project}', job='{jid}')"})
+
+    @mcp.tool(annotations=RW)
+    async def export_part(project: str, part: str = "", rev: int | None = None) -> dict:
+        """Export one part of an assembly: its STEP and STL (as built, in the design's frame), in seconds, without
+        the whole design's pipeline. part: a part id, its label or its number (1 = first); empty: the list of parts
+        (with how many identical copies each has), nothing written. For a large assembly whose full export or checks
+        did not finish, or to hand over a single part. The paths are in the result."""
+        st = studio()
+        def go():
+            p = st.load(project)
+            return st.export_part(p, part, rev)
+        res = await _run(go)
+        if part:
+            act(project, "export", f"Exported part {res.get('label') or part} (STEP, STL)", None)
+        return res
 
     @mcp.tool(annotations=RO)
     async def get_job(project: str, job: str, wait_s: float = 30) -> dict:
@@ -4146,7 +4179,7 @@ def build() -> MCPServer:
     # ---- analysis on the model (form/analysis.py): maps, measuring, print orientation -------------
     @mcp.tool(annotations=RO, structured_output=False)
     async def analyze(project: str, map: str = "thickness", view: str = "iso", rev: int | None = None, pull: str = "+z",
-                      min_draft: float = 1.0, ctx: Context = None) -> list:
+                      min_draft: float = 1.0, force: bool = False, ctx: Context = None) -> list:
         """Analyze the part as a map. An analysis map of the part, computed from the real geometry: a picture with its legend, and the statistics.
         map: thickness (opposing-wall distance by ray, the same ray as the Thinnest-wall check; colours follow the nozzle),
         overhang (angle past vertical in the print orientation; plate contact and bridged ceilings are separate classes),
@@ -4156,14 +4189,16 @@ def build() -> MCPServer:
         curvature (mean, Gaussian and largest principal curvature from the B-rep surface, GeomLProp; not for a mesh design),
         draft (draft angle against the pull direction `pull` (+z, -z, +x, -x, +y, -y) with the pass/fail threshold
         `min_draft` in degrees; normals only, so it does not find hidden undercuts).
-        Every result is `computed` on the stated tessellation and says what it does not tell you; repeat that caveat."""
+        Every result is `computed` on the stated tessellation and says what it does not tell you; repeat that caveat.
+        A map this design's size says cannot finish in its limit is refused at once with cheaper calls; after a
+        timeout the same call is refused for a while: force=True runs it anyway."""
         st = studio()
         from . import analysis
         prog = _progress_reporter(st, project, ctx)
 
         def go():
             p = st.load(project)
-            r = analysis.run_map(st, p, map, rev, pull=pull, min_draft=min_draft, on_progress=prog)
+            r = analysis.run_map(st, p, map, rev, pull=pull, min_draft=min_draft, on_progress=prog, force=force)
             cache = st.dir(p["id"]) / "artifacts" / "analysis"
             dk = f"-{r['draft']['pull']}-{r['draft']['min_deg']:g}" if map == "draft" else ""
             f = cache / f"{map}{dk}-{st.keys(p, r['rev'])['geometry']}-{p['orientation'].replace(':', '_').replace(',', '_')}-{view}-v{analysis.ANALYSIS_VERSION}.png"

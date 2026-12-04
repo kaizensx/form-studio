@@ -779,6 +779,15 @@ def register_mcp(mcp, get_studio, run_async) -> None:
         holds each); undelete (entry from deleted). Restore and undelete only when the person asks. Destinations are
         set by the person in Settings › Backups; this tool never creates a repository or changes where backups go."""
         st = get_studio()
+        if action == "run":
+            # a run with nowhere to go is refused now, in the call itself, never after it waited its turn behind
+            # long kernel work in the worker threads (owner's runs: a minute's wait, then "No backup destination")
+            try:
+                if folder_of(st.cfg, st.root) is None and not settings(st.cfg)["git_remote"]:
+                    raise BackupError("No backup destination is set.",
+                                      "Settings › Backups: choose a folder (and optionally a Git repository).")
+            except BackupError as e:
+                raise _studio_error(e) from None
 
         def go():
             try:

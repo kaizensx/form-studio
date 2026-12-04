@@ -214,7 +214,7 @@ added by hand lists every tool unless `FORM_TOOLSET` says otherwise.
 | `texture` | textures, photo renders, turntables, animations, appearance | `texture`, `render_photo`, `turntable`, `animate`, `share_card`, `set_appearance` |
 | `assembly` | assemblies and mechanisms: placing parts, motion, linkages, sequence, robot files | `place_part`, `motion_study`, `linkage_synthesis`, `assembly_sequence`, `assembly_instructions`, `robot_files` |
 | `makers` | ready-made generators: name tags, lithophanes, Gridfinity bins, threaded jars, gears (knobs, clips, hooks, stands and boxes are designed with create_design) | `make_name_tag`, `make_lithophane`, `make_gridfinity`, `make_threaded_jar`, `make_spur_gears` |
-| `export` | files for other software, projects and recipes in and out | `open_in`, `freecad_macro`, `freecad_partdesign`, `inspect_fcstd`, `fusion_script`, `export_project`, `import_project`, `export_conversation`, `export_recipe`, `design_as_recipe`, `recipe_library`, `open_bench` |
+| `export` | files for other software, projects and recipes in and out | `open_in`, `freecad_macro`, `freecad_partdesign`, `inspect_fcstd`, `fusion_script`, `export_project`, `import_project`, `export_conversation`, `export_recipe`, `design_as_recipe`, `recipe_library`, `open_bench`, `export_part` |
 | `project` | projects, knowledge, releases, setup and backups | `project_knowledge`, `search_projects`, `rename_project`, `duplicate_project`, `delete_project`, `backup`, `brief_presets`, `request_release`, `verify_release`, `setup_status`, `install_software` |
 
 ## Result budget
@@ -230,7 +230,7 @@ of asking the agent to change its input.
 
 ## Tools at a glance
 
-182 tools. Read-only tools never change a project.
+183 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -267,6 +267,7 @@ of asking the agent to change its input.
 | [`preview_change`](#preview_change) | read-only | Build a candidate change for real and report what it would touch, without saving anything: changed features, interface dimensions, stability, fit yield, which outputs it would invalidate. |
 | [`commit_change`](#commit_change) | changes | Save a change as a new revision (history is never rewritten). |
 | [`run_pipeline`](#run_pipeline) | changes | Regenerate whatever is not current: solid -> exports -> checks -> slice. |
+| [`export_part`](#export_part) | changes | Export one part of an assembly: its STEP and STL (as built, in the design's frame), in seconds, without the whole design's pipeline. |
 | [`get_job`](#get_job) | read-only | Get a job's status: a pipeline job started by run_pipeline/commit_change; waits up to wait_s for it to finish. |
 | [`render`](#render) | read-only | Render the part as an image. Look at the part. |
 | [`animate`](#animate) | read-only | Animate a design. Make motion from real geometry. |
@@ -1174,6 +1175,19 @@ are reused unless force=True. Returns when done or after wait_s; then poll get_j
 | `project` | string | yes |
 | `force` | boolean |  |
 | `wait_s` | number |  |
+
+### `export_part`
+
+Export one part of an assembly: its STEP and STL (as built, in the design's frame), in seconds, without
+the whole design's pipeline. part: a part id, its label or its number (1 = first); empty: the list of parts
+(with how many identical copies each has), nothing written. For a large assembly whose full export or checks
+did not finish, or to hand over a single part. The paths are in the result.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `part` | string |  |
+| `rev` | integer \| null |  |
 
 ### `get_job`
 
@@ -2706,6 +2720,8 @@ curvature (mean, Gaussian and largest principal curvature from the B-rep surface
 draft (draft angle against the pull direction `pull` (+z, -z, +x, -x, +y, -y) with the pass/fail threshold
 `min_draft` in degrees; normals only, so it does not find hidden undercuts).
 Every result is `computed` on the stated tessellation and says what it does not tell you; repeat that caveat.
+A map this design's size says cannot finish in its limit is refused at once with cheaper calls; after a
+timeout the same call is refused for a while: force=True runs it anyway.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2715,6 +2731,7 @@ Every result is `computed` on the stated tessellation and says what it does not 
 | `rev` | integer \| null |  |
 | `pull` | string |  |
 | `min_draft` | number |  |
+| `force` | boolean |  |
 
 ### `measure`
 
@@ -3365,7 +3382,7 @@ game: game assets and Blender subdivision modelling (game_asset, model_mesh)
 texture: textures, photo renders, turntables, animations, appearance (texture, render_photo, turntable, animate, share_card, set_appearance)
 assembly: assemblies and mechanisms: placing parts, motion, linkages, sequence, robot files (place_part, motion_study, linkage_synthesis, assembly_sequence, assembly_instructions, robot_files)
 makers: ready-made generators: name tags, lithophanes, Gridfinity bins, threaded jars, gears (knobs, clips, hooks, stands and boxes are designed with create_design) (make_name_tag, make_lithophane, make_gridfinity, make_threaded_jar, make_spur_gears)
-export: files for other software, projects and recipes in and out (open_in, freecad_macro, freecad_partdesign, inspect_fcstd, fusion_script, export_project, import_project, export_conversation, export_recipe, design_as_recipe, recipe_library, open_bench)
+export: files for other software, projects and recipes in and out (open_in, freecad_macro, freecad_partdesign, inspect_fcstd, fusion_script, export_project, import_project, export_conversation, export_recipe, design_as_recipe, recipe_library, open_bench, export_part)
 project: projects, knowledge, releases, setup and backups (project_knowledge, search_projects, rename_project, duplicate_project, delete_project, backup, brief_presets, request_release, verify_release, setup_status, install_software)
 
 | Argument | Type | Required |
@@ -4090,7 +4107,8 @@ expansion (alpha={part: 1/K} for a part without one; never assumed). Returns the
 contributors with evidence and rule, worst case, RSS, Monte Carlo (seeded) with histogram, Cpk and share out
 of spec, the contribution chart (percent of variance), suggestions (what to tighten, cost hints labelled
 assumed), thermal, and draw (the loop's faces and segments for the viewport). save=True keeps it with the
-design (the Bench entry 'stack'); stack= alone runs a kept one for the head.
+design (the Bench entry 'stack'); stack= alone runs a kept one for the head. After a timeout the identical
+call is refused for a while with cheaper calls (fewer params, fewer samples); force=True runs it anyway.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -4111,6 +4129,7 @@ design (the Bench entry 'stack'); stack= alone runs a kept one for the head.
 | `name` | string |  |
 | `save` | boolean |  |
 | `stack` | string |  |
+| `force` | boolean |  |
 
 ### `get_tolerance_stack`
 

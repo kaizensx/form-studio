@@ -395,9 +395,24 @@ def op_parts_mesh(key, recipe_id, values, orientation="as_modelled", tol=0.01, a
     # one compound in that order, oriented and placed as the whole is (the compound keeps its children's order)
     whole = kernel._oriented(Compound(solids), orientation) if len(solids) > 1 else kernel._oriented(model["shape"], orientation)
     import time
+    from . import instances
     from .meshclose import _mesh_body, weld
+    bodies = list(whole.solids()) if len(solids) > 1 else [whole]
+    groups = instances.find(bodies) if len(bodies) >= instances.MIN_SOLIDS else []
+    if groups and instances.saves(groups):
+        # identical parts (form/instances.py): each shape tessellated once, every copy a placement of it; the 3MF
+        # writes the shape once and an item with its transform per copy (a V12's 48 valves: one mesh)
+        shapes, out = [], [None] * len(bodies)
+        from build123d import Shape
+        for k, g in enumerate(groups):
+            verts, tris = Shape.cast(g.base).tessellate(tol, ang)
+            P = np.array([(v.X, v.Y, v.Z) for v in verts], dtype=np.float64)
+            shapes.append({"P": P.round(5).tolist(), "T": [list(t) for t in tris]})
+            for i, M in g.members:
+                out[i] = {"shape": k, "M": [[round(float(x), 9) for x in row] for row in np.asarray(M)[:3]]}
+        return {"bodies": out, "shapes": shapes}
     out = []
-    for s in (whole.solids() if len(solids) > 1 else [whole]):
+    for s in bodies:
         # a mesh body (a lattice's level set, an imported mesh: every face one planar triangle) is its own mesh, as
         # the STL export takes it (meshclose._mesh_body). Tessellated face by face it took 135 s for an octet block
         # and over the 300 s limit for a gyroid one on a Mac, so their 3MF failed and held a kernel worker meanwhile
@@ -450,23 +465,46 @@ def threemf(st, p: dict, copies: int = 1) -> bytes:
     res = st._k("parts_mesh", timeout=300, key=st.keys(p, r["n"])["geometry"], recipe_id=st.rid(p, r["n"]), values=r["values"],
                 orientation=p["orientation"], p=p)
     bodies = res["bodies"]
+    shapes = res.get("shapes") or []
     try:
         v = st.view(p)
         ids = [x["id"] for x in (v.get("assembly") or {}).get("parts", [])] if v.get("assembly") and not v["assembly"].get("error") else []
         by_solid = {x["solid"]: x for x in (v.get("assembly") or {}).get("parts", [])} if ids else {}
     except Exception:
         by_solid = {}
-    mats, objs = [], []
+    mats, objs, items = [], [], []
+    mat_of: dict = {}
+    obj_of: dict = {}                                # (shape, material) -> object id, for copies (form/instances.py)
+
+    def mesh_xml(b):
+        vs = "".join(f'<vertex x="{x:.5f}" y="{y:.5f}" z="{z:.5f}"/>' for x, y, z in b["P"])
+        ts = "".join(f'<triangle v1="{a}" v2="{c}" v3="{d}"/>' for a, c, d in b["T"])
+        return vs, ts
     for i, b in enumerate(bodies):
         part = by_solid.get(i, {}).get("id", "") if by_solid else ""
         label = by_solid.get(i, {}).get("label", "") if by_solid else ""
         rv = resolved(p, part)
         col = (rv["color"] or "#d8d3c8").upper() + "FF"
         name = (info(rv["material"])["label"] if rv["material"] else "Unassigned") + (f" · {label}" if label else "")
-        mats.append(f'<base name="{escape(name)}" displaycolor="{col}"/>')
-        vs = "".join(f'<vertex x="{x:.5f}" y="{y:.5f}" z="{z:.5f}"/>' for x, y, z in b["P"])
-        ts = "".join(f'<triangle v1="{a}" v2="{c}" v3="{d}"/>' for a, c, d in b["T"])
-        objs.append((i + 2, label or (part or f"Body {i + 1}"), i, vs, ts))
+        if "shape" not in b:                         # a body of its own: its mesh, its material, as before
+            mats.append(f'<base name="{escape(name)}" displaycolor="{col}"/>')
+            oid = len(objs) + 2
+            objs.append((oid, label or (part or f"Body {i + 1}"), len(mats) - 1, *mesh_xml(b)))
+            items.append(f'<item objectid="{oid}"/>')
+            continue
+        # a copy: one object per shape and material, placed by the 3MF item's transform (row vectors: m00 m01 m02 is
+        # the first column of the rotation, m30 m31 m32 the translation)
+        mk = (name if not label else name.rsplit(" · ", 1)[0], col)
+        if mk not in mat_of:
+            mats.append(f'<base name="{escape(mk[0])}" displaycolor="{col}"/>')
+            mat_of[mk] = len(mats) - 1
+        ok = (b["shape"], mat_of[mk])
+        if ok not in obj_of:
+            obj_of[ok] = len(objs) + 2
+            objs.append((obj_of[ok], label or (part or f"Body {i + 1}"), mat_of[mk], *mesh_xml(shapes[b["shape"]])))
+        R = b["M"]
+        tf = " ".join(f"{R[r][c]:.9g}" for c in range(3) for r in range(3)) + " " + " ".join(f"{R[r][3]:.9g}" for r in range(3))
+        items.append(f'<item objectid="{obj_of[ok]}" transform="{tf}"/>')
     model = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">',
              f'<metadata name="Title">{escape(p["name"])} r{r["n"]:02d}</metadata>',
@@ -475,7 +513,7 @@ def threemf(st, p: dict, copies: int = 1) -> bytes:
     for oid, name, k, vs, ts in objs:
         model.append(f'<object id="{oid}" type="model" name="{escape(name)}" pid="1" pindex="{k}"><mesh><vertices>{vs}</vertices>'
                      f'<triangles>{ts}</triangles></mesh></object>')
-    model.append('</resources><build>' + "".join(f'<item objectid="{o[0]}"/>' for o in objs) + '</build></model>')
+    model.append('</resources><build>' + "".join(items) + '</build></model>')
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'

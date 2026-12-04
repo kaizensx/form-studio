@@ -61,7 +61,7 @@ def register_tools(mcp, studio, run_async, RO, RW, origin, progress_reporter=Non
                               t_max: float | None = None, alpha: dict | None = None,
                               samples: int = AN.DEFAULT_SAMPLES, seed: int = AN.DEFAULT_SEED,
                               params: list[str] | None = None, exclude: list[str] | None = None, name: str = "",
-                              save: bool = False, stack: str = "", ctx: Context = None) -> dict:
+                              save: bool = False, stack: str = "", force: bool = False, ctx: Context = None) -> dict:
         """Tolerance stack-up of a gap between two faces of an assembly. a, b: the faces, each {"at": [x, y, z]} (a
         point on the face as built, the frame analyze_selection uses; add "part", or "frame": "assembled") or
         {"face": model face index}. direction: the gap's direction (default: face A's outward normal). Form Studio
@@ -81,7 +81,9 @@ def register_tools(mcp, studio, run_async, RO, RW, origin, progress_reporter=Non
         contributors with evidence and rule, worst case, RSS, Monte Carlo (seeded) with histogram, Cpk and share out
         of spec, the contribution chart (percent of variance), suggestions (what to tighten, cost hints labelled
         assumed), thermal, and draw (the loop's faces and segments for the viewport). save=True keeps it with the
-        design (the Bench entry 'stack'); stack= alone runs a kept one for the head."""
+        design (the Bench entry 'stack'); stack= alone runs a kept one for the head. After a timeout the identical
+        call is refused for a while with cheaper calls (fewer params, fewer samples); force=True runs it anyway."""
+        del force                                       # read by the server's retry guard (form/recovery.py)
         st = studio()
         prog = progress_reporter(st, project, ctx) if progress_reporter else None
         return lean(await run_async(call, st, project, a, b, save, stack, direction=direction, tolerances=tolerances,

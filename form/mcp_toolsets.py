@@ -62,7 +62,7 @@ PACKS: dict[str, tuple[str, tuple[str, ...]]] = {
     "export": ("files for other software, projects and recipes in and out",
                ("open_in", "freecad_macro", "freecad_partdesign", "inspect_fcstd", "fusion_script", "export_project",
                 "import_project", "export_conversation", "export_recipe", "design_as_recipe", "recipe_library",
-                "open_bench")),
+                "open_bench", "export_part")),
     "project": ("projects, knowledge, releases, setup and backups",
                 ("project_knowledge", "search_projects", "rename_project", "duplicate_project", "delete_project",
                  "backup", "brief_presets", "request_release", "verify_release", "setup_status", "install_software")),

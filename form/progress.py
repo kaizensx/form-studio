@@ -108,6 +108,23 @@ def step(label: str | None, project: str | None = None, job: str | None = None) 
     _changed(force=True)
 
 
+def others(tok: int | None = None) -> list[dict]:
+    """The kernel calls of this process running besides `tok` (what competes with it for the computer):
+    [{"op", "project", "s", "queued"?}], longest first."""
+    t = time.time()
+    with _lock:
+        calls = [(k, dict(c)) for k, c in _calls.items() if k != tok]
+    rows = [{"op": c["op"], **({"project": c["project"]} if c.get("project") else {}),
+             "s": round(t - (c.get("queued_since") or c["since"]), 1), **({"queued": True} if c.get("queued") else {})}
+            for _k, c in calls]
+    return sorted(rows, key=lambda r: -r["s"])
+
+
+def current() -> int | None:
+    """The token of the current thread's kernel call, if any."""
+    return getattr(_tl, "tok", None)
+
+
 def now() -> dict:
     """{"waiting": {kind, text, s, limit?, feature?, i?, of?, project?} | None, "step": {...} | None,
     "features_done": [...]}: the longest-running kernel call of this process (the one a person waits on)."""

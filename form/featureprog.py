@@ -374,6 +374,18 @@ HANG_TTL = 24 * 3600.0   # a hang mark expires after a day (and with any new For
 STRETCH = 1.0         # set per kernel call (form/worker.py): budgets stretch with the call's timeout under load
 
 
+BUDGET_SOLIDS = 40.0  # a feature that works on a body of many parts gets one more default budget per this many solids
+BUDGET_MAX_STRETCH = 4.0
+
+
+def size_stretch(solids_before: int) -> float:
+    """How many default budgets a feature gets on a body of this many solids: 1 for a part, up to BUDGET_MAX_STRETCH
+    for a large assembly (a feature that adds the 49th to 257th solid of an engine re-packs every part before it; it
+    ran out of its 121 s). A budget the design gives with @feature(..., budget=s) is its own and is kept."""
+    n = max(0, int(solids_before or 0) - 1)
+    return min(BUDGET_MAX_STRETCH, 1.0 + n / BUDGET_SOLIDS)
+
+
 _DEADLINE: list = []                  # monotonic deadline of the feature being built (form/craft/boolean.py reads it)
 
 
@@ -782,9 +794,9 @@ def _build_features(self, v: dict) -> list[Stage]:
             _emit({"kind": "feature_done", "feature": fid, "i": i, "status": "suppressed", "s": 0.0, "solids": n0})
             continue
         idx = _h(up, fid, codes.get(fid, ""))
-        budget = float(m.get("budget") or FEATURE_BUDGET) * max(1.0, float(STRETCH or 1.0))
         hang = hang_path(idx, v)
         n0, v0 = _measure(body)
+        budget = float(m.get("budget") or FEATURE_BUDGET * size_stretch(n0)) * max(1.0, float(STRETCH or 1.0))
         before = body
         adds = m.get("parts")
         want = (expect + adds) if adds is not None else (expect if i else None)

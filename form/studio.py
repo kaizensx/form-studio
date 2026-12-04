@@ -154,14 +154,49 @@ BUILD_TIMEOUT = float(os.environ.get("FORM_BUILD_TIMEOUT") or 180)   # seconds f
 DEADLINE_MIN, DEADLINE_MAX = 60.0, 1200.0
 EXPORT_MIN_S = 180.0    # an export is not interactive: STEP, then an STL ladder with its own 35 s budget (form/meshclose.py)
 CHECKS_MIN_S = 180.0    # nor are the checks: they read the exported mesh (walls, overhangs, the plate), not the build
+# ... for a design of one part. The floors grow with the design (floor_for): a 257-solid engine failed its export at the
+# fixed 180 s three times while every other limit had grown with it
+FLOOR_SOLIDS, FLOOR_FACES = 50.0, 3000.0     # each this many more solids, or faces, adds one more floor
+FLOOR_MAX_FACTOR = 6.0
 DEADLINE_FACTOR, DEADLINE_PAD = 3.0, 45.0
 # the kernel operations whose time follows the size of the solid (meshing, writing, sampling), not its build
-SIZED_OPS = ("export", "analyse", "prove", "mass", "dfm", "render")
+SIZED_OPS = ("export", "analyse", "prove", "mass", "dfm", "render", "analysis")
 SIZE_FACTOR = 2.5       # a size-based limit is this many times what such work took here (form/metrics.py estimate)
 ANALYSE_FACTOR = 3.0
 DEADLINE_PRIOR_S, DEADLINE_PER_FEATURE = 2.0, 1.0
+# interactive kernel calls refused at once when the design's size predicts they cannot finish (Studio._fits_or_refuse);
+# the pipeline's export and checks are background work and are never refused this way
+PREDICTED_OPS = ("analysis", "mass", "dfm", "render")
 DRAFT_KEEP = 40                     # draft files (the live stages of an attempt) kept; older ones go
 DRAFT_AGE_S = 6 * 3600              # and none older than this
+
+
+def light_rows(r: dict, node: str, err: dict) -> list[dict]:
+    """The check rows of a light verdict (Studio._make_lightcheck): what was checked, and that the full checks were
+    deferred, as WARN, so a verdict is never UNCHECKED without saying why."""
+    rows = []
+    bad = r.get("invalid") or []
+    rows.append({"id": "light_valid", "label": "Parts valid (light check)",
+                 "status": "FAIL" if bad else "PASS",
+                 "value": (f"{len(bad)} invalid of {r['solids']}: solids " + ", ".join(str(b["solid"]) for b in bad[:8]))
+                 if bad else f"{r.get('parts_checked', r['solids'])} of {r['solids']} parts checked, all valid",
+                 "evidence": "computed"})
+    it = r.get("interference")
+    if it:
+        hits = it.get("interfering") or []
+        rows.append({"id": "light_interference", "label": "Interference sample (light check)",
+                     "status": "FAIL" if hits else ("PASS" if it.get("complete") else "WARN"),
+                     "value": (f"{it['count']} overlapping pair(s), e.g. solids {hits[0]['a']} and {hits[0]['b']} "
+                               f"({hits[0]['volume_mm3']:g} mm³)") if hits else
+                              f"no overlap in {it['pairs_checked']} of {it['pairs_with_overlapping_boxes']} pairs whose "
+                              "boxes overlap" + ("" if it.get("complete") else " (a sample)"),
+                     "evidence": "computed" if it.get("complete") else "computed, sampled"})
+    what = "exports" if node == "exports" else "checks"
+    rows.append({"id": "light_deferred", "label": f"Full {what}", "status": "WARN",
+                 "value": f"not finished: {str(err.get('message') or 'ran out of time')[:160]} Full walls, mesh and "
+                          "print checks are deferred; export_part() exports one part, run_pipeline runs it all again.",
+                 "evidence": "not run"})
+    return rows
 
 
 def _obj_text(parts) -> str:
@@ -1101,7 +1136,8 @@ class Studio:
                            **({"diagnosis": i["diagnosis"]} if i.get("diagnosis") else {}),
                            **({"hang": i["hang"]} if i.get("hang") else {}),
                            **({"site": i["site"]} if i.get("site") else {}),
-                           **{k: i[k] for k in ("elapsed_s", "limit_s", "queued_s") if i.get(k) is not None})
+                           **{k: i[k] for k in ("elapsed_s", "limit_s", "queued_s", "op", "size", "competing",
+                                                 "predicted_s") if i.get(k) not in (None, [], {})})
 
     def _draft_sink(self, draft: str, name: str = ""):
         """on_progress for a build: each stage's mesh goes to .cache/drafts/<draft>.json (the last valid solid of the
@@ -1646,6 +1682,17 @@ class Studio:
                 t = max(t, SIZE_FACTOR * e["seconds"] + DEADLINE_PAD)
         return float(min(DEADLINE_MAX, max(DEADLINE_MIN, t)))
 
+    def floor_for(self, base: float, p: dict | None, rid: str | None = None) -> float:
+        """A pipeline step's floor for this design: `base` for one part, one more `base` for each FLOOR_SOLIDS solids
+        and each FLOOR_FACES faces of its last build (at most FLOOR_MAX_FACTOR times), and never under what its
+        measured build takes (twice the longest build plus DEADLINE_PAD: the step may have to build it again)."""
+        size = self.size_of(p) if p is not None else {}
+        solids = float(size.get("solids") or 1)
+        faces = float(size.get("faces") or 0)
+        factor = min(FLOOR_MAX_FACTOR, 1.0 + max(0.0, solids - 1) / FLOOR_SOLIDS + faces / FLOOR_FACES)
+        build = 2.0 * self.predicted_build_s(p, rid) + DEADLINE_PAD if p is not None else 0.0
+        return float(min(DEADLINE_MAX, max(base * factor, build)))
+
     def limit_why(self, op: str, p: dict | None) -> str:
         """In words, what a deadline was sized from (for a timeout message)."""
         size = self.size_of(p) if p is not None and op in SIZED_OPS else {}
@@ -1678,6 +1725,7 @@ class Studio:
         design with marks gets the label text and the revision (rev, or the one the values belong to).
         timeout: seconds on a quiet machine; None: deadline() from the design's predicted build cost."""
         self.cancel_point()
+        force = bool(kw.pop("_force", False))          # run even when its size says it will not fit (_fits_or_refuse)
         sized = timeout is None
         if sized:
             timeout = self.deadline(op, p, kw.get("recipe_id"))
@@ -1714,6 +1762,8 @@ class Studio:
                 kw["_why"] = self.limit_why(op, p) if sized else "the fixed limit of this operation"
             except Exception:                        # noqa: BLE001 - only words for a message
                 pass
+        if p is not None and op in PREDICTED_OPS and not force:
+            self._fits_or_refuse(op, p, timeout)
         from . import progress as progress_mod
         t0 = time.monotonic()
         tok = progress_mod.kernel(op, p.get("id") if p else None, timeout)
@@ -1728,9 +1778,47 @@ class Studio:
             if e.info.get("kind") == "timeout":
                 self._learn(op, p, float(e.info.get("elapsed_s") or timeout), False,
                             float(e.info.get("limit_s") or timeout))
+                try:                                 # what else ran meanwhile, and the design's size (form/recovery.py)
+                    e.info["competing"] = progress_mod.others(tok)
+                    e.info["op"] = op
+                    if p is not None:
+                        e.info["size"] = self.size_of(p)
+                except Exception:                    # noqa: BLE001 - only words for the message
+                    pass
             raise self._kernel_error(e.info)
         finally:
             progress_mod.kernel_done(tok)
+
+    def predicted_s(self, op: str, p: dict | None) -> dict | None:
+        """{"seconds", "source": "learned" | "prior", "n"}: what this operation is likely to take for this design here
+        (the median of what was measured for its size class, a prior until then: form/metrics.py); None for a design
+        never built."""
+        size = self.size_of(p) if p is not None else {}
+        if not size:
+            return None
+        from . import metrics
+        return metrics.estimate(self.root, op, size, self.design_kind(p, size), q=0.5)
+
+    def _fits_or_refuse(self, op: str, p: dict, limit: float) -> None:
+        """Refuse at once, before queueing behind other work, a call this design's size says will not finish within
+        its limit: what such calls took here (learned) is past the limit, or even the prior is past DEADLINE_MAX. A
+        prior alone never refuses a call inside DEADLINE_MAX (it is not calibrated for every operation). The refusal
+        is a timeout with the prediction, so the caller gets the cheaper next calls (form/recovery.py)."""
+        e = self.predicted_s(op, p)
+        if e is None:
+            return
+        pred = float(e["seconds"])
+        if pred <= limit or (e.get("source") != "learned" and pred <= DEADLINE_MAX):
+            return
+        size = self.size_of(p)
+        from .progress import _say
+        raise StudioError(
+            f"{_say(op)} of this design would take about {pred:.0f} s here ({size.get('solids', 1)} solids, "
+            f"{size.get('faces', 0)} faces, from what such work took on this computer), past its {limit:.0f} s limit: "
+            "it was not started.",
+            "Work on one part, or a cheaper form of the request; pass force=True to start it anyway.",
+            status=504, kind="timeout", op=op, predicted_s=round(pred, 1), limit_s=round(limit, 1), size=size,
+            not_started=True)
 
     def _learn(self, op: str, p: dict | None, seconds: float, ok: bool, limit: float | None = None, out=None) -> None:
         """Write the time a kernel call took, with the design's size, to the local metrics (form/metrics.py). A call
@@ -2204,6 +2292,14 @@ class Studio:
                         ok, err = False, (e.public() if isinstance(e, StudioError) else {"message": str(e), "hint": e.hint, "log": e.log})
                         step["state"], step["error"] = "failed", err
                         blocked = True
+                        if node in ("exports", "checks") and err.get("kind") == "timeout" and not self._job_cancelled(job):
+                            # the full step did not fit: a light verdict now, so the design is never left unchecked
+                            # without a word (per-part validity, an interference sample: light_verdict)
+                            try:
+                                lv = self._make_lightcheck(p, rev, keys, node, err)
+                                step["light_verdict"] = lv.get("summary")
+                            except Exception:            # noqa: BLE001 - the step's own failure is what is reported
+                                pass
                         if (isinstance(e, StudioError) and e.extra.get("kind") == "cancelled") or self._job_cancelled(job):
                             ok = None                            # stopped, not failed: nothing to remember
                             step["state"] = "cancelled"
@@ -2327,7 +2423,7 @@ class Studio:
         # STEP, then an STL at STL_TOL (its ladder keeps its own 35 s budget): a large part (a 48-tooth internal gear,
         # 300,000 triangles) takes 25 s on a fast Mac and over a minute on a CI runner; the call is not interactive.
         # A design of many solids and faces gets the time its size needs (deadline: form/metrics.py).
-        limit = max(EXPORT_MIN_S, self.deadline("export", p, self.rid(p)))
+        limit = max(self.floor_for(EXPORT_MIN_S, p, self.rid(p)), self.deadline("export", p, self.rid(p)))
         try:
             r = self._k("export", timeout=limit, key=keys["geometry"], recipe_id=self.rid(p), values=rev["values"],
                         out_dir=str(tmp), name=name, orientation=p["orientation"], tol=stl_tol(p), p=p,
@@ -2385,6 +2481,8 @@ class Studio:
             meta["unavailable"] = unavailable
         if r.get("closure"):                              # the export ladder: closed, its rung and deviation, or why not
             meta["closure"] = r["closure"]
+        if r.get("instances"):                            # identical parts written once (form/instances.py)
+            meta["instances"] = r["instances"]
         if r.get("mesh_texture"):                         # STL/OBJ/GLB carry the textured mesh; STEP is the smooth solid
             meta["mesh_texture"] = r["mesh_texture"]
         (tmp / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
@@ -2430,7 +2528,7 @@ class Studio:
         pe = self.printer_env(p) if not model else {"envelope": MODEL_ENVELOPE, "margin": 0.0, "name": "no printer"}
         # their time is the mesh's, not the build's: a tablet stand built in 0.4 s took over a minute to check on a
         # busy CI runner and was stopped at the build-based 60 s
-        a = self._k("analyse", timeout=max(CHECKS_MIN_S, self.deadline("analyse", p, self.rid(p))),
+        a = self._k("analyse", timeout=max(self.floor_for(CHECKS_MIN_S, p, self.rid(p)), self.deadline("analyse", p, self.rid(p))),
                     _cancel=self._cancel_check(),
                     key=keys["geometry"], recipe_id=self.rid(p), values=rev["values"], stl_path=str(stl),
                     nozzle=s.get("nozzle_mm", 0.4), envelope=pe["envelope"], orientation=p["orientation"], p=p,
@@ -2490,6 +2588,43 @@ class Studio:
                                     "orientation_table": a["orientation_table"], "fit": fit, "context": ctx,
                                     "parts": ctx.get("parts") or [],
                                     "stl_sha256": ex["files"]["stl"]["sha256"]}, indent=1), encoding="utf-8")
+
+    def export_part(self, p: dict, part: str = "", rev: int | None = None) -> dict:
+        """One part's STEP and STL (kernel op export_part), kept under artifacts/parts/<geometry key>/; part="": the
+        parts to choose from. For a design too large to export whole at once, or to look at one part's files."""
+        r = self.rev(p, rev)
+        gk = self.keys(p, r["n"])["geometry"]
+        out = self.dir(p["id"]) / "artifacts" / "parts" / gk
+        limit = max(120.0, 2.0 * self.predicted_build_s(p, self.rid(p, r["n"])) + DEADLINE_PAD)
+        res = self._k("export_part", timeout=limit, key=gk, recipe_id=self.rid(p, r["n"]), values=r["values"],
+                      out_dir=str(out), name=f"{p['id']}_r{r['n']:02d}", part=part, tol=stl_tol(p), p=p, rev=r["n"])
+        res["rev"] = r["n"]
+        return res
+
+    LIGHT_TIMEOUT_S = 150.0
+
+    def _lightcheck_path(self, p, key: str) -> Path:
+        return self.dir(p["id"]) / "artifacts" / "lightcheck" / f"{key}.json"
+
+    def _make_lightcheck(self, p, rev, keys, node: str, err: dict) -> dict:
+        """The light verdict of a design whose exports or checks ran out of time (kernel op lightcheck): each part's
+        validity and an interference sample, kept beside the geometry until the full checks exist."""
+        r = self._k("lightcheck", timeout=self.LIGHT_TIMEOUT_S, key=keys["geometry"], recipe_id=self.rid(p),
+                    values=rev["values"], p=p)
+        rows = light_rows(r, node, err)
+        out = {"rev": rev["n"], "geometry_key": keys["geometry"], "deferred": node, "result": r, "checks": rows,
+               "summary": "; ".join(f"{c['status']} {c['label']}: {c['value']}" for c in rows)}
+        path = self._lightcheck_path(p, keys["geometry"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(out, indent=1), encoding="utf-8")
+        return out
+
+    def light_verdict(self, p: dict) -> dict | None:
+        """The head's light verdict (_make_lightcheck), when its full checks are not current; else None."""
+        try:
+            return json.loads(self._lightcheck_path(p, self.keys(p)["geometry"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError, StudioError, KeyError):
+            return None
 
     def _make_slice(self, p, rev, keys, name):
         ex = self.read(p, "exports", keys["exports"])

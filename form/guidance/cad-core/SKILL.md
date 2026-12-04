@@ -17,7 +17,8 @@ pegboard, hose adapters, test coupons).
    by ops, the contract and verify. `design_guide(topic="core")` returns it. The rest is one topic each, read when
    the design needs it: `references/contract.md` (topic `contract`: the full Recipe contract and rules; for a print
    it swaps rules 5 and 6 for bed orientation, overhang and wall rules), `references/sketch.md` (topic `sketch`),
-   `hardware.md` (`form.parts`), `assemblies.md`, `marks.md` (text and patterns), `robust.md` (heavy designs,
+   `hardware.md` (`form.parts`), `assemblies.md`, `large.md` (topic `large`: assemblies of many parts, copies made
+   once, per-part export, timeouts), `marks.md` (text and patterns), `robust.md` (heavy designs,
    refinement), `openscad.md` and `freecad.md` (FreeCAD PartDesign files).
 2. Skeleton first: `create_design()` with the main body; it returns a six-view sheet and a section to look at. Then
    one feature per `edit_design()` insert op. A feature that fails twice is deferred and named in the reply.

@@ -76,4 +76,5 @@ MORE, WHEN YOU NEED IT (each a design_guide topic)
   hardware    form.parts: screws, inserts, nuts, bearings, threads, gears (never guess their sizes)
   assemblies  assembly(): parts, joints, mates      robust   heavy designs, solid counts, refinement
   marks       text and patterns                     openscad a design written in OpenSCAD
+  large       many parts: copies made once, one part exported, timeouts
   freecad     FreeCAD PartDesign files              index    every other guide, with when to read it
