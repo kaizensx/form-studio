@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Home: a design's menu works from the pedestals too. Rename and Move to trash open a small popover there, and the menu no longer closes or loses the click when the list reloads under it.
+
 ### Tests and harnesses never read the computer's own settings
 
 - A run with its own FORM_DATA (outside the home folder, or in the temporary folder) or its own FORM_CONFIG, or with FORM_ISOLATED=1 or FORM_HOST_HOME set, is isolated (form/isolation.py): host locations are looked for in a stand-in home, never the real one. That covers slicer presets and printer profiles (list_printers listed the person's own Bambu Studio, OrcaSlicer and PrusaSlicer printers in an isolated run), other apps' MCP settings, agent CLI settings (Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, OpenCode, Antigravity), ~/.config/form-studio (studio.toml, secrets, providers), ~/FORM-library, the model cache, KiCad, Blender and Fusion under the home folder, and the default ~/FORM data folder. An agent CLI's own `mcp add`/`mcp remove` runs with the stand-in home too. In normal use nothing changes; FORM_ISOLATED=0 turns isolation off.

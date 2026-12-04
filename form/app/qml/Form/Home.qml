@@ -133,17 +133,41 @@ Item {
         return [
             { icon: "arrow_up_right", text: "Open", run: function () { Store.open(p.id) } },
             { sep: true },
-            { icon: "pencil", text: "Rename", run: function () { home.confirming = ""; home.renameDraft = p.name; home.renaming = p.id } },
-            { icon: "copy_plus", text: "Duplicate", run: function () { Store.duplicateProject(p.id) } },
-            { icon: "archive", text: "Export…", run: function () { home.exportProject(p) } },
+            { icon: "pencil", text: "Rename", name: "homeMenuRename", run: function () { home.confirming = ""; home.renameDraft = p.name
+                if (home.menuInline) home.renaming = p.id; else home.openAside(renamePop, p) } },
+            { icon: "copy_plus", text: "Duplicate", name: "homeMenuDuplicate", run: function () { Store.duplicateProject(p.id) } },
+            { icon: "archive", text: "Export…", name: "homeMenuExport", run: function () { home.exportProject(p) } },
             { sep: true },
-            { icon: "trash_2", text: "Move to trash…", danger: true, run: function () { home.renaming = ""; home.confirming = p.id } }
+            { icon: "trash_2", text: "Move to trash…", name: "homeMenuTrash", danger: true, run: function () { home.renaming = ""
+                if (home.menuInline) home.confirming = p.id; else home.openAside(trashPop, p) } }
         ]
     }
     FileDialog { id: saveDlg; property string pid: ""; title: "Export the design"; fileMode: FileDialog.SaveFile; nameFilters: ["Form Studio projects (*.formstudio)"]
         onAccepted: { if (Bridge.save("/archive/" + pid + ".formstudio", selectedFile)) Store.toast("Exported", "The design, its history, its conversations and its code are in one file. Outputs are rebuilt where it is opened.")
                       else Store.toast("Could not write that file", "Choose another place.", true) } }
-    PopMenu { id: pm; model: home.menuFor ? home.menu(home.menuFor) : [] }
+    PopMenu { id: pm; objectName: "homeCardMenu"; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside; model: home.menuFor ? home.menu(home.menuFor) : [] }
+    // Rename and Move to trash for a design shown where there is no room to do it in place (a pedestal): a small
+    // popover at the point the menu was opened. A grid card does both in place (DesignCard).
+    property bool menuInline: false
+    property point menuPt: Qt.point(0, 0)
+    property var asideFor: null
+    function openAside(pop, p) { asideFor = p; pop.x = Math.max(8, Math.min(menuPt.x, width - pop.width - 8)); pop.y = Math.max(8, menuPt.y); pop.open() }
+    Pop { id: renamePop; objectName: "homeRenamePop"; width: 280; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: { rpf.text = home.renameDraft; rpf.input.forceActiveFocus(); rpf.input.selectAll() }
+        Column { width: parent.width; spacing: 8
+            Txt { kind: "fine"; text: "Rename"; x: 4 }
+            Field { id: rpf; objectName: "homeRenameField"; width: parent.width
+                onEdited: function (t) { home.renameDraft = t }
+                onAccepted: function (t) { var p = home.asideFor; renamePop.close()
+                    if (p && t.trim() && t.trim() !== p.name) Store.renameProject(p.id, t.trim()) } } } }
+    Pop { id: trashPop; objectName: "homeTrashPop"; width: 260; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Column { width: parent.width; spacing: 6
+            Txt { text: "Move to the trash?"; font.weight: Theme.wSemi; font.pixelSize: 15; width: parent.width; horizontalAlignment: Text.AlignHCenter }
+            Txt { kind: "fine"; text: home.asideFor ? home.asideFor.name + " · kept in .trash" : ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+            Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 6
+                Btn { small: true; kind: "quiet"; text: "Keep"; onClicked: trashPop.close() }
+                Btn { objectName: "homeTrashYes"; small: true; kind: "danger"; text: "Move to trash"
+                    onClicked: { var p = home.asideFor; trashPop.close(); if (p) Store.deleteProject(p.id) } } } } }
     // a concept group: open it, or close it without a pick
     property var groupFor: null
     function groupMenu(g) {
@@ -157,7 +181,13 @@ Item {
     PopMenu { id: gpm; objectName: "conceptGroupMenu"; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside; model: home.groupFor ? home.groupMenu(home.groupFor) : [] }
     // the menu stays on Home itself: the group cards are re-made whenever the groups reload, and must not take it along
     function openGroupMenu(g, item, x, y) { groupFor = g; gpm.openAt(item, Math.max(0, Math.min(x, item.width - gpm.width)), y) }
-    function openMenu(p, item, x, y) { menuFor = p; pm.parent = item; pm.openAt(item, x, y) }
+    // the menu stays on Home itself, like the group menu: a card or pedestal is re-made when the list reloads (a build
+    // landing, a rename) and must not take an open menu, or the row just clicked, along with it
+    function openMenu(p, item, x, y) {
+        menuFor = p; menuInline = item.editing !== undefined
+        var at = item.mapToItem(home, x, y); menuPt = Qt.point(at.x, at.y)
+        pm.x = Math.max(8, Math.min(at.x, width - pm.width - 8)); pm.y = Math.max(8, Math.min(at.y, height - pm.implicitHeight - 8)); pm.open()
+    }
 
     // ════ the first day: a real build turns beside the words. Its own floor fades into the room all round, so the
     // part reads as an object standing in the room and not as a picture in it. Nothing is drawn here otherwise. ════

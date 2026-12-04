@@ -1,4 +1,4 @@
-"""Home: filter, sort, design families (one card per family), a card's menu (rename, duplicate, export as .formstudio, move to trash), and what happens to a deleted
+"""Home: filter, sort, design families (one card per family), a card's and a pedestal's menu (rename, duplicate, export as .formstudio, move to trash), and what happens to a deleted
 design's conversations."""
 import sys
 import zipfile
@@ -203,3 +203,35 @@ def run(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home", 5, "Home again")
     ui.settle(600)
     ui.shot("home-after")
+
+    # back on Home's stage (the shelf closed): the pedestals
+    ui.item("homeView").setProperty("shelf", False)
+    ui.wait_until(lambda: ui.find_all(name="homePedestal") or None, 10, "the pedestals again")
+    ui.settle(400)
+    # ── the same menu on a pedestal: a pedestal has no room to rename or confirm in place, so both open a popover ──
+    def pedestal(name):
+        return ui.wait_until(lambda: next((p for p in ui.find_all(name="homePedestal") if ui.sees(name, p)), None), 8,
+                             f"the pedestal of {name}")
+    ui.right_click(pedestal("Kilo box"), 0.5, 0.4)
+    ui.settle(250)
+    ui.click_text("Rename")
+    ui.item("homeRenameField", timeout=3)
+    ui.wait_until(lambda: ui.win.activeFocusItem() is not None and "TextInput" in ui.win.activeFocusItem().metaObject().className(),
+                  3, "the pedestal's rename field to take the keyboard")
+    ui.clear()
+    ui.type("Kilo crate")
+    ui.key("Return")
+    ui.wait_until(lambda: any(p["name"] == "Kilo crate" for p in projects(ui)), 30, "the pedestal's rename in the engine")
+    ui.settle(500)
+    ui.right_click(pedestal("Kilo crate"), 0.5, 0.4)
+    ui.settle(250)
+    ui.click_text("Move to trash…")
+    ui.item("homeTrashYes", timeout=3)
+    ui.click_text("Keep")
+    ui.settle(300)
+    ui.eq(len(projects(ui)), 7, "Keep on the pedestal's confirmation deletes nothing")
+    ui.right_click(pedestal("Kilo crate"), 0.5, 0.4)
+    ui.settle(250)
+    ui.click_text("Duplicate")
+    ui.wait_until(lambda: len(projects(ui)) == 8, 10, "the pedestal's Duplicate makes a copy")
+    ui.settle(500)
