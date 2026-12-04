@@ -90,6 +90,14 @@ class Findings(unittest.TestCase):
                                "        return craft.parts(")
         self.assertEqual(ids("Ergonomic mouse shell", "", screws, 2), [])
 
+    def test_shells_split_with_a_gap_are_still_a_joint_to_make(self):
+        # the rerun of the same task: a 0.2 mm gap at the split and craft.fuse(min_solids=2), no touching= at all
+        gap = MOUSE.replace("return craft.parts(top_shell=top, bottom_shell=bottom, touching=[(\"top_shell\", "
+                            "\"bottom_shell\")])", "return craft.fuse(top, bottom, max_solids=2, min_solids=2)")
+        self.assertNotEqual(gap, MOUSE)
+        self.assertEqual(selfcheck.parts_in(gap), 2)
+        self.assertEqual(ids("Ergonomic mouse shell", "", gap, 2), ["joint"])
+
     def test_a_clamp_sized_to_the_desk(self):
         brief = "Something to hang my headphones at my desk (the desktop is 25 mm thick)."
         f = selfcheck.findings("Headphone hanger", brief, CLAMP, 1)

@@ -448,7 +448,10 @@ def parts(clearance: float = 0.2, touching=(), **named):
                 raise fail(f"parts: {a} and {b} are {lo:.3f} mm apart, under the {c:g} mm clearance",
                            f"Open the gap between {a} and {b}, or list the pair in touching if they rest on each other.",
                            [a, b])
-    close = [f"{a}-{b} {g:.2f} mm" for (a, b), g in gaps.items() if g is not None and g < 5]
+    # a pair declared touching rests on purpose (a lid on its box): its 0 mm is the design, not a fallback, and a
+    # note here became an open item that verify would not let go of (02_snapbox). Its gap stays in part_gaps.
+    close = [f"{a}-{b} {g:.2f} mm" for (a, b), g in gaps.items()
+             if g is not None and g < 5 and frozenset((a, b)) not in ok_touch]
     if close:
         note("parts: measured gaps " + ", ".join(close))
     flat, labels = [], []

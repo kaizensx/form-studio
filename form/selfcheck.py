@@ -32,6 +32,7 @@ HELD = re.compile(r"\bknob|\bdial\b|\bhandle|\bgrip\b|\bcap\b|lid that (twists|u
                   r"\blever\b|\bpull\b|drawer pull", re.I)
 GRIP = re.compile(r"knurl|flute|fluted|grip|\brib|ribs|ridge|scallop|serrat|wing|lobe|texture|craft\.grip|"
                   r"craft\.handle|skirt|indent|dimple|finger|thumb|polar|PolarLocations|teeth|star", re.I)
+SPLIT = re.compile(r"[\"']split[\"']|parting|\bsplit\(|top_?shell|bottom_?shell|\bhalves\b|\blid\b", re.I)
 OVER = re.compile(r"\b(over|onto|around|on|fits?|clamps?|clips?|slides?|hangs?|mounts?)\b", re.I)
 
 
@@ -83,7 +84,10 @@ def findings(name: str, brief: str, source: str, parts: int = 1, touching: bool 
     prm = _params(source)
     words = f"{name}\n{brief}"
     # 1. parts that rest on each other with nothing between them
-    touch = touching if touching is not None else bool(re.search(r"touching\s*=\s*\[|Mate\(|rests on", code))
+    # parts that meet: declared touching, mated, or one body split into shells (a parting line, a lid, two halves;
+    # a 0.2 mm gap at the split does not make them a joint)
+    touch = touching if touching is not None else bool(re.search(r"touching\s*=\s*\[|Mate\(|rests on", code)
+                                                        or SPLIT.search(code))
     if parts >= 2 and touch and not JOINT.search(code) and not JOINT.search(" ".join(prm)):
         out.append({"id": "joint", "text": f"{parts} parts rest on each other and nothing locates or holds them: a flat "
                     "butt joint opens into a gap, slides, and has no way to be fastened.",
@@ -152,7 +156,8 @@ def parts_in(source: str) -> int:
             n = max(n, len([k for k in x.keywords if k.arg not in (None, "clearance", "touching")]))
         if isinstance(x, ast.Call):
             for k in x.keywords:
-                if k.arg == "parts" and isinstance(k.value, ast.Constant) and isinstance(k.value.value, int):
+                if k.arg in ("parts", "min_solids") and isinstance(k.value, ast.Constant) \
+                        and isinstance(k.value.value, int):
                     n = max(n, k.value.value)
         if isinstance(x, ast.Assign) and any(getattr(t, "id", "") == "solids" for t in x.targets) \
                 and isinstance(x.value, ast.Constant) and isinstance(x.value.value, int):
