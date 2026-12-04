@@ -173,7 +173,9 @@ Item {
     Item { anchors.fill: parent; visible: root.kind === "flat"
         Repeater { model: root.kind === "flat" ? root.r.bends : []
             Item { id: bn; required property var modelData
-                readonly property var p: root.lay3 ? (root.lay3.foldK, root.at(root.lay3.bendAnchor(modelData))) : null
+                // where the note points, folded as shown: worked out when the fold moves, not on every frame of a turn
+                readonly property var a3: root.lay3 ? (root.lay3.foldK, root.lay3.bendAnchor(modelData)) : null
+                readonly property var p: (root.tick, root.at(a3))
                 Pill { objectName: "bendNote"; p: bn.p; dx: -width / 2; dy: -16; tint: bn.modelData.direction === "down" ? Theme.amber : Theme.datum
                     text: Math.round(bn.modelData.angle * 10) / 10 + "° " + bn.modelData.direction; sub: "R " + Math.round(bn.modelData.r * 100) / 100 } } }
     }

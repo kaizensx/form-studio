@@ -322,6 +322,12 @@ def _dfm(st, p: dict, e: dict, opts: dict) -> dict:
     if res is None or not ov_file or not Path(ov_file).is_file():
         return _none({**e, "state": "never"}, "dfm", "The check's overlay is not on disk. Run it again.")
     ov = _read(ov_file) or {}
+    from . import dfm
+    try:
+        if dfm.lighten(ov):          # written before overlays were drawn light: merged once, nothing measured again
+            dfm._write(Path(ov_file), ov)
+    except Exception:                                       # noqa: BLE001 - drawn as it was
+        pass
     data = res.get("data") or {}
     rows = [{"id": r["id"], "title": r.get("title"), "status": r.get("status"), "value": r.get("value"), "unit": r.get("unit") or "",
              "limit": r.get("fail") if r.get("fail") is not None else r.get("warn"), "op": r.get("op") or "", "fix": r.get("fix"),
@@ -377,6 +383,15 @@ def _cam(st, p: dict, e: dict, opts: dict) -> dict:
     v = _read(vf) if vf else None
     if not v:
         return _none({**e, "state": "never"}, "cam", "The simulation's view file is not on disk. Run it again.")
+    from . import cam
+    try:
+        if cam.lighten_view(v):      # written before the stock was drawn light: re-meshed once from its grid
+            from . import fsutil
+            tmp = Path(vf).with_name(Path(vf).name + ".tmp")
+            tmp.write_text(json.dumps(v), encoding="utf-8")
+            fsutil.replace(tmp, Path(vf))
+    except Exception:                                       # noqa: BLE001 - drawn as it was
+        pass
     summ = ((e.get("data") or {}).get("summary")) or {}
     setups = []
     for i, s in enumerate(v.get("setups") or []):

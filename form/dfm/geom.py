@@ -91,12 +91,12 @@ class Surface:
         h = spacing or max(0.35, self.diag / 140.0)
         h = max(h, math.sqrt(total / max_samples) * 2.0)    # longest-edge splits leave about h²/4 per triangle
         self.h = h
-        S, N, A, F, Q = [], [], [], [], []
+        S, N, A, F, Q, Up, C, nc = [], [], [], [], [], [], [], 0
         for i, f in enumerate(faces):
             P, T = np.asarray(f["P"], float), np.asarray(f["T"], np.int64)
             if not len(T):
                 continue
-            P2, T2, _parent = refine(P, T, h)
+            P2, T2, parent = refine(P, T, h)
             p0, p1, p2 = P2[T2[:, 0]], P2[T2[:, 1]], P2[T2[:, 2]]
             nn = np.cross(p1 - p0, p2 - p0)
             aa = np.linalg.norm(nn, axis=1)
@@ -106,8 +106,15 @@ class Surface:
             A.append(aa[keep] / 2)
             F.append(np.full(int(keep.sum()), i))
             Q.append(np.stack([p0[keep], p1[keep], p2[keep]], axis=1))
+            Up.append(parent[keep] + nc)
+            C.append(P[T])
+            nc += len(T)
         self.S, self.N, self.A, self.F = (np.concatenate(x) for x in (S, N, A, F))
         self.Q = np.concatenate(Q)                     # (n, 3, 3): the small triangle each sample stands for
+        # the kernel's own triangle each sample was split from (into `coarse`, (m, 3, 3)): where a map is the same
+        # over all of one, the overlay draws it whole (form/meshlight.py)
+        self.up = np.concatenate(Up)
+        self.coarse = np.concatenate(C)
         self.faces = faces
 
     @property

@@ -675,16 +675,22 @@ def _field(key, model, rays: int = 30000):
            for x in model["faces"]]
     while True:
         Ps, Ts, UVs, face_of, off = [], [], [], [], 0
+        ups, coarse, coff = [], [], 0
         for i, x in enumerate(model["faces"]):
             if uv0[i] is None:
-                P, T, _par = refine(x["P"], x["T"], h)
+                P, T, par = refine(x["P"], x["T"], h)
                 UV = np.full((len(P), 2), np.nan)
             else:
-                P, T, _par, UV = refine(x["P"], x["T"], h, attrs=uv0[i])
+                P, T, par, UV = refine(x["P"], x["T"], h, attrs=uv0[i])
             Ps.append(P)
             Ts.append(T + off)
             UVs.append(UV)
             face_of.append(np.full(len(P), i))
+            # the kernel's own triangles (refine keeps their corners first, at the same indices) and the one each
+            # refined triangle was split from: a map the same over all of one is drawn with it (light_mesh)
+            coarse.append(np.asarray(x["T"], np.int64).reshape(-1, 3) + off)
+            ups.append(par + coff)
+            coff += len(x["T"])
             off += len(P)
         P, T, UV, face_of = np.concatenate(Ps), np.concatenate(Ts), np.concatenate(UVs), np.concatenate(face_of)
         if len(P) <= 130000:
@@ -730,7 +736,7 @@ def _field(key, model, rays: int = 30000):
     cells = np.concatenate([face_of[:, None], np.floor(S / cell).astype(np.int64)], axis=1)
     _u, first, group = np.unique(cells, axis=0, return_index=True, return_inverse=True)
     f = {"P": P, "T": T, "S": S, "N": N, "UV": UVs, "face_of": face_of, "h": h, "cell": cell, "rep": first,
-         "group": group.reshape(-1),
+         "group": group.reshape(-1), "coarse": np.concatenate(coarse), "up": np.concatenate(ups),
          "feature": [x["feature"] for x in model["faces"]]}
     if len(_fields) > 3:
         _fields.pop(next(iter(_fields)))
@@ -1077,10 +1083,86 @@ def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation
             "Normals only: it does not find undercuts hidden behind other material, a parting line or side actions, and the "
             "draft a process needs depends on the material, the texture and the depth.",
             hover="{v}° draft", none="")
-    out["positions"], out["indices"] = _b64(P.astype(np.float32)), _b64(T.astype(np.uint32))
-    out["normals"] = _b64(np.asarray(f["N"], dtype=np.float32))      # the B-rep's own: the window draws zebra from them
-    out["values"], out["colors"] = _b64(np.asarray(vals, dtype=np.float32)), _b64(col)
+    # drawn light: where the map is the same over a kernel triangle (a plane's draft, its curvature, its zebra normal,
+    # a wall of one thickness band...) it is drawn with that triangle, not the refined ones (light_mesh)
+    per = {"positions": P.astype(np.float32), "normals": np.asarray(f["N"], dtype=np.float32),
+           "values": np.asarray(vals, dtype=np.float32), "colors": np.asarray(col, dtype=np.uint8).reshape(len(P), -1)}
+    for k in ("classes",):
+        if out.get(k):
+            per[k] = _unb64(out[k], np.uint8, 1).reshape(-1)
+    va = {k: {kk: _unb64(x[kk], np.float32 if kk == "values" else np.uint8, 1 if kk == "values" else 4) for kk in ("values", "colors")}
+          for k, x in (out.get("variant_arrays") or {}).items()}
+    T2, used = light_mesh(P, T, f["coarse"], f["up"], [per[k] for k in per if k != "positions"]
+                          + [a for x in va.values() for a in x.values()])
+    out["positions"], out["indices"] = _b64(per["positions"][used]), _b64(T2.astype(np.uint32))
+    out["normals"] = _b64(per["normals"][used])      # the B-rep's own: the window draws zebra from them
+    out["values"], out["colors"] = _b64(per["values"][used]), _b64(per["colors"][used])
+    if "classes" in per:
+        out["classes"] = _b64(per["classes"][used].astype(np.uint8))
+    if va:
+        out["variant_arrays"] = {k: {kk: _b64(a[used]) for kk, a in x.items()} for k, x in va.items()}
+    out["drawn_triangles"], out["light"] = int(len(T2)), LIGHT
+    f["shown"] = used                     # which of the field's vertices the last map sent, in order (for tests)
     return out
+
+
+LIGHT = 1          # a map's mesh is drawn light (light_mesh); a cached map without it is lightened when it is read
+
+
+def light_mesh(P, T, coarse, up, per_vertex: list):
+    """The refined triangles T of a map drawn with as few as show the same: where every vertex of every triangle split
+    from one kernel triangle (coarse, `up` the one each came from) carries the same values (colour, value, normal...:
+    `per_vertex`, arrays of one row a vertex), that kernel triangle is drawn instead; what is left is merged back where
+    it is uniform (form/meshlight.py). Returns (triangles in the kept vertices' new indices, the kept vertices)."""
+    from . import meshlight
+    vkey = meshlight.vertex_key(*per_vertex) if per_vertex else np.zeros(len(P), np.int64)
+    tkey = meshlight.triangle_key(np.asarray(T, np.int64), vkey)
+    parts = [np.asarray(T, np.int64)]
+    if coarse is not None and up is not None and len(up) == len(T) and len(coarse) and len(T):
+        m = len(coarse)
+        lo = np.full(m, np.iinfo(np.int64).max)
+        hi = np.full(m, -2, np.int64)
+        np.minimum.at(lo, up, tkey)
+        np.maximum.at(hi, up, tkey)
+        whole = (lo == hi) & (hi >= 0)
+        parts = [np.asarray(coarse, np.int64)[whole], np.asarray(T, np.int64)[~whole[up]]]
+    T1 = np.concatenate(parts)
+    T2, _par = meshlight.coarsen(P, T1, meshlight.triangle_key(T1, vkey))
+    used = np.unique(T2)
+    remap = np.full(len(P), -1, np.int64)
+    remap[used] = np.arange(len(used))
+    return remap[T2], used
+
+
+def lighten(out: dict) -> bool:
+    """A map computed before maps were drawn light (no "light"): its triangles merged where it is uniform, in place,
+    nothing computed again. True when it changed."""
+    if not out or out.get("light") or not out.get("positions") or not out.get("indices"):
+        return False
+    P = _unb64(out["positions"], np.float32, 3)
+    T = _unb64(out["indices"], np.uint32, 3).astype(np.int64)
+    n = len(P)
+    if not len(T) or int(T.max()) >= n:
+        return False
+    per = {"positions": P}
+    for k, dt, c in (("normals", np.float32, 3), ("values", np.float32, 1), ("colors", np.uint8, 4), ("classes", np.uint8, 1)):
+        if out.get(k):
+            a = _unb64(out[k], dt, c)
+            if len(a) != n:
+                return False
+            per[k] = a
+    va = {k: {kk: _unb64(x[kk], np.float32 if kk == "values" else np.uint8, 1 if kk == "values" else 4) for kk in ("values", "colors")}
+          for k, x in (out.get("variant_arrays") or {}).items()}
+    if any(len(a) != n for x in va.values() for a in x.values()):
+        return False
+    T2, used = light_mesh(P, T, None, None, [per[k] for k in per if k != "positions"] + [a for x in va.values() for a in x.values()])
+    for k, a in per.items():
+        out[k] = _b64(a[used])
+    out["indices"] = _b64(T2.astype(np.uint32))
+    if va:
+        out["variant_arrays"] = {k: {kk: _b64(a[used]) for kk, a in x.items()} for k, x in va.items()}
+    out["drawn_triangles"], out["light"] = int(len(T2)), LIGHT
+    return True
 
 
 # ── kernel side: what is under a point ────────────────────────────────────────
@@ -1401,15 +1483,31 @@ def _cached(st, p, name: str, key: str, make):
     path = st.dir(p["id"]) / "artifacts" / "analysis" / f"{name}-{key}.json"
     if path.exists():
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            out = json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
-            pass
+            out = None
+        if out is not None:
+            if name in MAPS and _lighten_quietly(out):    # computed before maps were drawn light: merged once
+                _store(path, out)
+            return out
     out = make()
+    _store(path, out)
+    return out
+
+
+def _store(path, out) -> None:
+    import json
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(out), encoding="utf-8")
     fsutil.replace(tmp, path)
-    return out
+
+
+def _lighten_quietly(out: dict) -> bool:
+    try:
+        return lighten(out)
+    except Exception:                                       # noqa: BLE001 - drawn as it was
+        return False
 
 
 def draft_opts(pull="+z", min_draft=1.0) -> tuple:
@@ -1439,9 +1537,15 @@ def cached_map(st, p: dict, map: str) -> dict | None:
     import json
     path = st.dir(p["id"]) / "artifacts" / "analysis" / f"{map}-{map_key(st, p, map)}.json"
     try:
-        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+        out = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
     except (OSError, ValueError):
         return None
+    if out is not None and _lighten_quietly(out):
+        try:
+            _store(path, out)
+        except OSError:
+            pass
+    return out
 
 
 MAP_LIMIT_S = 300.0      # a map's own work on a quiet machine; more when the solid itself may have to be built first

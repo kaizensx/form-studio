@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Result maps turn as lightly as the part
+
+- The manufacturability overlay is drawn with the kernel's own triangles wherever a triangle's samples share one status, and the rest of its sample triangles are merged back where they agree. The surface, the colours and the faceted shading are the samples' own (a split triangle lies in its parent's plane); a bracket's moulding overlay went from 219 690 triangles to 696.
+- The analysis maps (thickness, overhang, section, small features, zebra, curvature, draft) do the same. A kernel triangle is drawn whole only where every vertex split from it has the same colour, value and normal, so curved faces keep every sample. On the same bracket that is 139 932 triangles down to 14 996, or 29 364 for thickness.
+- Drawn on the processor (Linux, software renderer), the app's own time per frame while turning the view: moulding and CNC checks 40 ms to 4.2–4.9 ms (the part alone 3.9–5.0), 6 to 13 frames a second; the draft, curvature and zebra maps 28–30 ms to 6.5–7.6 ms, thickness 29 to 11 ms, 7 to 10–12 frames a second.
+- Results saved before this are made light the first time they are opened, and nothing is computed again. A moulding or CNC overlay and a cached map have their sample triangles merged. A CNC simulation's stock is re-meshed from the grid it stored.
+- A bend note's fold point on a flat pattern is worked out when the fold moves, not on every frame of a turn. The notes themselves cost nothing measurable: turning a flat pattern with and without them takes the same time (Linux, software renderer).
+
 ### CNC results turn as lightly as the part
 
 - The simulated stock of a CNC result is drawn with a fraction of its triangles: what is flat (the faced top, a pocket's floor) goes as a few rectangles, and every vertex where the stock is not flat keeps its neighbours, so the shape, the colours and the shading are the grid's own (a pocket plate: 63 282 triangles down to about 4 000). Drawn on the processor, turning the view with the result shown cost the app 16.1 ms a frame against the part's 4.8; it now costs 5.4 against 3.7 (Linux, software renderer).

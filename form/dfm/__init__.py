@@ -330,12 +330,18 @@ def overlay(res: dict, meas: dict) -> dict:
     rgb = np.array([COLOURS[names[int(c)]] for c in range(4)], dtype=np.uint8)
     col = np.concatenate([rgb[st], np.full((n, 1), 255, np.uint8)], axis=1)
     vals = _unb64(ov.get("values"), np.float32)
+    # drawn light: where a kernel triangle's samples are all one status of one face it is drawn whole, and what is
+    # left is merged back where it is uniform (form/meshlight.py). Same surface, same colours, a fraction of the
+    # triangles (a bracket's 220 000 were most of a frame drawn by the processor)
+    Q, src, vals = light_triangles(P.reshape(-1, 3, 3), F.astype(np.int64) * 4 + st, _unb64(ov.get("up"), np.int32),
+                                   _unb64(ov.get("coarse"), np.float32).reshape(-1, 3, 3), vals if len(vals) == n else None)
+    m = len(Q)
     out = {"format": OVERLAY_FORMAT, "process": res["process"], "rev": res["rev"], "geometry_key": res["geometry_key"],
-           "map": ov.get("map"), "positions": _b64(P.astype(np.float32)),
-           "indices": _b64(np.arange(3 * n, dtype=np.uint32)),
-           "values": _b64(np.repeat(vals, 3).astype(np.float32)) if len(vals) == n else "",
-           "colors": _b64(np.repeat(col, 3, axis=0)), "status": _b64(np.repeat(st, 3)),
-           "face": _b64(F.astype(np.uint32)),
+           "map": ov.get("map"), "positions": _b64(Q.reshape(-1, 3).astype(np.float32)),
+           "indices": _b64(np.arange(3 * m, dtype=np.uint32)),
+           "values": _b64(np.repeat(vals, 3).astype(np.float32)) if vals is not None else "",
+           "colors": _b64(np.repeat(col[src], 3, axis=0)), "status": _b64(np.repeat(st[src], 3)),
+           "face": _b64(F[src].astype(np.uint32)), "light": LIGHT, "samples": int(n),
            "faces": [{"face": int(fi), "feature": (meas.get("features") or [None] * (fi + 1))[fi] if fi < len(meas.get("features") or []) else None,
                       "status": s, "rules": sorted(face_rules.get(fi, ()))} for fi, s in sorted(face_status.items())],
            "markers": [{"at": f["at"], "status": f["status"], "rule": f["rule"], "finding": f["id"],
@@ -347,6 +353,69 @@ def overlay(res: dict, meas: dict) -> dict:
                       "what": "Each face takes the worst status of the rules found on it; undercut and unreached "
                               "surface is drawn sample by sample.", "not": res.get("not_judged", "")}}
     return out
+
+
+LIGHT = 1          # the overlay's triangles are drawn light (light_triangles); a file without it is lightened on open
+
+
+def light_triangles(Q, key, up=None, coarse=None, vals=None):
+    """The sample triangles Q (n, 3, 3) with a status key each, drawn with as few triangles as show the same: a kernel
+    triangle (coarse, `up` the one each sample was split from) whose samples all have one key is drawn whole, the
+    rest is merged back where it is uniform (form/meshlight.py). Returns (triangles, the sample each takes its key,
+    colour and face from, the value each carries: the mean of its samples' where it is drawn whole)."""
+    from .. import meshlight
+    n = len(Q)
+    key = np.asarray(key, np.int64)
+    parts, src, vv = [], [], []
+    rest = np.arange(n)
+    if up is not None and coarse is not None and len(up) == n and len(coarse) and n and int(up.max()) < len(coarse):
+        m = len(coarse)
+        lo = np.full(m, np.iinfo(np.int64).max)
+        hi = np.full(m, -1, np.int64)
+        np.minimum.at(lo, up, key)
+        np.maximum.at(hi, up, key)
+        whole = lo == hi                                     # every sample of it one face and one status
+        first = np.full(m, -1, np.int64)
+        first[up[::-1]] = np.arange(n)[::-1]
+        w = np.flatnonzero(whole)
+        parts.append(np.asarray(coarse[w], np.float32))
+        src.append(first[w])
+        if vals is not None:
+            vv.append((np.bincount(up, vals.astype(np.float64), m) / np.maximum(np.bincount(up, minlength=m), 1))[w])
+        rest = np.flatnonzero(~whole[up])
+    parts.append(np.asarray(Q[rest], np.float32))
+    src.append(rest)
+    if vals is not None:
+        vv.append(vals[rest].astype(np.float64))
+    T0, s0 = np.concatenate(parts), np.concatenate(src)
+    T1, par = meshlight.coarsen_soup(T0, key[s0])
+    v1 = np.concatenate(vv)[par].astype(np.float32) if vals is not None else None
+    return T1, s0[par], v1
+
+
+def lighten(ov: dict) -> bool:
+    """An overlay written before it was drawn light (no "light"): its triangles merged where they are uniform, in
+    place. True when it changed. Nothing is measured again: the samples' own triangles are merged (form/meshlight.py)."""
+    if not ov or ov.get("light") or not ov.get("positions") or not ov.get("status"):
+        return False
+    Q = _unb64(ov["positions"], np.float32).reshape(-1, 3, 3)
+    st = _unb64(ov["status"], np.uint8)
+    F = _unb64(ov.get("face"), np.uint32)
+    n = len(Q)
+    if len(st) != 3 * n or (len(F) and len(F) != n):
+        return False
+    st = st[::3]
+    F = F if len(F) else np.zeros(n, np.uint32)
+    col = _unb64(ov.get("colors"), np.uint8).reshape(-1, 4)
+    vals = _unb64(ov.get("values"), np.float32)
+    T, src, v = light_triangles(Q, F.astype(np.int64) * 4 + st, vals=vals[::3] if len(vals) == 3 * n else None)
+    m = len(T)
+    ov.update({"positions": _b64(T.reshape(-1, 3).astype(np.float32)), "indices": _b64(np.arange(3 * m, dtype=np.uint32)),
+               "status": _b64(np.repeat(st[src], 3)), "face": _b64(F[src].astype(np.uint32)) if ov.get("face") else "",
+               "colors": _b64(np.repeat(col[::3][src], 3, axis=0)) if len(col) == 3 * n else ov.get("colors", ""),
+               "values": _b64(np.repeat(v, 3).astype(np.float32)) if v is not None else ov.get("values", ""),
+               "light": LIGHT, "samples": int(n)})
+    return True
 
 
 def _finding_text(f: dict) -> str:

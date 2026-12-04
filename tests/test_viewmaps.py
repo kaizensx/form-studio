@@ -108,7 +108,7 @@ class Maps(unittest.TestCase):
         np.testing.assert_allclose(np.linalg.norm(N, axis=1), 1, atol=1e-5)
         # G1: at every point where the fillet meets a flat side, both faces' vertices carry the same normal
         f = an._fields[("vm-fillet", an.TOL)]
-        planar = np.array([m["faces"][i]["face"].geom_type.name == "PLANE" for i in f["face_of"]])
+        planar = np.array([m["faces"][i]["face"].geom_type.name == "PLANE" for i in f["face_of"][f["shown"]]])
         flat_side = planar & (np.abs(N[:, 2]) < 0.5)
         curved = ~planar
         from scipy.spatial import cKDTree

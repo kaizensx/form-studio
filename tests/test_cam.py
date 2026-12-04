@@ -945,6 +945,46 @@ class StockMesh(unittest.TestCase):
         noisy = Z + np.random.default_rng(0).random(Z.shape)
         self.assertEqual(len(stock_triangles(noisy, st)), len(grid))               # nothing flat: the grid as it was
 
+    def test_a_view_saved_with_the_whole_grid_is_re_meshed_from_it_without_simulating(self):
+        import base64
+
+        import numpy as np
+
+        from form import cam
+        nx, ny = 40, 30
+        Z = np.full((nx, ny), 10.0)
+        Z[10:30, 8:22] = 6.0
+        st = np.zeros((nx, ny), np.uint8)
+        st[12:15, 10:13] = 1
+        th = np.radians(30)                                     # a setup turned about x: the grid is not along z
+        R = np.array([[1, 0, 0], [0, np.cos(th), -np.sin(th)], [0, np.sin(th), np.cos(th)]])
+        org = np.array([3.0, -2.0, 1.0])
+        gx, gy = np.meshgrid(np.arange(nx) * 0.5, np.arange(ny) * 0.5, indexing="ij")
+        V = (np.stack([gx.ravel(), gy.ravel(), Z.ravel()], 1) + org) @ R
+        idx = np.arange(nx * ny).reshape(nx, ny)
+        a, b, c, d = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()
+        grid = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+        cols = np.array([[216, 211, 200, 255], [233, 184, 96, 255]], np.uint8)[st.ravel()]
+
+        def enc(x, dt):
+            return base64.b64encode(np.ascontiguousarray(x, dt).tobytes()).decode()
+        v = {"setups": [{"frame": {"R": R.tolist(), "origin": org.tolist()},
+                         "stock": {"positions": enc(V, np.float32), "indices": enc(grid, np.uint32), "colors": enc(cols, np.uint8),
+                                   "status": enc(st.ravel(), np.uint8), "grid": [nx, ny], "vertices": nx * ny, "cell_mm": 0.5}}]}
+        self.assertTrue(cam.lighten_view(v))
+        self.assertFalse(cam.lighten_view(v))                   # once
+        s = v["setups"][0]["stock"]
+        tri = np.frombuffer(base64.b64decode(s["indices"]), np.uint32).reshape(-1, 3)
+        self.assertEqual(s["triangles"], len(tri))
+        self.assertEqual(len(tri), len(cam.stock_triangles(Z, st)))     # as a fresh simulation's view draws it
+        P = np.frombuffer(base64.b64decode(s["positions"]), np.float32).reshape(-1, 3).astype(float)
+        self.assertEqual(len(P), s["vertices"])
+        self.assertEqual(len(np.frombuffer(base64.b64decode(s["status"]), np.uint8)), len(P))
+
+        def area(P, t):
+            return float(np.linalg.norm(np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]), axis=1).sum())
+        self.assertAlmostEqual(area(P, tri), area(V, grid), delta=1e-3)
+
 
 if __name__ == "__main__":
     unittest.main()

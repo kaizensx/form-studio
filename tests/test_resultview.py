@@ -111,7 +111,35 @@ class Describe(unittest.TestCase):
         tri = np.frombuffer(base64.b64decode(ov["indices"]), dtype="<u4").reshape(-1, 3)
         self.assertEqual(len(fc), len(tri))
         self.assertTrue(set(faces) <= set(fc.tolist()))
+        # drawn light: a kernel triangle whose samples agree is one triangle, the surface the same as the samples'
+        self.assertEqual(ov["light"], dfm.LIGHT)
+        self.assertLess(len(tri), ov["samples"] / 10)
+        Q = np.frombuffer(base64.b64decode(ov["positions"]), "<f4").reshape(-1, 3, 3).astype(float)
+        area = float(np.linalg.norm(np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0]), axis=1).sum() / 2)
+        meas = next(dfm._read(f) for f in Path(d["mesh"]["file"]).parent.glob("measure-*.json"))
+        S = np.frombuffer(base64.b64decode(meas["overlay"]["positions"]), "<f4").reshape(-1, 3, 3).astype(float)
+        self.assertAlmostEqual(area, float(np.linalg.norm(np.cross(S[:, 1] - S[:, 0], S[:, 2] - S[:, 0]), axis=1).sum() / 2), delta=area * 1e-5)
         json.dumps(d)
+
+    def test_3b_an_overlay_written_dense_is_lightened_when_it_is_opened(self):
+        d = resultview.describe(self.st, self.p(), "dfm_injection")
+        path = Path(d["mesh"]["file"])
+        ov = json.loads(path.read_text(encoding="utf-8"))
+        meas = next(dfm._read(f) for f in path.parent.glob("measure-*.json"))
+        Q = np.frombuffer(base64.b64decode(meas["overlay"]["positions"]), "<f4").reshape(-1, 3, 3)
+        F = np.frombuffer(base64.b64decode(meas["overlay"]["tri_face"]), "<i4")
+        n = len(Q)
+        dense = {**ov, "positions": b64(Q.reshape(-1, 3), "<f4"), "indices": b64(np.arange(3 * n), "<u4"),
+                 "status": b64(np.zeros(3 * n), "u1"), "face": b64(F, "<u4"), "values": "",
+                 "colors": b64(np.tile([200, 200, 200, 255], (3 * n, 1)), "u1")}
+        del dense["light"]
+        path.write_text(json.dumps(dense), encoding="utf-8")            # as a check before 12-04 wrote it
+        d = resultview.describe(self.st, self.p(), "dfm_injection")
+        ov = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(ov["light"], dfm.LIGHT)
+        self.assertLess(len(base64.b64decode(ov["indices"])) // 12, n / 2)
+        self.assertEqual(d["mesh"]["file"], str(path))
+        dfm.check(self.st, self.p(), "injection", {"resin": "abs"}, force=True)    # as it was, for the tests after
 
     def test_4_a_fix_previewed_saves_nothing_and_carries_its_geometry(self):
         head = self.p()["head"]
