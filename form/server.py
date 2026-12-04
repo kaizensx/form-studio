@@ -1058,6 +1058,12 @@ def make_handler(st: Studio):
                 if out.get("job") and isinstance(out["job"], str):
                     st.activity(pid, "study", f"Bench: {studies.get(body['id']).label}.", by="you")
                 return self._json(out)
+            if action == "job_cancel":                     # stop a running job of this design (a Bench run, a solver)
+                jid = str(body.get("job") or "")
+                job = st.jobs.get(jid)
+                if not job or job.get("project") != pid:
+                    raise StudioError("Unknown job.", status=404)
+                return self._json({"job": jid, "cancelling": st.cancel_job(jid) if job.get("state") == "running" else False})
             if action in ("strength_define", "strength_remove"):   # the strength setup in the window (StrengthSetup.qml)
                 from .fea import study as fea_study
                 if action == "strength_remove":

@@ -74,6 +74,9 @@ materials library with the document it was read from, or is given with the study
 ```
 
 Nothing is defaulted. Without Young's modulus or Poisson's ratio the study is refused and names the missing value.
+The library has neither for the woods (oak, white oak, walnut, maple, pine) or alloy steel 4140, no Young's modulus
+for PTFE and no Poisson's ratio for PETG, ASA, TPU and the carbon-filled filaments: give them with the study
+(`{"key": "OAK", "E_GPa": ..., "poisson": ..., "source": "<datasheet, page>"}`), or in the window's setup.
 Without a yield strength the study runs and reports stress and displacement, and no safety factor. A value given
 without a source is recorded as `assumed`.
 
@@ -465,5 +468,12 @@ revision, stale when any is, with the lowest safety factor as its headline and a
 that is not current. `form study list <project>` and `list_studies` show it with every other study, route and
 document; `form study run <project> strength` solves what is stale. It is registered by `form/fea/bench.py` through
 the Bench's hook for later waves (`studies.PROVIDERS`).
+
+In the window the opened row lists each study with its state, **Edit** and **Remove**. A study that cannot run because
+of its material (no material, or a value no source gives) makes the row's button **Set the material**, which opens the
+setup on that study: its held faces, its loads and its material, with a field for each missing value (Young's modulus,
+Poisson's ratio) and where it is from. Save replaces that study; it never adds a second one beside it. Without the
+Strength module a defined study says "cannot run yet" and the button installs the module. A run under way shows
+**Stop**; a study is solved by one run at a time, and a second Run returns the run already going.
 
 [Open-source licences](../THIRD_PARTY_NOTICES.md)

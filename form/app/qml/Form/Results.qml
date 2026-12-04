@@ -153,7 +153,7 @@ QtObject {
     readonly property string chapter: Store.stage === "prove" ? "check" : Store.stage === "release" ? "make" : Store.stage === "document" ? "document"
         : Store.stage === "shape" && !!Store.benchSel.design ? "design" : ""
     readonly property var want: chapter && Store.bench && Store.data ? Store.benchSelected(chapter) : null
-    readonly property string wantKey: want && draws(want) ? want.id + "|" + want.state + "|" + (want.rev || 0) + "|" + (want.head || 0) + "|" + (want.headline || "") : ""
+    readonly property string wantKey: want && draws(want) ? want.id + "|" + want.state + "|" + (want.rev || 0) + "|" + (want.head || 0) + "|" + (want.headline || "") + "|" + (want.studies ? want.studies.map(function (x) { return x.id + ":" + x.state }).join(",") : "") : ""
     onWantKeyChanged: { if (wantKey === "") clear(); else show(want) }
     property var _proj: Connections { target: Store; function onPidChanged() { rs.study = ""; rs._played = ({}); rs.clear() } }
 

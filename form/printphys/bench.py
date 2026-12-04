@@ -68,14 +68,17 @@ def _strength_state(ctx) -> dict:
     from ..fea import study
     rows = [study.state(ctx.st, ctx.p, d["id"]) for d in study.definitions(ctx.p) if d.get("layers")]
     if not rows:
-        out = {"state": "never", "headline": "", "studies": [],
+        out = {"state": "never", "headline": "", "studies": [], "empty": True,
                "why": "No layer-aware strength study is defined for this design yet (print_strength: the loads of a "
                       "static strength study, solved for the printed, layered material)."}
         if python(ctx.st.cfg) is None:
             out.update({"state": "unavailable", "state_before": "never", "why": HOW_TO_GET})
         return out
+    rows = fbench.with_definitions(ctx.p, rows)
     worst = min(rows, key=lambda r: fbench.ORDER.index(r["state"]) if r["state"] in fbench.ORDER else 0)
     out = {"state": worst["state"], "studies": rows, "rev": worst.get("rev") or worst.get("last_rev"), "headline": ""}
+    if worst["state"] == "unavailable" and not worst.get("key"):
+        out["edit"] = worst["id"]               # it cannot be keyed (its material): the setup opens on this study
     best = None
     for r in rows:
         if r["state"] != "current":
@@ -98,11 +101,10 @@ def _strength_state(ctx) -> dict:
 
 
 def _strength_run(ctx):
-    from ..fea import study
+    from ..fea import bench as fbench
     pid = ctx.p["id"]
-    for d in study.definitions(ctx.p):
-        if d.get("layers") and study.state(ctx.st, ctx.p, d["id"])["state"] in ("never", "stale", "failed"):
-            study.run(ctx.st, pid, d["id"])
+    fbench.run_all(ctx.st, pid, cancelled=getattr(ctx, "cancelled", None), layers=True,
+                   job_id=(getattr(ctx, "job", None) or {}).get("id") or "")
     s = _strength_state(type(ctx)(ctx.st, ctx.st.load(pid)))
     return {"headline": s.get("headline") or "", "evidence": s.get("evidence") or "simulated (FEA, layered material)",
             "detail": f"{len(s.get('studies') or [])} layer-aware studies", "data": {"studies": s.get("studies")}}
@@ -152,7 +154,8 @@ def register_studies(register) -> None:
         id="print.warp", group="study", label="Warp risk",
         doc="A first-order indicator from the material's shrinkage on cooling, the first layer, the longest span, the "
             "height and the corners. An indicator, not a predicted lift.",
-        evidence="modelled (Wang, Xi and Jin 2007; uncalibrated)", run=_warp_run, key=_warp_key, needs=("print", "step"),
+        evidence="modelled (Wang, Xi and Jin 2007; uncalibrated)", run=_warp_run, key=_warp_key,
+        needs=("print", "step", "warp_material"),
         inputs=("geometry", "orientation", "material", "layer height"), app="printWarp", tool="print_warp", order=47))
     register(Study(
         id="print.orientation", group="route", label="Print orientation",

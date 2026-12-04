@@ -260,6 +260,29 @@ def material_inputs(material, alpha_per_K=None, tg_C=None, source: str = "") -> 
     return alpha, tg, key
 
 
+def missing_for(material) -> str:
+    """Why the indicator cannot be made for a stored material key (or none), in words for the window: "" when it can.
+    No material, or one whose expansion or glass transition no source gives (TPU, the CF filaments)."""
+    from .. import material_library as ml
+    if not material:
+        return ("No material is set for this design, and the warp risk is read from the material's shrinkage. "
+                "Set the material it is printed in.")
+    try:
+        material_inputs(material)
+    except Exception as e:                               # noqa: BLE001 - the refusal names what no source gives
+        msg = str(e)
+        what = [w for w, t in (("the thermal expansion coefficient", "thermal expansion"),
+                               ("the glass transition temperature", "glass transition")) if t in msg]
+        try:
+            label = ml.record(material)["label"]
+        except Exception:                                # noqa: BLE001
+            label = str(material)
+        return (f"No source gives {' or '.join(what) or 'the values it needs'} for {label}, and nothing is assumed. "
+                "Pick a material that has them, or ask your agent to run it with the values from your filament's "
+                "datasheet.")
+    return ""
+
+
 def run(st, p: dict, orientation: str | None = None, material: str | None = None, chamber_C: float | None = None,
         alpha_per_K: float | None = None, tg_C: float | None = None, layer_height: float | None = None,
         source: str = "", compare: bool = True) -> dict:

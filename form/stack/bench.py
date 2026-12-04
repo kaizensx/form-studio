@@ -18,8 +18,8 @@ def summary(st, p: dict) -> dict:
     from . import listing, stored
     rows = listing(st, p)
     if not rows:
-        return {"state": "never", "headline": "", "stacks": [],
-                "why": "No stack is defined yet: pick the two faces of a gap (tolerance_stack, or `form stack add`)."}
+        return {"state": "never", "headline": "", "stacks": [], "empty": True,
+                "why": "No stack is defined yet. Ask your agent to define one: the two faces of the gap it adds up."}
     worst = min(rows, key=lambda r: ORDER.index(r["state"]))
     out = {"state": worst["state"], "stacks": rows, "rev": worst.get("rev") or worst.get("last_rev"), "headline": ""}
     best = None

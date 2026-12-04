@@ -760,15 +760,21 @@ def _hashes(st, p) -> dict:
     return out
 
 
+SELF_LOGS = ("report",)        # Bench logs the report's key never reads: its own (written after every run of it)
+
+
 def report_key(st, p) -> str:
     """What the report is made of: the revision's keys and states, the contract, every result, the strength studies,
-    and the newest run of every Bench study (its log changes on every run)."""
+    and the newest run of every other Bench study (its log changes on every run). The report's own log is left out:
+    a run writes it after storing the result, so counting it made every report stale the moment it was made."""
     from . import contract
     keys, status = st.keys(p), st.status(p)
     logs = []
     base = st.dir(p["id"]) / "artifacts" / "studies"
     if base.is_dir():
         for f in sorted(base.glob("*/log.json")):
+            if f.parent.name in SELF_LOGS:
+                continue
             try:
                 logs.append((f.parent.name, f.stat().st_mtime_ns))
             except OSError:

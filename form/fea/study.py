@@ -462,6 +462,9 @@ def state(st, p: dict, sid: str) -> dict:
         return out
     out["key"] = k
     job = _running_job(st, p["id"], sid)
+    if job is None and active(p["id"], sid) is not None:         # solved now by a run outside a strength job (the Bench)
+        jid = active(p["id"], sid)
+        job = (st.jobs.get(jid) if jid else None) or {"id": jid or None}
     res = _read(_dir(st, p, sid) / f"{k}.json")
     fail = _read(_dir(st, p, sid) / f"{k}.failed.json")
     log = [x for x in _log(st, p, sid) if x.get("ok")]
@@ -482,7 +485,8 @@ def state(st, p: dict, sid: str) -> dict:
     else:
         out["state"] = "never"
     if out["state"] in ("never", "stale", "failed") and python(st.cfg) is None:
-        out["unavailable"] = HOW_TO_GET
+        # it cannot run here: said as its state, so the row offers the install and never a Run that fails
+        out.update({"state_before": out["state"], "state": "unavailable", "why": HOW_TO_GET, "unavailable": HOW_TO_GET})
     return out
 
 
@@ -675,9 +679,37 @@ def _spawn(py: Path, work: Path, on_progress, cancelled, module: str = "form.fea
     return proc.returncode
 
 
-def run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelled=None) -> dict:
+_ACTIVE: dict = {}                                       # (project, study) -> the job solving it ("" when none named)
+_ACTIVE_LOCK = threading.Lock()
+
+
+def active(pid: str, sid: str):
+    """The job id solving this study in this process now ("" for a run with no job), or None."""
+    with _ACTIVE_LOCK:
+        return _ACTIVE.get((pid, sid))
+
+
+def run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelled=None, job_id: str = "") -> dict:
     """Run a study now, in this thread, and store its result. Returns result(). A result already stored under the
-    head's key is returned as it is unless force."""
+    head's key is returned as it is unless force. One solve of a study at a time: a second one while it is being
+    solved is refused (both would write the same work folder, and the second deleted the first's)."""
+    with _ACTIVE_LOCK:
+        if (pid, sid) in _ACTIVE:
+            raise _err("This study is already being solved.", "Wait for that run to finish, or stop it.", status=409,
+                       kind="running")
+        _ACTIVE[(pid, sid)] = job_id or ""
+    try:
+        cached = _run(st, pid, sid, force, on_progress, cancelled)
+    finally:
+        with _ACTIVE_LOCK:
+            _ACTIVE.pop((pid, sid), None)
+    # read once it no longer counts as being solved, so the state is the stored result's
+    out = result(st, st.load(pid), sid)
+    return {**out, "cached": True} if cached else out
+
+
+def _run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelled=None) -> bool:
+    """Solve and store (run() holds the one-solve-at-a-time guard). True when a result was already stored."""
     p = st.load(pid)
     d = get(p, sid)
     on_progress = on_progress or (lambda ev: None)
@@ -687,7 +719,7 @@ def run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelled
     k = key(st, p, d)
     base = _dir(st, p, sid)
     if not force and (base / f"{k}.json").is_file():
-        return {**result(st, p, sid), "cached": True}
+        return True                                      # stored under the head's key already
     py = python(st.cfg)
     if py is None:
         raise _err("The strength solver is not installed, so the study was not run. No result was made up.", HOW_TO_GET,
@@ -789,7 +821,7 @@ def run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelled
         st.activity(pid, "study", f"{d['name']}: {out['headline']} [{out['evidence']}]", by="engine")
     except Exception:                                    # noqa: BLE001 - the feed is not the record
         pass
-    return result(st, st.load(pid), sid)
+    return False
 
 
 def pick_static(p: dict, sid: str = "") -> str:
@@ -885,6 +917,12 @@ def start(st, pid: str, sid: str, force: bool = False) -> dict:
     running = _running_job(st, pid, sid)
     if running is not None:
         return running
+    other = active(pid, sid)
+    if other is not None:                                # solved now from the Bench: its job, not a second solve
+        j = st.jobs.get(other) if other else None
+        if j is not None:
+            return j
+        raise _err("This study is already being solved.", "Wait for that run to finish.", status=409, kind="running")
     materials_for(st, p, d)                              # refuse now what cannot run: no material, no engine
     if python(st.cfg) is None:
         raise _err("The strength solver is not installed, so the study was not run. No result was made up.", HOW_TO_GET,
@@ -902,7 +940,8 @@ def start(st, pid: str, sid: str, force: bool = False) -> dict:
 
     def work():
         try:
-            r = run(st, pid, sid, force=force, on_progress=on_progress, cancelled=lambda: st.jobs.cancel_requested(jid))
+            r = run(st, pid, sid, force=force, on_progress=on_progress, cancelled=lambda: st.jobs.cancel_requested(jid),
+                    job_id=jid)
             step["state"] = "cached" if r.get("cached") else "done"
             job["state"] = "done"
             r = result(st, st.load(pid), sid)            # read again now that the job no longer counts as running

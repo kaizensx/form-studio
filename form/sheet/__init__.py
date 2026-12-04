@@ -397,7 +397,7 @@ def register_studies(register) -> None:
 
     def brake_run(ctx):
         r = bend_order(ctx.st, ctx.p)
-        return {"headline": r["headline"], "evidence": r["evidence"], "data": r}
+        return {"headline": r["headline"], "evidence": r.get("evidence") or "computed (B-rep unfold)", "data": r}
 
     def key(name):
         def k(ctx):

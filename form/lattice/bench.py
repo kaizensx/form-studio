@@ -17,8 +17,8 @@ def summary(st, p: dict) -> dict:
     from . import _dir, current
     spec = current(st, p)
     if not spec:
-        return {"state": "never", "headline": "",
-                "why": "No lattice in this design: lattice_fill (or `form lattice fill`) puts one in a region, with a skin."}
+        return {"state": "never", "headline": "", "empty": True,
+                "why": "No lattice in this design. Ask your agent to fill a region of it with one, with a skin."}
     try:
         last = json.loads((_dir(st, p) / "last.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
