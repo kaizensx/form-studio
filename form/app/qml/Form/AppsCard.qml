@@ -40,7 +40,7 @@ Column {
                         Btn { objectName: "appAdd"; visible: !!ar.modelData.action; small: true; kind: "primary"; busy: ar.working
                             text: ar.modelData.action ? ar.modelData.action.label : ""
                             onClicked: { ar.working = true; Store.addApp(ar.modelData.id).then(function () { ar.working = false }, function () { ar.working = false }) } }
-                        Btn { visible: ar.modelData.removable && !ar.modelData.action; small: true; kind: "quiet"; icon: "trash_2"; tip: "Take Form Studio's tools out of " + ar.modelData.label
+                        Btn { objectName: "appRemove"; visible: ar.modelData.removable && (!ar.modelData.action || ar.modelData.state === "repair"); small: true; kind: "quiet"; icon: "trash_2"; tip: "Take Form Studio's tools out of " + ar.modelData.label
                             onClicked: Store.removeApp(ar.modelData.id) } } } } } }
     Row { spacing: 8
         Btn { objectName: "appsAddAll"; visible: ac.toAdd > 1; small: true; icon: "plus"; busy: ac.busyAll

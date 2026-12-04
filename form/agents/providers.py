@@ -116,11 +116,36 @@ class ProviderError(RuntimeError):
 def base_url(p: Provider, cfg: dict) -> str:
     c = cfg.get("chat", {}) if isinstance(cfg, dict) else {}
     url = c.get(f"{p.id}_url")
-    if not url and p.id == "ollama" and os.environ.get("OLLAMA_HOST"):
-        h = os.environ["OLLAMA_HOST"].strip()
-        h = h if "://" in h else "http://" + h
-        url = h.rstrip("/") + "/v1"
+    if not url and p.id == "ollama" and os.environ.get("OLLAMA_HOST", "").strip():
+        url = ollama_url(os.environ["OLLAMA_HOST"]) + "/v1"
     return str(url or p.base).rstrip("/")
+
+
+def ollama_url(host: str) -> str:
+    """OLLAMA_HOST as a URL to connect to, read the way Ollama reads it (envconfig.Host): without a scheme it is
+    http on port 11434; "http://" without a port is port 80 and "https://" port 443; no host is this computer.
+    0.0.0.0 and :: are addresses Ollama listens on, not ones to connect to: they mean this computer too."""
+    from urllib.parse import urlsplit
+    h = (host or "").strip().strip("\"'")
+    port0 = 11434
+    if "://" not in h:
+        h = "http://" + h
+    elif h.lower().startswith("http://"):
+        port0 = 80
+    elif h.lower().startswith("https://"):
+        port0 = 443
+    try:
+        u = urlsplit(h)
+        port = u.port or port0
+    except ValueError:
+        return "http://127.0.0.1:11434"
+    scheme = (u.scheme or "http").lower()
+    name = u.hostname or "127.0.0.1"
+    if name in ("0.0.0.0", "::"):
+        name = "127.0.0.1"
+    netloc = f"[{name}]" if ":" in name else name
+    path = u.path.rstrip("/")
+    return f"{scheme}://{netloc}:{port}{path}"
 
 
 def _configured(p: Provider, cfg: dict) -> bool:

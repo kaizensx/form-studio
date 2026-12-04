@@ -726,6 +726,10 @@ Rectangle {
                     return done.join(" · ")
                 }
                 Row { visible: !!it.m.last && !ec.limit; spacing: 6
+                    // not signed in (or the key was refused): sign in right here, in a terminal window
+                    Btn { objectName: "chatSignin"; visible: it.m.kind === "signin" && !!it.m.agent
+                        small: true; kind: "primary"; icon: "user"; text: "Sign in"
+                        onClicked: Store.connectSignIn(it.m.agent) }
                     Btn { objectName: "chatRetry"; small: true; icon: "rotate_cw"; text: Store.retryFrom ? "Continue" : "Retry"; tip: Store.retryTip(); onClicked: Store.retryChat() }
                     Btn { small: true; kind: "quiet"; icon: "repeat"; text: "Try another model…"; onClicked: talk.tryAnother() } } } }
         } }

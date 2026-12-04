@@ -3,7 +3,8 @@
     fake_agent.py <data_dir> <session-or-"-"> <model> <message>
 
 Behaviour is chosen by words in the message: "slow" waits until terminated; "make" creates a project folder and
-reports it from a create_project tool; "render" reports a render PNG; "outline" answers in Markdown (lists, code, a table); "boom" exits 1.
+reports it from a create_project tool; "render" reports a render PNG; "outline" answers in Markdown (lists, code, a table); "boom" exits 1;
+"notsignedin" ends the way Claude Code does when it is not signed in.
 "plan card ... build" builds the plan once it is approved: create_design (the plan's first step), add_feature for
 "upright" (it goes through) and for "gussets" (it fails), FAKE_PLAN_PAUSE seconds apart (default 0.7); the plan's
 fourth step names no feature and no call serves it. "flaky" (in the first line) reports a get_project call on the
@@ -133,6 +134,10 @@ def main():
     out({"type": "system", "subtype": "init", "session_id": sid, "model": "fake-" + model + "-1"})
     if "boom" in message:
         print("the fake agent fell over", file=sys.stderr)
+        return 1
+    if "notsignedin" in message:          # Claude Code 2.1.312 never signed in: its result event says so, exit 1
+        out({"type": "result", "subtype": "success", "is_error": True, "result": "Not logged in · Please run /login",
+             "session_id": sid, "total_cost_usd": 0})
         return 1
     if "slow" in message:
         out({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}})

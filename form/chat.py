@@ -32,7 +32,7 @@ from . import ask as ask_mod
 from .agents import compat
 from .agents import providers as providers_mod
 from .agents.models import Learned, Recent
-from .agents.base import CommandTooLong, Parser, Run, check_command_line, feed_stdin, short as _short  # noqa: F401  (_short: kept for callers of the old name)
+from .agents.base import CommandTooLong, Parser, Run, check_command_line, feed_stdin, own_group, stop_tree, short as _short  # noqa: F401  (_short: kept for callers of the old name)
 from . import cite
 from . import verdict as verdict_mod
 from .conversations import ConversationError, Conversations, run_cost
@@ -259,11 +259,21 @@ def defaults(cfg: dict, agent_status: list[dict] | None = None) -> dict:
     ok = [a["id"] for a in st if a["available"]]
     if agent not in ok and ok:
         agent = ok[0]
-    model = str(c.get("model") or "")
+    model, effort = str(c.get("model") or ""), str(c.get("effort") or "")
+    if c.get("agent") and agent != c.get("agent"):
+        # the configured agent is not available and another one stands in: the model and effort chosen for the
+        # configured one are kept only when the stand-in offers them (Claude's "opus" is not a Codex model)
+        row = next((a for a in st if a["id"] == agent), {})
+        rows = [m for m in row.get("models") or [] if isinstance(m, dict)]
+        if model and model != "default" and model not in {str(m.get("id")) for m in rows}:
+            model = ""
+        mrow = next((m for m in rows if str(m.get("id")) == (model or "default")), {})
+        if effort and effort not in set(row.get("efforts") or []) | set(mrow.get("efforts") or []):
+            effort = ""
     if not model:                                      # none chosen: the agent's best (Claude Code: "opus"), else its own
         ad = _adapters(cfg).get(agent)
         model = (getattr(ad, "best_model", "") if ad is not None else "") or "default"
-    return {"agent": agent, "model": model, "effort": str(c.get("effort") or "")}
+    return {"agent": agent, "model": model, "effort": effort}
 
 
 def status(cfg: dict) -> dict:
@@ -792,10 +802,8 @@ class Chat:
         if j.conversation:
             ask_mod.close_all(self.ask_dir(j.conversation), "stopped")
         if j.proc and j.proc.poll() is None:
-            try:
-                j.proc.terminate()
-            except OSError:
-                pass
+            # the whole process tree, in the background: on Windows the CLI is node.exe under a cmd.exe shim
+            threading.Thread(target=stop_tree, args=(j.proc,), daemon=True, name=f"form-stop-{j.id}").start()
         return True
 
     # ---- one call, again ----------------------------------------------------------------------------------------
@@ -1160,13 +1168,10 @@ class Chat:
                                                     stdin=subprocess.PIPE if run.stdin is not None else subprocess.DEVNULL,
                                                     text=True, encoding="utf-8", errors="replace", cwd=str(cwd), bufsize=1,
                                                     env=dict(os.environ, **getattr(adapter, "env", {}), **secrets.agent_env(adapter.id),
-                                                             **adapter.run_env(run)))
+                                                             **adapter.run_env(run)), **own_group())
                         feed_stdin(job.proc, run.stdin)
                         if job.stop_asked:                  # Stop pressed while this run was being started (after a
-                            try:                            # network wait): stop() saw the previous process
-                                job.proc.terminate()
-                            except OSError:
-                                pass
+                            stop_tree(job.proc)             # network wait): stop() saw the previous process
                         err_buf: list[str] = []
                         drain = threading.Thread(target=lambda p=job.proc: err_buf.extend(p.stderr), daemon=True)
                         drain.start()
@@ -1243,20 +1248,18 @@ class Chat:
                         break
                     if not job.error:
                         job.error = err_text.strip()[-800:] or f"{adapter.label} exited with code {rc}"
-                        known = self._limit(job, job.error + " " + err_text) or adapter.explain(job.error) or compat.diagnose(
+                        known = self._limit(job, job.error + " " + err_text) or self._explain(adapter, job.error) or compat.diagnose(
                             adapter.id, adapter.label, exe, rc, err_text, job.unread,
                             sum(1 for e in job.events[n0:] if e["t"] in ("start", "text", "tool", "end")), __version__)
                         if known:                                   # a known failure, said plainly with the fix inside FORM
                             job.error = known["message"]
-                            if known.get("kind") == "signin":       # Sign in and the Connect card show until it answers
-                                from . import connect
-                                connect.note_auth_failed(adapter.id, known["message"])
                             self._add(job, {"t": "error", "text": known["message"], "hint": known.get("hint", ""),
                                             **({k: known[k] for k in ("kind", "agent", "until") if known.get(k)}
                                                if known.get("kind") == "usage_limit" else
-                                               {k: known[k] for k in ("kind", "link") if known.get(k)})})
+                                               {k: known[k] for k in ("kind", "link", "agent") if known.get(k)})})
                         else:
                             self._add(job, {"t": "error", "text": job.error})
+                    self._forget_session(job, n0)
                     job.state = "failed"
                 break
         except (OSError, ConversationError, CommandTooLong) as e:
@@ -1266,6 +1269,20 @@ class Chat:
         finally:
             job.live = None
             self._close_asks(job)
+
+    def _forget_session(self, job: ChatJob, n0: int) -> None:
+        """A run that failed before any reply or tool call started a session the CLI may never have saved (Gemini
+        CLI then answers every later --resume with "No previous sessions found"): go back to the session the
+        conversation had before it, so the next message is not tied to one that does not exist."""
+        if job.session == job.session0 or any(e["t"] in ("text", "tool") for e in job.events[n0:]):
+            return
+        job.session = job.session0
+        if job.conversation:
+            try:
+                self.store.update(job.conversation, session=job.session0,
+                                  **({} if job.session0 else {"session_agent": None}))
+            except ConversationError:
+                pass
 
     def _stall_watch(self, job: ChatJob, proc) -> None:
         """Stop a CLI whose stream went silent longer than its parser says is normal (Parser.silence_limit), so a CLI
@@ -1282,14 +1299,7 @@ class Chat:
                 continue
             if time.time() - job.last_line > limit:
                 job.stalled = float(limit)
-                try:
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                except OSError:
-                    pass
+                stop_tree(proc, grace=10)
                 return
 
     # ---- the network ------------------------------------------------------------------------------------------------
@@ -1549,6 +1559,9 @@ class Chat:
                         ev["cost_usd"] = run_cost(ev["cost_total_usd"], None)
                 job.cost = ev.get("cost_usd")
                 err = ev.pop("error", None)
+                # an API agent ends its stream with "error": None and returns its failure apart (agents/api.py):
+                # "failed" says the run did not succeed, so its model is not learned or kept as last used
+                failed = bool(ev.pop("failed", False))
                 ev.update({"steps": job.steps, "seconds": round(time.time() - job.started, 1), "agent": job.agent})
                 self._end_model(job, adapter, ev)
                 pid = job.project
@@ -1585,18 +1598,15 @@ class Chat:
                         self._add(job, {"t": "error", "text": card["message"], "hint": card["hint"], "kind": "usage_limit",
                                     "agent": card["agent"], "until": card["until"], "again": card.get("again")})
                 elif err:
-                    try:
-                        known = adapter.explain(str(err))       # a known failure (a sign-in, an account), said plainly
-                    except Exception:
-                        known = None
+                    known = self._explain(adapter, str(err))    # a known failure (a sign-in, an account), said plainly
                     if known:
                         job.error = known["message"]
                         self._add(job, {"t": "error", "text": known["message"], "hint": known.get("hint", ""),
-                                        **{k: known[k] for k in ("kind", "link") if known.get(k)}})
+                                        **{k: known[k] for k in ("kind", "link", "agent") if known.get(k)}})
                     else:
                         job.error = str(err)
                         self._add(job, {"t": "error", "text": job.error})
-                else:
+                elif not failed:
                     if job.model_id and job.model_id != job.model:
                         self.learned.learn(job.agent, job.model, job.model_id, adapter.model_label(job.model_id))                          # a reply came: this model goes first in the menu and is the agent's last
                     used = job.model or "default"
@@ -1675,6 +1685,21 @@ class Chat:
         except Exception:
             made = []
         return budget_card(cap, job.cost, made, (end or {}).get("change"))
+
+    @staticmethod
+    def _explain(adapter, text: str) -> dict | None:
+        """The adapter's plain-words reading of a failure (Adapter.explain), or None. A sign-in failure is noted
+        (connect.note_auth_failed) wherever the CLI reported it (stderr or its stream's end event), so Settings and
+        the Connect card show Sign in until the agent answers again."""
+        try:
+            known = adapter.explain(text)
+        except Exception:                                 # noqa: BLE001 (a reading must never break the run)
+            known = None
+        if known and known.get("kind") == "signin":
+            from . import connect
+            connect.note_auth_failed(adapter.id, known.get("message") or "It said it is not signed in.")
+            known = dict(known, agent=adapter.id)        # the card's Sign in button signs this agent in
+        return known
 
     def _limit(self, job: ChatJob, text: str) -> dict | None:
         """The agent hit its plan's usage limit: {kind, agent, until, message, hint} without the CLI's upsell text,

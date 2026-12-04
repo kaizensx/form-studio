@@ -349,7 +349,7 @@ class TestJob:
 
     def run(self) -> None:
         from .agents import ADAPTERS
-        from .agents.base import Run
+        from .agents.base import Run, check_command_line, own_group, stop_tree
         from . import secrets as agent_keys
         ad = ADAPTERS.get(self.aid)
         tmp = Path(tempfile.mkdtemp(prefix="form-connect-"))
@@ -363,18 +363,26 @@ class TestJob:
                 return
             run = Run(message=self.PROMPT, cwd=tmp, scratch=tmp, mcp=self._mcp(), web=False, budget_usd=0.2,
                       tool_timeout_s=60)
-            cmd = ad.command(run, exe)
+            cmd = ad.command(run, exe)           # the adapter puts the prompt in run.stdin, never on the command line
+            check_command_line(cmd, ad.label)
             parser = ad.parser()
-            proc = self.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
-                              encoding="utf-8", errors="replace", cwd=str(tmp),
-                              env=dict(os.environ, **getattr(ad, "env", {}), **agent_keys.agent_env(ad.id), **ad.run_env(run)))
+            # bytes in and out: the prompt is written as UTF-8 as it is (no \r\n on Windows), as the chat does
+            proc = self.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              stdin=subprocess.PIPE if run.stdin is not None else subprocess.DEVNULL, cwd=str(tmp),
+                              env=dict(os.environ, **getattr(ad, "env", {}), **agent_keys.agent_env(ad.id), **ad.run_env(run)),
+                              **own_group())
+            data = run.stdin.encode("utf-8") if run.stdin is not None else None
             try:
-                out, err = proc.communicate(timeout=self.timeout_s)
+                out, err = proc.communicate(input=data, timeout=self.timeout_s)
             except subprocess.TimeoutExpired:
-                proc.kill()
-                out, err = proc.communicate()
-                self._end(False, "", f"No reply within {int(self.timeout_s)} seconds.", ad, err)
+                stop_tree(proc)                  # the whole tree: on Windows the CLI is node.exe under a cmd.exe shim
+                try:
+                    out, err = proc.communicate(timeout=10)
+                except (subprocess.TimeoutExpired, ValueError, OSError):
+                    out, err = b"", b""
+                self._end(False, "", f"No reply within {int(self.timeout_s)} seconds.", ad, _text(err))
                 return
+            out, err = _text(out), _text(err)
             events = []
             for line in (out or "").splitlines():
                 try:
@@ -410,6 +418,13 @@ class TestJob:
         _LAST[self.aid] = {"ok": ok, "error": error[:300], "at": time.time()}
         if ok:
             clear_auth(self.aid)
+
+
+def _text(b) -> str:
+    """A pipe's bytes as text (UTF-8, undecodable bytes replaced); a str passes through."""
+    if b is None:
+        return ""
+    return b if isinstance(b, str) else b.decode("utf-8", errors="replace")
 
 
 def start_test(cfg: dict, aid: str) -> TestJob:

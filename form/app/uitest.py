@@ -245,6 +245,10 @@ def _fake_adapter(script: Path, data: Path):
         def command(self, run, exe):
             return [exe, str(script), str(data), run.session or "-", run.model, run.message]
 
+        def explain(self, error):          # the stand-in speaks Claude Code's stream: its failures read the same way
+            from ..agents.claude import Claude
+            return Claude.explain(Claude(), error)
+
         def run_env(self, run):            # the stand-in plays Form Studio's MCP server too: it answers ask_user itself
             env = run.mcp.get("env") or {}  # and records the designs it makes in the conversation
             return {k: env[k] for k in ("FORM_ASK_DIR", "FORM_CONVERSATION") if env.get(k)}

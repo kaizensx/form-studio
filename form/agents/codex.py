@@ -109,6 +109,13 @@ class CodexParser(Parser):
         return []
 
 
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
 class Codex(Adapter):
     sandbox = ("your shell runs in a read-only sandbox (sandbox_mode=read-only) with no network: commands cannot write "
                "files, reach the internet or see Form Studio's data, so do not use the shell at all; only Form Studio's "
@@ -145,11 +152,24 @@ class Codex(Adapter):
         return out
 
     def signin(self, cfg, exe):
-        if os.environ.get("OPENAI_API_KEY") or os.environ.get("CODEX_API_KEY"):
-            return {"signed_in": True, "how": "An OpenAI API key is set in the environment."}
+        # `codex exec` reads CODEX_API_KEY; it does not read OPENAI_API_KEY (Codex 0.164.0: with only OPENAI_API_KEY
+        # set it answers 401 "Missing bearer or basic authentication"), so that one does not count as signed in
+        if os.environ.get("CODEX_API_KEY"):
+            return {"signed_in": True, "how": "CODEX_API_KEY is set in the environment."}
         if (_home() / "auth.json").exists():
             return {"signed_in": True, "how": "Signed in to Codex on this computer."}
+        if re.search(r"(?m)^\s*cli_auth_credentials_store\s*=\s*[\"'](keyring|auto)", _text(_home() / "config.toml")):
+            return {"signed_in": None, "how": "Codex keeps its sign-in in the system keychain; Test shows whether it works."}
         return {"signed_in": False, "how": "Not signed in. Press Sign in: a terminal window runs `codex login`."}
+
+    def explain(self, error: str) -> dict | None:
+        s = (error or "").lower()
+        if ("401" in s and ("missing bearer" in s or "unauthorized" in s or "invalid_api_key" in s)) \
+                or "not logged in" in s or "please run `codex login`" in s:
+            return {"kind": "signin", "message": "Codex is not signed in, or its key was refused, so it cannot answer.",
+                    "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window runs `codex login`. "
+                            "An API key works too, set as CODEX_API_KEY (Codex does not read OPENAI_API_KEY)."}
+        return None
 
     def resolve_model(self, session):
         """Codex's stream does not name the model; its own session file does (turn_context.model)."""

@@ -315,7 +315,7 @@ class ApiAdapter(Adapter):
                            "hint": "Continue in a new message, or narrow the request."}
             self._save(hist_dir, sid, model, msgs[:checkpoint])
             emit([{"t": "end", "cost_usd": round(cost, 6) if cost is not None else None, "turns": rounds, "session": sid,
-                   "error": None, "model": model,
+                   "error": None, "failed": err is not None, "model": model,
                    "usage": {k: v for k, v in usage.items() if v}, "seconds": round(time.time() - t0, 1)}])
             return err
         finally:

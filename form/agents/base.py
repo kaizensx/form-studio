@@ -123,6 +123,64 @@ def feed_stdin(proc: subprocess.Popen, text: str | None) -> threading.Thread | N
     return t
 
 
+_POPEN = subprocess.Popen       # the real class, kept: a test that patches subprocess.Popen hands stop_tree a stand-in
+
+
+def own_group() -> dict:
+    """Popen keyword arguments that start an agent CLI in its own process group (POSIX), so stop_tree() also ends
+    every process the CLI started. On Windows stop_tree() ends the tree with taskkill instead."""
+    return {} if os.name == "nt" else {"start_new_session": True}
+
+
+def stop_tree(proc, grace: float = 5.0) -> None:
+    """End an agent run and every process it started. On Windows an npm-installed CLI is cmd.exe running a .cmd shim;
+    terminating cmd.exe leaves node.exe running with the output pipe open, so the tree goes with `taskkill /T /F`
+    (as MCPClient.kill does). On POSIX the CLI's process group gets SIGTERM, then SIGKILL after `grace` seconds.
+    Anything that is not a started process (the API agents' Control) is asked to terminate(). Never raises."""
+    if not isinstance(proc, _POPEN):
+        try:
+            (getattr(proc, "terminate", None) or getattr(proc, "kill"))()
+        except Exception:                                    # noqa: BLE001
+            pass
+        return
+    if proc.poll() is not None:
+        return
+    group = False
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=15,
+                           stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:
+            import signal
+            try:
+                group = os.getpgid(proc.pid) == proc.pid         # started with own_group(): it leads its group
+            except OSError:
+                group = False
+            if group:
+                os.killpg(proc.pid, signal.SIGTERM)
+            else:
+                proc.terminate()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        proc.wait(timeout=grace)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        if group:
+            import signal
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        pass
+
+
 def command_line_length(cmd: list[str]) -> int:
     """How long the command line is: on Windows as CreateProcess (and cmd.exe for a .cmd shim) receives it."""
     if os.name == "nt":
@@ -250,8 +308,13 @@ class Adapter:
     def resume_failed(self, stderr: str, events: list[dict]) -> bool:
         """True when the run died because the CLI no longer has the session (FORM then retries without it)."""
         s = (stderr or "").lower()
-        return any(k in s for k in ("no conversation found", "session not found", "no session", "no rollout found",
-                                    "could not find session", "no saved session"))
+        return any(k in s for k in RESUME_FAILED)
+
+
+# What a CLI says when the session it was asked to resume is gone. Gemini CLI 0.68.0 (and Qwen Code, its fork):
+# "Error resuming session: No previous sessions found for this project." (exit code 42).
+RESUME_FAILED = ("no conversation found", "session not found", "no session", "no rollout found", "could not find session",
+                 "no saved session", "no previous sessions", "error resuming session", "invalid session")
 
 
 # ---- shared helpers ------------------------------------------------------------------------------------------------

@@ -866,7 +866,7 @@ REGISTRY: list[Software] = [
              size="about 90 MB", homepage="https://developers.openai.com/codex/cli"),
     Software("codex.signin", "Codex sign-in", "Codex answers only when it is signed in or has an API key.",
              "optional", "agents", _d_agent_signin("codex", "Codex"),
-             _m_agent_signin("Press Sign in: a terminal window runs `codex login`. Or set OPENAI_API_KEY.",
+             _m_agent_signin("Press Sign in: a terminal window runs `codex login`. Or set CODEX_API_KEY.",
                              "https://developers.openai.com/codex/auth", "codex"), needs=("codex",)),
     Software("gemini", "Gemini CLI", "Google's agent. Pick it per conversation; it runs on your own Google account or API key.",
              "optional", "agents", _d_cli("gemini", "Gemini CLI"),
