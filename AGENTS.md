@@ -173,7 +173,9 @@ Skill text is instructions an agent follows: no steps that fetch, download or ru
 - **The interface reuses its shared pieces** (`form/app/qml/CONTRIBUTING-UI.md`, *Components*): a picture or live view
   in a rounded card is `RoundImage` or `RoundClip` (never `clip: true`); the transcript is a `FeedView`; code in a
   reply is a `CodeBlock`; a message is `Store.toast` (the one `Toasts` stack); a choice of named levels is `Detent`,
-  a standard size `SizeDrum`, an empty list `EmptyState`, a chart's inspector `ChartProbe`; colours are `Theme`
+  a standard size `SizeDrum`, an empty list `EmptyState`, a chart's inspector `ChartProbe`; a Settings row with a state
+  is a `StateRow`, a page's "what needs you" a `StatusStrip`, a Live remedy's button a `RemedyBtn`, and the pages,
+  groups and search actions of Settings live only in `SettingsPages.js`; colours are `Theme`
   tokens, which the theme from three colours and high contrast derive (`ThemeSeeds.js`). Home and the workspace are
   built a slice per frame (`form/app/incubate.py`); a plan ticks from the conversation's stream contract
   (`form/chat.py`), never from a guess.
