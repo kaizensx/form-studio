@@ -81,17 +81,101 @@ class TrimHeap(unittest.TestCase):
         plat = "linux" if sys.platform.startswith("linux") else sys.platform
         if plat in expect and not (plat == "linux" and how == ""):     # musl has no malloc_trim: nothing to do
             self.assertEqual(how.split("+")[0], expect[plat])
-        if plat == "win32":                                           # every serialised heap compacted, and read
-            self.assertEqual(how, "_heapmin+HeapCompact")
+        if plat == "win32":         # every serialised heap compacted, the LFH's free pages decommitted, and read
+            self.assertEqual(how, "_heapmin+HeapCompact+HeapOptimizeResources")
             rep = qmlfree.heap_report()
             self.assertGreaterEqual(rep["heaps"], 1)
             self.assertGreater(rep["allocated_mb"], 0)
+            self.assertGreaterEqual(rep["optimized"], 1)
+            self.assertLessEqual(rep["committed_other_mb"], rep["committed_mb"])
         else:
             self.assertEqual(qmlfree.heap_report(), {})
         blocks = [bytearray(64 * 1024) for _ in range(200)]           # memory still held stays intact
         del blocks[::2]
         qmlfree.trim_heap()
         self.assertTrue(all(len(b) == 64 * 1024 and b[-1] == 0 for b in blocks))
+
+
+    def test_reading_and_trimming_leave_no_types_behind(self):
+        """heap_report and trim_heap run once a cycle (workspace_freed); each call declared its structure again, and
+        ctypes keeps every type it makes: 3 types and 27 Python objects a cycle on Windows (12-04)."""
+        import ctypes
+        from form.app import qmlfree
+
+        def types():
+            gc.collect()
+            return sum(1 for o in gc.get_objects() if isinstance(o, type) and issubclass(o, (ctypes.Structure, ctypes._Pointer)))
+        qmlfree.heap_report()
+        qmlfree.trim_heap()
+        before = types()
+        for _ in range(5):
+            qmlfree.heap_report()
+            qmlfree.trim_heap()
+        self.assertEqual(types(), before)
+
+    def test_windows_trim_decommits_the_low_fragmentation_heaps(self):
+        """On Windows trim_heap also asks HeapSetInformation(NULL, HeapOptimizeResources) to decommit what the
+        low-fragmentation heaps keep (HeapCompact leaves their free subsegments committed): driven here through a
+        stand-in kernel32 so the call and its arguments are checked on every system."""
+        import ctypes
+        from unittest import mock
+        from form.app import qmlfree
+        calls = []
+
+        class K32:
+            def GetProcessHeaps(self, n, buf):
+                if buf is not None:
+                    buf[0], buf[1] = 11, 22
+                return 2
+
+            def GetProcessHeap(self):
+                return 11
+
+            def HeapQueryInformation(self, h, cls, out, size, ret):
+                ctypes.cast(out, ctypes.POINTER(ctypes.c_ulong))[0] = 0          # neither is LFH: only 11 compacted
+                return 1
+
+            def HeapCompact(self, h, flags):
+                calls.append(("compact", h))
+                return 0
+
+            def HeapSetInformation(self, h, cls, info, size):
+                got = ctypes.cast(info, ctypes.POINTER(qmlfree._HeapOptimize))[0]
+                calls.append(("set", h, cls, got.version, got.flags, size))
+                return 1
+
+        class Crt:
+            def _heapmin(self):
+                calls.append(("heapmin",))
+        with mock.patch.object(qmlfree.sys, "platform", "win32"), mock.patch.object(qmlfree, "_K32", [K32()]), \
+                mock.patch.object(qmlfree.ctypes, "CDLL", lambda name: Crt()):
+            how = qmlfree.trim_heap()
+        self.assertEqual(how, "_heapmin+HeapCompact+HeapOptimizeResources")
+        self.assertEqual(calls, [("heapmin",), ("compact", 11), ("set", None, 3, 1, 0, 8)])
+
+
+class NoStructureTypePerCall(unittest.TestCase):
+    def test_ctypes_structures_are_declared_once(self):
+        """A ctypes Structure or Union declared inside a function is a new type each call, and ctypes keeps every one
+        (its pointer-type cache holds the type for good): the class of leak heap_report had. They are declared at
+        module level everywhere in the app, its journeys and scripts."""
+        import ast
+        found = []
+        for top in ("form", "tests/journeys", "scripts"):
+            for f in sorted((ROOT / top).rglob("*.py")):
+                try:
+                    tree = ast.parse(f.read_text(encoding="utf-8"))
+                except (SyntaxError, UnicodeDecodeError):
+                    continue
+                for fn in ast.walk(tree):
+                    if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        continue
+                    for c in ast.walk(fn):
+                        if isinstance(c, ast.ClassDef) and any(
+                                ast.unparse(b).split(".")[-1] in ("Structure", "Union", "BigEndianStructure",
+                                                                  "LittleEndianStructure") for b in c.bases):
+                            found.append(f"{f.relative_to(ROOT)}:{c.lineno} {c.name} in {fn.name}()")
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

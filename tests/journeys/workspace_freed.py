@@ -37,11 +37,20 @@ heaps' bytes in use and committed, handles, GDI and USER objects and threads on 
 objects and the QObjects under the window everywhere; and at the end which Python types and QObject classes grew
 between cycle 3 and the last.
 
+12-04, Windows: private bytes +2.25 and +2.57 MB a cycle. The heaps' bytes in use were level (233.5 to 233.3 MB) while
+what they kept committed grew 1.4 to 1.8 MB a cycle: the low-fragmentation heaps keep their free subsegments, which
+HeapCompact does not decommit; trim_heap now asks for HeapOptimizeResources as well (form/app/qmlfree.py). The Python
+types that grew there (a PyCStructType, its PyCPointerType, 5 CField, StgDicts and weak references a cycle) were the
+probe's own: heap_report declared its structure on every call. Elsewhere the few Python objects a cycle are bounded
+caches filling (urllib's urlsplit cache of 128, the 50 pipeline jobs kept in memory) and the census's own QMetaObject
+wrappers.
+
 Last, Store.opening (a design on its way: Main.qml keeps the GPU caches while it is true) ends without a change of
 screen, well before its 20 s guard: a design that fails to open from Home, the conversation of the design already in
 front opened again, and the design in front opened again. It once stayed true in each, and the caches were then never
 let go of for the rest of the session.
 """
+import ctypes
 import gc
 import os
 import subprocess
@@ -55,6 +64,26 @@ CYCLES = max(10, int(os.environ.get("FORM_FREED_CYCLES", "12")))
 GROW_MB = 2.0
 
 
+class _Counters(ctypes.Structure):
+    """PROCESS_MEMORY_COUNTERS_EX (K32GetProcessMemoryInfo). Declared once: a structure declared in the function read
+    every cycle is a new ctypes type each time, kept for good (form/app/qmlfree.py _HeapSummary)."""
+    _fields_ = [("cb", ctypes.c_uint32), ("faults", ctypes.c_uint32), ("peak", ctypes.c_size_t),
+                ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
+                ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t),
+                ("private", ctypes.c_size_t)]
+
+
+def _memory_counters():
+    """Windows without psutil: this process's memory counters, or None when they cannot be read."""
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = ctypes.c_void_p
+    k32.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(_Counters), ctypes.c_uint32]
+    k32.K32GetProcessMemoryInfo.restype = ctypes.c_int
+    c = _Counters()
+    c.cb = ctypes.sizeof(_Counters)
+    return c if k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb) else None
+
+
 def rss_mb() -> float:
     """The resident memory of this process now, in MB: psutil where it is installed (the CI runners: on Windows its
     working set), else ps; Windows without psutil asks GetProcessMemoryInfo with its handle typed as a handle. The
@@ -66,22 +95,8 @@ def rss_mb() -> float:
     except ImportError:
         pass
     if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        class Counters(ctypes.Structure):
-            _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), ("peak", ctypes.c_size_t),
-                        ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
-                        ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t)]
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.GetCurrentProcess.restype = wintypes.HANDLE
-        k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
-        k32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
-        c = Counters()
-        c.cb = ctypes.sizeof(Counters)
-        if not k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
-            return 0.0
-        return c.ws / (1024.0 * 1024.0)
+        c = _memory_counters()
+        return c.ws / (1024.0 * 1024.0) if c is not None else 0.0
     import resource
     try:
         out = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, timeout=5).stdout
@@ -102,23 +117,8 @@ def private_mb() -> float:
         return psutil.Process().memory_info().private / (1024.0 * 1024.0)
     except (ImportError, AttributeError):
         pass
-    import ctypes
-    from ctypes import wintypes
-
-    class CountersEx(ctypes.Structure):
-        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), ("peak", ctypes.c_size_t),
-                    ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
-                    ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t),
-                    ("private", ctypes.c_size_t)]
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.GetCurrentProcess.restype = wintypes.HANDLE
-    k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(CountersEx), wintypes.DWORD]
-    k32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
-    c = CountersEx()
-    c.cb = ctypes.sizeof(CountersEx)
-    if not k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
-        return 0.0
-    return c.private / (1024.0 * 1024.0)
+    c = _memory_counters()
+    return c.private / (1024.0 * 1024.0) if c is not None else 0.0
 
 
 def probe(ui) -> dict:
@@ -132,7 +132,6 @@ def probe(ui) -> dict:
     if sys.platform == "win32":
         out.update(qmlfree.heap_report())
         try:
-            import ctypes
             import psutil
             proc = psutil.Process()
             out["handles"] = proc.num_handles()

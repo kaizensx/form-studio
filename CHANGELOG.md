@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Windows gives back the heap pages a closed design used
+
+- Leaving a design for Home now also asks Windows to decommit the pages the low-fragmentation heaps keep free (HeapOptimizeResources). On the Windows runners the heaps' bytes in use stayed level over ten trips into a design and back while what they kept committed grew 1.4 to 1.8 MB a trip, most of the private bytes that grew (2.25 and 2.57 MB a trip, over the 2.0 allowed). The memory journey also writes what the heaps that are not compacted keep, and how many of these calls took.
+- ctypes structures are declared once, at module level, everywhere: heap_report, the memory journey, the hardware and peak-memory readings declared theirs on every call, and ctypes keeps every type it makes (a structure type, its pointer type and their fields: 27 Python objects a cycle in the journey on Windows). A test finds any structure declared inside a function in the app, its journeys and scripts.
+
 ### CNC results turn as lightly as the part
 
 - The simulated stock of a CNC result is drawn with a fraction of its triangles: what is flat (the faced top, a pocket's floor) goes as a few rectangles, and every vertex where the stock is not flat keeps its neighbours, so the shape, the colours and the shading are the grid's own (a pocket plate: 63 282 triangles down to about 4 000). Drawn on the processor, turning the view with the result shown cost the app 16.1 ms a frame against the part's 4.8; it now costs 5.4 against 3.7 (Linux, software renderer).
