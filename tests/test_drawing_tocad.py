@@ -82,6 +82,7 @@ def fixture(name: str, fmt: str, projection="first", drop=(), edit=None) -> str:
     shape, vals = PARTS[name]()
     sc = _made(shape, vals, projection, drop)
     tag = f"{name}-{projection}-{'-'.join(drop) or 'all'}{'-edit' if edit else ''}"
+    TMP.mkdir(parents=True, exist_ok=True)     # another module may call this after this module's teardown removed it
     f = TMP / f"{tag}.{fmt}"
     if f.exists():
         return str(f)
