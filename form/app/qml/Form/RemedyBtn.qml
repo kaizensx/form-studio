@@ -4,6 +4,8 @@ import QtQuick
 // chat's error card, the setup failure card, the setup plan rows on Modules, a Bench card and the Connect card. The action
 // comes from the fixed list below; a type this version does not know, or one the place cannot carry out (Retry where
 // it has none, the agent menu outside the chat), shows no button: every button acts or is not shown.
+// The label is the fixed one for the type (actions.LABELS); only settings and retry may carry a pack's own words. An
+// install never starts here: the button opens the module's row on Settings › Modules, where the person presses Install.
 // The remedy's appearance and a press are noted in the local usage log (POST /live/hit), never anything else.
 Btn {
     id: rb
@@ -16,10 +18,16 @@ Btn {
     readonly property var types: ["settings", "install", "signin", "retry", "check_updates", "switch_agent", "open_url", "copy"]
     readonly property bool can: !!act && types.indexOf(act.type) >= 0 && (act.type !== "retry" || retryable)
                                 && (act.type !== "switch_agent" || surface === "chat")
+    // the same fixed labels as form/live/actions.py LABELS
+    readonly property var labels: ({ settings: "Open Settings", install: "Install…", signin: "Sign in", retry: "Retry",
+                                     check_updates: "Check for updates", switch_agent: "Use another agent…",
+                                     open_url: "Open the page", copy: "Copy" })
+    readonly property string label: !act ? "" : (act.type === "settings" || act.type === "retry") && act.label ? act.label
+                                    : (labels[act.type] || "")
     visible: can
     small: true
     kind: "primary"
-    text: act ? act.label : ""
+    text: label
     icon: !act ? "" : act.type === "open_url" ? "external_link" : act.type === "copy" ? "copy" : act.type === "install" ? "download"
         : act.type === "retry" ? "rotate_cw" : act.type === "switch_agent" ? "repeat" : act.type === "signin" ? "user" : "settings"
     tip: act && act.type === "copy" ? act.text : act && act.type === "open_url" ? act.url : ""
@@ -31,7 +39,7 @@ Btn {
         switch (act.type) {
         case "settings": Store.openSettings(act.page, act.anchor || ""); break
         case "check_updates": Store.openSettings("updates"); break
-        case "install": Store.installModule(act.id, act.label); break
+        case "install": Store.openSettings("software", "sw:" + act.id); break
         case "signin": Store.connectSignIn(act.adapter); break
         case "retry": rb.retry(); break
         case "switch_agent": rb.switchAgent(); break

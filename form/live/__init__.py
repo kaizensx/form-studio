@@ -57,13 +57,31 @@ def _off(v) -> bool:
     return str(v).strip().lower() in ("0", "false", "no", "off")
 
 
+def _config_sig():
+    """Which settings file is in use and when it last changed (one stat): `form live off`, the Settings switch or an
+    edit by hand takes effect on the next read, not minutes later."""
+    try:
+        from .. import config
+        p = config._find_config()
+        try:
+            st = p.stat() if p is not None else None
+        except OSError:                                   # not there (yet): the defaults
+            st = None
+        return (str(p), st.st_mtime_ns if st else None, st.st_size if st else None,
+                os.environ.get("FORM_DATA", ""), os.environ.get("FORM_NO_UPDATE_CHECK", ""))
+    except Exception:                                     # noqa: BLE001 - unreadable: load it again
+        return None
+
+
 def _cfg(cfg):
     if cfg is not None:
         return cfg
-    if "cfg" not in _cfg_cache or time.time() - _cfg_cache.get("at", 0) > 300:
+    sig = _config_sig()
+    if "cfg" not in _cfg_cache or sig is None or _cfg_cache.get("sig") != sig \
+            or time.time() - _cfg_cache.get("at", 0) > 300:
         try:
             from .. import config
-            _cfg_cache.update(cfg=config.load(), at=time.time())
+            _cfg_cache.update(cfg=config.load(), at=time.time(), sig=sig)
         except Exception:                                 # noqa: BLE001 - no settings: Live stays off
             return {}
     return _cfg_cache["cfg"]
@@ -219,7 +237,9 @@ def _refresh(cfg, force: bool, fetch) -> dict:
                     have = pf.read_bytes()
                 except OSError:
                     pass
-                if have is None or len(have) != entry["size"]:
+                if have is None or len(have) != entry["size"] or _sha(have) != entry["sha256"]:
+                    # missing, or a file of the right size that is not this pack (a partial write, a copy left by
+                    # another index): fetched again rather than refused until the next index
                     try:
                         have, _ = get(pack_url(u, entry["url"]), _v.PACK_MAX)
                     except _v.LiveError:
@@ -245,6 +265,11 @@ def _refresh(cfg, force: bool, fetch) -> dict:
                 pass
             _memo.clear()
     return status(cfg)
+
+
+def _sha(b: bytes) -> str:
+    import hashlib
+    return hashlib.sha256(b).hexdigest()
 
 
 def _prune(d: Path, keep: set) -> None:

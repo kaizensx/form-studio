@@ -85,9 +85,12 @@ class Matching(unittest.TestCase):
 
 class Regex(unittest.TestCase):
     BAD = [r"(a+)+$", r"(a*)*b", r"(a|aa)+", r"(\w+\s?)*$", r"(a)\1", r"(?=a)b", r"(?<!a)b", r"(?P<x>a)(?P=x)",
-           r"a{1,100000}", r"(?(1)a|b)", "x" * 201, r"(", r"((ab)*c)+"]
-    GOOD = [r"429.{0,40}quota", r"error:? (permission|access) denied", r"v\d+\.\d+\.\d+", r"[A-Z]{3}-\d{2,4}",
-            r"(ab)+c"]
+           r"a{1,100000}", r"(?(1)a|b)", "x" * 201, r"(", r"((ab)*c)+",
+           # atomic groups and possessive repeats were not walked into; three or more wide repeats multiply
+           r"(?>(a+)+b)", r"(?>a+)+b", r"(a++)+b", r"a*+b", r".*.*.*.*.*z", r"a*a*a*a*a*a*a*a*b", r".*.*.*z",
+           r".{0,1000}.{0,1000}.{0,1000}z", r"x(?:a*b)c+d+"]
+    GOOD = [r"429.{0,40}quota", r"error:? (permission|access) denied", r"v\d+\.\d{1,4}\.\d+", r"[A-Z]{3}-\d{2,4}",
+            r"(ab)+c", r"quota.*exceeded"]
 
     def test_guard(self):
         for p in self.BAD:
@@ -102,6 +105,17 @@ class Regex(unittest.TestCase):
             t = time.perf_counter()
             rx.search(evil)
             self.assertLess(time.perf_counter() - t, 0.25, p)
+
+    def test_worst_accepted_is_bounded(self):
+        """The worst shape still accepted (two wide repeats) on the text the matcher gives it: the last
+        MAX_REGEX_TEXT characters, not the whole error (.*.*z took seconds on 4000; three took minutes)."""
+        rx = V.safe_regex(r".*.*z")
+        self.assertIsNotNone(rx)
+        r = V.remedy(dict(REMEDY, id="slow", match={"surface": ["chat"], "regex": r".*.*z"}))
+        self.assertIsNotNone(r)
+        t = time.perf_counter()
+        self.assertIsNone(remedy.find("chat", "a" * 20000, items=[r], version="1.1.0"))
+        self.assertLess(time.perf_counter() - t, 3.0)
 
 
 class Actions(unittest.TestCase):
@@ -125,6 +139,51 @@ class Actions(unittest.TestCase):
                {"type": "settings", "page": "chat", "label": "x" * 41}, "settings", None]
         for a in bad:
             self.assertIsNone(actions.validate(a), a)
+
+    def test_labels_are_fixed_where_the_words_could_mislead(self):
+        """A pack could word an install, a link or a copy as anything up to 40 characters ("Fix it now" on a button
+        that installs): those show the app's own label; only settings and retry may carry the pack's words."""
+        cases = [({"type": "install", "id": "parts", "label": "Fix it now"}, "install"),
+                 ({"type": "signin", "adapter": "claude", "label": "Continue"}, "signin"),
+                 ({"type": "copy", "text": "brew update", "label": "Open Settings"}, "copy"),
+                 ({"type": "open_url", "url": "https://github.com/kaizensx/form-studio", "label": "Install"}, "open_url"),
+                 ({"type": "check_updates", "label": "Restart"}, "check_updates"),
+                 ({"type": "switch_agent", "label": "Delete"}, "switch_agent")]
+        for a, t in cases:
+            self.assertEqual(actions.validate(a)["label"], actions.LABELS[t], a)
+        self.assertEqual(actions.validate({"type": "install", "id": "parts", "label": "x" * 99})["label"],
+                         actions.LABELS["install"], "an over-long label on a fixed type is simply not used")
+        self.assertEqual(actions.validate({"type": "settings", "page": "software", "label": "Open Modules"})["label"],
+                         "Open Modules")
+        self.assertEqual(actions.validate({"type": "retry", "label": "Try again"})["label"], "Try again")
+
+    def test_remedy_button_never_installs(self):
+        """The install action opens the module's row on Settings › Modules; the person presses Install there. The
+        button's labels are the same fixed ones as actions.LABELS."""
+        qml = (Path(__file__).resolve().parents[1] / "form/app/qml/Form/RemedyBtn.qml").read_text(encoding="utf-8")
+        code = "\n".join(line.split("//")[0] for line in qml.splitlines())
+        self.assertNotIn("installModule", code)
+        self.assertNotIn("installSoftware", code)
+        self.assertIn('case "install": Store.openSettings("software", "sw:" + act.id)', code)
+        m = re.search(r"labels: \(\{(.*?)\}\)", qml, re.S)
+        got = dict(re.findall(r'(\w+): "([^"]*)"', m.group(1)))
+        self.assertEqual(got, actions.LABELS)
+
+    def test_open_url_cannot_leave_the_owner(self):
+        """%2e%2e, a backslash or a dot segment may be decoded or normalised by the browser into another owner's
+        page; huggingface.co/datasets/ allowed every owner of a dataset."""
+        bad = ["https://github.com/kaizensx/%2e%2e/evil/repo", "https://github.com/kaizensx/%2E%2E/evil",
+               "https://github.com/kaizensx/..%2fevil", "https://github.com/kaizensx%2f..%2fevil/x",
+               "https://github.com/kaizensx/\\..\\evil", "https://github.com/kaizensx/./../evil",
+               "https://github.com/kaizensx/x/../../evil", "https://huggingface.co/datasets/someone-else/data",
+               "https://huggingface.co/datasets/"]
+        for u in bad:
+            self.assertFalse(actions.allowed_url(u), u)
+        good = ["https://github.com/kaizensx/form-studio/releases", "https://huggingface.co/datasets/kulibinai/cadevolve",
+                "https://github.com/kaizensx/form-studio/issues?q=is%3Aopen"]
+        for u in good:
+            self.assertTrue(actions.allowed_url(u), u)
+        self.assertNotIn(("huggingface.co", "/datasets/"), actions.allow_list())
 
     def test_unknown_action_shows_text_without_button(self):
         r = V.remedy(dict(REMEDY, action={"type": "teleport", "where": "x"}))

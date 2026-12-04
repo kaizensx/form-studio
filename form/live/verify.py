@@ -40,22 +40,25 @@ MAX_ADAPTER = 1500
 MAX_MESSAGE = 300
 MAX_HINT = 600
 MAX_REGEX = 200
+MAX_REGEX_TEXT = 1000          # a remedy's regex is tried on at most the last 1000 characters of the error text
+MAX_WIDE = 2                   # wide repeats (unbounded, or more than WIDE_HI) one pattern may hold
+WIDE_HI = 100
 MAX_WORDS = 20
 MAX_WORD = 200
 MAX_NOTICE = 300
 SURFACES = ("chat", "connect", "provider", "setup", "slicer", "study", "update", "any")
 OSES = ("windows", "darwin", "linux")
-IDENT = re.compile(r"^[a-z][a-z0-9_]{0,47}$")                   # a remedy id (telemetry.IDENT)
-NAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,47}$")               # adapter, software, step and error-class names
-SKILL = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")               # form/guidance _NAME
-GUIDE_REL = re.compile(r"^(SKILL\.md|references/[a-z0-9-]+\.md)$")
-VERSION = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
-SHA = re.compile(r"^[0-9a-f]{64}$")
-PACK_FILE = re.compile(r"^pack-([0-9a-f]{12,64})\.json\.gz$")
-DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-TAG = re.compile(r"^v?\d{1,4}\.\d{1,4}\.\d{1,4}$")
-MODULES_TAG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,47}$")
-CLASS = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,47}$")
+IDENT = re.compile(r"^[a-z][a-z0-9_]{0,47}\Z")                   # a remedy id (telemetry.IDENT)
+NAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,47}\Z")               # adapter, software, step and error-class names
+SKILL = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\Z")               # form/guidance _NAME
+GUIDE_REL = re.compile(r"^(SKILL\.md|references/[a-z0-9-]+\.md)\Z")
+VERSION = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}\Z")
+SHA = re.compile(r"^[0-9a-f]{64}\Z")
+PACK_FILE = re.compile(r"^pack-([0-9a-f]{12,64})\.json\.gz\Z")
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
+TAG = re.compile(r"^v?\d{1,4}\.\d{1,4}\.\d{1,4}\Z")
+MODULES_TAG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,47}\Z")
+CLASS = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,47}\Z")
 
 
 class LiveError(ValueError):
@@ -268,8 +271,10 @@ except ImportError:                                       # pragma: no cover - 3
     import sre_parse as _sp                               # type: ignore[no-redef]
 
 _REPEATS = {_sp.MAX_REPEAT, _sp.MIN_REPEAT} | ({_sp.POSSESSIVE_REPEAT} if hasattr(_sp, "POSSESSIVE_REPEAT") else set())
+# backreferences, lookaround, conditionals, and atomic groups and possessive repeats (Python 3.11+): the last two
+# were not walked into, so (?>(a+)+b) carried a nested repeat past the check
 _BANNED = {_sp.GROUPREF, _sp.GROUPREF_EXISTS, _sp.ASSERT, _sp.ASSERT_NOT} \
-    | ({_sp.GROUPREF_IGNORE} if hasattr(_sp, "GROUPREF_IGNORE") else set())
+    | {getattr(_sp, n) for n in ("GROUPREF_IGNORE", "ATOMIC_GROUP", "POSSESSIVE_REPEAT") if hasattr(_sp, n)}
 
 
 def _walk(items):
@@ -293,14 +298,18 @@ def _many(hi) -> bool:
 
 def safe_regex(pattern) -> re.Pattern | None:
     """The pattern compiled (case-insensitive) when it is short and cannot backtrack badly: no backreference, no
-    lookaround, no conditional, no bound above 1000, and no repeat inside a repeat or around an alternation (the
-    shapes behind runaway matching). None otherwise; the publisher's lint is this same function."""
+    lookaround, no conditional, no atomic group or possessive repeat, no bound above 1000, no repeat inside a repeat
+    or around an alternation, and at most MAX_WIDE wide repeats (+, *, {n,} or a bound above WIDE_HI) in the whole
+    pattern: each one more multiplies the work by the length of the text (.*.*.*.*.*z ran for minutes on 4000
+    characters; two take about half a second on the MAX_REGEX_TEXT the matcher gives it). None otherwise; the
+    publisher's lint is this same function."""
     if not isinstance(pattern, str) or not pattern or len(pattern) > MAX_REGEX:
         return None
     try:
         tree = _sp.parse(pattern, re.IGNORECASE)
     except (re.error, RecursionError, OverflowError):
         return None
+    wide = 0
     for op, arg in _walk(list(tree)):
         if op in _BANNED:
             return None
@@ -308,6 +317,10 @@ def safe_regex(pattern) -> re.Pattern | None:
             lo, hi, sub = arg
             if hi != _sp.MAXREPEAT and hi > 1000:
                 return None
+            if hi == _sp.MAXREPEAT or hi > WIDE_HI:
+                wide += 1
+                if wide > MAX_WIDE:
+                    return None
             if _many(hi):
                 for op2, arg2 in _walk(list(sub)):
                     if (op2 in _REPEATS and _many(arg2[1])) or op2 is _sp.BRANCH:

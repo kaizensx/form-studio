@@ -12,9 +12,10 @@ owner's computer (the live one also as the secret LIVE_SIGNING_KEY of the GitHub
 key never enters this repository. Tests never use these keys: they make their own and name them with the override
 below.
 
-FORM_LIVE_PUBKEY and FORM_LIVE_ROOT_PUBKEY (comma-separated hex) replace these only in a test run (form.test_run) or
-when the index comes from a file:// URL (the owner trying a pack locally with scripts/live/try.py). An https index is
-always checked against the keys in this file.
+FORM_LIVE_PUBKEY and FORM_LIVE_ROOT_PUBKEY (comma-separated hex) replace these only when the index is local: a file://
+URL (tests, and the owner trying a pack with scripts/live/try.py) or an http(s) address on this computer (localhost,
+127.0.0.1, ::1). An index from any other address, the published one included, is checked against the keys in this file
+whatever the environment says; a test run is no exception.
 """
 from __future__ import annotations
 
@@ -25,17 +26,27 @@ import re
 LIVE_PUBKEYS: tuple[str, ...] = ("dbd2f71eb1757c9927c2f21f6eba38ba9cf80d83ccb57b64ae7fd72ec238a75e",)
 ROOT_PUBKEYS: tuple[str, ...] = ("2dcb16330eea0e39f728b6d0619fe4722427aa0340e6bf31c520971e59a6fb80",)
 
-_HEX = re.compile(r"^[0-9a-f]{64}$")
+_HEX = re.compile(r"^[0-9a-f]{64}\Z")
 
 
 def _clean(keys) -> tuple[str, ...]:
     return tuple(k for k in (str(x).strip().lower() for x in keys) if _HEX.match(k))
 
 
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
 def override_allowed(url: str) -> bool:
-    """The environment may name test keys only for a local index or in a test run."""
-    from .. import test_run
-    return str(url or "").startswith("file:") or test_run()
+    """The environment may name test keys only for a local index: file://, or http(s) on this computer."""
+    u = str(url or "")
+    if u.startswith("file:"):
+        return True
+    try:
+        from urllib.parse import urlsplit
+        p = urlsplit(u)
+        return p.scheme in ("http", "https") and (p.hostname or "").lower() in _LOCAL_HOSTS
+    except ValueError:
+        return False
 
 
 def _env(name: str, url: str) -> tuple[str, ...] | None:

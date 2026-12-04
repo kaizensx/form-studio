@@ -143,6 +143,28 @@ class Data(unittest.TestCase):
         from form.material_data import DATA
         self.assertEqual(DATA["PLA"]["properties"].get("poisson"), before)   # the bundled table is never changed
 
+    def test_material_patch_follows_the_pack(self):
+        """The merged table was cached by id() of the patch dict, which material_patch() makes anew on every call: a
+        later dict at a freed address answered with the earlier pack's values. It is kept per pack now. (The reader
+        here hands back one dict object, the worst case of an address reused, holding each pack's patch in turn.)"""
+        from form import material_library as ml
+        rec = {"value": 0.36, "unit": "", "source": "Vendor TDS v2", "url": "https://example.com/tds.pdf",
+               "quote": "Poisson's ratio 0.36"}
+        real, same = overlay.material_patch, {}
+
+        def reused():
+            same.clear()
+            same.update(real())
+            return same
+        with mock.patch.object(overlay, "material_patch", reused):
+            self.k.publish(materials={"patch": {"PLA": {"properties": {"poisson": rec}}}})
+            self.assertEqual(ml._data()["PLA"]["properties"]["poisson"]["value"], 0.36)
+            self.assertIs(ml._data(), ml._data(), "many reads, one table")
+            self.k.publish(materials={"patch": {"PLA": {"properties": {
+                "poisson": dict(rec, value=0.34, quote="Poisson's ratio 0.34")}}}})
+            self.assertEqual(ml._data()["PLA"]["properties"]["poisson"]["value"], 0.34,
+                             "the newer pack's value, not the cached one")
+
     def test_library_floor(self):
         from form import installer  # noqa: F401  (items is imported through the installer)
         from form.modules import items

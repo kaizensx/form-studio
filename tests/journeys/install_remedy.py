@@ -1,5 +1,6 @@
 """A Form Studio Live remedy on a failed setup step: the failure card shows the published explanation (tagged
-"updated guidance") and its one button, which acts (here: opens Settings › Modules). The channel is a file:// fixture
+"updated guidance") and its one button, which acts: an install action opens the module's row on Settings › Modules
+under the app's own label ("Install…", never the pack's words) and starts nothing; the person presses Install there. The channel is a file:// fixture
 pack signed with a test key (tests/fixtures/live_kit.py); the engine fetches it the way the daily thread does.
 
 Environment (test_install_remedy): FORM_INSTALL_FAKE, FORM_INSTALL_FAKE_FAIL=parts, FORM_SETUP_PRETEND_MISSING=parts,
@@ -29,12 +30,18 @@ def run(ui):
     ui.expect("the download server was busy")
     ui.expect("updated guidance")
     ui.check(ui.find(name="installRemedy") is not None, "the remedy's button is shown")
-    ui.expect("Open Modules")
+    ui.expect("Install…")
+    ui.check(not ui.sees("Fixed, nothing to do"), "the pack's own words are not the button's label")
     ui.settle(400)
     ui.shot("install-remedy-card")
+    job = ui.js("Store.installJob ? Store.installJob.id || Store.installJob.kind : ''")
     ui.click("installRemedy")
     ui.wait_until(lambda: ui.js("!!Store.sheet && Store.sheet.kind === 'settings' && Store.sheet.props.tab === 'software'"),
                   10, "the button to open Settings › Modules")
+    ui.eq(ui.js("Store.sheet.props.anchor"), "sw:parts", "on the module's own row")
+    ui.idle(1500)
+    ui.eq(ui.js("Store.installJob ? Store.installJob.id || Store.installJob.kind : ''"), job, "no install was started")
+    ui.check(not ui.js("Store.installing"), "nothing is installing")
     rows = [r for r in _log_lines() if r.get("kind") == "live"]
     ui.check(any(r.get("name") == "remedy_action" and r.get("item") == "parts_fake_fail" for r in rows),
              "the press is noted in the local log")

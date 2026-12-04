@@ -147,6 +147,17 @@ class Pack(unittest.TestCase):
 
 
 class Keys(unittest.TestCase):
+    def test_patterns_refuse_a_trailing_newline(self):
+        """$ also matches before a final newline: "gemini_quota\\n" passed as an id. The patterns end with \\Z."""
+        from form.live import actions
+        for rx, ok in ((V.IDENT, "gemini_quota"), (V.NAME, "parts"), (V.SHA, "a" * 64), (V.VERSION, "1.1.0"),
+                       (V.DAY, "2026-12-04"), (V.TAG, "v1.1.0"), (V.CLASS, "TimeoutError"),
+                       (V.PACK_FILE, "pack-" + "a" * 12 + ".json.gz"), (V.GUIDE_REL, "SKILL.md"),
+                       (V.SKILL, "cad-core"), (V.MODULES_TAG, "modules-1.1.1"), (actions._IDENT, "parts"),
+                       (actions._ANCHOR, "sw:parts"), (keys._HEX, "a" * 64)):
+            self.assertTrue(rx.match(ok), ok)
+            self.assertIsNone(rx.match(ok + "\n"), (rx.pattern, ok))
+
     def test_real_keys_are_public_keys(self):
         self.assertTrue(keys.LIVE_PUBKEYS and keys.ROOT_PUBKEYS)
         for k in keys.LIVE_PUBKEYS + keys.ROOT_PUBKEYS:
@@ -154,12 +165,17 @@ class Keys(unittest.TestCase):
             self.assertIsNotNone(ed25519._decode(bytes.fromhex(k)))
         self.assertNotEqual(keys.LIVE_PUBKEYS[0], keys.ROOT_PUBKEYS[0])
 
-    def test_override_only_for_file_urls_or_tests(self):
-        with mock.patch.dict("os.environ", {"FORM_LIVE_PUBKEY": "ab" * 32}):
-            self.assertEqual(keys.live_keys("file:///x/index.json"), ("ab" * 32,))
-            with mock.patch("form.test_run", return_value=False):
-                self.assertEqual(keys.live_keys("https://raw.githubusercontent.com/x"), keys.LIVE_PUBKEYS)
-                self.assertEqual(keys.live_keys("file:///x/index.json"), ("ab" * 32,))
+    def test_override_only_for_local_urls(self):
+        """The doc said an https index is "always" checked against the bundled keys, while a test run let the
+        environment replace them for any address. Now only a local index takes the environment's keys."""
+        with mock.patch.dict("os.environ", {"FORM_LIVE_PUBKEY": "ab" * 32, "FORM_LIVE_ROOT_PUBKEY": "cd" * 32}):
+            for u in ("file:///x/index.json", "http://127.0.0.1:8123/live/v1/index.json",
+                      "https://localhost/live/v1/index.json", "http://[::1]:9/index.json"):
+                self.assertEqual(keys.live_keys(u), ("ab" * 32,), u)
+                self.assertEqual(keys.root_keys(u), ("cd" * 32,), u)
+            for u in ("https://raw.githubusercontent.com/x", "https://localhost.evil.example/x", "", "ftp://127.0.0.1/x"):
+                self.assertEqual(keys.live_keys(u), keys.LIVE_PUBKEYS, u)       # a test run is no exception
+                self.assertEqual(keys.root_keys(u), keys.ROOT_PUBKEYS, u)
 
     def test_no_private_key_in_the_package(self):
         src = Path(keys.__file__).read_text(encoding="utf-8")

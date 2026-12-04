@@ -241,7 +241,7 @@ Delivered as remedies. `form/live/remedy.py` exposes `find(ctx) -> dict | None`.
 **Matching**
 - All given fields must match; an empty list means any.
 - `any` and `all` are lower-case substrings. `regex` is optional: at most 200 characters, compiled with `re.IGNORECASE`. The publisher lints it for nested quantifiers and backreferences, and the app refuses those as well.
-- Input text is truncated to the last 4,000 characters, as at `form/compat.py:118`.
+- Input text is truncated to the last 4,000 characters, as at `form/compat.py:118`; a `regex` is tried on the last 1,000 only. The guard also refuses atomic groups, possessive repeats, and more than two wide repeats (`+`, `*`, `{n,}` or a bound above 100) in one pattern.
 - The first match in pack order wins. `mode: "override"` runs before the built-in `explain`; `"fallback"` (the default) runs only when the built-in returns nothing.
 - `message` and `hint` are plain text, at most 300 and 600 characters, shown with `Text.PlainText`. `{label}` is the only substitution (the adapter or software label) and is filled by the app.
 - The result is `{"message", "hint", "kind", "remedy": id, "action": {...}}`, the same shape the QML already reads.
@@ -251,7 +251,7 @@ Delivered as remedies. `form/live/remedy.py` exposes `find(ctx) -> dict | None`.
 | `type` | Parameter | Runs |
 |---|---|---|
 | `settings` | `page` in the list at `Store.qml:2393` | `Store.openSettings(page)` |
-| `install` | `id` in `installer.REGISTRY` | `Store.installModule(id, label)` (`Store.qml:3165`): opens the page, the person presses Install |
+| `install` | `id` in `installer.REGISTRY` | `Store.openSettings("software", "sw:" + id)`: opens the module's row on Modules, the person presses Install there (the button itself never starts an install) |
 | `signin` | `adapter` id | the existing Sign in flow (`connect.open_signin`) |
 | `retry` | none | the surface's own Retry (`Store.retryChat`, `lg.retry`) |
 | `check_updates` | none | `openSettings("updates")` |
@@ -260,6 +260,8 @@ Delivered as remedies. `form/live/remedy.py` exposes `find(ctx) -> dict | None`.
 | `copy` | `text`, at most 200 characters, shown first | `Bridge.copy(text)`; never executed |
 
 - An unknown `type` means the remedy shows its text with no button, so old apps degrade cleanly.
+- The button's label is the app's fixed one for the type (`actions.LABELS`); a pack's own `label` is used only for `settings` and `retry`, whose effect the words cannot misstate.
+- On a shared host (github.com, huggingface.co, …) only the owners the app already links to are allowed (on huggingface.co the owner after `/datasets/`, `/spaces/` or `/models/`). A path with `%`, a backslash, or a `.` or `..` segment is refused.
 - URL allow-list (https only, exact host or listed suffix, in `actions.py`): `github.com/kaizensx/`, `kaizensx.github.io`, plus every host already present in `installer.py` method URLs and homepages, collected at import from `REGISTRY`. This list also governs `recipes.open_url`.
 - No action changes a setting, runs a command, sends data or installs without the person's own click.
 
@@ -330,10 +332,10 @@ Phases 1–3 give the owner the stated win (remedies) with the smallest attack s
 |---|---|
 | `live` key stolen: an attacker can steer agents through guidance and prompt text | Environment approval for the key; append-only prompt and instructions; caps; expiry and serial; a revoke list; the per-section off switch; the root key protects everything that reaches a shell. Residual risk is real and is the reason T1 ships after T0. |
 | Root key stolen | Recipes still cannot add commands or hosts; the worst case is a different package name from the same registry, shown to the person before it runs. Rotate through the second key slot. |
-| GitHub account compromise | Cannot sign; can only withhold or replay old signed content, bounded by serial and `expires`. |
+| GitHub account compromise | The `live` key is a secret of the `live-publish` Environment, and that Environment's approver is the owner's own account: whoever holds the account can approve a run (or change the workflow or the Environment) and so sign and publish any T0/T1 content, the same reach as a stolen `live` key (row above). They cannot sign T2 recipes: the root key is never on GitHub. What limits it: two-factor sign-in on the account (a hardware key recommended), the Environment's deployment rule limited to `main`, the workflow run log as a record, and the revoke list and serial for recovery. Without the account, someone who can only push to the repository can withhold or replay old signed content, bounded by serial and `expires`. |
 | A bad publish breaks agents for everyone | Surface validation, per-version CI runs, 10% canary, a one-commit rollback, and re-verify on read so a revoke takes effect at the next fetch. |
 | A remedy matches the wrong error | Required positive and negative samples per remedy; `fallback` by default; the "updated guidance" tag; hit counts. |
-| Regex denial of service | Length cap, lint, structural refusal, input truncated to 4,000 characters. |
+| Regex denial of service | Length cap, lint, structural refusal (no nested repeats, atomic groups or possessive repeats; at most two wide repeats), the regex tried on the last 1,000 characters. |
 | Pure-Python Ed25519 cost | One verify per process per day, memoised; never at import (`compat.py:39` rule). |
 | Privacy perception of a daily fetch | No id and no query; documented; off with the update check; goes to GitHub, not the stats Worker. |
 | Drift between Live text and the next release | `backport.py` copies from `dev`; `base_sha256`; a release checklist item to fold the line's overrides into the bundled files and empty the line. |

@@ -365,5 +365,26 @@ class ShortRebuilds(unittest.TestCase):
             self.st.kernel.call = real
 
 
+class ShortCache(unittest.TestCase):
+    """The short rebuild's attribution was cached by hash(solid), the address of its shape: a solid freed and another
+    built at the same address was answered with the first one's face owners. A hit now needs the same solid."""
+
+    def test_a_hash_alone_is_not_a_hit(self):
+        from build123d import Box
+        from form.stack import kernel as K
+        a, b = Box(1, 1, 1), Box(2, 2, 2)
+        saved = dict(K._SHORT)
+        try:
+            K._SHORT.clear()
+            K._SHORT[hash(b)] = (a, "a's owners")          # another solid under b's hash: what an address reuse gives
+            self.assertIsNone(K._short_get(b))
+            K._SHORT[hash(b)] = (b, "b's owners")
+            self.assertEqual(K._short_get(b), "b's owners")
+            self.assertIsNone(K._short_get(Box(3, 3, 3)))
+        finally:
+            K._SHORT.clear()
+            K._SHORT.update(saved)
+
+
 if __name__ == "__main__":
     unittest.main()

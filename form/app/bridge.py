@@ -105,8 +105,13 @@ class _Call(QRunnable):
         self.timeout = _game_timeout() if _GAME_BUILD.fullmatch(path) and method == "POST" else HTTP_TIMEOUT_S
 
     def emit(self, ok: bool, obj):
-        for rid in self.b._land(self.flight, self.rid):
+        if self.method != "GET":
+            self.b._wrote()                   # landed: a read asked from here on is asked anew (it sees the change)
+        now, again = self.b._land(self.flight, self.rid)
+        for rid in now:
             self.b.reply.emit(rid, ok, obj)
+        if again:                             # asks that joined while this ran: read once more, for them
+            self.b.pool.start(_Call(self.b, again[0], self.method, self.path, self.body, flight=self.flight))
 
     def run(self):
         f = None
@@ -256,7 +261,8 @@ class Bridge(QObject):
         self.pool.setMaxThreadCount(max(8, self.pool.maxThreadCount()))
         import threading
         self._flights: dict[str, list[int]] = {}      # single-flight key -> request ids waiting on it
-        self._writes = 0                               # requests other than reads so far (a read joins only within one)
+        self._late: dict[str, list[int]] = {}         # read flights: ids that joined while it ran (answered by a re-read)
+        self._writes = 0                               # writes started or landed so far (a read joins only within one)
         self._flock = threading.Lock()
         app = QGuiApplication.instance()
         if app is not None:                            # quitting stops the Blender bakes this app started
@@ -275,23 +281,40 @@ class Bridge(QObject):
         """Stop the Blender processes this app started (a bake in progress when the app quits). Returns how many."""
         return len(kill_blender_children())
 
+    def _wrote(self) -> None:
+        with self._flock:
+            self._writes += 1
+
     def _join(self, key: str | None, rid: int) -> bool:
-        """True when this request starts its flight (or has none); False when it joined one already running."""
+        """True when this request starts its flight (or has none); False when it joined one already running.
+
+        A read that joins a read already running is not answered by it: that read was asked before this one, and what
+        changed in between (a job that finished, a sign-in that completed, a write whose answer just came back) may
+        not be in it. It waits for one more read, asked when the running one lands; every read that joins meanwhile
+        waits for that same one. So a key has at most one read on its way and one queued, never a pile of them."""
         if key is None:
             return True
         with self._flock:
             if key in self._flights:
-                self._flights[key].append(rid)
+                if key.startswith("GET "):
+                    self._late.setdefault(key, []).append(rid)
+                else:                                  # a build: the same build answers every click
+                    self._flights[key].append(rid)
                 return False
             self._flights[key] = [rid]
             return True
 
-    def _land(self, key: str | None, rid: int) -> list[int]:
-        """The request ids a finished request answers: its own, or everyone in its flight."""
+    def _land(self, key: str | None, rid: int) -> tuple[list[int], list[int]]:
+        """(the request ids a finished request answers now, the ids that need it read once more). A flight with
+        late joiners stays open for the re-read, which answers them."""
         if key is None:
-            return [rid]
+            return [rid], []
         with self._flock:
-            return self._flights.pop(key, None) or [rid]
+            now = self._flights.pop(key, None) or [rid]
+            late = self._late.pop(key, None) or []
+            if late:
+                self._flights[key] = list(late)
+            return now, late
 
     @Slot(QObject, float, result=bool)
     @Slot(QObject, float, float, result=bool)
@@ -336,13 +359,14 @@ class Bridge(QObject):
             body = body.toVariant()
         key = _flight_key(method, path, body)
         if method != "GET":
-            self._writes += 1
+            self._wrote()
         elif key is None:
             # a read already on its way, with nothing written since it was asked, is joined, not asked again. Each
             # page of Settings asked for the module scan, the setup plan and the capabilities again while the last
             # ask still ran; pressed one after another they filled every worker, and a quick command behind them
             # (Report a problem, What's new, the tour) waited seconds with nothing on screen (every_action, 12-04).
-            # After a write the next read is asked anew, so nothing answers with what was there before it.
+            # After a write (asked or landed) the next read is asked anew, so nothing answers with what was there
+            # before it; a read that joins one already running is answered by one more read (_join).
             key = f"GET {path} #{self._writes}"
         if self._join(key, rid):
             self.pool.start(_Call(self, rid, method, path, body, flight=key))
@@ -352,7 +376,7 @@ class Bridge(QObject):
         """POST a local file (attachments, project archives). Nothing is read on the interface thread: a conversation
         attachment is handed to the engine by its path, anything else is streamed from a worker thread."""
         local = file.toLocalFile()
-        self._writes += 1
+        self._wrote()
         if _ATTACH.fullmatch(path):
             from urllib.parse import parse_qs, urlsplit
             name = (parse_qs(urlsplit(path).query).get("name") or [""])[0]
