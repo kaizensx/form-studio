@@ -42,11 +42,11 @@ def put(key, shape, tol=an.TOL):
     """A kernel model of a hand-built solid, placed where the kernel ops look for it."""
     faces = []
     for face in shape.faces():
-        P, T = kernel._tessellate(face, tol)
+        P, T, UV = kernel._tessellate(face, tol, uv=True)
         if not len(T):
             continue
         a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
-        faces.append({"feature": "body", "P": P, "T": T.astype(np.uint32), "face": face,
+        faces.append({"feature": "body", "P": P, "T": T.astype(np.uint32), "face": face, "UV": UV,
                       "area": float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2)})
     bb = shape.bounding_box()
     model = {"recipe": Plain(), "values": {}, "shape": shape, "faces": faces, "by_feature": {"body": [f["face"] for f in faces]},

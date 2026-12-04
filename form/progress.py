@@ -6,6 +6,7 @@ for a free kernel worker (KernelPool) and the pipeline step a job is on (Studio.
     tok = progress.kernel("export", "v12-engine", 412.0)     # in Studio._k, around every kernel call
     progress.queued(True) / progress.queued(False)            # KernelPool: waiting for a free worker
     progress.feature({"feature": "pistons", "i": 9, "of": 12}) # a build's feature_start event
+    progress.feature({"kind": "op_progress", "text": "Casting wall rays: 1,200 of 25,641", "fraction": 0.05})
     progress.kernel_done(tok)
     progress.now()  -> {"waiting": {"kind": "export", "text": "Exporting STEP and STL", "s": 41.2, ...}, ...}
 
@@ -93,6 +94,8 @@ def feature(ev: dict) -> None:
         elif ev.get("kind") == "feature_done":
             c.setdefault("done", []).append({"feature": ev.get("feature"), "s": ev.get("s"), "status": ev.get("status")})
             del c["done"][:-6]
+        elif ev.get("kind") == "op_progress":         # a long op's own words (form/kernel.py report)
+            c.update(op_text=ev.get("text"), fraction=ev.get("fraction"))
     _changed()
 
 
@@ -122,7 +125,9 @@ def now() -> dict:
             w = {"kind": "queued", "text": "Queued for a free kernel worker",
                  "s": round(t - (c.get("queued_since") or c["since"]), 1)}
         else:
-            w = {"kind": c["op"], "text": _say(c["op"]), "s": round(t - c["since"], 1)}
+            w = {"kind": c["op"], "text": c.get("op_text") or _say(c["op"]), "s": round(t - c["since"], 1)}
+            if c.get("fraction") is not None:
+                w["fraction"] = c["fraction"]
             if c.get("limit"):
                 w["limit"] = round(float(c["limit"]), 0)
             if c.get("feature") and c["op"] in ("summary", "view", "build", "export", "analyse", "prove", "mass"):

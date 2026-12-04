@@ -335,7 +335,7 @@ class Kernel:
                             if isinstance(b, (int, float)) and b > 0 else None
                     elif isinstance(payload, dict) and payload.get("kind") == "feature_done":
                         running = fdead = None
-                    if isinstance(payload, dict) and payload.get("kind") in ("feature_start", "feature_done"):
+                    if isinstance(payload, dict) and payload.get("kind") in ("feature_start", "feature_done", "op_progress"):
                         from . import progress           # what the person waits on: this feature (form/progress.py)
                         progress.feature(payload)
                     if on_progress is not None:

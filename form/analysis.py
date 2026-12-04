@@ -191,14 +191,17 @@ def orientation_row(P, T, orientation: str, feature_of_tri=None) -> dict:
             "support_mm3": float((area[over] * down[over] * (cc[over, 2] - zmin)).sum())}
 
 
-def refine(P, T, h: float, max_passes: int = 24):
+def refine(P, T, h: float, max_passes: int = 24, attrs=None):
     """Split triangles at the midpoint of their longest edge until no edge is longer than h.
 
     New vertices lie on existing edges, so the surface is unchanged; only the sampling gets denser. Returns
-    (P, T, parent) where parent[i] is the index of the input triangle that triangle i came from.
+    (P, T, parent) where parent[i] is the index of the input triangle that triangle i came from. attrs: per-vertex
+    values carried to the new vertices as the midpoint of the edge's two (a face's (u, v): form/surfuv.py); then
+    (P, T, parent, attrs) is returned.
     """
     P = np.asarray(P, dtype=np.float64)
     T = np.asarray(T, dtype=np.int64)
+    A = None if attrs is None else np.asarray(attrs, dtype=np.float64).reshape(len(P), -1)
     parent = np.arange(len(T))
     for _ in range(max_passes):
         if not len(T):
@@ -216,9 +219,11 @@ def refine(P, T, h: float, max_passes: int = 24):
         uniq, inv = np.unique(key, axis=0, return_inverse=True)
         mid = len(P) + inv.reshape(-1)
         P = np.concatenate([P, (P[uniq[:, 0]] + P[uniq[:, 1]]) / 2])
+        if A is not None:
+            A = np.concatenate([A, (A[uniq[:, 0]] + A[uniq[:, 1]]) / 2])
         T = np.concatenate([T[~split], np.stack([i0, mid, i2], axis=1), np.stack([mid, i1, i2], axis=1)])
         parent = np.concatenate([parent[~split], parent[split], parent[split]])
-    return P, T, parent
+    return (P, T, parent) if A is None else (P, T, parent, A)
 
 
 def section_profile(P, T, orientation: str = "as_modelled", step: float = 0.2, max_levels: int = 400) -> dict:
@@ -551,33 +556,18 @@ def draft_colours(angle, cls, min_draft: float = 1.0) -> np.ndarray:
     return _rgba(rgb)
 
 
-def surface_curvature(face, points, normals):
+def surface_curvature(face, points, normals, uv=None):
     """(k1, k2) principal curvatures at each point of one B-rep face, signed so a convex surface (the outside of a
-    ball) is positive against the outward normals given. A plane is (0, 0) without asking. Worker only (OCCT)."""
-    k1 = np.zeros(len(points))
-    k2 = np.zeros(len(points))
+    ball) is positive against the outward normals given. A plane is (0, 0) without asking. uv: the points' surface
+    parameters when known (form/surfuv.py; else each point is projected once). Worker only (OCCT)."""
     if face.geom_type.name == "PLANE":
-        return k1, k2
-    from OCP.BRep import BRep_Tool
-    from OCP.GeomLProp import GeomLProp_SLProps
-    from OCP.ShapeAnalysis import ShapeAnalysis_Surface
-    from OCP.gp import gp_Pnt
-    surf = BRep_Tool.Surface_s(face.wrapped)
-    sas = ShapeAnalysis_Surface(surf)
-    props = GeomLProp_SLProps(surf, 2, 1e-7)
-    for i, (p, n) in enumerate(zip(points, normals)):
-        uv = sas.ValueOfUV(gp_Pnt(float(p[0]), float(p[1]), float(p[2])), 1e-4)
-        props.SetParameters(uv.X(), uv.Y())
-        if not props.IsCurvatureDefined():
-            k1[i] = k2[i] = np.nan
-            continue
-        a, b = props.MaxCurvature(), props.MinCurvature()
-        sn = props.Normal() if props.IsNormalDefined() else None
-        # OCCT's curvature is positive where the surface bends towards its own normal: towards the outward normal is
-        # concave, so the sign flips when the surface's normal is the outward one
-        s = -1.0 if sn is None or (sn.X() * n[0] + sn.Y() * n[1] + sn.Z() * n[2]) >= 0 else 1.0
-        k1[i], k2[i] = s * a, s * b
-    return k1, k2
+        return np.zeros(len(points)), np.zeros(len(points))
+    from . import surfuv
+    uv = np.full((len(points), 2), np.nan) if uv is None else np.array(uv, dtype=np.float64)
+    miss = ~np.isfinite(uv).all(axis=1)
+    if miss.any():                                     # only the points with no (u, v) are projected
+        uv[miss] = surfuv.uv_of(face, np.asarray(points)[miss], 1e-4)
+    return surfuv.curvature_uv(face, uv, normals)
 
 
 # ── kernel side: rays on the B-rep ────────────────────────────────────────────
@@ -585,16 +575,17 @@ def surface_curvature(face, points, normals):
 WALL_PARALLEL = 0.866        # cos 30°: a wall's two faces are close to parallel; anything wider is a wedge at an edge
 
 
-def wall_hit(inter, p, n, outward: bool = False, want_face: bool = False):
+def wall_hit(inter, p, n, outward: bool = False, want_face: bool = False, want_uv: bool = False):
     """One ray from surface point p along −n (into the material) or +n (across a gap) to the nearest opposing face.
 
-    Returns (distance, hit point) or None. A hit whose face is not within 30° of parallel to the start face is discarded:
+    Returns (distance, hit point) or None; want_face: (distance, hit point, hit face); want_uv: and the hit's (u, v)
+    on that face, for its normal without a projection (form/surfuv.py). A hit whose face is not within 30° of parallel to the start face is discarded:
     that is a wedge where two faces meet at an edge or chamfer (a slanted side running into the plate face), not a
     wall, and the slicer prints it as a tapered edge. This is the single ray both the Thinnest-wall check and the
     thickness map cast.
     """
     from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
-    from build123d import Face, Vector
+    from .surfuv import hit_normal
     s = 1.0 if outward else -1.0
     d = (s * n[0], s * n[1], s * n[2])
     o = (p[0] + d[0] * 1e-4, p[1] + d[1] * 1e-4, p[2] + d[2] * 1e-4)
@@ -608,13 +599,15 @@ def wall_hit(inter, p, n, outward: bool = False, want_face: bool = False):
         return None
     w, j = hit
     q = inter.Pnt(j)
-    try:
-        m = Face(inter.Face(j)).normal_at(Vector(q.X(), q.Y(), q.Z()))
-        opposed = -(m.X * n[0] + m.Y * n[1] + m.Z * n[2])
+    try:                                               # at the hit's own (u, v): no projection (form/surfuv.py)
+        m = hit_normal(inter, j)
+        opposed = 1.0 if m is None else -(m[0] * n[0] + m[1] * n[1] + m[2] * n[2])
     except Exception:
         opposed = 1.0
     if opposed < WALL_PARALLEL:
         return None
+    if want_uv:
+        return float(w), (q.X(), q.Y(), q.Z()), inter.Face(j), (inter.UParameter(j), inter.VParameter(j))
     if want_face:
         return float(w), (q.X(), q.Y(), q.Z()), inter.Face(j)
     return float(w), (q.X(), q.Y(), q.Z())
@@ -671,18 +664,29 @@ def _field(key, model, rays: int = 30000):
     if f is not None:
         return f
     from build123d import Vector
+    from . import surfuv
     area = sum(x["area"] for x in model["faces"]) or 1.0
     cell = max(0.3, math.sqrt(area / rays))
     h = 2 * cell
+    # every curved face's vertices carry their surface parameters (u, v) through the refinement, so its normals (and
+    # the curvature map) are evaluated at a known (u, v): projecting each point onto a sculpted B-spline instead costs
+    # up to 0.1 s a point, minutes on an organic part (form/surfuv.py)
+    uv0 = [None if x["face"].geom_type.name == "PLANE" else surfuv.face_uv(x["face"], x["P"], x.get("UV"))
+           for x in model["faces"]]
     while True:
-        Ps, Ts, face_of, off = [], [], [], 0
+        Ps, Ts, UVs, face_of, off = [], [], [], [], 0
         for i, x in enumerate(model["faces"]):
-            P, T, _par = refine(x["P"], x["T"], h)
+            if uv0[i] is None:
+                P, T, _par = refine(x["P"], x["T"], h)
+                UV = np.full((len(P), 2), np.nan)
+            else:
+                P, T, _par, UV = refine(x["P"], x["T"], h, attrs=uv0[i])
             Ps.append(P)
             Ts.append(T + off)
+            UVs.append(UV)
             face_of.append(np.full(len(P), i))
             off += len(P)
-        P, T, face_of = np.concatenate(Ps), np.concatenate(Ts), np.concatenate(face_of)
+        P, T, UV, face_of = np.concatenate(Ps), np.concatenate(Ts), np.concatenate(UVs), np.concatenate(face_of)
         if len(P) <= 130000:
             break
         h *= 1.3
@@ -694,8 +698,14 @@ def _field(key, model, rays: int = 30000):
         np.add.at(cnt, T[:, k], 1)
     inward = acc / np.maximum(cnt, 1)[:, None] - P
     ln = np.linalg.norm(inward, axis=1, keepdims=True)
-    S = P + inward / np.maximum(ln, 1e-12) * np.minimum(ln, 0.02)
-    # normals: the B-rep's own. A plane has one normal; a curved face is asked per vertex.
+    w = np.minimum(ln, 0.02) / np.maximum(ln, 1e-12)
+    S = P + inward * w
+    # the sample's (u, v): the same step towards the centres of its triangles, taken in (u, v)
+    uacc, ucen = np.zeros_like(UV), UV[T].mean(axis=1)
+    for k in range(3):
+        np.add.at(uacc, T[:, k], ucen)
+    UVs = UV + (uacc / np.maximum(cnt, 1)[:, None] - UV) * w
+    # normals: the B-rep's own. A plane has one normal; a curved face is evaluated at each sample's (u, v).
     tn, ta, _c = tri_normals(P, T)
     N = np.zeros_like(P)
     for k in range(3):
@@ -711,14 +721,16 @@ def _field(key, model, rays: int = 30000):
                 n = face.normal_at(Vector(*S[idx[0]]))
                 N[idx] = (n.X, n.Y, n.Z)
             else:
-                for j in idx:
-                    n = face.normal_at(Vector(*S[j]))
-                    N[j] = (n.X, n.Y, n.Z)
+                UVs[idx] = surfuv.polish_uv(face, UVs[idx], S[idx])     # onto the surface point nearest the sample
+                n = surfuv.normals_uv(face, UVs[idx])
+                ok = np.isfinite(n).all(axis=1)            # a point with no normal (a pole) keeps the tessellation's
+                N[idx[ok]] = n[ok]
         except Exception:
             pass                                           # keep the tessellation normal
     cells = np.concatenate([face_of[:, None], np.floor(S / cell).astype(np.int64)], axis=1)
     _u, first, group = np.unique(cells, axis=0, return_index=True, return_inverse=True)
-    f = {"P": P, "T": T, "S": S, "N": N, "face_of": face_of, "h": h, "cell": cell, "rep": first, "group": group.reshape(-1),
+    f = {"P": P, "T": T, "S": S, "N": N, "UV": UVs, "face_of": face_of, "h": h, "cell": cell, "rep": first,
+         "group": group.reshape(-1),
          "feature": [x["feature"] for x in model["faces"]]}
     if len(_fields) > 3:
         _fields.pop(next(iter(_fields)))
@@ -735,6 +747,7 @@ def _rays(f, model, outward: bool = False):
     """
     name = "gap" if outward else "wall"
     if name not in f:
+        from .kernel import report
         inter = intersector(model["shape"])
         per_part = None if outward else wall_intersectors(model)     # a wall stays inside its own part
         S, N, reps = f["S"], f["N"], f["rep"]
@@ -742,7 +755,10 @@ def _rays(f, model, outward: bool = False):
         to = np.full((len(reps), 3), np.nan)
         index = {hash(x["face"].wrapped): i for i, x in enumerate(model["faces"])} if outward else {}
         touching = {}
+        what = "gap" if outward else "wall"
         for g, i in enumerate(reps):
+            if g % 256 == 0:                               # about a millisecond a ray: say where it is
+                report(f"Casting {what} rays: {g:,} of {len(reps):,}", g / max(len(reps), 1))
             ray = per_part(model["faces"][int(f["face_of"][i])]["face"]) if per_part else inter
             hit = wall_hit(ray, S[i], N[i], outward, want_face=outward)
             if hit is None:
@@ -827,8 +843,11 @@ def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation
     from . import kernel
     if map not in MAPS:
         raise ValueError(f"Unknown map “{map}”. Choose one of: {', '.join(MAPS)}.")
+    kernel.report("Loading the solid", 0.0, force=True)
     model = kernel._get(key, recipe_id, values, tol)
+    kernel.report("Sampling the surface", 0.0, force=True)
     f = _field((key, tol), model)
+    kernel.report(f"{MAP_LABEL[map]} map: {len(f['rep']):,} samples", 0.0, force=True)
     P, T = f["P"], f["T"]
     mesh_design = bool(getattr(model["recipe"], "mesh", False))
     tri_n, tri_a, _c = tri_normals(P, T)
@@ -979,10 +998,11 @@ def op_analysis(key, recipe_id, values, map="thickness", nozzle=0.4, orientation
                              "(reconstruct), or use the zebra stripes, which work on its normals.")
         k1, k2 = np.zeros(len(P)), np.zeros(len(P))
         for i, x in enumerate(model["faces"]):
+            kernel.report(f"Curvature: face {i + 1:,} of {len(model['faces']):,}", i / max(len(model["faces"]), 1))
             idx = np.flatnonzero(f["face_of"] == i)
             if len(idx):
                 try:
-                    a, b = surface_curvature(x["face"], f["S"][idx], f["N"][idx])
+                    a, b = surface_curvature(x["face"], f["S"][idx], f["N"][idx], uv=f["UV"][idx])
                     k1[idx], k2[idx] = a, b
                 except Exception:
                     k1[idx] = k2[idx] = np.nan
@@ -1424,9 +1444,14 @@ def cached_map(st, p: dict, map: str) -> dict | None:
         return None
 
 
-def run_map(st, p: dict, map: str = "thickness", rev: int | None = None, pull="+z", min_draft=1.0) -> dict:
+MAP_LIMIT_S = 300.0      # a map's own work on a quiet machine; more when the solid itself may have to be built first
+
+
+def run_map(st, p: dict, map: str = "thickness", rev: int | None = None, pull="+z", min_draft=1.0,
+            on_progress=None) -> dict:
     """One analysis map of a revision (head by default), cached by geometry like every other artifact.
-    A draft map also takes its pull direction (+z, -z, +x, -x, +y, -y) and its threshold in degrees."""
+    A draft map also takes its pull direction (+z, -z, +x, -x, +y, -y) and its threshold in degrees.
+    on_progress({"text", "fraction"}): where the kernel is, about once a second, while a map is computed."""
     from .studio import StudioError
     if map not in MAPS:
         raise StudioError(f"Unknown map “{map}”.", "Maps: " + ", ".join(MAPS) + ".")
@@ -1440,12 +1465,22 @@ def run_map(st, p: dict, map: str = "thickness", rev: int | None = None, pull="+
     orientation = p["orientation"]
     key = map_key(st, p, map, r["n"], pull, min_draft)
     extra = {"pull": pull, "min_draft": min_draft} if map == "draft" else {}
-    out = _cached(st, p, map, key, lambda: st._k("analysis", timeout=300, key=gk, recipe_id=st.rid(p, r["n"]), values=r["values"],
-                                                  map=map, nozzle=nozzle, orientation=orientation, p=p, **extra))
+    rid = st.rid(p, r["n"])
+    # the worker may have to build the solid before it samples it (a fresh worker, a store that was pruned): the
+    # limit is the map's own work or the build's deadline, whichever is longer
+    limit = max(MAP_LIMIT_S, st.deadline("analysis", p, rid))
+    why = f"{MAP_LIMIT_S:.0f} s for the map" if limit <= MAP_LIMIT_S else "sized from the build time: it may build the solid first"
+    out = _cached(st, p, map, key, lambda: st._k("analysis", timeout=limit, key=gk, recipe_id=rid, values=r["values"],
+                                                  map=map, nozzle=nozzle, orientation=orientation, p=p, _why=why,
+                                                  on_progress=on_progress or _quiet, _progress="events", **extra))
     out.update({"rev": r["n"], "project": p["id"], "nozzle_assumed": assumed})
     if assumed:
         out["legend"] = {**out["legend"], "what": out["legend"]["what"] + " No slicer is connected, so the nozzle size is assumed."}
     return out
+
+
+def _quiet(_ev) -> None:
+    """An on_progress that only asks the kernel to report (form/progress.py shows it to the person waiting)."""
 
 
 def probe(st, p: dict, at, rev: int | None = None) -> dict:

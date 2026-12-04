@@ -196,8 +196,10 @@ def _build_brep(recipe_id: str, values: dict):
     return base
 
 
-def _face_mesh(face, trsf_loc=None):
-    """(P, T) of one face's current triangulation (outward winding), or None."""
+def _face_mesh(face, trsf_loc=None, uv: bool = False):
+    """(P, T) of one face's current triangulation (outward winding), or None. uv=True: (P, T, UV), UV the surface
+    parameters of every node (None when the triangulation has none): form/surfuv.py evaluates normals and curvature
+    there instead of projecting each point back onto the surface."""
     from OCP.BRep import BRep_Tool
     from OCP.TopAbs import TopAbs_REVERSED
     from OCP.TopLoc import TopLoc_Location
@@ -213,6 +215,9 @@ def _face_mesh(face, trsf_loc=None):
     T = np.array([tri.Triangle(i).Get() for i in range(1, tri.NbTriangles() + 1)], dtype=np.uint32) - 1
     if face.wrapped.Orientation() == TopAbs_REVERSED:
         T = T[:, [0, 2, 1]]
+    if uv:
+        from .surfuv import uv_nodes
+        return P, T, uv_nodes(tri, len(P))
     return P, T
 
 
@@ -229,22 +234,22 @@ def size_tol(shape, tol: float) -> float:
 
 
 def _mesh_faces(shape, faces, tol) -> list:
-    """[(face index, P, T, area)] of the solid meshed at tol (size_tol for a large part): shared edge discretisation,
-    parallel. The solid's old triangulation goes first, so the result is the one tol gives whatever was meshed
-    before."""
+    """[(face index, P, T, area, UV)] of the solid meshed at tol (size_tol for a large part): shared edge
+    discretisation, parallel. The solid's old triangulation goes first, so the result is the one tol gives whatever was
+    meshed before. UV: every node's surface parameters (None for a triangulation without them)."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepTools import BRepTools
     BRepTools.Clean_s(shape.wrapped)
     BRepMesh_IncrementalMesh(shape.wrapped, size_tol(shape, tol), False, 0.25, True)
     out = []
     for i, face in enumerate(faces):
-        m = _face_mesh(face)
+        m = _face_mesh(face, uv=True)
         if m is None:
             continue
-        P, T = m
+        P, T, UV = m
         a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
         areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
-        out.append((i, P, T, float(areas.sum())))
+        out.append((i, P, T, float(areas.sum()), UV))
     return out
 
 
@@ -260,7 +265,7 @@ def _attribute(final, stages, tol, moved: dict | None = None):
     faces = list(final.faces())             # a plain list: indexing a ShapeList copies it (O(n) per face)
     tess = _mesh_faces(final, faces, tol)
     feats: list = [None] * len(faces)
-    for i, P, T, _area in tess:
+    for i, P, T, _area, _uv in tess:
         face = faces[i]
         a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
         areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
@@ -320,8 +325,8 @@ def _tessellated(base, tol):
         tess = _mesh_faces(base["shape"], base["_faces"], tol)
     feats, faces = base["face_features"], base["_faces"]
     model = {k: v for k, v in base.items() if k not in ("_tess", "_faces")}
-    model["faces"] = [{"feature": feats[i], "P": P, "T": T, "face": faces[i], "area": area, "index": i}
-                      for i, P, T, area in tess if feats[i] is not None]
+    model["faces"] = [{"feature": feats[i], "P": P, "T": T, "face": faces[i], "area": area, "index": i, "UV": UV}
+                      for i, P, T, area, UV in tess if feats[i] is not None]
     model["tol"] = tol
     model["t_mesh"] = time.perf_counter() - t0
     return model
@@ -1162,7 +1167,8 @@ def _fine_faces(model, tol: float = 0.02, ang: float = 0.12):
         T = np.array([tri.Triangle(i).Get() for i in range(1, tri.NbTriangles() + 1)], dtype=np.uint32) - 1
         if f["face"].wrapped.Orientation() == TopAbs_REVERSED:
             T = T[:, [0, 2, 1]]
-        out.append({**f, "P": P, "T": T})
+        from .surfuv import uv_nodes
+        out.append({**f, "P": P, "T": T, "UV": uv_nodes(tri, len(P))})
     model["_fine_faces"] = out
     return out
 
@@ -1441,19 +1447,24 @@ def op_evaluate(recipe_id, base, candidates, need_wall=False, tol=0.2):
     return rows
 
 
-def _tessellate(shape, tol):
-    """All faces of a shape as one triangle mesh (for drawing a reference part)."""
+def _tessellate(shape, tol, uv: bool = False):
+    """All faces of a shape as one triangle mesh (for drawing a reference part). uv=True: (P, T, UV), every node's
+    surface parameters on its face (NaN where the triangulation has none; form/surfuv.py)."""
     from OCP.BRep import BRep_Tool
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopAbs import TopAbs_REVERSED
     from OCP.TopLoc import TopLoc_Location
     BRepMesh_IncrementalMesh(shape.wrapped, size_tol(shape, tol), False, 0.35, True)
-    Ps, Ts, off = [], [], 0
+    Ps, Ts, UVs, off = [], [], [], 0
     for face in shape.faces():
         loc = TopLoc_Location()
         tri = BRep_Tool.Triangulation_s(face.wrapped, loc)
         if tri is None or tri.NbTriangles() == 0:
             continue
+        if uv:
+            from .surfuv import uv_nodes
+            got = uv_nodes(tri, tri.NbNodes())
+            UVs.append(got if got is not None else np.full((tri.NbNodes(), 2), np.nan))
         trsf = loc.Transformation()
         P = np.empty((tri.NbNodes(), 3), dtype=np.float64)
         for i in range(1, tri.NbNodes() + 1):
@@ -1466,7 +1477,9 @@ def _tessellate(shape, tol):
         Ts.append(T + off)
         off += len(P)
     if not Ps:
-        return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
+        return (np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)) + ((np.zeros((0, 2)),) if uv else ())
+    if uv:
+        return np.concatenate(Ps), np.concatenate(Ts), np.concatenate(UVs)
     return np.concatenate(Ps), np.concatenate(Ts)
 
 
@@ -1552,6 +1565,25 @@ def op_reference(path, fmt, out):
 
 PROGRESS = None        # set by the worker: sends ("progress", {...}) to the caller while an op runs
 PROGRESS_MESH = True   # False: report stages by name only (the caller watches the build, it does not draw it)
+REPORT_EVERY_S = 1.0   # a long op says where it is at most this often (report)
+_reported = [0.0]
+
+
+def report(text: str, fraction: float | None = None, force: bool = False) -> None:
+    """Where a long op is, for the person waiting: {"kind": "op_progress", "text", "fraction"} to the caller
+    (form/worker.py hands it to form/progress.py and the call's on_progress), at most every REPORT_EVERY_S unless
+    force. Nothing when the caller did not ask for progress."""
+    if PROGRESS is None:
+        return
+    t = time.monotonic()
+    if not force and t - _reported[0] < REPORT_EVERY_S:
+        return
+    _reported[0] = t
+    try:
+        PROGRESS({"kind": "op_progress", "text": str(text),
+                  **({"fraction": round(min(1.0, max(0.0, float(fraction))), 4)} if fraction is not None else {})})
+    except Exception:                                    # noqa: BLE001 - a report never breaks the work
+        pass
 
 
 def op_assembly(key, recipe_id, values, budget_s=45.0):
