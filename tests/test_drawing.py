@@ -291,6 +291,33 @@ class PMIRoundTrip(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+    def test_unreferenced_datum_is_written_and_read_back(self):
+        """A datum no tolerance references (B) is in the file and passes, beside one a frame references (A)."""
+        from build123d import Box, Cylinder, Pos
+        s = Box(40, 30, 10) - Pos(10, 0, 0) * Cylinder(5, 20)
+        m = views.measure(s)
+        cyl = m["cylinders"][0]["face"]
+        z = {p["sense"]: p["face"] for p in m["planes"] if p["axis"] == "z"}
+        x = {p["sense"]: p["face"] for p in m["planes"] if p["axis"] == "x"}
+        ann = [{"kind": "datum", "letter": "A", "faces": [z[-1]]},
+               {"kind": "datum", "letter": "B", "faces": [x[-1]]},
+               {"kind": "gdt", "type": "position", "value": 0.1, "diameter": True, "datums": ["A"], "faces": [cyl]}]
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        f = d / "part.step"
+        written = pmi.write(s, str(f), ann)
+        self.assertIn("DATUM('','',", f.read_text(encoding="utf-8"))
+        back = pmi.read(str(f))
+        self.assertEqual(sorted(x["letter"] for x in back["datums"]), ["A", "B"])
+        rows = pmi.compare(written, back)
+        self.assertEqual([r["status"] for r in rows], ["PASS"] * 3, rows)
+        # still a real check: B expected on another face fails, and a datum the file does not hold is not found
+        bad = [dict(w) for w in written]
+        bad[1]["face_sig"] = written[0]["face_sig"]
+        self.assertEqual(pmi.compare(bad, back)[1]["status"], "FAIL")
+        missing = pmi.compare([{**written[1], "letter": "C"}], back)[0]
+        self.assertEqual((missing["status"], missing["why"]), ("FAIL", "not in the file"))
+
 class CheckParsing(unittest.TestCase):
     def test_dimension_texts(self):
         self.assertEqual(check.parse("4× Ø5.5")["count"], 4)
