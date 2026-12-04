@@ -453,6 +453,13 @@ def diagnose(exc: BaseException, recipe=None) -> dict:
     line = tb.tb_lineno if tb is not None else None
     ctx = exc.__cause__ or exc.__context__
     full = text + (f" {type(ctx).__name__}: {ctx}" if ctx is not None else "")
+    # an import that failed, even when it arrives wrapped (a kernel worker re-raises it as another type) or the
+    # failing line is the import itself: say so, and never read a shape lying in the frame as the cause
+    imp = re.search(r"\b(ModuleNotFoundError|ImportError)\b|cannot import name|No module named", full)
+    if imp or re.match(r"\s*(from\s+\S+\s+import|import)\s", code or ""):
+        if etype not in ("ImportError", "ModuleNotFoundError"):
+            etype = ("ModuleNotFoundError" if ("ModuleNotFoundError" in full or "No module named" in full)
+                     else "ImportError")
     if code.lstrip().startswith("raise"):          # the design raised on its own check: its words say what failed
         op = classify(full, "") or classify(full, re.sub(r"([\"']).*?\1", "", code))
     else:
@@ -495,7 +502,8 @@ def diagnose(exc: BaseException, recipe=None) -> dict:
         f = _loft_sections(tb, code)
         if f:
             facts.append(f)
-    split = _split_bodies(tb) if (tb is not None and op in ("fuse", "cut", "")) else None
+    split = (_split_bodies(tb) if (tb is not None and op in ("fuse", "cut", "")
+                                   and etype not in ("ImportError", "ModuleNotFoundError")) else None)
     if split:
         facts.append(split["note"])
         if split["gap_mm"] > 0:

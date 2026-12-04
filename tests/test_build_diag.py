@@ -94,6 +94,23 @@ class Diagnosis(unittest.TestCase):
         self.assertEqual(d["operation"], "python")
         self.assertIn("KeyError", d["summary"])
 
+    def test_an_import_that_failed_is_named_even_wrapped(self):
+        """A kernel worker re-raises an import failure as another type: the diagnosis still says import, and never
+        blames a shape that happens to be in the frame (the bench once read "body is 4 separate solids")."""
+        from build123d import Box, Pos
+        body = Box(10, 10, 10) + Pos(30, 0, 0) * Box(10, 10, 10)          # a split body lying in the frame
+        try:
+            try:
+                from form.refine import no_such_name  # noqa: F401
+            except ImportError as inner:
+                raise RuntimeError(f"ImportError: {inner}") from None
+        except RuntimeError as e:
+            d = build_diag.diagnose(e, None)
+        self.assertEqual(d["operation"], "python")
+        self.assertIn("ImportError", d["summary"])
+        self.assertNotIn("separate solids", d["summary"])
+        self.assertTrue(body.is_valid)
+
 
 class SafeHelpers(unittest.TestCase):
     def test_safe_cut_refuses_a_cut_that_removes_nothing_silently(self):
