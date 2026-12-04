@@ -563,24 +563,26 @@ def _kicad_files(st, p: dict, board: dict) -> tuple[Path | None, Path | None]:
 
 def checks(st, p: dict, fabs: list[str] | None = None, kicad: bool = True) -> dict:
     """KiCad's own DRC and ERC when kicad-cli is installed (its report, as KiCad wrote it), and the fabs' published
-    limits against the board's sizes."""
+    limits against the board's sizes. "findings": what is left on the board, grouped by type, each with its fix
+    (Form Studio's copper, silkscreen and dangling-copper checks, and KiCad's DRC rows when it ran)."""
+    from . import k2
     board = _need(st, p)
     out = {"board": board["file"], "fab": fabs_mod.check(board, fabs)}
     ks = kicad_cli.status(st.cfg)
     out["kicad"] = ks
     if not kicad:
         out["drc"] = out["erc"] = {"ran": False, "why": "Not asked for (kicad=False)."}
-        return _headline(out)
+        return _headline(k2.with_findings(st, p, out))
     if not ks["available"]:
         why = f"{ks['reason']} Install it from {ks['install']['how']} to run KiCad's own DRC and ERC; nothing is run in its place."
         out["drc"] = out["erc"] = {"ran": False, "why": why}
-        return _headline(out)
+        return _headline(k2.with_findings(st, p, out))
     pcb, sch = _kicad_files(st, p, board)
     d = board_dir(st, p["id"]) / "kicad" / board["sha256"][:16]
     out["drc"] = kicad_cli.drc(ks["path"], pcb, d) if pcb else {"ran": False, "why": "The board is not a KiCad file."}
     out["erc"] = kicad_cli.erc(ks["path"], sch, d) if sch else {
         "ran": False, "why": "No schematic (.kicad_sch) beside the board, so there is no ERC to run."}
-    return _headline(out)
+    return _headline(k2.with_findings(st, p, out))
 
 
 def _headline(out: dict) -> dict:
@@ -592,6 +594,8 @@ def _headline(out: dict) -> dict:
         else:
             parts.append(f"KiCad {k.upper()} not run")
     fb = [f"{f['fab']} {f['headline']}" for f in out["fab"]["fabs"]]
+    if (out.get("findings") or {}).get("headline"):
+        parts.append("left on the board: " + out["findings"]["headline"])
     out["headline"] = " · ".join(parts + fb)
     out["note"] = ("No findings from KiCad is KiCad's result, not a manufacturability approval; fab limits are the fabs' "
                    "published claims, quoted with their page and date.")

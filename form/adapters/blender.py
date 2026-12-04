@@ -311,7 +311,7 @@ def build_job(stl: Path, out_png: Path, preset: str = "studio", finish: str = "m
                 raise ValueError(f"Unknown material “{fz}”. Materials: {', '.join(FINISHES)}.")
             cz = z.get("color") or color
             parts.append({"stl": str(z["stl"]), "finish": dict(FINISHES[fz], id=fz), "color": hex_to_linear(cz),
-                          "color_hex": cz})
+                          "color_hex": cz, "layer": not z.get("role")})      # a board's part is not printed: no layer lines
             a, b = stl_bounds(Path(z["stl"]))
             los.append(a)
             his.append(b)

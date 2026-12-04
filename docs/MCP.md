@@ -3535,44 +3535,44 @@ stored numbers, and the log of its runs. Reads only.
 
 ### `strength_study`
 
-Run a strength study on the design: will it hold? Finite elements on the B-rep (quadratic tetrahedra, Netgen
-mesh), refined until the answer stops changing, with the discretisation error stated. kind: "static" (stress,
-displacement, safety factor against the material's yield), "modal" (natural frequencies; no supports = free
-body; loads ignored), "buckling" (the factor on the loads at which it buckles), "thermal" (steady heat conduction:
-temperatures and the heat through the part) or "thermal_stress" (the stress from that temperature field, with
-any loads; reference_C is the temperature at which the part is stress free).
-thermal: [{"type": "temperature", "faces": [...], "value_C": 80}, {"type": "convection", "faces": [...],
-"h_W_m2K": 10, "ambient_C": 20}, {"type": "heat", "faces": [...], "value_W": 5}, {"type": "heat_flux", "faces":
-[...], "value_W_m2": 2000}]; a face with none is insulated. A heat study needs the material's conductivity
-("k_W_mK"), thermal stress also its expansion ("cte_per_K").
-Faces are points on the part, [x, y, z] in design mm, each part as printed (analyze_selection shows the face).
-The keys below are all a dict accepts: an unknown key, or two names of one value ("faces" and "at"), is
-refused and named, never dropped.
-fixtures: [{"type": "fixed" | "roller" | "pin" | "hold", "faces": [[x, y, z], ...]}]. fixed: no movement. roller: slides
-in the face, cannot leave it (a symmetry plane). pin: a cylindrical face that may turn about its axis. hold:
-no movement along "directions": [[x, y, z], ...], free in the others.
-loads: [{"type": "force", "faces": [...], "vector": [Fx, Fy, Fz]}] newtons, spread over the faces (or
-"magnitude" and "direction"); {"type": "pressure", "faces": [...], "value_MPa": p}; {"type": "preload",
-"faces": [under the head], "faces_b": [under the nut], "force_N": N} a bolt's clamping force as a modelled
-connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}. A moment or torque: model it as a couple.
-material: a key of the materials library ("AL-6061", "PLA": E, Poisson's ratio, yield and density with their
-sources; PETG, ASA and TPU have no sourced Poisson's ratio, so give "poisson" with its source), or values with
-where they are from: {"key" (a library key the values change), "name", "E_GPa" (or "E_MPa"), "poisson",
-"yield_MPa", "uts_MPa" (the strength when no yield strength is given: a factor against breaking),
-"density_kg_m3", "k_W_mK", "cte_per_K", "source"}, each finite and (but Poisson) above zero; left out: the
-design's material. materials: {part id: material} for an assembly() of several parts (unknown ids refused);
-parts are bonded only where they touch (result.bonding; contact is not modelled, so a part with a gap and no
-support of its own is refused). Without E or Poisson's ratio the study is refused; without a yield strength
-there is no safety factor.
-mesh: optional {"h0" start size mm, "levels_max", "dof_max", "budget_s", "tol_stress" 0.05, "tol_disp" 0.01,
-"singular_radius" mm}. The study is saved in the project and runs in the background: read it with
-get_strength_study(project, study, wait_s). study="<id>" alone runs a saved study again; with fixtures, loads
-or thermal it replaces it; with other inputs only (material, mesh, modes, kind, name, reference_C) it changes
-those (mesh merged) and runs again. remove=True deletes it. No arguments but project: the studies and states.
-Evidence: simulated (FEA, <kind>, converged to N %), or "not converged": no safety factor. Stress at singular
-zones (sharp inside corners, a support's or load's edge) is left out and said in the headline.
-Linear elastic, small strain; a printed part is solved solid and isotropic. Needs the optional strength engine
-(setup_status); without it nothing is computed and the call says so.
+Run a strength study on the design: will it hold? Finite elements on the B-rep (quadratic tetrahedra),
+refined until the answer stops changing, the discretisation error stated. kind: "static" (stress,
+displacement, safety factor), "modal" (frequencies; no supports = free body), "buckling" (the load factor),
+"thermal" (steady conduction) or "thermal_stress" (with any loads; reference_C: stress-free temperature).
+Faces are points [x, y, z] in design mm, each part as printed. An unknown key, or two names of one value
+("faces" and "at"), is refused and named.
+fixtures: {"type": "fixed" | "roller" (slides in the face) | "pin" (turns about a bore's axis) | "hold"
+("directions": [[x, y, z]] held, others free), "faces"}; {"type": "displacement", "faces", "vector": [ux,
+uy, uz]} mm (null: free; result.reactions); {"type": "spring", "faces", "k_N_mm3", "k_tangent_N_mm3"} or
+"stiffness_N_mm", "stiffness_tangent_N_mm" for the whole face.
+loads: {"type": "force", "faces", "vector": [Fx, Fy, Fz]} N spread over the faces (or "magnitude",
+"direction"); {"type": "pressure", "faces", "value_MPa"}; {"type": "preload", "faces" (under the head),
+"faces_b" (under the nut), "force_N"}; {"type": "gravity", "g": 1, "direction"}; {"type": "moment", "faces",
+"vector": [Mx, My, Mz]} N mm, a torque or bending couple that adds no force; {"type": "remote_force", "faces",
+"vector", "point": [x, y, z]} a force at a point off the part (lever, handle, arm); {"type": "bearing",
+"faces": [the bore], "vector", "axis"?} a pin on a hole, cosine pressure on the loaded half.
+thermal: {"type": "temperature", "faces", "value_C"}, {"type": "convection", "faces", "h_W_m2K",
+"ambient_C"}, {"type": "heat", "faces", "value_W"}, {"type": "heat_flux", "faces", "value_W_m2"}; a face with
+none is insulated; needs "k_W_mK" (and "cte_per_K" for thermal stress).
+load_cases: [{"name", "loads"}] each solved alone (loads above are added to each); result.safety_factor is the
+lowest, governing_case names it, load_cases lists each. Several saved studies as cases:
+get_strength_study(study=["a", "b"]).
+criterion: "auto" (von Mises against yield for a ductile material; largest principal against uts_MPa and
+smallest against ucs_MPa for a brittle one: cast iron, glass, ceramics, resin prints, "brittle": true),
+"von_mises" or "max_principal"; result.criterion gives both factors when both can be judged.
+material: a library key ("AL-6061", "PLA": sourced values; PETG, ASA, TPU need "poisson" with its source) or
+{"key", "name", "E_GPa" | "E_MPa", "poisson", "yield_MPa", "uts_MPa", "ucs_MPa", "brittle", "density_kg_m3",
+"k_W_mK", "cte_per_K", "source"}, each finite and (but Poisson) above zero; left out: the design's material.
+materials: {part id: material} for an assembly() of several parts; parts are bonded only where they touch
+(result.bonding; no contact model: a part with a gap and no support is refused). Without E or Poisson's ratio
+the study is refused; without a yield (or, brittle, tensile) strength there is no safety factor.
+mesh: {"h0" mm, "levels_max", "dof_max", "budget_s", "tol_stress" 0.05, "tol_disp" 0.01, "singular_radius"}.
+Saved in the project and run in the background: get_strength_study(project, study, wait_s). study="<id>"
+alone runs it again; with fixtures, loads or thermal it replaces it; with other inputs only it changes those
+and runs again. remove=True deletes it. Only project: the studies and their states. Evidence: simulated (FEA,
+<kind>, converged to N %), or "not converged": no safety factor. Stress at singular zones (sharp inside
+corners, a support's or load's edge) is left out and said. Linear elastic, small strain; a print is solved
+solid and isotropic. Needs the optional strength engine. design_guide(topic="strength").
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3591,6 +3591,8 @@ Linear elastic, small strain; a printed part is solved solid and isotropic. Need
 | `remove` | boolean |  |
 | `thermal` | array \| null |  |
 | `reference_C` | number \| null |  |
+| `load_cases` | array \| null |  |
+| `criterion` | string |  |
 
 ### `get_strength_study`
 
@@ -3606,12 +3608,16 @@ material's numbers with their sources and the assumptions. converged=false means
 reached: the numbers are reported with why, and no safety factor is given. full=True adds every refinement
 level's record. field_file is the path of the field data for a viewer (per-vertex displacement, von Mises
 stress and safety factor on the surface mesh; docs/STRENGTH.md); field=True returns it inline (large).
-cancel=True stops a running study; nothing is stored for a cancelled run.
+cancel=True stops a running study; nothing is stored for a cancelled run. study=["a", "b"] reads several
+static studies as load cases of one: the lowest safety factor governs and is named (withheld, with why, when
+one is not current or not converged). A study with load_cases gives result.load_cases and
+result.governing_case; result.criterion gives the failure criterion used and both factors side by side;
+result.reactions the force each support carries.
 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
-| `study` | string | yes |
+| `study` | string \| array | yes |
 | `wait_s` | number |  |
 | `full` | boolean |  |
 | `field` | boolean |  |

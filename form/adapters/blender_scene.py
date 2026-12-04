@@ -170,7 +170,7 @@ def parts(job):
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(32))
         except Exception:
             bpy.ops.object.shade_flat()
-        me.materials.append(material(f"Zone{i}", sp["finish"], sp["color"], job.get("layer_mm")))
+        me.materials.append(material(f"Zone{i}", sp["finish"], sp["color"], job.get("layer_mm") if sp.get("layer", True) else None))
         objs.append(obj)
     return objs
 

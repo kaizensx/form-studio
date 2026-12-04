@@ -59,17 +59,27 @@ def solid_from_mesh(V, F):
         f = BRepBuilderAPI_MakeFace(gp_Pln(pts[first[t]], gp_Dir(*N[t])), w, True)
         if f.IsDone():
             B.Add(shells[piece[t]], f.Face())
+    # each piece's signed volume from its own triangles (OCCT's volume integration took half a second per 60,000
+    # faces, and a lithophane asked it twice per body)
+    vol6 = np.einsum("ij,ij->i", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]]))
+    signed = np.bincount(np.asarray(piece, dtype=np.int64), weights=vol6, minlength=len(shells))
     solids = []
-    for sh in shells:
+    for k, sh in enumerate(shells):
         sh.Closed(True)
         so = TopoDS_Solid()
         B.MakeSolid(so)
         B.Add(so, sh)
         s = Solid(so)
-        if s.volume < 0:
+        if signed[k] < 0:
             s = Solid(s.wrapped.Reversed())
         solids.append(s)
-    return solids[0] if len(solids) == 1 else Compound(solids)
+    out = solids[0] if len(solids) == 1 else Compound(solids)
+    if len(solids) == 1 and bool((L > 0).all()):
+        # its faces' triangles, wound outward, in the order the faces were made: the kernel reads a mesh body's facets
+        # from here instead of face by face (form/kernel.py _facet_triangles checks a sample against the faces)
+        T3 = V[F]
+        out._form_facets = T3[:, [0, 2, 1]] if signed[0] < 0 else T3
+    return out
 
 
 def solid_from_triangles(tris, tol: float = 1e-4):

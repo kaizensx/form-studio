@@ -156,7 +156,12 @@ def _build_brep(recipe_id: str, values: dict):
     t_build = time.perf_counter() - t0
     craft_notes = _craft_notes()                   # fallbacks form.craft took (a smaller fillet, a ruled loft)
     empty = [s.feature for i, s in enumerate(stages) if i and s.shape is stages[i - 1].shape]
-    if not getattr(recipe, "mesh", False):
+    # a mesh body (every face one planar triangle: a lithophane, a gyroid, a scan) is read as its triangles: OCCT's
+    # validity check means nothing for it and took seconds per stage on 60,000 faces (form/recipes/meshsolid.py)
+    final_faces = list(final.faces())
+    got = _facet_triangles(final_faces, getattr(final, "_form_facets", None))
+    facet_body = got is not None and not got[3]
+    if not getattr(recipe, "mesh", False) and not facet_body:
         for s in stages[:-1]:                      # a broken boolean early on can hide behind a valid-looking result
             try:
                 bad = not s.shape.is_valid
@@ -170,21 +175,33 @@ def _build_brep(recipe_id: str, values: dict):
     mesh = getattr(recipe, "mesh", False)          # a sewn triangle mesh: OCCT validity is not meaningful for it
     if not mesh and len(solids) != want:
         _stage_report(stages, want)                # name the stage where the solid count first went wrong
-    if (not mesh and not final.is_valid and not getattr(recipe, "allow_invalid", False)) or len(solids) != want:  # allow_invalid: a partial build kept as it is (form/featureprog.py)
+    if (not mesh and not facet_body and not final.is_valid and not getattr(recipe, "allow_invalid", False)) or len(solids) != want:  # allow_invalid: a partial build kept as it is (form/featureprog.py)
         raise RecipeError(
             f"The result is {len(solids)} solid(s) (valid={final.is_valid}); this design declares {want}", stages[-1].feature,
             "A cut has split the body, or parts touch and fused. Separate parts by a gap, or reduce the last change.")
 
     moved: dict = {}
-    feats, tess = _attribute(final, stages, ATTR_TOL, moved)
-    bb = final.bounding_box()
-    com = final.center(CenterOf.MASS)
+    feats, tess = _attribute(final, stages, ATTR_TOL, moved, faces=final_faces, got=got)
+    if facet_body:                                 # exact from its own triangles, no OCCT integration over 60,000 faces
+        T3 = got[1]
+        vol6 = np.einsum("ij,ij->i", T3[:, 0], np.cross(T3[:, 1], T3[:, 2]))
+        volume = float(vol6.sum() / 6.0)
+        area = float((np.linalg.norm(np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0]), axis=1) / 2).sum())
+        c = ((T3.sum(axis=1) / 4.0) * vol6[:, None]).sum(axis=0) / max(vol6.sum(), 1e-300)
+        com = (float(c[0]), float(c[1]), float(c[2]))
+        lo, hi = T3.reshape(-1, 3).min(axis=0), T3.reshape(-1, 3).max(axis=0)
+        bbox = [[float(x) for x in lo], [float(x) for x in hi]]
+    else:
+        bb = final.bounding_box()
+        cm = final.center(CenterOf.MASS)
+        com = (cm.X, cm.Y, cm.Z)
+        bbox = [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]]
+        volume, area = float(final.volume), float(final.area)
     base = {
         "recipe": recipe, "values": v, "shape": final, "face_features": feats,
-        "bbox": [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]],
-        "volume": float(final.volume), "area": float(final.area), "com": (com.X, com.Y, com.Z),
+        "bbox": bbox, "volume": volume, "area": area, "com": com,
         "t_build": t_build, "t_total": time.perf_counter() - t0, "craft_notes": craft_notes,
-        "unchanged_stages": empty, "brep_from": "built", **featureprog.report(),
+        "unchanged_stages": empty, "brep_from": "built", **featureprog.report(), "facet_body": facet_body,
         # faces a feature only carried to another place (form/moves.py): [[face index, [features]], ...]
         "face_moved": sorted([i, f] for i, f in moved.items()),
         # the solid as each feature left it (form/proving.py); not kept on disk: a model read from the store
@@ -238,7 +255,7 @@ MESH_BODY_SAMPLE = 64      # faces read first to tell; most of them planar trian
 MESH_BODY_SHARE = 0.75
 
 
-def _facet_triangles(faces):
+def _facet_triangles(faces, cached=None):
     """A mesh body's faces as they are (form/recipes/meshsolid.py: a gyroid, an imported scan, a lithophane is a solid
     whose every face is one planar triangle). Returns (indices, corners (n, 3, 3) wound outward, unit normals (n, 3),
     the other faces' indices), or None when the first faces show it is not one: BRepMesh then meshes it as before.
@@ -280,6 +297,22 @@ def _facet_triangles(faces):
     n = len(faces)
     if n < MESH_BODY_FACES:
         return None
+    if cached is not None and len(cached) == n:          # the triangles the body was made from, checked on a sample
+        C = np.asarray(cached, dtype=np.float64)
+        ok = True
+        for k in sorted({int(x) for x in np.linspace(0, n - 1, 24)}):
+            t = tri(faces[k].wrapped)
+            if t is None:
+                ok = False
+                break
+            P = np.asarray(t[0])
+            if not np.allclose(np.sort(P, axis=0), np.sort(C[k], axis=0), atol=1e-9, rtol=0) or \
+                    np.dot(np.cross(C[k][1] - C[k][0], C[k][2] - C[k][0]), t[1]) <= 0:
+                ok = False
+                break
+        if ok:
+            cr = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0])
+            return list(range(n)), C, cr / np.maximum(np.linalg.norm(cr, axis=1), 1e-300)[:, None], []
     idx, V, N, rest = [], [], [], []
     for i, f in enumerate(faces):
         if i == MESH_BODY_SAMPLE and len(idx) < MESH_BODY_SHARE * MESH_BODY_SAMPLE:
@@ -304,7 +337,7 @@ def _facet_triangles(faces):
     return idx, V, N, rest
 
 
-def _mesh_faces(shape, faces, tol, facets: dict | None = None) -> list:
+def _mesh_faces(shape, faces, tol, facets: dict | None = None, got=None) -> list:
     """[(face index, P, T, area, UV)] of the solid meshed at tol (size_tol for a large part): shared edge
     discretisation, parallel. The solid's old triangulation goes first, so the result is the one tol gives whatever was
     meshed before. UV: every node's surface parameters (None for a triangulation without them).
@@ -313,7 +346,8 @@ def _mesh_faces(shape, faces, tol, facets: dict | None = None) -> list:
     meshed. facets: filled with {face hash: outward normal} when every face is a triangle (the view's _model_facets)."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepTools import BRepTools
-    got = _facet_triangles(faces)
+    if got is None:
+        got = _facet_triangles(faces)
     if got is not None:
         idx, V, N, rest = got
         out = []
@@ -355,17 +389,63 @@ def _mesh_faces(shape, faces, tol, facets: dict | None = None) -> list:
     return out
 
 
-def _attribute(final, stages, tol, moved: dict | None = None):
+def _tri_keys(V: np.ndarray) -> np.ndarray:
+    """One integer per triangle (n, 3, 3): its centroid on a 1e-5 mm grid, hashed. Equal triangles, equal keys."""
+    q = np.round(V.mean(axis=1) * 1e5).astype(np.int64)
+    return q[:, 0] * np.int64(73856093) ^ q[:, 1] * np.int64(19349663) ^ q[:, 2] * np.int64(83492791)
+
+
+def _attribute_facets(got, stages):
+    """_attribute for a mesh body built from mesh-body stages, by its triangles: a triangle belongs to the last stage
+    that did not have it already (the same rule as the surface test, exact on facets). None when a stage is not a
+    mesh body or a stage moved a solid (then the surface test decides)."""
+    from . import moves as _moves
+    idx, V, _N, rest = got
+    if rest:
+        return None
+    keys = _tri_keys(V)
+    last_missing = np.full(len(idx), -1, dtype=np.int64)
+    stage_keys = []
+    for st_ in stages[:-1]:
+        g = _facet_triangles(list(st_.shape.faces()), getattr(st_.shape, "_form_facets", None))
+        if g is None or g[3]:
+            return None
+        stage_keys.append(_tri_keys(g[1]))
+    stage_keys.append(keys)
+    for j in range(len(stages) - 1):
+        # a stage that moved a whole solid (a layout) is followed back by the surface test. One that carried most of
+        # its triangles over in place, in one solid, moved nothing: the motion test (1.7 s on a lithophane) is skipped
+        nxt = stages[j + 1].shape
+        carried = float(np.isin(stage_keys[j + 1], stage_keys[j]).mean()) if len(stage_keys[j + 1]) else 0.0
+        one = len(nxt.solids()) == 1 if hasattr(nxt, "solids") else False
+        if not (one and carried >= 0.5) and _moves.stage_motions(stages[j].shape, nxt):
+            return None
+        last_missing[~np.isin(keys, stage_keys[j])] = j
+    names = [s.feature for s in stages]
+    feats: list = [None] * (max(idx) + 1 if idx else 0)
+    for i, k in zip(idx, (last_missing + 1).tolist()):
+        feats[i] = names[k]
+    return feats
+
+
+def _attribute(final, stages, tol, moved: dict | None = None, faces: list | None = None, got=None):
     """The feature of every face of the result (by face index; None for a face with no triangles), and the mesh at
     tol it was read on. A final face belongs to the last stage that created the surface under it. A stage that only
     moved a solid (form/moves.py: a layout, an arrangement) did not create its surfaces: the face is followed back
-    through the motion to the feature that made it. moved: filled with {face index: [features that moved it]}."""
+    through the motion to the feature that made it. moved: filled with {face index: [features that moved it]}.
+    faces, got: the result's faces and their _facet_triangles, when the caller has them. A mesh body whose stages are
+    mesh bodies is attributed by its triangles (_attribute_facets): the surface test below took 7 s on a lithophane."""
     from build123d import Vertex
     from . import moves as _moves
+    if faces is None:
+        faces = list(final.faces())         # a plain list: indexing a ShapeList copies it (O(n) per face)
+    tess = _mesh_faces(final, faces, tol, got=got)
+    if got is not None and len(stages) > 1:
+        fast = _attribute_facets(got, stages)
+        if fast is not None and len(fast) == len(faces):
+            return fast, tess
     skins = [_Skin(s.shape) for s in stages[:-1]]
     motions = [[]] + [_moves.stage_motions(stages[j - 1].shape, stages[j].shape) for j in range(1, len(stages))]
-    faces = list(final.faces())             # a plain list: indexing a ShapeList copies it (O(n) per face)
-    tess = _mesh_faces(final, faces, tol)
     feats: list = [None] * len(faces)
     for i, P, T, _area, _uv in tess:
         face = faces[i]
@@ -658,7 +738,8 @@ def _brep_put(ck, base) -> None:
 def _meta(base) -> dict:
     """What form/brepstore.py keeps next to the B-rep: everything _tessellated needs besides the shape."""
     return {k: base.get(k) for k in ("face_features", "bbox", "volume", "area", "com", "t_build", "t_total",
-                                       "craft_notes", "unchanged_stages", "log", "skipped", "parts", "face_moved")} | \
+                                       "craft_notes", "unchanged_stages", "log", "skipped", "parts", "face_moved",
+                                       "facet_body")} | \
         {"n_faces": len(base["_faces"]), "kernel": kernel_id()}
 
 
@@ -676,6 +757,8 @@ def _from_store(ck, recipe, v):
             "face_moved": list(meta.get("face_moved") or [])}
     if meta.get("parts"):
         base["parts"] = meta["parts"]
+    if meta.get("facet_body"):
+        base["facet_body"] = True
     _finish_base(base, meta.get("_faces"))
     if len(base["_faces"]) != len(base["face_features"] or []):
         return None
@@ -1348,9 +1431,12 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
     glb = out / f"{name}.glb"
     if tex is not None:
         V, F, _tags, info = tex
-        V = V @ _rotation_matrix(orientation).T
+        R = _rotation_matrix(orientation)
+        V = V @ R.T
         lo, hi = V.min(axis=0), V.max(axis=0)
-        V = V - np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
+        shift = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
+        V = V - shift
+        frame = [[round(float(v), 6) for v in row] for row in np.hstack([R, -shift[:, None]])]
         meshtex.write_stl(stl, V, F)
         if zones:                                      # the GLB carries the design's looks, zone by zone
             from . import appearance
@@ -1367,7 +1453,7 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
         size = hi - lo
         out = {"step": str(step), "stl": str(stl), "orientation": orientation, "stl_tolerance_mm": tol,
                "print_bbox": [float(size[0]), float(size[1]), float(size[2])], "brep_volume_mm3": model["volume"],
-               "seconds": round(time.perf_counter() - t, 3), "closure": closure,
+               "seconds": round(time.perf_counter() - t, 3), "closure": closure, "frame": frame,
                "mesh_texture": {"label": meshtex.LABEL, "triangles": info["triangles_out"],
                                 "textures": [{k: x[k] for k in ("kind", "amplitude", "scale", "features")} for x in info["textures"]],
                                 **({"coarser": info["coarser"]} if info.get("coarser") else {})}}
@@ -1385,6 +1471,8 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
            "closure": used["closure"]}                     # closed or why not, the rung and the stated deviation
     if step_info:
         out["step_content"] = step_info
+    if not mesh:                                       # 3x4: the design frame -> the STL's (what sits with the part,
+        out["frame"] = _flat_matrix(model["shape"], orientation)    # a board in its box, is placed by it)
     if zones:                                          # the GLB carries the design's looks: the view tessellation, laid
         from . import appearance                       # as the STL is (rotated, centred, standing on z = 0)
         P, T = _mesh_arrays(model)
@@ -1508,15 +1596,17 @@ def op_analyse(key, recipe_id, values, stl_path=None, nozzle=0.4, envelope=(180,
     """Computed checks on the solid and on the exported mesh. No heuristics dressed as facts."""
     from . import mesh_audit
     model = _get(key, recipe_id, values, 0.05)
+    mesh_like = bool(getattr(model["recipe"], "mesh", False) or model.get("facet_body"))
     P, T = _mesh_arrays(model)
     table = _orientation_table(P, T, extra=(orientation,))
     thin, field = _thickness(model, floor=2 * nozzle, key=key)
     struct = thin.pop("structural", None)
     out = {"orientation_table": table, "thin": thin if thin["t"] < float("inf") else None, "thin_structural": struct,
            "thickness_samples": field["samples"], "thin_regions": field,
-           "brep": {"valid": bool(model["shape"].is_valid), "solids": len(model["shape"].solids()),
+           # a mesh body (a lithophane, a scan): no B-rep validity to check (seconds on 60,000 faces, and meaningless)
+           "brep": {"valid": True if mesh_like else bool(model["shape"].is_valid), "solids": len(model["shape"].solids()),
                     "expected_solids": getattr(model["recipe"], "solids", 1),
-                    "volume_mm3": model["volume"], "mesh_design": bool(getattr(model["recipe"], "mesh", False))},
+                    "volume_mm3": model["volume"], "mesh_design": mesh_like},
            "interface_audit": model["recipe"].measure(model["values"], model["by_feature"])}
     parts = _printed_parts_with_matrix(model, orientation, orient, envelope, margin)   # each part as it lies by itself
     if parts:
@@ -1591,7 +1681,7 @@ def op_evaluate(recipe_id, base, candidates, need_wall=False, tol=0.2):
             P, T = _mesh_arrays(m)
             row0 = _orientation_table(P, T)[0]
             size = [b - a for a, b in zip(*s["bbox"])]
-            met = {"volume_cm3": s["volume_mm3"] / 1000, "solid_mass_g": s["volume_mm3"] * 1.24e-3,
+            met = {"volume_cm3": s["volume_mm3"] / 1000,           # mass: volume x the material the caller reads
                    "width": size[0], "depth": size[1], "height": size[2],
                    "overhang_mm2": row0["steep_mm2"], "contact_mm2": row0["contact_mm2"]}
             for d in s["derived"]:

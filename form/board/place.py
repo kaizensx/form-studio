@@ -366,10 +366,13 @@ def place(doc: Pcb, cons: Constraints, rotate: bool = True, iterations: int = 25
             doc.move_footprint(p["ref"], x, y, r)
             moved.append({"ref": p["ref"], "from": [round(s[0], 4), round(s[1], 4), s[2]], "to": [round(x, 4), round(y, 4), r]})
     res = check(doc, cons)
-    return {"by": "Form Studio placement", "moved": moved, "fixed": fixed, "not_placed": [
+    refs = place_references(doc)                         # the silkscreen: each reference clear of pads and edge
+    silk = silk_check(doc)
+    return {"by": "Form Studio placement", "moved": moved, "fixed": fixed, "references": refs, "silk": silk,
+            "not_placed": [
                 {"ref": r, "why": "no position on the board meets every constraint; it was left where it was"} for r in failed],
             "wire_length_mm": {"before": round(before, 3), "after": res["wire_length_mm"]},
-            "constraints": cons.describe(), "check": res, "complete": not failed and res["ok"]}
+            "constraints": cons.describe(), "check": res, "complete": not failed and res["ok"] and silk["ok"]}
 
 
 # ---- constraints from the enclosure ------------------------------------------------------------------------------------
@@ -433,6 +436,8 @@ def constraints(doc: Pcb, board: dict | None = None, layout: dict | None = None,
                        ("Nearest: " + ", ".join(near) + ". " if near else "") + "Parts: " + ", ".join(sorted(refs)) + ".")
     outline, cutouts, notes = doc.edges()
     c = Constraints(outline, cutouts)
+    # a courtyard at least the board's copper-to-edge clearance inside the edge, so the pads in it are too
+    c.edge = max(EDGE, float(doc.rules.board.get("min_copper_edge_clearance") or 0.0))
     if gap is not None:
         from ..strict import strict_positive
         c.gap = strict_positive(gap, "board_place gap (mm between courtyards)", allow_zero=True)
@@ -441,11 +446,18 @@ def constraints(doc: Pcb, board: dict | None = None, layout: dict | None = None,
     origin = doc.frame_origin()
     F = lambda p: doc.from_frame(p, origin)
     for z in doc.keepouts():
+        sides = {"F.Cu": "top", "B.Cu": "bottom"}
+        s = {sides[x] for x in z["layers"] if x in sides}
+        side = "both" if len(s) != 1 else next(iter(s))
         if z["keepout"].get("footprints") == "not_allowed":
-            sides = {"F.Cu": "top", "B.Cu": "bottom"}
-            s = {sides[x] for x in z["layers"] if x in sides}
-            c.keepouts.append({"polygon": z["polygon"], "side": "both" if len(s) != 1 else s.pop(),
+            c.keepouts.append({"polygon": z["polygon"], "side": side,
                                "why": f"the board's keep-out area “{z['name'] or 'unnamed'}” forbids footprints"})
+        elif z["keepout"].get("tracks") == "not_allowed" and s:
+            # footprints allowed, tracks not: a pad placed there could never be wired on that side (KiCad's DRC then
+            # reports it unconnected), so the placer keeps parts out of it too
+            c.keepouts.append({"polygon": z["polygon"], "side": side,
+                               "why": f"the board's keep-out area “{z['name'] or 'unnamed'}” forbids tracks: a pad "
+                                      "there could not be connected"})
     if board:
         for k in board.get("connectors") or []:
             if k["side"] != "up":
@@ -504,3 +516,220 @@ def constraints(doc: Pcb, board: dict | None = None, layout: dict | None = None,
         elif "polygon" in k:
             c.keepouts.append({"polygon": [tuple(p) for p in k["polygon"]], "side": side, "why": k.get("why", "given by the caller")})
     return c
+
+
+# ---- the silkscreen: references clear of the pads, of each other and of the edge ---------------------------------------
+# KiCad's DRC flags silkscreen over exposed copper (silk_over_copper), silkscreen over silkscreen (silk_overlap) and
+# silkscreen at the board edge (silk_edge_clearance). A placement that packs parts at their courtyards puts each
+# part's reference over its neighbour's pads: on a small board that was most of the findings KiCad gave. The
+# reference of each part is moved to the nearest free spot around its courtyard; one that has no room anywhere goes to
+# the fab layer, said so, never left over a pad.
+SILK_CLEARANCE = 0.15      # mm from silkscreen to exposed copper (a fab's usual minimum; KiCad's default rule is 0)
+SILK_EDGE = 0.5            # mm from silkscreen to the board edge (assumed: KiCad's default copper-to-edge clearance)
+SILK_GAP = 0.2             # mm between two references, and between a reference and its own courtyard
+TEXT_SIZE = 1.0            # mm: the size a moved reference is written at (KiCad's own footprints use 1 mm)
+TEXT_SIZE_MIN = 0.8        # mm: the smallest a reference is made to fit (KiCad's default minimum text height)
+TEXT_THICK = 0.15          # mm stroke
+CHAR_W = 0.9               # a stroke-font character's advance over its height (KiCad's font is about 0.8-0.9)
+
+
+def _ref_text(f: dict):
+    """The footprint's Reference text node when it is shown on the silkscreen, else None."""
+    from .sexpr import atoms, first, head, value
+    for c in f["node"][1:]:
+        if not isinstance(c, list):
+            continue
+        h = head(c)
+        a = atoms(c)
+        if not ((h == "property" and a and str(a[0]) == "Reference") or (h == "fp_text" and a and str(a[0]) == "reference")):
+            continue
+        if not str(value(c, "layer") or "").endswith(".SilkS"):
+            return None
+        if any(str(x) == "hide" for x in a) or str(value(c, "hide") or "") == "yes":
+            return None
+        eff = first(c, "effects")
+        if eff is not None and (any(str(x) == "hide" for x in atoms(eff)) or str(value(eff, "hide") or "") == "yes"):
+            return None
+        return c
+    return None
+
+
+def _text_box(f: dict, node) -> tuple | None:
+    """The reference's box on the board (x0, y0, x1, y1), its size and its absolute angle, or None."""
+    from .sexpr import atoms, first, num, value
+    at = first(node, "at")
+    aa = atoms(at) if at is not None else []
+    if len(aa) < 2:
+        return None
+    lx, ly = num(aa[0], 0.0), num(aa[1], 0.0)
+    ang = num(aa[2], 0.0) if len(aa) >= 3 else 0.0
+    h = w = 1.27                                        # KiCad's size for a text that states none
+    t = TEXT_THICK
+    eff = first(node, "effects")
+    font = first(eff, "font") if eff is not None else None
+    if font is not None:
+        sz = [num(x) for x in atoms(first(font, "size") or [])]
+        if len(sz) >= 2 and sz[0] and sz[1]:
+            h, w = sz[0], sz[1]
+        t = num(value(font, "thickness"), t) or t
+    text = str(f["ref"])
+    q = model.rot((lx, ly), f["rot"])
+    cx, cy = f["x"] + q[0], f["y"] + q[1]
+    W, H = len(text) * CHAR_W * w + t, h + t
+    if round(ang / 90.0) % 2:
+        W, H = H, W
+    return (cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2), (h, w, t), ang
+
+
+def _pad_boxes(doc: Pcb, grow: float) -> list:
+    """Every pad's copper as a box on the board (rotated pads by their bounding box), grown by `grow`: the copper a
+    silkscreen must stay off (pads are where the solder mask is open)."""
+    out = []
+    for f in doc.footprints():
+        for p in f["pads"]:
+            if p["kind"] == "np_thru_hole" and not p.get("w"):
+                continue
+            w, h = p["w"], p["h"]
+            a = math.radians(p.get("angle") or 0.0)
+            hw = abs(w / 2 * math.cos(a)) + abs(h / 2 * math.sin(a))
+            hh = abs(w / 2 * math.sin(a)) + abs(h / 2 * math.cos(a))
+            out.append((f["ref"], (p["x"] - hw - grow, p["y"] - hh - grow, p["x"] + hw + grow, p["y"] + hh + grow)))
+    return out
+
+
+def _hits(a, b) -> bool:
+    return a[0] < b[2] - 1e-9 and b[0] < a[2] - 1e-9 and a[1] < b[3] - 1e-9 and b[1] < a[3] - 1e-9
+
+
+def silk_check(doc: Pcb, edge: float = SILK_EDGE, clearance: float = SILK_CLEARANCE) -> dict:
+    """The references on the silkscreen measured as KiCad's DRC would flag them: over a pad (silk_over_copper), over
+    another reference (silk_overlap), outside the board or nearer its edge than `edge` (silk_edge_clearance).
+    Computed on text boxes (the stroke font's extent estimated from its size), so it can only report too much."""
+    outline, cutouts, _notes = doc.edges()
+    pads = _pad_boxes(doc, clearance)
+    rows, boxes = [], []
+    for f in doc.footprints():
+        node = _ref_text(f)
+        tb = _text_box(f, node) if node is not None else None
+        if tb is None:
+            continue
+        box = tb[0]
+        boxes.append((f["ref"], box))
+        over = sorted({r for r, b in pads if _hits(box, b)})
+        if over:
+            rows.append({"type": "silk_over_copper", "ref": f["ref"],
+                         "text": f"the reference of {f['ref']} is over the pads of {', '.join(over)} (or within "
+                                 f"{clearance:g} mm of them)"})
+        if outline and not _rect_in_poly(box, outline, edge):
+            rows.append({"type": "silk_edge_clearance", "ref": f["ref"],
+                         "text": f"the reference of {f['ref']} is not {edge:g} mm inside the board edge"})
+        elif any(_rect_hits_poly(box, c) for c in cutouts):
+            rows.append({"type": "silk_edge_clearance", "ref": f["ref"], "text": f"the reference of {f['ref']} is over a cut-out"})
+    for i, (ra, a) in enumerate(boxes):
+        for rb, b in boxes[i + 1:]:
+            if _hits(a, b):
+                rows.append({"type": "silk_overlap", "ref": ra, "with": rb,
+                             "text": f"the references of {ra} and {rb} overlap"})
+    return {"by": "Form Studio silkscreen check (KiCad's silk_over_copper, silk_overlap, silk_edge_clearance)",
+            "evidence": "computed (text boxes from the font size; the stroke font's real outline is smaller)",
+            "rows": rows, "ok": not rows, "references": len(boxes),
+            "rules": {"silk_to_pad_mm": clearance, "silk_to_edge_mm": edge}}
+
+
+def _set_ref(f: dict, node, cx: float, cy: float, size: float | None, layer: str | None = None) -> None:
+    """Write the reference at (cx, cy) on the board, upright, at `size` (mm), and optionally on another layer."""
+    from .pcb import _q
+    from .sexpr import Sym, first, head, sym
+    q = model.rot((cx - f["x"], cy - f["y"]), -f["rot"])
+    at = first(node, "at")
+    at[1:] = [sym(_q(q[0])), sym(_q(q[1]))]            # absolute angle 0: the text reads left to right
+    if layer:
+        for c in node[1:]:
+            if isinstance(c, list) and head(c) == "layer":
+                c[1:] = [layer]
+    if size is not None:
+        eff = first(node, "effects")
+        if eff is None:
+            eff = [Sym("effects")]
+            node.append(eff)
+        font = first(eff, "font")
+        if font is None:
+            font = [Sym("font")]
+            eff.insert(1, font)
+        font[1:] = [[Sym("size"), sym(size), sym(size)], [Sym("thickness"), sym(TEXT_THICK)]] + \
+            [c for c in font[1:] if isinstance(c, list) and head(c) not in ("size", "thickness")]
+
+
+def place_references(doc: Pcb, edge: float = SILK_EDGE, clearance: float = SILK_CLEARANCE) -> dict:
+    """Move every reference the silkscreen check flags to the nearest free spot around its own courtyard: off every
+    pad by `clearance`, off every other reference, inside the board edge by `edge`; first clear of the other parts'
+    courtyards too, then over them (silkscreen over a part's body is allowed), then smaller (down to TEXT_SIZE_MIN).
+    A reference with no room anywhere is put on the fab layer and listed. References already clear are not touched."""
+    outline, cutouts, _n = doc.edges()
+    flagged = {r["ref"] for r in silk_check(doc, edge, clearance)["rows"]}
+    if not flagged:
+        return {"moved": [], "to_fab": []}
+    pads = [b for _r, b in _pad_boxes(doc, clearance)]
+    fps = {f["ref"]: f for f in doc.footprints()}
+    courts = {r: _rect(dict(box=f["box"]), f["x"], f["y"], f["rot"]) for r, f in fps.items() if f["box"]}
+    kept = []                                           # boxes of references that stay where they are
+    for r, f in fps.items():
+        node = _ref_text(f)
+        tb = _text_box(f, node) if node is not None and r not in flagged else None
+        if tb is not None:
+            kept.append(tb[0])
+    moved, to_fab = [], []
+
+    def free(box, own, soft):
+        if outline and not _rect_in_poly(box, outline, edge):
+            return False
+        if any(_rect_hits_poly(box, c) for c in cutouts):
+            return False
+        if any(_hits(box, b) for b in pads) or any(_hits(box, (b[0] - SILK_GAP, b[1] - SILK_GAP, b[2] + SILK_GAP, b[3] + SILK_GAP))
+                                                     for b in kept):
+            return False
+        return not soft or not any(_hits(box, c) for r2, c in courts.items() if r2 != own)
+
+    for ref in sorted(flagged):
+        f = fps[ref]
+        node = _ref_text(f)
+        tb = _text_box(f, node) if node is not None else None
+        if tb is None:
+            continue
+        rc = courts.get(ref) or tb[0]
+        spot = None
+        for size in (TEXT_SIZE, 0.9, TEXT_SIZE_MIN):
+            W, H = len(ref) * CHAR_W * size + TEXT_THICK, size + TEXT_THICK
+            cx, cy = (rc[0] + rc[2]) / 2, (rc[1] + rc[3]) / 2
+            g = SILK_GAP
+            base = [(cx, rc[1] - g - H / 2), (cx, rc[3] + g + H / 2), (rc[0] - g - W / 2, cy), (rc[2] + g + W / 2, cy),
+                    (rc[0] - g - W / 2, rc[1] - g - H / 2), (rc[2] + g + W / 2, rc[1] - g - H / 2),
+                    (rc[0] - g - W / 2, rc[3] + g + H / 2), (rc[2] + g + W / 2, rc[3] + g + H / 2)]
+            cands = list(base)
+            for k in range(1, 9):                       # then further out, 0.5 mm at a time, in the same directions
+                s = 0.5 * k
+                cands += [(x + s * sx, y + s * sy) for (x, y), (sx, sy) in zip(base, (
+                    (0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)))]
+            for soft in (True, False):
+                for x, y in cands:
+                    box = (x - W / 2, y - H / 2, x + W / 2, y + H / 2)
+                    if free(box, ref, soft):
+                        spot = (x, y, size, box)
+                        break
+                if spot:
+                    break
+            if spot:
+                break
+        if spot is None:
+            layer = "B.Fab" if f["side"] == "bottom" else "F.Fab"
+            b = tb[0]
+            _set_ref(f, node, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, None, layer=layer)
+            to_fab.append({"ref": ref, "why": "no room on the silkscreen clear of the pads, the other references and the "
+                                              "edge; the reference is on the fab layer (assembly drawing) instead"})
+            continue
+        x, y, size, box = spot
+        _set_ref(f, node, x, y, size if abs(size - tb[1][0]) > 1e-9 or abs(size - tb[1][1]) > 1e-9 else None)
+        kept.append(box)
+        moved.append({"ref": ref, "to": [round(x, 4), round(y, 4)], "size_mm": size})
+    doc._fps = None
+    return {"moved": moved, "to_fab": to_fab}

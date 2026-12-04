@@ -23,7 +23,8 @@ them, infill by predicted hypervolume improvement). What makes the result honest
   the front is approximate: a better design may exist between the evaluated points.
 
 Metrics. From the kernel, per candidate: mass_g (volume x the density of the study's material, or of the design's;
-labelled assumed at 1.24 g/cm3 when neither is known), volume_cm3, width, depth, height, overhang_mm2 and
+a search that names mass_g, solid_mass_g or cost on a design with neither is refused: a mass at an assumed density is
+not the design's mass), volume_cm3, width, depth, height, overhang_mm2 and
 contact_mm2 (the support the best orientation needs: a proxy for print support), min_wall_mm, derived.<key>,
 statics.<key>. From the strength study: fea.safety_factor, fea.peak_von_mises_MPa, fea.max_displacement_mm. From a
 modal study (modal_study=): modal.frequency_Hz, the first natural frequency. cost: mass x a price per kg, only when
@@ -50,8 +51,8 @@ SECONDS = 900.0             # wall time
 SOLVES_MAX, SECONDS_MAX = 200, 7200.0
 VARY_MAX = 6
 KERNEL_ONLY_EVALS = 80      # without a strength metric a candidate costs a build, so more are afforded
-DENSITY_ASSUMED = 1.24      # g/cm3, as form/optimize.py solid_mass_g
-LABELS = {"mass_g": ("Mass", "g"), "volume_cm3": ("Volume", "cm³"), "solid_mass_g": ("Mass at 1.24 g/cm³", "g"),
+MASS_METRICS = ("mass_g", "solid_mass_g", "cost")      # metrics that need the material's density
+LABELS = {"mass_g": ("Mass", "g"), "volume_cm3": ("Volume", "cm³"), "solid_mass_g": ("Mass", "g"),
           "fea.safety_factor": ("Safety factor (lower value)", ""), "fea.peak_von_mises_MPa": ("Peak von Mises stress", "MPa"),
           "fea.max_displacement_mm": ("Largest displacement", "mm"), "modal.frequency_Hz": ("First natural frequency", "Hz"),
           "cost": ("Material cost", ""), "cost.per_part": ("Cost per part", ""), "overhang_mm2": ("Overhang needing support", "mm²"),
@@ -112,7 +113,8 @@ def clean(st, p: dict, body: dict | None) -> dict:
     if fea_used:
         fea_con.check_names([(m, None, None) for m in fea_used])
         out["study"] = fea_study.pick_static(p, body.get("study") or "")
-        fea_study.materials_for(st, p, fea_study.get(p, out["study"]))
+        for sid_ in (out["study"] if isinstance(out["study"], list) else [out["study"]]):
+            fea_study.materials_for(st, p, fea_study.get(p, sid_))
     elif body.get("study"):
         out["study"] = fea_study.pick_static(p, body["study"])
     if any(m.startswith("modal.") for m in used):
@@ -129,6 +131,10 @@ def clean(st, p: dict, body: dict | None) -> dict:
             raise _err("modal.frequency_Hz needs the design's modal study.", "Define one with strength_study(kind=\"modal\") "
                        "and name it with modal_study when the design has several.")
         out["modal_study"] = sid
+    if any(m in MASS_METRICS for m in used) and _density(st, p, out.get("study"))[0] is None:
+        raise _err("A mass needs the design's material, and none is set: a mass at an assumed density is not this "
+                   "design's mass.", "Set it with set_appearance(material=...), or search on volume_cm3.",
+                   status=422, kind="needs_material")
     if "cost" in used:
         out["rates"] = _rates(st, p, body.get("rates"), out.get("study"))
     if any(m.startswith("cost.") for m in used):
@@ -238,6 +244,7 @@ def _density(st, p, sid) -> tuple:
     from ..fea import study as fea_study
     try:
         if sid:
+            sid = sid[0] if isinstance(sid, list) else sid
             m = next(iter(fea_study.materials_for(st, p, fea_study.get(p, sid)).values()))
             if m.get("density"):
                 return m["density"] / 1000.0, _source_text(m, "the study's material")
@@ -253,7 +260,7 @@ def _density(st, p, sid) -> tuple:
                 return m["density"] / 1000.0, _source_text(m, "the design's material")
     except Exception:                                    # noqa: BLE001
         pass
-    return DENSITY_ASSUMED, "assumed (1.24 g/cm³: no material with a density is set)"
+    return None, "none: no material with a density is set"
 
 
 # ---- the store -----------------------------------------------------------------------------------------------------------
@@ -378,7 +385,9 @@ def run(st, pid: str, body: dict | None = None, on_progress=None, cancelled=None
             pt["violations"] = ["it does not build: " + row["error"]["message"]]
             return pt
         met = dict(row["metrics"])
-        met["mass_g"] = met["volume_cm3"] * dens
+        met.pop("solid_mass_g", None)                    # the kernel's is at a fixed density: the material's replaces it
+        if dens is not None:
+            met["mass_g"] = met["solid_mass_g"] = met["volume_cm3"] * dens
         if o.get("rates"):
             met["cost"] = met["mass_g"] / 1000.0 * o["rates"]["per_kg"]
         if cst:
@@ -497,7 +506,7 @@ def run(st, pid: str, body: dict | None = None, on_progress=None, cancelled=None
             return ("Cost per part", f"{cst['currency']}/part")
         return LABELS.get(m, (m, ""))
     ev_of = {m: ("simulated (FEA, each point's own study; evidence per point)" if m.startswith(("fea.", "modal."))
-                 else f"computed (B-rep volume x density; density: {dens_src})" if m == "mass_g"
+                 else f"computed (B-rep volume x density; density: {dens_src})" if m in ("mass_g", "solid_mass_g")
                  else o["rates"]["evidence"] + ", on computed mass" if m == "cost"
                  else _cost_evidence(points, cst) if m == "cost.per_part" else "computed (B-rep)")
              for m in used}
@@ -510,7 +519,7 @@ def run(st, pid: str, body: dict | None = None, on_progress=None, cancelled=None
         "constraints": [{**c, "text": f"{c['metric']} {c['op']} {c['value']:g}", "evidence": ev_of[c["metric"]]} for c in cons],
         "vary": [{k: ax[k] for k in ("key", "label", "lo", "hi", "step", "unit")} for ax in axes],
         "vary_chosen_by": o["vary_chosen_by"], "study": sid, "modal_study": msid,
-        "density": {"g_cm3": round(dens, 5), "source": dens_src}, "rates": o.get("rates"),
+        "density": {"g_cm3": round(dens, 5) if dens is not None else None, "source": dens_src}, "rates": o.get("rates"),
         "costing": cst,
         "points": points, "front": [pt["index"] for pt in fr], "current": current["index"] if current else None,
         "history": res["history"],

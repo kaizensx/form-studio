@@ -362,6 +362,41 @@ class Space:
         np.add.at(f, (3 * nodes[:, :, None] + np.arange(3)).reshape(-1), fa.reshape(-1))
         return f
 
+    def traction_field(self, tris: np.ndarray, fn) -> np.ndarray:
+        """Nodal forces of a traction that varies over the face: fn(X (n, q, 3) points, normal (n, q, 3) outward unit
+        normals) -> t (n, q, 3) in N/mm2, integrated with the curved surface's own quadrature."""
+        f = np.zeros(self.ndof)
+        if len(tris) == 0:
+            return f
+        nodes, N, w, nJ = self.surface_quad(tris)
+        dA = np.linalg.norm(nJ, axis=2)
+        Xq = np.einsum("aq,naj->nqj", N, self.X[nodes])
+        t = np.asarray(fn(Xq, nJ / np.maximum(dA, 1e-300)[:, :, None]), float)
+        fa = np.einsum("aq,q,nq,nqj->naj", N, w, dA, t)
+        np.add.at(f, (3 * nodes[:, :, None] + np.arange(3)).reshape(-1), fa.reshape(-1))
+        return f
+
+    def surface_points(self, tris: np.ndarray):
+        """(X (n, q, 3), outward unit normal (n, q, 3), area weight (n, q)) at the quadrature points of the faces."""
+        nodes, N, w, nJ = self.surface_quad(tris)
+        dA = np.linalg.norm(nJ, axis=2)
+        return np.einsum("aq,naj->nqj", N, self.X[nodes]), nJ / np.maximum(dA, 1e-300)[:, :, None], dA * w[None, :]
+
+    def surface_spring(self, tris: np.ndarray, k_normal: float, k_tangent: float) -> sp_.csr_matrix:
+        """An elastic foundation on boundary triangles: integral of Na Nb (k_t I + (k_n - k_t) n n') dA, with k in
+        N/mm3 (force per area per millimetre of movement)."""
+        nodes, N, w, nJ = self.surface_quad(tris)
+        dA = np.linalg.norm(nJ, axis=2)
+        n = nJ / np.maximum(dA, 1e-300)[:, :, None]
+        D = float(k_tangent) * np.eye(3)[None, None] + (float(k_normal) - float(k_tangent)) * np.einsum("nqi,nqj->nqij", n, n)
+        Ke = np.einsum("aq,bq,q,nq,nqij->naibj", N, N, w, dA, D)              # (n, 6, 3, 6, 3)
+        dof = (3 * nodes[:, :, None] + np.arange(3)).reshape(len(nodes), 18)
+        I = np.repeat(dof, 18, axis=1).ravel()
+        J = np.tile(dof, (1, 18)).ravel()
+        A = sp_.coo_matrix((Ke.reshape(-1), (I, J)), shape=(self.ndof, self.ndof)).tocsr()
+        A.sum_duplicates()
+        return A
+
     def node_normals(self, tris: np.ndarray):
         """Nodes of the triangles and the outward unit normal of the surface at each (mean over the triangles)."""
         nodes, _, _, nJ = self.surface_quad(tris, at_nodes=True)
@@ -463,33 +498,54 @@ class Constraints:
     def __init__(self, space: Space):
         self.sp = space
         self.dirs: dict[int, list] = {}
+        self.vals: dict[int, list] = {}          # the displacement along each direction (0: held)
+        self.g = np.zeros(0)                     # after build(): the value of every held local unknown
 
     def fix(self, nodes) -> None:
         for n in np.unique(nodes):
             self.dirs[int(n)] = [np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])]
+            self.vals[int(n)] = [0.0, 0.0, 0.0]
 
-    def hold(self, nodes, directions) -> None:
-        """No displacement along directions[i] (unit vector, or one for all) at nodes[i]."""
+    def hold(self, nodes, directions, values=None) -> None:
+        """No displacement along directions[i] (unit vector, or one for all) at nodes[i]; with values, a displacement
+        of values[i] millimetres along it (a prescribed displacement)."""
         directions = np.broadcast_to(np.asarray(directions, float), (len(nodes), 3))
-        for n, v in zip(nodes, directions):
+        values = np.broadcast_to(np.asarray(0.0 if values is None else values, float), (len(nodes),))
+        for n, v, g in zip(nodes, directions, values):
             self.dirs.setdefault(int(n), []).append(np.asarray(v, float))
+            self.vals.setdefault(int(n), [0.0] * (len(self.dirs[int(n)]) - 1)).append(float(g))
+
+    @property
+    def prescribed(self) -> bool:
+        return any(abs(g) > 0 for vs in self.vals.values() for g in vs)
 
     def build(self):
-        """(Q, fixed): u = Q u_local, and the local unknowns that are zero."""
-        idx, blocks, fixed = [], [], []
+        """(Q, fixed): u = Q u_local, and the local unknowns that are held. self.g: their values (zero unless a
+        displacement is prescribed), in the order of `fixed`."""
+        idx, blocks, fixed, gval = [], [], [], {}
         for n, vs in self.dirs.items():
-            basis = []
-            for v in vs:
+            basis, gb = [], []
+            gs = self.vals.get(n) or [0.0] * len(vs)
+            for v, g in zip(vs, gs):
+                v = v / np.linalg.norm(v)
                 w = v - sum((v @ b) * b for b in basis) if basis else v.copy()
                 nw = np.linalg.norm(w)
                 if nw > 0.17 and len(basis) < 3:                    # more than 10 degrees from the directions so far
+                    # u.v = g and u.b = g_b for the earlier ones: u.w = g - sum (v.b) g_b
+                    gb.append((g - sum((v @ b) * x for b, x in zip(basis, gb))) / nw)
                     basis.append(w / nw)
             r = len(basis)
             if r == 0:
                 continue
             if r == 3:
+                M = np.array(basis)                                 # u = M^-1 [g_b]: the node's whole displacement
+                u = np.linalg.solve(M, np.array(gb))
+                for k in range(3):
+                    gval[3 * n + k] = float(u[k])
                 fixed.extend((3 * n, 3 * n + 1, 3 * n + 2))
                 continue
+            for k in range(r):
+                gval[3 * n + k] = float(gb[k])
             if r == 1:
                 t = np.eye(3)[int(np.argmin(np.abs(basis[0])))]
                 t = t - (t @ basis[0]) * basis[0]
@@ -508,7 +564,9 @@ class Constraints:
         cols = np.concatenate([keep, np.tile((3 * nodes[:, None] + np.arange(3)), (1, 3)).ravel() if len(nodes) else rot])
         vals = np.concatenate([np.ones(len(keep)), np.array(blocks, dtype=float).reshape(-1) if blocks else np.zeros(0)])
         Q = sp_.coo_matrix((vals, (rows, cols)), shape=(ndof, ndof)).tocsr()
-        return Q, np.array(sorted(set(fixed)), dtype=np.int64)
+        fixed = np.array(sorted(set(fixed)), dtype=np.int64)
+        self.g = np.array([gval.get(int(k), 0.0) for k in fixed], float)
+        return Q, fixed
 
 
 def _amg(A, B):
@@ -524,6 +582,7 @@ class System:
     def __init__(self, space: Space, K, con: Constraints, cancelled=None):
         self.sp, self.K = space, K
         self.Q, self.fixed = con.build()
+        self.g = con.g if len(con.g) == len(self.fixed) else np.zeros(len(self.fixed))
         free = np.ones(space.ndof, bool)
         free[self.fixed] = False
         self.free = np.where(free)[0]
@@ -592,19 +651,28 @@ class System:
         return x
 
 
-def solve_static(system: System, f: np.ndarray) -> dict:
-    """Displacement for the load vector f, with the reactions at the supports and the balance of forces."""
+def solve_static(system: System, f: np.ndarray, K_solid=None) -> dict:
+    """Displacement for the load vector f, with the reactions at the supports and the balance of forces. A prescribed
+    displacement (system.g) is applied by lifting: u = u0 + Q x with u0 carrying the held values. K_solid: the
+    stiffness of the part alone when system.K also holds elastic supports (springs), so that the springs' forces count
+    as reactions in the balance."""
     if system.n == 0:
         raise SolveError("Every node is fixed: nothing can move.")
-    x = system.solve(system.restrict(f))
-    u = system.expand(x)
-    r = system.K @ u - f                                         # reaction forces: zero at free unknowns
+    u0 = None
+    if np.any(system.g):
+        ul = np.zeros(system.sp.ndof)
+        ul[system.fixed] = system.g
+        u0 = system.Q @ ul
+    b = system.restrict(f if u0 is None else f - system.K @ u0)
+    x = system.solve(b)
+    u = system.expand(x) + (0.0 if u0 is None else u0)
+    r = (system.K if K_solid is None else K_solid) @ u - f       # reaction forces: zero at free unknowns
     R = r.reshape(-1, 3).sum(axis=0)
     F = f.reshape(-1, 3).sum(axis=0)
     X = system.sp.X
     Mr = np.cross(X, r.reshape(-1, 3)).sum(axis=0)
     Mf = np.cross(X, f.reshape(-1, 3)).sum(axis=0)
-    scale = max(np.abs(f).sum(), 1e-300)
+    scale = max(np.abs(f).sum() if np.any(f) else 0.5 * np.abs(r).sum(), 1e-300)   # loads, or (a displacement only) reactions
     L = max(np.ptp(X, axis=0).max(), 1e-300)
     return {"u": u, "reaction": R, "applied": F, "energy": 0.5 * float(u @ (system.K @ u)),
             "force_residual": float(np.linalg.norm(R + F) / scale),

@@ -109,7 +109,7 @@ def run(studio, p: dict, vary: list, objective: dict, constraints: list, budget:
             k = tuple(r["changes"][a["key"]] for a in axes)
             if r["ok"]:
                 met = r["metrics"]
-                met.pop("solid_mass_g", None)            # the kernel's is at a fixed 1.24 g/cm3: the design's own here
+                met.pop("solid_mass_g", None)            # only ever the design's own material's mass
                 if mass is not None:
                     met["solid_mass_g"] = met["volume_cm3"] * mass["g_cm3"]
                 if any(m.startswith("fit") for m, _, _ in cons) or target.startswith("fit"):

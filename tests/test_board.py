@@ -373,6 +373,58 @@ class OnTheKernel(unittest.TestCase):
         png = render.render_png(render.posed(r, "assembled"), [], "iso", size=(320, 240))
         self.assertTrue(png.startswith(b"\x89PNG"))
 
+    def test_3bb_the_board_rides_in_the_glb_and_the_photo(self):
+        import struct
+        from form import photo
+        from form.adapters import blender as bl
+        st = self.st
+        job = st.run_sync(self.pid, ["geometry", "exports"])
+        self.assertEqual(job["state"], "done", job.get("error"))
+        p = st.load(self.pid)
+        keys = st.keys(p)
+        ex = st.read(p, "exports", keys["exports"])
+        self.assertTrue(ex.get("board"), ex.get("unavailable"))
+        roles = {x["role"] for x in ex["board"]["parts"]}
+        self.assertTrue({"pcb", "parts", "connectors", "pads"} <= roles, roles)
+        d = st.apath(p, "exports", keys["exports"])
+        glb = (d / ex["files"]["glb"]["name"]).read_bytes()
+        jl = struct.unpack_from("<I", glb, 12)[0]
+        g = json.loads(glb[20:20 + jl])
+        names = [n["name"] for n in g["nodes"]]
+        self.assertIn("board_pcb", names)
+        scene = g["scenes"][g.get("scene", 0)]["nodes"]
+        self.assertTrue(all(names.index(f"board_{r}") in scene for r in roles))
+        mats = {m["name"] for m in g["materials"]}
+        self.assertIn("Board · Board", mats)
+        # the board sits inside the box as exported: its slab within the part's own bounds (glTF Y-up metres)
+        part = g["accessors"][g["meshes"][g["nodes"][0]["mesh"]]["primitives"][0]["attributes"]["POSITION"]]
+        pcb = g["accessors"][g["meshes"][g["nodes"][names.index("board_pcb")]["mesh"]]["primitives"][0]["attributes"]["POSITION"]]
+        for i in range(3):
+            self.assertGreaterEqual(pcb["min"][i], part["min"][i] - 1e-6)
+            self.assertLessEqual(pcb["max"][i], part["max"][i] + 1e-6)
+        # the photo is given the board's meshes, each in its own finish, with no layer lines
+        parts = photo.board_parts(st, p, keys, ex)
+        self.assertEqual({x["role"] for x in parts}, roles)
+        self.assertTrue(all(Path(x["stl"]).is_file() for x in parts))
+        stl = d / ex["files"]["stl"]["name"]
+        spec = bl.build_job(stl, Path(TMP) / "x.png", zones=[{"stl": str(stl), "finish": None, "color": None}] + parts)
+        boards = [x for x in spec["parts"] if not x["layer"]]
+        self.assertEqual(len(boards), len(parts))
+        self.assertEqual({x["finish"]["id"] for x in boards} & {"metal"}, {"metal"})       # pads and shells: metal
+        # a new drawing of the board (placed or routed again) makes the exports again
+        before = keys["exports"]
+        f = api.board_dir(st, self.pid) / "board-view.json"
+        f.write_text(f.read_text(encoding="utf-8") + " ", encoding="utf-8")
+        self.assertNotEqual(st.keys(st.load(self.pid))["exports"], before)
+
+    def test_3bc_board_check_groups_what_is_left_with_its_fix(self):
+        out = api.checks(self.st, self.st.load(self.pid), None, kicad=False)
+        f = out["findings"]
+        self.assertIn("groups", f)
+        self.assertEqual(f["total"], sum(g["count"] for g in f["groups"]))
+        self.assertTrue(all(g["fix"] for g in f["groups"]))
+        self.assertIn("left on the board", out["headline"])
+
     def test_3c_placing_the_parts_never_rewrites_the_enclosure(self):
         from form.board import k2
         st = self.st

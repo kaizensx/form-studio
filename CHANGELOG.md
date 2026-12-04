@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+### Boards that come out clean
+
+- Placement and routing leave the silkscreen clean too: each part's reference that lands over a pad, over another reference or at the board edge is moved to the nearest free spot around its courtyard (smaller down to 0.8 mm when that is what fits, the fab layer when nothing does, said so). On a packed board this was most of the 9 to 20 findings KiCad's DRC gave. Courtyards keep the board's own copper-to-edge clearance; vias stay out of pads of every net.
+- Parts are no longer placed in a keep-out area that forbids tracks on their side: a pad there could never be wired, and KiCad's DRC reported its net unconnected. Checked with KiCad 10.0.8's own DRC after placing and routing a netlist-built board and the synthetic test boards: what is left is only KiCad not finding the test boards' made-up footprint library.
+- `board_place`, `board_route` and `board_check(what="board")` return `findings`: everything left on the board grouped by type (copper, edge, holes, courtyards, silkscreen, dangling tracks and vias, and KiCad's DRC rows when it ran), each group with its count, examples, who found it and the fix.
+
+### Refinement on slow machines
+
+- Refinement's time budgets follow the machine's measured pace: a run, a round and a batch of proposals get at least three times the design's own build time per candidate (two rounds for a run, capped at 4 minutes for CAD). On a slow Windows runner the fixed 20 s kept the quick material zones and silently lost the fillet hierarchy. A candidate the time still runs out on is listed under `not_tried` ("not tried: over budget", with the design's build time), never counted as a gate failure or a miss in the ledger; operators left untried when a run's time ends are listed the same way.
+
+### Lithophanes in seconds
+
+- A lithophane (62,780 triangle faces) is made in about 5 s and edited in about 3 s, from 26 s and 21 s on the same Mac (a minute on a slower one). A mesh body is now read by the triangles it was made from (checked on a sample of its faces): no OCCT validity check on each stage (meaningless for a mesh), no volume integration (its triangles give volume, area and centre of mass exactly), and the picture is told from the frame by the triangles each stage had instead of a face-by-face surface test. The template is a mesh design (`mesh = True`: STL and 3MF, no STEP of 60,000 faces). The thickness at every sample is unchanged (tested to 1e-9 mm). Gyroids and imported meshes gain the same.
+
+### Strength studies: moments, bearings, springs, load cases, brittle materials
+
+- New loads: `moment` (a couple on faces: a shaft's torque gives T r / J, a beam's end moment M c / I, and no net force), `remote_force` (a force at a point off the part, carried as the force and its couple) and `bearing` (a pin on a bore: the cosine pressure on the half facing the load, peak pressure reported). A moment was refused before and had to be modelled as two forces.
+- New supports: `displacement` (a face moved by a given vector, the force it takes in `reactions`) and `spring` (an elastic support per mm² or for the whole face). Every result now lists the force each support carries.
+- Load cases: `load_cases=[{"name", "loads"}]` solves each case alone; the lowest safety factor governs and is named, with every case's numbers beside it. `get_strength_study(study=["a", "b"])` reads saved studies the same way, and a search's `fea.safety_factor` constraint can take several studies.
+- Brittle materials (cast iron, glass, ceramics, resin prints, or `"brittle": true`) are judged by the largest principal stress against the ultimate tensile strength and the smallest against `ucs_MPa` (Rankine), with von Mises beside it; `criterion` chooses. Refinement continues until the governing criterion's own peak settles.
+- Eight new verification cases (shaft torsion, pure moment, remote force, bearing, spring, prescribed displacement, brittle torsion, two load cases) pass against closed form; docs/STRENGTH.md has the table.
+
+### The board in photos and exports
+
+- A design made around a circuit board now carries the board into its GLB export (one node per material: board, components, connector shells, tracks, pads, marked not printed) and into render_photo (each in its own finish: gloss solder mask, metal pads and shells, no layer lines), placed in the box as the part is exported. A board placed or routed again makes the exports again.
+
+### Mass by the design's material everywhere
+
+- Make it lighter and inverse design no longer weigh a part at PLA's 1.24 g/cm³ when no material is set. Inverse design uses the study's or the design's material and refuses a search on `mass_g`, `solid_mass_g` or `cost` without one (set_appearance first, or search on `volume_cm3`). Make it lighter uses the design's material, else the slicer's filament preset; with neither it ranks candidates by volume, shows no grams and asks for the material. The kernel's batch evaluation no longer returns a fixed-density mass at all.
+
 ### Strength, cost and sheet metal say what they used
 
 - Strength studies read every key they are given, or refuse it by name: a misspelt support type (`"typ": "roller"`) was solved as a fixed support, a `"unit": "bar"` on a pressure was read as MPa, a `"moment"` on a force was dropped, and a material's `"yield"` or `"E"` (not `yield_MPa`, `E_GPa`) left the library's number in place; `yield_MPa = -5` was accepted. Now each is refused with the accepted keys and the closest name. A given `uts_MPa` is the strength when no yield strength is given (a factor against breaking, said so).

@@ -262,4 +262,60 @@ def companion(st, p: dict) -> dict | None:
             "rot_x_deg": 0, "meshes": v["meshes"], "edges": v.get("edges", "")}
 
 
+# how each part of the board looks in a photo (form/adapters/blender.py FINISHES) and in a GLB (metallic, roughness)
+FINISH = {"pcb": "gloss", "copper": "gloss", "pads": "metal", "parts": "matte", "connectors": "metal", "unknown": "matte"}
+PBR = {"pcb": (0.0, 0.35), "copper": (0.0, 0.35), "pads": (1.0, 0.3), "parts": (0.0, 0.6), "connectors": (1.0, 0.35),
+       "unknown": (0.0, 0.7)}
+_SHA: dict = {}
+
+
+def fingerprint(st, p: dict) -> str | None:
+    """The SHA-256 of the board drawing a design's exports carry (None: no board, or none drawn yet). Part of the
+    exports' key, so a board placed or routed again is exported again with it."""
+    if not p.get("board"):
+        return None
+    from .api import board_dir
+    f = board_dir(st, p["id"]) / FILE
+    try:
+        stt = f.stat()
+    except OSError:
+        return None
+    k = (str(f), stt.st_mtime_ns, stt.st_size)
+    if k not in _SHA:
+        import hashlib
+        if len(_SHA) > 64:
+            _SHA.clear()
+        _SHA[k] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return _SHA[k]
+
+
+def export_meshes(st, p: dict, frame) -> list:
+    """The board's meshes moved as the exported part is (frame: 3x4, the design frame -> the export's, from the
+    kernel's export): [{"role", "label", "color", "finish", "metallic", "roughness", "P" (n, 3) mm, "T" (t, 3)}].
+    [] when the design has no board drawing."""
+    import base64
+
+    import numpy as np
+    if not p.get("board") or frame is None:
+        return []
+    from .api import board_dir
+    try:
+        v = json.loads((board_dir(st, p["id"]) / FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    M = np.asarray(frame, dtype=np.float64)
+    out = []
+    for m in v.get("meshes") or []:
+        P = np.frombuffer(base64.b64decode(m["positions"]), dtype=np.float32).reshape(-1, 3).astype(np.float64)
+        T = np.frombuffer(base64.b64decode(m["indices"]), dtype=np.uint32).reshape(-1, 3).astype(np.int64)
+        if not len(T):
+            continue
+        role = m.get("role") or "parts"
+        met, rough = PBR.get(role, (0.0, 0.6))
+        out.append({"role": role, "label": m.get("label") or LABELS.get(role, role), "color": m.get("color") or COLORS["parts"],
+                    "finish": FINISH.get(role, "matte"), "metallic": met, "roughness": rough,
+                    "P": P @ M[:, :3].T + M[:, 3], "T": T})
+    return out
+
+
 KERNEL_OPS = {"board_view": op_board_view}

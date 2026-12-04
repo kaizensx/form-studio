@@ -302,6 +302,54 @@ class TestSearch(unittest.TestCase):
         self.assertEqual(r["stopped"], "time budget spent")
         self.assertLess(len(r["rounds"]), engine.DEPTH)
 
+    def test_the_budget_scales_with_this_machines_pace(self):
+        self.assertEqual(engine.scaled_budget(20, None), 20)                       # no pace measured: unchanged
+        self.assertEqual(engine.scaled_budget(20, 0.5, n=6, workers=2), 20)        # a quick design: the default holds
+        slow = engine.scaled_budget(20, 6.0, n=6, workers=2, rounds=2)             # 6 s a build, 3 waves, 2 rounds
+        self.assertAlmostEqual(slow, engine.PACE_BUILDS * 6.0 * 3 * 2)
+        self.assertEqual(engine.scaled_budget(20, 600.0), engine.PACE_CAP_S["cad"])
+        self.assertEqual(engine.scaled_budget(300, 600.0, "game"), engine.PACE_CAP_S["game"])
+
+    def test_a_candidate_the_time_ran_out_on_is_not_tried_never_a_miss(self):
+        class Slow(StubEvaluator):
+            base_build_s, workers = 4.0, 1
+
+            def evaluate(self, sources, timeout=None):
+                self.timeouts = getattr(self, "timeouts", []) + [timeout]
+                out = super().evaluate(sources, timeout)
+                return [engine.Evaluation(ok=False, error=engine.OVER_BUDGET) if "slow_fillets" in src else e
+                        for src, e in zip(sources, out)]
+        ops = [StubOp("slow_fillets", ["silhouette"], {"silhouette": 0.3}), StubOp("zones", ["blob"], {"blob": 0.2})]
+        led = ledger.Ledger.memory()
+        ev = Slow()
+        r = engine.search(design(), ev, ops=ops, ledger=led, budget_s=20)
+        nt = [x for x in r.get("not_tried") or [] if x["operator"] == "slow_fillets"]
+        self.assertTrue(nt, r)
+        self.assertTrue(nt[0]["why"].startswith("not tried: over budget"))
+        self.assertIn("4.0 s to build here", nt[0]["why"])
+        self.assertNotIn("slow_fillets", r["strikes"])                             # not judged: no strike
+        self.assertNotIn("slow_fillets", [x["operator"] for x in r["rejected"]])
+        self.assertEqual(led.row(design().product_class, r["style"], "slow_fillets")["tries"], 0)   # no miss
+        # the run had the time this pace needs (20 s was too little), and a round's wait was scaled too
+        self.assertGreaterEqual(r["budget_s"], engine.PACE_BUILDS * 4.0 * engine.PER_ROUND * engine.PACE_ROUNDS - 1e-9)
+        self.assertGreaterEqual(max(t for t in ev.timeouts[1:] if t is not None), engine.PACE_BUILDS * 4.0)
+
+    def test_ops_left_when_the_time_runs_out_are_listed(self):
+        t = [0.0]
+
+        def clock():
+            t[0] += 7.0
+            return t[0]
+        ops = [StubOp(f"op_{i}", ["silhouette"], {"silhouette": 0.2}) for i in range(8)]
+        r = engine.search(design(), StubEvaluator(), ops=ops, ledger=ledger.Ledger.memory(), budget_s=20,
+                          clock=clock, per_round=2)
+        self.assertEqual(r["stopped"], "time budget spent")
+        left = {x["operator"] for x in r.get("not_tried") or []}
+        self.assertTrue(left)
+        self.assertTrue(all("over budget" in x["why"] for x in r["not_tried"]))
+        tried = {c["operator"] for rd in r["rounds"] for c in rd["candidates"]}
+        self.assertFalse(left & tried)
+
     def test_beam_limits(self):
         ops = [StubOp(f"op_{i}", ["silhouette"], {"silhouette": 0.2}) for i in range(10)]
         ev = StubEvaluator()
