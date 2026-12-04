@@ -860,7 +860,8 @@ _daily_lock = threading.Lock()
 
 def start(cfg, ready=lambda: True, spawn=None) -> bool:
     """At engine start, in the background: the anonymous daily count (form/ping.py; ready() says whether this start
-    went well), the daily statistics batch (when shared) and the tuning pack (form/tuning.py).
+    went well), the daily statistics batch (when shared), the tuning pack (form/tuning.py) and Form Studio Live
+    (form/live: its own switches, not the statistics consent; the fetch sends nothing).
 
     One thread per process, however many engines (Setup) are made: a later call only hands it the newer settings.
     Nothing starts with FORM_NO_STATS_THREAD=1, nor in a test or CI process (form.test_run) unless the caller passes
@@ -904,6 +905,11 @@ def _loop() -> None:
         try:
             from . import tuning
             tuning.refresh(cfg)
+        except Exception:                             # noqa: BLE001
+            pass
+        try:                                          # Form Studio Live: at most once a day, no id (form/live)
+            from . import live
+            live.refresh(cfg)
         except Exception:                             # noqa: BLE001
             pass
         time.sleep(3600)

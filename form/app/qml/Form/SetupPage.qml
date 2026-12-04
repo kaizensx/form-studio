@@ -48,11 +48,14 @@ Column {
     function loadInv(refresh) { return Store.get("/setup/inventory" + (refresh ? "?refresh=1" : "")).then(function (r) { sp.inv = r; return r }, function () {}) }
     function loadPlan() { sp.planLoading = true; return Store.get("/setup/plan").then(function (r) { sp.plan = r; sp.planLoading = false; return r }, function (e) { sp.planLoading = false; Store.fail(e) }) }
     function loadHealth() { return Store.get("/setup/doctor").then(function (r) { sp.health = r }, function () {}) }
+    // Form Studio Live (form/live): one line, what is in use and when it was checked
+    property var live: null
+    function loadLive() { return Store.get("/live").then(function (r) { sp.live = r }, function () {}) }
     function loadApp() { return Store.get("/updates/app").then(function (r) { sp.app = r }, function () {}) }
     function loadMods(force) { return Store.get("/updates/modules" + (force ? "?force=1" : "")).then(function (r) { sp.mods = r }, function () {}) }
     function loadNet() { return Store.get("/network").then(function (r) { sp.netInfo = r }, function () {}) }
     function loadBundle() { return Store.get("/setup/bundle").then(function (r) { sp.bundle = r }, function () {}) }
-    Component.onCompleted: { loadInv(false); loadPlan(); loadHealth(); loadApp(); loadMods(false); loadNet(); loadBundle(); if (!Store.update) Store.checkUpdates(false) }
+    Component.onCompleted: { loadInv(false); loadPlan(); loadHealth(); loadApp(); loadLive(); loadMods(false); loadNet(); loadBundle(); if (!Store.update) Store.checkUpdates(false) }
     Connections { target: Store; function onInstallingChanged() { if (!Store.installing) { sp.loadPlan(); sp.loadInv(true); sp.loadHealth() } } }
     Timer { interval: 1200; repeat: true; running: (!!sp.health && sp.health.running) || (!!sp.bundle && sp.bundle.running) || (!!sp.app && !!sp.app.job && sp.app.job.state === "running")
         onTriggered: { if (sp.health && sp.health.running) sp.loadHealth(); if (sp.bundle && sp.bundle.running) sp.loadBundle(); if (sp.app && sp.app.job && sp.app.job.state === "running") sp.loadApp() } }
@@ -143,7 +146,7 @@ Column {
         return it.state === "broken" ? "Broken" : it.state === "update" ? "Needs update" : it.status === "have" ? "Ready" : "Not installed" }
     function rowLine(it) {
         var s = sp.stepOf(it.id)
-        if (s && s.state === "failed") return s.message
+        if (s && s.state === "failed") return s.message + (s.remedy ? " " + s.remedy.message + (s.remedy.hint ? " " + s.remedy.hint : "") : "")
         return it.why }
     Group { title: "What you need"; objectName: "setupPlanGroup"
         sub: "From what you make: what Form Studio is set up for, your printers and the designs you have (boards, assemblies, strength studies). Sizes are this computer's; times use " + (sp.plan && sp.plan.speed.measured ? "the speed your last downloads ran at." : "an assumed 8 MB/s until a download is measured.")
@@ -293,6 +296,12 @@ Column {
                 Btn { objectName: "setupRollback"; small: true; kind: "quiet"; icon: "rotate_ccw"; text: "Roll back"
                     enabled: sp.closing === ""
                     onClicked: run(function () { return sp.restartFor("/updates/rollback") }) } } }
+        Plate { objectName: "setupLive"; visible: !!sp.live
+            Line { title: "Form Studio Live"; dot: sp.live && sp.live.source === "live" ? Theme.datum : Theme.ink3
+                line: !sp.live ? "" : (sp.live.line || "Bundled guidance is in use.") + " Signed guidance and fixes for known errors, checked once a day; nothing about you is sent."
+                Btn { objectName: "setupLiveCheck"; small: true; kind: "quiet"; icon: "refresh_cw"; text: "Check now"; visible: !!sp.live && sp.live.enabled
+                    onClicked: run(function () { return Store.post("/live/refresh", {}).then(function (r) { sp.live = r; liveAgain.restart() }, Store.fail) }) }
+                Timer { id: liveAgain; interval: 4000; onTriggered: sp.loadLive() } } }
         Plate { objectName: "setupModuleUpdates"
             Line { title: "Modules"; dot: sp.mods && sp.mods.allowed && sp.mods.allowed.length ? Theme.datum : Theme.pass
                 line: !sp.mods ? "Reading…" : !sp.mods.offered ? "The modules this version pins (" + sp.mods.using + ") are the newest it may use."

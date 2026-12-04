@@ -192,6 +192,19 @@ def beauty_protocol(message: str, adapter=None) -> str:
     return BEAUTY.format(words=", ".join(f"“{w}”" for w in hit["words"][:5]), t=tool_ref(adapter, ""))
 
 
+def _live_remedy(mode: str, adapter, text: str) -> dict | None:
+    """A Form Studio Live remedy for a chat error (form/live/remedy.py), shaped as Adapter.explain's answer with
+    "remedy": {id, message, hint, action, live} for the error card's button; None when none matches."""
+    try:
+        from .live import remedy
+        got = remedy.find("chat", text, adapter=getattr(adapter, "id", "") or "", mode=mode)
+    except Exception:                                    # noqa: BLE001
+        got = None
+    if not got:
+        return None
+    return {"message": got["message"], "hint": got["hint"], "kind": "remedy", "remedy": remedy.public(got)}
+
+
 def system_prompt(cfg: dict, project: str | None, adapter=None, message: str = "") -> str:
     """The instructions every in-app agent gets: its sandbox (said plainly, so it does not spend steps finding out),
     the project on the page, and whether this person prints at all. Claude Code also gets the prefix its tool list
@@ -209,6 +222,8 @@ def system_prompt(cfg: dict, project: str | None, adapter=None, message: str = "
                 "printing, slicing or filament unless they ask.")
     box = getattr(adapter, "sandbox", "") or SANDBOX
     text = PROMPT.format(project=project or "none (start a new one if asked)", printing=note, sandbox=box)
+    from .live import overlay as _live            # Form Studio Live: appended after .format, never formatted (T1)
+    text += _live.prompt_append(getattr(adapter, "id", "") or "")
     text += knowledge_lines(cfg, project)
     if getattr(adapter, "tool_prefix", ""):
         text += TOOL_NAMES.format(p=adapter.tool_prefix)
@@ -1248,15 +1263,18 @@ class Chat:
                         break
                     if not job.error:
                         job.error = err_text.strip()[-800:] or f"{adapter.label} exited with code {rc}"
-                        known = self._limit(job, job.error + " " + err_text) or self._explain(adapter, job.error) or compat.diagnose(
+                        said = job.error + " " + err_text
+                        known = self._limit(job, said) or _live_remedy("override", adapter, said) \
+                            or self._explain(adapter, job.error) or compat.diagnose(
                             adapter.id, adapter.label, exe, rc, err_text, job.unread,
-                            sum(1 for e in job.events[n0:] if e["t"] in ("start", "text", "tool", "end")), __version__)
+                            sum(1 for e in job.events[n0:] if e["t"] in ("start", "text", "tool", "end")), __version__) \
+                            or _live_remedy("fallback", adapter, said)
                         if known:                                   # a known failure, said plainly with the fix inside FORM
                             job.error = known["message"]
                             self._add(job, {"t": "error", "text": known["message"], "hint": known.get("hint", ""),
                                             **({k: known[k] for k in ("kind", "agent", "until") if known.get(k)}
                                                if known.get("kind") == "usage_limit" else
-                                               {k: known[k] for k in ("kind", "link", "agent") if known.get(k)})})
+                                               {k: known[k] for k in ("kind", "link", "agent", "remedy") if known.get(k)})})
                         else:
                             self._add(job, {"t": "error", "text": job.error})
                     self._forget_session(job, n0)
@@ -1438,8 +1456,14 @@ class Chat:
                     job.state = "failed"
                 job.net_error = ""
             elif failure:
+                said = f"{failure.get('message', '')} {failure.get('detail', '')}"
+                known = _live_remedy("override", adapter, said) or (
+                    None if failure.get("hint") else _live_remedy("fallback", adapter, said))
+                if known:                                    # Form Studio Live: a published explanation of this error
+                    failure = {**failure, "message": known["message"], "hint": known["hint"], "remedy": known["remedy"]}
                 job.error = failure["message"]
-                self._add(job, {"t": "error", "text": failure["message"], "hint": failure.get("hint", "")})
+                self._add(job, {"t": "error", "text": failure["message"], "hint": failure.get("hint", ""),
+                                **({"remedy": failure["remedy"]} if failure.get("remedy") else {})})
                 job.state = "failed"
             elif self._gate(job):
                 return self._run_inline(job, adapter, again=True)
@@ -1598,11 +1622,12 @@ class Chat:
                         self._add(job, {"t": "error", "text": card["message"], "hint": card["hint"], "kind": "usage_limit",
                                     "agent": card["agent"], "until": card["until"], "again": card.get("again")})
                 elif err:
-                    known = self._explain(adapter, str(err))    # a known failure (a sign-in, an account), said plainly
+                    known = _live_remedy("override", adapter, str(err)) or self._explain(adapter, str(err)) \
+                        or _live_remedy("fallback", adapter, str(err))  # a known failure, said plainly
                     if known:
                         job.error = known["message"]
                         self._add(job, {"t": "error", "text": known["message"], "hint": known.get("hint", ""),
-                                        **{k: known[k] for k in ("kind", "link", "agent") if known.get(k)}})
+                                        **{k: known[k] for k in ("kind", "link", "agent", "remedy") if known.get(k)}})
                     else:
                         job.error = str(err)
                         self._add(job, {"t": "error", "text": job.error})

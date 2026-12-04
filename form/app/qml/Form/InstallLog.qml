@@ -80,12 +80,19 @@ Column {
                     readonly property var help: modelData.help || ({})
                     Txt { width: parent.width; font.weight: Theme.wMedium; text: lg.label(fr.modelData) }
                     Txt { width: parent.width; kind: "fine"; tone: 2; text: fr.modelData.message || "It did not finish." }
+                    // a Form Studio Live remedy for this failure: what it means and the one thing to do
+                    Row { objectName: "installRemedyLine"; visible: !!fr.modelData.remedy; width: parent.width; spacing: 8
+                        Tag { id: rtag; text: "updated guidance"; anchors.top: parent.top }
+                        Txt { width: parent.width - rtag.width - 8; kind: "fine"
+                            text: fr.modelData.remedy ? fr.modelData.remedy.message + (fr.modelData.remedy.hint ? " " + fr.modelData.remedy.hint : "") : "" } }
                     Repeater { model: fr.help.commands || []
                         Rectangle { required property var modelData; width: fr.width; height: fcmd.implicitHeight + 16; radius: Theme.rSm; color: Theme.glassWell; border.color: Theme.rule
                             Txt { id: fcmd; x: 10; y: 8; width: parent.width - 96; mono: true; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; text: parent.modelData }
                             Btn { small: true; kind: "quiet"; icon: "copy"; text: "Copy"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
                                 onClicked: { Bridge.copy(parent.modelData); Store.toast("Copied the command") } } } }
                     Row { spacing: 8
+                        // its own Retry is beside it: a remedy's "retry" shows no second one (RemedyBtn.retryable false)
+                        RemedyBtn { objectName: "installRemedy"; remedy: fr.modelData.remedy || null; surface: "setup"; kind: "default" }
                         Btn { objectName: "installRetry"; small: true; kind: lg.failedSteps.length > 1 ? "quiet" : "primary"; icon: "refresh_cw"; text: "Retry"
                             enabled: !Store.installing; onClicked: lg.retry([fr.modelData.id]) }
                         Btn { objectName: "installFailedSkip"; small: true; kind: "quiet"; text: "Skip"

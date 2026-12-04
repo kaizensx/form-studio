@@ -211,6 +211,14 @@ def _d_library(cfg, ctx) -> Found:
     if not st["ours"]:
         return Found("ok", f"A library built on this computer ({rows}), in {folder}", path=str(folder))
     new = library_pack.cached_latest().get("version", "")
+    try:                                                 # Form Studio Live: a minimum library version (a pointer only)
+        from ..live import overlay
+        floor = (overlay.pointers().get("library_min_tag") or "").lstrip("v")
+    except Exception:                                    # noqa: BLE001
+        floor = ""
+    if floor and library_pack.newer(floor, st["version"]):
+        return Found("warn", f"Version {st['version']} installed; {floor} or newer "
+                     "is needed for current fixes. Update downloads it.", version=st["version"], path=str(folder))
     if library_pack.newer(new, st["version"]):
         return Found("warn", f"Version {st['version']} installed; {new} is available. Update downloads it.",
                      version=st["version"], path=str(folder))

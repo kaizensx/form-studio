@@ -63,7 +63,9 @@ KINDS = ("tool", "build", "export", "refine_keep", "refine_undo", "route", "feat
          # design outcomes (form/usage_signal.py)
          "design", "proof", "feature_fail", "feature_retry", "topic", "pick", "undo", "physical", "chat",
          # problems (form/crash.py) and how the app is used (form/usage_app.py)
-         "crash", "app")
+         "crash", "app",
+         # Form Studio Live (form/live): a remedy shown, or its button pressed (item: the remedy id)
+         "live")
 TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9_.+:-]{0,47}$")
 _lock = threading.Lock()
 _size: contextvars.ContextVar = contextvars.ContextVar("form_usage_size", default=None)
