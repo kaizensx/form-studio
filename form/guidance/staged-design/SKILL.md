@@ -33,7 +33,7 @@ concept the person picks.
    and the section it returns before adding anything. Use the plan's feature ids as they are: in Form Studio's chat
    the person watches the plan tick, a step is done when the call that names its feature succeeds (the skeleton:
    the plan's first `create_design()`), and a feature a partial build left out is marked failed with the reason.
-5. **One feature at a time.** `add_feature(kind="code")` per plan step; give the feature that owes a requirement
+5. **One feature at a time.** `edit_design(ops=[{"op": "insert", "feature": ...}])` per plan step; give the feature that owes a requirement
    `expects=[...]` so a miss fails there, with measured against wanted. A failure comes back diagnosed: apply the
    first fix with `edit_design()` (one op, one build) or `repair_feature()`, retry at most twice, then defer it and
    list it. A risky step with several constructions: `build_candidates()`. The ladder: the failure-recovery skill.

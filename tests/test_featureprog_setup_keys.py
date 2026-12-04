@@ -162,11 +162,17 @@ class DerivedSolids(unittest.TestCase):
         self.assertEqual(_cls("    solids = 20\n").solids, 20)               # skeleton first: parts not written yet
         self.assertEqual(_cls("    solids = 20\n", ", suppressed=True").solids, 8)
 
-    def test_no_parts_on_the_first_feature_keeps_solids(self):
-        ns: dict = {}
-        exec(compile(PARTS.replace("SOLIDS", "    solids = 5\n").replace('("Shell", parts=1)', '("Shell")')
-                     .replace("SUP", ""), "<parts>", "exec"), ns)
-        self.assertEqual(ns["Design"].solids, 5)
+    def test_no_parts_on_the_first_feature_is_one_body(self):
+        def solids(text):
+            ns: dict = {}
+            exec(compile(text, "<parts>", "exec"), ns)
+            return ns["Design"].solids
+        no_first = PARTS.replace('("Shell", parts=1)', '("Shell")')
+        self.assertEqual(solids(no_first.replace("SOLIDS", "    solids = 5\n").replace("SUP", "")), 14)
+        self.assertEqual(solids(no_first.replace("SOLIDS", "").replace("SUP", ", suppressed=True")), 2)
+        self.assertEqual(solids(no_first.replace("SOLIDS", "    solids = 20\n").replace("SUP", "")), 20)
+        nothing = no_first.replace('("Lid", parts=1)', '("Lid")').replace('parts=12SUP', '')
+        self.assertEqual(solids(nothing.replace("SOLIDS", "    solids = 5\n")), 5)     # no parts= anywhere: as declared
 
     def test_preflight_agrees(self):
         def rows(text):
@@ -176,7 +182,7 @@ class DerivedSolids(unittest.TestCase):
         sup = PARTS.replace("SOLIDS", "    solids = 2\n").replace("SUP", ", suppressed=True")
         self.assertEqual(rows(sup), [])
         no_first = PARTS.replace("SOLIDS", "    solids = 3\n").replace('("Shell", parts=1)', '("Shell")').replace("SUP", "")
-        self.assertEqual([f["severity"] for f in rows(no_first)], ["error"])
+        self.assertEqual([f["severity"] for f in rows(no_first)], ["note"])     # solids follows: 1 + 1 + 12
 
 
 if __name__ == "__main__":

@@ -75,7 +75,7 @@ class PlanCheck(unittest.TestCase):
         s = r["plan"]["steps"]
         self.assertEqual([x["id"] for x in s], ["skirt", "grip", "bore"])
         self.assertEqual(s[0]["call"]["tool"], "create_design")
-        self.assertEqual(s[1]["call"]["tool"], "add_feature")
+        self.assertEqual(s[1]["call"]["tool"], "edit_design")
         self.assertEqual(s[1]["risk"], "high")
         self.assertEqual(s[1]["call"]["alternative"]["tool"], "build_candidates")
         self.assertIn("craft.MeshTexture", s[1]["fallback"])

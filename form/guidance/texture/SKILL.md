@@ -25,7 +25,7 @@ FORM tools: `texture()`, `design_guide()`, `add_feature()`, `edit_design()`, `re
    Set the look with it: a carbon texture needs `{"finish": "carbon", "color": "#2a2c30"}` on those features in
    the design's `appearance` method (carbon and weave get it by default when the design names none; wood gets oak). Relief alone in
    clay grey reads as rough plastic, not as the material asked for.
-4. A B-rep texture is its own feature, added last with `add_feature(kind="code", role="finish")`, so it can be
+4. A B-rep texture is its own feature, added last with `edit_design(ops=[{"op": "insert", "feature": ..., "role": "finish"}])`, so it can be
    removed or retried without touching the rest. Keep logo fields, seal faces and mating faces smooth, and leave the
    wall under a cut texture its minimum plus the cut depth (`craft.finish_cut`).
 5. Look at it in `render_photo()` close-ups; the six-view sheet is too coarse for fine texture. Do not deepen it past

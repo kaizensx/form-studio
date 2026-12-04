@@ -8,9 +8,10 @@ An op is a dict with "op" and one target:
 
     {"op": "replace", "feature": "holes", "code": "def holes(self, v, body): ..."}     one feature method
     {"op": "replace", "def": "poly", "code": "def poly(pts, L): ..."}                  a helper or another method
-    {"op": "replace", "find": "amount=L", "with": "amount=-L"}                        exact text, found once
+    {"op": "replace", "find": "amount=L", "with": "amount=-L"}                        text found once (see find_replace)
     {"op": "insert",  "feature": "ribs", "code": "...", "after": "body", "label": "Ribs", "role": "structure"}
-    {"op": "insert",  "def": "ring", "code": "def ring(r): ..."}                       a new helper (or method: self)
+    {"op": "insert",  "def": "ring", "code": "def ring(r): ..."}                       a new helper (or method: self);
+                                                                                      code may hold several helpers
     {"op": "insert",  "param": {"key": "rib_t", "label": "Rib", "default": 2, "min": 1, "max": 4}}
     {"op": "delete",  "feature": "ribs"} | {"op": "delete", "def": "ring"} | {"op": "delete", "param": "rib_t"}
     {"op": "set_param", "param": "wall", "value": 2.4}                                 this revision's value
@@ -21,8 +22,10 @@ An op is a dict with "op" and one target:
 
 The last four are the feature tree's ops (form/modelling.py, which says when each is refused).
 
-Every op is checked before any is applied, and every problem is reported at once. Ops apply in order to the same
-text, so a later op sees what an earlier one did.
+Every problem is reported at once. Ops apply in order to the same text, so a later op sees what an earlier one did.
+apply() is all or nothing unless partial=True; edit() applies the ops that can be applied and returns the others
+in "failed" (partial_ops=False: all or nothing). edit() is the one way code features are added and changed:
+add_feature(kind="code") and update_design(feature=) are an insert or replace op through it.
 
 A plain Recipe is edited in its canonical form: canonical() lifts it, builds the lifted source once and accepts it
 only when volume, face count and bounding box equal the head's (computed, 1e-6 relative volume, 1e-4 mm box). That
@@ -95,17 +98,40 @@ def _indent_of(line: str) -> str:
 
 
 def _one_def(code: str, name: str):
+    code, fn, _others = _def_block(code, name)
+    return code, fn
+
+
+def _def_block(code: str, name: str):
+    """(code, the function `name`, the names of the other functions in it): one function definition, or a block of
+    helpers (several defs, and the module-level names they use, such as a cache `_CROWN = {}`) one of which is
+    `name`."""
     code = textwrap.dedent(code or "").strip("\n")
     try:
         tree = ast.parse(code)
     except SyntaxError as e:
         raise _Bad(f"the code for {name} does not parse: {e.msg} (line {e.lineno})")
-    if len(tree.body) != 1 or not isinstance(tree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
-        raise _Bad(f"the code for {name} must be exactly one function definition")
-    fn = tree.body[0]
-    if fn.name != name.split(".")[-1]:
-        raise _Bad(f"the function is called {fn.name}, but the op names {name}")
-    return code, fn
+    fns = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    want = name.split(".")[-1]
+    hit = [n for n in fns if n.name == want]
+    if not fns:
+        raise _Bad(f"the code for {name} holds no function definition", f"Send `def {want}(...): ...`.")
+    if not hit:
+        names = ", ".join(n.name for n in fns)
+        raise _Bad(f"the code defines {names}, but the op names {name}",
+                   f"Name the op after one of them (\"def\": \"{fns[0].name}\"), or rename the function.")
+    if len(hit) > 1:
+        raise _Bad(f"the code defines {want} twice")
+    fn = hit[0]
+    if len(tree.body) > 1:
+        selfish = {bool(n.args.args) and n.args.args[0].arg == "self" for n in fns}
+        if len(selfish) > 1:
+            raise _Bad(f"the code for {name} mixes methods (self) and module helpers",
+                       "Send methods and module helpers as separate def ops.")
+        if True in selfish and len(fns) != len(tree.body):
+            raise _Bad(f"the code for {name} holds methods and other statements",
+                       "Methods go into the class one def at a time; module-level names go with helpers.")
+    return code, fn, [n.name for n in fns if n is not fn]
 
 
 def _replace_def(source: str, name: str, code: str) -> str:
@@ -113,7 +139,12 @@ def _replace_def(source: str, name: str, code: str) -> str:
     node, _in = _find_def(tree, name)
     if node is None:
         raise _Bad(f"no function “{name}” in this design", "Functions: " + ", ".join(_def_names(tree)) + ".")
-    code, _fn = _one_def(code, name)
+    code, _fn, others = _def_block(code, name)
+    for o in others:                                  # a block that also brings another helper: it replaces that one
+        if _find_def(ast.parse(source), o)[0] is not None:
+            source = _delete_def(source, o)
+    tree = ast.parse(source)
+    node, _in = _find_def(tree, name)
     lines = source.splitlines()
     a, b = _span(node)
     new = textwrap.indent(code, _indent_of(lines[node.lineno - 1])).splitlines()
@@ -132,7 +163,11 @@ def _insert_def(source: str, name: str, code: str, after: str = "") -> str:
     tree = ast.parse(source)
     if _find_def(tree, name)[0] is not None:
         raise _Bad(f"the design already has a function “{name}”", "Use replace, or pick another name.")
-    code, fn = _one_def(code, name)
+    code, fn, others = _def_block(code, name)
+    there = [o for o in others if _find_def(tree, o)[0] is not None]
+    if there:
+        raise _Bad(f"the design already has {', '.join(there)}, which the code for {name} defines again",
+                   "Send that one as a replace op, or leave it out of this block.")
     lines = source.splitlines()
     cls = _class(tree)
     method = bool(fn.args.args) and fn.args.args[0].arg == "self"
@@ -352,7 +387,7 @@ def _targets(op: dict) -> list:
     return [k for k in ("feature", "def", "find", "param") if k in op]
 
 
-def _apply_one(source: str, op: dict, values: dict) -> str:
+def _apply_one(source: str, op: dict, values: dict, notes: list | None = None) -> str:
     if not isinstance(op, dict):
         raise _Bad("an op is an object: {op, target, ...}")
     kind = op.get("op")
@@ -414,20 +449,235 @@ def _apply_one(source: str, op: dict, values: dict) -> str:
         if kind != "replace":
             raise _Bad(f"{kind} does not take find", "Text is changed with replace: {find, with}.")
         old, new = op.get("find"), op.get("with")
-        if not isinstance(old, str) or not old or not isinstance(new, str):
+        if not isinstance(old, str) or not old.strip() or not isinstance(new, str):
             raise _Bad("replace by text needs find (non-empty) and with")
-        n = source.count(old)
-        if n != 1 and not (op.get("all") and n > 1):
-            raise _Bad(f"the text to find occurs {n} times" + (": " + repr(old[:60]) if n == 0 else ""),
-                       "Give more of the surrounding text so it is found once, or pass \"all\": true.")
-        return source.replace(old, new)
+        return find_replace(source, old, new, bool(op.get("all")), notes)
     except StudioError as e:
         raise _Bad(str(e), e.hint)
 
 
-def apply(source: str, ops: list) -> tuple[str, dict]:
-    """(the source after every op, {"values", "features": {changed, added, removed}, "shared", "source_changed"}).
-    Raises one StudioError that lists every op that cannot be applied."""
+# ---- text ops: found as written, or as the code now reads ----------------------------------------------------------
+#
+# The text an agent remembers is often not the text the design holds now: create and update lift every number in a
+# feature into a parameter (form/lift.py: `z0 - 1` is saved as `z0 - v["water_jackets_pos_z_offset"]`), and a method
+# copied out of a class loses four spaces of indentation. A find that is not there as written is looked for again
+# with indentation and spacing ignored, a quote as either quote, and each number as itself or as the read of the
+# parameter it was lifted into. Found once that way, the with text is indented as the lines it replaces, and a number
+# that stands for a lifted parameter in the found text stays that parameter's read. Not found: the nearest lines and
+# how they differ, in the one message.
+
+_TOK = re.compile(r"""(?P<str>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')"""
+                  r"|(?P<num>(?<![\w.])(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?(?![\w.]))"
+                  r"|(?P<word>[A-Za-z_]\w*)|(?P<nl>[ \t]*\r?\n)|(?P<ws>[ \t]+)|(?P<other>.)", re.S)
+_WS = r"[ \t]*"
+
+
+def _tokens(text: str) -> list:
+    return [(m.lastgroup, m.group(0)) for m in _TOK.finditer(text)]
+
+
+def _lifted_reads(source: str) -> dict:
+    """{number: [keys]} of the parameters lift made, by the literal each was lifted from and its default now."""
+    from . import lift as lift_mod
+    try:
+        old = lift_mod._lifted(ast.parse(source))
+    except (SyntaxError, ValueError):
+        return {}
+    out: dict = {}
+    for k, info in old.items():
+        nums = set()
+        for t in (info.get("text"), (_param_fields(info["call"]).get("default") if info.get("call") else None)):
+            try:
+                nums.add(float(ast.literal_eval(t)))
+            except (ValueError, TypeError, SyntaxError):
+                pass
+        for x in nums:
+            out.setdefault(x, []).append(k)
+    return out
+
+
+def _num_pattern(tok: str, reads: dict, i: int) -> str:
+    x = float(tok)
+    lit = (rf"{int(x)}(?:\.0*)?" if x.is_integer() and abs(x) < 1e15 else re.escape(tok)) + r"(?![\w.])"
+    alts = [lit]
+    for k in reads.get(x, []):
+        q = re.escape(k)
+        alts += [rf"int\(v\[[\"']{q}[\"']\]\)", rf"v\[[\"']{q}[\"']\]"]
+    return rf"(?P<n{i}>(?<![\w.])(?:" + "|".join(alts) + "))"
+
+
+def _loose(find: str, reads: dict) -> tuple:
+    """(compiled pattern, {group: the number as written}, anchored) for find with indentation, spacing, quotes and
+    lifted numbers let go. anchored: find starts at the start of a line (it begins with indentation)."""
+    toks = _tokens(find.rstrip(" \t\r\n"))
+    anchored = bool(toks) and toks[0][0] == "ws"
+    word = ("word", "num")
+    out: list = []
+    nums: dict = {}
+    prev = None                                        # the kind of the last token written, None after a line break
+    prev_text = ""
+    for i, (kind, text) in enumerate(toks):
+        nxt = toks[i + 1][0] if i + 1 < len(toks) else None
+        if kind == "nl":
+            out.append(_WS + r"\r?\n" + _WS)
+            prev, prev_text = None, ""
+            continue
+        if kind == "ws":
+            out.append(r"[ \t]+" if prev in word and nxt in word else _WS)
+            continue
+        tight = (prev in word and text in "([.") or prev_text == "." or (prev in word and kind in word)
+        if prev is not None and out and out[-1] not in (_WS, r"[ \t]+") and not tight:
+            out.append(_WS)                            # `a=b` finds `a = b`; `f(`, `x[` and `a.b` stay tight
+        if kind == "num":
+            g = f"n{len(nums)}"
+            nums[g] = text
+            out.append(_num_pattern(text, reads, len(nums) - 1))
+        elif kind == "str":
+            out.append(r"[\"']" + re.escape(text[1:-1]) + r"[\"']")
+        elif kind == "word":
+            out.append((r"(?<!\w)" if not out or out[-1] in (_WS,) else "") + re.escape(text)
+                       + (r"(?!\w)" if nxt is None else ""))
+        else:
+            out.append(re.escape(text))
+        prev, prev_text = kind, text
+    parts: list = []
+    for x in out:                                      # one run of optional blanks, never two in a row
+        if x == _WS and parts and parts[-1].endswith(_WS):
+            continue
+        if x.startswith(_WS) and parts and parts[-1] == _WS:
+            parts.pop()
+        parts.append(x)
+    return re.compile((r"(?m)^" if anchored else "") + "".join(parts)), nums, anchored
+
+
+def _indent_width(line: str) -> int:
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def _fit(new: str, find: str, found: str, anchored: bool, reads_by_lit: dict) -> str:
+    """The with text indented as the found lines are, and each literal that stood for a lifted parameter in the found
+    text written as that parameter's read again."""
+    fl, ml = find.split("\n"), found.split("\n")
+    delta = 0
+    for k in range(min(len(fl), len(ml))):
+        if (k or anchored) and fl[k].strip():
+            delta = _indent_width(ml[k]) - _indent_width(fl[k])
+            break
+    lines = new.split("\n")
+    for j, ln in enumerate(lines):
+        if (j == 0 and not anchored) or not ln.strip() or not delta:
+            continue
+        lines[j] = (" " * delta + ln) if delta > 0 else ln[min(-delta, _indent_width(ln)):]
+    text = "\n".join(lines)
+    if reads_by_lit:
+        text = "".join(reads_by_lit.get(t, t) if kind == "num" else t for kind, t in _tokens(text))
+    return text
+
+
+def _line_of(source: str, at: int) -> int:
+    return source.count("\n", 0, at) + 1
+
+
+def nearest(source: str, find: str) -> dict | None:
+    """The run of lines in source most like find (stripped of indentation): {"line", "end", "alike", "diff",
+    "text"}, or None for an empty source."""
+    import difflib
+    sl = source.splitlines()
+    fl = [ln.strip() for ln in find.strip("\n").splitlines()] or [""]
+    k = len(fl)
+    target = "\n".join(fl)
+    best, at = 0.0, None
+    for i in range(0, max(1, len(sl) - k + 1)):
+        cand = "\n".join(ln.strip() for ln in sl[i:i + k])
+        sm = difflib.SequenceMatcher(None, target, cand, autojunk=False)
+        if sm.real_quick_ratio() <= best or sm.quick_ratio() <= best:
+            continue
+        r = sm.ratio()
+        if r > best:
+            best, at = r, i
+    if at is None:
+        return None
+    have = sl[at:at + k]
+    mine = [x.rstrip() for x in find.strip("\n").splitlines()]
+    diff = []                                          # compared without indentation; the source shown as it is
+    sm = difflib.SequenceMatcher(None, [x.strip() for x in mine], [x.strip() for x in have], autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            diff += [" " + x for x in have[j1:j2]]
+            continue
+        diff += ["-" + x for x in mine[i1:i2]] + ["+" + x for x in have[j1:j2]]
+    return {"line": at + 1, "end": at + len(have), "alike": round(best, 2), "diff": [x[:160] for x in diff[:16]],
+            "text": "\n".join(have)}
+
+
+def find_replace(source: str, old: str, new: str, every: bool = False, notes: list | None = None) -> str:
+    """source with old replaced by new: as written when it is there once (or every time with every), else as the code
+    now reads (see above). Raises _Bad naming where it is when it is there more than once, and the nearest lines when
+    it is not there at all."""
+    n = source.count(old)
+    if n == 1 or (every and n > 1):
+        return source.replace(old, new)
+    if n > 1:
+        lines, i = [], source.find(old)
+        while i >= 0 and len(lines) < 8:
+            lines.append(_line_of(source, i))
+            i = source.find(old, i + 1)
+        raise _Bad(f"the text to find occurs {n} times (lines {', '.join(map(str, lines))})",
+                   "Add a line before or after it so it is found once, or pass \"all\": true.")
+    reads = _lifted_reads(source)
+    try:
+        rx, nums, anchored = _loose(old, reads)
+        hits = list(rx.finditer(source))
+    except re.error:
+        hits, nums, anchored = [], {}, False
+    if len(hits) > 1 and not every:
+        raise _Bad(f"the text to find is not there as written, and occurs {len(hits)} times with indentation and "
+                   f"spacing ignored (lines {', '.join(str(_line_of(source, m.start())) for m in hits[:8])})",
+                   "Add a line before or after it so it is found once, or pass \"all\": true.")
+    if hits:
+        out = source
+        how = set()
+        for m in reversed(hits):
+            reads_by_lit: dict = {}
+            for g, lit in nums.items():
+                got = m.group(g)
+                if got is not None and got.lstrip("int(").startswith("v["):
+                    how.add("lifted")
+                    if reads_by_lit.get(lit, got) != got:
+                        reads_by_lit[lit] = None          # one literal, two parameters: written as it is
+                    else:
+                        reads_by_lit[lit] = got
+            reads_by_lit = {k: x for k, x in reads_by_lit.items() if x}
+            found = m.group(0)
+            spans = sorted((m.span(g), lit) for g, lit in nums.items() if m.group(g) is not None)
+            plain = found
+            for (a, b), lit in reversed(spans):          # the found text with the numbers as the find wrote them
+                plain = plain[:a - m.start()] + lit + plain[b - m.start():]
+            if plain.strip() != old.strip():
+                squeeze = re.sub(r"\s+", "", plain) == re.sub(r"\s+", "", old)
+                how.add("indentation or spacing" if squeeze else "indentation, spacing or quotes")
+            out = out[:m.start()] + _fit(new, old, found, anchored, reads_by_lit) + out[m.end():]
+        if notes is not None:
+            notes.append({"found_at": _line_of(source, hits[0].start()), "matched": sorted(how) or ["quotes"]})
+        return out
+    near = nearest(source, old)
+    if near is None or near["alike"] < 0.5:
+        raise _Bad("the text to find is not in the source, not even with indentation, spacing and lifted numbers "
+                   "let go: " + repr(old[:80]), "get_design_source(feature=...) shows one feature's code as it is now.")
+    raise _Bad(f"the text to find is not in the source; the nearest is line {near['line']}"
+               + (f"-{near['end']}" if near["end"] != near["line"] else "")
+               + f" ({int(near['alike'] * 100)}% alike; - your find, + the source, indentation aside):\n"
+               + "\n".join(near["diff"]),
+               "Use the source's lines (+ and the unmarked ones) as the find.")
+
+
+def apply(source: str, ops: list, partial: bool = False) -> tuple[str, dict]:
+    """(the source after every op, {"values", "features": {changed, added, removed}, "shared", "source_changed",
+    "found": [{op, found_at, matched}] (text ops found as the code now reads), "failed": [...]}).
+
+    Raises one StudioError that lists every op that cannot be applied, each with the reason (and for a text op the
+    nearest lines). partial: the ops that can be applied are, and the others come back in "failed" (each {op,
+    message, hint}); it raises only when none can be applied, or the result does not parse."""
     if not isinstance(ops, list) or not ops:
         raise _err("ops is a list of at least one op.", "For example [{\"op\": \"set_param\", \"param\": \"wall\", "
                    "\"value\": 2.4}].")
@@ -435,22 +685,35 @@ def apply(source: str, ops: list) -> tuple[str, dict]:
     values: dict = {}
     cur = source
     problems = []
+    found = []
     for i, op in enumerate(ops, 1):
+        notes: list = []
         try:
-            cur = _apply_one(cur, op, values)
+            cur = _apply_one(cur, op, values, notes)
         except _Bad as e:
             problems.append({"op": i, "message": str(e), **({"hint": e.hint} if e.hint else {})})
+        found += [{"op": i, **x} for x in notes]
     if cur != source:
         try:
             ast.parse(cur)
         except SyntaxError as e:
             problems.append({"op": 0, "message": f"the edited source does not parse: {e.msg} (line {e.lineno})"})
+            partial = False
+    if problems and (not partial or len(problems) >= len(ops)):
+        hints = []
+        for x in problems:
+            if x.get("hint") and x["hint"] not in hints:
+                hints.append(x["hint"])
+        raise _err(f"{len(problems)} of {len(ops)} op(s) cannot be applied, so nothing was changed:\n"
+                   + "\n".join(f"op {x['op']}: {x['message']}" for x in problems),
+                   " ".join(hints)[:900] or "Fix those ops and send the list again.", status=422,
+                   problems=[{"op": x["op"]} for x in problems])
+    out = {"values": values, **diff(source, cur)}
+    if found:
+        out["found"] = found
     if problems:
-        raise _err(f"{len(problems)} of {len(ops)} op(s) cannot be applied: "
-                   + "; ".join(f"op {x['op']}: {x['message']}" for x in problems),
-                   " ".join(x["hint"] for x in problems if x.get("hint"))[:900] or
-                   "Nothing was changed. Fix the ops and send them all again.", status=422, problems=problems)
-    return cur, {"values": values, **diff(source, cur)}
+        out["failed"] = problems
+    return cur, out
 
 
 def diff(a: str, b: str) -> dict:
@@ -569,13 +832,21 @@ def same_solid(st, p: dict, source: str, values: dict) -> dict:
 # ---- one edit: one build, one revision ---------------------------------------------------------------------------
 
 def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "", origin: str = "agent",
-         partial: bool = False, draft: str | None = None, preflight: str = "block") -> dict:
+         partial: bool = False, draft: str | None = None, preflight: str = "block", partial_ops: bool = True,
+         values: dict | None = None) -> dict:
     """Apply ops to the head's canonical source and save the result as one revision.
 
     Returns {"project" (the saved project), "head", "source_sha", "changed": [{feature, status, s, dvol}] (only the
     features that were built again), "edit": what the ops touched, "canonical": the form they were applied to,
-    "preflight": findings that did not block}. A value-only edit is a commit (no new source). preflight: "block"
-    refuses on errors before any kernel time (form/preflight.py), "warn" reports them, "off" skips it."""
+    "preflight": findings that did not block, "lifted": the literals this revision turned into parameter reads,
+    "found": text ops found as the code now reads, "failed": ops left out}. A value-only edit is a commit (no new
+    source). preflight: "block" refuses on errors before any kernel time (form/preflight.py), "warn" reports them
+    (and the override is logged for review), "off" skips it. partial_ops (default): the ops that can be applied are,
+    the others come back in "failed" with the reason; False: one op that cannot be applied refuses them all.
+    values: values to set with the edit (as set_param ops would).
+
+    This is the one way a feature is added or changed in code: add_feature(kind="code") and
+    update_design(feature=, code=) are this with one insert or replace op."""
     from .studio import StudioError
     p = st.load(p["id"])
     if expect_head is not None and p["head"] != expect_head:
@@ -586,7 +857,8 @@ def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "",
     c = canonical(st, p, verify=needs_src)
     if not needs_src:
         c = {**c, "source": featureprog.strip_partial(st.source_text(p) or ""), "mode": c["mode"]}
-    new, info = apply(c["source"], ops)
+    ops = list(ops or []) + [{"op": "set_param", "param": k, "value": x} for k, x in (values or {}).items()]
+    new, info = apply(c["source"], ops, partial=partial_ops)
     head0 = p["head"]
     findings: list = []
     if info["source_changed"] and preflight != "off":
@@ -595,11 +867,16 @@ def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "",
         findings = pf.check(new, values=vals, project=p, strict_values=False)["findings"]
         # an edit is refused for what it introduces, never for what the design already had
         was = pf.check(st.source_text(p) or "", values=st.rev(p)["values"], project=p, strict_values=False)["findings"]
-        errs = [f for f in pf.new_findings(findings, was) if f["severity"] == "error"]
+        fresh = pf.new_findings(findings, was)
+        errs = [f for f in fresh if f["severity"] == "error"]
+        # a warning the design already had was said when it was made: a result says what this edit introduced
+        findings = [f for f in findings if f["severity"] == "error" or f in fresh or f["rule"] not in pf.ONCE_RULES]
+        if errs and preflight == "warn":
+            pf.log_override(st.root, p["id"], "edit_design", errs)
         if errs and preflight == "block":
+            pf.note_block(p["id"])
             raise StudioError(pf.message(errs), "Nothing was built. Fix every one in the same edit and send it "
-                              "again; preflight=\"warn\" builds anyway.", status=422, kind="preflight",
-                              findings=findings)
+                              "again. " + pf.WARN_HINT, status=422, kind="preflight", findings=findings)
     if info["source_changed"] and any(isinstance(o, dict) and o.get("op") in VERIFIED_OPS for o in ops):
         out_same = same_solid(st, p, new, {**st.rev(p)["values"], **info["values"]})
         if not out_same["same"]:
@@ -624,6 +901,11 @@ def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "",
            "reused": [e["feature"] for e in log if e.get("status") == "checkpoint"],
            "edit": {k: info[k] for k in ("features", "shared", "values")},
            "canonical": {k: c[k] for k in ("mode", "why") if c.get(k)}}
+    if head.get("lifted") and head["n"] != head0:
+        out["lifted"] = head["lifted"]
+    for k in ("found", "failed"):
+        if info.get(k):
+            out[k] = info[k]
     if findings:
         out["preflight"] = findings
     if head.get("partial"):

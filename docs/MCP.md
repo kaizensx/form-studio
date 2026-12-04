@@ -507,7 +507,7 @@ patterns.x a how names must exist (an unknown one is refused with the closest re
 (magnets, a lid, a faceplate, separate parts): parts, clearances ({"faceplate/shell": 0.3}, mm per side) and
 magnets ([{stock: "8x3", count, retention: press|glue|printed}]) are required.
 Returns the plan as ordered steps: the skeleton first (create_design with that feature only), then one
-add_feature(kind="code") per feature, each with its risk class, a fallback and the retry cap.
+edit_design insert op per feature, each with its risk class, a fallback and the retry cap.
 Each feature may name its construction route (route: kernel | subd_cage | sculpt_recon | procedural); without
 one it is read from the feature's words (heuristic, said so). feature_routes gives each with the words that
 chose it; a mechanical interface on a mesh-only route is warned about; mesh routes point at model_mesh.
@@ -823,7 +823,7 @@ and shown, and the result names the failed feature with its diagnosis; fix it wi
 refuses the whole design instead. Each stage is shown in Form Studio as it builds. A FeatureDesign
 (`from form.featureprog import FeatureDesign, feature`; one `@feature("Label")` method per feature,
 `def eyes(self, v, body): return body_after`, the first gets body=None) skips a failing feature and goes on,
-and keeps a checkpoint per feature, so update_design(feature=, code=) rebuilds only that feature and later ones.
+and keeps a checkpoint per feature, so an edit_design op on one feature rebuilds only it and the later ones.
 Several parts: declare assembly() (design_guide(topic="assemblies")): parts with attach=, joints with parent= (chains: a
 joint moves everything attached below it), Mate() for pins and threads. A declaration that cannot be used
 (unknown part, a loop, two parents) is refused with the reason; the assembly checks then run in their own time
@@ -848,6 +848,9 @@ preflight: before the kernel is asked for anything, the source is checked withou
 back at once (a constraint its own values violate, a name or keyword build123d and form.craft do not have,
 a parameter that is read but not declared, a Polygon wound clockwise and extruded upward, a thread pair
 that does not engage); "block" (default) refuses on errors, "warn" builds anyway, "off" skips it.
+Every number written in a feature becomes a parameter (lift): the result's "lifted" lists each one,
+{feature, from: the literal written, to: the read saved (v["key"]), line}, and source_sha names the saved
+source. A later edit_design find may still quote the literal as written.
 Returns a short status (verdict, what blocks, checks that did not pass, the proof sheet; verbose=True: the
 whole project as get_project gives it), a six-view sheet and a section: look.
 
@@ -877,10 +880,12 @@ changing a default does not change a saved value, so pass values={...} to change
 their defaults. Use preview_change/commit_change instead when only values change. language defaults to the
 project's current one ("python" or "openscad"). An unusable assembly() declaration is refused with the reason,
 and no revision is made. Returns the result with a six-view sheet and a section of the new revision: look.
-One feature of a FeatureDesign: feature="eyes", code="def eyes(self, v, body): ..." (no source) replaces that
-method only; features before it load from their checkpoints. A feature that fails makes no revision (the head
-stays) and returns its diagnosis, unless partial=True, which saves the revision with it left out (release
-blocked). result.build_log says per feature whether it was built, loaded from its checkpoint or skipped.
+feature="eyes", code="def eyes(self, v, body): ..." (no source) is edit_design with one op
+{"op": "replace", "feature": "eyes", "code": ...}: the same checks, build and result. A feature that fails
+makes no revision (the head stays) and returns its diagnosis, unless partial=True, which saves the revision
+with it left out (release blocked). result.build_log says per feature whether it was built, loaded from its
+checkpoint or skipped; "lifted" lists the numbers the saved code now reads as parameters ({feature, from,
+to, line}) and source_sha names the saved source.
 preflight: as create_design (an update is refused only for errors this source introduces).
 verbose=True: the whole project as get_project gives it, instead of the short status.
 For a briefed design, critique(project) the revision before asking for release.
@@ -902,13 +907,19 @@ For a briefed design, critique(project) the revision before asking for release.
 
 ### `edit_design`
 
-Edit a design's code by naming what changes: one build, one revision. Send ops, not the file.
-ops, applied in order, all checked before any is applied (every problem comes back at once):
+Edit a design's code by naming what changes: one build, one revision. Send ops, not the file. This is the
+one way to add or change a feature in code (add_feature(kind="code") and update_design(feature=) are this
+tool with one insert or replace op).
+ops, applied in order, every problem reported at once:
 {"op": "replace", "feature": "holes", "code": "def holes(self, v, body): ..."}  one feature method;
 {"op": "replace", "def": "poly", "code": "def poly(pts, L): ..."}  a helper or another method (constraints,
-derived, setup); {"op": "replace", "find": "exact text", "with": "new text"}  text found exactly once;
-{"op": "insert", "feature": "ribs", "code": "...", "after": "body", "label": "Ribs", "role": "structure"};
-{"op": "insert", "def": "ring", "code": "def ring(r): ..."}; {"op": "insert", "param": {"key": "rib_t",
+derived, setup); {"op": "replace", "find": "text", "with": "new text"}  text found once: as written, or else
+with indentation and spacing ignored, either quote, and each number as itself or as the parameter it was
+lifted into (the with text is indented to match, and a number that is a lifted parameter stays its read);
+not found: the nearest lines and a diff; {"op": "insert", "feature": "ribs", "code": "...", "after": "body",
+"label": "Ribs", "role": "structure"} a new feature; {"op": "insert", "def": "ring", "code": "def ring(r):
+..."} a helper (code may hold several helpers and the module names they use; one is named by def);
+{"op": "insert", "param": {"key": "rib_t",
 "label": "Rib thickness", "default": 2, "min": 1, "max": 4}}; {"op": "delete", "feature" | "def" | "param": name};
 {"op": "set_param", "param": "wall", "value": 2.4}  this revision's value; with default, min, max, step,
 label or doc it changes the declaration too (a new default is also the value).
@@ -923,13 +934,16 @@ written. All three are accepted only when the design builds the same solid (volu
 A design written as a plain Recipe is edited in its canonical form: its build() is lifted into one method
 per Stage, built once and accepted only when volume, face count and bounding box are unchanged (computed);
 get_design_source returns that form, and its feature ids are what ops name.
-Only what changed is built: features before the first changed one load from their checkpoints. The source
-is checked without the kernel first (preflight: "block" refuses on errors the edit introduces, "warn",
-"off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
+partial_ops=True (default): the ops that can be applied are, and those that cannot come back in "failed"
+with the reason; send only those again. False: one op that cannot be applied refuses them all.
+values: parameter values to set with the edit. Only what changed is built: features before the first changed
+one load from their checkpoints. The source is checked without the kernel first (preflight: "block" refuses
+on errors the edit introduces; "warn" is for a finding that is wrong about the design, and is logged for
+review; "off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
 Returns head, source_sha, changed (only the features built again: status, seconds, volume change), reused
-(how many loaded from checkpoints), the proof sheet (requirement, measured, tolerance, evidence, status)
-when the design has a contract or expects=, failing checks, and with look=True the six-view sheet;
-verbose=True adds the whole project as get_project gives it.
+(how many loaded from checkpoints), lifted (numbers the saved code reads as parameters: {feature, from, to,
+line}), found (text ops found as the code now reads), failed, the proof sheet when the design has a contract
+or expects=, failing checks, and with look=True the six-view sheet; verbose=True adds the whole project.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -942,6 +956,8 @@ verbose=True adds the whole project as get_project gives it.
 | `preflight` | string |  |
 | `look` | boolean |  |
 | `verbose` | boolean |  |
+| `partial_ops` | boolean |  |
+| `values` | object \| null |  |
 
 ### `build_candidates`
 
@@ -1380,9 +1396,10 @@ Add a feature to a Python design as a new revision, built in the kernel; returns
 short status (verbose=True: the whole project) and a six-view sheet and a section: look. A failure makes no
 revision and returns the diagnosis, naming the input it could not use (partial=True
 saves it left out, release blocked). preview=True builds and reports, saves nothing. Remove: remove_feature.
-kind="code" (a FeatureDesign): feature = id, code = `def <feature>(self, v, body): return body_after`,
-label/role, after (default: last); earlier features load from checkpoints. Parts it adds:
-`@feature("Lenses", parts=2)`; while parts are to come the revision is partial.
+kind="code" (a FeatureDesign): edit_design with one op {"op": "insert", "feature": id, "code": `def
+<feature>(self, v, body): return body_after`, label, role, after (default: last)}: the same checks, build and
+result (prefer edit_design itself). Parts it adds: `@feature("Lenses", parts=2)`; while parts are to come the
+revision is partial.
 On a flat face (at / normal from analyze_selection): "boss" (size M2..M5; hole tapped = ISO tap drill,
 clearance = ISO 273, insert; height, outer_d, hole_d, hole_depth), "snap_hook" (length, thickness, width,
 lip, lip_height, up); checked: boss wall vs nozzle, hook strain 1.5·t·y/L² vs allow_strain.

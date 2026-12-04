@@ -38,6 +38,7 @@ NOT_COVERED = ["No slice: print time and filament are not estimated.", "No slice
                "No print simulation: supports, bridges and the first layer are not previewed."]
 MODEL_ENVELOPE = [1e6, 1e6, 1e6]       # a 3D model is checked against no printer: nothing is too big
 STL_TOL = 0.01
+LIFTED_KEPT = 200    # literals lifted into parameters kept on a revision ("lifted"), the first ones
 # Named presets the app's detent sliders offer (docs/plans/2026-11-30-horizonx-ideas.md, idea 3). Each is what the
 # engine really does at that stop: the STL export's chord tolerance, and the layer height written into the slicer's
 # process preset. "standard" is the default and keeps every existing key.
@@ -826,12 +827,14 @@ class Studio:
         instead of refusing; the project then exists and its last valid solid is shown (form/featureprog.py).
         draft: an id for this attempt; each stage the build makes is written to .cache/drafts/<draft>.json and
         named in the activity log as it is made.
+        The literals lifted into parameters are kept on the revision as "lifted": [{feature, from, to, line}].
         """
+        sites: list = []
         if language == "python":
             from . import featureprog
             from . import lift as lift_mod
             source = featureprog.strip_partial(source)
-            source, lifted, _keys = lift_mod.auto(source)      # every number in the features becomes a parameter
+            source, lifted, _keys = lift_mod.auto(source, report=sites)   # every number in the features: a parameter
             if lifted:
                 values = {**lifted, **(values or {})}
         rid = self._load_design(source, language)
@@ -867,10 +870,13 @@ class Studio:
             values = {k: v for k, v in (values or {}).items() if k in {q.key for q in self.recipes[rid].params}}
         log = self._tl.last_log
         p = self.create(name, rid, brief, values, purpose=purpose, process=process)
-        if log:
+        if log or sites:
             with self.lock(p["id"]):
                 p = self.load(p["id"])
-                p["revisions"][0]["build_log"] = log
+                if log:
+                    p["revisions"][0]["build_log"] = log
+                if sites:
+                    p["revisions"][0]["lifted"] = sites[:LIFTED_KEPT]
                 self.save(p)
         if info:
             with self.lock(p["id"]):
@@ -957,7 +963,7 @@ class Studio:
                 info["hang"] = {"feature": hung["feature"], **hung["hung"]}
         else:
             info.update(failed="", message=f"{pb['built']} of {pb['declared']} declared parts are built so far.",
-                        hint="Add the other parts as features (add_feature kind=\"code\"); release waits until every "
+                        hint="Add the other parts as features (edit_design insert ops); release waits until every "
                              "declared part is there.")
         if pb:
             info["parts"] = pb
@@ -1100,14 +1106,16 @@ class Studio:
         """New revision with new source. Values for parameters that still exist carry over.
 
         partial: when a feature fails, save what built before it as a partial revision (release blocked) instead of
-        refusing. Without it a failing feature makes no revision, and the head stays as it was."""
+        refusing. Without it a failing feature makes no revision, and the head stays as it was. The literals lifted
+        into parameters are kept on the revision as "lifted": [{feature, from, to, line}]."""
+        sites: list = []
         if language is None:                       # keep the project's language unless told otherwise
             language = "openscad" if self.rid(p).startswith(SCAD_PREFIX) else "python"
         if language == "python":
             from . import featureprog
             from . import lift as lift_mod
             source = featureprog.strip_partial(source)
-            source, lifted, _keys = lift_mod.auto(source, lift_only)   # a literal written again wins over the carried value
+            source, lifted, _keys = lift_mod.auto(source, lift_only, report=sites)   # the literal written wins
             if lifted:
                 values = {**lifted, **(values or {})}
         rid = self._load_design(source, language)
@@ -1149,6 +1157,8 @@ class Studio:
                 rev["partial"] = info
             if self._tl.last_log:                     # per feature: built, loaded from its checkpoint, or skipped
                 rev["build_log"] = self._tl.last_log
+            if sites:                                 # what the code now says where a number was written
+                rev["lifted"] = sites[:LIFTED_KEPT]
             p["revisions"].append(rev)
             p["head"], p["recipe"] = n, rid
             self.decide(p, "source", f"r{n}: {summ}.")

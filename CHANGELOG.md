@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Editing a design by naming what changes
+
+- A text edit finds the text the agent remembers. Numbers written in a feature are saved as parameters, and a method copied out of its class loses its indentation, so a find written before either did not match. It now matches with indentation and spacing ignored, either quote, and each number as itself or as the parameter it became. The replacement is indented like the lines it replaces, and an unchanged number keeps its parameter. The find and helper ops that failed in a long engine session, replayed, now apply as sent.
+- A find that is not there names the nearest lines, with a diff against the source, in one message. A find that is there more than once names its lines.
+- When some ops of an edit can be applied, they are, and the others come back in "failed" with the reason. Only those need sending again (partial_ops=False keeps the old all-or-nothing behaviour).
+- A helper op may hold several helpers and the module-level names they use, such as a cache dictionary.
+- create_design, update_design and edit_design say what each number in the saved code now reads: "lifted" lists each one as {feature, from, to, line}, and every result gives source_sha.
+- One way to add or change a feature in code: edit_design with an insert or replace op. add_feature(kind="code") and update_design(feature=, code=) run that same op, with the same checks and the same build, and the guides use edit_design.
+- A design's solids count follows its features' parts= even when the first feature does not say parts= (it counts as one body). Suppressing, restoring or moving a feature no longer needs a hand edit of `solids = N`, and preflight's parts check no longer refuses such a design.
+- The advice that a feature label joins several operations is given once, when it first appears, not with every later edit. preflight="warn" over errors is written to a local review log, so false positives get fixed, and the refusal says a correct design never needs it.
+
 ### Boards and their enclosures
 
 - The board is on screen. A design made around a circuit board shows the board inside the box: the board in solder-mask green, its parts (KiCad's own bodies when there is a board STEP, otherwise a block per part as tall as its height), connector shells, tracks and pads. It sits on the standoffs, follows the box put together and pulled apart, is in every render the agent looks at, and says what it is under the pointer (size, parts, tracks, "not printed"). It was only a faint blueprint outline, hidden when the design was shown assembled, so the board seemed missing.

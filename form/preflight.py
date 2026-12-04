@@ -46,6 +46,10 @@ from pathlib import Path
 RULES = ("syntax", "contract", "constraints", "api", "params", "param_ranges", "names", "winding", "degenerate",
          "fillet_size", "index_selector", "finish_order", "threads", "parts", "assembly", "dry_run")
 API_FILE = Path(__file__).with_name("preflight_api.json")
+ONCE_RULES = ("lump",)         # advice said once per design: when it first appears, not on every later edit
+OVERRIDES = ".logs/preflight_overrides.jsonl"     # preflight="warn" over errors, kept on this computer for review
+WARN_HINT = ("Only if a finding is wrong about this design, preflight=\"warn\" builds anyway; that is logged for "
+             "review, and a correct design never needs it.")
 LINE_BUDGET = 400_000          # lines of the design the dry run may execute
 GHOST_BUDGET = 200_000         # ghost values it may make
 TIME_BUDGET = 4.0              # seconds
@@ -479,8 +483,9 @@ def _check_parts(cls, out: list) -> None:
         if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "solids" for t in n.targets) \
                 and isinstance(n.value, ast.Constant) and isinstance(n.value.value, int):
             solids = (n.value.value, n.lineno)
-    # FeatureDesign derives `solids` from @feature(parts=) when its first built feature says parts= (form/featureprog.py
-    # derived_solids): a lower `solids` is not an error then; a suppressed feature adds no parts
+    # FeatureDesign derives `solids` from @feature(parts=) whenever a feature says parts= (form/featureprog.py
+    # derived_solids; a first feature without it is the one body): a lower `solids` is never an error then, and a
+    # suppressed feature adds no parts, so suppressing, restoring or moving a feature needs no `solids` edit
     total, said, first = 0, False, None
     for f in cls.body:
         if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -494,19 +499,15 @@ def _check_parts(cls, out: list) -> None:
                     has = isinstance(n, ast.Constant) and isinstance(n.value, int) and not isinstance(n.value, bool)
                     if first is None:
                         first = has
+                        if not has:                    # the skeleton without parts=: one body (derived_solids)
+                            total += 1
                     if has:
                         total += n.value
                         said = True
-    if said and first and solids and total > solids[0]:
+    if said and solids and total > solids[0]:
         out.append(_finding("parts", "note", f"the features add {total} parts (@feature(parts=)); solids = "
                             f"{solids[0]} is replaced by that sum",
                             "solids follows the parts= of the features; the line can go.", solids[1]))
-    elif said and not first and total > (solids[0] if solids else 1):
-        out.append(_finding("parts", "error", f"the features add {total} parts (@feature(parts=)), but the design "
-                            f"declares solids = {solids[0] if solids else 1}",
-                            f"Say how many parts the first feature makes (@feature(..., parts=N)): solids then "
-                            f"follows the features; or set solids = {total} on the class.",
-                            solids[1] if solids else cls.lineno))
 
 
 def _static(source: str, out: list):
@@ -1289,3 +1290,48 @@ def message(findings: list) -> str:
     rows = [f"{i}. [{f['rule']}" + (f", line {f['line']}" if f.get("line") else "") + f"] {f['message']}"
             + (f" Fix: {f['hint']}" if f.get("hint") else "") for i, f in enumerate(findings, 1)]
     return (f"Preflight found {len(findings)} problem(s) before building (no kernel time used):\n" + "\n".join(rows))[:6000]
+
+
+_blocked: dict = {}            # project -> when a refusal last blocked it (this process)
+
+
+def note_block(project: str | None) -> None:
+    """Remember that preflight refused an edit of project, so an override that follows says it came after one."""
+    if project:
+        _blocked[project] = time.time()
+
+
+def log_override(root, project: str | None, tool: str, errs: list) -> None:
+    """preflight="warn" built over errors: one line in <data>/.logs/preflight_overrides.jsonl (rule, line, message;
+    no source), so false positives are found and fixed instead of agents learning to pass warn."""
+    if not errs:
+        return
+    t = time.time()
+    since = _blocked.get(project or "")
+    row = {"ts": round(t, 3), "project": project or "", "tool": tool,
+           "after_block": bool(since and t - since < 3600),
+           "findings": [{k: f.get(k) for k in ("rule", "line", "message")} for f in errs][:20]}
+    try:
+        f = Path(root) / OVERRIDES
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with open(f, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, default=str)[:8000] + "\n")
+        if f.stat().st_size > 1_000_000:
+            f.write_text("\n".join(f.read_text(encoding="utf-8").splitlines()[-2000:]) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def overrides(root, limit: int = 200) -> list:
+    """The latest preflight overrides logged on this computer, newest last."""
+    try:
+        lines = (Path(root) / OVERRIDES).read_text(encoding="utf-8").splitlines()[-limit:]
+    except OSError:
+        return []
+    out = []
+    for ln in lines:
+        try:
+            out.append(json.loads(ln))
+        except ValueError:
+            pass
+    return out

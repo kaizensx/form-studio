@@ -67,7 +67,7 @@ def enabled(source: str = "") -> bool:
     return not re.search(r"^\s+" + re.escape(OPT_OUT) + r"\s*(#.*)?$", source or "", re.M)
 
 
-def auto(source: str, only: list | None = None) -> tuple[str, dict, list]:
+def auto(source: str, only: list | None = None, report: list | None = None) -> tuple[str, dict, list]:
     """(source, values, new keys) for create_design and update_design: the source lifted when it is a FeatureDesign
     that has not opted out; the source unchanged, never an error, otherwise (a source the lift cannot read is the
     build's to report). only: lift these features alone (an edit lifts what it changed, so the features it did not
@@ -82,6 +82,8 @@ def auto(source: str, only: list | None = None) -> tuple[str, dict, list]:
             source = r["source"]
             vals.update(r["values"])
             keys += r["params"]
+            if report is not None:
+                report.extend(r.get("sites") or [])
     except Exception:                                    # noqa: BLE001 - lifting is a help, never a refusal
         return source, vals, keys
     return source, vals, keys
@@ -435,8 +437,23 @@ def lift(source: str, feature: str | None = None) -> dict:
             continue
         out = edits._set_param(out, {"param": s.key, "default": s.value, "min": min(s.lo, v, lo),
                                      "max": max(s.hi, v, hi), "doc": f"{MARK} {s.fid} wrote {s.text}"}, {})
-    ast.parse(out)
-    return {"source": out, "params": [s.key for s in new_params], "values": values, "skipped": skipped}
+    lines = _read_lines(ast.parse(out))
+    done = [{"feature": s.fid, "from": s.text, "to": f'int(v["{s.key}"])' if s.is_int else f'v["{s.key}"]',
+             "line": lines.get((s.fid, s.key))} for s in sites]
+    return {"source": out, "params": [s.key for s in new_params], "values": values, "skipped": skipped,
+            "sites": done}
+
+
+def _read_lines(tree) -> dict:
+    """{(method, key): the first line that reads v["key"] in that method} of a parsed source."""
+    out: dict = {}
+    for fn in ast.walk(tree):
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for n in ast.walk(fn):
+                k = _vread(n)
+                if k is not None and (fn.name, k) not in out:
+                    out[(fn.name, k)] = n.lineno
+    return out
 
 
 def unlift(source: str, keys: list | None = None) -> str:

@@ -5,9 +5,10 @@ SKELETON FIRST, ONE VALIDATED FEATURE AT A TIME (do this for every design that i
      the shared code and rebuilds every feature).
   2. create_design with the skeleton feature only. It is on screen in seconds. render / look at the sheet before
      you commit to more.
-  3. Add one feature per call: add_feature(project, kind="code", feature="bore", code="def bore(self, v, body): ...").
-     Only that feature is built; the ones before it load from their checkpoints. Fix one with
-     edit_design(project, ops=[{"op": "replace", "feature": "bore", "code": ...}]) (EDIT, DO NOT RESEND below).
+  3. Add one feature per call, always the same way: edit_design(project, ops=[{"op": "insert", "feature": "bore",
+     "code": "def bore(self, v, body): ...", "label": "Bore"}]). Only that feature is built; the ones before it load
+     from their checkpoints. Fix one with edit_design(project, ops=[{"op": "replace", "feature": "bore", "code":
+     ...}]) (EDIT, DO NOT RESEND below). add_feature(kind="code") and update_design(feature=) are the same op.
      Look after every feature that changes the silhouette.
   4. A feature that fails comes back with its diagnosis and the body unchanged. Retry it at most 2 times (apply the
      diagnosis' first fix, then a simpler construction). Still failing: defer it, go on with the next feature, and
@@ -40,15 +41,16 @@ SKELETON FIRST, ONE VALIDATED FEATURE AT A TIME (do this for every design that i
       def plate(self, v, body):
           return Box(v["w"], 40, 6)
 
-      @feature("Bore", role="interface")              # then add_feature(kind="code", feature="bore", code=...)
+      @feature("Bore", role="interface")              # then edit_design(ops=[{"op": "insert", "feature": "bore", ...}])
       def bore(self, v, body):
           return body - Cylinder(v["bore_d"] / 2, 20)
   (example_source_features has the complete file with fillets and slots; setup(self, v) returns a dict every
   feature reads as self.ctx["key"]: a feature rebuilds only when an entry it reads changes value, so an edit to
   setup() does not rebuild the features before the first one that reads a changed entry.) Several parts: start from
   a one-solid skeleton; each part is a feature that says how many parts it adds, @feature("Lenses", parts=2),
-  returning craft.parts(**craft.named_parts(body), lens_l=a, lens_r=b). When the first feature says parts=, solids
-  is the sum of parts= of the features that are not suppressed: do not keep solids = N in step by hand. Declare a
+  returning craft.parts(**craft.named_parts(body), lens_l=a, lens_r=b). When a feature says parts=, solids is the
+  sum of parts= of the features that are not suppressed (a skeleton without parts= is one body): never keep
+  solids = N in step by hand, not even when you suppress, restore or move a feature. Declare a
   larger solids only for parts not written yet; every revision is saved while parts are still to come. A slow feature gets
   @feature(..., budget=seconds); one that hangs is stopped and left out, and the features before it are kept.
 
@@ -58,7 +60,8 @@ EDIT, DO NOT RESEND (every change after the first build)
     edit_design(project, expect_head=N, ops=[
       {"op": "replace", "feature": "bore", "code": "def bore(self, v, body): ..."},       # one feature
       {"op": "replace", "def": "constraints", "code": "def constraints(self, v): ..."},   # a helper or method
-      {"op": "replace", "find": "amount=L", "with": "amount=-L"},                         # text found exactly once
+      {"op": "replace", "find": "amount=L", "with": "amount=-L"},                         # text found once
+      {"op": "insert", "def": "ring", "code": "_CACHE = {}\n\ndef ring(r): ..."},          # helpers, one or several
       {"op": "insert", "feature": "ribs", "code": "...", "after": "plate", "label": "Ribs", "role": "structure"},
       {"op": "insert", "param": {"key": "rib_t", "label": "Rib", "default": 2, "min": 1, "max": 4}},
       {"op": "delete", "feature": "ribs"},
@@ -70,7 +73,11 @@ EDIT, DO NOT RESEND (every change after the first build)
   revision; preview=True on redefine_feature saves nothing; checkout_revision undoes.
   One call is one build and one revision. Only the changed feature and the ones after it are built; the rest load
   from their checkpoints. The result lists what was built, not the file. A small fix inside a long feature is a
-  find/with; a rewritten feature is a replace by name. update_design(source=...) is for a different design, not for
+  find/with; a rewritten feature is a replace by name. A find is matched as written, else with indentation and
+  spacing ignored and each number as itself or as the parameter it was lifted into, so text you wrote before the
+  lift still finds; "lifted" in every create/update/edit result says what each number now reads ({from, to, line}).
+  Not found: the error shows the nearest lines as a diff (+ is the source): copy those. An op that cannot be
+  applied comes back in "failed" while the others are applied: send only that one again. update_design(source=...) is for a different design, not for
   a change. A design written as a plain Recipe is edited the same way: its build() is lifted into one method per
   Stage (kept only when the kernel finds the same volume, faces and bounding box), and those are its feature ids.
 
@@ -90,10 +97,11 @@ PREFLIGHT (before the kernel, all at once)
   whose points wind clockwise and is extruded with a positive amount (it goes to -Z: list points counter-clockwise);
   a bolt and its threaded hole that share too little flank (give both the same nominal major_d and set the play
   with clearance=, never both); a thread the contract asks for that nothing makes (a plain bore holds no bolt);
-  parts= that add up to more than solids when the first feature does not say parts=. Warnings: edges()[3] (select
+  Warnings: edges()[3] (select
   what a feature made instead: craft.made_by(after, before) for its edges, "faces" for its faces, or filter_by /
-  sort_by / group_by), and a fillet of every edge placed before a pattern (finish last). Errors refuse the call; fix
-  them all in one go.
+  sort_by / group_by), a fillet of every edge placed before a pattern (finish last), and a label that joins
+  operations (said once, when it first appears). Errors refuse the call; fix them all in one go. A correct design
+  never needs preflight="warn": use it only when a finding is wrong about the design (it is logged for review).
 
 A Form Studio design is one Python file that defines one subclass of Recipe. Form Studio imports it, builds it in the
 CAD kernel (build123d on OpenCascade), attributes every face to a feature, and runs the full pipeline:
@@ -209,7 +217,7 @@ WORKFLOW
     3. plan_design: every feature with HOW it is built (which form.craft helper, which sections), the parts, key
        dimensions, mechanisms with their clearances, textures with their tier, and the risks.
     4. create_design(..., plan=<brief id>) with the skeleton feature only: it returns a six-view sheet and a
-       section. LOOK at both. Then the plan's steps one add_feature(kind="code") at a time (SKELETON FIRST above).
+       section. LOOK at both. Then the plan's steps one edit_design insert op at a time (SKELETON FIRST above).
     5. critique(project): close-ups per feature, metrics, a checklist. Fix with edit_design, critique again.
        A briefed design cannot be released until its head revision has a critique pass.
   The helper library for all of this is form.craft (topics surfacing, mechanisms, organic, texture).
