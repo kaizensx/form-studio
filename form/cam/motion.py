@@ -41,14 +41,41 @@ MACHINE_DEFAULTS = {"rapid": 3000.0, "accel": 500.0, "junction_deviation": 0.01,
                     "max_rpm": 24000.0, "exact_stop": False}
 
 
+MACHINE_KEYS = tuple(MACHINE_DEFAULTS) + ("name", "travel", "kind")
+MACHINE_KINDS = ("vmc", "router")
+
+
+def machine_spec(given) -> dict:
+    """The machine as given, read strictly: unknown keys are refused, kind is vmc (a rigid machining centre or
+    mill) or router (a gantry router: lighter feeds and depths), travel is [x, y, z] in mm."""
+    from ..strict import strict_choice, strict_keys, strict_positive
+    g = strict_keys(given, MACHINE_KEYS, "cam options machine")
+    if g.get("kind") not in (None, ""):
+        g["kind"] = strict_choice(str(g["kind"]).strip().lower(), MACHINE_KINDS, "cam options machine.kind")
+    if g.get("travel") not in (None, ""):
+        t = g["travel"]
+        if not isinstance(t, (list, tuple)) or len(t) != 3:
+            from ..strict import _err
+            raise _err("cam options machine.travel is [x, y, z] in mm.", "The axes' travel, e.g. [300, 180, 80].")
+        g["travel"] = [strict_positive(v, f"cam options machine.travel[{i}]") for i, v in enumerate(t)]
+    for k in MACHINE_DEFAULTS:
+        if k != "exact_stop" and g.get(k) not in (None, ""):
+            strict_positive(g[k], f"cam options machine.{k}")
+    return g
+
+
 def machine(given: dict | None = None) -> dict:
-    """The machine's limits: what was given, and the defaults for the rest (each named as assumed)."""
-    g = {k: v for k, v in (given or {}).items() if v not in (None, "")}
+    """The machine's limits: what was given, and the defaults for the rest (each named as assumed). kind (vmc or
+    router) chooses the class of speeds, feeds and depths (form/cam/feeds.py); not given, it is a vmc, assumed."""
+    g = {k: v for k, v in machine_spec(given).items() if v not in (None, "")}
     m = {**MACHINE_DEFAULTS, **{k: (bool(v) if k == "exact_stop" else float(v)) for k, v in g.items() if k in MACHINE_DEFAULTS}}
     m["assumed"] = sorted(k for k in MACHINE_DEFAULTS if k not in g and k != "exact_stop")
     for k in ("name", "travel"):
         if k in g:
             m[k] = g[k]
+    m["kind"] = g.get("kind", "vmc")
+    if "kind" not in g:
+        m["kind_assumed"] = True
     return m
 
 

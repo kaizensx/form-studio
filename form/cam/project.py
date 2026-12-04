@@ -251,7 +251,7 @@ def simulate(st, p: dict, sim_cell: float | None = None, force: bool = False, fu
             s.pop("_arrays", None)
         got = {"project": p["id"], "rev": pl["rev"], "key": sk, "plan_key": c["plan_key"], "post_key": c.get("post_key"),
                "geometry_key": gk, "dialect": c["dialect"], "evidence": "simulated", "label": cam.LABEL,
-               "summary": cam.summary_sim(sims), "setups": sims, "assumed": pl.get("assumed", []),
+               "summary": cam.summary_sim(sims, pl), "setups": sims, "assumed": pl.get("assumed", []),
                "notes": pl.get("notes", []) + [n for s in pl["setups"] for n in s.get("notes", [])],
                "view_file": str(vpath), "programs": c["programs"], "simulated_at": time.time()}
         got = cam.plain(got)

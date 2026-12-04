@@ -29,7 +29,9 @@ The process shapes the part from the first feature. Rules per process, the calls
    checking the new head. Run the check again either way.
 6. **Prove the output of that process:** sheet metal `flat_pattern()` (folded back to within 0.01 mm), then
    `bend_order()`, `cut_file_check()` and, when a service is named, `service_preflight()`; CNC `cam_plan()` then
-   `cam_post(machine=...)`, which simulates the posted file: gouge, leftover, collisions, cycle time.
+   `cam_post(machine=...)`, which simulates the posted file: gouge, leftover, collisions, cycle time. Read the
+   plan's `unreached` (features no setup reaches, with `proposed_setups`) and add those setups; leftover and
+   unreached features fail the verdict. Every option key is strict: a misspelt one is refused, never dropped.
 7. **Cost when asked:** `cost_compare(project, quantities=[1, 10, 100, 1000])` says which process is cheapest at
    each quantity and where they cross; every rate is sourced, the person's or assumed.
 

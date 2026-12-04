@@ -2155,13 +2155,20 @@ def build() -> MCPServer:
         corner_r, angle}; a tool whose flute length or stick-out was not given is "assumed". material: a row of the
         speeds table (aluminum, brass, steel, stainless, acrylic, polycarbonate, ...); speed and feed are
         chip load x flutes x RPM from a cited table, each number marked sourced/computed, specified or assumed.
-        options: {machine: {rapid, accel, junction_deviation, max_feed, max_rpm}, stock: {margin_xy, margin_top} or
-        {size: [x, y, z]}, setups: "auto" (from the manufacturability check's access analysis) or ["+Z", "-Z", ...],
-        origin: corner|center, zero: top|bottom, ops: [{op: face|adaptive|finish|contour|drill|bore|chamfer|raster|
-        waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge}, ...}], feeds: {tool_id: {rpm, feed,
-        plunge}} (the person's own numbers: specified), tolerance, chamfer (mm), tabs, cutout}. Returns the setups
-        with their operations, speeds and feeds with sources, what is assumed (each blocks a release) and notes.
-        A plan is not checked: cam_post writes the G-code and simulates it."""
+        options: {machine: {kind: vmc|router, rapid, accel, junction_deviation, max_feed, max_rpm, travel: [x, y,
+        z]}, stock: {margin_xy, margin_top} or {size: [x, y, z]}, setups: "auto" (from the manufacturability check's
+        access analysis) or ["+Z", "-Z", ...], origin: corner|center, zero: top|bottom, ops: [{op: face|adaptive|
+        finish|contour|drill|bore|chamfer|raster|waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge},
+        ...}], feeds: {tool_id or operation: {rpm, feed, plunge}} (the person's own numbers: specified), tolerance,
+        leftover_tolerance, chamfer (mm), tabs, cutout}. Every key is read strictly: an unknown key, operation
+        parameter, tool field or feeds key (a tool id of this plan or an operation), or a zero/origin/kind outside its
+        values is refused with the accepted ones, never dropped. Clearing depth is held to the material and machine
+        (half the diameter in steel, half again on a router; a deeper stepdown given is a warning that blocks a
+        release); a router's feed is 0.6 x the table's (assumed). Returns the setups with their operations, speeds
+        and feeds with sources, stepdowns with their limit, what is assumed (each blocks a release), warnings and
+        notes, and "unreached": every feature no setup reaches (a pocket on the underside, a hole across the tool
+        axis), where and how big, and proposed_setups that would reach them; a program with such a feature never
+        simulates as a pass. A plan is not checked: cam_post writes the G-code and simulates it."""
         st = studio()
         def go():
             from . import cam
@@ -2203,7 +2210,10 @@ def build() -> MCPServer:
         operation), leftover (volume, max, regions), collisions, removed volume and cycle time per operation, with
         the machine limits used; the file the viewport draws (form-cam-view/1: toolpaths coloured by operation, the
         stock with gouge and leftover marked); and status: current, or stale and why (the design, tools, options,
-        speeds table or post changed, or the file was edited). Simulated, not proven on a machine."""
+        speeds table or post changed, or the file was edited). The summary's verdict is "fail" while material is
+        left beyond leftover_tolerance (patches of three cells or more), a feature no setup reaches remains (listed in
+        summary.unreached with summary.proposed_setups), or a move goes beyond machine.travel. Simulated, not proven
+        on a machine."""
         st = studio()
         def go():
             from . import cam
@@ -3035,7 +3045,8 @@ def build() -> MCPServer:
     async def set_print_setup(project: str, orientation: str | None = None, fit_gap_min_mm: float | None = None,
                               fit_gap_max_mm: float | None = None, auto_slice: bool | None = None,
                               design_only: bool | None = None, material: str | None = None,
-                              purpose: str | None = None, process: str | None = None) -> dict:
+                              purpose: str | None = None, process: str | None = None,
+                              print_overrides: dict | None = None, export_quality: str | None = None) -> dict:
         """Set the print setup. Print orientation (as_modelled, on_back, on_front, on_left, on_right, inverted, or a "down:x,y,z" id from
         suggest_orientation), the acceptable total fit gap
         window, and whether the pipeline slices automatically. The checks include an orientation comparison table.
@@ -3043,10 +3054,14 @@ def build() -> MCPServer:
         not sliced). material: PLA, PETG, ABS, ASA, TPU, PA, PC, ... for the whole design ("" clears): the slice uses the
         printer's filament preset for it and the checks add notes for that material. Ask the user before changing either.
         purpose: "print" or "model" (just a 3D model, never sliced); process: for a model, how it will be made.
-        With 3D printing off only purpose="model" and process are accepted."""
+        print_overrides: {infill (percent), walls (count), layer (mm)} over the slicer's process preset, written into
+        every slice and into the project open_in_slicer writes ({} clears; another key is refused). export_quality:
+        the STL's chord tolerance preset (draft, standard or fine). With 3D printing off only purpose="model" and
+        process are accepted."""
         st = studio()
         if not _printing_on() and (any(v is not None for v in (orientation, fit_gap_min_mm, fit_gap_max_mm, auto_slice,
-                                                                design_only, material)) or (purpose and purpose != "model")):
+                                                                design_only, material, print_overrides, export_quality))
+                                     or (purpose and purpose != "model")):
             raise ToolError(PRINTING_OFF)
         body: dict[str, Any] = {}
         if orientation is not None:
@@ -3065,6 +3080,10 @@ def build() -> MCPServer:
             body["purpose"] = purpose
         if process is not None:
             body["process"] = process
+        if print_overrides is not None:
+            body["print_overrides"] = print_overrides
+        if export_quality is not None:
+            body["export_quality"] = export_quality
         await _run(lambda: st.settings(st.load(project), body))
         await _pipeline_after(st, project)
         return await _run(digest, st, project)
@@ -3223,11 +3242,18 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=OPEN)
     async def open_in_slicer(project: str, printer: str = "", open_app: bool = True, copies: int = 1,
-                             ctx: Context = None) -> dict:
+                             settings: dict | None = None, ctx: Context = None) -> dict:
         """Open the design in the user's slicer, sliced with settings chosen for this part on this printer: orientation
-        (the orientation finder's first choice), layer height, walls, top/bottom layers, infill and pattern, supports
-        (only where overhangs need them), brim, seam, filament for the design's material and the speed profile (one of
-        the printer's own process presets). Each decision has a one-line reason labelled "computed" or "heuristic".
+        (the one set with print_orient or set_print_setup is kept; the orientation finder's first choice only when
+        none was set), layer height, walls, top/bottom layers, infill and pattern, supports (only where overhangs need
+        them), brim, seam, filament for the design's material and the speed profile (one of the printer's own process
+        presets). Each decision has a one-line reason labelled "computed", "heuristic" or "specified".
+        settings: what you decide yourself, written as given and checked in the file: {layer (mm), walls, top,
+        bottom, infill (%), pattern (gyroid, grid, ...), support ("off", "normal", "tree"), brim (mm outside, 0 for
+        none), seam ("back", "nearest", "aligned", "random"), load_bearing (true/false)}; an unknown key or value is
+        refused. The design's print_overrides (set_print_setup, apply_lighter) are written too. A part is
+        load-bearing (4 walls, 40% gyroid) only when given or computed (a load check, a strength study), never from
+        its name; a given setting the printer's preset has no key for is listed in given_not_written.
         It starts from the slicer's own preset and overrides only those keys, slices for real (time and grams are the
         slicer's simulation), writes a project 3MF with the plate, the oriented part, the settings and the filament,
         checks the settings are in that file, and opens it in the slicer's app. printer: an id from list_printers
@@ -3242,7 +3268,8 @@ def build() -> MCPServer:
         act(project, "look", "Choosing print settings and opening the design in the slicer", ctx)
         def go():
             from . import slicer_open
-            return slicer_open.run(st, st.load(project), printer or None, open_app=open_app, copies=copies)
+            return slicer_open.run(st, st.load(project), printer or None, open_app=open_app, copies=copies,
+                                   settings=settings)
         return await _run(go)
 
     @mcp.tool(annotations=OPEN)
@@ -3272,19 +3299,26 @@ def build() -> MCPServer:
     # ---- bridges to other CAD tools -----------------------------------------------------------------------------
 
     @mcp.tool(annotations=RW)
-    async def import_reference(project: str, path: str, name: str | None = None, ctx: Context = None) -> dict:
+    async def import_reference(project: str, path: str, name: str | None = None, units: str = "auto",
+                               scale: float = 1.0, ctx: Context = None) -> dict:
         """Import an existing part (e.g. a Raspberry Pi 5 STEP from the manufacturer) into a project's references:
         STEP, IGES, BREP, a mesh (STL, OBJ, 3MF, PLY, OFF, AMF, glTF/GLB, DAE, X3D, VRML, VTK) or a scan (XYZ, PTS, LAS,
         E57: made a surface first); a zip imports every part in it. FORM copies it, measures it in the kernel (bounding box, volume: computed) and draws it in the 3D
         view as a blueprint companion, in its own coordinates. A Python design can then read it with
-        self.reference("<name>") for clearance cuts. path: absolute local path. Re-importing a name replaces it."""
+        self.reference("<name>") for clearance cuts. path: absolute local path. Re-importing a name replaces it.
+        units ("auto", "mm", "cm", "m", "in") or scale: what a mesh's numbers are; the mesh is kept in millimetres
+        (STEP states its own units). With "auto", a mesh whose size makes no sense in millimetres (0.08 across) is
+        imported as it is and units_check carries the warning and the one question to ask: ask it before designing
+        around the part, then import again with units."""
         st = studio()
-        rec = await _run(lambda: st.import_reference(st.load(project), Path(path).expanduser(), name))
+        rec = await _run(lambda: st.import_reference(st.load(project), Path(path).expanduser(), name, units=units,
+                                                     scale=scale))
         act(project, "look", f"Imported reference part {rec['file']}", ctx)
         size = [round(b - a, 2) for a, b in zip(*rec["bbox"])]
         return {"reference": rec["file"], "format": rec["format"], "bbox_mm": rec["bbox"], "size_mm": size,
                 **({"archive": rec["archive"]} if rec.get("archive") else {}),
                 **({"surface_from_points": rec["surface_from_points"]} if rec.get("surface_from_points") else {}),
+                **({"units_check": rec["units_check"]} if rec.get("units_check") else {}),
                 "volume_mm3": round(rec["volume_mm3"], 1) if rec.get("volume_mm3") is not None else None,
                 "evidence": "computed (read by Form Studio's kernel from the file)",
                 "use_in_design": f'self.reference("{rec["file"]}") returns it as a build123d shape in the same coordinates.',
@@ -3349,8 +3383,9 @@ def build() -> MCPServer:
         route: "auto", or force "parametric", "surface_body" or "mesh_body". units: what the file's numbers are
         ("mm", "cm", "m", "in"); with "auto" they are millimetres, and a file whose size makes no sense in
         millimetres (0.08 across) is not built on a guess: the refusal is the one question to put to the person,
-        then call again with units. scale: a plain factor instead. The result carries "triage" (class, route
-        taken, why, cannot).
+        then call again with units. scale: a plain factor instead. units, scale and route apply on every path: one
+        file, files=[...], a project's references and a zip of meshes (several meshes take route "auto" or
+        "parametric"). The result carries "triage" (class, route taken, why, cannot).
         Several meshes of ONE product (a base, a slider and a lid): pass them all at once, as files=[absolute paths]
         (or project_or_file=<project id> with references=[names]); they become ONE design with one part per mesh, in
         the positions the files give (parts that fail are listed in "failed", the others are kept). Never call this
@@ -3389,7 +3424,8 @@ def build() -> MCPServer:
             elif project_or_file and Path(project_or_file).expanduser().suffix and many:
                 many.insert(0, project_or_file)
             if len(many) >= 2:
-                return multipart.reconstruct_parts(st, many, purpose=_purpose(None), **kw)
+                return multipart.reconstruct_parts(st, many, purpose=_purpose(None), units=units, scale=scale,
+                                                   route=route, **kw)
             if len(many) == 1:
                 return st.reconstruct(Path(many[0]).expanduser(), **one)
             if not project_or_file:
@@ -3403,7 +3439,7 @@ def build() -> MCPServer:
             if not meshes:
                 raise StudioError("This project has no imported mesh.", "Import an STL, OBJ or 3MF first (import_reference), "
                                   "or pass the path of the mesh file.")
-            return st.reconstruct_reference(p, reference or meshes[0], **kw)
+            return st.reconstruct_reference(p, reference or meshes[0], **one)
         out = await _run(go)
         if "parts" in out:
             act(out["project"], "design", f"Reconstructed {len(out['parts'])} meshes as one design with "

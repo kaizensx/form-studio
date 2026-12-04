@@ -282,7 +282,7 @@ instead.
 | [`request_release`](#request_release) | read-only | Check whether the head revision can be released and hand the decision to the user. |
 | [`verify_release`](#verify_release) | read-only | Re-hash every file of a release against its manifest and say whether it still matches the head revision. |
 | [`open_in`](#open_in) | changes | Open a current output in the user's own software: what = step \| stl \| 3mf \| gcode \| folder. |
-| [`open_in_slicer`](#open_in_slicer) | changes | Open the design in the user's slicer, sliced with settings chosen for this part on this printer: orientation (the orientation finder's first choice), layer height, walls, top/bottom layers, infill and pattern, supports (only where overhangs need them), brim, seam, filament for the design's material and the speed profile (one of the printer's own process presets). |
+| [`open_in_slicer`](#open_in_slicer) | changes | Open the design in the user's slicer, sliced with settings chosen for this part on this printer: orientation (the one set with print_orient or set_print_setup is kept; the orientation finder's first choice only when none was set), layer height, walls, top/bottom layers, infill and pattern, supports (only where overhangs need them), brim, seam, filament for the design's material and the speed profile (one of the printer's own process presets). |
 | [`open_bench`](#open_bench) | changes | Open the bench web page. The bench is the local web page where the user inspects the 3D model, compares revisions and approves releases. |
 | [`brief_presets`](#brief_presets) | read-only | List brief presets. Intake guidance for common kinds of part (remote holder, desk accessory, organizer, bathroom mount, enclosure, car accessory): the questions worth asking the person, environment defaults (temperature, humidity, UV, load), a material to start from and the checks to plan for. |
 | [`import_reference`](#import_reference) | changes | Import an existing part (e.g. a Raspberry Pi 5 STEP from the manufacturer) into a project's references: STEP, IGES, BREP, a mesh (STL, OBJ, 3MF, PLY, OFF, AMF, glTF/GLB, DAE, X3D, VRML, VTK) or a scan (XYZ, PTS, LAS, E57: made a surface first); a zip imports every part in it. |
@@ -1298,13 +1298,20 @@ outline cut through with tabs. tools: short names ("6mm-flat", "3mm-ball", "6mm-
 corner_r, angle}; a tool whose flute length or stick-out was not given is "assumed". material: a row of the
 speeds table (aluminum, brass, steel, stainless, acrylic, polycarbonate, ...); speed and feed are
 chip load x flutes x RPM from a cited table, each number marked sourced/computed, specified or assumed.
-options: {machine: {rapid, accel, junction_deviation, max_feed, max_rpm}, stock: {margin_xy, margin_top} or
-{size: [x, y, z]}, setups: "auto" (from the manufacturability check's access analysis) or ["+Z", "-Z", ...],
-origin: corner|center, zero: top|bottom, ops: [{op: face|adaptive|finish|contour|drill|bore|chamfer|raster|
-waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge}, ...}], feeds: {tool_id: {rpm, feed,
-plunge}} (the person's own numbers: specified), tolerance, chamfer (mm), tabs, cutout}. Returns the setups
-with their operations, speeds and feeds with sources, what is assumed (each blocks a release) and notes.
-A plan is not checked: cam_post writes the G-code and simulates it.
+options: {machine: {kind: vmc|router, rapid, accel, junction_deviation, max_feed, max_rpm, travel: [x, y,
+z]}, stock: {margin_xy, margin_top} or {size: [x, y, z]}, setups: "auto" (from the manufacturability check's
+access analysis) or ["+Z", "-Z", ...], origin: corner|center, zero: top|bottom, ops: [{op: face|adaptive|
+finish|contour|drill|bore|chamfer|raster|waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge},
+...}], feeds: {tool_id or operation: {rpm, feed, plunge}} (the person's own numbers: specified), tolerance,
+leftover_tolerance, chamfer (mm), tabs, cutout}. Every key is read strictly: an unknown key, operation
+parameter, tool field or feeds key (a tool id of this plan or an operation), or a zero/origin/kind outside its
+values is refused with the accepted ones, never dropped. Clearing depth is held to the material and machine
+(half the diameter in steel, half again on a router; a deeper stepdown given is a warning that blocks a
+release); a router's feed is 0.6 x the table's (assumed). Returns the setups with their operations, speeds
+and feeds with sources, stepdowns with their limit, what is assumed (each blocks a release), warnings and
+notes, and "unreached": every feature no setup reaches (a pocket on the underside, a hole across the tool
+axis), where and how big, and proposed_setups that would reach them; a program with such a feature never
+simulates as a pass. A plan is not checked: cam_post writes the G-code and simulates it.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1346,7 +1353,10 @@ is swept along the motion parsed from the G-code. Returns per setup: gouge (max 
 operation), leftover (volume, max, regions), collisions, removed volume and cycle time per operation, with
 the machine limits used; the file the viewport draws (form-cam-view/1: toolpaths coloured by operation, the
 stock with gouge and leftover marked); and status: current, or stale and why (the design, tools, options,
-speeds table or post changed, or the file was edited). Simulated, not proven on a machine.
+speeds table or post changed, or the file was edited). The summary's verdict is "fail" while material is
+left beyond leftover_tolerance (patches of three cells or more), a feature no setup reaches remains (listed in
+summary.unreached with summary.proposed_setups), or a move goes beyond machine.travel. Simulated, not proven
+on a machine.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2038,7 +2048,10 @@ design_only=True: the design is not sliced (checks, exports and release still wo
 not sliced). material: PLA, PETG, ABS, ASA, TPU, PA, PC, ... for the whole design ("" clears): the slice uses the
 printer's filament preset for it and the checks add notes for that material. Ask the user before changing either.
 purpose: "print" or "model" (just a 3D model, never sliced); process: for a model, how it will be made.
-With 3D printing off only purpose="model" and process are accepted.
+print_overrides: {infill (percent), walls (count), layer (mm)} over the slicer's process preset, written into
+every slice and into the project open_in_slicer writes ({} clears; another key is refused). export_quality:
+the STL's chord tolerance preset (draft, standard or fine). With 3D printing off only purpose="model" and
+process are accepted.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2051,6 +2064,8 @@ With 3D printing off only purpose="model" and process are accepted.
 | `material` | string \| null |  |
 | `purpose` | string \| null |  |
 | `process` | string \| null |  |
+| `print_overrides` | object \| null |  |
+| `export_quality` | string \| null |  |
 
 ### `explore_alternatives`
 
@@ -2165,9 +2180,16 @@ nothing is uploaded.
 ### `open_in_slicer`
 
 Open the design in the user's slicer, sliced with settings chosen for this part on this printer: orientation
-(the orientation finder's first choice), layer height, walls, top/bottom layers, infill and pattern, supports
-(only where overhangs need them), brim, seam, filament for the design's material and the speed profile (one of
-the printer's own process presets). Each decision has a one-line reason labelled "computed" or "heuristic".
+(the one set with print_orient or set_print_setup is kept; the orientation finder's first choice only when
+none was set), layer height, walls, top/bottom layers, infill and pattern, supports (only where overhangs need
+them), brim, seam, filament for the design's material and the speed profile (one of the printer's own process
+presets). Each decision has a one-line reason labelled "computed", "heuristic" or "specified".
+settings: what you decide yourself, written as given and checked in the file: {layer (mm), walls, top,
+bottom, infill (%), pattern (gyroid, grid, ...), support ("off", "normal", "tree"), brim (mm outside, 0 for
+none), seam ("back", "nearest", "aligned", "random"), load_bearing (true/false)}; an unknown key or value is
+refused. The design's print_overrides (set_print_setup, apply_lighter) are written too. A part is
+load-bearing (4 walls, 40% gyroid) only when given or computed (a load check, a strength study), never from
+its name; a given setting the printer's preset has no key for is listed in given_not_written.
 It starts from the slicer's own preset and overrides only those keys, slices for real (time and grams are the
 slicer's simulation), writes a project 3MF with the plate, the oriented part, the settings and the filament,
 checks the settings are in that file, and opens it in the slicer's app. printer: an id from list_printers
@@ -2184,6 +2206,7 @@ its forks get one project per plate, each opened in its own window, plus one 3MF
 | `printer` | string |  |
 | `open_app` | boolean |  |
 | `copies` | integer |  |
+| `settings` | object \| null |  |
 
 ### `open_bench`
 
@@ -2214,12 +2237,18 @@ STEP, IGES, BREP, a mesh (STL, OBJ, 3MF, PLY, OFF, AMF, glTF/GLB, DAE, X3D, VRML
 E57: made a surface first); a zip imports every part in it. FORM copies it, measures it in the kernel (bounding box, volume: computed) and draws it in the 3D
 view as a blueprint companion, in its own coordinates. A Python design can then read it with
 self.reference("<name>") for clearance cuts. path: absolute local path. Re-importing a name replaces it.
+units ("auto", "mm", "cm", "m", "in") or scale: what a mesh's numbers are; the mesh is kept in millimetres
+(STEP states its own units). With "auto", a mesh whose size makes no sense in millimetres (0.08 across) is
+imported as it is and units_check carries the warning and the one question to ask: ask it before designing
+around the part, then import again with units.
 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
 | `path` | string | yes |
 | `name` | string \| null |  |
+| `units` | string |  |
+| `scale` | number |  |
 
 ### `compare_reconstructions`
 
@@ -2269,8 +2298,9 @@ If the parametric route fails on a mesh that closes, the mesh body is made inste
 route: "auto", or force "parametric", "surface_body" or "mesh_body". units: what the file's numbers are
 ("mm", "cm", "m", "in"); with "auto" they are millimetres, and a file whose size makes no sense in
 millimetres (0.08 across) is not built on a guess: the refusal is the one question to put to the person,
-then call again with units. scale: a plain factor instead. The result carries "triage" (class, route
-taken, why, cannot).
+then call again with units. scale: a plain factor instead. units, scale and route apply on every path: one
+file, files=[...], a project's references and a zip of meshes (several meshes take route "auto" or
+"parametric"). The result carries "triage" (class, route taken, why, cannot).
 Several meshes of ONE product (a base, a slider and a lid): pass them all at once, as files=[absolute paths]
 (or project_or_file=<project id> with references=[names]); they become ONE design with one part per mesh, in
 the positions the files give (parts that fail are listed in "failed", the others are kept). Never call this

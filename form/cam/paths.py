@@ -587,15 +587,26 @@ def contour(job: Job, tool, prm: dict, fs: dict) -> dict:
     nz = max(1, int(math.ceil(depth / ap - 1e-9)))
     pen = Pen(job, tool, fs)
     tabs_out = []
+    dropped: list = []
     for l in outer:
         l = dropcutter.simplify(l, 0.003)
         seg = np.linalg.norm(np.diff(l, axis=0), axis=1)
         s = np.concatenate([[0.0], np.cumsum(seg)])
         L = float(s[-1])
         spans = []
-        if n_tabs > 0 and L > 2 * n_tabs * (tab_w + tool.d):
-            for k in range(n_tabs):
-                mid = (k + 0.5) * L / n_tabs
+        fit = n_tabs
+        if n_tabs > 0 and L <= 2 * n_tabs * (tab_w + tool.d):
+            # the outline is too short for the tabs asked: as many as fit (each with its own length of cut beside
+            # it), and say so; none fitting is said too, never silently dropped
+            fit = int(L // (2 * (tab_w + tool.d)))
+            dropped.append(f"{n_tabs} tab(s) asked on an outline {L:.1f} mm long: "
+                           + (f"{fit} fit (each {tab_w:g} mm wide plus the {tool.d:g} mm cutter needs "
+                              f"{2 * (tab_w + tool.d):g} mm of outline)" if fit else
+                              "none fits; the part is cut free with nothing holding it (give tab_width smaller, or hold "
+                              "the part another way)"))
+        if fit > 0:
+            for k in range(fit):
+                mid = (k + 0.5) * L / fit
                 spans.append((mid - (tab_w + tool.d) / 2, mid + (tab_w + tool.d) / 2))
                 tabs_out.append([round(float(np.interp(mid, s, l[:, 0])), 3), round(float(np.interp(mid, s, l[:, 1])), 3)])
         # the outline with a point at every tab end
@@ -621,6 +632,9 @@ def contour(job: Job, tool, prm: dict, fs: dict) -> dict:
             "tabs": {"count": len(tabs_out), "width_mm": tab_w, "height_mm": tab_h, "at": tabs_out,
                      "note": "left standing to hold the part; cut by hand"} if tabs_out else None,
             "method": "the drop-cutter's boundary around the part at the stock's underside, a full-width slot"}
+    if dropped:
+        info["tabs_dropped"] = "; ".join(dropped)
+        job.notes.append("contour: " + info["tabs_dropped"])
     return {"events": pen.ev, "info": info}
 
 

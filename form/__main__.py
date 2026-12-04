@@ -457,6 +457,8 @@ def main(argv=None):
     ir.add_argument("project")
     ir.add_argument("file")
     ir.add_argument("--name")
+    ir.add_argument("--units", default="auto", help="what a mesh's numbers are: auto, mm, cm, m, in")
+    ir.add_argument("--scale", type=float, default=1.0, help="multiply a mesh's numbers by this instead")
     sub.add_parser("concepts", help="concept groups: [<group-or-project>] | pick <group> <project> [--keep-others]")
     sub.add_parser("install", help="install what Form Studio uses (--list, <id>, --yes, --dry-run)")
     sub.add_parser("config", help="get [key] | set <key> <value>: read or change studio.toml")
@@ -531,6 +533,9 @@ def main(argv=None):
     so.add_argument("--explain", action="store_true", help="lead the JSON with each decision as one plain line")
     so.add_argument("--no-open", action="store_true", help="slice and write the project 3MF, but do not open the slicer")
     so.add_argument("--copies", type=int, default=1, help="this many of the design, on as many plates as it takes")
+    so.add_argument("--settings", default="", metavar="JSON", help='settings written as given, e.g. \'{"infill": 15, '
+                    '"walls": 3, "support": "tree"}\' (layer, walls, top, bottom, infill, pattern, support, brim, seam, '
+                    'load_bearing)')
     cp = sub.add_parser("compare-printers", help="slice the design on every printer in your slicers: time, filament, cost")
     cp.add_argument("project")
     cp.add_argument("--limit", type=int, default=8, help="how many printers (the selected ones first)")
@@ -1050,7 +1055,8 @@ def main(argv=None):
         elif a.cmd == "state":
             _print(digest(st, a.project))
         elif a.cmd == "import-reference":
-            _print(st.import_reference(st.load(a.project), Path(a.file).expanduser(), a.name))
+            _print(st.import_reference(st.load(a.project), Path(a.file).expanduser(), a.name, units=a.units,
+                                       scale=a.scale))
         elif a.cmd == "reconstruct":
             last = [0.0]
 
@@ -1065,7 +1071,8 @@ def main(argv=None):
             elif a.more:
                 from . import multipart
                 _print(multipart.reconstruct_parts(st, [Path(a.file), *map(Path, a.more)], name=a.name,
-                                                   tolerance=a.tolerance, layer=a.layer, on_progress=show))
+                                                   tolerance=a.tolerance, layer=a.layer, on_progress=show,
+                                                   units=a.units, scale=a.scale, route=a.route))
             else:
                 _print(st.reconstruct(Path(a.file), name=a.name, tolerance=a.tolerance, layer=a.layer,
                                       budget_s=a.budget, on_progress=show, route=a.route, scale=a.scale,
@@ -1160,7 +1167,8 @@ def main(argv=None):
                 _print(lighten.search(st, p, builds=a.builds, require=a.require or None, study=a.study))
         elif a.cmd == "slicer-open":
             from . import slicer_open
-            r = slicer_open.run(st, st.load(a.project), a.printer, open_app=not a.no_open, copies=a.copies)
+            r = slicer_open.run(st, st.load(a.project), a.printer, open_app=not a.no_open, copies=a.copies,
+                                settings=json.loads(a.settings) if a.settings else None)
             if a.explain:
                 r = {"explain": slicer_open.explain(r).splitlines(), **r}
             _print(r)

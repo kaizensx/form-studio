@@ -13,6 +13,8 @@ NEVER
 
 STAGES
   1. Import every mesh into the project: import_reference(project, path), one per part, keeping their coordinates.
+     A mesh in metres, centimetres or inches: units="m" (or "cm", "in"); a result with units_check asks the question
+     first (0.08 across is a speck in mm). reconstruct takes the same units on every path (files=[...], a zip).
      "Make editable" (reconstruct) is the deterministic route; when it does not reach a verified Layer 2 recipe, do
      this workflow instead.
   2. analyze_reference(project, reference) for each mesh: principal axes, section pictures with dimensions (look at
