@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Creation bench, run again
+
+- docs/CREATION_BENCH.md has the numbers of 2026-12-04, the first run since refinement became opt-in: 8 of 22 designs changed by automatic refinement (fillet hierarchy and edge breaks only), a mean critic gain of 0.82, function checks identical on and off. Two gates fail and are said so: hero_helmet scores 65 instead of 89 with refinement on (a kept edge break folds its lofted skin, which refinement's own fold gate missed), and first visible missed its 5 % margin on a loaded machine.
+
 ### Renders in the design's looks
 
 - `render` (every view, the sheet, assembled and exploded), the six-view sheet a build returns, the four-view sheet of the Overview and the release package's pictures are drawn in the design's looks, as the viewport shows them: the colours and materials set with `set_appearance` and the source's `appearance()` zones. A design with none is coloured by feature as before, and `render(colour="features")` (CLI `form render --colour features`) keeps one colour per feature for telling features apart. A changed colour names a new picture; the renderer's version is 6, and the Bench pictures were drawn again.
