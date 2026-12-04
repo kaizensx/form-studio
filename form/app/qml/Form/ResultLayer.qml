@@ -235,14 +235,15 @@ Node {
             property vector3d uClipN: lay.port ? lay.port.clipN : Qt.vector3d(0, 1, 0); property real uClipD: lay.port ? lay.port.clipD : 0
             property real uClip: lay.port && lay.port.clipOn ? 1 : 0 } }
     PathGeometry { id: pgeo; source: lay.isCam ? ({ file: lay.r.mesh.file, setup: Results.setup }) : ({}) }
-    Repeater3D { model: lay.isCam ? [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] : []
-        Model { required property var modelData; pickable: false; castsShadows: false; geometry: pgeo
-            materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/campath.frag"; vertexShader: "shaders/campath.vert"
-                sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha
-                property vector3d uOff: Qt.vector3d(modelData[0] * 1.3 / Math.max(1, lay.port ? lay.port.width : 1000), modelData[1] * 1.3 / Math.max(1, lay.port ? lay.port.height : 1000), 0)
-                property real uNow: Results.t
-                property real uTail: Math.max(0.5, Results.duration * 0.04)
-                property real uPast: lay.stockOn ? 0.42 : 0.5 } } }
+    // the toolpaths: one draw, every segment a quad about two pixels wide (PathGeometry, shaders/campath.vert)
+    Model { visible: lay.isCam && pgeo.segments > 0; pickable: false; castsShadows: false; receivesShadows: false; geometry: pgeo
+        materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/campath.frag"; vertexShader: "shaders/campath.vert"
+            sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha; cullMode: Material.NoCulling
+            property real uWidth: 1.3 * (lay.port && lay.port.dpr ? lay.port.dpr : 1)
+            property vector2d uViewport: lay.port && lay.port.renderPx ? lay.port.renderPx : Qt.vector2d(1, 1)
+            property real uNow: Results.t
+            property real uTail: Math.max(0.5, Results.duration * 0.04)
+            property real uPast: lay.stockOn ? 0.42 : 0.5 } }
     // the tool: its tip where the program is, and its axis
     readonly property vector3d toolAt: isCam && pgeo.segments > 0 ? (Results.t, pgeo.at(Results.t)) : Qt.vector3d(0, 0, 0)
     readonly property vector3d toolAxis: setup && setup.axis ? Qt.vector3d(setup.axis[0], setup.axis[1], setup.axis[2]) : Qt.vector3d(0, 0, 1)

@@ -911,5 +911,40 @@ class Project(unittest.TestCase):
         self.assertEqual(o["stock"], {"margin_xy": 6})
 
 
+class StockMesh(unittest.TestCase):
+    def test_flat_stock_is_drawn_as_few_rectangles_with_the_grid_s_own_shape_and_normals(self):
+        import numpy as np
+
+        from form.app.geometry import smooth_normals
+        from form.cam import stock_triangles
+        nx, ny = 60, 80
+        Z = np.full((nx, ny), 10.0)
+        Z[15:45, 20:60] = 6.0                                   # a pocket floor
+        Z[25:30, 30:35] += np.arange(25).reshape(5, 5) * 0.01   # a patch that is not flat
+        st = np.zeros((nx, ny), np.uint8)
+        st[35:40, 40:45] = 1                                    # leftover: its own colour, never merged with the floor
+        idx = np.arange(nx * ny).reshape(nx, ny)
+        a, b, c, d = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()
+        grid = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+        tri = stock_triangles(Z, st)
+        self.assertLess(len(tri), len(grid) / 5)
+        gx, gy = np.meshgrid(np.arange(nx), np.arange(ny), indexing="ij")
+        P = np.stack([gx.ravel(), gy.ravel(), Z.ravel()], 1).astype(float)
+
+        def area(t):
+            p, q, r = P[t[:, 0]], P[t[:, 1]], P[t[:, 2]]
+            return np.cross(q - p, r - p)[:, 2]
+        self.assertAlmostEqual(float(area(tri).sum()), float(area(grid).sum()))     # covers the grid once, one winding
+        self.assertTrue((area(tri) > 0).all())
+        used = np.unique(tri)
+        np.testing.assert_allclose(smooth_normals(P, tri)[used], smooth_normals(P, grid)[used], atol=1e-6)
+        merged = [t for t in tri if np.ptp(P[t, :2], axis=0).max() > 1]
+        self.assertTrue(merged)
+        for t in merged:                                        # a merged rectangle: one height, one status
+            self.assertEqual((len(set(st.ravel()[t])), float(np.ptp(Z.ravel()[t]))), (1, 0.0))
+        noisy = Z + np.random.default_rng(0).random(Z.shape)
+        self.assertEqual(len(stock_triangles(noisy, st)), len(grid))               # nothing flat: the grid as it was
+
+
 if __name__ == "__main__":
     unittest.main()

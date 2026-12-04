@@ -434,17 +434,20 @@ def journey_perf(ui):
     """A still result is not redrawn, and turning the view with a result on the part costs what the part costs."""
     fr = Frames(ui)
     out = {}
+    # drawn by the processor a turn is 5 to 7 frames a second: 2 s were a dozen frames, and one frame the runner held
+    # back (20 ms) moved a mean by 1.5 ms (Windows, 12-04). Twice the time, twice the frames
+    secs = 4.0 if ui.cpu_drawn() else 2.0
     open_project(ui, S["bracket"])
     ui.key(mode_key(1))
     ui.settle(600)
-    out["part"] = (fr.idle(), *fr.orbit())
+    out["part"] = (fr.idle(), *fr.orbit(secs))
     rows = [("dfm", S["bracket"], mode_key(2), "dfm_injection", "dfm"), ("cam", S["pocket"], mode_key(3), "cam_3axis", "cam"),
             ("flat", S["tray"], mode_key(3), "sheet_flat", "flat")]
     if S["fea"] and ui.studio.load(S["bracket"])["head"] == 1:
         rows.insert(0, ("strength", S["bracket"], mode_key(2), "strength", "field"))
     for name, pid, key, row, kind in rows:
         show(ui, pid, key, row, kind)
-        out[name] = (fr.idle(), *fr.orbit())
+        out[name] = (fr.idle(), *fr.orbit(secs))
     fr.close()
     for k, (idle, fps, mean, p95) in out.items():
         print(f"PERF {k:9s} idle frames in 1.2 s: {idle:3d}   orbit: {fps:5.1f} fps, render thread {mean:4.2f} ms mean, {p95:4.2f} ms 95th", flush=True)

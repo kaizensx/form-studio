@@ -172,6 +172,14 @@ class Geometry(unittest.TestCase):
             pg = PathGeometry()
             pg.source = {"file": str(vf), "setup": 0}
             self.assertEqual((pg.segments, pg.duration), (2, 3.0))
+            # one draw: four corners a segment, each with both ends, its colour and (seconds, rapid) in UV1
+            self.assertEqual(pg.stride(), 4 * (3 + 3 + 2 + 4 + 2))
+            buf = np.frombuffer(bytes(pg.vertexData()), np.float32).reshape(-1, 14)
+            self.assertEqual(len(buf), 8)
+            self.assertEqual(len(np.frombuffer(bytes(pg.indexData()), np.uint32)), 12)
+            np.testing.assert_allclose(buf[:4, 0:6], np.tile([0, 0, 0, 10, 0, 0], (4, 1)))
+            np.testing.assert_allclose(buf[:, 12], [1, 1, 1, 1, 3, 3, 3, 3])
+            np.testing.assert_allclose(buf[:, 13], 0)
             at = pg.at(2.0)
             self.assertEqual((round(at.x(), 5), round(at.y(), 5)), (10.0, 5.0))
 

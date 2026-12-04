@@ -599,6 +599,59 @@ def _b64(a, dtype) -> str:
     return base64.b64encode(np.ascontiguousarray(a, dtype=dtype).tobytes()).decode()
 
 
+def stock_triangles(Z: np.ndarray, st: np.ndarray, tol: float = 1e-5) -> np.ndarray:
+    """The triangles of a stock's height grid (nx, ny), vertex i * ny + j at grid point (i, j); each cell two
+    triangles (a, b, c), (a, c, d) as the grid's own winding.
+
+    What is flat is drawn as few rectangles: a cell whose four corners are at one height and one status, and whose
+    eight neighbours are too, is merged with its like into the largest rectangles a greedy sweep finds. The ring of
+    flat cells round each such region stays a cell wide, so every vertex keeps the triangles it touched where the
+    stock is not flat: the shape, the colours and the smoothed normals are the grid's own, with a fraction of its
+    triangles (a pocket plate's 63 000 were most of what a frame drew; drawn on the processor, the render thread's
+    frame three times the part's, Windows 12-04)."""
+    nx, ny = Z.shape
+    idx = np.arange(nx * ny, dtype=np.int64).reshape(nx, ny)
+
+    def quads(i0, j0, i1, j1):                  # cells i0..i1-1, j0..j1-1 as one quad's two triangles
+        a, b, c, d = idx[i0, j0], idx[i1, j0], idx[i1, j1], idx[i0, j1]
+        return np.stack([np.stack([a, b, c], -1), np.stack([a, c, d], -1)], -2).reshape(-1, 3)
+    if nx < 2 or ny < 2:
+        return np.zeros((0, 3), np.int64)
+    corners = np.stack([Z[:-1, :-1], Z[1:, :-1], Z[1:, 1:], Z[:-1, 1:]])
+    scorn = np.stack([st[:-1, :-1], st[1:, :-1], st[1:, 1:], st[:-1, 1:]])
+    flat = (np.ptp(corners, axis=0) <= tol) & (scorn.min(axis=0) == scorn.max(axis=0))
+    level = np.where(flat, np.round(corners[0] / tol), np.nan)
+    key = np.where(flat, level * 4 + scorn[0], np.nan)          # one height and one status, as one number
+    cx, cy = flat.shape
+    pad = np.full((cx + 2, cy + 2), np.nan)
+    pad[1:-1, 1:-1] = key
+    inner = flat.copy()
+    for di in (-1, 0, 1):                       # its eight neighbours flat at its height and status too
+        for dj in (-1, 0, 1):
+            inner &= pad[1 + di:1 + di + cx, 1 + dj:1 + dj + cy] == key
+    out = [quads(*np.meshgrid(np.arange(cx), np.arange(cy), indexing="ij"),
+                 *[g + 1 for g in np.meshgrid(np.arange(cx), np.arange(cy), indexing="ij")])[
+        np.repeat(~inner.ravel(), 2)]]
+    done = ~inner
+    for i in range(cx):
+        j = 0
+        while j < cy:
+            if done[i, j]:
+                j += 1
+                continue
+            k0 = key[i, j]
+            j1 = j + 1
+            while j1 < cy and not done[i, j1] and key[i, j1] == k0:
+                j1 += 1
+            i1 = i + 1
+            while i1 < cx and not done[i1, j:j1].any() and (key[i1, j:j1] == k0).all():
+                i1 += 1
+            done[i:i1, j:j1] = True
+            out.append(quads(np.array([i]), np.array([j]), np.array([i1]), np.array([j1])))
+            j = j1
+    return np.concatenate(out).astype(np.int64)
+
+
 def view(plan: dict, sims: list) -> dict:
     """What the viewport draws, in the design's frame.
 
@@ -649,12 +702,14 @@ def view(plan: dict, sims: list) -> dict:
             nxs, nys = Zs.shape
             gx, gy = np.meshgrid(lo[0] + (np.arange(nxs) * k + 0.5) * c, lo[1] + (np.arange(nys) * k + 0.5) * c, indexing="ij")
             V = back(np.stack([gx.ravel(), gy.ravel(), Zs.ravel()], axis=1))
-            idx = np.arange(nxs * nys).reshape(nxs, nys)
-            a, b, cc, d = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()
-            I = np.concatenate([np.stack([a, b, cc], 1), np.stack([a, cc, d], 1)])
-            entry["stock"] = {"positions": _b64(V, np.float32), "indices": _b64(I, np.uint32),
-                              "colors": _b64(cols[st.ravel()], np.uint8), "status": _b64(st.ravel(), np.uint8),
-                              "cell_mm": c * k, "grid": [int(nxs), int(nys)], "vertices": int(nxs * nys),
+            I = stock_triangles(Zs, st)
+            used = np.unique(I)                         # the corners a merged flat lost are not sent
+            remap = np.full(nxs * nys, -1, np.int64)
+            remap[used] = np.arange(len(used))
+            I = remap[I]
+            entry["stock"] = {"positions": _b64(V[used], np.float32), "indices": _b64(I, np.uint32),
+                              "colors": _b64(cols[st.ravel()[used]], np.uint8), "status": _b64(st.ravel()[used], np.uint8),
+                              "cell_mm": c * k, "grid": [int(nxs), int(nys)], "vertices": int(len(used)), "triangles": int(len(I)),
                               "what": "the top of the remaining stock over a grid, along the tool axis"}
         for g in (s.get("gouge") or {}).get("marks", []):
             entry["marks"].append({"at": back(g["at"]).round(3).tolist(), "kind": "gouge",
