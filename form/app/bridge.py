@@ -30,6 +30,22 @@ _ATTACH = re.compile(r"/conversations/[0-9a-f]{12}/attach(\?.*)?")
 # longer than that (the pipeline's watchdog stops Blender first, and its error is what the sheet shows)
 _GAME_BUILD = re.compile(r"/projects/[^/?]+/game")
 HTTP_TIMEOUT_S = 900.0
+# The reads a screen waits for: a design opening (the studio, the design's state and its view, its Bench and refine
+# changes, its conversations) and the polls that keep it current (the job, the activity). The engine answers them from
+# files and caches in milliseconds (the view from the kernel's interactive lane when it is not cached). They have their
+# own lane of threads (Bridge.quick): in the shared pool they waited behind whatever was asked before them, and under
+# background work that is reads the kernel answers only after the jobs ahead of it (analysis maps, mass, drawings,
+# for 10 to 20 s each). With 20 Bench jobs running and 18 such reads asked, a design took 8.7 to 11.3 s to open through
+# an 8-thread pool (a 4-vCPU runner), its workspace not shown meanwhile (every_action, Linux, 12-04); in its lane,
+# 0.08 to 0.15 s.
+_QUICK = re.compile(r"/(?:studio|boot|activity|photos|conversations)(?:\?.*)?"
+                    r"|/projects/[a-z0-9-]+(?:/(?:view|bench|refine|stamp|job/[0-9a-f]+))?(?:\?.*)?")
+QUICK_THREADS = 6
+
+
+def quick_read(method: str, path: str) -> bool:
+    """True for a read that goes in the quick lane (_QUICK)."""
+    return method == "GET" and bool(_QUICK.fullmatch(path))
 
 
 def _game_timeout() -> float:
@@ -111,7 +127,7 @@ class _Call(QRunnable):
         for rid in now:
             self.b.reply.emit(rid, ok, obj)
         if again:                             # asks that joined while this ran: read once more, for them
-            self.b.pool.start(_Call(self.b, again[0], self.method, self.path, self.body, flight=self.flight))
+            self.b._start(_Call(self.b, again[0], self.method, self.path, self.body, flight=self.flight))
 
     def run(self):
         f = None
@@ -259,6 +275,8 @@ class Bridge(QObject):
         self.host, self.port, self._data, self._version = host, port, data_dir, version
         self.pool = QThreadPool.globalInstance()
         self.pool.setMaxThreadCount(max(8, self.pool.maxThreadCount()))
+        self.quick = QThreadPool()                     # the reads a screen waits for, never behind slow ones (_QUICK)
+        self.quick.setMaxThreadCount(QUICK_THREADS)
         import threading
         self._flights: dict[str, list[int]] = {}      # single-flight key -> request ids waiting on it
         self._late: dict[str, list[int]] = {}         # read flights: ids that joined while it ran (answered by a re-read)
@@ -280,6 +298,10 @@ class Bridge(QObject):
     def stopChildren(self) -> int:
         """Stop the Blender processes this app started (a bake in progress when the app quits). Returns how many."""
         return len(kill_blender_children())
+
+    def _start(self, call: "_Call") -> None:
+        """Run a request on its lane: a read a screen waits for on the quick one, anything else on the pool."""
+        (self.quick if quick_read(call.method, call.path) else self.pool).start(call)
 
     def _wrote(self) -> None:
         with self._flock:
@@ -369,7 +391,7 @@ class Bridge(QObject):
             # before it; a read that joins one already running is answered by one more read (_join).
             key = f"GET {path} #{self._writes}"
         if self._join(key, rid):
-            self.pool.start(_Call(self, rid, method, path, body, flight=key))
+            self._start(_Call(self, rid, method, path, body, flight=key))
 
     @Slot(int, str, QUrl)
     def upload(self, rid: int, path: str, file: QUrl):

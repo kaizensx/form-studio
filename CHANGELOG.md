@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### A design opens promptly while background work runs
+
+- The reads that open a design (the studio, the design's state and view, its Bench and refine changes) and the job and activity polls have their own lane of request threads in the app. They waited behind reads the kernel answers only after the running jobs (analysis maps, mass, drawings): with 20 Bench jobs running, a design took 8.7 to 11.3 s to open with a 4-vCPU computer's 8 request threads; now 0.08 to 0.15 s.
+
 ### Strength, cost and sheet metal say what they used
 
 - Strength studies read every key they are given, or refuse it by name: a misspelt support type (`"typ": "roller"`) was solved as a fixed support, a `"unit": "bar"` on a pressure was read as MPa, a `"moment"` on a force was dropped, and a material's `"yield"` or `"E"` (not `yield_MPa`, `E_GPa`) left the library's number in place; `yield_MPa = -5` was accepted. Now each is refused with the accepted keys and the closest name. A given `uts_MPa` is the strength when no yield strength is given (a factor against breaking, said so).
