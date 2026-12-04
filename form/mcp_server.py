@@ -537,15 +537,17 @@ def extensions() -> list:
 def _timed_tools(mcp) -> None:
     """Register every tool through form/usage_log.wrap_tool: its time, whether it finished and the class of a failure
     go to the local log (<data>/.metrics). The log stays on this computer; a daily summary of it leaves only when the
-    person opted in (form/telemetry.py)."""
+    person opted in (form/telemetry.py). And with a heartbeat (form/mcp_heartbeat.py): a call that has said nothing
+    for a while sends a progress notification, so a client never aborts a long call that is working."""
     from . import usage_log
+    from .mcp_heartbeat import heartbeat
     plain = mcp.tool
 
     def tool(*a, **kw):
         if a and callable(a[0]) and not kw:              # @mcp.tool without parentheses
-            return plain(_explained(usage_log.wrap_tool(a[0])))
+            return plain(heartbeat(_explained(usage_log.wrap_tool(a[0]))))
         deco = plain(*a, **kw)
-        return lambda fn: deco(_explained(usage_log.wrap_tool(fn)))
+        return lambda fn: deco(heartbeat(_explained(usage_log.wrap_tool(fn))))
     mcp.tool = tool
 
 
@@ -572,6 +574,7 @@ def _explained(fn):
         args = {k: v for k, v in kw.items() if k != "ctx"}
         digest = hashlib.sha256(json.dumps([a, args], sort_keys=True, default=str).encode()).hexdigest()[:12]
         token = _CALL.set(f"{name}:{digest}")
+        _agent_on(args.get("project"))
         try:
             return await fn(*a, **kw)
         except Exception as e:
@@ -595,7 +598,20 @@ def _explained(fn):
                             "input fails the same way.") from e
         finally:
             _CALL.reset(token)
+            _agent_on(args.get("project"))
     return run
+
+
+def _agent_on(pid) -> None:
+    """An agent is working on this design (a tool call names it): background refinement lands its result once the
+    agent has been quiet a while, never between two of its calls (form/refine/jobs.py)."""
+    if not isinstance(pid, str) or not pid or pid.startswith("draft-"):
+        return
+    try:
+        from .refine import jobs
+        jobs.agent_touch(studio(), pid)
+    except Exception:                                 # noqa: BLE001 - never fails the call
+        pass
 
 
 #: OSError numbers that are the computer's state (a full or read-only disk, no memory, too many open files), never

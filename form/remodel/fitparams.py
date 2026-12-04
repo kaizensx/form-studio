@@ -142,8 +142,8 @@ def fit_design(st, p: dict, reference: str, params: list | None = None, part: st
     recipe = st.recipe(p)
     head = st.rev(p)
     if expect_head is not None and p["head"] != expect_head:
-        raise StudioError(f"The design moved on: head is r{p['head']}, not r{expect_head}.",
-                          "Read the project again, then fit again.", status=409, head=p["head"])
+        from ..studio import moved_on
+        raise moved_on(p, expect_head, "Read the project again, then fit again.")
     specs = {s.key: s for s in recipe.params}
     if params:
         bad = [k for k in params if k not in specs]

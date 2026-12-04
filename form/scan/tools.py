@@ -6,6 +6,9 @@
 """
 from __future__ import annotations
 
+import time
+
+import anyio
 from mcp.server.mcpserver import Context
 
 _FITS: dict = {}                     # fits made in this server's life, by id, so measure can name two of them
@@ -24,13 +27,13 @@ def _wrap(fn, *a, **k):
 
 
 def texture_call(st, project="", file="", kind="", depth=0.4, scale=3.0, out="", remove=False, pick=None,
-                 expect_head=None, origin="agent", **opts):
+                 expect_head=None, origin="agent", progress=None, **opts):
     from .. import texturing as T
     opts = {k: v for k, v in opts.items() if v is not None}
     if file:
         if not kind:
             return T.catalogue()
-        return T.on_mesh(file, kind, depth, scale, out=out or None, pick_points=pick, **opts)
+        return T.on_mesh(file, kind, depth, scale, out=out or None, pick_points=pick, progress=progress, **opts)
     if not project:
         return T.catalogue()
     r = T.on_design(st, project, kind, depth, scale, remove=remove, expect_head=expect_head, origin=origin, **opts)
@@ -105,16 +108,28 @@ def register_tools(mcp, studio, run_async, RO, RW, origin) -> None:
         noise, cells, grain, weave, ribs or heightmap (image= a grayscale PNG/JPEG). depth: mm along the normal
         (negative presses in); scale: mm (cell, pitch, ring or tile size). With project=: one feature in the
         design's source (a mesh_texture() method and the parameters tex_depth, tex_scale), one new revision; the
-        STEP keeps the smooth body, the STL, 3MF, OBJ, GLB and the stage carry the texture; remove=True takes it
-        out; pass expect_head; out= (.stl or .3mf) also writes the textured export mesh, audited. With file= (STL,
-        OBJ, PLY, 3MF): textured and written to out=. Projection is triplanar or solid noise (no UV seam); masks: features= (the design's feature ids), pick=
+        STEP keeps the smooth body; the STL, OBJ, GLB and the stage carry the texture (a design's exports have no 3MF:
+        a release adds one, and out= writes one now); remove=True takes it out; pass expect_head; out= (.stl or .3mf)
+        also writes the textured export mesh, audited. With file= (STL, OBJ, PLY, 3MF): textured and written to out=.
+        A texture too fine for the triangle budget is refused with the scale that fits; a place where the texture
+        would cross itself is damped until it does not ("unfolded" says where); progress is reported as it goes. Projection is triplanar or solid noise (no UV seam); masks: features= (the design's feature ids), pick=
         [[x, y, z]] (a bare mesh's regions under those points, split at creases), region=[[lo], [hi]], exclude=
         [box, ...], skip_up_deg / skip_down_deg (leave faces near flat smooth), with edge_falloff mm at every border.
         A file result carries an audit computed on the triangles: closed, oriented, shells, self-intersections
         (exact test), min angle; "printable" only when all hold. No kind: the catalogue."""
         st = studio()
+        said = [0.0]
+
+        def progress(frac, text):                   # what it is doing, to the client (a long call is not silent)
+            if ctx is None or time.monotonic() - said[0] < 2.0:
+                return
+            said[0] = time.monotonic()
+            try:
+                anyio.from_thread.run(ctx.report_progress, float(frac), 1.0, f"Texture: {text}")
+            except Exception:                       # noqa: BLE001 - progress never fails the call
+                pass
         return await run_async(_wrap, texture_call, st, project, file, kind, depth, scale, out, remove, pick,
-                               expect_head, origin(ctx), features=features, projection=projection, axis=axis,
+                               expect_head, origin(ctx), progress=progress, features=features, projection=projection, axis=axis,
                                center=center, image=image, region=region, exclude=exclude, skip_up_deg=skip_up_deg,
                                skip_down_deg=skip_down_deg, edge_falloff=edge_falloff, symmetric=symmetric,
                                max_edge=max_edge)

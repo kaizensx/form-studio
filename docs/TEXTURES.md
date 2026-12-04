@@ -10,7 +10,8 @@ The texture is one feature of the design's source: a `mesh_texture()` method and
 (`tex_depth`, mm along the normal; negative presses in) and **Texture size** (`tex_scale`, mm). Nothing is baked:
 
 - the STEP is the smooth solid, so CAD exchange, drawings and checks see the real body;
-- the STL, 3MF, OBJ, GLB, the stage and the renders carry the texture;
+- the STL, OBJ, GLB, the stage and the renders carry the texture; a design's exports have no 3MF, but a release's
+  3MF carries the texture, and `texture(project, ..., out="part.3mf")` writes the textured 3MF (audited) at once;
 - change a parameter and the texture follows; remove it and the exports are the smooth body again.
 
 ```
@@ -49,15 +50,23 @@ point on each face to texture; without it, every face is.
   is. Hex, carbon, brick and a triplanar image blend three planar projections by the normal (|n|⁴), so a curved face
   shows no seam. Knurl and flutes round their repeats to a whole number about the axis, so they close.
 - **Adaptive subdivision.** Edges are split until they are a quarter of the pattern's period (two texels of an
-  image), only on the faces that get the texture, up to a triangle budget it reports when reached.
+  image), only on the faces that get the texture; flat slivers are flipped into better triangles as it goes. A
+  design's export grows its edges to stay within the triangle budget and says so ("coarser"); a mesh file whose
+  texture would need more is refused with the `scale` that fits, instead of running for an hour.
 - **Masks.** Faces by feature (or by picked region on a mesh), boxes to keep or leave smooth, and an angle mask that
-  leaves faces near flat (the top skin, the underside) smooth. Every border and every crease fades the depth out over
+  leaves faces near flat (the top skin, the underside) smooth. Boxes are decided on the subdivided triangles, so a
+  band cuts a long CAD triangle where it should. Every border and every crease fades the depth out over
   `edge_falloff` (1.5 mm by default), so seams stay closed and edges stay crisp.
+- **No folds.** Where the displaced surface would cross itself (a steep groove next to a fold, a texture pressed into
+  a thin wall), the depth is damped around that place until it does not; the result says how many places
+  ("unfolded").
 - **The audit.** Computed on the displaced triangles: every edge has two triangles, they agree about the outside,
-  the shells are the shells there were, and no two triangles cross (an exact segment-triangle test on every pair
-  whose bounding spheres meet; triangles that share a vertex and coplanar overlaps are not tested, and the result
-  says so). Only then is it called printable. A texture that folds into itself (too deep for its size, or pressed
-  into a thin wall) is reported with where it crosses.
+  the shells are the shells there were (the same definition as the pipeline's "Export mesh is closed" check), and
+  no two triangles cross (a grid over the triangles' boxes, then an exact segment-triangle test; triangles that
+  share a vertex and coplanar overlaps are not tested, and the result says so). It has a time limit and says when it
+  was cut short. Only then is it called printable.
+- **Progress.** A long texture reports what it is doing (subdividing, displacing, the self-intersection test), so
+  an agent's call is never silent.
 
 ## In the app
 

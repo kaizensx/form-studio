@@ -122,9 +122,133 @@ class Texture(unittest.TestCase):
 
     def test_a_texture_that_folds_is_not_printable(self):
         V, F = box(2.5, 2.5, 2.5, n=8)                   # a 2.5 mm box pressed in up to 1.9 mm: opposite faces cross
-        p = write(os.path.join(TMP, "small.stl"), V, F)
+        s = texturing.spec("noise", -1.9, 1.2, edge_falloff=0.0)
+        W, G, _t, _i = meshtex.apply(V, F, ["box"] * len(F), [s], unfold=False)
+        self.assertFalse(texturing.audit(W, G)["printable"])
+
+    def test_a_folding_texture_is_unfolded_where_it_crosses(self):
+        # the same texture through on_mesh: the displacement is damped where the surface crosses itself, until it
+        # does not, and the result says where (t11f: a hex on a keycap's dished top left one crossing pair)
+        V, F = box(2.5, 2.5, 2.5, n=8)
+        p = write(os.path.join(TMP, "small2.stl"), V, F)
         r = texturing.on_mesh(p, "noise", -1.9, 1.2, edge_falloff=0.0)
-        self.assertFalse(r["audit"]["printable"])
+        a = r["audit"]
+        self.assertTrue(a["printable"], a["why_not"])
+        self.assertEqual(a["self_intersections"]["pairs"], 0)
+        self.assertTrue(a["self_intersections"]["complete"])
+        self.assertGreater(r["unfolded"][0]["places"], 0)
+
+    def test_crossing_test_matches_brute_force(self):
+        from form import meshcross
+        rng = np.random.default_rng(3)
+        n = 300
+        c = rng.random((n, 3)) * 10
+        size = rng.choice([0.2, 0.6, 3.0], size=n)[:, None, None]       # mixed sizes: several grid levels
+        V = (c[:, None, :] + rng.normal(0, 1, (n, 3, 3)) * size).reshape(-1, 3)
+        F = np.arange(n * 3).reshape(-1, 3)
+        got = {tuple(map(int, p)) for p in meshcross.crossing(V, F)["pairs"]}
+        A_, B_, C_ = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+        want = set()
+        for a in range(n):
+            o = np.arange(a + 1, n)
+            h = np.zeros(len(o), bool)
+            for u, w in ((0, 1), (1, 2), (2, 0)):
+                h |= meshcross._seg_tri(np.repeat(V[F[[a], u]], len(o), 0), np.repeat(V[F[[a], w]], len(o), 0),
+                                        A_[o], B_[o], C_[o])
+                h |= meshcross._seg_tri(V[F[o, u]], V[F[o, w]], np.repeat(A_[[a]], len(o), 0),
+                                        np.repeat(B_[[a]], len(o), 0), np.repeat(C_[[a]], len(o), 0))
+            want |= {(a, int(b)) for b in o[h]}
+        self.assertGreater(len(want), 50)
+        self.assertEqual(got, want)
+
+    def test_long_sliver_mesh_audits_quickly(self):
+        # a CAD-like tessellation: fans of long slivers (the phone stand of t11g: the old centroid-sphere broad
+        # phase made hundreds of millions of pairs of them and never answered)
+        import time
+        k = 400
+        th = np.linspace(0, 2 * np.pi, k, endpoint=False)
+        ring = np.stack([60 * np.cos(th), 60 * np.sin(th)], 1)
+        V = np.vstack([[0, 0, 0], [0, 0, 8], np.c_[ring, np.zeros(k)], np.c_[ring, np.full(k, 8.0)]])
+        F = []
+        for i in range(k):
+            j = (i + 1) % k
+            F += [(0, 2 + j, 2 + i), (1, 2 + k + i, 2 + k + j), (2 + i, 2 + j, 2 + k + j), (2 + i, 2 + k + j, 2 + k + i)]
+        F = np.array(F)
+        t = time.monotonic()
+        a = texturing.audit(V.astype(float), F)
+        self.assertTrue(a["closed"] and a["oriented"], a["why_not"])
+        self.assertEqual(a["self_intersections"]["pairs"], 0)
+        self.assertLess(time.monotonic() - t, 20)
+        p = write(os.path.join(TMP, "disc.stl"), V.astype(float), F)
+        t = time.monotonic()
+        r = texturing.on_mesh(p, "hex", 0.3, 3.0, pick_points=[[10, 10, 8]])
+        self.assertTrue(r["audit"]["printable"], r["audit"]["why_not"])
+        self.assertLess(time.monotonic() - t, 60)
+
+    def test_too_fine_a_texture_is_refused_with_the_scale_that_fits(self):
+        V, F = box(200, 200, 200, n=2)
+        p = write(os.path.join(TMP, "huge.stl"), V, F)
+        with self.assertRaises(texturing.TextureError) as e:
+            texturing.on_mesh(p, "hex", 0.3, 0.5)
+        self.assertIn("scale=", e.exception.hint)
+        self.assertIn("limit", str(e.exception))
+
+    def test_progress_is_reported(self):
+        V, F = box(n=4)
+        p = write(os.path.join(TMP, "prog.stl"), V, F)
+        seen = []
+        texturing.on_mesh(p, "hex", 0.3, 2.0, progress=lambda f, t: seen.append((f, t)))
+        self.assertGreater(len(seen), 3)
+        self.assertTrue(all(0 <= f <= 1 for f, _t in seen))
+        self.assertTrue(any("self-intersection" in t for _f, t in seen))
+
+    def test_region_cuts_long_triangles(self):
+        # a box whose faces are two triangles each: a band in the middle of a side must be textured, the rest of
+        # that side must not (t11b: the region and exclude masks were tested on the long CAD triangles' centres
+        # before subdividing, so a grip band took the whole face or nothing)
+        V, F = box(n=1)
+        s = texturing.spec("ribs", 0.4, 1.0, region=[[-4, -8, -6], [4, 8, 6]], edge_falloff=0.3)
+        W, G, _t, _i = meshtex.apply(V, F, ["box"] * len(F), [s])
+        side = (np.abs(np.abs(W[:, 1]) - 7.0) < 0.5) & (np.abs(W[:, 2]) < 4.0)   # the y = +-7 faces, off the rims
+        band = side & (np.abs(W[:, 0]) < 3.5)
+        out = side & (np.abs(W[:, 0]) > 4.5)
+        self.assertGreater(float(np.ptp(W[band, 1])), 0.2, "the band is textured")
+        self.assertLess(float(np.abs(np.abs(W[out, 1]) - 7.0).max()), 1e-9, "outside the band stays smooth")
+
+    def test_export_check_and_texture_audit_agree(self):
+        # t11c: the texture audit said a 647,874-triangle textured STL was closed and the pipeline's "Export mesh is
+        # closed" failed it (on "unexpected_dimensions": the texture makes the STL larger than the CAD solid). One
+        # definition now: form/mesh_audit.CLOSED_FAILURES, read by the check and computed by the audit.
+        from form import checks as checks_mod, mesh_audit
+        V, F = box(n=6)
+        s = texturing.spec("knurl", 0.4, 1.5, edge_falloff=0.5)
+        W, G, _t, _i = meshtex.apply(V, F, ["box"] * len(F), [s])
+        p = write(os.path.join(TMP, "agree.stl"), W, G)
+        tris, _fmt, _sha = mesh_audit.read_stl(Path(p))
+        a = mesh_audit.audit(tris, bed=(300, 300, 300), margin=2.0, expected_size=[20, 14, 10],
+                             dimension_tolerance=0.05)
+        self.assertIn("unexpected_dimensions", a["failures"], "the texture makes it larger, on purpose")
+        mine = texturing.audit(*texturing.read_mesh(p)[:2], self_check=False)
+        self.assertTrue(mine["closed"] and mine["oriented"])
+        self.assertEqual(mesh_audit.closed_failures(a), mine["export_check"]["failures"])
+        a["volume_mm3"], a["textured"] = 2900.0, True
+        an = {"brep": {"valid": True, "solids": 1, "volume_mm3": 2800.0}, "interface_audit": [], "mesh": a,
+              "thin": {"t": 2.0}, "thickness_samples": 100,
+              "orientation_table": [{"id": "as_modelled", "footprint_mm": [20, 14], "height_mm": 10, "steep_mm2": 0,
+                                     "ceiling_mm2": 0, "contact_mm2": 280}]}
+        rec = type("R", (), {"fit": None, "features": [], "mesh": False})()
+        items = checks_mod.build(rec, {"bbox": [[0, 0, 0], [20, 14, 10]], "derived": []}, an,
+                                 {"orientation": "as_modelled", "purpose": "model", "process": ""}, None)
+        self.assertEqual(next(c for c in items if c["id"] == "mesh")["status"], "PASS")
+        # an STL the wrong size is still caught, by the conversion check, where it belongs
+        self.assertEqual(next(c for c in items if c["id"] == "conversion")["status"], "FAIL")
+        # an open mesh fails "closed" in both
+        tris2, _f, _s = mesh_audit.read_stl(Path(write(os.path.join(TMP, "open.stl"), W, G[:-3])))
+        a2 = mesh_audit.audit(tris2, bed=(300, 300, 300), margin=2.0)
+        mine2 = texturing.audit(*texturing.read_mesh(os.path.join(TMP, "open.stl"))[:2], self_check=False)
+        self.assertIn("open_boundary", mesh_audit.closed_failures(a2))
+        self.assertEqual(mesh_audit.closed_failures(a2), mine2["export_check"]["failures"])
+        self.assertFalse(mine2["closed"])
 
     def test_3mf_is_written(self):
         V, F = box(n=3)

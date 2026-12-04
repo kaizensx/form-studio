@@ -8,12 +8,18 @@ TEXTURE, two honest tiers
     form.patterns: hex_vents, perforation_grid, slot_array, knurl, grip_ribs (cutters / adds with computed webs)
   Mesh texture (fine surface: leather grain, stone, carbon-like cells, sand-cast): declare it on the design; the STL,
   OBJ, GLB and the renders carry it, the STEP keeps the smooth body. Say so: "mesh texture; STEP carries the smooth body".
+  A design's exports have no 3MF: a release adds one (textured); texture(project, ..., out="x.3mf") writes one now.
     from form.craft import MeshTexture
     def mesh_texture(self, v):
         return [MeshTexture("cells", amplitude=0.4, scale=5, features=["shell"])]
     The MCP tool texture(project, kind, depth, scale, ...) writes exactly this as a feature with the parameters
     tex_depth and tex_scale (one revision); texture(file=...) textures a mesh file and audits it (closed, oriented,
-    no self-intersection). Masks: features=, region=, exclude=, skip_up_deg / skip_down_deg (the angle mask).
+    no self-intersection; "closed" is the same as the "Export mesh is closed" check). Masks: features=, region=,
+    exclude=, skip_up_deg / skip_down_deg (the angle mask); boxes are decided on the subdivided triangles.
+    Where the texture would cross itself it is damped there ("unfolded" in the result): no need to make it shallower
+    by hand. A mesh file whose texture needs more triangles than the budget is refused with the scale that fits:
+    take the hint, never repeat the call. Never use texture(file=...) as an audit of a design's export: get_project's
+    "Export mesh is closed" check and texture(project, ..., out=) are that audit.
     kinds: knurl, hex, leather, wood, carbon (= weave), brick, voronoi (= cells), noise, grain, ribs,
     heightmap (image=, projection=triplanar|planar|
     cylindrical|spherical). amplitude mm (negative presses in), scale mm, features = which feature ids,
