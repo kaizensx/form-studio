@@ -1328,8 +1328,9 @@ Measurements from a printed coupon calibrate the printer profile and are reused 
 - **Setup by itself.** First start installs what Form Studio needs (the standard-parts libraries, a slicer if you
   print, an agent and its sign-in) and pauses only when you have to sign in or download something, then carries on.
   Every command is shown before it runs. `form setup --auto` does the same headless.
-- **Settings** (Ctrl/⌘ ,), with search: a rail of pages (General, Agents & models, Modules, Printing, Other
-  apps, Updates, Advanced), each a set of titled cards. Every optional module or app that is installed has a **Use in
+- **Settings** (Ctrl/⌘ ,), with search over settings, modules, agents and actions that opens the exact row: a rail of
+  pages (General, Agents, Modules, Printing, Costs, Appearance, Backups, Updates & network, Privacy, About), each thing
+  in one place, with a status strip on Agents and Modules naming what needs you. Every optional module or app that is installed has a **Use in
   Form Studio** switch: off, it stays installed and Form Studio never calls it. Agent,
   model and effort are picked from what is set up; slicers and programs (Blender, OpenSCAD, FreeCAD, Claude Code) show
   whether and where they were found, with Browse as a fallback and what each one unlocks; numbers are checked as you

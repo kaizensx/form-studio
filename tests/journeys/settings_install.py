@@ -143,8 +143,9 @@ def press_install(ui, row_name, button_name, sid, label):
     ui.check(ui.sees("Installed 1 of 1", lg), f"{label}: the log says it finished")
     ui.check(all(abs(t - top0) < 1 for t in tops), f"{label}: the row never moved on screen: {sorted(set(round(t) for t in tops))[:8]}")
     if not above:
-        ui.check(not moves and abs(float(pane.property("contentY")) - y0) < 0.5,
-                 f"{label}: contentY never changed ({y0:.0f} → {sorted(set(round(m) for m in moves))[:8]})")
+        # a whole pixel or more is a move a person sees; the view settling on a whole pixel (601.25 → 601) is not
+        ui.check(all(abs(m - y0) < 1 for m in moves) and abs(float(pane.property("contentY")) - y0) < 1,
+                 f"{label}: contentY never changed ({y0:.2f} → {sorted(set(round(m, 2) for m in moves))[:8]})")
     print(f"settings_install: {label}: contentY {y0:.0f} → {float(pane.property('contentY')):.0f}"
           f"{' (the last log above it closed)' if above else ''}; row on screen {top0:.0f} → {_top(row):.0f}", flush=True)
     return row

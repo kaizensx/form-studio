@@ -1141,7 +1141,7 @@ def removal_plan(cfg: dict) -> dict:
     except Exception:                                    # noqa: BLE001
         apps = []
     return {"items": items, "bytes": sum(i["bytes"] for i in items), "apps": apps,
-            "kept": "Your designs, conversations, settings and the project folder, and every program you installed yourself."}
+            "kept": "your designs, conversations, settings and the project folder, and every program you installed yourself."}
 
 
 def _removal_steps(cfg: dict) -> list:

@@ -22,7 +22,7 @@ Column {
     property bool planLoading: false
     function size(n) { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : n >= 1e6 ? Math.round(n / 1e6) + " MB" : n > 0 ? Math.max(1, Math.round(n / 1e3)) + " kB" : "" }
     function time(s) { s = Math.round(Number(s) || 0); return s < 60 ? "under a minute" : s < 3600 ? "about " + Math.round(s / 60) + " min" : "about " + (s / 3600).toFixed(1) + " h" }
-    function loadPlan() { sp.planLoading = true; return Store.get("/setup/plan").then(function (r) { sp.plan = r; sp.planLoading = false; return r }, function (e) { sp.planLoading = false; Store.fail(e) }) }
+    function loadPlan() { sp.planLoading = true; return Store.get("/setup/plan").then(function (r) { sp.plan = r; Store.setupPlan = r; sp.planLoading = false; return r }, function (e) { sp.planLoading = false; Store.fail(e) }) }
     function loadHealth() { return Store.get("/setup/doctor").then(function (r) { sp.health = r }, function () {}) }
     Component.onCompleted: { loadPlan(); loadHealth() }
     Connections { target: Store; function onInstallingChanged() { if (!Store.installing) { sp.loadPlan(); sp.loadHealth() } } }
@@ -57,7 +57,7 @@ Column {
                 model: [{ value: "", text: "From my printers" }, { value: "bambu", text: "Bambu" }, { value: "prusa", text: "Prusa" },
                         { value: "qidi", text: "QIDI" }, { value: "elegoo", text: "Elegoo" }, { value: "snapmaker", text: "Snapmaker" },
                         { value: "orca", text: "Other" }]
-                onPicked: function (v) { Store.post("/setup/brand", { brand: v }).then(function (r) { sp.plan = r; Store.loadConfig() }, Store.fail) } } }
+                onPicked: function (v) { Store.post("/setup/brand", { brand: v }).then(function (r) { sp.plan = r; Store.setupPlan = r; Store.loadConfig() }, Store.fail) } } }
         Plate { objectName: "setupNeed"; visible: !!sp.plan && sp.plan.need.length > 0
             Repeater { model: sp.plan ? sp.plan.need : []
                 Line { required property var modelData; objectName: "setupNeedRow"; readonly property string sid: modelData.id
@@ -91,7 +91,7 @@ Column {
             title: sp.health && sp.health.running ? "Checking…" : !sp.last ? "Health: not checked yet"
                  : sp.last.ok ? "Health: everything checks out" : "Health: " + F.plural(sp.last.broken.length, "module") + " need" + (sp.last.broken.length === 1 ? "s" : "") + " repair"
             dot: !sp.last ? "transparent" : sp.last.ok ? Theme.pass : Theme.amber; ring: !sp.last
-            line: !sp.last ? "Each module checked against the SHA-256 of every file it was installed with, each program started once. Once a day while Form Studio is open, or now."
+            line: !sp.last ? "Every file of each module checked against its SHA-256, each program started once. Daily while Form Studio is open."
                 : F.ago(sp.last.ts)[0].toUpperCase() + F.ago(sp.last.ts).slice(1) + "  ·  " + F.plural(sp.last.checks.length, "item") + " checked in " + sp.last.seconds + " s"
                   + (sp.last.warnings.length ? "  ·  " + sp.last.warnings[0] : "")
             lineColor: sp.last && !sp.last.ok ? Theme.amber : Theme.ink3

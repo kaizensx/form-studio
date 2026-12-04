@@ -40,7 +40,13 @@ def run(ui):
 
         # ── a wrong address is said plainly, before anything is saved ──
         ui.run_js('Store.openSettings("chat")')
-        ui.click(ui.item("addProvider", timeout=10))
+        # the agents' list arrives a moment after the page: wait for it before pressing a button below it
+        ui.wait_until(lambda: ui.find(name="secretRow") is not None and ui.find(name="localRow") is not None, 20, "the agents")
+        ui.settle(500)
+        add = ui.item("addProvider", timeout=10)
+        ui.scroll_to(add)
+        ui.settle(300)
+        ui.click(add)
         ui.fill("providerUrl", srv.root.rsplit(":", 1)[0] + ":9")
         ui.click("providerCheck")
         ui.wait_until(lambda: ui.sees("Could not connect"), 20, "the connection error")

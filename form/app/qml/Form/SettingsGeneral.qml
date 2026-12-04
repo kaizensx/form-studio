@@ -28,11 +28,10 @@ Column {
             Btn { objectName: "metricsForget"; small: true; kind: "quiet"; icon: "rotate_ccw"; text: "Forget"; onClicked: Store.forgetMetrics() } } } }
     SettingsGroup { title: "Your designs"; anchor: "group:designs"; sub: "Designs, their history and releases are plain files in one folder."
         SettingsRows { sheet: pg.sheet; rows: pg.sheet.rowsOf("general", function (r) { return r.key.indexOf("refine.") !== 0 }) }
-        Item { width: parent.width; height: 28
-            Btn { objectName: "openDataFolder"; readonly property string settingsAnchor: "act:open-folder"; small: true; icon: "folder_open"; text: "Open the project folder"
-                anchors.verticalCenter: parent.verticalCenter; onClicked: Bridge.openDataFolder() }
-            Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                Icon { name: "lock"; size: 14; color: Theme.ink3; anchors.verticalCenter: parent.verticalCenter }
-                Txt { tone: 2; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter; lineHeight: 1.0
-                    text: "Designs stay on this computer. Form Studio never starts a print, a machine or an upload by itself." } } } }
+        Btn { objectName: "openDataFolder"; readonly property string settingsAnchor: "act:open-folder"; small: true; icon: "folder_open"; text: "Open the project folder"
+            onClicked: Bridge.openDataFolder() }
+        Row { spacing: 8; width: parent.width
+            Icon { name: "lock"; size: 14; color: Theme.ink3; anchors.verticalCenter: parent.verticalCenter }
+            Txt { tone: 2; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter; lineHeight: 1.0; width: parent.width - 22
+                text: "Designs stay on this computer. Form Studio never starts a print, a machine or an upload by itself." } } }
 }

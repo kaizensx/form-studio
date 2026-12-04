@@ -20,7 +20,7 @@ Keys are kept in Form Studio's private secrets file and never shown again. Model
 
 ## Connect an outside agent
 
-The quick way, in the app: **Settings › Agents › Use Form Studio from your app** lists the apps found on your computer, each with **Add**. From a terminal install, `form setup` does the same.
+The quick way, in the app: **Settings › Agents › Connected apps** lists the apps found on your computer, each with **Add**. From a terminal install, `form setup` does the same.
 
 By hand: the commands below use `form-mcp`, which a terminal install (pip, uv or a source checkout) puts on your PATH. The downloaded app has no `form-mcp`: it is its own server, started as `FORM -m form.mcp_server`. Use the full path to the app's program as the command and `-m form.mcp_server` as its arguments:
 

@@ -59,8 +59,12 @@ Item {
     property bool modulesMade: false              // Modules was opened once: its page is kept (see its Loader)
     onTabChanged: { if (tab === "software") modulesMade = true; pane._anchor = null; pane._watch(null); pane.contentY = 0; pane._keepY = 0
         if (tab) Store.useNote({ event: "panel", item: "settings_" + tab }) }       // pages opened (form/usage_app.py)
-    // opened again while it is open (a link from a toast, the palette): go to that page and row
-    onPropsChanged: if (props.tab && (Pages.resolve(props.tab, Store.printOn) !== tab || props.anchor)) jump(props.tab, props.anchor || "")
+    // opened again (a link from a toast, the palette, or after it was closed: the sheet is kept between openings):
+    // that page, at that row, fresh; closed, it goes back to General so the page in front is made anew next time
+    onPropsChanged: {
+        if (props.anchor) jump(props.tab, props.anchor)
+        else { search.text = ""; st.query = ""; st.tab = Pages.resolve(props.tab || "general", Store.printOn) }
+    }
     property string query: ""                  // the search: settings, modules, agents, groups and actions
     property var edits: ({})                   // key → new value, not yet saved
     property int rev: 0                        // bumped on Revert and Save so the fields show the stored values again
@@ -106,7 +110,7 @@ Item {
     Component.onDestruction: if (Store.sheetGuard === st.canClose) Store.sheetGuard = null
     Component.onCompleted: { if (st.tab === "software") st.modulesMade = true; Store.sheetGuard = st.canClose; if (!Store.config) Store.loadConfig(); if (!Store.software) Store.checkSoftware(); if (!Store.caps) Store.loadCaps()
         if (!Store.setup) Store.checkSetup(); if (!Store.connectInfo) Store.loadConnect()
-        st.loadKeys(); st.loadProviders(); st.loadGenerators()
+        st.loadKeys(); st.loadProviders(); st.loadGenerators(); Store.loadSetupPlan()
         if (props.addProvider) st.editingProvider = null
         if (props.anchor) st.jump(st.tab, props.anchor) }
 
@@ -409,7 +413,8 @@ Item {
                         Txt { id: val; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, 220); mono: true; kind: "fine"; tone: 2; elide: Text.ElideMiddle; wrapMode: Text.NoWrap
                             text: !res.row ? "" : res.row.type === "bool" ? (st.current(res.row) ? "On" : "Off")
-                                : Array.isArray(st.current(res.row)) ? st.current(res.row).join(" × ") : String(st.current(res.row) === null || st.current(res.row) === undefined ? "" : st.current(res.row)) }
+                                : (Array.isArray(st.current(res.row)) ? st.current(res.row).join(" × ") : String(st.current(res.row) === null || st.current(res.row) === undefined ? "" : st.current(res.row)))
+                                  + (res.row.unit && String(st.current(res.row)) !== "" ? " " + res.row.unit : "") }
                         MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: st.jump(res.modelData.tab, res.modelData.anchor) } } } }
             // a page is laid out once the settings are read, so nothing on it moves under the pointer when they arrive
@@ -434,7 +439,7 @@ Item {
             border.width: 1; border.color: Theme.alpha(Theme.datum, 0.55); opacity: 0; visible: opacity > 0.01
             property Item target: null
             function place() { if (!target) return; try { var p = target.mapToItem(pane.contentItem, 0, 0)
-                x = p.x - 4; y = p.y - 2; width = target.width + 8; height = Math.min(target.height, 400) + 4 } catch (e) { target = null } }
+                x = p.x - 4; y = p.y - 2; width = target.width + 8; height = (target.headH !== undefined ? target.headH : Math.min(target.height, 400)) + 4 } catch (e) { target = null } }
             function show(it) { target = it; place(); fl.restart() }
             Timer { interval: 50; repeat: true; running: flash.visible; onTriggered: flash.place() }
             SequentialAnimation { id: fl

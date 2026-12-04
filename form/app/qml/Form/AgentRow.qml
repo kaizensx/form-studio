@@ -67,7 +67,7 @@ StateRow {
         var n = count + (count === 1 ? " model" : " models")
         if (local) return a.available ? n + " · " + (a.cli || "") : (a.why || "Not running on this computer.")
         if (needsKey) return (k && k.help) || a.why || "Add your key to use it."
-        if (keyBad) return a.why || "The key did not work."
+        if (keyBad) return (k && k.set ? "Stored privately on this computer. " : "") + (a.why || "The key did not work.")
         if (k && k.from_env) return n + " · key from " + (k.env_name || k.env)
         if (k && k.set) return n + " · Stored privately on this computer. It is not shown again."
         return a.why || n

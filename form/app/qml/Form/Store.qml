@@ -2446,10 +2446,19 @@ QtObject {
     // ── what needs the person on Settings › Modules and Settings › Agents: each page's status strip, and the badge
     //    beside its name on the rail, read these (the same lines, the same number) ──
     function _issue(id, text, sub, label, act, anchor) { return { id: id, text: text, sub: sub || "", label: label, act: act, anchor: anchor || "" } }
-    readonly property var moduleIssues: _moduleIssues(software, setup, installJob, printOn)
-    function _moduleIssues(sw, st, job, print) {
+    // the setup plan (GET /setup/plan): what this computer still needs for what you make; read when Settings opens
+    // and after every install, so the Modules badge counts it before the page is opened
+    property var setupPlan: null
+    function loadSetupPlan() { return get("/setup/plan").then(function (r) { setupPlan = r; return r }, function () { return null }) }
+    onInstallingChanged: if (!installing && setupPlan) loadSetupPlan()
+    readonly property var moduleIssues: _moduleIssues(software, setup, installJob, printOn, setupPlan)
+    function _moduleIssues(sw, st, job, print, plan) {
         var out = [], seen = ({}), rows = sw ? sw.software : []
         var add = function (x) { if (!seen[x.id]) { seen[x.id] = true; out.push(x) } }
+        // what you make needs modules that are not here yet: one line, the plan below has the rows and the one button
+        var need = plan && plan.need ? plan.need.filter(function (i) { var s = installStep(i.id); return !(s && s.state === "done") }) : []
+        if (need.length) add(_issue("plan", need.length === 1 ? need[0].label + " is needed for what you make" : need.length + " modules are needed for what you make",
+                                    need.length === 1 ? need[0].why : need.map(function (i) { return i.label }).join(", "), "Show", "show", "group:plan"))
         // an install of the last job that did not finish
         if (job && job.state !== "running") (job.steps || []).forEach(function (stp) {
             var it = softwareItem(stp.id)

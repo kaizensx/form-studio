@@ -178,15 +178,12 @@ def journey_software_install_runs(ui):
     ui.check(row, "one of them can be installed by FORM here")
     sid, label = row["id"], row["label"]
     print("  installing:", sid)
-    ui.run_js("Store.installPick = ({})")
-    ui.settle(150)
-    name = ui.item(text=label, within=card)
-    ui.scroll_to(name)
-    checks = [c for c in ui.find_all(name="softwareCheck", within=card) if c.property("sid") == sid]
-    ui.check(checks, label + " has a tick box")
-    ui.click(checks[0])
-    ui.wait_until(lambda: ui.store.get("installChosen") == [sid], 2, label + " to be ticked")
-    btn = ui.wait_until(lambda: ui.find(text="Install 1 selected", within=card) or ui.find(text="Install", within=card), 3, "the Install button")
+    # Settings › Modules: the row's own Install (one row grammar; no tick boxes in Settings)
+    ui.eq(ui.item("settingsSheet").property("pageTitle"), "Modules", "the checklist opens Settings › Modules")
+    btn = ui.wait_until(lambda: next((b for b in ui.find_all(name="moduleInstall", within=card, shown=False) if b.property("sid") == sid), None),
+                        30, label + "'s Install")
+    ui.scroll_to(btn)
+    ui.settle(300)
     ui.shot("sheet-software-picked")
     ui.click(btn)
     ui.wait_until(lambda: ui.store.get("installJob") is not None, 10, "the install job to start")

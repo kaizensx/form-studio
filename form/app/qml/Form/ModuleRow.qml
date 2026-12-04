@@ -129,7 +129,7 @@ StateRow {
     // ── the detail ──
     Txt { objectName: "moduleAbout"; readonly property string sid: mr.r.id; width: parent ? parent.width : 0; tone: 2; font.pixelSize: 12; lineHeight: 1.3
         visible: text !== "" && text !== mr.line; text: mr.r.about || mr.r.why || "" }
-    Txt { width: parent ? parent.width : 0; kind: "fine"; visible: !!mr.r.gives; textFormat: Text.StyledText; color: Theme.ink2
+    Txt { width: parent ? parent.width : 0; kind: "fine"; visible: !!mr.r.gives && mr.r.gives !== mr.line && mr.r.gives !== mr.r.about; textFormat: Text.StyledText; color: Theme.ink2
         text: mr.r.gives ? "<font color='" + Theme.ink3 + "'>What it gives you</font>&nbsp;&nbsp;" + String(mr.r.gives).replace(/&/g, "&amp;").replace(/</g, "&lt;") : "" }
     // Use in Form Studio: installed is one thing, used is another
     Rectangle { objectName: "moduleUsePanel"; readonly property string sid: mr.r.id; visible: mr.has && !!mr.r.use
@@ -140,8 +140,10 @@ StateRow {
         Column { id: useCol; x: 14; y: 11; width: parent.width - 28 - useSw.width - 16; spacing: 3
             Row { spacing: 8
                 Txt { text: "Use in Form Studio"; font.weight: Theme.wMedium }
+                Txt { objectName: "moduleUseWord"; kind: "fine"; font.weight: Theme.wMedium; anchors.verticalCenter: parent.verticalCenter
+                    color: mr.used ? Theme.datum : Theme.ink3; text: mr.used ? "On" : "Off: installed, never called" }
                 Txt { kind: "fine"; mono: true; tone: 3; text: "Applies at once"; anchors.verticalCenter: parent.verticalCenter } }
-            Txt { kind: "fine"; tone: 2; width: parent.width; text: mr.r.use ? (mr.used ? "On. " : "Off: installed, never called. ") + mr.r.use.effect : "" }
+            Txt { kind: "fine"; tone: 2; width: parent.width; text: mr.r.use ? mr.r.use.effect : "" }
             Txt { kind: "fine"; tone: 3; width: parent.width; visible: !!mr.r.use && !!mr.r.use.locked_by
                 text: mr.r.use ? "Set for this run by " + mr.r.use.locked_by + ". That wins until Form Studio restarts without it." : "" } }
         Toggle { id: useSw; objectName: "moduleUse"; readonly property string sid: mr.r.id
@@ -169,7 +171,7 @@ StateRow {
         text: [mr.has && mr.r.detail && mr.st !== "attention" ? mr.r.detail : "", mr.r.version ? "Version " + mr.r.version : "",
                mr.size && mr.st !== "in_app" ? "Size " + mr.size : ""].filter(function (x) { return x }).join("   ·   ") }
     Txt { width: parent ? parent.width : 0; kind: "fine"; visible: !!mr.r.licence; color: mr.r.noncommercial ? Theme.amber : Theme.ink3
-        text: "Licence: " + (mr.r.licence || "") + (mr.r.noncommercial ? " (non-commercial use only)" : "") }
+        text: "Licence: " + (mr.r.licence || "") + (mr.r.noncommercial && !/non-commercial/i.test(mr.r.licence || "") ? " (non-commercial use only)" : "") }
     Txt { objectName: "moduleCompat"; readonly property string sid: mr.r.id; width: parent ? parent.width : 0; kind: "fine"
         visible: text !== "" && !mr.twoCopies; color: Theme.ink3; wrapMode: Text.WordWrap
         text: mr.m && mr.m.compat && mr.m.compat.listed ? (mr.st === "own" ? mr.m.compat.text : mr.m.compat.pinned_text) : "" }
