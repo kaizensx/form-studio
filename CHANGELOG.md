@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Tests
+
+- Interface journeys on Linux and Windows runners: the strength setup looks for two faces as two parts or two directions, on a finer grid when needed, waits for the part to settle and for the setup to take each click, and says what it saw when it cannot (every action); the sign-in error is read once its card has arrived (chat sign-in); the item count on Home no longer depends on a tooltip made under the runner's pointer, and memory growth is measured on Windows (it read 0 MB there before) (workspace freed).
+
 ## 1.1.0 (2026-12-04)
 
 Form Studio 1.1.0 is a large bug-fix release with four headlines. Settings is redesigned: ten pages, every row read the

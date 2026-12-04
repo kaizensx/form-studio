@@ -21,7 +21,9 @@ def journey_not_signed_in(ui):
     err = next(e for e in ui.js("Store.chatItems") if e.get("t") == "error")
     ui.eq(err.get("kind"), "signin", "a sign-in failure")
     ui.check("/login" not in (err.get("text", "") + err.get("hint", "")), "no command of the CLI's own interactive mode")
-    ui.check(ui.sees("is not signed in"), "said in plain words")
+    # the card arrives a moment after its item is in Store.chatItems (the row is made and fades in): on a Linux runner
+    # the words were read the same instant and were not there yet, though on screen when the failure was drawn (12-04)
+    ui.wait_until(lambda: ui.sees("is not signed in"), 8, "the card to say it in plain words")
     btn = ui.item("chatSignin")
     ui.eq(btn.property("text"), "Sign in", "Sign in on the card itself")
     ui.check(btn.property("visible"), "Sign in shows")

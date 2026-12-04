@@ -42,11 +42,24 @@ companions:!!Store.companions,view:Store.viewName,cam:v?[Math.round(v.az),Math.r
 seed:Store.startSeed,welcome:Store.welcome,firstRun:Store.firstRunOn,rail:Frame.railOpen,ctx:!!Store.ctxMenu,
 compose:(Store.chatRecall||'').length+':'+(cmp?cmp.text.length:0),scrub:!!Store.scrub,slicing:Store.slicerOpenBusy,asked:(Store.chatItems||[]).filter(function(t){return t.t==='user'}).length,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false})})()"""
 
-# two points on the part, on faces that face different ways, as fractions of the viewport (for a click)
-SPOTS = """(function(){var v=Store.viewer,out=[],ns=[];for(var j=3;j<18&&out.length<2;j++)for(var i=3;i<18&&out.length<2;i++){
-var x=v.width*i/20,y=v.height*j/20,h=v.hitAt(x,y);if(!h)continue;var n=h.normal,seen=false;
-for(var k=0;k<ns.length;k++)if(Math.abs(ns[k][0]*n[0]+ns[k][1]*n[1]+ns[k][2]*n[2])>0.9)seen=true;
-if(!seen){ns.push(n);out.push([i/20,j/20])}}return out})()"""
+# two points on the part, on two different faces, as fractions of the viewport (for a click). Two faces are different
+# when they face different ways or belong to different parts: a print layout lays every part flat, so its tops all face
+# up and the walls between are a few pixels wide; a grid of 15 x 15 looks found a wall on a Mac and none on Linux (the
+# same plate framed a little differently), every run since 12-03. A finer grid (39 x 39) is looked through when the
+# coarse one finds fewer than two.
+SPOTS = """(function(){var v=Store.viewer,out=[],seen=[];
+function look(n){for(var j=3;j<n-2&&out.length<2;j++)for(var i=3;i<n-2&&out.length<2;i++){
+var x=v.width*i/n,y=v.height*j/n,h=v.hitAt(x,y);if(!h)continue;
+var nm=h.normal,dup=false;
+for(var k=0;k<seen.length;k++)if(seen[k].part===h.part&&Math.abs(seen[k].n[0]*nm[0]+seen[k].n[1]*nm[1]+seen[k].n[2]*nm[2])>0.9)dup=true;
+if(!dup){seen.push({part:h.part,n:nm});out.push([i/n,j/n])}}}
+look(20);if(out.length<2){out=[];seen=[];look(39)}return out})()"""
+
+# what the viewport finds under the grid when two faces are not found: hits, parts and directions (for the failure)
+SPOTS_SEEN = """(function(){var v=Store.viewer,hits=0,parts={},dirs={};for(var j=1;j<39;j++)for(var i=1;i<39;i++){
+var h=v.hitAt(v.width*i/39,v.height*j/39);if(!h)continue;hits++;parts[h.part||'body']=1;
+dirs[h.normal.map(function(c){return Math.round(c)}).join(',')]=1}
+return hits+' hits, parts '+Object.keys(parts).join(' ')+', directions '+Object.keys(dirs).join(' ')+'; view '+Math.round(v.width)+'x'+Math.round(v.height)})()"""
 
 WS = "(function(){var w=null;(function f(x){if(w||!x)return;if(x.objectName==='workspace'){w=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);return w})()"
 
@@ -200,6 +213,28 @@ def do_bench(ui, name, pid):
         ui.settle(200)
 
 
+def _spots(ui):
+    """Two faces of the part on screen (SPOTS), looked for until found, as a person waits to see the part drawn."""
+    try:
+        return ui.wait_until(lambda: (lambda s: s if len(s) >= 2 else None)(ui.js(SPOTS) or []), 10,
+                             "two faces of the part on screen")
+    except UIError:
+        return ui.js(SPOTS) or []
+
+
+def _take_click(ui, name, what):
+    """The setup takes the next click on the part (Store.facePick, Annotate in hand, the setup open in Check); said
+    as a failure, with the state, when it does not, rather than a click that goes elsewhere."""
+    state = "[!!Store.facePick, Store.selecting, Store.stage, Store.strengthSetup ? Store.strengthSetup.entry : '']"
+    try:
+        ui.wait_until(lambda: (lambda st: st[0] and st[1] and st[3])(ui.js(state) or [False] * 4), 8,
+                      f"the setup to take a click for the {what} face")
+        return True
+    except UIError:
+        FAIL.append(f"{name}: the setup does not take a click for the {what} face: facePick, selecting, stage, setup = {ui.js(state)}")
+        return False
+
+
 def do_strength_setup(ui, name, pid):
     """Strength, and Strength as printed, with no study defined: the row's button opens the setup on the part; a held
     face and a loaded face are picked on the part, a force set, and Save writes the study into the design."""
@@ -222,23 +257,30 @@ def do_strength_setup(ui, name, pid):
         if not ch or not ui.exists("strengthSetup"):
             FAIL.append(f"{name}: the strength setup did not open for {eid}")
             continue
+        # the part answers picks once it is drawn and settled in the view: a design opened again by calm() finishes
+        # its reveal (framing the part) a moment later on a slow runner, and a point found before that is somewhere
+        # else by the time it is clicked
+        ui.wait_until(lambda: not ui.js("Store.viewer && Store.viewer.revealing"), 20, "the reveal to end")
+        _camera_still(ui)
         press(ui, f"{name} · setup", "Pick a held face", lambda: ui.click("strengthPickHeld"))
         n0 = len(ui.find_all(name="strengthHeld"))
-        # the part answers picks once it is drawn and settled in the view; on a slow runner (Linux, 12-03) the first
-        # look found no face, so it is looked for until two faces are found, as a person waits to see the part
-        try:
-            spots = ui.wait_until(lambda: (lambda s: s if len(s) >= 2 else None)(ui.js(SPOTS) or []), 10,
-                                  "two faces of the part on screen")
-        except UIError:
-            spots = ui.js(SPOTS) or []
+        spots = _spots(ui)
         if len(spots) < 2:
-            FAIL.append(f"{name}: no two faces of the part found on screen")
+            FAIL.append(f"{name}: no two faces of the part found on screen ({ui.js(SPOTS_SEEN)})")
             continue
+        _take_click(ui, name, "held")
         ui.click("viewport", spots[0][0], spots[0][1])
         ui.wait_until(lambda: len(ui.find_all(name="strengthHeld")) > n0, 10, "the held face to be listed")
         rec(f"{name} · setup", "click on the part (held)", ["a held face listed"], None)
         press(ui, f"{name} · setup", "Pick a loaded face", lambda: ui.click("strengthPickLoad"))
-        ui.click("viewport", spots[1][0], spots[1][1])
+        # the held face's row makes the card taller and its pin is drawn on the part: the view is looked at again, as a
+        # person looks where they click, and the click goes in only once the setup takes it (Windows 12-04: the click
+        # went to the part instead, and the setup closed)
+        _camera_still(ui)
+        spots = _spots(ui) or spots
+        if not _take_click(ui, name, "load"):
+            continue
+        ui.click("viewport", spots[-1][0], spots[-1][1])
         ui.wait_until(lambda: ui.exists("strengthLoad"), 10, "the load to be listed")
         rec(f"{name} · setup", "click on the part (load)", ["a load listed"], None)
         ui.fill("strengthForce", "250")

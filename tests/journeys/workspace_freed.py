@@ -47,8 +47,15 @@ GROW_MB = 2.0
 
 
 def rss_mb() -> float:
-    """The resident memory of this process now, in MB (ps; getrusage gives only the peak; on Windows the working set,
-    which has neither ps nor the resource module)."""
+    """The resident memory of this process now, in MB: psutil where it is installed (the CI runners: on Windows its
+    working set), else ps; Windows without psutil asks GetProcessMemoryInfo with its handle typed as a handle. The
+    untyped call read 0.0 MB on every cycle on Windows runners (12-03, 12-04), so growth was never measured there; a
+    reading of 0 is now a failure, not a pass."""
+    try:
+        import psutil
+        return psutil.Process().memory_info().rss / (1024.0 * 1024.0)
+    except ImportError:
+        pass
     if sys.platform == "win32":
         import ctypes
         from ctypes import wintypes
@@ -57,9 +64,14 @@ def rss_mb() -> float:
             _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), ("peak", ctypes.c_size_t),
                         ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
                         ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t)]
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+        k32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
         c = Counters()
         c.cb = ctypes.sizeof(Counters)
-        ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+        if not k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+            return 0.0
         return c.ws / (1024.0 * 1024.0)
     import resource
     try:
@@ -70,9 +82,21 @@ def rss_mb() -> float:
         return r / (1024.0 * 1024.0) if sys.platform == "darwin" else r / 1024.0
 
 
+def park_pointer(ui):
+    """The pointer on the window's empty left margin, where no control is, before Home is made. On Linux and Windows
+    runners the window is a real one on the runner's desktop (not the Mac's ghost), and Qt Quick sends a hover to
+    whatever lies under the last pointer position as items are made: a control with a tooltip under it makes its tip
+    once (form/app/qml/Form/Tip.qml: one more item from then on). Which control was under it, and whether Home's
+    controls had arrived by the frame the hover was sent, varied from cycle to cycle: 3050 and 3051 items in turn on
+    Windows (12-02 to 12-04), with no workspace item left behind. A journey's own click is where the pointer is then."""
+    ui.hover((2, ui.win.height() - 2))
+    ui.settle(100)
+
+
 def items(ui) -> int:
     """The window's item tree on Home: the least of a few counts over about a second. An item left behind is in every
-    count; one that comes and goes on its own (seen on Windows runners: 3050 and 3051 in turn, 12-03) is not a leak."""
+    count; one that comes and goes on its own within that second is not a leak. (The tip made by a hover is not one of
+    those: it stays, and park_pointer keeps the pointer off Home's controls.)"""
     least = None
     for _ in range(6):
         n = sum(1 for _ in ui._walk(ui.win.contentItem()))
@@ -130,6 +154,7 @@ def run(ui):
         store.append(c["id"], {"t": "text", "text": "Changed the lip and rebuilt it; the fit check passes."})
     ui.run_js("Store.reloadStudio(); Store.loadConvs()")
     ui.settle(800)
+    park_pointer(ui)
     rows = []
     for i in range(CYCLES):
         ui.run_js_queued("Store.talkOpen = true; Store.openConv(%r)" % c["id"])
@@ -138,6 +163,7 @@ def run(ui):
         homes_in_design = ui.js("Store.homesAlive")
         ui.idle(60)
         ui.settle(700)
+        park_pointer(ui)
         ui.run_js_queued("Store.home()")
         settle_home(ui)
         rows.append((i + 1, round(rss_mb(), 1), items(ui), ui.js("Store.workspacesAlive"), homes_in_design,
@@ -156,6 +182,7 @@ def run(ui):
     print("measure " + "\nmeasure ".join(lines), flush=True)
     ui.out.mkdir(parents=True, exist_ok=True)
     (ui.out / "workspace-freed.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    ui.check(all(r[1] > 0 for r in rows), f"the resident memory is read: {[r[1] for r in rows]} MB")
     ui.check(all(r[3] == 0 for r in rows), f"every workspace destroyed once Home is in front: {[r[3] for r in rows]}")
     ui.check(all(r[4] == 0 and r[5] == 1 for r in rows), f"Home is destroyed in a design and made once on Home: {[(r[4], r[5]) for r in rows]}")
     ui.check(len({r[2] for r in rows}) == 1, f"the item tree on Home is the same size every time: {[r[2] for r in rows]}")
