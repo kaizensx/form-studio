@@ -33,7 +33,7 @@ import's frame, so a connector that moved reads as moved.
 
 **Heights are never guessed.** They come from a footprint property (`Height`, `Component Height`, `3D Height`,
 `Max Height`), an IDF library, a board STEP, or the person (`heights={"C1": 10.5}`). A part without one is "not
-checked" against the lid, never a pass. With KiCad installed its own STEP export is used by default (`use_kicad_step=False` skips it).
+checked" against the lid, never a pass. With the Board module installed its own STEP export is used by default (`use_kicad_step=False` skips it).
 
 **Mounting holes** are mounting-hole footprints, non-plated holes of 2.1 mm and more, and round holes in the outline.
 Each gets the largest metric screw whose ISO 273 close clearance hole fits it (Ø3.2 takes M3).
@@ -73,7 +73,7 @@ listed with what to do about them (open the lid; keep metal off the antenna).
 The board is a constant in the source (`BOARD`), named with the file's SHA-256, so the design's geometry key changes
 with the board it was made for. `assembly()` puts the lid on the box; `board_layout()` says where the board and the lid
 are for the checks. The board itself is drawn in the box (`form/board/view.py`, `<project>/board/board-view.json`):
-solder mask, component bodies (KiCad's own from the board STEP when there is one, otherwise a block per part of known
+solder mask, component bodies (the Board module's own from the board STEP when there is one, otherwise a block per part of known
 height), connector shells, tracks and pads; it follows the box assembled and pulled apart, is in every render, and is
 not printed. It is also kept as a reference part (`board.step`) a design can read. `board_place` on a design makes
 the enclosure again around the moved parts while its code is still the one `board_import` wrote.
