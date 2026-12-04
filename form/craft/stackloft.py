@@ -112,7 +112,9 @@ def _thru(ws, max_degree: int, solid: bool = True):
     b.SetSmoothing(False)
     for w in ws:
         b.AddWire(w.wrapped)
-    b.CheckCompatibility(False)
+    # wires made elsewhere (lines and arcs, another edge count) are matched up by OCCT; skipping that check on
+    # wires that do not match crashes the kernel
+    b.CheckCompatibility(len({len(w.edges()) for w in ws}) > 1)
     b.Build()
     if not solid:
         return b.Shape()

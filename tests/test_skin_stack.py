@@ -136,6 +136,16 @@ class Wires(unittest.TestCase):
         z_side = wr.edges()[0].start_point().Z           # on the dish at u = 4: 20 - sqrt(400 - 16) above 10
         self.assertAlmostEqual(z_side, 10 + 20 - math.sqrt(384) + 0.05, delta=0.01)
 
+    def test_wires_of_another_edge_count_still_loft(self):
+        from build123d import Pos, RectangleRounded
+        from form import craft
+        other = (Pos(0, 0, 0) * RectangleRounded(12, 10, 2)).wire()      # lines and arcs: eight edges
+        rows = [{"origin": [0, 0, z], "x_dir": [1, 0, 0], "z_dir": [0, 0, 1], "u0": -5, "u1": 5, "v0": -4, "v1": 4,
+                 "r": 2} for z in (4, 8)]
+        body = craft.loft_wires([other] + [craft.section_wire(r) for r in rows])
+        self.assertTrue(body.is_valid)
+        self.assertAlmostEqual(body.bounding_box().max.Z, 8.0, delta=1e-6)
+
     def test_cutter_leaves_the_dish(self):
         from build123d import Box, Pos
         from form import craft
