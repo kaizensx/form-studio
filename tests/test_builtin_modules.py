@@ -124,9 +124,9 @@ class BuiltinNeverGetIt(unittest.TestCase):
             self.assertEqual(status.module(self.row("missing"), {})["state"], "missing")
 
     def test_panel_never_offers_get_it_for_a_builtin(self):
-        qml = (Path(installer.__file__).resolve().parent / "app" / "qml" / "Form" / "ModulesPanel.qml").read_text(encoding="utf-8")
+        qml = (Path(installer.__file__).resolve().parent / "app" / "qml" / "Form" / "ModuleRow.qml").read_text(encoding="utf-8")
         i = qml.index('objectName: "moduleGet"')
-        self.assertIn('row.m.kind !== "builtin"', qml[i:i + 400])
+        self.assertIn('mr.m.kind === "builtin"', qml[i:i + 400])
 
 
 if __name__ == "__main__":

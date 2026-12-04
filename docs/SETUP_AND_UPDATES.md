@@ -1,7 +1,8 @@
 # Setup and updates
 
-Settings › Setup & Updates is one page for what this computer has, what you need, the health of what is installed,
-updates of the app and of its modules, offline installs and company networks. The same is on the command line:
+What you need and the health of what is installed are at the top of Settings › Modules; updates of the app and of its
+modules, offline installs and company networks are on Settings › Updates & network; what this computer has is on
+Settings › About. The same is on the command line:
 `form modules …` and `form doctor` (docs/CLI.md).
 
 ## What this computer has
@@ -69,8 +70,7 @@ says why it was broken. Your own copies are never touched.
   a CA file. Without truststore (a source install that lacks it) the fallback is OpenSSL's paths and Form Studio's CA
   bundle; a CA installed only in the Windows certificate store is then not seen, and the page says to name its file.
 - **When a certificate cannot be checked** the message says what it usually is: "Your network replaces HTTPS
-  certificates (common on company networks). Add your company's CA certificate in Settings › Setup & Updates ›
-  Network, then try again."
+  certificates (common on company networks). Add your company's CA certificate in Settings › Updates & network, then try again."
 - **Offline**: `form modules bundle --for plan --out modules.zip` (or `--for all`, or a platform such as
   `windows-x86_64`) on a computer that can reach the mirror writes a zip with every file those modules need and the
   lock subset they come from. On the offline computer, Import… (a folder or a USB drive) or `form modules import`
@@ -114,7 +114,7 @@ says why it was broken. Your own copies are never touched.
     reaches it intact.
   - Every step goes to `<data>/.updates/apply-update.log` (the run before is kept as `apply-update.log.1`). When a step
     fails, the old copy goes back and starts again. On that start the app says why: "The update to X could not be put
-    in place: … Your version is unchanged." Settings › Setup & Updates shows the same, with **Retry** and **Download
+    in place: … Your version is unchanged." Settings › Updates & network shows the same, with **Retry** and **Download
     the installer** (Windows) or the release page.
   - Nothing is recorded as done before the helper says so. `pending.json` stays until the new version runs, so a
     failed update can be retried without downloading it again. `previous.json` is written by the new version on its
@@ -170,7 +170,7 @@ nothing about you or this computer.
 What a pack can carry, and nothing else:
 
 - **Remedies**: a plain-language explanation for a known error, shown where the error is shown (the chat's error
-  card, the setup failure card, Setup & Updates, a Bench card, the Connect card), tagged *updated guidance*, with at
+  card, the setup failure card, the setup plan on Modules, a Bench card, the Connect card), tagged *updated guidance*, with at
   most one button. The button comes from a fixed list in the app: open a Settings page, open Modules (you press
   Install), sign in, retry, check for updates, use another agent, open a page on Form Studio's own site or a page the
   app already links to, or copy a short text. It never runs a command, changes a setting or sends anything.
@@ -185,7 +185,7 @@ What a pack can carry, and nothing else:
 Every file is checked before it is used: the signature against the public keys built into the app, the serial
 (never older than one already seen), the expiry (45 days), the pack's SHA-256, and each section on its own. If
 anything fails, or nothing is published for your version, Form Studio uses what it shipped with, silently. Settings ›
-Setup & Updates shows one line: what is in use and **Check now**.
+Updates & network shows one line: what is in use and **Check now**.
 
 **Turn it off**: `form live off` (or `[updates] live = false` in `studio.toml`), the environment variable
 `FORM_NO_LIVE=1`, or by turning off the update check (it follows `[updates] check` and `FORM_NO_UPDATE_CHECK=1`).

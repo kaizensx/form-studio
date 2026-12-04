@@ -1,4 +1,4 @@
-"""Settings › Setup & Updates, the updates: one release line (no channels), a newer version is named, module
+"""Settings › Updates & network: one release line (no channels), a newer version is named, module
 updates say what a newer modules tag would change and keep what is not known to work, advisories are looked up only
 on a click, offline bundles and the network (proxy, a company CA, a test). 200% crops in
 .dev/craft/smart-setup/.
@@ -23,7 +23,7 @@ def run(ui):
         "state": "failed", "action": "apply", "version": "1.9.0", "from": "1.0.0", "reason": "x", "announced": True,
         "text": "The update to 1.9.0 could not be put in place: The app folder is still in use by another program. "
                 "Your version is unchanged."}), encoding="utf-8")
-    page = open_page(ui)
+    page = open_page(ui, "updates")
     note = ui.wait_until(lambda: ui.find(name="setupUpdateFailed"), 20, "the failed update's note")
     ui.scroll_to(note, 0.1)
     ui.wait_until(lambda: any("could not be put in place" in s for s in ui.texts(note)), 20, "why it failed")
@@ -49,7 +49,10 @@ def run(ui):
     ui.check(not ui.find(name="setupAcceptModules"), "nothing to take")
     # advisories: never looked up by themselves
     adv = ui.item("setupAdvisories")
-    ui.check(any("only when you ask" in s for s in ui.texts(adv)), f"advisories wait for a click: {ui.texts(adv)}")
+    ui.check(any("Not looked up yet" in s for s in ui.texts(adv)), f"advisories wait for a click: {ui.texts(adv)}")
+    # the daily check's switch leads the page, above the version it checks
+    first = ui.find_all(name="setupUpdates")[0]
+    ui.check(any("Check for a newer Form Studio once a day" in s for s in ui.texts(first)), "the daily-check switch is in the Updates group")
     ui.settle(400)
     crop(ui, up, f"updates-{t}")
 

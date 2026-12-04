@@ -1,4 +1,4 @@
-"""Settings › Setup & Updates over the engine API: what this computer has, what it needs, the health check, offline
+"""Settings › Modules (the plan and the health check) and Updates & network over the engine API: what this computer has, what it needs, the health check, offline
 bundles, the network, and updates of the app and its modules. form/setup_app.py hands these routes over.
 
     GET  /api/setup/inventory[?refresh=1]      form/modules/inventory.py

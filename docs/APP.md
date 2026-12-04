@@ -220,14 +220,25 @@ In the conversation: Return sends, Shift Return adds a line, Up brings back your
 
 ## Settings
 
-Settings (Ctrl/⌘ ,) edits `studio.toml` for you, with a backup of the file. The pages are listed in a rail on the
-left (General, Agents & models, Modules, Printing when it is on, Costs, Other apps, Appearance, Backups, Setup &
-Updates, Privacy, Advanced, About) and each page is a set of
-titled cards. The search box in the rail finds a setting on any page, numbers
-are checked as you type, every value can be reset to its default, and changes apply at once: choosing the default
-printer updates the printer chip, the plate and the open design's checks without a restart. The Appearance page has **Reduce motion**: movement becomes a short fade (the system's own setting turns it on too). Its **Theme** is Standard, Three colours (a room, a text and an accent colour; every other colour is made from them, each contrast checked and listed) or High contrast (black and white, solid panes). The same page sets the stage's instruments (pick marks, the instrument cursor, the sketch grid near the pointer or everywhere) and **Sound**: six short sounds, each with one meaning, off by default and offered once at first run.
+Settings (Ctrl/⌘ ,) edits `studio.toml` for you, with a backup of the file. Each thing has one home. The rail on the
+left lists ten pages (nine while 3D printing is off): General, Agents, Modules, Printing, Costs, Appearance, Backups,
+Updates & network, Privacy and About. Agents and Modules open with a status strip that names what needs you, each
+line with the one button that deals with it (Install, Sign in, Repair, Add to all); the number beside the page's name
+on the rail is the number of lines in its strip.
 
-An Install button starts on the first press; its log opens directly under that row, and the page stays where it was.
+Everything that has a state reads the same way: a dot, its name and one line of what it is, its size, where it
+stands as a tag (Installed, Not installed, Installing 40%, Did not install, Update available, Your copy, Switched off,
+Sign in needed, Needs a key, Ready), the one thing to do now, and a chevron for the rest ("Use in Form Studio", the
+path, which copy runs, Remove…, How to remove). Install starts on the first press; its log opens directly under that
+row, and the page stays where it was. Remove says how much it frees and that your designs stay. A program you
+installed yourself says so, and Form Studio never removes it.
+
+The search box finds settings, modules, agents, groups and actions ("back up now", "proxy", "board"); a result names
+its page and group, and opening it shows that page scrolled to the row, lit for a moment. Return opens the first
+result. Every hint in the app that names a place in Settings ("… in Settings › Agents › Spending cap per message")
+opens that row: a toast that names one has an **Open** button. Numbers are checked as you type, every value can be
+reset to its default, and changes apply at once where they say so: choosing the default printer updates the printer
+chip, the plate and the open design's checks without a restart.
 
 **Toasts** sit at the bottom right. Each shows the time it has left and waits while hovered or focused; older ones stack behind the newest. They are announced to screen readers, F6 takes the keyboard to the newest, and Esc dismisses it.
 
@@ -235,18 +246,23 @@ An Install button starts on the first press; its log opens directly under that r
 
 | Page | Holds |
 |---|---|
-| General | Set up for: the same cards as the launcher. Turning one on installs only what it needs; turning one off hides it and never uninstalls anything. And the project folder |
-| Printing | The default printer, filament and process, from every printer set up in your slicers; the slicer, and whether designs made for printing are sliced; the keep-out margin and the gap between parts on a plate; which program "Open in slicer" uses. Shown only when 3D printing is on |
-| Agents & models | While no agent works, **Connect an agent** at the top. **Chat here: agent apps on this computer** (an agent app runs in the app's chat, with Install, Sign in and Test); **Use Form Studio from your app** (adds Form Studio to Cursor, Claude Desktop, VS Code, Google Antigravity, Windsurf and the agents it finds, with one click). Agent apps, model API keys, local models and providers you added, in one list; Add a provider…; the agent, model and effort for new conversations; web lookups; a spending limit per message; opening Form Studio when an outside agent starts working. Keys are stored privately and never shown again |
-| Other apps | Blender, OpenSCAD and FreeCAD: whether and where each was found, Browse as a fallback, and what each one unlocks; which programs "Open in CAD" and "Open in viewer" use |
-| Backups | Back up now, the last backup and when the next one runs; on a schedule (hourly, daily, weekly) to a folder you choose, how many to keep, with or without conversations and built outputs; optionally a Git repository you created, pushed with your own sign-in; the backups in the folder with Verify and Restore; Recently deleted, 30 days, with Put back |
-| Appearance | Dark, Light or Match system, applied at once; Reduce motion; the Theme (Standard, Three colours or High contrast); instruments and sound |
-| Setup & Updates | The daily check for a newer Form Studio, from the releases on `main`. **Restart to update** installs it: a copy installed with the Windows setup runs the new setup silently, a portable copy is replaced in place. A failed update puts the old version back and says why (`apply-update.log` in the data folder) |
-| Privacy | The anonymous daily count (version, OS, processor family, started cleanly; no id), on by default, with its switch. Usage statistics, off until you choose Share (asked once): the switch, **See what is sent** (the exact JSON of the next daily summary), **Delete my data** (deleted on the service, a new random id), the community tuning pack in use and its switch, and the local log with Clear ([PRIVACY.md](PRIVACY.md)) |
-| Advanced | The slice time limit, how long the agent waits for your answers, the Claude Code command, and the printer name used when none is chosen |
-| Modules | Everything Form Studio uses: installed or not, its size and licence, an Install button, and for each optional module or app that is installed a **Use in Form Studio** switch with one line on what it changes. Installed and used are separate: switched off, a module stays on the computer and is never called. The switch applies at once |
+| General | **Set up for**: the same cards as the launcher. Turning one on installs only what it needs; turning one off hides it, its modules stay installed, and **Manage** shows them on Modules. **Designing**: refinement after a build, what refinement and timing learned. **Your designs**: the project folder, the supplier catalogue, which programs "Open in CAD" and "Open in viewer" use |
+| Agents | Chat on or off and the agent, model and effort for new conversations. Every agent in one list: agent apps on this computer (Install, here, with its log; Sign in; Test), provider APIs (Add key, stored privately and never shown again), providers you added by address, local models. **Connected apps**: Form Studio's tools inside Cursor, Claude Desktop, VS Code, Google Antigravity, Windsurf and the agent CLIs (Add, Repair, Disconnect), and the MCP command for any other app. **What agents may do**: web lookups, a spending cap per message, how long an agent waits for your answers, opening Form Studio when an outside agent starts working |
+| Modules | **What you need** for what you make, with sizes, times and one **Set up everything I need**, and the health check with Repair. A filter (All, Installed, Updates, Needs attention) and a name filter. **Modules**, **Mesh generators** (TRELLIS.2 on this computer; Meshy and Tripo on your own key, added on their row), **Apps on this computer** (Blender, OpenSCAD, FreeCAD: where each is, which copy runs, whether Form Studio uses it) and **Slicers** (with 3D printing on). At the foot, **Remove everything Form Studio installed**: it names what goes and how much space it frees, keeps your designs, settings and your own programs, and shows its progress in the log |
+| Printing | The default printer, filament and process, from every printer set up in your slicers; the slicer, and whether designs made for printing are sliced; the keep-out margin and the gap between parts on a plate; which program "Open in slicer" uses; and the printer name, bed size and slice time limit used while no printer is chosen. Shown only when 3D printing is on |
+| Costs | The rates the cost models use: published (with source and date), yours per shop, or an assumed process parameter |
+| Appearance | Dark, Light or Match system, applied at once; the Theme (Standard, Three colours or High contrast); Reduce motion; instruments and sound |
+| Backups | The last backup and Back up now; on a schedule (hourly, daily, weekly) to a folder you choose, how many to keep, with or without conversations and built outputs; optionally a Git repository you created, pushed with your own sign-in; the backups in the folder with Verify and Restore; Recently deleted, 30 days, with Put back |
+| Updates & network | The daily check for a newer Form Studio first, then this version: **Restart to update** installs it (a copy installed with the Windows setup runs the new setup silently, a portable copy is replaced in place; a failed update puts the old version back and says why), Roll back, and the Form Studio Live line. Module updates, allowed only when the compatibility list says they work. Security advisories, looked up only when you ask. Offline bundles. The network: proxy, hosts to reach directly, a company CA certificate, and a test |
+| Privacy | The anonymous daily count (version, OS, processor family, started cleanly; no id), with its switch. Usage statistics, off until you choose Share: the switch, **See what is sent** (the exact JSON of the next daily summary), the statistics service's address, **Delete my data**. Recent problems with Report a problem, the community tuning pack and its switch, and the local log with Clear ([PRIVACY.md](PRIVACY.md)) |
+| About | The version, this computer as measured (system, memory, GPU, free room, what was found), the settings file with Copy path, Sponsor, and Licences |
 
-![Settings › Agents & models](images/settings-agents.webp)
+Older links keep working: a page id an earlier Form Studio used (`apps`, `engines`, `advanced`, `agents`) opens the
+page that now holds what it meant.
+
+![Settings › Agents](images/settings-agents.webp)
+
+![Settings › Modules: the status strip, the plan, the filter and the rows](images/settings-modules.webp)
 
 ![Settings › Printing: the default printer from your slicers, and how designs are sliced](images/settings-printing.webp)
 

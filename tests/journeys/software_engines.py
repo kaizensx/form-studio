@@ -1,6 +1,7 @@
-"""Settings › Modules: every module by its neutral name, with what it adds, its size and where it stands; Install,
-Remove and the Use switch on its row; a non-commercial module asks once on its row before anything starts; and
-Settings › About › Licences holds the notices. 200% crops of both pages land in .dev/craft/modules/.
+"""Settings › Modules: every module by its neutral name, with what it adds, its size and where it stands (a Tag); Install
+on its row, the Use switch and Remove… behind its chevron; a non-commercial module asks once on its row before
+anything starts; Remove everything Form Studio installed names what goes and how much, keeps designs, and shows its
+progress in the log; and Settings › About › Licences holds the notices. 200% crops land in .dev/craft/modules/.
 
 Environment the test suite sets (test_software_engines): FORM_INSTALL_MOCK_DOWNLOADS=1 (the Example library's download
 is a small local stand-in: nothing is downloaded). The Learned reconstruction module is never accepted here."""
@@ -10,8 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CRAFT = ROOT / ".dev" / "craft" / "modules"
-STATES = ("Not installed", "Ready", "In the app", "Needs update", "Your own copy", "Not for this computer", "Waiting",
-          "Did not install")
+STATES = ("Not installed", "Installed", "Switched off", "In the app", "Update available", "Your copy", "Not for this computer",
+          "Waiting", "Did not install", "Needs attention")
 NAMES = re.compile(r"CADFit|CAD-Recode|CoACD|MuJoCo|Netgen|KiCad|Freerouting|OrcaSlicer|PrusaSlicer|Bambu Studio|"
                    r"build123d|OpenCascade|trimesh|PyTorch|SciPy|CADEvolve")
 
@@ -68,10 +69,11 @@ def run(ui):
         if r["module"]["group"] == "slicing" and not ui.js("Store.printOn"):
             continue
         ui.check(row is not None, f"{r['id']} has a row")
-        st = _row(ui, "moduleState", r["id"])
+        st = _row(ui, "rowState", r["id"])
         txt = " ".join(ui.texts(row))
         ui.check(r["module"]["label"] in txt and r["module"]["purpose"] in txt, f"{r['id']}: {txt[:160]}")
-        ui.check(any(s in txt for s in STATES) or "Installing" in txt, f"{r['id']} says where it stands: {txt[:160]}")
+        ui.check(st is not None and (st.property("text") in STATES or st.property("text").startswith(("Installing", "Downloading"))),
+                 f"{r['id']} says where it stands: {st.property('text') if st else None}")
         ui.check(NAMES.search(txt) is None, f"{r['id']} names no project: {txt[:160]}")
         del st
     panel = ui.find(name="modulesPanel")
@@ -91,8 +93,7 @@ def run(ui):
     ui.wait_until(lambda: ui.js("Store.installJob.state") != "running", 60, "the install to finish")
     ui.eq(ui.js("Store.installJob.state"), "done", "the Example library installed")
     ui.wait_until(lambda: _state(ui, "exemplars.cadevolve") == "ready", 30, "its row to say Ready")
-    ui.wait_until(lambda: "Ready" in ui.texts(_row(ui, "moduleState", "exemplars.cadevolve")) or
-                  _row(ui, "moduleState", "exemplars.cadevolve").property("text") == "Ready", 10, "Ready on the row")
+    ui.wait_until(lambda: _row(ui, "rowState", "exemplars.cadevolve").property("text") == "Installed", 10, "Installed on the row")
 
     # the Learned reconstruction module (non-commercial): Install shows one line first; Cancel starts nothing
     job = ui.js("Store.installJob.id")
@@ -110,12 +111,17 @@ def run(ui):
     ui.wait_until(lambda: not acc.isVisible(), 5, "the line to close")
     ui.eq(ui.js("Store.installJob.id"), job, "Cancel started nothing")
 
-    # installed and used are separate: the Use switch on the row
-    use = _row(ui, "moduleUse", "exemplars.cadevolve")
+    # installed and used are separate: the Use switch, labelled, behind the row's chevron
+    more = _row(ui, "moduleMore", "exemplars.cadevolve")
+    ui.scroll_to(more)
+    ui.click(more)
+    use = ui.wait_until(lambda: (lambda u: u if u is not None and u.isVisible() else None)(_row(ui, "moduleUse", "exemplars.cadevolve")), 5, "the Use switch")
+    crop(ui, _row(ui, "moduleRow", "exemplars.cadevolve"), f"modules-detail-{theme}")
     ui.check(use is not None and use.isVisible() and use.property("checked") is True, "the installed library has its Use switch, on")
     ui.click(use)
     ui.wait_until(lambda: ui.js("Store.softwareItem('exemplars.cadevolve').use.on") is False, 60, "switched off")
     ui.eq(_state(ui, "exemplars.cadevolve"), "ready", "switched off, it is still installed")
+    ui.wait_until(lambda: _row(ui, "rowState", "exemplars.cadevolve").property("text") == "Switched off", 10, "the Tag says Switched off")
     ui.click(_row(ui, "moduleUse", "exemplars.cadevolve"))
     ui.wait_until(lambda: ui.js("Store.softwareItem('exemplars.cadevolve').use.on") is True, 60, "switched on again")
 
@@ -126,7 +132,7 @@ def run(ui):
     ui.click(rm)
     conf = ui.wait_until(lambda: (lambda c: c if c is not None and c.isVisible() else None)(_row(ui, "moduleRemoveConfirm", "exemplars.cadevolve")),
                          5, "the Remove question")
-    ui.check(any("Your designs are not affected" in t for t in ui.texts(conf)), f"the question says what goes: {ui.texts(conf)}")
+    ui.check(any("Your designs are not affected" in t and "MB" in t for t in ui.texts(conf)), f"the question says what goes and how much: {ui.texts(conf)}")
     ui.click_text("Cancel", within=conf)
     ui.eq(_state(ui, "exemplars.cadevolve"), "ready", "Cancel removed nothing")
     ui.click(_row(ui, "moduleRemove", "exemplars.cadevolve"))
@@ -136,10 +142,42 @@ def run(ui):
     ui.wait_until(lambda: _state(ui, "exemplars.cadevolve") == "missing", 30, "the row to say Not installed")
     ui.check(not (Path(os.environ["FORM_DATA"]) / "corpus" / "cadevolve").exists(), "the library's folder is gone")
 
-    # agents and other apps follow, without the modules again
-    ui.check(ui.find(name="softwareInstall") is None or all(it.property("sid") not in [r["id"] for r in rows]
-                                                             for it in ui.find_all(name="softwareInstall")),
-             "no module is listed twice")
+    # no agent, no agent sign-in and no "tools in X" row on Modules: those are on Agents
+    ui.check(not any(it.property("sid").startswith("agent.") or it.property("sid").endswith(".signin") or it.property("sid") in ("claude", "codex", "gemini")
+                     for it in ui.find_all(name="moduleRow", shown=False)), "no agent on Modules")
+    ui.check(ui.find(name="softwareRow") is None, "the old cards are gone from Settings")
+
+    # Remove everything Form Studio installed: install the library again, then ask; the question names what goes, how
+    # much, and what stays; Cancel removes nothing; Remove everything shows its progress in the log at the foot
+    btn = _row(ui, "moduleInstall", "exemplars.cadevolve")
+    ui.scroll_to(btn)
+    ui.click(btn)
+    ui.wait_until(lambda: _state(ui, "exemplars.cadevolve") == "ready", 60, "the library installed again")
+    ui.wait_until(lambda: not ui.js("Store.installing"), 30, "the install to end")
+    plan = ui.api("/install/remove-all")
+    ui.check(any(i["id"] == "exemplars.cadevolve" and i["bytes"] > 0 for i in plan["items"]), f"the plan names it with its size: {plan}")
+    ra = ui.item("removeAll")
+    ui.scroll_to(ra)
+    ui.click(ra)
+    plate = ui.item("removeAllPlate")
+    ui.wait_until(lambda: any("Removes" in t for t in ui.texts(plate)), 10, "the question")
+    txt = " ".join(ui.texts(plate))
+    ui.check("Example library module" in txt and ("MB" in txt or "kB" in txt) and "designs" in txt, f"what goes, how much, what stays: {txt[:300]}")
+    ui.settle(300)
+    crop(ui, plate, f"modules-remove-all-{theme}")
+    ui.click_text("Cancel", within=plate)
+    ui.eq(_state(ui, "exemplars.cadevolve"), "ready", "Cancel removed nothing")
+    ui.click(ui.item("removeAll"))
+    acc = ui.wait_until(lambda: (lambda b: b if b is not None and b.isVisible() else None)(ui.find(name="removeAllAccept")), 10, "Remove everything")
+    ui.click(acc)
+    ui.wait_until(lambda: ui.js("Store.installJob && Store.installJob.kind === 'remove' ? Store.installJob.state : ''") not in ("", "running"), 60, "the removal to finish")
+    ui.eq(ui.js("Store.installJob.state"), "done", "everything was removed")
+    ui.eq(ui.js("Store.installFrom"), "removeall", "its log is at the foot of the page")
+    lg = next(l for l in ui.find_all(name="installLog") if l.isVisible())
+    ui.check(any(t.startswith("Removed ") for t in ui.texts(lg)), f"the log says it was removed: {ui.texts(lg)[:4]}")
+    ui.wait_until(lambda: _state(ui, "exemplars.cadevolve") == "missing", 30, "the row to say Not installed")
+    ui.check(not (Path(os.environ["FORM_DATA"]) / "corpus" / "cadevolve").exists(), "its folder is gone")
+    ui.check(Path(os.environ["FORM_DATA"]).is_dir(), "the project folder stays")
 
     # Settings › About › Licences: the notices, by section, and the mirror's files
     ui.run_js('Store.openSheet("settings", { tab: "about" })')

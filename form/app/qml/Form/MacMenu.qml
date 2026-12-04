@@ -81,7 +81,7 @@ P.MenuBar {
         P.MenuItem { text: "Choose Slicer…"; enabled: mb.free && Store.printOn; onTriggered: Store.openSheet("slicer") }
     }
     P.Menu { title: "Window"
-        P.MenuItem { text: "Software: Install or Check…"; enabled: mb.free; onTriggered: Store.openSetup() }
+        P.MenuItem { text: "Modules: Install or Check…"; enabled: mb.free; onTriggered: Store.openSetup() }
         P.MenuItem { text: "Run the First-time Setup Again"; enabled: !Store.welcome; onTriggered: { Store.setOnboardStep(0); Store.checkSoftware(); Store.welcome = true } }
     }
     P.Menu { title: "Help"

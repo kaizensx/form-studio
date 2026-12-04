@@ -68,7 +68,7 @@ def run(ui):
     ui.clear()
     ui.type("spending cap")
     ui.wait_until(lambda: [r for r in shown(ui) if r["id"].startswith("set.")], 5, "a setting by name")
-    ui.check(any("Settings › Agents & models › " in r["text"] for r in shown(ui)), f"the row says where the setting is: {[r['text'] for r in shown(ui)]}")
+    ui.check(any("Settings › Agents › " in r["text"] for r in shown(ui)), f"the row says where the setting is: {[r['text'] for r in shown(ui)]}")
     # Tab again: back to the commands and the open design
     ui.key("Tab")
     ui.wait_until(lambda: ui.item("palette").property("everywhere") is False, 3, "back")

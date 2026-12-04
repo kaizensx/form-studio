@@ -475,7 +475,7 @@ class Network(Base):
         self.assertTrue(net.is_tls_failure(e))
         msg = net.plain_error(e, "github.com")
         self.assertIn("replaces HTTPS certificates", msg)
-        self.assertIn("Settings › Setup & Updates › Network", msg)
+        self.assertIn("Settings › Updates & network", msg)
 
     def test_the_mirror_reports_a_tls_failure_in_those_words(self):
         os.environ.pop("FORM_MODULES_MIRROR")

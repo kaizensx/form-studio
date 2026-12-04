@@ -610,7 +610,7 @@ def gemini_signed_in(cfg: dict | None = None) -> tuple[bool, str]:
     except (OSError, ValueError, AttributeError):
         pass
     return False, ("Not signed in. Press Sign in: a terminal window opens Gemini CLI, where you sign in with a Google Cloud "
-                   "or Workspace account. Or add a Gemini API key in Settings › Agents & models. A personal Google account "
+                   "or Workspace account. Or add a Gemini API key in Settings › Agents. A personal Google account "
                    "or a Google AI Pro plan: use Antigravity CLI instead (Gemini CLI no longer serves personal accounts).")
 
 
@@ -623,7 +623,7 @@ def _d_gemini_signin(cfg, ctx) -> Found:
 
 def _m_gemini_signin(platform, ctx) -> list[Method]:
     return [_m_terminal_signin("gemini"), Method("key", "Create an API key", kind="open", url="https://aistudio.google.com/apikey",
-                   note="Create a key on Google's page, then paste it in Settings › Agents & models. Form Studio keeps it in a private "
+                   note="Create a key on Google's page, then paste it in Settings › Agents. Form Studio keeps it in a private "
                         "file on this computer and gives it only to Gemini CLI.")]
 
 
@@ -1099,7 +1099,156 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
         # recommended` and every client of /api/install read this
         r["default"] = r["installable"] and r["level"] in ("required", "recommended") and r["status"] == "missing" \
             and r["group"] not in ("ai", "agents")
+        r.update(row_state(r))
     return rows
+
+
+# ---- remove everything Form Studio installed (Settings › Modules, at its foot; `form setup --remove-all --modules`) ----
+
+def _bytes_of(paths: list) -> int:
+    n = 0
+    for p in paths:
+        try:
+            if p.is_file():
+                n += p.stat().st_size
+                continue
+            for root, _dirs, files in os.walk(p):
+                for f in files:
+                    try:
+                        n += os.lstat(os.path.join(root, f)).st_size
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return n
+
+
+def removal_plan(cfg: dict) -> dict:
+    """What "Remove everything Form Studio installed" takes away, before anything is changed: each module, program
+    copy and data set Form Studio downloaded (with its size on disk), and the apps whose entry for Form Studio's tools
+    starts this installation. Designs, settings, the project folder and programs the person installed are kept."""
+    from . import setup as setup_mod
+    items = []
+    for sw in REGISTRY:
+        try:
+            paths = removable_paths(sw.id, cfg)
+        except Exception:                                # noqa: BLE001 (a broken row must not hide the rest)
+            paths = []
+        if paths:
+            items.append({"id": sw.id, "label": sw.label, "bytes": _bytes_of(paths)})
+    try:
+        apps = setup_mod.registered_here()
+    except Exception:                                    # noqa: BLE001
+        apps = []
+    return {"items": items, "bytes": sum(i["bytes"] for i in items), "apps": apps,
+            "kept": "your designs, conversations, settings and the project folder, and every program you installed yourself."}
+
+
+def _removal_steps(cfg: dict) -> list:
+    """One job step per thing to remove, so the log and the segments of InstallLog show each as it goes."""
+    from . import setup as setup_mod
+    from .modules import items as module_items
+    plan = removal_plan(cfg)
+    steps = []
+    for it in plan["items"]:
+        def gone(c, ctx, _sid=it["id"]) -> Found:
+            return Found("ok", "Removed.") if not removable_paths(_sid, c) else Found("warn", "Some of it is still here.")
+
+        def act(_sid=it["id"]) -> str:
+            return module_items.remove(_sid, cfg)["message"]
+        sw = Software(it["id"], it["label"], "", "optional", "engine", gone, lambda platform, ctx: [])
+        steps.append((sw, Method("remove", "Remove what Form Studio downloaded", kind="action", action=act)))
+    if plan["apps"]:
+        sw = Software("form.apps", "Form Studio's tools in other apps", "", "optional", "agents",
+                      lambda c, ctx: Found("ok", "Taken out."), lambda platform, ctx: [])
+        steps.append((sw, Method("unregister", "Take Form Studio's entry out", kind="action",
+                                 action=lambda: "; ".join(setup_mod.remove_all()))))
+    return steps
+
+
+def _installer_remove_all(self: "Installer", start: bool = True) -> Job:
+    """Remove everything Form Studio installed, as a job with a log (kind "remove")."""
+    steps = _removal_steps(self.cfg)
+    if not steps:
+        raise InstallError("Form Studio has installed nothing here to remove.", "Every module it can remove is already gone.")
+    with self._lock:
+        if any(j.state == "running" for j in self.jobs.values()):
+            raise InstallError("An install is already running.", "Wait for it, or cancel it.", status=409)
+        job = Job(self.cfg, steps, DEFAULT_TIMEOUT_S, self.on_done)
+        job.kind = "remove"
+        self.jobs[job.id] = job
+    if start:
+        job.start()
+    return job
+
+
+#: the states a row of Settings › Modules (and an agent app's row under Agents) can be in, one word each on the row
+ROW_STATES = ("in_app", "installed", "update", "own", "missing", "unavailable", "attention", "not_needed")
+
+
+def row_state(r: dict) -> dict:
+    """One state for a surveyed row, the reason behind it in one line, and who put it on this computer.
+
+    The window used to work this out three ways (the engine list, the module rows and the app cards each read status,
+    module.state and program.state with their own words); this is the one reading every row of Settings uses.
+        state         in_app | installed | update | own | missing | unavailable | attention | not_needed
+        reason        "" or one sentence: why it cannot be installed here, what is wrong with it, what "own" means
+        installed_by  app (ships inside Form Studio) | form (Form Studio downloaded it: Remove deletes it) |
+                      you (the person's own installation: Form Studio never removes it) | "" (not installed)
+    """
+    m = r.get("module") or {}
+    prog = r.get("program") or {}
+    status = r.get("status", "")
+    ms = m.get("state") or prog.get("state") or ""
+    if ms == "ready":
+        state = "in_app" if m.get("kind") == "builtin" else "installed"
+    elif ms in ("update", "own", "unavailable", "missing"):
+        state = ms
+    elif status == "ok":
+        state = "installed"
+    elif status == "warn":
+        state = "attention"
+    elif status == "missing":
+        state = "missing"
+    else:
+        state = "not_needed"
+    if state == "missing" and status == "ok":            # a module whose files are not Form Studio's: the program runs
+        state = "installed"
+    reason = ""
+    if state == "missing":
+        if r.get("blocked_by"):
+            reason = "Needs " + ", ".join(r["blocked_by"]) + " first."
+        elif not r.get("installable"):
+            why = [x.get("reason", "") for x in r.get("methods", []) if not x.get("available") and x.get("reason")]
+            reason = (f"Form Studio cannot install it here: {why[0]}." if why else
+                      "Form Studio cannot install it here; its download page can.") if r.get("manual") or why else ""
+    elif state == "attention":
+        reason = r.get("detail", "")
+    elif state == "update":
+        reason = "Installed, but not the version this Form Studio was tested with."
+    elif state == "unavailable":
+        reason = ((prog.get("pinned") or {}).get("why") or r.get("detail") or
+                  "There is no build of it for this computer.")
+    elif state == "own":
+        own = prog.get("own") or {}
+        reason = ("Your own copy" + (f" ({own['version']})" if own.get("version") else "") +
+                  (f" in {own['where']}" if own.get("where") else "") +
+                  ". Form Studio's tested copy is not installed.")
+    elif state == "not_needed":
+        reason = r.get("detail", "")
+    if state == "in_app":
+        by = "app"
+    elif state in ("installed", "update", "attention", "own"):
+        pinned = (prog.get("pinned") or {}).get("installed") and not (prog.get("own") or {}).get("on")
+        if r.get("removable") or pinned:
+            by = "form"
+        elif m.get("kind") in ("env", "download") and state != "own":
+            by = "app"                                   # carried by this installation (a source checkout's libraries)
+        else:
+            by = "you"
+    else:
+        by = ""
+    return {"state": state, "reason": reason, "installed_by": by}
 
 
 def _pinned_offer(sw: "Software", cfg: dict, platform: str | None = None) -> bool:
@@ -2180,6 +2329,7 @@ def _installer_auto(self: "Installer", ids: list[str] | None = None, start: bool
 
 
 Installer.auto = _installer_auto
+Installer.remove_all = _installer_remove_all
 
 
 def run_auto(cfg: dict, echo: Callable[[str], None] | None = None, wait: bool = True, poll_s: float = AUTO_POLL_S) -> AutoJob:

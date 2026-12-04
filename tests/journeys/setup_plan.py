@@ -1,6 +1,7 @@
-"""Settings › Setup & Updates, the plan: this computer as measured, You need / You have / Optional with a size, a time
-and why on each row, the printer brand picking the slicing module, one "Set up everything I need" that downloads first
-(each row shows its own progress) and then installs, and the health check. 200% crops in .dev/craft/smart-setup/.
+"""The setup plan at the top of Settings › Modules: What you need with a size, a time and why on each row, the printer
+brand picking the slicing module, one "Set up everything I need" that downloads first (each row shows its own
+progress) and then installs, and the health check; this computer as measured, on Settings › About. 200% crops in
+.dev/craft/smart-setup/.
 
 Environment (tests/test_ui_journeys.py test_setup_plan): FORM_INSTALL_FAKE=2 (every install is a harmless stand-in),
 FORM_SETUP_PRETEND_MISSING names the slicers as missing, FORM_NO_DOCTOR=1 (the daily check does not start by itself),
@@ -67,13 +68,15 @@ def tag(ui):
     return ("dark" if ui.js("Theme.dark") else "light") + "-" + str(int(ui.win.width()))
 
 
-def open_page(ui):
+def open_page(ui, tab="software"):
+    """Settings › Modules (the plan and the health check), › Updates & network or › About (this computer)."""
+    name = {"software": ("Modules", "setupPlan"), "updates": ("Updates & network", "updatesPage"), "about": ("About", "setupMachine")}[tab]
     ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
-    ui.run_js("Store.openSettings('updates')")
+    ui.run_js(f"Store.openSettings('{tab}')")
     open_sheet_wait(ui, "settings")
     ui.wait_until(lambda: ui.store.get("config") is not None, 60, "the settings")
-    ui.eq(ui.item("settingsSheet").property("pageTitle"), "Setup & Updates", "the page is named")
-    return ui.wait_until(lambda: ui.find(name="setupPage"), 20, "the Setup & Updates page")
+    ui.wait_until(lambda: ui.item("settingsSheet").property("pageTitle") == name[0], 5, "the page is named")
+    return ui.wait_until(lambda: ui.find(name=name[1]), 20, f"the {name[0]} page")
 
 
 def reload_plan(ui, page):
@@ -89,8 +92,8 @@ def run(ui):
     # printing on: the plan then needs one slicing module (the slicers are reported missing here)
     ui.api("/capabilities", {"id": "print", "on": True})
     ui.run_js("Store.loadConfig(); Store.loadCaps()")
-    page = open_page(ui)
-    ui.wait_until(lambda: not page.property("planLoading") and ui.find(name="setupNeedRow") is not None, 90, "the plan")
+    # this computer, measured: on About
+    open_page(ui, "about")
     inv = ui.api("/setup/inventory")
     m = inv["machine"]
     ui.check(m["os"] and m["arch"] and m["ram_bytes"] > 0 and m["disk_free_bytes"] > 0, f"the machine is measured: {m}")
@@ -98,6 +101,17 @@ def run(ui):
                                   30, "the machine card"))
     ui.check(m["os"] in mtxt, f"the machine card says what it found: {mtxt}")
     crop(ui, ui.item("setupMachine").parentItem().parentItem(), f"machine-{t}")
+    # the plan: at the top of Modules
+    ui.run_js("Store.openSettings('software')")
+    ui.wait_until(lambda: ui.item("settingsSheet").property("pageTitle") == "Modules", 5, "Modules")
+    page = ui.wait_until(lambda: ui.find(name="setupPlan"), 30, "the plan on Modules")
+    ui.wait_until(lambda: not page.property("planLoading") and ui.find(name="setupNeedRow") is not None, 90, "the plan")
+    # the status strip names what the page needs, and the rail's badge counts the same lines
+    strip = ui.wait_until(lambda: (lambda s: s if s is not None and s.isVisible() else None)(ui.find(name="statusStrip")), 10, "the status strip")
+    n = len([i for i in ui.find_all(name="statusItem") if i.isVisible()])
+    badge = ui.find(name="settingsBadge_software")
+    ui.check(n > 0 and badge is not None and badge.isVisible() and ui.texts(badge) == [str(n)], f"the badge says {n}: {ui.texts(badge) if badge else None}")
+    del strip
 
     plan = ui.api("/setup/plan")
     need = [i["id"] for i in plan["need"]]
@@ -138,5 +152,6 @@ def run(ui):
     ui.click(hb)
     ui.wait_until(lambda: (ui.api("/setup/doctor").get("last") or {}).get("ts"), 60, "the health check")
     ui.wait_until(lambda: any("checked in" in s for s in ui.texts(ui.item("setupHealth"))), 20, "the result on the page")
+    ui.check(any(s.startswith("Health") for s in ui.texts(ui.item("setupHealth"))), "the health line says what it is")
     ui.settle(300)
     crop(ui, ui.item("setupHealth"), f"health-{t}")

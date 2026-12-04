@@ -54,8 +54,8 @@ start time are tracked on every change to `dev` and drawn as [benchmarks](https:
 |---|---|---|---|
 | Claude Code | Supported | Supported | Sign-in from the app |
 | Codex | Supported | Supported | |
-| Antigravity CLI (Google) | Supported | | Your Google account (AI Pro or Ultra); press Sign in in Settings › Agents & models |
-| Gemini CLI | Supported | Supported | Sign in, or paste an API key in Settings › Agents & models |
+| Antigravity CLI (Google) | Supported | | Your Google account (AI Pro or Ultra); press Sign in in Settings › Agents |
+| Gemini CLI | Supported | Supported | Sign in, or paste an API key in Settings › Agents |
 | Cursor CLI | Supported | Supported | |
 | OpenCode | Supported | Supported | |
 | Qwen Code | Supported | Supported | |

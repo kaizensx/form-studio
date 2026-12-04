@@ -29,11 +29,11 @@ The `form` command is there when you installed Form Studio from a terminal (pip,
 ## The agent does not answer
 
 - Settings › Modules shows whether the agent app was found and whether it is signed in.
-- Sign in once in the agent's own terminal, or add an API key in **Settings › Agents & models**. Keys are stored privately and never shown again.
+- Sign in once in the agent's own terminal, or add an API key in **Settings › Agents**. Keys are stored privately and never shown again.
 - A local model must be running: Form Studio finds Ollama, LM Studio and llama.cpp from their running servers.
 - A model that cannot call tools is left out of the model menu. If your model is missing, that is usually why.
 - An agent that reached its plan's limit is named, with when it can work again.
-- An outside agent (Claude Code in a terminal, Cursor) cannot see Form Studio: press **Add** for it again in **Settings › Agents & models › Use Form Studio from your app** (or run `form setup` again), so the MCP entry is rewritten. On macOS, an entry that points at the old FORM.app path must be added again.
+- An outside agent (Claude Code in a terminal, Cursor) cannot see Form Studio: press **Add** for it again in **Settings › Agents › Connected apps** (or run `form setup` again), so the MCP entry is rewritten. On macOS, an entry that points at the old FORM.app path must be added again.
 
 ## A design does not build, or a check fails
 

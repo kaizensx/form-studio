@@ -26,7 +26,8 @@ Column {
     readonly property bool auto: !!job && job.kind === "auto"
     readonly property bool running: !!job && job.state === "running"
     function items(n) { return n === 1 ? "1 item" : n + " items" }
-    function label(s) { var it = Store.softwareItem(s.id); return it ? it.label : s.id }
+    function label(s) { var it = Store.softwareItem(s.id); return it ? (it.module ? it.module.label : it.label) : (s.label || s.id) }
+    readonly property bool removing: !!job && job.kind === "remove"        // Remove everything Form Studio installed
     readonly property var failedStep: { for (var i = 0; i < steps.length; i++) if (steps[i].state === "failed") return steps[i]; return null }
     // Skip on a failed item: set up without it; the card no longer lists it (Settings › Modules still can install it)
     property var skippedFailed: ({})
@@ -52,6 +53,8 @@ Column {
                 color: lg.failedSteps.length ? Theme.signal : lg.job && lg.job.state === "cancelled" || (lg.done === 0 && lg.skippedN) ? Theme.ink3 : Theme.pass }
             Txt { font.weight: Theme.wMedium; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap
                 text: !lg.job ? "" : lg.you && (lg.onlyYou || !lg.now || lg.now.state !== "running") ? "Waiting for you: " + lg.label(lg.you) + ", or Skip" : lg.running && lg.auto ? "Setting up " + Math.min(lg.steps.length, lg.done + lg.failed + 1) + " of " + lg.steps.length + (lg.now ? " · " + lg.label(lg.now) : "") + lg.pct
+                    : lg.running && lg.removing ? "Removing " + Math.min(lg.steps.length, lg.done + lg.failed + 1) + " of " + lg.steps.length + (lg.now ? " · " + lg.label(lg.now) : "")
+                    : lg.removing ? (lg.failedSteps.length ? lg.items(lg.failedSteps.length) + " could not be removed" : "Removed " + lg.done + " of " + lg.steps.length)
                     : lg.running ? "Installing " + Math.min(lg.steps.length, lg.done + lg.failed + 1) + " of " + lg.steps.length + (lg.now ? " · " + lg.label(lg.now) : "") + lg.pct
                     : lg.failedSteps.length ? lg.items(lg.failedSteps.length) + " did not install" : lg.job.state === "cancelled" ? "Cancelled. " + lg.done + " of " + lg.steps.length + " installed"
                     : lg.skippedN && lg.done === 0 ? "Skipped " + lg.items(lg.skippedN)

@@ -340,7 +340,7 @@ def _check(cfg: dict | None = None, force: bool = False, data_dir: str | None = 
         out["enabled"] = True
         return _finish(out, _fake(fake), time.time())
     if not out["enabled"]:
-        # which switch: the app's own (Settings › Setup & Updates) or the environment of this run
+        # which switch: the app's own (Settings › Updates & network) or the environment of this run
         out["off_by"] = "env" if os.environ.get("FORM_NO_UPDATE_CHECK", "").strip() not in ("", "0", "false", "no") else "config"
         return out
     data = Path(data_dir or ((cfg or {}).get("data") or {}).get("dir") or Path.home() / "FORM")

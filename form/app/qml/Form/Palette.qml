@@ -175,7 +175,7 @@ Item {
             "What this design is for", function () { Store.setPurpose(Store.modelDesign ? "print" : "model") })
         if (Store.printOn) add("Settings", "printer", "printer", "Choose printer", "Printer, filament and process for this design", function () { Store.openSheet("printer") })
         if (Store.printOn) add("Settings", "slicer", "printer", "Choose slicer", Store.slicer.label || "", function () { Store.openSheet("slicer") })
-        add("Settings", "software", "wrench", "Software: install or check", "Slicer, agents, CAD apps", function () { Store.openSettings("software") })
+        add("Settings", "software", "wrench", "Modules: install or check", "Modules, mesh generators, apps on this computer", function () { Store.openSettings("software") })
         add("Settings", "setup", "list_checks", "Setup checklist", "What Form Studio found on this computer", function () { Store.openSetup() })
         add("Settings", "onboard", "sparkles", "Run the first-time setup again", "Three short steps", function () { Store.setOnboardStep(0); Store.checkSoftware(); Store.welcome = true })
         add("Settings", "tour", "mouse_pointer_click", "Show me around", "The first run again: a part to try, a first edit, a tour of the window", function () { Store.startFirstRun(true) })
@@ -263,14 +263,14 @@ Item {
                     items.push({ g: "Everywhere", id: "hit." + k, icon: pal.hitIcon[h.group] || "search", text: h.group === "Designs" ? h.name : h.text, at: [], score: 600 - k, n: 8000 + k,
                                  hint: h.group === "Designs" ? (h.why === "description" ? "a design, by what it is" : "a design") : h.group.toLowerCase().replace(/s$/, "") + " in " + h.name,
                                  value: h.evidence || "", keys: "", run: function () { pal.openHit(h) } }) })
-                // every setting by name: it opens its page
+                // every setting by name: it opens its page at its row
                 var names = Pages.names
                 var sets = []
                 ;(Store.config ? Store.config.settings : []).forEach(function (r, k) {
                     if (r.hidden || (r.tab === "printer" && !Store.printOn) || !names[r.tab]) return
                     var path = "Settings › " + names[r.tab] + " › ", m = pal.match(r.label, t)
                     if (m && m.score >= 1000) sets.push({ g: "Everywhere", id: "set." + r.key, icon: "sliders_horizontal", text: path + r.label, score: m.score - 800, n: 9500 + k,
-                        at: m.at.map(function (x) { return x + path.length }), hint: "", keys: "", value: "", run: function () { Store.openSettings(r.tab) } }) })
+                        at: m.at.map(function (x) { return x + path.length }), hint: "", keys: "", value: "", run: function () { Store.openSettings(r.tab, r.key) } }) })
                 sets.sort(function (a, b) { return b.score - a.score || a.n - b.n })
                 items = items.concat(sets.slice(0, 4))
             }

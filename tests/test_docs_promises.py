@@ -28,6 +28,7 @@ def _user_facing():
 
 class SettingsPlaces(unittest.TestCase):
     def test_tab_names_match_the_settings_sheet(self):
+        self.assertIn("readonly property var tabNames: Pages.names", (QML / "SettingsSheet.qml").read_text(encoding="utf-8"))
         js = (QML / "SettingsPages.js").read_text(encoding="utf-8")      # the pages' one table (SettingsSheet, palette)
         sheet = dict(re.findall(r'\{ value: "(\w+)", text: "([^"]+)"', js))
         self.assertTrue(sheet)
@@ -38,7 +39,7 @@ class SettingsPlaces(unittest.TestCase):
     def test_hints_name_the_page_the_setting_is_on(self):
         from form import chat
         self.assertEqual(config_edit.where("chat.budget_usd_per_message"),
-                         "Settings › Agents & models › Spending cap per message")
+                         "Settings › Agents › Spending cap per message")
         self.assertEqual(chat.BUDGET_SETTING, config_edit.where("chat.budget_usd_per_message"))
         self.assertEqual(config_edit.where("slicer.enabled"), "Settings › Printing › Slice designs made for printing")
 

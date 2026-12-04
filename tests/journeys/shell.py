@@ -62,7 +62,7 @@ def journey_every_sheet_opens_and_closes(ui):
         ("alternatives", lambda: palette(ui, "compare alternatives", "Compare alternatives"), None),
         ("render", lambda: dock(ui, "Photo render"), None),
         ("about", lambda: palette(ui, "about form", "About Form Studio"), "About Form Studio"),
-        ("settings", lambda: palette(ui, "software install", "Software: install or check"), "Settings"),
+        ("settings", lambda: palette(ui, "modules install", "Modules: install or check"), "Settings"),
         ("update", lambda: palette(ui, "check for updates", "Check for updates"), None),
         ("sketch", lambda: palette(ui, "sketch a new design", "Sketch a new design"), "Sketch it"),     # goes to Home: last
     ]
@@ -132,7 +132,7 @@ def journey_settings_saves_to_the_file(ui):
     ui.wait_until(lambda: tomllib.loads(cfg.read_text(encoding="utf-8"))[sec][key] == row["value"], 10, "the setting to be restored by Enter")
     ui.check(any(p.name.startswith(cfg.name) and p != cfg for p in cfg.parent.iterdir()), "a backup was made next to studio.toml")
     # the other pages render
-    for tab in ("Printing", "Agents & models", "Other apps", "Advanced", "Modules"):
+    for tab in ("Printing", "Agents", "Updates & network", "About", "Modules"):
         ui.click_text(tab, within=card)
         ui.settle(300)
     ui.shot("sheet-settings-software")
@@ -147,6 +147,7 @@ def journey_agent_key_saved_and_removed(ui):
     ui.scroll_to(ui.item("secretRow"))
     ui.settle(300)
     row = ui.item("secretRow")
+    ui.click(ui.item("agentAddKey", within=row))                 # the row's one action opens the field
     ui.click(ui.item("secretField", within=row))
     ui.type("AIzaJourneyKeyNotReal42")
     ui.click(ui.item(text="Save key", within=row))
@@ -157,7 +158,8 @@ def journey_agent_key_saved_and_removed(ui):
     ui.check(ui.find(name="secretField", within=ui.item("secretRow")) is None or
              not ui.item("secretField", within=ui.item("secretRow")).property("visible"), "the field is gone once stored")
     ui.shot("settings-key-stored")
-    ui.click(ui.item(text="Remove", within=ui.item("secretRow")))
+    ui.click(ui.item("agentMore", within=ui.item("secretRow")))   # Remove key is behind the chevron
+    ui.click(ui.item("secretRemove", within=ui.item("secretRow")))
     ui.wait_until(lambda: ui.api("/secrets")["keys"][0]["set"] is False, 10, "the key to be removed")
     close_sheet_esc(ui)
     toasts_gone(ui)
@@ -176,15 +178,12 @@ def journey_software_install_runs(ui):
     ui.check(row, "one of them can be installed by FORM here")
     sid, label = row["id"], row["label"]
     print("  installing:", sid)
-    ui.run_js("Store.installPick = ({})")
-    ui.settle(150)
-    name = ui.item(text=label, within=card)
-    ui.scroll_to(name)
-    checks = [c for c in ui.find_all(name="softwareCheck", within=card) if c.property("sid") == sid]
-    ui.check(checks, label + " has a tick box")
-    ui.click(checks[0])
-    ui.wait_until(lambda: ui.store.get("installChosen") == [sid], 2, label + " to be ticked")
-    btn = ui.wait_until(lambda: ui.find(text="Install 1 selected", within=card) or ui.find(text="Install", within=card), 3, "the Install button")
+    # Settings › Modules: the row's own Install (one row grammar; no tick boxes in Settings)
+    ui.eq(ui.item("settingsSheet").property("pageTitle"), "Modules", "the checklist opens Settings › Modules")
+    btn = ui.wait_until(lambda: next((b for b in ui.find_all(name="moduleInstall", within=card, shown=False) if b.property("sid") == sid), None),
+                        30, label + "'s Install")
+    ui.scroll_to(btn)
+    ui.settle(300)
     ui.shot("sheet-software-picked")
     ui.click(btn)
     ui.wait_until(lambda: ui.store.get("installJob") is not None, 10, "the install job to start")

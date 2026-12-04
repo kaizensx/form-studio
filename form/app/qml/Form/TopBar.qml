@@ -123,7 +123,7 @@ Item {
                         { sep: true },
                         { icon: "search", text: "Search and commands…", keys: "Ctrl+K", enabled: free, run: function () { Store.paletteOpen = true } },
                         { icon: "keyboard", text: "Keyboard shortcuts", run: function () { Store.openSheet("shortcuts") } },
-                        { icon: "wrench", text: "Software: install or check…", enabled: free, run: function () { Store.openSetup() } },
+                        { icon: "wrench", text: "Modules: install or check…", enabled: free, run: function () { Store.openSetup() } },
                         { icon: "settings", text: "Settings…", keys: "Ctrl+,", run: function () { Store.openSettings("general") } },
                         { sep: true },
                         { icon: "mouse_pointer_click", text: "Show me around", enabled: free, run: function () { Store.startFirstRun(true) } },

@@ -68,7 +68,7 @@ The first start is a launcher that asks three things:
 2. **Your agent.** An agent app, a model API key or a local model.
 3. **Set up.** Only what you chose is installed, one item after another, with every command in the log.
 
-To change or add an agent later, open **Settings › Agents & models**. **Chat here: agent apps on this computer** lists the agent apps, installs one with a click, opens its sign-in and sends a test message. **Use Form Studio from your app** adds Form Studio to Cursor, Claude Desktop, VS Code, Google Antigravity or Windsurf.
+To change or add an agent later, open **Settings › Agents**. Its list shows every agent app, provider key and local model, each with its state and one button: Install (here, with its log), Sign in, Test or Add key. **Connected apps** adds Form Studio to Cursor, Claude Desktop, VS Code, Google Antigravity or Windsurf.
 
 You can change all of it later in **Settings › General › Set up for**. Turning a card on installs only what it needs. Turning one off hides it and never uninstalls anything. From a terminal, `form capabilities` shows the same list and `form capabilities on <id>` or `off <id>` changes it.
 
@@ -101,7 +101,7 @@ You can change all of it later in **Settings › General › Set up for**. Turni
 
 ## Updates
 
-Form Studio checks for a newer version once a day: the releases published on GitHub, one release line for everyone. **Settings › Setup & Updates** shows the version you have and downloads a newer one when you ask; **Restart to update** installs it. If an update cannot be installed, the old version stays and the app says why. `form update --check` shows the same from a terminal (in the downloaded app, `FORM cli update --check`: see **Troubleshooting** for the full path).
+Form Studio checks for a newer version once a day: the releases published on GitHub, one release line for everyone. **Settings › Updates & network** shows the version you have and downloads a newer one when you ask; **Restart to update** installs it. If an update cannot be installed, the old version stays and the app says why. `form update --check` shows the same from a terminal (in the downloaded app, `FORM cli update --check`: see **Troubleshooting** for the full path).
 
 ## Next
 

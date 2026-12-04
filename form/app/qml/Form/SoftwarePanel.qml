@@ -2,7 +2,7 @@ import QtQuick
 import FormNative
 
 // The whole installer registry in its groups, with one install button, a re-check and the live log.
-// Used by Settings › Modules and the Software sheet. Each group is a titled card of rows (SetupList):
+// Used by the setup checklist sheet (SetupSheet.qml); Settings › Modules has its own rows (SettingsModules.qml). Each group is a titled card of rows (SetupList):
 // installed or not, Install, and "Use in Form Studio" for what is installed.
 Column {
     id: sp
@@ -12,7 +12,7 @@ Column {
     readonly property int chosen: Store.installChosen.length
     property bool actions: true              // false when the host (Settings) puts Install / Check again in its action bar
     property bool intro: true                // false when the host says it in its own page header
-    property bool skipModules: false         // Settings › Modules lists the modules itself (ModulesPanel): only the rest here
+    property bool skipModules: false         // only what is not a module (the setup checklist sheet lists both)
     function isModule(id) { var r = Store.softwareItem(id); return !!r && !!r.module }
     readonly property var list: sw ? sw.software.filter(function (r) { return r.id !== "claude.signin" && !r.absent && !(sp.skipModules && !!r.module) }) : []
     readonly property int nInstalled: list.filter(function (r) { return r.status === "ok" }).length

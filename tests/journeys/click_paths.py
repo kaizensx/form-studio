@@ -60,8 +60,7 @@ def run(ui):
     # ── every Settings page by its name, from the palette ──
     palette(ui)
     for q, page in (("privacy", "Privacy"), ("modules", "Modules"), ("backups", "Backups"), ("appearance", "Appearance"),
-                    ("costs", "Costs"), ("other apps", "Other apps"), ("advanced", "Advanced"), ("setup & updates", "Setup & Updates"),
-                    ("agents", "Agents & models")):
+                    ("costs", "Costs"), ("updates & network", "Updates & network"), ("about", "About"), ("agents", "Agents")):
         rows = listed(ui, q)
         ui.check("Settings: " + page in rows, f"{q!r} finds Settings: {page}: {rows[:6]}")
     listed(ui, "privacy")
@@ -118,7 +117,7 @@ def run(ui):
     ui.key("Return")
     ui.wait_until(lambda: any(t["msg"] == "Update checks are off" for t in ui.store.get("toasts")), 15, "the update checks are off line")
     hint = [t["hint"] for t in ui.store.get("toasts") if t["msg"] == "Update checks are off"][0]
-    ui.eq(hint, "Turn them on in Settings › Setup & Updates.", "the app's words, not a config key")
+    ui.eq(hint, "Turn them on in Settings › Updates & network.", "the app's words, not a config key")
     open_sheet_wait(ui, "settings")
     ui.eq(ui.js(SETTINGS + ".tab"), "updates", "the page with the switch opens")
     close_sheet_esc(ui)

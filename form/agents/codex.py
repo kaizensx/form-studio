@@ -167,7 +167,7 @@ class Codex(Adapter):
         if ("401" in s and ("missing bearer" in s or "unauthorized" in s or "invalid_api_key" in s)) \
                 or "not logged in" in s or "please run `codex login`" in s:
             return {"kind": "signin", "message": "Codex is not signed in, or its key was refused, so it cannot answer.",
-                    "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window runs `codex login`. "
+                    "hint": "Press Sign in (here, or in Settings › Agents): a terminal window runs `codex login`. "
                             "An API key works too, set as CODEX_API_KEY (Codex does not read OPENAI_API_KEY)."}
         return None
 

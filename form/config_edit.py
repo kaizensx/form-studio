@@ -25,8 +25,9 @@ from . import fsutil
 # key → what the Settings sheet and the CLI need to know. type: str | path | bool | float | int | choice | vec3 |
 # agent | model | effort (strings the sheet picks from what is installed)
 SCHEMA: dict[str, dict] = {
-    # tab: general | printer (Printing, shown only to someone who prints) | chat (Agents) | apps | backups | updates | privacy |
-    # advanced.
+    # tab: general | chat (Agents) | software (Modules) | printer (Printing, shown only to someone who prints) | backups |
+    # updates (Updates & network) | privacy. Each row has one home (docs/plans/2026-12-04-settings-redesign.md): an app's
+    # path is on its row under Modules, a printing fallback on Printing, an agent's limit on Agents.
     # type "printer" rows are not text: the Settings sheet shows the default printer and opens the printer picker.
     # what Form Studio is set up for (form/capabilities.py): Settings shows it as the "Set up for" cards, not a field
     "general.capabilities": {"type": "capabilities", "tab": "general", "hidden": True, "label": "Set up for",
@@ -83,7 +84,7 @@ SCHEMA: dict[str, dict] = {
     "stats.kinds": {"type": "str", "tab": "privacy", "hidden": True, "label": "Kinds of statistics answered for",
                     "help": "The kinds of data the answer covered (design_use, app_use, problems). A major version "
                             "that adds a kind asks again, saying what changed."},
-    "stats.endpoint": {"type": "str", "tab": "advanced", "label": "Statistics service address",
+    "stats.endpoint": {"type": "str", "tab": "privacy", "label": "Statistics service address",
                        "help": "Where shared statistics go and the tuning pack comes from (HTTPS). While it is the "
                                "placeholder, nothing is sent or fetched."},
     "stats.count": {"type": "bool", "tab": "privacy", "hidden": True, "label": "Send an anonymous daily count",
@@ -101,7 +102,7 @@ SCHEMA: dict[str, dict] = {
     "updates.channel": {"type": "choice", "tab": "updates", "hidden": True, "label": "Update line", "choices": ["stable"],
                         "help": "Form Studio updates from its releases on main. There are no other channels."},
     # the printer brand the setup plan picks a slicing module for (form/modules/plan.py), when no printer says it
-    "setup.printer_brand": {"type": "choice", "tab": "updates", "hidden": True, "label": "Printer brand",
+    "setup.printer_brand": {"type": "choice", "tab": "software", "hidden": True, "label": "Printer brand",
                             "choices": ["", "bambu", "prusa", "qidi", "elegoo", "snapmaker", "orca"],
                             "help": "Empty: from the printers set up in your slicers and your designs."},
     # company networks (form/net.py): a proxy and a CA certificate, when the system's own settings are not enough
@@ -127,15 +128,15 @@ SCHEMA: dict[str, dict] = {
     "slicer.enabled": {"type": "bool", "tab": "printer", "label": "Slice designs made for printing",
                        "help": "Off: Design only. Designs, checks, exports, renders and releases work without a slicer; "
                                "the release says that it was not sliced."},
-    "slicer.machine": {"type": "str", "tab": "advanced", "hidden": True, "label": "Pinned printer preset",
+    "slicer.machine": {"type": "str", "tab": "printer", "hidden": True, "label": "Pinned printer preset",
                        "help": "“auto” follows what is selected in the slicer. Choose the printer in Settings › Printing instead."},
-    "slicer.process": {"type": "str", "tab": "advanced", "hidden": True, "label": "Pinned process preset", "help": "“auto”, or a preset name."},
-    "slicer.filament": {"type": "str", "tab": "advanced", "hidden": True, "label": "Pinned filament preset", "help": "“auto”, or a preset name."},
-    "slicer.timeout_s": {"type": "int", "tab": "advanced", "label": "Slice time limit", "unit": "s", "min": 30, "max": 7200,
+    "slicer.process": {"type": "str", "tab": "printer", "hidden": True, "label": "Pinned process preset", "help": "“auto”, or a preset name."},
+    "slicer.filament": {"type": "str", "tab": "printer", "hidden": True, "label": "Pinned filament preset", "help": "“auto”, or a preset name."},
+    "slicer.timeout_s": {"type": "int", "tab": "printer", "label": "Slice time limit", "unit": "s", "min": 30, "max": 7200,
                          "help": "A slice that takes longer is stopped and reported. Large or detailed parts may need more."},
-    "printer.name": {"type": "str", "tab": "advanced", "label": "Printer name when none is chosen",
+    "printer.name": {"type": "str", "tab": "printer", "label": "Printer name when none is chosen",
                      "help": "Named in the checks while no default printer is chosen in Printing. A chosen printer brings its own name and bed."},
-    "printer.envelope_mm": {"type": "vec3", "tab": "advanced", "label": "Bed size when no printer is chosen (X, Y, Z)", "unit": "mm", "min": 20, "max": 2000,
+    "printer.envelope_mm": {"type": "vec3", "tab": "printer", "label": "Bed size when no printer is chosen (X, Y, Z)", "unit": "mm", "min": 20, "max": 2000,
                             "help": "The build volume the checks use until a default printer is chosen in Printing."},
     # The default printer (form/printers.py): written by the printer picker and `form printers use --default`.
     # Empty = follow [slicer].kind and the selection in that slicer. Not shown as text fields in Settings.
@@ -163,29 +164,29 @@ SCHEMA: dict[str, dict] = {
                                  "effort, and the conversation says so. Off: every message runs at the effort you picked."},
     "chat.web": {"type": "bool", "tab": "chat", "label": "Let the agent look things up on the web",
                  "help": "Datasheets and mechanical drawings, for agents that can search the web. Off: the agent works only from what you tell it."},
-    "chat.cli": {"type": "path", "tab": "advanced", "label": "Claude Code command",
+    "chat.cli": {"type": "path", "tab": "chat", "label": "Claude Code command",
                  "help": "Only for Claude Code: its command name, or its full path when it is not on the PATH."},
-    "chat.ask_timeout_s": {"type": "int", "tab": "advanced", "label": "Wait for your answers", "unit": "s", "min": 30, "max": 7200,
+    "chat.ask_timeout_s": {"type": "int", "tab": "chat", "label": "Wait for your answers", "unit": "s", "min": 30, "max": 7200,
                            "help": "How long the agent waits when it asks you a question in chat before it continues without the answer."},
     "chat.budget_usd_per_message": {"type": "float", "tab": "chat", "label": "Spending cap per message", "unit": "USD",
                                     "min": 0.05, "max": 100,
                                     "help": "A reply stops when it has cost this much, for agents that report cost (Claude "
                                             "Code, OpenRouter). What it saved is kept; send “continue” to carry on. A "
                                             "remodel or a “make it beautiful” loop with photos can cost several dollars."},
-    "blender.app": {"type": "path", "tab": "apps", "label": "Blender", "unlocks": "Photo-real renders of a design",
+    "blender.app": {"type": "path", "tab": "software", "label": "Blender", "unlocks": "Photo-real renders of a design",
                     "help": "Optional. Empty: found in the usual places."},
-    "cad.openscad": {"type": "path", "tab": "apps", "label": "OpenSCAD", "unlocks": "Designs written in OpenSCAD",
+    "cad.openscad": {"type": "path", "tab": "software", "label": "OpenSCAD", "unlocks": "Designs written in OpenSCAD",
                      "help": "Optional. Empty: found in the usual places."},
-    "cad.freecad": {"type": "path", "tab": "apps", "label": "FreeCAD (FreeCADCmd)", "unlocks": "“Open in FreeCAD” and a re-import check of each STEP",
+    "cad.freecad": {"type": "path", "tab": "software", "label": "FreeCAD (FreeCADCmd)", "unlocks": "“Open in FreeCAD” and a re-import check of each STEP",
                     "help": "Optional. Empty: found in the usual places."},
-    "cad.kicad_cli": {"type": "path", "tab": "apps", "label": "KiCad (kicad-cli)",
+    "cad.kicad_cli": {"type": "path", "tab": "software", "label": "KiCad (kicad-cli)",
                       "unlocks": "KiCad's own DRC and ERC on a design's board, and its Gerbers, drill files and board STEP",
                       "help": "Optional. Empty: found in the usual places."},
-    "cad.kicad_symbols": {"type": "path", "tab": "apps", "hidden": True, "label": "KiCad symbol libraries (folder)",
+    "cad.kicad_symbols": {"type": "path", "tab": "software", "hidden": True, "label": "KiCad symbol libraries (folder)",
                           "help": "Optional. Empty: where KiCad's installer puts them."},
-    "cad.kicad_footprints": {"type": "path", "tab": "apps", "hidden": True, "label": "KiCad footprint libraries (folder)",
+    "cad.kicad_footprints": {"type": "path", "tab": "software", "hidden": True, "label": "KiCad footprint libraries (folder)",
                              "help": "Optional. Empty: where KiCad's installer puts them."},
-    "cad.freerouting": {"type": "path", "tab": "apps", "hidden": True, "label": "Freerouting (.jar or launcher)",
+    "cad.freerouting": {"type": "path", "tab": "software", "hidden": True, "label": "Freerouting (.jar or launcher)",
                         "unlocks": "A second board router, run as its own program when you ask for it",
                         "help": "Optional. Your own Freerouting (GPL-3.0); used only when its switch is on."},
     # Backups (form/backup.py): Settings › Backups shows these with the last run, the backups and Recently deleted.
@@ -205,8 +206,8 @@ SCHEMA: dict[str, dict] = {
                           "help": "Its SSH or HTTPS address, without a password in it. Built outputs are never "
                                   "pushed. Empty: the folder only."},
     "backup.git_branch": {"type": "str", "tab": "backups", "label": "Branch", "help": "The branch backups are committed to."},
-    "apps.cad": {"type": "str", "tab": "apps", "label": "“Open in CAD” uses", "help": "An application name or a command. Empty: the system default."},
-    "apps.viewer": {"type": "str", "tab": "apps", "label": "“Open in viewer” uses", "help": "Empty: the system default."},
+    "apps.cad": {"type": "str", "tab": "general", "label": "“Open in CAD” uses", "help": "An application name or a command. Empty: the system default."},
+    "apps.viewer": {"type": "str", "tab": "general", "label": "“Open in viewer” uses", "help": "Empty: the system default."},
 }
 
 
@@ -216,17 +217,34 @@ class ConfigError(ValueError):
         self.message, self.hint = message, hint
 
 
-#: the Settings pages by tab, as the sheet names them (SettingsSheet.qml tabNames; a test keeps the two the same)
-TAB_NAMES = {"general": "General", "chat": "Agents & models", "software": "Modules", "printer": "Printing",
-             "costs": "Costs", "apps": "Other apps", "appearance": "Appearance", "backups": "Backups",
-             "updates": "Setup & Updates", "privacy": "Privacy", "advanced": "Advanced", "about": "About"}
+#: the Settings pages by tab, as the sheet names them (SettingsPages.js; tests/test_docs_promises.py keeps the two the same)
+TAB_NAMES = {"general": "General", "chat": "Agents", "software": "Modules", "printer": "Printing", "costs": "Costs",
+             "appearance": "Appearance", "backups": "Backups", "updates": "Updates & network", "privacy": "Privacy",
+             "about": "About"}
+
+#: page ids of earlier versions, still accepted wherever a page is named (Store.openSettings keeps the same table):
+#: links written by an older Form Studio, a skill or a script keep opening the page that now holds what they meant
+TAB_ALIASES = {"agents": "chat", "engines": "software", "modules": "software", "apps": "software", "advanced": "about",
+               "setup": "software", "network": "updates"}
+
+
+def page(tab: str) -> str:
+    """The page id for a tab or one of its older names ("apps" → "software")."""
+    tab = TAB_ALIASES.get(tab, tab)
+    return tab if tab in TAB_NAMES else "general"
 
 
 def where(key: str) -> str:
-    """Where a setting is in the app, for a hint: "Settings › Agents & models › Spending cap per message". Built from
+    """Where a setting is in the app, for a hint: "Settings › Agents › Spending cap per message". Built from
     SCHEMA so a renamed page or row cannot leave a hint pointing at a place that is gone."""
     row = SCHEMA[key]
     return f"Settings › {TAB_NAMES[row['tab']]} › {row['label']}"
+
+
+def link(key: str) -> dict:
+    """The same place as something the app can open: {page, anchor, text}. The window opens the page and scrolls to
+    the row (Store.openSettings(page, anchor)); `text` is where() for a reader."""
+    return {"page": SCHEMA[key]["tab"], "anchor": key, "text": where(key)}
 
 
 def target(cfg: dict) -> Path:

@@ -63,7 +63,7 @@ There is no default. With none set up, Form Studio says so.
 | Generator | Where it runs | Needs | Licence |
 |---|---|---|---|
 | TRELLIS.2 (`trellis2`) | This computer, in its own environment | Installed by you from github.com/microsoft/TRELLIS.2 (its `setup.sh`). Its README: Linux, an NVIDIA GPU with at least 24 GB, CUDA Toolkit 12.4. Picture to 3D only. `form generate trellis2 <folder> [--python PY]` checks the folder's LICENSE is MIT and records it with its SHA-256 | MIT, code and weights (README) |
-| Meshy (`meshy`) | api.meshy.ai | Your Meshy API key (`meshy_api_key`, Settings › Agents & models) and the generator turned on | Meshy's terms |
+| Meshy (`meshy`) | api.meshy.ai | Your Meshy API key (`meshy_api_key`, Settings › Agents) and the generator turned on | Meshy's terms |
 | Tripo (`tripo`) | openapi.tripo3d.ai | Your Tripo API key (`tripo_api_key`) and the generator turned on | Tripo's terms |
 | Hunyuan 3D (`hunyuan`) | — | Not wired: the hosted API is not implemented. Its community licence does not apply in the EU, the UK and South Korea | Tencent Hunyuan 3D 2.1 Community License |
 

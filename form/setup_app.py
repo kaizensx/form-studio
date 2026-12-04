@@ -12,6 +12,9 @@ The installer registry (form/installer.py), sign-in, settings and capabilities, 
     GET  /api/install/job/<id>?from=N   state, steps, new log lines
     POST /api/install/job/<id>/cancel
     POST /api/install/remove {id}   delete what Form Studio downloaded for one optional engine (installer.REMOVABLE)
+    GET  /api/install/remove-all    what removing everything Form Studio installed would take: modules, sizes, apps
+    POST /api/install/remove-all    remove it all, as a job (kind "remove"): each module, then Form Studio's entry in
+                                    the apps it was added to; designs, settings and the person's programs stay
     POST /api/install/auto {ids?}   hands-free: install what is needed, pause only where the person must act (sign in,
                                     a download page), detect that and continue; same job API, steps may be "needs_user"
     POST /api/install/job/<id>/skip {id}    leave one item of a hands-free setup
@@ -33,6 +36,7 @@ fix itself (see setup._json_register / _write_printer); every applied item is ch
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -165,8 +169,18 @@ def report(cfg: dict, studio=None) -> dict:
                  (i["required"] or (i.get("fix") or {}).get("recommended"))]
     return {"items": its, "groups": groups, "detected": detected,
             "required_ok": all(i["status"] in ("ok", "info") for i in need),
-            "first_run": first_run(cfg), "attention": attention, "mcp_command": setup_mod.mcp_command(),
+            "first_run": first_run(cfg), "attention": attention, "attention_page": attention_pages(its, attention),
+            "mcp_command": setup_mod.mcp_command(),
             "checked": time.time(), "onboarding": onboarding(cfg)}
+
+
+def attention_pages(its: list[dict], attention: list[str]) -> dict:
+    """The Settings page each item that needs attention is on: an agent, its sign-in or Form Studio's tools in an app
+    are on Agents ("chat"); everything else that installs is on Modules ("software"). The top bar's count and each
+    page's status strip and badge read this, so the number on the rail is the number of rows the page names."""
+    group = {i["id"]: i["group"] for i in its}
+    return {iid: "chat" if group.get(iid) in ("chat", "agents") or iid.startswith("agent.") else "software"
+            for iid in attention}
 
 
 # ---- applying fixes ---------------------------------------------------------
@@ -216,8 +230,10 @@ def _execute(fix: setup_mod.Fix, timeout: int = 1800) -> tuple[bool, str, str]:
         log.append(f"$ {cmd}")
         try:
             # no terminal stdin: Bun-based CLIs (claude) crash on /dev/tty on macOS; shell=True runs cmd.exe on Windows
+            # FORM_APPS_HOME (tests): an agent's own command (claude mcp add) writes under that folder, not the real home
+            env = dict(os.environ, HOME=os.environ["FORM_APPS_HOME"]) if os.environ.get("FORM_APPS_HOME") else None
             r = subprocess.run(cmd, shell=True, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", timeout=timeout)
+                               encoding="utf-8", errors="replace", timeout=timeout, env=env)
         except subprocess.TimeoutExpired:
             return False, f"stopped after {timeout // 60} minutes", "\n".join(log)[-6000:]
         except OSError as e:
@@ -329,7 +345,7 @@ def software(cfg: dict) -> dict:
 def route_get(st, path: str, q: dict):
     """Returns the JSON for a GET this module owns, or None."""
     sa: Setup = st.setup_app
-    from . import setup_routes                            # Settings › Setup & Updates (form/setup_routes.py)
+    from . import setup_routes                            # Settings › Modules (the plan and the health check) and Updates & network (form/setup_routes.py)
     got = setup_routes.route_get(st, path, q)
     if got is not None:
         return got
@@ -343,6 +359,8 @@ def route_get(st, path: str, q: dict):
         return got
     if path == "/api/install":
         return software(st.cfg)
+    if path == "/api/install/remove-all":         # what "Remove everything Form Studio installed" takes, and its size
+        return installer.removal_plan(st.cfg)
     if path == "/api/connect":                    # the two ways to connect an agent (form/connect.py)
         return connect_view(st)
     m = re.fullmatch(r"/api/connect/test/([0-9a-f]{10})", path)
@@ -406,7 +424,7 @@ def route_post(st, path: str, body):
     """Returns the JSON for a POST this module owns, or None."""
     sa: Setup = st.setup_app
     body = body if isinstance(body, dict) else {}
-    from . import setup_routes                            # Settings › Setup & Updates (form/setup_routes.py)
+    from . import setup_routes                            # Settings › Modules (the plan and the health check) and Updates & network (form/setup_routes.py)
     got = setup_routes.route_post(st, path, body)
     if got is not None:
         return got
@@ -431,6 +449,10 @@ def route_post(st, path: str, body):
         done = _wrap(lambda: installer.remove(str(body.get("id") or ""), st.cfg))
         st.activity(None, "setup", done["message"], by="you")
         return done
+    if path == "/api/install/remove-all":         # Settings › Modules: remove everything Form Studio installed, as a job
+        job = _wrap(lambda: sa.installer.remove_all())
+        st.activity(None, "setup", "Removing everything Form Studio installed", by="you")
+        return job.public()
     if path == "/api/updates/install":            # upgrade FORM itself: the command that was shown, as an install job
         job = _wrap(lambda: sa.installer.update(body.get("shown") if isinstance(body.get("shown"), str) else None))
         st.activity(None, "setup", "Upgrading Form Studio", by="you")

@@ -3,6 +3,7 @@
 Matching with positive and negative samples, override before the app's own explanation and fallback after it, the
 regex guard (structure and time), the action allow-list (an unknown or unsafe action shows text with no button), and
 the hooks: chat (CLI and API errors), the agent test, a failed setup step, the slicer and a study."""
+import re
 import sys
 import tempfile
 import time
@@ -143,10 +144,12 @@ class Actions(unittest.TestCase):
         qml = (Path(__file__).resolve().parents[1] / "form/app/qml/Form/RemedyBtn.qml").read_text(encoding="utf-8")
         for t in actions.TYPES:
             self.assertIn(f'"{t}"', qml)
-        store = (Path(__file__).resolve().parents[1] / "form/app/qml/Form/Store.qml").read_text(encoding="utf-8")
+        # Store.openSettings reads every page id, older ones too, from SettingsPages.js (pages and aliases)
+        from form import config_edit
+        pages = (Path(__file__).resolve().parents[1] / "form/app/qml/Form/SettingsPages.js").read_text(encoding="utf-8")
         for page in actions.SETTINGS_PAGES:
-            if page != "agents":
-                self.assertIn(f'"{page}"', store)
+            self.assertTrue(f'value: "{page}"' in pages or re.search(rf"\b{page}: \"", pages), page)
+            self.assertNotEqual(config_edit.page(page), "general" if page != "general" else "x", page)
 
 
 class Hooks(unittest.TestCase):

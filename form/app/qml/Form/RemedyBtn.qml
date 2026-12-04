@@ -1,7 +1,7 @@
 import QtQuick
 
 // The one button of a Form Studio Live remedy (form/live/actions.py), the same in every place an error is shown: the
-// chat's error card, the setup failure card, the Setup & Updates rows, a Bench card and the Connect card. The action
+// chat's error card, the setup failure card, the setup plan rows on Modules, a Bench card and the Connect card. The action
 // comes from the fixed list below; a type this version does not know, or one the place cannot carry out (Retry where
 // it has none, the agent menu outside the chat), shows no button: every button acts or is not shown.
 // The remedy's appearance and a press are noted in the local usage log (POST /live/hit), never anything else.
@@ -29,7 +29,7 @@ Btn {
         if (!can) return
         Store.liveHit(remedy.id, "action")
         switch (act.type) {
-        case "settings": Store.openSettings(act.page); break
+        case "settings": Store.openSettings(act.page, act.anchor || ""); break
         case "check_updates": Store.openSettings("updates"); break
         case "install": Store.installModule(act.id, act.label); break
         case "signin": Store.connectSignIn(act.adapter); break
