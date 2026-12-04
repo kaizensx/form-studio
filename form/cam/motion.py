@@ -38,7 +38,7 @@ RAPID, FEED = 0, 1
 
 # What the clock assumes about a machine nobody described. Stated with every result; `assumed` until given.
 MACHINE_DEFAULTS = {"rapid": 3000.0, "accel": 500.0, "junction_deviation": 0.01, "max_feed": 3000.0,
-                    "max_rpm": 24000.0, "exact_stop": False}
+                    "max_rpm": 24000.0, "exact_stop": False, "tool_change_s": 10.0}
 
 
 MACHINE_KEYS = tuple(MACHINE_DEFAULTS) + ("name", "travel", "kind")
@@ -211,7 +211,8 @@ def cycle_time(segs: dict, mach: dict) -> dict:
               "max_feed_mm_min": mach["max_feed"], "exact_stop": bool(mach.get("exact_stop")),
               "assumed": list(mach.get("assumed", [])),
               "model": "trapezoidal speed profile per move, one acceleration for all axes, corner speed by junction "
-                       "deviation; spindle run-up, tool changes and dwell inside the controller are not timed"}
+                       "deviation; tool changes are added by the simulation (machine tool_change_s each); spindle "
+                       "run-up and dwell inside the controller are not timed"}
     if n == 0:
         return {"seconds": float(segs.get("dwell", 0.0)), "feed_s": 0.0, "rapid_s": 0.0, "dwell_s": float(segs.get("dwell", 0.0)),
                 "feed_mm": 0.0, "rapid_mm": 0.0, "per_op": {}, "t": np.zeros(0), "limits": limits}

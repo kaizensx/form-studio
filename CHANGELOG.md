@@ -39,6 +39,7 @@
 - A finishing pass runs only where there is material for it to take. On a blank the size of the part, passes no longer trace the outline down to 0.3 mm below the blank's underside, where the vise holds it; on a part cut free, no finishing pass goes round the outline below the underside, so the contour with its tabs releases the part, last. A contour given before other operations is moved to the end of its setup, and the plan says so.
 - Coolant: flood (M8, M9 around tool changes and at the end) for aluminium, steels, stainless, titanium and copper; none for plastics, wood, brass and cast iron; `coolant` (auto, flood, mist, off) to choose.
 - Grbl and Marlin, which have no tool changer: a setup with several tools is also written one file per tool, each ending like a whole program, so each tool is zeroed and run on its own.
+- The simulated cycle time counts each tool change (`machine.tool_change_s`, 10 s assumed); it left them out.
 - Every post fills `artifacts/cam/current/` with the last programs only, and a `setup-sheet.md` (stock, work zero, coolant, deepest cut, files, simulated time and verdict, and the operations with tool, rpm, feed and plunge).
 
 ### Flat-pattern DXF a shop can cut as sent

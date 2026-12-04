@@ -678,9 +678,12 @@ def simulate_setup(plan: dict, setup: dict, tri, gcode: str | None = None, diale
     res["sample_spacing_mm"] = round(samples[3], 4)
     ct = motion.cycle_time(segs, plan["machine"])
     tcum = ct.pop("t")
+    changes = max(0, len(segs["tools"]) - 1)
+    tcs = float(plan["machine"].get("tool_change_s", motion.MACHINE_DEFAULTS["tool_change_s"]))
+    ct["seconds"] = ct["seconds"] + changes * tcs          # each change: the machine's tool-to-tool time (assumed 10 s)
     ct["seconds"], ct["feed_s"], ct["rapid_s"] = (round(ct[k], 3) for k in ("seconds", "feed_s", "rapid_s"))
     res["cycle_time"] = {**ct, "evidence": "simulated", "text": _hms(ct["seconds"]),
-                         "tool_changes": max(0, len(segs["tools"]) - 1)}
+                         "tool_changes": changes, "tool_change_s": round(changes * tcs, 3)}
     names = {op["n"]: op for op in setup["ops"]}
     per = []
     for n, v in sorted(res.pop("per_op").items()):

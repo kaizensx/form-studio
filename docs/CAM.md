@@ -106,7 +106,8 @@ change it).
 - **Cycle time.** A trapezoidal speed profile per move under one acceleration for all axes, the speed through a
   corner from the junction deviation of Grbl's planner, with a backward and a forward pass. The limits (rapid rate,
   acceleration, junction deviation, feed ceiling) are yours (`machine: {...}`) or defaults named as assumed.
-  Spindle run-up and tool changes are not timed.
+  Each tool change adds the machine's `tool_change_s` (10 s assumed, the tool-to-tool time of a machining centre's
+  changer; give your own in `machine`). Spindle run-up is not timed.
 
 The verdict is **fail** on a gouge, a rapid through stock, a shank or holder collision, a cut deeper below the
 stock than cutting through needs, a word the controller would not accept, or a file whose motion is not the
