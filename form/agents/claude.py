@@ -15,6 +15,8 @@ import os
 import re
 from pathlib import Path
 
+from ..isolation import host_home
+
 from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, help_text, read_json, short, tool_name
 
 # Aliases the Claude Code documentation lists for --model; the CLI resolves each to its current model.
@@ -161,7 +163,7 @@ class Claude(Adapter):
             return {"configured": env, "note": f"ANTHROPIC_MODEL is set to {env}"}
         if "--restricted" in help_out:
             return {}
-        home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+        home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or host_home() / ".claude")
         own = read_json(home / "settings.json").get("model")
         if isinstance(own, str) and own.strip():
             return {"configured": own.strip(), "note": f"From your Claude Code settings: {own.strip()}"}

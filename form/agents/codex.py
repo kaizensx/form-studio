@@ -13,11 +13,13 @@ import re
 import tomllib
 from pathlib import Path
 
+from ..isolation import host_home
+
 from .base import Adapter, Parser, Run, opening, short, tool_name
 
 
 def _home() -> Path:
-    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    return Path(os.environ.get("CODEX_HOME") or host_home() / ".codex")
 
 
 def _toml(v) -> str:

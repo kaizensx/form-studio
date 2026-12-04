@@ -200,14 +200,14 @@ def detect_all(cfg: dict) -> list[dict]:
 # ---- studio.toml: [slicer].kind ----------------------------------------------
 def config_target(cfg: dict) -> Path:
     """The studio.toml that `form` reads (or would read once it exists)."""
-    from .config import USER_CONFIG, env_config
+    from .config import env_config, user_config
     env = env_config()
     if env is not None:
         return env
     p = Path(cfg.get("_path", ""))
     if p.exists():
         return p.expanduser()
-    return USER_CONFIG
+    return user_config()
 
 
 def set_kind_text(text: str, kind: str) -> str:

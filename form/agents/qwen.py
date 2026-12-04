@@ -13,6 +13,8 @@ import json
 import os
 from pathlib import Path
 
+from ..isolation import host_home
+
 from .base import Adapter, Parser, Run, opening, read_json, setting
 from .claude import ClaudeParser
 from .gemini import STDIN_PROMPT
@@ -49,7 +51,7 @@ class Qwen(Adapter):
         for v in KEY_VARS:
             if os.environ.get(v):
                 return {"signed_in": True, "how": f"{v} is set in the environment."}
-        home = Path(os.environ.get("QWEN_HOME") or Path.home() / ".qwen")
+        home = Path(os.environ.get("QWEN_HOME") or host_home() / ".qwen")
         try:
             st = json.loads((home / "settings.json").read_text(encoding="utf-8"))
             kind = ((st.get("security") or {}).get("auth") or {}).get("selectedType")
@@ -60,7 +62,7 @@ class Qwen(Adapter):
         return {"signed_in": False, "how": "Not signed in. Press Sign in: a terminal window starts Qwen Code; type /auth there."}
 
     def models(self, cfg, exe):
-        home = Path(os.environ.get("QWEN_HOME") or Path.home() / ".qwen")
+        home = Path(os.environ.get("QWEN_HOME") or host_home() / ".qwen")
         own = setting(read_json(home / "settings.json"), "model", "name")
         row = {"id": "default", "label": "Default", "note": "Whatever Qwen Code is set to use"}
         if own:

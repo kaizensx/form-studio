@@ -14,6 +14,8 @@ import os
 import re
 from pathlib import Path
 
+from ..isolation import host_home
+
 from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, help_text, opening, short, tool_name
 
 TOKEN_VARS = ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
@@ -104,7 +106,7 @@ class Copilot(Adapter):
         for v in TOKEN_VARS:
             if os.environ.get(v):
                 return {"signed_in": True, "how": f"{v} is set in the environment."}
-        home = Path(os.environ.get("COPILOT_HOME") or Path.home() / ".copilot")
+        home = Path(os.environ.get("COPILOT_HOME") or host_home() / ".copilot")
         try:
             conf = json.loads((home / "config.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):

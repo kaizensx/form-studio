@@ -230,8 +230,10 @@ def _execute(fix: setup_mod.Fix, timeout: int = 1800) -> tuple[bool, str, str]:
         log.append(f"$ {cmd}")
         try:
             # no terminal stdin: Bun-based CLIs (claude) crash on /dev/tty on macOS; shell=True runs cmd.exe on Windows
-            # FORM_APPS_HOME (tests): an agent's own command (claude mcp add) writes under that folder, not the real home
-            env = dict(os.environ, HOME=os.environ["FORM_APPS_HOME"]) if os.environ.get("FORM_APPS_HOME") else None
+            # FORM_APPS_HOME/FORM_HOST_HOME (tests) or an isolated run (form/isolation.py): an agent's own command
+            # (claude mcp add) writes under the stand-in home, not the real one
+            from .isolation import child_env
+            env = child_env()
             r = subprocess.run(cmd, shell=True, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=timeout, env=env)
         except subprocess.TimeoutExpired:

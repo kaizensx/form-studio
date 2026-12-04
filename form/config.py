@@ -18,6 +18,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 USER_CONFIG = Path("~/.config/form-studio/studio.toml").expanduser()
 
+
+def user_config() -> Path:
+    """The person's own studio.toml (~/.config/form-studio/studio.toml); inside the stand-in home when the run is
+    isolated (form/isolation.py), so a test or harness never picks up the settings of the computer it runs on."""
+    from .isolation import host_home
+    return host_home() / ".config" / "form-studio" / "studio.toml"
+
 if sys.platform == "darwin":
     _BAMBU_APP = "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
     _BAMBU_CONF = "~/Library/Application Support/BambuStudio"
@@ -150,7 +157,7 @@ def _find_config() -> Path | None:
     env = env_config()
     if env is not None:
         return env
-    for cand in (ROOT / "studio.toml", USER_CONFIG):
+    for cand in (ROOT / "studio.toml", user_config()):
         if cand.exists():
             return cand
     return None
@@ -196,6 +203,11 @@ def load() -> dict:
     cfg["_path"] = str(path) if path else "(defaults; no studio.toml found)"
     if problem:
         cfg["_error"] = problem
-    d = Path(os.environ.get("FORM_DATA", cfg["data"]["dir"])).expanduser()
+    raw = os.environ.get("FORM_DATA", cfg["data"]["dir"])
+    if raw == DEFAULTS["data"]["dir"]:                  # ~/FORM: inside the stand-in home when isolated (form/isolation.py)
+        from .isolation import expand
+        d = Path(expand(raw))
+    else:
+        d = Path(raw).expanduser()
     cfg["data"]["dir"] = str(d if d.is_absolute() else (base / d).resolve())
     return cfg

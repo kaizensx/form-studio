@@ -36,7 +36,7 @@ from pathlib import Path
 
 from . import slicer as slicer_mod
 from .adapters import AUTO_ORDER, condition
-from .adapters.common import SlicerBlocked
+from .adapters.common import SlicerBlocked, expand
 
 KINDS = ("machine", "process", "filament")
 BBL_KINDS = ("bambu", "orca", "elegoo", "snapmaker")
@@ -55,7 +55,7 @@ class PrinterError(ValueError):
 
 def _config_dir(kind: str, a, cfg: dict) -> Path:
     if kind == "bambu":
-        return Path(cfg["slicer"]["config_dir"]).expanduser()
+        return Path(expand(cfg["slicer"]["config_dir"]))
     return Path(a.config_dir(cfg))
 
 

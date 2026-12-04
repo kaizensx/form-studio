@@ -36,6 +36,8 @@ import re
 import shutil
 from pathlib import Path
 
+from .isolation import host_home, host_var
+
 from . import partdesign
 
 MARK = "Autodesk Fusion script written by Form Studio"
@@ -472,10 +474,10 @@ def validate(text: str) -> dict:
 
 
 def fusion_installed() -> str | None:
-    home = Path.home()
+    home = host_home()
     for c in [*Path("/Applications").glob("Autodesk Fusion*.app"),
               home / "Library/Application Support/Autodesk/webdeploy",
-              Path(os.environ.get("LOCALAPPDATA", "/nonexistent")) / "Autodesk/webdeploy"]:
+              Path(host_var("LOCALAPPDATA") or "/nonexistent") / "Autodesk/webdeploy"]:
         if c.exists():
             return str(c)
     return None

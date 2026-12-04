@@ -20,6 +20,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ..isolation import host_home
+
 TIMEOUT_S = 600
 INSTALL = {"id": "kicad", "how": "Settings > Modules > Board module, or `form install kicad` (the tested official release from "
                                  "Form Studio's mirror on macOS and Windows; Flathub or the download page on Linux)",
@@ -33,7 +35,7 @@ def _candidates() -> list[str]:
     if sys.platform == "darwin":
         apps = ["/Applications/KiCad/KiCad.app"] + sorted(glob.glob("/Applications/KiCad*/KiCad.app"), reverse=True) + \
             sorted(glob.glob("/Applications/KiCad*.app"), reverse=True) + \
-            sorted(glob.glob(str(Path.home() / "Applications" / "KiCad*" / "KiCad.app")), reverse=True)
+            sorted(glob.glob(str(host_home() / "Applications" / "KiCad*" / "KiCad.app")), reverse=True)
         return [f"{a}/Contents/MacOS/kicad-cli" for a in apps]       # a macOS path, written as one (as pcb's)
     if sys.platform.startswith("win"):
         roots = []

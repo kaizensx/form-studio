@@ -253,7 +253,7 @@ def target(cfg: dict) -> Path:
     env = config.env_config()
     if env is not None:
         return env
-    return p if p.exists() else config.USER_CONFIG
+    return p if p.exists() else config.user_config()
 
 
 def get(cfg: dict, key: str):

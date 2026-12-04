@@ -107,6 +107,7 @@ class BlenderFailed(Exception):
 def candidates(cfg: dict | None = None) -> list[str]:
     """Where Blender is looked for, first match wins: the tested copy in Form Studio's folder (unless the person chose
     their own), [blender].app, the platform's usual places, PATH."""
+    from ..isolation import expand as _host_expand
     from ..modules import apps
     out = []
     pinned = apps.pinned("blender", cfg)
@@ -117,7 +118,7 @@ def candidates(cfg: dict | None = None) -> list[str]:
         out.append(os.path.expanduser(conf))
     if sys.platform == "darwin":
         out += ["/Applications/Blender.app/Contents/MacOS/Blender",
-                os.path.expanduser("~/Applications/Blender.app/Contents/MacOS/Blender")]
+                _host_expand("~/Applications/Blender.app/Contents/MacOS/Blender")]
     elif sys.platform.startswith("win"):
         for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", "")):
             if base:

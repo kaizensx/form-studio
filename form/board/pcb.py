@@ -22,6 +22,8 @@ import re
 import uuid
 from pathlib import Path
 
+from ..isolation import host_home
+
 from . import geom, kicad, model
 from .sexpr import Sym, atoms, children, dump, first, head, num, parse, sym, value, xy
 
@@ -567,7 +569,7 @@ def _install_places(kind: str) -> list[str]:
     if sys.platform == "darwin":
         apps = ["/Applications/KiCad/KiCad.app"] + sorted(glob.glob("/Applications/KiCad*/KiCad.app"), reverse=True) + \
             sorted(glob.glob("/Applications/KiCad*.app"), reverse=True) + \
-            sorted(glob.glob(str(Path.home() / "Applications" / "KiCad*" / "KiCad.app")), reverse=True)
+            sorted(glob.glob(str(host_home() / "Applications" / "KiCad*" / "KiCad.app")), reverse=True)
         return [f"{a}/Contents/SharedSupport/{kind}" for a in apps]
     if sys.platform.startswith("win"):
         roots = []
@@ -576,7 +578,7 @@ def _install_places(kind: str) -> list[str]:
             if base:
                 roots += sorted(glob.glob(str(Path(base) / "KiCad" / "*")), reverse=True)
         return [str(Path(r) / "share" / "kicad" / kind) for r in roots]
-    home = Path.home()
+    home = host_home()
     return [f"/usr/share/kicad/{kind}", f"/usr/local/share/kicad/{kind}",
             f"/var/lib/flatpak/app/org.kicad.KiCad/current/active/files/share/kicad/{kind}",
             str(home / f".local/share/flatpak/app/org.kicad.KiCad/current/active/files/share/kicad/{kind}"),

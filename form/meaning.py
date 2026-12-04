@@ -23,6 +23,8 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from .isolation import host_home
+
 # groups of words that mean the same thing for the things people make; a word may be in more than one group
 VOCAB = {
     "hold": "hold holder holding stand dock cradle mount mounting rest support carrier station",
@@ -114,7 +116,7 @@ def coverage(query: str, text: str) -> float:
 # ---- an optional local model --------------------------------------------------------------------------------------
 
 def _hf_cache() -> Path:
-    return Path(os.environ.get("HF_HUB_CACHE") or Path(os.environ.get("HF_HOME") or Path.home() / ".cache" / "huggingface") / "hub")
+    return Path(os.environ.get("HF_HUB_CACHE") or Path(os.environ.get("HF_HOME") or host_home() / ".cache" / "huggingface") / "hub")
 
 
 def _local_model_path(cfg: dict | None) -> str | None:

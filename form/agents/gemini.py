@@ -13,6 +13,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from ..isolation import host_home
+
 from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, opening, read_json, setting, short, tool_name
 from .models import pretty
 
@@ -113,7 +115,7 @@ class Gemini(Adapter):
         env = os.environ.get("GEMINI_MODEL", "").strip()
         if env:
             return {"configured": env, "note": f"GEMINI_MODEL is set to {env}"}
-        own = setting(read_json(Path.home() / ".gemini" / "settings.json"), "model", "name")
+        own = setting(read_json(host_home() / ".gemini" / "settings.json"), "model", "name")
         return {"configured": own, "note": f"From your Gemini CLI settings: {own}"} if own else {}
 
     def signin(self, cfg, exe):
