@@ -7,6 +7,15 @@
 - **A failed sign-in shows Sign in again.** An agent whose last reply said it is not signed in read as "signed in" when its files held a key or an old sign-in, so Settings hid Sign in and the chat showed no Connect card. Until it answers again, it shows Sign in and Test, and the chat offers Connect an agent. Antigravity CLI has Sign in too.
 - **Gemini's quota and AI Pro, said plainly.** A Gemini API key from AI Studio has its own small quota that a Google AI Pro plan does not add to; the error now says so and points to Antigravity CLI for a Google account.
 - **How to remove an agent app.** Each installed agent in Settings › Agents & models has Remove: it copies the command for the package manager it came from (npm, Homebrew, winget), or opens the publisher's guide. Form Studio never uninstalls another installer's program itself.
+- **A strength study that cannot run is changed, not added to.** "Set the material" opened an empty setup whose Save added a second study, and the row kept saying "Set the material". It now opens the setup on that study, with its faces, loads and material, and Save replaces it; each study in the row has Edit and Remove.
+- **The strength setup asks for Young's modulus too.** The woods, PTFE and alloy steel 4140 have no sourced modulus (4140 no Poisson's ratio either, though it was reported as sourced), so their studies could never run. The setup now asks for each missing value with where it is from.
+- **No Run that fails without the Strength module.** A defined study offered Run, which failed and left the row as "not run". It now says "cannot run yet" and its button installs the module; a material reason shows the material step first, with the install after it.
+- **A strength run is shown as running, once, and can be stopped.** A run from the Bench still read "not run" with an active Run, and a second click started a second solver on the same study. The row now shows the run with Stop, and a second Run returns the run already going.
+- **The results report is current after it runs.** It counted its own log in its key, so every run made it stale at once.
+- **Bend order on a part with no bends says so.** It failed with an internal error; it now reads "No bends: nothing to order."
+- **No Run button on rows with nothing to work on.** Tolerance stack-up, Lattice infill, Scan check, Texture, Inverse design and Topology offered Run with nothing defined, and the run changed nothing. They now say what they need in place; Inverse design and Topology open the strength setup.
+- **A thermal stress result is not scaled with the loads.** The verdict offered the load-scale slider and "linear: exact" numbers for stress that comes from the temperature field.
+- **Warp risk without a usable material says so.** With no material, or TPU and the carbon-filled filaments, it failed with tool arguments. It now says what is missing and its button opens the material.
 
 ## 1.0.3 (2026-12-03)
 

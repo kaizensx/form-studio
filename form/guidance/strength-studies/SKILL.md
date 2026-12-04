@@ -26,7 +26,8 @@ verification table: `references/strength.md`.
    (`ask_user` with the likely choices): the material decides the answer, so never pick one silently.
    `material="AL-6061"` reads Young's modulus, Poisson's ratio, yield and density with their sources (PLA, ABS, PC,
    nylon, PMMA, PEEK, the metals and POM have a sourced Poisson's ratio). When a value is missing the study says which
-   (PETG and ASA have no sourced Poisson's ratio); give it with where it is from
+   (PETG, ASA, TPU and the CF filaments have no sourced Poisson's ratio; the woods and 4140 steel have neither value,
+   PTFE no Young's modulus); give it with where it is from
    (`{"key": "PETG", "poisson": 0.38, "source": "<datasheet, page>"}`), and say that it is assumed when you have no
    source. Without a yield strength there is no safety factor: do not make one up from a typical number.
    `form_overview` says whether the Strength module is installed; when it is not, the study refuses: tell the person
