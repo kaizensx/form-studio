@@ -43,7 +43,8 @@ class Fake(Adapter):
 
     def command(self, run: Run, exe: str):
         self.runs.append(run)
-        return [exe, str(FAKE), str(self.data), run.session or "-", run.model, run.message]
+        run.stdin = run.message          # on stdin, as the real CLIs get it: Windows refuses a long command line
+        return [exe, str(FAKE), str(self.data), run.session or "-", run.model, "-"]
 
     def parser(self):
         return ClaudeParser()

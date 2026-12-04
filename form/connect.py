@@ -333,11 +333,13 @@ class TestJob:
         self.id = secrets.token_hex(5)
         self.cfg, self.aid, self.timeout_s, self.popen = cfg, aid, timeout_s, popen
         self.state, self.ok, self.reply, self.error, self.hint = "running", None, "", "", ""
+        self.remedy = None                       # a Form Studio Live remedy for the failure (form/live/remedy.py)
         self.started = time.time()
 
     def public(self) -> dict:
         return {"id": self.id, "agent": self.aid, "state": self.state, "ok": self.ok, "reply": self.reply[:400],
-                "error": self.error[:1200], "hint": self.hint, "seconds": round(time.time() - self.started, 1)}
+                "error": self.error[:1200], "hint": self.hint, "seconds": round(time.time() - self.started, 1),
+                "remedy": self.remedy}
 
     def start(self) -> "TestJob":
         _TESTS[self.id] = self
@@ -411,11 +413,21 @@ class TestJob:
 
     def _end(self, ok, reply: str, error: str, ad=None, stderr: str = "") -> None:
         self.ok, self.reply, self.error = ok, reply, error
-        if ok is False and ad is not None:
-            try:
-                known = ad.explain(error + " " + (stderr or ""))
-            except Exception:
-                known = None
+        if ok is False:
+            said = error + " " + (stderr or "")
+            got = _remedy(said, self.aid, "override")    # Form Studio Live: a published remedy first (override)
+            known = None
+            if got is None and ad is not None:
+                try:
+                    known = ad.explain(said)
+                except Exception:
+                    known = None
+            if got is None and not known:
+                got = _remedy(said, self.aid, "fallback")  # only when the app itself has no explanation
+            if got:
+                from .live import remedy
+                self.remedy = remedy.public(got)
+                self.hint = got["message"] + " " + got["hint"]
             if known:
                 self.hint = (known.get("message") or "") + " " + (known.get("hint") or "")
                 if known.get("kind") == "signin":
@@ -424,6 +436,14 @@ class TestJob:
         _LAST[self.aid] = {"ok": ok, "error": error[:300], "at": time.time()}
         if ok:
             clear_auth(self.aid)
+
+
+def _remedy(text: str, aid: str, mode: str) -> dict | None:
+    try:
+        from .live import remedy
+        return remedy.find("connect", text, adapter=aid, mode=mode)
+    except Exception:                                    # noqa: BLE001
+        return None
 
 
 def _text(b) -> str:

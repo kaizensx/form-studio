@@ -21,6 +21,12 @@ class TempHome(unittest.TestCase):
         p = mock.patch.object(setup, "HOME", self.home)
         p.start()
         self.addCleanup(p.stop)
+        # on Windows VS Code's and Claude Desktop's configs are under %APPDATA%, not HOME: the real ones were read
+        # (a runner's VS Code showed as "repair") and "Add to all" would have written there
+        e = mock.patch.dict(os.environ, {"APPDATA": str(self.home / "AppData" / "Roaming"),
+                                         "LOCALAPPDATA": str(self.home / "AppData" / "Local")})
+        e.start()
+        self.addCleanup(e.stop)
         self.exe = self.home / "FORM"
         self.exe.write_text("")
         for target in ("mcp_command",):

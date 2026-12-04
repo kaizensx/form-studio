@@ -19,6 +19,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -380,16 +381,27 @@ def _run_once(app: str, job: dict, job_path: Path, timeout: float, progress) -> 
            "--python", str(SCENE_SCRIPT), "--", str(job_path)]
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                text=True, encoding="utf-8", errors="replace")
+                                text=True, encoding="utf-8", errors="replace", start_new_session=(os.name != "nt"))
     except OSError as e:
         raise BlenderFailed(f"Could not start Blender: {e}", f"Check [blender].app, or reinstall from {DOWNLOAD_URL}")
     log: list[str] = []
     killed = {"v": False}
 
+    def kill_all():
+        # The whole process group: a launcher script (snap, a distro wrapper) or anything Blender started keeps the
+        # output pipe open, and reading it would wait for them long after the time limit.
+        try:
+            if os.name != "nt":
+                os.killpg(proc.pid, signal.SIGKILL)
+            else:
+                proc.kill()
+        except OSError:
+            proc.kill()
+
     def watchdog():
         if proc.poll() is None:
             killed["v"] = True
-            proc.kill()
+            kill_all()
     timer = threading.Timer(timeout, watchdog)
     timer.daemon = True
     timer.start()
@@ -409,6 +421,9 @@ def _run_once(app: str, job: dict, job_path: Path, timeout: float, progress) -> 
     finally:
         timer.cancel()
         proc.stdout.close()
+        if proc.poll() is None:                    # an error while reading: Blender must not run on unsupervised
+            kill_all()
+            proc.wait()
     report = None
     for line in reversed(log):
         if line.startswith("FORM_RESULT "):

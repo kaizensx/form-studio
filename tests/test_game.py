@@ -311,7 +311,8 @@ class Timeout(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)
         fake = tmp / "blender"
-        fake.write_text("#!/bin/sh\nif [ \"$1\" = --version ]; then echo Blender 5.2.3; exit 0; fi\n"
+        # the version probe is `blender -b --version` (form/adapters/blender.py version()): answer it wherever it sits
+        fake.write_text("#!/bin/sh\ncase \" $* \" in *\" --version \"*) echo Blender 5.2.3; exit 0;; esac\n"
                         "echo FORM_STEP started\nsleep 30\n", encoding="utf-8")
         fake.chmod(0o755)
         out = tmp / "asset"

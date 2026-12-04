@@ -91,13 +91,16 @@ Column {
                     width: oth.width; height: Math.max(ol.implicitHeight, 28) + 18
                     Rectangle { visible: orow.index > 0; width: parent.width - 28; x: 14; height: 1; color: Theme.rule }
                     Rectangle { x: 14; y: ol.y + 6; width: 7; height: 7; radius: 3.5; color: cc.dot(orow.modelData) }
-                    Column { id: ol; x: 30; width: parent.width - 30 - ob.width - 24; anchors.verticalCenter: parent.verticalCenter; spacing: 1
+                    Column { id: ol; x: 30; width: parent.width - 30 - ob.width - (orb.visible ? orb.width + 8 : 0) - 24; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                         Txt { text: orow.modelData.label; font.pixelSize: 13; font.weight: Theme.wMedium }
                         Txt { kind: "fine"; tone: 3; width: parent.width; wrapMode: Text.Wrap
                             text: orow.mine && Store.connectRun.state !== "done"
                                   ? Store.connectRun.steps.filter(function (x) { return x.state !== "wait" && x.state !== "skip" }).map(function (x) { return x.label + ": " + (x.note || x.state) }).slice(-1)[0] || orow.modelData.line
                                   : orow.t && orow.t.state === "done" ? (orow.t.ok ? "Connected: it replied “" + orow.t.reply + "”" : "Test failed: " + (orow.t.hint || orow.t.error))
                                   : orow.modelData.line } }
+                    // the failed test's Form Studio Live remedy (form/connect.py test.remedy): its one button
+                    RemedyBtn { id: orb; objectName: "connectRemedy"; anchors.right: ob.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                        remedy: orow.t && orow.t.state === "done" && !orow.t.ok ? orow.t.remedy || null : null; surface: "connect"; kind: "default" }
                     Btn { id: ob; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; small: true
                         kind: "quiet"; text: orow.mine && Store.connectRun.state === "you" ? "I signed in" : cc.verb(orow.modelData)
                         busy: (orow.mine && Store.connectRun.state === "running") || (!!orow.t && orow.t.state === "running")

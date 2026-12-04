@@ -2,6 +2,7 @@ name: CI
 on:
   push:
     branches: [main, dev]
+    paths-ignore: ["live/**"]            # Form Studio Live content alone (live-publish.yml checks it)
   pull_request:
   # the full suite every night on dev: nightly.yml calls this workflow with the commit it tests (and adds Windows and
   # the interface journeys), so the night's unit results and the release gate's record come from one run

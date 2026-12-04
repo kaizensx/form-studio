@@ -93,7 +93,11 @@ def journey_setup(ui):
     ui.check(ui.js("!!Store.viewer.asm && Store.viewer.asm.parts.length") == 8, "eight parts in an assembly")
     ui.run_js("Store.setAsmMode('assembled')")
     ui.settle(900)
-    clay, clear = measure(ui)
+    # the figure grows in part by part when it opens (Viewport's build-up), and drawn by the processor that took
+    # longer than the 900 ms above (Linux runner 12-03: 0 clay pixels, twice): it is waited for, as a person waits
+    ui.wait_until(lambda: ui.js("!!Store.viewer && !Store.viewer.revealing && Store.viewer._hold.length === 0") is True, 30,
+                  "the figure's build-up to end")
+    clay = ui.wait_until(lambda: (lambda c: c if c > 40 else None)(measure(ui)[0]), 15, "the figure on screen")
     ui.check(clay > 40, f"the figure is on screen: {clay} clay pixels")
     ui.shot("parts-calm-open")
 

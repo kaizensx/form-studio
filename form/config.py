@@ -105,9 +105,10 @@ DEFAULTS = {
     # Open the bench in your browser when an agent starts working (MCP server).
     "bench": {"auto_open": True},
     # Look for a newer FORM release on GitHub at most once a day (public release metadata only; nothing is
-    # downloaded or installed). Off: check = false, or set FORM_NO_UPDATE_CHECK=1. There is one release line, the
+    # downloaded or installed). Off: check = false, or set FORM_NO_UPDATE_CHECK=1. live: Form Studio Live, the daily
+    # signed guidance and known-error fixes (form/live; off with live = false, FORM_NO_LIVE=1, or with check = false). There is one release line, the
     # releases on main; channel stays "stable" for older files and readers (an old "preview" or "dev" reads as stable).
-    "updates": {"check": True, "channel": "stable"},
+    "updates": {"check": True, "channel": "stable", "live": True},
     "network": {"proxy": "", "no_proxy": "", "ca_file": ""},
     # Usage statistics (form/telemetry.py, docs/PRIVACY.md): off until you say yes. share: send a daily summary of the
     # local timings and failures (never geometry, text, paths or names). asked: the version that asked, so the card shows
@@ -136,7 +137,8 @@ def env_config() -> Path | None:
     if not raw:
         return None
     p = Path(raw).expanduser()
-    return p / "studio.toml" if p.is_dir() else p
+    # a folder named studio.toml is a config path that is a folder by mistake: kept, so load() reports it
+    return p / "studio.toml" if p.is_dir() and p.name.lower() != "studio.toml" else p
 
 
 def _find_config() -> Path | None:

@@ -7,6 +7,7 @@
   form capabilities [on|off <id>]    what Form Studio is set up for (3D printing is opt-in); off never uninstalls
   form serve                         the bench on http://127.0.0.1:4173
   form mcp                           MCP server over stdio (what agents launch)
+  form live status|refresh|off|on    Form Studio Live: the daily signed guidance and fixes for known errors (JSON)
   form update [--check|--install]    is there a newer release on GitHub? (--install runs the upgrade: pip/uv/source)
   form doctor                        what is installed and usable
   form list                          projects
@@ -265,6 +266,9 @@ def main(argv=None):
     if argv[:1] == ["update"]:                    # checks; installs only with --install
         from .updates import main as update_main
         return update_main(argv[1:])
+    if argv[:1] == ["live"]:                      # Form Studio Live: status | refresh | off | on (form/live/cli.py)
+        from .live.cli import main as live_main
+        return live_main(argv[1:])
     if argv[:1] == ["doctor"] and len(argv) > 1:  # the health check's own flags (form/modules/doctor.py)
         from .modules.doctor import main as doctor_main
         return doctor_main(argv[1:])
@@ -435,6 +439,7 @@ def main(argv=None):
     m.add_argument("--no-bench", action="store_true")
     sub.add_parser("setup", help="find what is missing and fix what you choose (--check, --yes, --dry-run)")
     sub.add_parser("update", help="is there a newer Form Studio? (--check prints JSON; --install runs the upgrade for pip/uv/source installs)")
+    sub.add_parser("live", help="Form Studio Live, the daily signed guidance and known-error fixes: status | refresh | off | on")
     sub.add_parser("chat", help='send one message to an agent: form chat "message" [--project ID] [--model X] [--json]')
     sub.add_parser("conversations", help="saved conversations: list | show ID | delete ID | rename ID TITLE | pin ID | designs ID | migrate")
     sub.add_parser("start", help='start a design: --text "…" [--photo F] [--file F] [--sketch F.json] [--link URL] '

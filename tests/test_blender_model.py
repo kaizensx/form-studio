@@ -197,7 +197,7 @@ class Safety(unittest.TestCase):
         child = tmp / "child.pid"
         fake = tmp / "fake-blender"
         fake.write_text("#!/bin/sh\n"
-                        "case \"$1\" in --version) echo 'Blender 5.2.0'; exit 0;; esac\n"
+                        "case \" $* \" in *\" --version \"*) echo 'Blender 5.2.0'; exit 0;; esac\n"
                         f"sleep 60 & echo $! > '{child}'\n"
                         "echo 'FORM_STEP 1/1 cage_new'\n"
                         "sleep 60\n", encoding="utf-8")

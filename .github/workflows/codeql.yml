@@ -6,10 +6,10 @@ name: CodeQL
 on:
   push:
     branches: [main, dev]
-    paths-ignore: ["docs/**", "**/*.md", "brand/**", "site/assets/**", "site/fonts/**"]
+    paths-ignore: ["docs/**", "**/*.md", "brand/**", "site/assets/**", "site/fonts/**", "live/**"]
   pull_request:
     branches: [main, dev]
-    paths-ignore: ["docs/**", "**/*.md", "brand/**", "site/assets/**", "site/fonts/**"]
+    paths-ignore: ["docs/**", "**/*.md", "brand/**", "site/assets/**", "site/fonts/**", "live/**"]
   schedule:
     - cron: "41 4 * * 1"
   workflow_dispatch:

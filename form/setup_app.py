@@ -350,6 +350,10 @@ def route_get(st, path: str, q: dict):
     got = stats_routes.route_get(st, path, q)
     if got is not None:
         return got
+    from .live import routes as live_routes               # Form Studio Live (form/live/routes.py)
+    got = live_routes.route_get(st, path, q)
+    if got is not None:
+        return got
     if path == "/api/install":
         return software(st.cfg)
     if path == "/api/connect":                    # the two ways to connect an agent (form/connect.py)
@@ -421,6 +425,10 @@ def route_post(st, path: str, body):
         return got
     from . import stats_routes                            # Settings › Privacy (form/stats_routes.py)
     got = stats_routes.route_post(st, path, body)
+    if got is not None:
+        return got
+    from .live import routes as live_routes               # Form Studio Live (form/live/routes.py)
+    got = live_routes.route_post(st, path, body)
     if got is not None:
         return got
     if path == "/api/setup/step":

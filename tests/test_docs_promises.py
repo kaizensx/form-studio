@@ -28,10 +28,10 @@ def _user_facing():
 
 class SettingsPlaces(unittest.TestCase):
     def test_tab_names_match_the_settings_sheet(self):
-        # the sheet reads its page names from SettingsPages.js (tabNames: Pages.names)
         self.assertIn("readonly property var tabNames: Pages.names", (QML / "SettingsSheet.qml").read_text(encoding="utf-8"))
-        js = (QML / "SettingsPages.js").read_text(encoding="utf-8")
+        js = (QML / "SettingsPages.js").read_text(encoding="utf-8")      # the pages' one table (SettingsSheet, palette)
         sheet = dict(re.findall(r'\{ value: "(\w+)", text: "([^"]+)"', js))
+        self.assertTrue(sheet)
         self.assertEqual(sheet, config_edit.TAB_NAMES)
         for key, row in config_edit.SCHEMA.items():
             self.assertIn(row["tab"], config_edit.TAB_NAMES, key)

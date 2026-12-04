@@ -9,6 +9,8 @@ left out. While it runs, the window is grabbed over and over and the clay pixels
 area of whichever viewport is on screen (the Designing screen's, then the workspace's)."""
 import time
 
+from form.app.uitest import UIError
+
 DATA = "fresh"
 CLEAR = (0x0e, 0x11, 0x13)          # Theme.plate: the View3D's clear colour
 S = {}
@@ -140,7 +142,10 @@ def _check_stream(ui, samples, log, created):
         for i in range(1, len(run) - 1):
             a, x, b = run[i - 1]["clay"], run[i]["clay"], run[i + 1]["clay"]
             ui.check(not (min(a, b) >= 20 and x < 0.4 * min(a, b)), f"no blink: clay pixels {a} -> {x} -> {b} at frame {i} ({run[i]['screen']})")
-        ui.check(min(x["clay"] for x in run[3:]) >= 12, f"the part never leaves the view: {[x['clay'] for x in run]}")
+        # after the first frames (the stage fading in); where frames are slow the whole stream is three frames or
+        # fewer (Linux runner 12-03), and the blink and clear-colour checks above hold those
+        if run[3:]:
+            ui.check(min(x["clay"] for x in run[3:]) >= 12, f"the part never leaves the view: {[x['clay'] for x in run]}")
     ui.check(ui.js(HEAD) is True, "the head model is drawn")
     ui.check(ui.js("Store.viewer._hold.length === 0 && !Store.viewer.revealing && Store.building === null") is True,
              "nothing is held or still building after the hand-over")
@@ -165,7 +170,14 @@ def journey_stages_stream_then_the_saved_design(ui):
     pid = ui.store.get("pid")
     ui.check(pid, "the saved design is open")
     _check_stream(ui, samples, ui.js("Store.stageLog"), ui.api("/projects/" + pid)["project"]["created"])
-    # the feature left out is a calm line in the conversation with the measured reason, not an error
+    # the feature left out is a calm line in the conversation with the measured reason, not an error. The saved
+    # design can take over before the conversation has read the tool's result (the chat is polled): on a slow runner
+    # (macOS 12-03) the result was not there yet, so it is waited for
+    try:
+        ui.wait_until(lambda: any(r.get("left_out") for r in (ui.js("Store.chatTools") or {}).values()), 15,
+                      "the create_design result in the conversation")
+    except UIError:
+        pass
     tools = ui.js("Store.chatTools")
     left = [r for r in tools.values() if r.get("left_out")]
     ui.check(left and left[0]["left_out"][0]["feature"] == "rounded_top" and "40 mm" in left[0]["left_out"][0]["reason"]

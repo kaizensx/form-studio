@@ -45,7 +45,8 @@ def manifest() -> bytes:
 
 def expected() -> dict[str, bytes]:
     """{path relative to plugins/form/skills: bytes} for every file the plugin should hold."""
-    return {f"{s}/{rel}": guidance.read_bytes(s, rel) for s in guidance.skills(all_=True) for rel in guidance.files(s)}
+    return {f"{s}/{rel}": guidance.read_bytes(s, rel, bundled=True) for s in guidance.skills(all_=True, bundled=True)
+            for rel in guidance.files(s, bundled=True)}
 
 
 def actual() -> dict[str, bytes]:
@@ -95,7 +96,7 @@ def main(argv: list[str]) -> int:
             print("plugins/form/skills is out of date: run scripts/gen_skills.py", file=sys.stderr)
         return 1 if d else 0
     changes = write()
-    print(f"{len(guidance.skills(all_=True))} skills in {OUT.relative_to(ROOT)}; {len(changes)} file(s) changed")
+    print(f"{len(guidance.skills(all_=True, bundled=True))} skills in {OUT.relative_to(ROOT)}; {len(changes)} file(s) changed")
     return 0
 
 

@@ -629,7 +629,9 @@ def build() -> MCPServer:
     # requestState (a 2026-07-28 form's round trip) is sealed with a key of this process; a person may take up to
     # elicit.STATE_TTL_S to answer
     security = RequestStateSecurity(keys=[_secrets.token_bytes(32)], ttl=elicit.STATE_TTL_S)
-    mcp = MCPServer("form", title="Form Studio AI CAD studio", version=__version__, instructions=INSTRUCTIONS,
+    from .live import overlay as _live            # Form Studio Live: append-only, checked and capped there (T1)
+    mcp = MCPServer("form", title="Form Studio AI CAD studio", version=__version__,
+                    instructions=INSTRUCTIONS + _live.instructions_append(),
                     extensions=extensions(), request_state_security=security)
     _timed_tools(mcp)                     # each tool call's time and outcome in the local log (form/usage_log.py)
     RO = ToolAnnotations(read_only_hint=True, open_world_hint=False)

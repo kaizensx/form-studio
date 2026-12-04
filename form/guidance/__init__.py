@@ -88,25 +88,49 @@ def available(skill: str) -> bool:
     return need != "game" or game_available()
 
 
-def skills(all_: bool = False) -> list[str]:
-    """Skill names, sorted: every folder here with a SKILL.md (all_=False leaves out skills this build lacks)."""
-    out = sorted(p.parent.name for p in ROOT.glob("*/SKILL.md") if _NAME.match(p.parent.name))
+def _overlay(bundled: bool) -> dict:
+    """{"<skill>/<rel>": text} from Form Studio Live (form/live, checked there), or {} for the bundled files only."""
+    if bundled:
+        return {}
+    try:
+        from ..live import overlay
+        return overlay.guidance_files()
+    except Exception:                                    # noqa: BLE001 - Live never stops the bundled guidance
+        return {}
+
+
+def skills(all_: bool = False, bundled: bool = False) -> list[str]:
+    """Skill names, sorted: every folder here with a SKILL.md (all_=False leaves out skills this build lacks), and the
+    skills a Live pack adds (bundled=True: this build's own only)."""
+    out = {p.parent.name for p in ROOT.glob("*/SKILL.md") if _NAME.match(p.parent.name)}
+    out |= {k.split("/", 1)[0] for k in _overlay(bundled) if k.endswith("/SKILL.md")}
+    out = sorted(out)
     return out if all_ else [s for s in out if available(s)]
 
 
-def files(skill: str) -> list[str]:
-    """Every file of a skill, as paths relative to its folder ("SKILL.md" first, then sorted)."""
+def files(skill: str, bundled: bool = False) -> list[str]:
+    """Every file of a skill, as paths relative to its folder ("SKILL.md" first, then sorted). A Live pack may add
+    reference files (bundled=True: this build's own only)."""
     base = ROOT / skill
-    out = sorted(p.relative_to(base).as_posix() for p in base.rglob("*")
-                 if p.is_file() and not any(part.startswith((".", "__")) for part in p.relative_to(base).parts))
-    out.remove("SKILL.md")
-    return ["SKILL.md", *out]
+    out = {p.relative_to(base).as_posix() for p in base.rglob("*")
+           if p.is_file() and not any(part.startswith((".", "__")) for part in p.relative_to(base).parts)} \
+        if _NAME.match(skill) and base.is_dir() else set()
+    out |= {k.split("/", 1)[1] for k in _overlay(bundled) if k.split("/", 1)[0] == skill}
+    if "SKILL.md" not in out:
+        return []
+    out.discard("SKILL.md")
+    return ["SKILL.md", *sorted(out)]
 
 
-def read_bytes(skill: str, rel: str = "SKILL.md") -> bytes:
-    """The exact bytes of one file. Refuses names outside the skill folders."""
-    if not _NAME.match(skill) or rel not in files(skill):
+def read_bytes(skill: str, rel: str = "SKILL.md", bundled: bool = False) -> bytes:
+    """The exact bytes of one file: a Live pack's version when one is in use (form/live checked it, including that it
+    was written against this build's file), else the bundled file. bundled=True: always the bundled file
+    (scripts/gen_skills.py, which writes the plugin copy). Refuses names outside the skill folders."""
+    if not _NAME.match(skill) or rel not in files(skill, bundled=bundled):
         raise KeyError(f"{skill}/{rel}")
+    live = _overlay(bundled).get(f"{skill}/{rel}")
+    if live is not None:
+        return live.encode("utf-8")
     return (ROOT / skill / rel).read_bytes()
 
 

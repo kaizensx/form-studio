@@ -394,8 +394,12 @@ class InstallerCopy(unittest.TestCase):
         sums.write_text(f"{hashlib.sha256(setup.read_bytes()).hexdigest()}  {setup.name}\n", encoding="utf-8")
         info = {"available": True, "latest": "9.9.9", "download": {"name": setup.name, "url": setup.as_uri()},
                 "sums_url": sums.as_uri(), "release": {"notes": ""}}
+        # "MZ installer" is no program: Windows' Get-AuthenticodeSignature answers UnknownError for it, which the
+        # updater rightly refuses (nightly 12-03). This test is about staging; the stand-in is read as unsigned.
+        unsigned = {"signed": False, "valid": False, "kind": "", "text": "Not signed."}
         with mock.patch.dict(os.environ, {appupdate.TEST_FILES_ENV: "1"}), \
-                mock.patch.object(appupdate, "running_signature", return_value=None):
+                mock.patch.object(appupdate, "running_signature", return_value=None), \
+                mock.patch.object(appupdate, "signature", return_value=unsigned):
             rec = appupdate.prepare(cfg, info)
         self.assertEqual(rec["mode"], "installer")
         self.assertTrue(Path(rec["staged"]).is_file())

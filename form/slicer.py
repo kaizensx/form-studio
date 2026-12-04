@@ -114,7 +114,15 @@ def _version_of(resolved: dict) -> str:
 def explain_failure(resolved: dict, message: str, log: str = "") -> tuple[str, str] | None:
     """(message, hint) naming the supported versions, when the installed version is why it failed (form/compat.py)."""
     from . import compat
-    return compat.wrap_message(resolved.get("kind", "bambu"), _version_of(resolved), message, log)
+    got = compat.wrap_message(resolved.get("kind", "bambu"), _version_of(resolved), message, log)
+    if got:
+        return got
+    try:                                                # Form Studio Live: a published explanation, when there is none
+        from .live import remedy
+        r = remedy.find("slicer", f"{message} {log or ''}", software=resolved.get("kind", "bambu"))
+        return (r["message"], r["hint"]) if r else None
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 def slice_stl(resolved: dict, stl, out_dir, timeout: float = 600) -> dict:

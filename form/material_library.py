@@ -193,8 +193,32 @@ _PRINTED = {"E": "E_xy", "uts": "uts_xy", "elongation": "elongation_xy"}
 
 
 def _data() -> dict:
+    """The material table: material_data.DATA, with the sourced properties a Form Studio Live pack corrects or adds
+    (form/live; every one with value, unit, source, https url and quote) merged over it, each marked "live": serial."""
     from .material_data import DATA
-    return DATA
+    try:
+        from .live import overlay
+        patch = overlay.material_patch()
+    except Exception:                                   # noqa: BLE001
+        patch = {}
+    if not patch:
+        return DATA
+    k = id(patch)
+    if _patched.get("k") != k:
+        from . import live
+        serial = (live.pack() or {}).get("serial")
+        out = dict(DATA)
+        for key, props in patch.items():
+            if key in out:
+                rec = dict(out[key])
+                rec["properties"] = {**(rec.get("properties") or {}),
+                                     **{p: {**r, "live": serial} for p, r in props.items()}}
+                out[key] = rec
+        _patched.update(k=k, data=out)
+    return _patched["data"]
+
+
+_patched: dict = {}
 
 
 def _store_key(key) -> str:

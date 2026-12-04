@@ -960,6 +960,18 @@ REGISTRY: list[Software] = [
 ]
 
 
+def _step_remedy(step: dict, sw: "Software", msg: str, log: str = "") -> None:
+    """step["remedy"] next to step["help"]: a Form Studio Live remedy for this failure (form/live/remedy.py), shown
+    on the failure card with its one button. Nothing when none matches."""
+    try:
+        from .live import remedy
+        got = remedy.find("setup", f"{msg} {log}", software=sw.id, step=sw.id)
+        if got:
+            step["remedy"] = remedy.public(got)
+    except Exception:                                   # noqa: BLE001
+        pass
+
+
 def get(sid: str) -> Software:
     for s in REGISTRY:
         if s.id == sid:
@@ -986,6 +998,11 @@ def methods_for(sw: Software, platform: str | None = None, which: Callable[[str]
             names = ", ".join("pip" if n == "#pip" else n for n in lacking)
             m.available, m.reason = False, f"{names} is not installed"
         out.append(m)
+    try:                                                # Form Studio Live: root-signed changes that add no command (T2)
+        from .live import overlay
+        out = overlay.apply_recipes(sw.id, platform, out)
+    except Exception:                                   # noqa: BLE001
+        pass
     return out
 
 
@@ -998,8 +1015,15 @@ def plan(sw: Software, platform: str | None = None, which=None, ctx: dict | None
 
 
 def manual(sw: Software, platform: str | None = None, ctx: dict | None = None) -> str:
-    """The official page to get it by hand."""
-    for m in sw.methods(platform_key(platform), ctx if ctx is not None else {}):
+    """The official page to get it by hand (with a Form Studio Live page change on the same host applied)."""
+    plat = platform_key(platform)
+    ms = sw.methods(plat, ctx if ctx is not None else {})
+    try:
+        from .live import overlay
+        ms = overlay.apply_recipes(sw.id, plat, ms)
+    except Exception:                                   # noqa: BLE001
+        pass
+    for m in ms:
         if m.kind == "open":
             return m.url
     return sw.homepage
@@ -1266,6 +1290,11 @@ class Job:
         self._lock = threading.Lock()
 
     # -- log --
+    def _tail(self, step: str, n: int = 40) -> str:
+        """The last lines this step printed (what a Form Studio Live remedy is matched against, with the message)."""
+        with self._lock:
+            return " ".join(x["text"] for x in self.log[-2000:] if x.get("step") == step)[-4000:]
+
     def say(self, step: str, text: str, kind: str = "out") -> None:
         with self._lock:
             self.log.append({"n": len(self.log), "step": step, "t": round(time.time() - self.started, 1),
@@ -1384,6 +1413,7 @@ class Job:
                     hand = by_hand(sw)
                     page = manual(sw) if sw.by_hand_ok else ""
                     step["help"] = {"url": page or (MCP_DOCS if hand else ""), "commands": list(hand or [])}
+                    _step_remedy(step, sw, msg, self._tail(sw.id))
                     if hand:                              # never a dead end: the command to run, and the page
                         msg = f"{msg}. Run it yourself in a terminal: {' , then '.join(hand)} (how: {MCP_DOCS})"
                 step.update(state="done" if ok else "failed", message=msg)
@@ -2155,6 +2185,7 @@ class AutoJob(Job):
             # Waiting for the person is only for steps that need them by design (a sign-in, an app Form Studio
             # cannot install on this computer).
             step["help"] = {"url": page or (MCP_DOCS if hand else ""), "commands": list(hand or [])}
+            _step_remedy(step, sw, msg, self._tail(sw.id))
             if hand:
                 return False, f"{msg}. Run it yourself in a terminal: {' , then '.join(hand)} (how: {page or MCP_DOCS})"
             return False, msg or "could not be installed here"            # the card offers Retry and the page
