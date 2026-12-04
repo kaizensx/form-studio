@@ -1,1 +1,1 @@
-flaky retry: test_start (start.py) failed again; the first run: FAIL journey_concepts_pick (11.9s)  screenshot: /home/runner/work/_temp/ui-shots/fail-start-journey_concepts_pick.png  tree: /home/runner/work/_temp/ui-shots/fail-start-journey_concepts_pick.json
+flaky retry: test_chat_alive (chat_alive.py) failed again; the first run: FAIL journey_streaming_and_latest (4.8s)  screenshot: /home/runner/work/_temp/ui-shots/fail-chat_alive-journey_streaming_and_latest.png  tree: /home/runner/work/_temp/ui-shots/fail-chat_alive-journey_streaming_and_latest.json
