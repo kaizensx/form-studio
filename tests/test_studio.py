@@ -321,8 +321,9 @@ class Pipeline(unittest.TestCase):
 
     def test_09_save_restore_round_trip(self):
         p = self.load()
-        archive = self.st.export_archive(p).read_bytes()
-        q = self.st.import_archive(archive)
+        from form import bundle                                    # what Save .formstudio writes and Import reads
+        f = bundle.export_project(self.st, p["id"], Path(tempfile.mkdtemp()) / "x.formstudio")
+        q = self.st.load(bundle.import_bytes(self.st, f.read_bytes())["id"])
         self.assertNotEqual(q["id"], p["id"])
         self.assertEqual(q["head"], p["head"])
         self.assertEqual([r["values"] for r in q["revisions"]], [r["values"] for r in p["revisions"]])

@@ -136,8 +136,8 @@ class RecipeBook(dict):
     def __contains__(self, key):
         if dict.__contains__(self, key):
             return True
-        if isinstance(key, str) and key.startswith(SCAD_PREFIX) and self.store is not None:
-            try:
+        if isinstance(key, str) and key.startswith((SCAD_PREFIX, SOURCE_PREFIX)) and self.store is not None:
+            try:                                    # on disk, not loaded yet in this process: it loads when asked for
                 return source_path(self.store, key).exists()
             except KeyError:
                 return False

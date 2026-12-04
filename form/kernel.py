@@ -1474,7 +1474,16 @@ def op_reference(path, fmt, out):
     from .formats import extensions, unsupported
     if fmt in extensions("brep"):
         from .recipes.meshsolid import import_cad
-        shape = import_cad(p, fmt)
+        if fmt in (".step", ".stp"):
+            from .triage import step_complete
+            if not step_complete(p):
+                raise ValueError("the STEP file is cut short (it does not end with END-ISO-10303-21;): download or "
+                                 "export it again")
+        try:
+            shape = import_cad(p, fmt)
+        except AssertionError as e:              # the reader's own check, with no message of its own
+            raise ValueError(f"the {fmt[1:].upper()} file has no readable solid" + (f" ({e})" if str(e) else "")
+                             + "; is the file complete?") from None
         bb = shape.bounding_box()
         diag = max(bb.diagonal, 1.0)
         P, T = _tessellate(shape, min(0.5, max(0.02, diag / 600)))

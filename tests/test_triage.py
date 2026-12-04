@@ -257,7 +257,7 @@ class Triage(unittest.TestCase):
     def test_step_photo_pdf_link_and_words_each_get_their_route(self):
         step = Path(TMP) / "part.step"
         step.write_text("ISO-10303-21;\nDATA;\n#1=MANIFOLD_SOLID_BREP('a',#2);\n#3=ADVANCED_FACE('',(#4),#5,.T.);\n"
-                        "#9=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\nENDSEC;\n", encoding="utf-8")
+                        "#9=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\nENDSEC;\nEND-ISO-10303-21;\n", encoding="utf-8")
         t = triage.triage(str(step))
         self.assertEqual((t["input"]["kind"], t["route"]), ("cad", "cad_reference"))
         self.assertEqual((t["facts"]["solids"], t["facts"]["faces"], t["facts"]["units"]["units"]), (1, 1, "mm"))

@@ -158,6 +158,30 @@ def supported_text(*kinds: str) -> str:
     return ", ".join(dict.fromkeys(out))
 
 
+def clean_path(s) -> str:
+    """A path as people paste it: surrounding quotes ("Copy as path" in Windows Explorer, Finder's Option-Copy in a
+    shell) and file:// URLs are taken off, so the same file is found however it was copied."""
+    s = str(s or "").strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
+        s = s[1:-1].strip()
+    if s.lower().startswith("file://"):
+        from urllib.parse import urlparse
+        from urllib.request import url2pathname
+        u = urlparse(s)
+        path = url2pathname(u.path)
+        if u.netloc and u.netloc.lower() != "localhost":          # file://server/share/x.stl: a Windows share
+            path = "//" + u.netloc + path
+        s = path
+    return s
+
+
+def looks_like_path(s) -> bool:
+    """Words that can only be a file path: a separator, or a name ending in a format Form Studio reads."""
+    s = str(s or "")
+    return "\n" not in s and len(s) < 1024 and ("/" in s or "\\" in s or (kind_of(s) is not None and " " not in s.strip())
+                                               or ext_of(s) == ".zip")
+
+
 def unsupported(path) -> str:
     """The one message for a file Form Studio does not read: why, and what it does read."""
     e = ext_of(path)
@@ -217,6 +241,19 @@ def _cache_root() -> Path:
     return data / ".cache" / "archives"
 
 
+def member_name(info: zipfile.ZipInfo) -> str:
+    """A member's name as it was written. A zip from macOS (Finder, Info-ZIP's zip) stores UTF-8 names without the
+    UTF-8 flag, so Python reads them as cp437 ("peça" becomes "pe├ºa"); such a name is read again as UTF-8."""
+    name = info.filename
+    if info.flag_bits & 0x800:
+        return name
+    try:
+        fixed = name.encode("cp437").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return name
+    return fixed
+
+
 def _safe_member(name: str) -> PurePosixPath | None:
     """The member's path inside the archive, or None when it would land outside the folder (zip slip), is a folder,
     or is macOS metadata."""
@@ -253,6 +290,7 @@ def unpack(path, dest: Path | None = None, depth: int = 0) -> dict:
         if len(infos) > MAX_MEMBERS:
             raise ArchiveError(f"{src.name} holds {len(infos)} files; Form Studio unpacks up to {MAX_MEMBERS}.")
         for i in infos:
+            i.filename = member_name(i)        # what is written and listed; z.open still finds it by its header
             rel = _safe_member(i.filename)
             if rel is None:
                 if not i.is_dir() and not i.filename.startswith("__MACOSX"):

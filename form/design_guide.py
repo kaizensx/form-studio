@@ -13,7 +13,7 @@ _PRINT = {"pipeline": "renders, checks, fit model, slice, revisions, optimizer, 
      side by side with at least 5 mm between them and set solids = N.
   6. Prefer chamfers on bottom edges and 45° ceilings over flat overhangs. Walls >= 1.2 mm (3 lines).
 """}
-_MODEL = {"pipeline": "renders, checks, exports (STEP, STL, 3MF, OBJ, GLB), revisions, optimizer, animation, release.",
+_MODEL = {"pipeline": "renders, checks, exports (STEP, STL, OBJ, GLB; a release adds a 3MF), revisions, optimizer, animation, release.",
           "rules_5_6": """\
   5. Model each part in the coordinates it is used in (base on z = 0 where it has one). Put multiple parts side
      by side with a gap and set solids = N, or declare an assembly() so they are shown in place.

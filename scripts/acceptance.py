@@ -149,8 +149,10 @@ def main():
 
     def s10():
         p = st.load(box["p"]["id"])
-        data = st.export_archive(p).read_bytes()
-        q = st.import_archive(data)
+        import tempfile
+        from form import bundle
+        data = bundle.export_project(st, p["id"], Path(tempfile.mkdtemp()) / "a.formstudio").read_bytes()
+        q = st.load(bundle.import_bytes(st, data)["id"])
         assert st.keys(q) == st.keys(p) and q["head"] == p["head"]
         s = {n: st.status(q)[n]["state"] for n in NODES}
         assert all(v == "current" for k, v in s.items() if has_slicer or k != "slice"), s

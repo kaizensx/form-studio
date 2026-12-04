@@ -304,8 +304,13 @@ class Archives(Tmp):
 
     def test_an_older_formproj_still_imports(self):
         p = self.st.create("Old hook", "hook", "")
-        f = self.st.export_archive(p)
-        res = bundle.import_bytes(make_studio(self.tmp / "d"), f.read_bytes())
+        buf = io.BytesIO()                       # what 1.0.3 and earlier wrote: the project folder alone
+        d = self.st.dir(p["id"])
+        with zipfile.ZipFile(buf, "w") as z:
+            for f in sorted(d.rglob("*")):
+                if f.is_file():
+                    z.write(f, f.relative_to(d).as_posix())
+        res = bundle.import_bytes(make_studio(self.tmp / "d"), buf.getvalue())
         self.assertEqual((res["format"], res["name"]), ("formproj", "Old hook"))
 
     def test_conversation_markdown_and_json_round_trip(self):

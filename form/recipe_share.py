@@ -384,7 +384,8 @@ def rewrite_python(src: str, values: dict, ranges: dict, title: str, summary: st
     tree = ast.parse(src)
     classes = [n for n in tree.body if isinstance(n, ast.ClassDef) and any(lib._is_recipe_base(b) for b in n.bases)]
     if len(classes) != 1:
-        raise ShareError("This design's code does not define exactly one Recipe class, so it cannot become a recipe.")
+        raise ShareError("This design's code does not define exactly one Recipe or FeatureDesign class, so it cannot become a recipe.",
+                         "get_design_source shows the code; keep one design class in it.")
     cls = classes[0]
     offs = _byte_offsets(src)
     pos = lambda n, end=False: offs[(n.end_lineno if end else n.lineno) - 1] + (n.end_col_offset if end else n.col_offset)

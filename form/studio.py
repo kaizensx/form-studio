@@ -244,6 +244,28 @@ def _initial_provenance(param) -> dict:
     return out
 
 
+def unknown_params(unknown, valid) -> StudioError:
+    """The refusal for parameter keys a design does not have: it names the keys it does have, and the call that
+    lists them (describe_recipe knows only the built-in recipes, not a design written as code)."""
+    keys = sorted(valid)
+    shown = ", ".join(keys[:40]) + (f" and {len(keys) - 40} more" if len(keys) > 40 else "")
+    return StudioError("Unknown parameter(s): " + ", ".join(map(str, unknown)) + "."
+                       + (f" This design's parameters: {shown}." if keys else " This design has no parameters."),
+                       "get_project lists every parameter with its range (MCP), or `form state <project>` (CLI).",
+                       params=list(map(str, unknown)))
+
+
+def check_provenance(provenance: dict | None, values: dict | None = None) -> None:
+    """Refuse a provenance entry whose source is not one Form Studio knows, naming the ones it does."""
+    from . import fit as _fit
+    for k, v in (provenance or {}).items():
+        src = v.get("source") if isinstance(v, dict) else None
+        if src not in _fit.SIGMA_BY_SOURCE:
+            raise StudioError(f"Provenance for {k}: “{src}” is not a source Form Studio knows.",
+                              "Use one of: measured (the person measured it), specified (a datasheet or standard), "
+                              "calibrated, assumed.", params=[str(k)])
+
+
 def slugify(name: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40]
     return s or "project"
@@ -432,7 +454,7 @@ class Studio:
         from . import analysis
         part = str(part or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9_.\-]{1,60}", part):
-            raise StudioError("Name the part by its id.", "Part ids are listed in the checks (`form plates <project>`).")
+            raise StudioError("Name the part by its id.", "plate_plan(project) lists the part ids (MCP); `form plates <project>` (CLI).")
         with self.lock(pid):
             p = self.load(pid)
             parts = dict(p.get("parts") or {})
@@ -550,15 +572,40 @@ class Studio:
                 "purpose": purpose_mod.catalogue(self.cfg),
                 "printer": self.cfg["printer"], "profile": self.profile(),
                 "models": {k: v for k, v in self.cfg["models"].items()},
-                "config_path": self.cfg["_path"], "data_dir": str(self.root),
+                "config_path": self.cfg["_path"], "config_error": self.cfg.get("_error"), "data_dir": str(self.root),
                 "kernel_restarts": self.kernel.restarts, "kernel_last_failure": self.kernel.last_failure,
                 "cad": cad_bridges.status(self.cfg)}
 
     # ---- project store ---------------------------------------------------
     def dir(self, pid: str) -> Path:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}", pid or ""):
-            raise StudioError("Unknown project.", status=404)
+            raise self.unknown_project(pid)
         return self.root / pid
+
+    def unknown_project(self, pid) -> StudioError:
+        """"Unknown project." that says which id was not found and, when it is a design's name or an id in another
+        case, which id to use."""
+        want = str(pid or "")
+        near = []
+        try:
+            for d in sorted(self.root.iterdir()):
+                f = d / "project.json"
+                if not f.is_file():
+                    continue
+                if d.name.lower() == want.strip().lower():
+                    near.append(f"“{d.name}”")
+                    continue
+                try:
+                    name = json.loads(f.read_text(encoding="utf-8")).get("name", "")
+                except (OSError, ValueError):
+                    continue
+                if isinstance(name, str) and name.strip() and name.strip().casefold() == want.strip().casefold():
+                    near.append(f"“{d.name}” (named {name.strip()})")
+        except OSError:
+            pass
+        hint = ("Use the project id, not its name: " + ", ".join(near[:5]) + "." if near else
+                "search_projects(query=...) or form_overview lists project ids (CLI: `form list`).")
+        return StudioError(f"Unknown project “{want[:80]}”.", hint, status=404)
 
     def lock(self, pid: str) -> ProjectLock:
         self.dir(pid)
@@ -613,7 +660,7 @@ class Studio:
     def load(self, pid: str) -> dict:
         path = self.dir(pid) / "project.json"
         if not path.exists() and not path.with_suffix(".json.bak").exists():
-            raise StudioError("Unknown project.", status=404)
+            raise self.unknown_project(pid)
         recovered = None
         for cand in (path, path.with_suffix(".json.bak")):
             try:
@@ -629,7 +676,7 @@ class Studio:
             except (ValueError, OSError):
                 continue
         raise StudioError("This project's state file and its backup are both unreadable.",
-                          "Restore the project from an exported .formproj archive.", status=500)
+                          "Restore the project from an exported .formstudio file (Import), or from Recently deleted.", status=500)
 
     def _complete(self, p: dict) -> None:
         """Built-in recipes gain parameters between versions (marks, vent patterns). A revision saved before
@@ -638,6 +685,11 @@ class Studio:
             rid = r.get("recipe") or p.get("recipe")
             if not isinstance(rid, str) or is_source(rid) or not dict.__contains__(self.recipes, rid):
                 continue
+            if isinstance(r.get("values"), dict):  # a key the recipe does not have (saved by 1.0.3 and earlier from a
+                known = {q.key for q in self.recipes[rid].params}     # mistyped create_project) is dropped, so it opens
+                for k in [k for k in r["values"] if k not in known]:
+                    r["values"].pop(k, None)
+                    (r.get("provenance") or {}).pop(k, None)
             for q in self.recipes[rid].params:
                 if q.key not in r["values"]:
                     r["values"][q.key] = float(q.default)
@@ -762,13 +814,25 @@ class Studio:
             if lifted:
                 values = {**lifted, **(values or {})}
         rid = self._load_design(source, language)
+        declared = [q.key for q in self.recipes[rid].params]
+        unknown = [k for k in (values or {}) if k not in declared]
+        if unknown:                                   # refused before the build, and before anything is written
+            raise unknown_params(unknown, declared)
         refs = {}
         for r in references or []:
-            src = Path(r).expanduser()
+            src = Path(str(r).strip().strip('"')).expanduser()
+            if not src.exists():
+                raise StudioError(f"There is no file at {src}.", "Give the absolute path of the file (for example "
+                                  "/Users/me/Downloads/part.step or C:\\Users\\me\\Downloads\\part.step).")
             if not src.is_file() or src.suffix.lower() not in REF_FORMATS:
                 from .formats import unsupported
                 raise StudioError(f"Not a CAD, mesh or scan file: {src}", unsupported(src))
-            refs[self._ref_name(src.name)] = str(src.resolve())
+            key = self._ref_name(src.name)
+            stem, ext = os.path.splitext(key)
+            i = 2
+            while key in refs and refs[key] != str(src.resolve()):   # two files whose names come out the same
+                key, i = f"{stem}-{i}{ext}", i + 1
+            refs[key] = str(src.resolve())
         vals = {**self.recipes[rid].defaults(), **(values or {})}
         self._check_assembly(rid, vals)
         # the project does not exist yet: its finish floor comes from the purpose it is about to get, so the first
@@ -794,8 +858,8 @@ class Studio:
                 p["revisions"][0]["note"] = "First version of the design (partial: " + _partial_text(info) + ")"
                 self.decide(p, "partial", f"r1 is a partial build: {_partial_text(info)}.")
                 self.save(p)
-        for path in refs.values():
-            self.import_reference(p, Path(path))
+        for key, path in refs.items():
+            self.import_reference(p, Path(path), name=key)
         return self.load(p["id"])
 
     def _try_design(self, rid: str, vals: dict, partial: bool = False, refs: dict | None = None, p: dict | None = None,
@@ -1054,6 +1118,7 @@ class Studio:
             head = self.rev(p)
             new = self.recipes[rid]
             prov = {q.key: (head["provenance"][q.key] if q.key in head["provenance"] and q.key in keep
+                            and not _changed(vals.get(q.key), keep[q.key])     # a new number drops the old evidence
                             and head["provenance"][q.key].get("source") != "assumed" else _initial_provenance(q)) for q in new.params}
             n = max(r["n"] for r in p["revisions"]) + 1
             old_keys = set(head["values"])
@@ -1131,15 +1196,17 @@ class Studio:
             raise StudioError("Unknown recipe.")
         pur, proc = self._purpose_args(purpose, process)
         r = self.recipes[recipe_id]
+        unknown = [k for k in (values or {}) if k not in {q.key for q in r.params}]
+        if unknown:                                 # checked before anything is written: a refusal leaves no folder
+            raise unknown_params(unknown, [q.key for q in r.params])
+        vals = self._validate(recipe_id, {**r.defaults(), **(values or {})})
         base = slugify(name)
         pid, i = base, 2
         while (self.root / pid).exists():
             pid, i = f"{base}-{i}", i + 1
-        vals = {**r.defaults(), **(values or {})}
-        self._validate(recipe_id, vals)
         (self.root / pid / "artifacts").mkdir(parents=True)
         now = time.time()
-        p = {"schema": SCHEMA, "id": pid, "name": name.strip() or r.title, "recipe": recipe_id, "created": now,
+        p = {"schema": SCHEMA, "id": pid, "name": (name or "").strip() or r.title or "Untitled design", "recipe": recipe_id, "created": now,
              "brief": {"text": brief, "references": []},
              "fit": dict(zip(("gap_min", "gap_max"), (r.fit or {}).get("window", (0.10, 0.80)))),
              "orientation": "as_modelled", "auto_slice": True, "purpose": pur,
@@ -1588,7 +1655,7 @@ class Studio:
         """Uncommitted candidate: real geometry, plus what committing it would touch."""
         unknown = [k for k in values if k not in self.rev(p)["values"]]
         if unknown:
-            raise StudioError("Unknown parameter(s): " + ", ".join(unknown) + ".", "List valid keys with describe_recipe (MCP) or `form recipe <id>` (CLI).")
+            raise unknown_params(unknown, self.rev(p)["values"])
         vals = {**self.rev(p)["values"], **{k: float(v) for k, v in values.items()}}
         key = self.geometry_key(p, self.rid(p), vals)
         t0 = time.perf_counter()
@@ -1668,9 +1735,13 @@ class Studio:
             # checked against the head: update_design may have added Params after the first revision
             unknown = [k for k in values if k not in head["values"]]
             if unknown:
-                raise StudioError("Unknown parameter(s): " + ", ".join(unknown) + ".", "List valid keys with describe_recipe (MCP) or `form recipe <id>` (CLI).")
+                raise unknown_params(unknown, head["values"])
+            check_provenance(provenance)
             vals = {**head["values"], **values}
             prov = {k: dict(v) for k, v in head["provenance"].items()}
+            for k in vals:                     # a new number is not the one that was measured or specified: assumed,
+                if k not in (provenance or {}) and k in head["values"] and _changed(vals[k], head["values"][k]):
+                    prov[k] = {"source": "assumed"}                      # unless its provenance comes with it
             for k, v in (provenance or {}).items():
                 if k in prov and isinstance(v, dict) and v.get("source") in fit_mod.SIGMA_BY_SOURCE:
                     prov[k] = {kk: v[kk] for kk in ("source", "sigma", "note", "instrument") if kk in v}
@@ -2718,24 +2789,24 @@ class Studio:
                 "matches_head": m["keys"] == self.keys(p)}
 
     # ---- save / restore --------------------------------------------------
-    def export_archive(self, p: dict) -> Path:
-        d = self.dir(p["id"])
-        out = self.root / f"{p['id']}.formproj"
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for f in sorted(d.rglob("*")):
-                if f.is_file() and not f.name.endswith((".tmp", ".bak")) and ".src" not in f.parts[-2:]:
-                    z.write(f, f.relative_to(d).as_posix())
-        return out
-
     def import_archive(self, data: bytes) -> dict:
+        """An older .formproj (the project folder alone). Export writes .formstudio (form/bundle.py), which also
+        carries the code a design written as code was built from."""
         import io
         try:
             z = zipfile.ZipFile(io.BytesIO(data))
             p = json.loads(z.read("project.json"))
         except (zipfile.BadZipFile, KeyError, ValueError):
             raise StudioError("That file is not a Form Studio project archive.", "Choose a .formproj file exported from Form Studio.")
-        if p.get("schema") != SCHEMA or p.get("recipe") not in self.recipes:
+        if p.get("schema") != SCHEMA:
             raise StudioError("This archive was made by an incompatible version of Form Studio.")
+        if p.get("recipe") not in self.recipes:
+            if is_source(str(p.get("recipe"))):
+                raise StudioError("This .formproj holds a design written as code, but not its code.",
+                                  "Export the design again as .formstudio on the computer that made it (Release › "
+                                  "Project file, or Home › Export); that file carries the code.")
+            raise StudioError(f"The design uses a recipe this Form Studio does not have: {p.get('recipe')}.",
+                              "Update Form Studio and try again.")
         base = slugify(p.get("id", "project"))
         pid, i = base, 2
         while (self.root / pid).exists():
@@ -2764,9 +2835,27 @@ class Studio:
 
     @staticmethod
     def _ref_name(name: str) -> str:
-        base, ext = os.path.splitext(Path(name).name)
-        base = re.sub(r"[^A-Za-z0-9_.\-]+", "_", base).strip("._-")[:60] or "part"
+        """A file name safe on every system that keeps the person's letters: accents, Cyrillic and CJK stay (in NFC,
+        as macOS gives NFD); path separators, control and Windows-reserved characters become "_"."""
+        import unicodedata
+        base, ext = os.path.splitext(Path(unicodedata.normalize("NFC", str(name)).replace("\\", "/")).name)
+        base = re.sub(r"[^\w.\-]+", "_", base).strip("._-")[:60] or "part"
+        if base.split(".")[0].upper() in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+                                          *(f"LPT{i}" for i in range(1, 10))}:
+            base = "_" + base
         return base + ext.lower()
+
+    def _free_ref_name(self, p: dict, name: str, origin: str) -> str:
+        """The name a newly imported part is kept under. Re-importing the file it came from replaces it; another file
+        whose name comes out the same gets -2, -3, … so neither is lost."""
+        taken = {r["file"]: r.get("imported_from") for r in self.references(p)}
+        if name not in taken or taken[name] in (None, origin):
+            return name
+        stem, ext = os.path.splitext(name)
+        i = 2
+        while f"{stem}-{i}{ext}" in taken and taken[f"{stem}-{i}{ext}"] not in (None, origin):
+            i += 1
+        return f"{stem}-{i}{ext}"
 
     def references(self, p: dict) -> list:
         return [r for r in p["brief"].get("references", []) if r.get("kind") == "part"]
@@ -2836,7 +2925,8 @@ class Studio:
             return self._import_zip(p, src, name, data)
         if name and src and Path(name).suffix.lower() not in REF_FORMATS and src.suffix.lower() in REF_FORMATS:
             name += src.suffix.lower()          # a label ("Original base") for a .stl: keep the file's format
-        name = self._ref_name(name or src.name)
+        asked = name or src.name
+        name = self._ref_name(asked)
         if Path(name).suffix not in REF_FORMATS:
             raise StudioError(formats.unsupported(name), "Export the part from its program as STEP, or as STL, OBJ or "
                               "3MF for a mesh.")
@@ -2852,6 +2942,10 @@ class Studio:
                 raise StudioError(f"Could not read {src.name}: {e}", "Send the .glb, or a zip of the .gltf with its .bin.")
             src, data, converted = None, _obj_text(parts).encode("utf-8"), "gltf"
             name = name[:-5] + ".obj"
+        origin = src.name if src else asked
+        kept = self._free_ref_name(self.load(p["id"]), name, origin)
+        renamed = kept != name and name
+        name = kept
         target = d / name
         tmp = d / (name + ".tmp")
         if data is not None:
@@ -2874,7 +2968,7 @@ class Studio:
                "ts": time.time(), "sha256": sha_file(target), "bytes": target.stat().st_size,
                "bbox": info["bbox"], "volume_mm3": info["volume_mm3"], "solids": info.get("solids"),
                "triangles": info.get("triangles_in_file", info.get("triangles")), "evidence": "computed",
-               "imported_from": src.name if src else name,
+               "imported_from": origin, **({"renamed_from": renamed} if renamed else {}),
                **({"surface_from_points": info["pointcloud"]} if info.get("pointcloud") else {}), **({"drawn": info["drawn"]} if info.get("drawn") else {})}
         with self.lock(p["id"]):
             p = self.load(p["id"])

@@ -138,19 +138,46 @@ def _find_config() -> Path | None:
     return None
 
 
+def read_file(path: Path) -> tuple[dict, str | None]:
+    """(the settings in studio.toml, None) or ({}, what is wrong). A file Form Studio cannot read never stops it: it
+    starts on the defaults, leaves the file as it is, and says which line (setup_status, form_overview, Settings).
+    A byte order mark (Notepad's "UTF-8 with BOM", PowerShell 5's Set-Content -Encoding UTF8) is read past."""
+    try:
+        raw = Path(path).read_bytes()
+    except IsADirectoryError:
+        return {}, f"{path} is a folder, not a settings file; Form Studio started on its defaults."
+    except OSError as e:
+        return {}, f"{path} could not be read ({e.strerror or e}); Form Studio started on its defaults."
+    try:
+        text = raw.decode("utf-8-sig")
+        data = tomllib.loads(text)
+    except UnicodeDecodeError:
+        return {}, (f"{path} is not UTF-8 text; Form Studio started on its defaults. Save it as UTF-8, or remove it "
+                    "to start again.")
+    except tomllib.TOMLDecodeError as e:
+        import re as _re
+        m = _re.search(r"line (\d+)", str(e))
+        where = f"line {m.group(1)}" if m else "a line"
+        return {}, (f"studio.toml {where} could not be read ({e}); Form Studio started on its defaults and left the "
+                    f"file as it is. Fix that line (text values go in quotes: kind = \"auto\"), or remove {path}.")
+    return data, None
+
+
 def load() -> dict:
     cfg = {k: dict(v) for k, v in DEFAULTS.items()}
     path = _find_config()
     base = Path.home()
+    problem = None
     if path and path.exists():
-        with open(path, "rb") as f:
-            user = tomllib.load(f)
+        user, problem = read_file(path)
         for section, values in user.items():
             if section in cfg and isinstance(values, dict):
                 cfg[section].update(values)
         base = path.parent
     cfg["updates"]["channel"] = "stable"          # one release line: an old "preview" or "dev" reads as stable
     cfg["_path"] = str(path) if path else "(defaults; no studio.toml found)"
+    if problem:
+        cfg["_error"] = problem
     d = Path(os.environ.get("FORM_DATA", cfg["data"]["dir"])).expanduser()
     cfg["data"]["dir"] = str(d if d.is_absolute() else (base / d).resolve())
     return cfg

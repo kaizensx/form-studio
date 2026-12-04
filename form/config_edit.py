@@ -232,7 +232,7 @@ def file_value(cfg: dict, key: str):
     """The value as written in the file (None when the file does not set it)."""
     p = target(cfg)
     try:
-        data = tomllib.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        data = tomllib.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}
     except (OSError, ValueError):
         return None
     sec, name = key.split(".", 1)
@@ -384,7 +384,7 @@ def set_values(cfg: dict, values: dict, path: Path | None = None) -> dict:
     clean = {k: coerce(k, v) for k, v in values.items()}
     path = Path(path) if path else target(cfg)
     try:
-        old = path.read_text(encoding="utf-8") if path.exists() else ""
+        old = path.read_text(encoding="utf-8-sig") if path.exists() else ""
         before = tomllib.loads(old) if old else {}
     except ValueError as e:
         raise ConfigError(f"{path} is not valid TOML, so Form Studio will not edit it: {e}", "Fix or remove the file, then try again.")

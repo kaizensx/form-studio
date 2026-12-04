@@ -411,9 +411,9 @@ Column {
     }
 
     // ── project file ────────────────────────────────────────
-    Fold { title: "Project file"; key: "release.archive"; note: ".formproj"
-        Txt { tone: 2; width: parent.width; text: "Everything in one archive: revisions, provenance, artifacts, releases." }
-        Btn { text: "Save .formproj…"; icon: "download"
-            onClicked: root.saveAs(Store.pid + ".formproj", "/projects/" + Store.pid + "/archive", "Form Studio projects (*.formproj)", true) }
+    Fold { title: "Project file"; key: "release.archive"; note: ".formstudio"
+        Txt { tone: 2; width: parent.width; text: "Everything in one file: revisions, provenance, artifacts, releases, conversations and the code the design was built from. Import opens it on any computer." }
+        Btn { text: "Save .formstudio…"; icon: "download"
+            onClicked: root.saveAs(Store.pid + ".formstudio", "/projects/" + Store.pid + "/archive", "Form Studio projects (*.formstudio)", true) }
     }
 }

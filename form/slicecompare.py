@@ -109,7 +109,7 @@ def compare(st, p, limit: int = LIMIT, ids=None) -> dict:
     keys = st.keys(p)
     ex = st.read(p, "exports", keys["exports"])
     if not ex:
-        raise _err("There is no current exported model to slice.", "Run the pipeline first (form run <project>).")
+        raise _err("There is no current exported model to slice.", "Run the pipeline first: run_pipeline(project) (MCP), or `form run <project>` (CLI).")
     stl = st.apath(p, "exports", keys["exports"]) / ex["files"]["stl"]["name"]
     prs = candidates(st.cfg, limit, ids)
     if not prs:
