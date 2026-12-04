@@ -256,6 +256,7 @@ class OnTheKernel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         os.environ["FORM_DATA"] = TMP
+        cls.old_cli = os.environ.get("FORM_KICAD_CLI")      # put back after: a later test may use the person's KiCad
         os.environ["FORM_KICAD_CLI"] = str(Path(TMP) / "no-such-kicad-cli")    # these tests never run KiCad
         from form import config
         from form.studio import Studio
@@ -265,7 +266,10 @@ class OnTheKernel(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        os.environ.pop("FORM_KICAD_CLI", None)
+        if cls.old_cli is None:
+            os.environ.pop("FORM_KICAD_CLI", None)
+        else:
+            os.environ["FORM_KICAD_CLI"] = cls.old_cli
         cls.st.kernel.stop()
 
     def test_1_the_enclosure_builds_and_fits(self):

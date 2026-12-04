@@ -160,7 +160,12 @@ class Libraries:
         """The library symbol as it is embedded in a schematic: named "Lib:Name", an `extends` parent resolved."""
         lib, _, name = lib_id.partition(":")
         if not name or lib not in self.files:
-            raise KeyError(f"Symbol library “{lib}” is not among the libraries found ({len(self.files)}).")
+            if not self.files:
+                raise KeyError(f"Symbol library “{lib}” cannot be read: no KiCad symbol libraries were found. Install "
+                               "KiCad (Settings > Modules > Board module, or `form install kicad`), or give "
+                               "libraries=[...] with your .kicad_sym files.")
+            raise KeyError(f"Symbol library “{lib}” is not among the {len(self.files)} libraries found "
+                           f"(in {', '.join(str(d) for d in self.dirs[:3]) or 'the files given'}).")
         node = self._block(lib, name)
         if node is None:
             raise KeyError(f"“{name}” is not in {self.files[lib].name}.")

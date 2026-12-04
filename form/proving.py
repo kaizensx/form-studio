@@ -9,7 +9,9 @@ Every number here is read off the boundary representation: a hole is a set of in
 share an axis and a radius and close the circle; a bolt circle is the circle through the axes of holes of one size;
 the thinnest wall is the kernel's ray-sampled wall thickness (form/kernel.py _thickness, the measure behind the
 "Thinnest wall" check), so it is a sampled minimum and says so. Thread presence is a heuristic: helical (B-spline)
-faces whose extent around an axis matches the major diameter.
+faces whose extent around an axis matches the major diameter. An outside diameter with no cylindrical face of its size
+is read off the outer envelope about the part's axis, when that envelope is round (a knurled or fluted rim). A
+diameter is never failed against a face far from it: with only other faces there, the row is UNPROVEN and says why.
 
 An assertion is an obligation of one feature. rows() measures it on the finished solid (that is the status) and,
 when it fails, on the solid as each feature left it, to say where: "never met", or "met after <feature>, lost at
@@ -24,6 +26,10 @@ from .recipes.base import RecipeError
 ROUND = 0.9                  # share of the full circle a set of cylindrical faces must cover to count as a round hole
 AXIS_TOL = 1e-3              # radians-ish: how parallel two axes must be to be the same direction
 THREAD_BAND = 0.15           # a thread's helical faces span the major diameter within this share
+NEAR_REL, NEAR_ABS = 0.05, 1.0   # a face this close to the size asked for is taken as the one meant (a FAIL measures
+                                 # it); one further off is another face, and the row is UNPROVEN, never a FAIL
+ENVELOPE_SECTORS = 72        # the outline about an axis is read in 5 degree sectors
+ENVELOPE_DEFLECTION = 0.02   # mm: curved edges and faces are sampled this close to the surface (the export's own)
 _GEOM = {"PLANE": "plane", "CYLINDER": "cylinder", "CONE": "cone", "SPHERE": "sphere", "TORUS": "torus",
          "BSPLINE": "bspline", "BEZIER": "bspline"}
 _AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
@@ -71,6 +77,7 @@ class Facts:
         self._faces = None
         self._cyl = None
         self._holes = None
+        self._pts = None
 
     @property
     def faces(self) -> list:
@@ -142,6 +149,89 @@ class Facts:
                             "v0": a, "v1": b, "length": length, "cover": area / (2 * math.pi * g["r"] * length),
                             "centre": tuple(g["at"][i] + mid * g["dir"][i] for i in range(3))})
         self._cyl = out
+        return out
+
+    @property
+    def points(self):
+        """Points that bound the surface from outside, as an (n, 3) array: what an outer envelope is measured on.
+        The distance from an axis is convex, so on a plane face bounded by straight edges it is largest at a corner:
+        the vertices stand for the plane faces, curved edges are sampled along their length, and only curved faces
+        (cylinders, cones, tori, splines) are tessellated. A knurled rim of thousands of flat facets costs its
+        vertices, not a tessellation."""
+        if self._pts is None:
+            import numpy as np
+            from OCP.BRepAdaptor import BRepAdaptor_Curve
+            from OCP.GCPnts import GCPnts_UniformDeflection
+            from OCP.GeomAbs import GeomAbs_Line
+            defl = ENVELOPE_DEFLECTION
+            pts = [(v.X, v.Y, v.Z) for v in self.shape.vertices()]
+            for e in self.shape.edges():
+                try:
+                    c = BRepAdaptor_Curve(e.wrapped)
+                    if c.GetType() == GeomAbs_Line:
+                        continue
+                    u = GCPnts_UniformDeflection(c, defl)
+                    for i in range(1, u.NbPoints() + 1):
+                        q = u.Value(i)
+                        pts.append((q.X(), q.Y(), q.Z()))
+                except Exception:                      # noqa: BLE001 - an edge that cannot be sampled: its ends stay
+                    continue
+            for kind, f in self.faces:
+                if kind == "plane":
+                    continue
+                try:
+                    verts, _t = f.tessellate(defl, 0.12)
+                    pts += [(v.X, v.Y, v.Z) for v in verts]
+                except Exception:                      # noqa: BLE001
+                    continue
+            self._pts = np.asarray(pts, float).reshape(-1, 3)
+        return self._pts
+
+    def envelope(self, d, at) -> dict:
+        """The outer envelope of the solid about the axis line (at, d): its diameter (twice the largest distance of
+        the surface from the axis) and how round it is: the spread of the largest distance over 72 sectors around
+        the axis, and whether every sector has surface in it. A turned part with a knurled or fluted rim has no
+        cylindrical face at its overall diameter, but a round envelope there."""
+        import numpy as np
+        P = self.points - np.asarray(at, float)
+        u = np.asarray(_norm(d), float)
+        radial = P - np.outer(P @ u, u)
+        r = np.linalg.norm(radial, axis=1)
+        e1 = np.cross(u, [1.0, 0.0, 0.0] if abs(u[0]) < 0.9 else [0.0, 1.0, 0.0])
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(u, e1)
+        ang = np.arctan2(radial @ e2, radial @ e1)
+        sec = np.minimum(((ang + math.pi) / (2 * math.pi) * ENVELOPE_SECTORS).astype(int), ENVELOPE_SECTORS - 1)
+        top = np.full(ENVELOPE_SECTORS, -1.0)
+        np.maximum.at(top, sec, r)
+        full = bool((top >= 0).all())
+        rmax = float(r.max()) if len(r) else 0.0
+        return {"d": 2 * rmax, "spread": float(top.max() - top[top >= 0].min()) if full else rmax, "full": full,
+                "dir": tuple(float(c) for c in u), "at": tuple(float(c) for c in at)}
+
+    def envelopes(self, axis: str = "") -> list:
+        """The outer envelope about each axis a turned part could have: the axes of its cylindrical faces and the
+        x, y and z lines through the middle of its box (only `axis` when one is asked for). Each {"d", "spread",
+        "full", "dir", "at"}."""
+        mid = tuple((self.lo[i] + self.hi[i]) / 2 for i in range(3))
+        out, seen = [], set()
+
+        def add(dvec, at) -> bool:
+            if axis and not _parallel(dvec, axis):
+                return False
+            key = (tuple(round(c, 3) for c in _canon(dvec)), tuple(round(c, 2) for c in _foot(at, _canon(dvec))))
+            if key in seen:
+                return False
+            seen.add(key)
+            out.append(self.envelope(dvec, at))
+            return True
+        n = 0
+        for c in sorted(self.cylinders, key=lambda g: -g["r"]):     # the largest round faces first: a turned part's axis
+            if n >= 8:
+                break
+            n += add(c["dir"], c["at"])
+        for v in _AXES.values():
+            add(v, mid)
         return out
 
     @property
@@ -246,6 +336,47 @@ def _thread_faces(facts: Facts, major: float) -> int:
     return n
 
 
+def _near(got: float, want: float, tol: float) -> bool:
+    """Is a face of diameter `got` close enough to `want` to be the face the requirement means (then a FAIL measures
+    the right thing)? Further off, it is another face of the part."""
+    return abs(got - want) <= max(NEAR_ABS, 10 * tol, NEAR_REL * want)
+
+
+def _other_face(want: float, found: list) -> dict:
+    """The row for a diameter the kernel cannot match to a face: the faces there are others, so the requirement is
+    not measured against the nearest of them (UNPROVEN, with why). Counts (holes, n x Ø) stay counts: zero round holes
+    of a size is a measurement."""
+    shown = ", ".join("Ø" + _fmt(x) for x in sorted(set(round(f, 3) for f in found), key=lambda x: abs(x - want))[:4])
+    r = _unproven(f"no cylindrical face of Ø{_fmt(want)}; the nearest ({shown}) is another face, too far from it to be "
+                  "the one meant, so it is not measured against it; if the size is made by a knurled, fluted or "
+                  "faceted surface, state it as an outer diameter or an overall size (extent)")
+    r["measured_text"] = f"no cylindrical face of Ø{_fmt(want)} (found {shown})"
+    r["unmatched"] = True                              # not measured, and not shown to be met: it holds a release
+    return r
+
+
+def _round_envelope(facts: Facts, want: float, tol: float, axis: str = "") -> dict | None:
+    """The round outer envelope closest to `want`, or None: one whose outline is complete all round its axis and
+    whose largest distance varies by no more than max(4 tol, 0.5 % of the diameter) from sector to sector."""
+    best = None
+    for e in facts.envelopes(axis):
+        if not e["full"] or e["spread"] > max(4 * tol, 0.005 * e["d"]):
+            continue
+        if best is None or abs(e["d"] - want) < abs(best["d"] - want):
+            best = e
+    return best
+
+
+def _envelope_row(e: dict, want: float, tol: float) -> dict:
+    ax = next((n for n, v in _AXES.items() if _parallel(e["dir"], n)), None)
+    r = _row(abs(e["d"] - want) <= tol, round(e["d"], 4),
+             f"overall Ø{_fmt(e['d'])} mm (outer envelope about the {ax + ' ' if ax else ''}axis; no cylindrical face "
+             f"of that size)", why=f"wanted Ø{_fmt(want)}")
+    r["method"] = (f"outer envelope: twice the largest distance of the surface from the axis, round all the way "
+                   f"(spread {_fmt(e['spread'])} mm over {ENVELOPE_SECTORS} sectors)")
+    return r
+
+
 def check(a: dict, facts: Facts, model: dict | None = None) -> dict:
     """One assertion measured on one solid. model: the built model, needed only for min_wall (the finished solid)."""
     k = a["kind"]
@@ -296,16 +427,31 @@ def check(a: dict, facts: Facts, model: dict | None = None) -> dict:
                 return _row(ok, len(long_), f"{len(long_)} x Ø{_fmt(a['d'])}, {_fmt(a['length'])} mm long"
                             + (f" (found Ø{_fmt(2 * near['r'])}, {_fmt(near['length'])} mm long)" if near and not ok else ""),
                             why=f"wanted {want_n if want_n is not None else 'one'}")
-            if not cs:
-                return _row(False, None, "no cylindrical face" + ("" if a.get("of", "any") == "any" else f" that is a {a['of']}"),
-                            why=f"wanted Ø{_fmt(a['d'])}")
-            best = min(cs, key=lambda g: abs(2 * g["r"] - a["d"]))
+            best = min(cs, key=lambda g: abs(2 * g["r"] - a["d"])) if cs else None
             if a.get("count") is not None:
+                if best is None:
+                    return _row(False, None, "no cylindrical face" + ("" if a.get("of", "any") == "any" else f" that is a {a['of']}"),
+                                why=f"wanted {a['count']} x Ø{_fmt(a['d'])}")
                 n = sum(1 for g in cs if abs(2 * g["r"] - a["d"]) <= tol and g["cover"] >= ROUND)
                 return _row(n == a["count"], n, f"{n} x Ø{_fmt(a['d'])}" + (f" (nearest Ø{_fmt(2 * best['r'])})" if not n else ""),
                             why=f"wanted {a['count']}")
-            return _row(abs(2 * best["r"] - a["d"]) <= tol, round(2 * best["r"], 4), f"Ø{_fmt(2 * best['r'])} mm (nearest)",
-                        why=f"wanted Ø{_fmt(a['d'])}")
+            if best is not None and abs(2 * best["r"] - a["d"]) <= tol:
+                return _row(True, round(2 * best["r"], 4), f"Ø{_fmt(2 * best['r'])} mm (nearest)")
+            # no face of that size. An outside diameter is also the outer envelope of a turned part: a knurled or
+            # fluted rim has no cylindrical face at its overall diameter, but its envelope is round there
+            env = _round_envelope(facts, a["d"], tol, a.get("axis", "")) if a.get("of", "any") != "bore" else None
+            if env is not None and (abs(env["d"] - a["d"]) <= tol or a.get("outer")):
+                return _envelope_row(env, a["d"], tol)     # an outside diameter is measured on the outside
+            if best is not None and _near(2 * best["r"], a["d"], tol):
+                return _row(False, round(2 * best["r"], 4), f"Ø{_fmt(2 * best['r'])} mm (nearest)",
+                            why=f"wanted Ø{_fmt(a['d'])}")
+            if best is None:
+                return _row(False, None, "no cylindrical face" + ("" if a.get("of", "any") == "any" else f" that is a {a['of']}")
+                            + (f"; outer envelope Ø{_fmt(env['d'])}" if env is not None else ""), why=f"wanted Ø{_fmt(a['d'])}")
+            r = _other_face(a["d"], [2 * g["r"] for g in cs])
+            if env is not None:
+                r["why"] += f"; the round outer envelope is Ø{_fmt(env['d'])}"
+            return r
         if k == "bolt_circle":
             hs = [h for h in facts.holes if abs(h["d"] - a["hole_d"]) <= tol]
             allh = sorted({round(h["d"], 3) for h in facts.holes}, key=lambda d: abs(d - a["hole_d"]))[:4]

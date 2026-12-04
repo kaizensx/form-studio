@@ -13,7 +13,8 @@ FROM WORDS TO REQUIREMENTS
 
 WHAT THE PARSER READS (goal, requirements and constraints are all read)
   "4 x Ø5.2 on a 60 mm bolt circle"   bolt_circle     "Ø30 bore"                   cylinder (of bore)
-  "80 x 60 x 20 mm"                   bbox            "80 mm outside diameter"     cylinder
+  "80 x 60 x 20 mm"                   bbox            "80 mm outside diameter"     cylinder (outer)
+  "base / overall diameter 160 mm"    cylinder (outer, text "overall Ø160 mm")
   "2.4 mm wall"                       min_wall        "M6 thread"                  thread
   "two-part"                          part_count
   Not read: a size with two numbers ("60 x 40 mm plate"), a thickness on its own ("8 mm thick"), counts in words
@@ -28,7 +29,10 @@ ASSERTION KINDS (assertions=[{...}]; each may carry tol in mm, axis, and feature
   part_count    count                          separate solids
   face_count    count, of                      faces of a kind
   hole_count    count, d                       round holes of that diameter
-  cylinder      d, of (any | boss | bore)      a cylindrical face of that diameter
+  cylinder      d, of (any | boss | bore)      a cylindrical face of that diameter; with no such face, an outside
+                                               diameter (outer, or of any | boss) is the round outer envelope about
+                                               the part's axis: a knurled or fluted rim has no face at Ø but has that
+                                               envelope (measured_text says "outer envelope")
   bolt_circle   count, hole_d, circle_d        holes of hole_d whose centres lie on circle_d
   pattern       count, pitch, hole_d           equally spaced holes
   min_wall      t                              the thinnest opposing-wall distance sampled (evidence: computed)
@@ -105,6 +109,10 @@ WHEN A ROW FAILS (three real cases from this design)
   * The geometry was simply wrong. A mirrored snap hook pointed down and the box came out 33.4 mm tall against a
     bbox of 19.1: FAIL at the first build, fixed with one edit_design op.
   UNPROVEN means the kernel could not measure it on this revision. It is an open question, never a pass.
+  A diameter no face has, with only other faces far from it (more than 5 % or 1 mm off), is UNPROVEN with
+  "unmatched": it is not measured against a different face, and it holds a release until the requirement is
+  stated so it can be measured (an outer diameter, an extent) or the design changes. A face close to the size
+  (the one meant, made wrong) is a FAIL against it; counts (hole_count, n x Ø) stay counts.
 
 EXPECTS HELPERS (from form import contract; same fields as the kinds above)
   contract.bbox(x, y, z, tol=None, any_order=False)        contract.volume(mm3, op="max", tol=None)

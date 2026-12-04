@@ -50,6 +50,21 @@ def _err(msg, hint="", status=400, **kw):
     return StudioError(msg, hint, status=status, **kw)
 
 
+def plain(o):
+    """The value with every numpy scalar and array turned into its Python equivalent, tuples into lists: what
+    json.dumps and the MCP layer can write. Plans, simulations and views pass through it before they are stored or
+    returned, so a comparison of numpy floats (a numpy bool) can never reach a file or a tool result."""
+    if isinstance(o, dict):
+        return {str(k) if isinstance(k, np.generic) else k: plain(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [plain(v) for v in o]
+    if isinstance(o, np.ndarray):
+        return plain(o.tolist())
+    if isinstance(o, np.generic):
+        return o.item()
+    return o
+
+
 def H(*a) -> str:
     return hashlib.sha256(json.dumps(a, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
@@ -254,8 +269,8 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
         pad = max(t.d for t in tools) + 2.0
         cell = float(o.get("cell") or min(0.4, max(0.1, smallest / 10)))
         cell = max(cell, (ext + 2 * pad) / 900.0)
-        cutout = bool(o["cutout"]) if "cutout" in o else float((o.get("stock") or {}).get("margin_xy", 0)) > 1e-9 or \
-            ("size" in (o.get("stock") or {}) and (box[1] - box[0] > hi[0] - lo[0] + 1e-6 or box[3] - box[2] > hi[1] - lo[1] + 1e-6))
+        cutout = bool(o["cutout"]) if "cutout" in o else bool(float((o.get("stock") or {}).get("margin_xy", 0)) > 1e-9 or
+            ("size" in (o.get("stock") or {}) and (box[1] - box[0] > hi[0] - lo[0] + 1e-6 or box[3] - box[2] > hi[1] - lo[1] + 1e-6)))
         thr = float(o.get("through", 0.3))
         job = paths.Job((tw[:, 0], tw[:, 1], tw[:, 2]), boxw, cell, pad, hw, clearance=float(o.get("clearance", 5.0)),
                         cutout=cutout, through=thr, precut=precut)
@@ -340,7 +355,7 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
     if mach.get("assumed"):
         plan["machine_assumed"] = "machine limits not stated (" + ", ".join(mach["assumed"]) + "): the cycle time uses the defaults"
     plan["seconds"] = round(time.perf_counter() - t0, 2)
-    return plan
+    return plain(plan)
 
 
 def plan_summary(pl: dict) -> dict:
@@ -481,6 +496,7 @@ def simulate_setup(plan: dict, setup: dict, tri, gcode: str | None = None, diale
     out.update(res)
     out["label"] = LABEL
     out["seconds"] = round(time.perf_counter() - t0, 2)
+    out = plain(out)
     if keep_arrays:
         out["_arrays"] = {**arrays, "Z": stock.Z, "lo": lo, "cell": c, "segs": segs, "t": tcum, "samples": samples[0]}
     return out

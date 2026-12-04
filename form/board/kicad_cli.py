@@ -27,13 +27,21 @@ INSTALL = {"id": "kicad", "how": "Settings > Modules > Board module, or `form in
 
 
 def _candidates() -> list[str]:
+    """Where KiCad's installers put kicad-cli, newest first: /Applications and ~/Applications on macOS; Program Files
+    and the per-user Programs folder on Windows; the system and Snap places on Linux (a Flatpak's kicad-cli only
+    runs inside its sandbox)."""
     if sys.platform == "darwin":
-        apps = ["/Applications/KiCad/KiCad.app"] + sorted(glob.glob("/Applications/KiCad*/KiCad.app")) + \
-            sorted(glob.glob("/Applications/KiCad*.app"))
+        apps = ["/Applications/KiCad/KiCad.app"] + sorted(glob.glob("/Applications/KiCad*/KiCad.app"), reverse=True) + \
+            sorted(glob.glob("/Applications/KiCad*.app"), reverse=True) + \
+            sorted(glob.glob(str(Path.home() / "Applications" / "KiCad*" / "KiCad.app")), reverse=True)
         return [str(Path(a) / "Contents/MacOS/kicad-cli") for a in apps]
     if sys.platform.startswith("win"):
-        pf = os.environ.get("ProgramFiles", r"C:\Program Files")
-        return [str(Path(r) / "bin" / "kicad-cli.exe") for r in sorted(glob.glob(str(Path(pf) / "KiCad" / "*")), reverse=True)]
+        roots = []
+        for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramW6432", ""),
+                     str(Path(os.environ["LOCALAPPDATA"]) / "Programs") if os.environ.get("LOCALAPPDATA") else ""):
+            if base:
+                roots += sorted(glob.glob(str(Path(base) / "KiCad" / "*")), reverse=True)
+        return [str(Path(r) / "bin" / "kicad-cli.exe") for r in roots]
     return ["/usr/bin/kicad-cli", "/usr/local/bin/kicad-cli", "/snap/bin/kicad.kicad-cli"]
 
 
@@ -176,6 +184,18 @@ def export(exe: str, pcb: Path, kind: str, out_dir: Path, sch: Path | None = Non
         cmd = [exe, "sch", "export", "bom", "--output", str(d), str(sch)]
     else:
         raise ValueError(f"kind is one of {', '.join(KINDS)}")
+    # what an earlier export of this board left is taken away first: a second export of the same board then lists
+    # the files it wrote (it once read "0 files" and failed, the old Gerbers being there already), and a failed
+    # export never reads as made because an old file is still there
+    from .. import fsutil
+    if Path(d).is_dir():
+        for f in Path(d).iterdir():
+            if f.is_dir():
+                fsutil.rmtree(f)
+            else:
+                fsutil.unlink(f)
+    elif Path(d).is_file():
+        fsutil.unlink(d)
     before = set(out_dir.rglob("*"))
     run = _run(cmd)
     made = sorted(str(f) for f in set(out_dir.rglob("*")) - before if f.is_file())

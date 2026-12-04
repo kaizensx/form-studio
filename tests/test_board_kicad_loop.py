@@ -68,6 +68,9 @@ class BoardLoopWithKiCad(unittest.TestCase):
             self.assertNotIn("warning", r, (kind, r.get("warning")))
             for p in r["files"]:
                 self.assertGreater(Path(p).stat().st_size, 0, p)
+        for kind in ("gerbers", "drill"):                                    # the same board again: still made
+            again = kicad_cli.export(EXE, f, kind, self.tmp / "fab")
+            self.assertTrue(again["ok"] and again["files"], (kind, again.get("log")))
 
 
 class WithoutKiCad(unittest.TestCase):
