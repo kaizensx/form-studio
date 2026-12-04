@@ -54,23 +54,16 @@ PROBES = {
     "catalogue_parts.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "standard_part.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "load_tools.args": {"pack": "project", "call": "brief_presets", "args": {BOGUS: 1}},
+    # parameter, joint and board reference names are the design's or the board's: read by the tool itself
+    "tolerance_stack.tolerances": {"project": FIXTURE, "a": {"at": [0, 0, 0]}, "b": {"at": [0, 0, 1]},
+                                   "tolerances": {BOGUS: 0.1}},
+    "motion_study.hold": {"project": FIXTURE, "hold": {BOGUS: 1.0}},
+    "board_import.heights": {"project": "", "file": BOARD, "use_kicad_step": False, "heights": {BOGUS: 2.0}},
 }
 
-B = "B (strict FEA, cost, sheet)"
-D = "D (strict tolerances, drawing, motion, docs)"
-ENCLOSURE = "board enclosure (board import flow)"
 OPEN = "not assigned yet: strict reading, or a project fixture in PROBES"
 # tool (every argument) or tool.arg -> who makes it strict
 MARKS = {
-    # B
-    "strength_study": B, "print_strength": B, "optimize.vary": B, "estimate_cost": B, "cost_compare": B,
-    "cost_rates": B, "flat_pattern": B, "bend_order": B, "manufacturability": B, "apply_fix": B, "cut_file_check": B,
-    "inverse_design": B,
-    # D
-    "tolerance_stack": D, "drawing": D, "check_drawing": D, "compare_drawing.rows": D, "motion_study": D,
-    "robot_files": D, "linkage_synthesis": D,
-    # the board enclosure package
-    "board_import": ENCLOSURE,
     # not in any package yet
     "design_brief": OPEN, "plan_design": OPEN, "critique": OPEN, "design_table": OPEN, "create_design": OPEN,
     "update_design": OPEN, "edit_design": OPEN, "build_candidates": OPEN, "create_project": OPEN,

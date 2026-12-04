@@ -78,6 +78,22 @@ def default_process(p: dict) -> str | None:
     return None
 
 
+def option_keys(process: str) -> tuple:
+    """The option keys a process reads: its rule table's `options` (form/dfm/rules/<process>.toml), the sheet unfold's
+    for sheet_metal (form/sheet OPTION_KEYS, and k_method for method), and overrides for every process. One list for
+    the check and the entry check (form/argcheck/analysis.py): any other key is refused, never dropped."""
+    keys = set(rules.table(process)["process"].get("options") or [])
+    if process == "sheet_metal":
+        from ..sheet import OPTION_KEYS
+        keys |= set(OPTION_KEYS)
+    return tuple(sorted(keys | {"overrides"}))
+
+
+def strict_options(process: str, options: dict | None, where: str = "manufacturability options") -> dict:
+    from ..strict import strict_keys
+    return strict_keys(options, option_keys(process), f"{where} ({process})")
+
+
 def _clean(options: dict | None) -> dict:
     o = {k: v for k, v in (options or {}).items() if v not in (None, "", [])}
     for k in ("tool_d", "flute_l", "holder_d", "cavities"):
@@ -102,6 +118,7 @@ def options_for(st, p: dict, process: str, options: dict | None) -> dict:
     """The options a check runs with: the process table's defaults, then what was given. For FDM with no machine
     stated, the design's printer bed when printing is set up (named as such)."""
     t = rules.table(process)
+    strict_options(process, options)
     o = {**(t["process"].get("defaults") or {}), **_clean(options)}
     if o.get("overrides"):                     # refused here, before any cached result is read under them
         o["overrides"] = rules.check_overrides(process, o["overrides"])
@@ -225,6 +242,7 @@ def check(st, p: dict, process: str | None = None, options: dict | None = None, 
     the overlay file."""
     process = process_id(process or default_process(p) or "")
     t = rules.table(process)
+    strict_options(process, options)
     r = st.rev(p, rev)
     if t["process"].get("routed"):
         return {"project": p["id"], "rev": r["n"], "process": process, "label": t["process"]["label"],

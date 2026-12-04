@@ -52,6 +52,24 @@ class StackError(ValueError):
         self.status = status
 
 
+# a face of the gap as the request names it (form/stack/kernel.py _pick reads these), and a tolerance given as an
+# object; any other key is refused by name (compute, and form/argcheck/analysis.py at the entry)
+FACE_KEYS = ("at", "face", "frame", "part", "normal")
+FRAMES = ("as_built", "assembled")
+TOLERANCE_KEYS = ("lower", "upper")
+
+
+def check_face(sel, where: str) -> dict:
+    """a or b of a stack: {"at": [x, y, z]} (with "part", "frame", "normal") or {"face": i}; else StudioError."""
+    from ..strict import strict_choice, strict_keys
+    sel = strict_keys(sel, FACE_KEYS, where)
+    if "at" not in sel and "face" not in sel:
+        raise _serr(StackError(f"{where} needs at=[x, y, z] (a point on the face) or face=i."))
+    if sel.get("frame") is not None:
+        strict_choice(sel["frame"], FRAMES, f"{where}.frame")
+    return sel
+
+
 def _serr(e):
     from ..studio import StudioError
     return StudioError(str(e), getattr(e, "hint", ""), status=getattr(e, "status", 422))
@@ -66,7 +84,9 @@ def _given(tol, nominal_unit: str) -> tuple:
     if isinstance(tol, (list, tuple)) and len(tol) == 2:
         lo, hi = float(tol[0]), float(tol[1])
         return min(lo, hi), max(lo, hi)
-    if isinstance(tol, dict) and "lower" in tol and "upper" in tol:
+    if isinstance(tol, dict):
+        from ..strict import strict_keys
+        tol = strict_keys(tol, TOLERANCE_KEYS, "tolerance", required=TOLERANCE_KEYS)
         return float(tol["lower"]), float(tol["upper"])
     raise StackError(f"A tolerance is ±t, [lower, upper] or {{lower, upper}} (got {tol!r}).")
 
@@ -263,6 +283,8 @@ def compute(st, p: dict, a: dict, b: dict, direction=None, tolerances: dict | No
     values = r["values"]
     specs = {s.key: s for s in recipe.params}
     d = {"tolerances": tolerances, "dist": dist}
+    check_face(a, "tolerance_stack a")
+    check_face(b, "tolerance_stack b")
     _check_keys(tolerances, dist, specs)
     for k, v in (dist or {}).items():
         if v not in AN.DISTS:
@@ -278,6 +300,7 @@ def compute(st, p: dict, a: dict, b: dict, direction=None, tolerances: dict | No
                 budget_s=budget_s, _why=why, on_progress=on_progress or (lambda _ev: None), _progress="events")
     if raw.get("error"):
         raise StackError(raw["error"], raw.get("hint", ""))
+    _check_alpha(alpha, raw)
     # each face's triangles go to `draw` only (the viewport lights the faces of the loop); the rest stays plain numbers
     meshes = {}
     for f in [raw["a"], raw["b"]] + [L[k] for L in raw["links"] for k in ("entry", "exit")] \
@@ -375,6 +398,19 @@ def _check_keys(tolerances, dist, specs: dict) -> None:
                 _given(given[k], "mm")
 
 
+def _check_alpha(alpha, raw: dict) -> None:
+    """alpha={part id | "*": 1/K}: every key a part of this design. A part id it does not have would be ignored and the
+    thermal shift computed without it (audit 2026-12-04): refused, naming the parts there are."""
+    if not alpha:
+        return
+    parts = {str(x.get("id") if isinstance(x, dict) else x) for x in (raw.get("parts") or [])}
+    bad = [k for k in alpha if k != "*" and k not in parts]
+    if bad:
+        raise StackError(f"alpha: {', '.join(map(repr, bad))} {'is not a part' if len(bad) == 1 else 'are not parts'} "
+                         "of this design; nothing was used.",
+                         f"Parts here: {', '.join(sorted(parts)) or 'none'} (or \"*\" for every part).")
+
+
 def _unused_keys(tolerances, contributors: list, raw: dict) -> list:
     """tolerances= keys no contributor took. A "part:param" whose part is not in the design is refused (a typo in a
     part name would quietly fall back to an assumed tolerance)."""
@@ -404,7 +440,7 @@ def _spec(spec, nominal):
             return 0.0, None, "assumed (a gap must not close; give spec=[LSL, USL])"
         return None, None, "none (the gap is an interference by design; give spec=[LSL, USL])"
     if not isinstance(spec, (list, tuple)) or len(spec) != 2:
-        raise StackError("spec is [LSL, USL]; either may be null.")
+        raise StackError(f"spec is [LSL, USL]; either may be null (got {spec!r}).")
     lsl, usl = _num(spec[0], "LSL"), _num(spec[1], "USL")
     if lsl is not None and usl is not None and lsl > usl:
         raise StackError("LSL is above USL.")

@@ -21,6 +21,11 @@ ARC_STEP_DEG = 5.0
 JOIN_TOL = 0.01                 # mm: two segment ends closer than this are the same point of the outline
 EDGE_NEAR = 2.5                 # mm: a connector whose courtyard comes this close to a board edge opens through it
 SIDES = ("-x", "+x", "-y", "+y")
+# what the person may say about a part (board_import connectors= and faces=); any other key or value is refused
+CONNECTOR_KEYS = ("side", "plug")
+CONNECTOR_SIDES = SIDES + ("up",)
+FACE_KEYS = ("looks", "kind")
+FACE_LOOKS = ("up",) + SIDES + ("none",)
 SIDE_NAMES = {"-x": "left", "+x": "right", "-y": "front", "+y": "back", "up": "top (mates from above)"}
 
 # plug envelopes Form Studio knows from a published specification; everything else is assumed and said so
@@ -333,6 +338,7 @@ FACE_PATTERNS = {               # read over the footprint and the value
     "antenna": re.compile(r"wroom|wrover|esp32-c\d-mini|esp-?12|nrf52\d*-?module|rfm9\d|ra-?0\d|antenna|bl65\d|cc1101", re.I),
     "battery": re.compile(r"battery|batteryholder|cr2032|cr2450|18650|aaa?_|keystone_10\d\d", re.I),
 }
+# the face kinds: faces={ref: {"kind": ...}} takes one of these keys
 FACE_LABELS = {"button": "button", "ir_receiver": "IR receiver", "display": "display", "light_sensor": "light sensor",
                "led": "LED", "encoder": "knob shaft", "sound": "sound holes", "battery": "battery",
                "air": "air vents", "connector": "connector from above", "antenna": "radio antenna"}
