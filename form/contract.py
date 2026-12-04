@@ -21,7 +21,9 @@ Assertion kinds (a dict with "kind"; the constructors below make them and can be
     hole_count    count of round holes of diameter d
     cylinder      a cylindrical face of diameter d; of: any | boss | bore; axis x | y | z (optional); count
                   (optional): exactly that many separate cylinders of that diameter; length (optional): each
-                  that long along its axis, which tells a through bore from a blind one
+                  that long along its axis, which tells a through bore from a blind one. With no face of that
+                  diameter, an outside one (outer, or of any | boss) is measured on the round outer envelope about
+                  the part's axis (a knurled rim); with only other faces far from it the row is UNPROVEN, "unmatched"
     bolt_circle   count holes of diameter hole_d with their axes on a circle of diameter circle_d
     pattern       count holes of diameter hole_d in a row, pitch mm apart
     min_wall      thinnest wall >= t
@@ -48,6 +50,8 @@ import time
 from pathlib import Path
 
 VERSION = 1
+MEASURE = 2                       # how rows are measured (form/proving.py); a change makes every kept sheet stale.
+                                  # 2: a size no face has is UNPROVEN, not a FAIL against another face; outer envelopes
 DEFAULT_TOL = 0.1                 # mm, when the brief states none (Form Studio's default for a remodel as well)
 KINDS = ("bbox", "extent", "volume", "part_count", "face_count", "hole_count", "cylinder", "bolt_circle", "pattern",
          "min_wall", "thread")
@@ -291,7 +295,8 @@ def parse_text(text: str) -> tuple[list, list]:
         if free(m):
             take(m, part_count(_n(m.group(1))))
     # outside diameter 30 mm | bore diameter 20 mm | a flange of diameter 60 mm | inside (hole) diameter 21 mm
-    for m in re.finditer(r"(?:(outside|outer|external|bore|inside|inner|internal|hole|hub|flange|disc|disk|shaft|pin)\s*"
+    for m in re.finditer(r"(?:(outside|outer|external|overall|total|base|bore|inside|inner|internal|hole|hub|flange|disc|disk|"
+                         r"shaft|pin)\s*"
                          r"(?:\((hole|bore)\)\s*)?)?(?:of\s+)?diameter\s*(?:of\s*|is\s*|:\s*|=\s*)?" + _N + r"\s*mm", t, re.I):
         if free(m):
             word = (m.group(2) or m.group(1) or "").lower()
@@ -300,11 +305,13 @@ def parse_text(text: str) -> tuple[list, list]:
                               t[max(0, m.start() - 24):m.start()], re.I)
                 word = b.group(1).lower() if b else ""
             of = "bore" if word in ("bore", "inside", "inner", "internal", "hole") else \
-                "boss" if word in ("outside", "outer", "external", "hub", "flange", "disc", "disk", "shaft", "pin", "boss",
-                                   "section", "seat") else "any"
+                "boss" if word in ("outside", "outer", "external", "overall", "total", "base", "hub", "flange", "disc",
+                                   "disk", "shaft", "pin", "boss", "section", "seat") else "any"
             a = cylinder(_f(m.group(3)), of)
-            if word in ("outside", "outer", "external", "flange", "disc", "disk"):
-                a["outer"] = True
+            if word in ("outside", "outer", "external", "overall", "total", "base", "flange", "disc", "disk"):
+                a["outer"] = True                      # measured on the outside: a face of that size, or the envelope
+            if word in ("overall", "total", "base"):
+                a["text"] = f"overall Ø{_f(m.group(3)):g} mm"
             take(m, a)
     # overall length 40 mm | total height of 36 mm (a part's own thickness is not an overall size: it is not read)
     for m in re.finditer(r"(?:overall|total)\s+(?:length|height|width|depth|size)\s*(?:of\s*|is\s*|:\s*|=\s*)?" + _N + r"\s*mm|"
@@ -628,7 +635,7 @@ def _features(st, p: dict) -> list:
 
 def _sheet_path(st, p: dict, c: dict | None):
     from .studio import H
-    key = H("proof", VERSION, st.keys(p)["geometry"], fingerprint(c))
+    key = H("proof", VERSION, MEASURE, st.keys(p)["geometry"], fingerprint(c))
     return st.dir(p["id"]) / "artifacts" / "proof" / f"{key}.json"
 
 
@@ -858,6 +865,12 @@ def gate_reason(st, p: dict) -> str | None:
         return (f"{len(bad)} requirement(s) of the brief fail on r{p['head']:02d}: "
                 + "; ".join(f"{r['requirement']} (measured {r.get('measured_text') or r.get('measured')})" for r in bad[:3])
                 + ("; ..." if len(bad) > 3 else "") + ".")
+    odd = [r for r in sheet["rows"] if r["status"] == "UNPROVEN" and r.get("unmatched")]
+    if odd:                                            # a size no face has: not a FAIL, and not shown to be met either
+        return (f"{len(odd)} requirement(s) of the brief could not be matched to a face on r{p['head']:02d}: "
+                + "; ".join(f"{r['requirement']} ({r.get('measured_text')})" for r in odd[:3])
+                + ("; ..." if len(odd) > 3 else "") + ". State each as something the kernel can measure (an outer "
+                "diameter or an overall size), or change the design.")
     return None
 
 
