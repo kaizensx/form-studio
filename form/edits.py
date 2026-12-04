@@ -18,6 +18,10 @@ An op is a dict with "op" and one target:
     {"op": "suppress", "feature": "ribs"} | {"op": "restore", "feature": "ribs"}       in the source, built or not
     {"op": "move", "feature": "ribs", "after": "body"} | "before": ...                 the build order
     {"op": "rename", "feature": "ribs", "label": "Stiffening ribs", "id": "stiffeners"}  label, id or both
+    {"op": "eject"}                                                                    a built-in recipe becomes code
+
+eject is an edit of its own (form/eject.py): a project made from a built-in recipe is parameter-only until it is
+ejected into a design source, built once and accepted only when it keeps the solid.
 
 The last four are the feature tree's ops (form/modelling.py, which says when each is refused).
 
@@ -42,6 +46,7 @@ OPS = ("replace", "insert", "delete", "set_param", "suppress", "restore", "move"
 VERIFIED_OPS = ("split", "lift", "unlift")   # accepted only when the design builds the same solid (computed)
 PARAM_FIELDS = ("key", "label", "default", "min", "max", "step", "unit", "group", "feature", "doc", "provenance")
 VERIFY_VERSION = 1
+BUILTIN = "a built-in building block (eject it to edit its code)"
 
 
 def _err(msg: str, hint: str = "", **extra):
@@ -491,7 +496,7 @@ def canonical(st, p: dict, verify: bool = True) -> dict:
     src = st.source_text(p) or ""
     if rid.startswith(SCAD_PREFIX) or not is_source(rid):
         return {"source": src, "mode": "none", "features": [], "verified": False, "rid": rid,
-                "why": "an OpenSCAD design" if rid.startswith(SCAD_PREFIX) else "a built-in building block"}
+                "why": "an OpenSCAD design" if rid.startswith(SCAD_PREFIX) else BUILTIN}
     src = featureprog.strip_partial(src)
     first = canon.lift(src)
     if first["mode"] in ("native", "none"):
@@ -578,12 +583,24 @@ def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "",
     refuses on errors before any kernel time (form/preflight.py), "warn" reports them, "off" skips it."""
     from .studio import StudioError
     p = st.load(p["id"])
+    if any(isinstance(o, dict) and o.get("op") == "eject" for o in (ops or [])):
+        if len(ops) != 1:
+            raise StudioError("eject is an edit of its own.", 'Send ops=[{"op": "eject"}] alone, then edit the code '
+                              "it writes in the next call.", status=422)
+        from . import eject
+        out = eject.eject(st, p, expect_head, note, origin)
+        return {**out, "changed": [], "reused": [], "edit": {"features": {}, "shared": [], "values": {}},
+                "canonical": {"mode": out["ejected"]["mode"], "why": out["ejected"]["why"]}}
     if expect_head is not None and p["head"] != expect_head:
         from .studio import moved_on
         raise moved_on(p, expect_head)
     needs_src = any(isinstance(o, dict) and (o.get("op") != "set_param" or any(f in o for f in PARAM_FIELDS[1:]))
                     for o in (ops or []))
     c = canonical(st, p, verify=needs_src)
+    if needs_src and c["mode"] == "none" and c.get("why") == BUILTIN:
+        raise StudioError("This design is a built-in recipe: only its parameters change until it is ejected.",
+                          'Eject it first: edit_design(ops=[{"op": "eject"}]) writes the recipe as this design\'s own '
+                          "code (verified to build the same solid); then edit that code.", status=422, kind="builtin")
     if not needs_src:
         c = {**c, "source": featureprog.strip_partial(st.source_text(p) or ""), "mode": c["mode"]}
     new, info = apply(c["source"], ops)

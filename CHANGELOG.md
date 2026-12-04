@@ -14,6 +14,14 @@
 - The BOM finds the board's schematic when the board was saved under a longer name (board-placed-routed beside board.kicad_sch), and board_fab takes schematic= when it is elsewhere.
 - `form chat` runs the tools from the same code as the chat itself; from a source checkout it could start another install's form-mcp.
 
+### The agent's design stays the agent's
+
+- Over MCP, the one-call makers are only the ones that build a standard or data-driven geometry: make_spur_gears (ISO 21771), make_gridfinity, make_threaded_jar, make_lithophane and make_name_tag. The knob, cable clip, hook, stand, drawer divider and hinged box stay one-click starts on Home and `form make` commands; an agent designs those itself, with the grips and storage guides giving the numbers. 179 MCP tools.
+- A project made from a built-in recipe can be made the design's own code: `edit_design(ops=[{"op": "eject"}])` copies the recipe, makes its imports absolute, writes the house-style helpers into the file, lifts build() into one method per Stage, and saves it only when it builds the same solid (volume, face count and bounding box, computed). Until then a code edit on a built-in recipe is refused with that way out.
+- build_candidates ranks only what the kernel measures against the agent's own intent (it builds, it meets the brief's numbers, it holds over its parameter ranges, no folded skin) and keeps nothing unless told which (keep="none" by default; keep=<label> keeps that one; keep="best" the top). The look (no fillet, sharp edges) is reported as advice, and the product class silhouette score is reported only; neither moves a candidate.
+- The organic helpers give envelopes: craft.helmet_envelope, craft.mouse_envelope and craft.bottle_envelope return the measured constraints (head size and liner stack, hand proportions, PCO 1881 neck and capacity) without a form. helmet_fullface, helmet_open, mouse_form and bottle_profile are reference forms to learn the construction from.
+- design_brief returns the closest exemplars' techniques and matching code blocks with "learn the construction, do not copy the form", not a pointer to read a whole exemplar; design_examples(name=...) still returns the full file.
+
 ### Fixes
 
 - Show me around (the palette, Help, the window menu) shows the tour at once. It waited for the engine to answer first, and with the engine busy the command showed nothing for seconds.

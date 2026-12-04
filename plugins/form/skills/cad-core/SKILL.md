@@ -35,8 +35,8 @@ feature that made it, and derives STEP, STL, checks and pictures from it. The so
    constraints, unknown names and keywords, undeclared parameters, a clockwise Polygon extruded upward, a thread
    pair that does not engage. Fix them all in one call.
 7. A build that fails comes back diagnosed. Apply its first fix, or `repair_feature()`; a risky step with two or
-   three plausible constructions: `build_candidates()` builds them in parallel and keeps the best. The ladder is in
-   the failure-recovery skill.
+   three plausible constructions: `build_candidates()` builds and scores them in parallel; you keep one. The ladder
+   is in the failure-recovery skill.
 8. Worked examples that build: `references/example-recipe.md` (a two-part box written as a Recipe) and
    `references/example-features.md` (a FeatureDesign with one method per feature).
 9. After every build Form Studio refines the design automatically (fillet tiers, edge breaks, parting lines, grip,

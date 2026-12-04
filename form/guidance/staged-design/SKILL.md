@@ -23,8 +23,10 @@ concept the person picks.
    impossible in the numbers. Put `audit.ask` to the person once, before any code; a brief whose numbers cannot all
    hold is refused by `plan_design()` and `create_design()` until it is written again. How to write requirements
    the kernel can check: the brief-to-contract skill.
-2. **Read.** `design_guide()` for each topic the brief names, and `design_examples()` for the closest exemplar. Read
-   its source.
+2. **Read.** `design_guide()` for each topic the brief names. The brief returns the closest exemplars' techniques
+   and code blocks: learn the construction, do not copy the form; the silhouette, proportions and details are
+   yours. `design_examples(technique=...)` for a construction you need; `design_examples(name=...)` gives a whole
+   exemplar only when you need it.
 3. **Plan.** `plan_design()`: every feature with how it is built (which form.craft helper, which sections), the parts,
    key dimensions, mechanisms with their clearances, textures with their tier, and a route per feature. Unknown
    helper names are refused; each step comes back with its risk and fallback. A design the words make multi-part

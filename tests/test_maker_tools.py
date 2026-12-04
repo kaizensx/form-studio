@@ -170,5 +170,36 @@ class OnTheKernel(unittest.TestCase):
             instructions.build(self.st, self.st.load(self.pid))
 
 
+class McpSurface(unittest.TestCase):
+    """Over MCP only the standard or data-driven generators are one-call tools; the generic parts are the agent's to
+    design (they stay on Home and the CLI), so a canned part never replaces its design."""
+    STANDARD = {"make_spur_gears", "make_gridfinity", "make_threaded_jar", "make_lithophane", "make_name_tag"}
+    GENERIC = {"make_hook", "make_stand", "make_cable_clip", "make_knob", "make_hinge_box", "make_drawer_divider"}
+
+    def test_the_mcp_surface(self):
+        import asyncio
+        from form import mcp_server
+        names = {t.name for t in asyncio.run(mcp_server.build().list_tools())}
+        made = {n for n in names if n.startswith("make_") and n != "make_lighter"}
+        self.assertEqual(made, self.STANDARD)
+        self.assertFalse(names & self.GENERIC)
+
+    def test_the_catalogue_says_which_are_tools(self):
+        from form import makers
+        cat = {g["id"]: g for g in makers.catalogue()}
+        self.assertEqual({g["tool"] for g in cat.values() if g["tool"]}, self.STANDARD)
+        for gid in ("hook", "stand", "cable_clip", "knob", "hinge_box", "drawer_divider"):
+            self.assertEqual(cat[gid]["tool"], "")                 # still a Home start and a CLI command
+            self.assertEqual(cat[gid]["cli"], f"form make {gid}")
+
+    def test_guidance_does_not_push_the_generic_tools(self):
+        from form import guidance
+        root = Path(guidance.__file__).resolve().parent
+        for f in root.rglob("*.md"):
+            text = f.read_text(encoding="utf-8")
+            for t in self.GENERIC:
+                self.assertNotIn(t, text, f"{f.relative_to(root)} still names {t}")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,8 +5,8 @@ ORGANIC FORMS (form.craft.organic)
                                                                                where an offset of a crown point does)
   craft.inset_body(sections, wall, tip=)                                       the inner body section_shell removes
   craft.inflate(sections, amount, tip)                                         near-offset sections, for pads/ridges
-  craft.helmet_shell(length, width, height, wall, skirt)                       outer form + hollow shell
-  craft.helmet_sections(length, width, height, skirt)                          its sections, for visors, pads, liners
+  craft.helmet_shell(length, width, height, wall, skirt)                       a plain reference dome + shell (tests,
+  craft.helmet_sections(length, width, height, skirt)                          quick volumes); not a helmet design
   craft.grip(length, d_max, d_min, flat, finger_grooves)                       revolved spline, oval section
   craft.handle(span, rise, section_w, section_h)                               swept D-handle with feet
  Silhouette-driven forms (draw three views, get sections):
@@ -23,16 +23,18 @@ ORGANIC FORMS (form.craft.organic)
   craft.slot_grille(center, normal, count, length, width, pitch, taper=)   B-rep vent grille cutter
   craft.cut(body, tool) / craft.fuse(body, part)   booleans through the engine (craft.boolean); they refuse a result
       that lost the body. Parts that must stay separate (a visor, a faceplate) go in craft.parts, not a fuse
- Product families from named proportions (each returns the sections plus the outlines of its openings):
+ Envelopes: the measured numbers a product must meet. The helper gives the envelope; the form is yours.
   craft.head_form("J")                      EN 960 / ECE 22.05 headform (A 500, E 540, J 570, M 600, O 620 mm
                                             circumference) scaled from the ANSUR II mean head: length, breadth, eye, chin
-  craft.helmet_fullface(size, chin=, tail=) full-face helmet: head + comfort 10 + EPS 34 + shell 3.5 mm a side;
-                                            keys sections, tip, edge, port_side/port_front, visor_side, pivot
-  craft.helmet_open(size, kind="cycling"|"open")   half-shell and open-face helmets
-  craft.mouse_form(length=, width=, height=, hand=, hump=, tilt=, flare=)   palm-grip mouse from the hand (ANSUR II:
-                                            0.65 x hand length long); hump behind centre, tilt toward the thumb
-  craft.grip_sections(length, hand_breadth) power grip (31-38 mm best for force), palm swell, flat across
-  craft.bottle_profile(volume_ml)           revolve profile with a PCO 1881 neck, height solved from the volume
+  craft.helmet_envelope(size, kind=)        fullface | open | cycling: the head + comfort, EPS and shell a side gives
+                                            L_min, W_min, H and the heights of chin, eyes and vertex; draw round them
+  craft.mouse_envelope(hand_length=)        palm-grip size ranges from the hand (ANSUR II mean unless measured)
+  craft.grip_sections(length, hand_breadth) power-grip diameter from the hand (31-38 mm best for force)
+  craft.bottle_envelope(volume_ml)          PCO 1881 neck finish, body diameter and height that hold the volume
+ Reference forms (helmet_fullface, helmet_open, mouse_form, bottle_profile) show one way to build each family from
+ its envelope. Read them to learn the construction (guide curves -> profile_sections -> openings from two views);
+ do not hand one in as the design. Your silhouettes, proportions and break-up are the design, and critique judges
+ them against what the person asked for, not against a reference outline.
 Method: start from the object's real measurements (a head is about 200 x 160 mm, a helmet adds 25-35 mm a side; a
 power grip is 30-38 mm across), draw the side silhouette and the top silhouette as curves, and derive the sections
 from them. Asymmetry front to back is what makes organic things read as designed (a helmet's crown sits behind
@@ -52,8 +54,9 @@ get there, a little at a time: large sideways shifts between close sections fold
 What makes a styled product read as the real thing is its BREAK-UP, not its dome: a smoked visor as its own body on
 pivots, rubber trim on the edges, intakes with grilles, a spoiler, split lines between buttons, a wheel. Every one is
 a surface_band or a two_view_cutter that follows the main form. A smooth body with one cut reads as a pebble.
-Face the product +X with Z up: critique compares its side, front and top silhouettes with the product class
-(helmet_fullface, helmet_open, mouse, bottle), and render_photo's views and appearance() zones assume it.
+Face the product +X with Z up: render_photo's views and appearance() zones assume it. A product class (helmet_fullface,
+helmet_open, mouse, bottle) lets critique report how far the silhouettes are from a reference outline; that is
+information for you, not a target to copy, and it never ranks candidates.
  Sculpted forms (masks, cowls, character props) as subdivision cages, exact NURBS (from form.craft import subd):
   C = subd.dome_cage(L, W, H, n=14, rim=fn(theta), tuck=0.28)   a head-like skin cage (x forward, z up)
   C = subd.apply_handles(C, HANDLES, v)     subd.Handle(name, label, centre, radius, direction | "normal", ...) moves

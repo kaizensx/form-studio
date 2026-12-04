@@ -17,7 +17,7 @@ WHEN IT FAILS OR LOOKS WRONG
       craft.repair(shape), craft.inspect(shape)   ShapeFix + face merge; validity, faults, shortest edge
   * Two or three plausible constructions for a risky step: write them all and call build_candidates once. They build
     in parallel (one kernel worker each), are scored (builds, brief targets, quality, robustness, editability over
-    each parameter's range) and the best becomes the design; failures carry their diagnosis.
+    each parameter's range); nothing is kept until you choose (keep=<label>); failures carry their diagnosis.
   * design_examples(technique="...") returns just the block of an exemplar that does one thing well.
   * "The result is N solid(s); this design declares M. Solids per stage: ..." Read the per-stage counts: the step
     where the count jumps is the one that split a body (a slit that runs out of material) or fused two parts (they
