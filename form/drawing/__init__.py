@@ -352,8 +352,9 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
     if not title.get("material"):
         import re as _re
         mt = next((_re.match(r"\s*material\s*[:=]\s*(.+)", n, _re.I) for n in notes if _re.match(r"\s*material\s*[:=]", n, _re.I)), None)
-        if mt:
-            title["material"] = mt.group(1).strip()[:48]
+        val = mt.group(1).strip().rstrip(".") if mt else ""
+        if mt and not _re.fullmatch(r"(to be (specified|decided|confirmed)|tbd|tbc|n/?a|unknown|none|-+)", val, _re.I):
+            title["material"] = val[:48]
             title.setdefault("mass_evidence", "material from the drawing's note; no density chosen, so no mass")
     places = SH.decimals_for(gen)                 # the drawing's precision rule: sizes written to 0.01 mm (2768-f/m)
     for d in plan:

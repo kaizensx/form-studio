@@ -286,6 +286,9 @@ class Placement(unittest.TestCase):
         tb = scene.groups(made["sheet"], "title")[0]
         self.assertEqual(tb["meta"]["fields"].get("material"), "aluminium 6082-T6")
         self.assertNotIn("A", [g["meta"].get("view", "")[-1:] for g in scene.groups(made["sheet"], "section")])
+        spec2 = {**spec, "notes": ["Material: to be specified."]}
+        m2 = self.check(s, [], {}, spec2, sheets=(("A3", "first"),))
+        self.assertFalse(scene.groups(m2["sheet"], "title")[0]["meta"]["fields"].get("material"))   # a placeholder is no material
 
     def test_title_block_says_nothing_it_does_not_know(self):
         from build123d import Box
