@@ -19,8 +19,9 @@ FORM tools: `texture()`, `design_guide()`, `add_feature()`, `edit_design()`, `re
    heightmap with `image=`). Masks: `features=`, `region=`, `exclude=`, `skip_up_deg`, `skip_down_deg`.
    `texture(file=, out=)` textures a mesh file and audits the result (closed, oriented, no self-intersection);
    places where it would cross itself are damped ("unfolded"), and one too fine for the budget is refused with the
-   scale that fits. A design's exports have no 3MF: `texture(project, ..., out="x.3mf")` writes the textured 3MF
-   now, and a release adds one.
+   scale that fits. A 3D model's exports (purpose "model") include a 3MF with each body's colour and material,
+   built from the textured STL; a design for printing gets its 3MF from the slice. `texture(project, ...,
+   out="x.3mf")` writes the textured 3MF at once, and a release adds one.
    Set the look with it: a carbon texture needs `{"finish": "carbon", "color": "#2a2c30"}` on those features in
    the design's `appearance` method (carbon and weave get it by default when the design names none; wood gets oak). Relief alone in
    clay grey reads as rough plastic, not as the material asked for.

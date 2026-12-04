@@ -21,7 +21,8 @@ result fields to read: `references/verify.md`, the same text as `design_guide(to
    or boss diameter and the face under a point, `measure(from_point=, to_point=)` for a distance,
    `analyze(map="thickness")` for the thinnest wall and where it is. Inputs echoed back are not measurements.
 4. **Prove.** `get_project()`: the proof sheet row by row, every check with its evidence class, `craft_fallbacks`,
-   the release gate's reasons. FAIL and UNPROVEN rows are findings, not noise.
+   the release gate's reasons. FAIL and UNPROVEN rows are findings, not noise. A failing check words its
+   failure ("Intermediate shaft collides: at least 1.12 mm deep at -610°"): quote that line, not the check's name.
 5. **Compare.** After an edit, `geometry_diff(project, a=<previous rev>)`: material was added and removed only
    where the change was meant to be. A diff elsewhere is a regression.
 6. **Critique** a briefed or styled design with `critique()` and answer its checklist from the pictures.

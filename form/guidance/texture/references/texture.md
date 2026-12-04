@@ -8,7 +8,7 @@ TEXTURE, two honest tiers
     form.patterns: hex_vents, perforation_grid, slot_array, knurl, grip_ribs (cutters / adds with computed webs)
   Mesh texture (fine surface: leather grain, stone, carbon-like cells, sand-cast): declare it on the design; the STL,
   OBJ, GLB and the renders carry it, the STEP keeps the smooth body. Say so: "mesh texture; STEP carries the smooth body".
-  A design's exports have no 3MF: a release adds one (textured); texture(project, ..., out="x.3mf") writes one now.
+  A 3D model's exports include a 3MF (from the textured STL); a design for printing gets its 3MF from the slice, a release adds a textured one, and texture(project, ..., out="x.3mf") writes one now.
     from form.craft import MeshTexture
     def mesh_texture(self, v):
         return [MeshTexture("cells", amplitude=0.4, scale=5, features=["shell"])]

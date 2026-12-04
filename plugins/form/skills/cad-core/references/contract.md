@@ -186,6 +186,8 @@ FREECAD FILES (.FCStd)
   and nothing is written or replaced. Rebuild each refused step with the construction it names (refused[].use), or
   make the design one solid. strict=False (CLI --not-strict) writes such steps as frozen solids: a file to look at,
   not native PartDesign. Say so when you hand it over.
+  An export of a large design (an assembly of many parts) takes minutes. Send quick calls first (backup,
+  export_project): an agent's changing calls run one at a time, so a call sent after it waits for it.
 
 WORKFLOW
   design_guide -> write source -> create_design -> render -> get_project (checks, the proof sheet, slice)

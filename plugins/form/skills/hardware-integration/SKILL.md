@@ -6,7 +6,8 @@ description: Design purchased hardware into a Form Studio part — screws, nuts,
 # Hardware integration
 
 FORM tools: `standard_part()`, `catalogue_parts()`, `add_feature()`, `redefine_feature()`, `calculate()`, `bom()`, `read_document()`,
-`design_guide()`, `edit_design()`, `slice_test_piece()`, `render()`, `measure()`.
+`design_guide()`, `edit_design()`, `slice_test_piece()`, `render()`, `measure()`, `board_schematic()`, `board_place()`, `board_route()`,
+`board_check()`, `board_fab()`.
 
 Never type a screw, insert, bearing or thread dimension. Read it from the table, or from the maker's drawing.
 
@@ -45,5 +46,10 @@ Never type a screw, insert, bearing or thread dimension. Read it from the table,
 8. The parts list: `bom(project)` by designation with quantity, material and mass. Add a supplier's part number only
    when the person gives it, or from a page at a link they gave (`bom(action="add_supplier", url=...)`). Never
    invent SKUs, prices or links.
+
+9. Boards (KiCad): `board_schematic(action="symbols", query=)` looks up symbols in the KiCad libraries beside the
+   KiCad that runs (`form install kicad` or Settings › Modules installs one); with no libraries, its message says
+   how to get them. After `board_place` or `board_route` changes the board, run `board_check` and `board_fab`
+   again: each fab export starts from an empty folder and lists what it wrote.
 
 After placing hardware, read the proof sheet and the thinnest wall: a new hole can thin its neighbour.
