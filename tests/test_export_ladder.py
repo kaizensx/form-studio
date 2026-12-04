@@ -128,5 +128,90 @@ class GuardedMesher(unittest.TestCase):
         self.assertGreaterEqual(M.start_s, 3.0)
 
 
+def _sleeve():
+    """A 16-face flanged sleeve with six holes and a slot."""
+    from build123d import Box, Cylinder, Pos, Rot
+    p = Pos(0, 0, 15) * Cylinder(14, 30) + Pos(0, 0, 2) * Cylinder(24, 4)
+    p -= Pos(0, 0, 15) * Cylinder(8, 40)
+    for k in range(6):
+        p -= Rot(0, 0, 60 * k) * Pos(19, 0, 2) * Cylinder(2, 8)
+    return p - Pos(0, 14, 25) * Box(6, 8, 10)
+
+
+class CopiesThatNeedRepair(unittest.TestCase):
+    """Many copies of a part whose mesh always comes out one triangle short, so every copy climbs to the repaired
+    rung. Each per-solid rung started a child process that read every copy again: 4 copies took 53 s and 48 copies
+    145 s for a 35 s budget. Now a solid of few faces is meshed in this process, a big one's child reads that solid
+    alone, and only the first child's start is outside the budget."""
+
+    def _patched(self, start_s=0.0):
+        from form import meshguard
+        real_tri, real_run = mc._triangles, meshguard.run
+        calls = {"child": 0, "here": 0}
+
+        def tri(s):
+            V, miss = real_tri(s)
+            calls["here"] += 1
+            return V[1:], miss                              # one triangle short, every time
+
+        def run(*a, **k):
+            calls["child"] += 1
+            time.sleep(start_s)                             # a machine where a child starts that much slower
+            r = real_run(*a, **k)
+            if len(a) > 6 and isinstance(a[6], dict):
+                a[6]["start_s"] = a[6].get("start_s", 0.0) + start_s
+            return None if r is None else [(V[1:], m) for V, m in r]
+        mc._triangles, meshguard.run = tri, run
+
+        def undo():
+            mc._triangles, meshguard.run = real_tri, real_run
+        self.addCleanup(undo)
+        return calls
+
+    def _copies(self, n):
+        try:
+            from build123d import Compound, Pos, Rot
+        except Exception:                                   # pragma: no cover
+            self.skipTest("needs build123d")
+        return Compound([Pos(60 * (i % 8), 60 * (i // 8), 0) * Rot(0, 0, 15 * i) * _sleeve() for i in range(n)])
+
+    def test_cost_is_linear_in_the_copies(self):
+        rows = {}
+        for n in (6, 24):
+            shape = self._copies(n)
+            calls = self._patched()
+            t = time.time()
+            _out, rep = mc.close(shape, 0.01, 0.1, 35.0)
+            rows[n] = (time.time() - t, dict(calls))
+            self.assertTrue(rep["closed"], rep.get("why"))
+            self.assertEqual({r["rung"] for r in rep["per_solid"]}, {"repaired"})
+            self.assertEqual(calls["child"], 1, "the whole shape once in a child; each 16-face solid in this process")
+        self.assertEqual(rows[24][1]["here"], 4 * rows[6][1]["here"], rows)
+        self.assertLess(rows[24][0], 35.0, rows)
+
+    def test_the_budget_holds_when_every_solid_goes_to_a_child(self):
+        from build123d import Box
+        from form import meshguard
+        shape = self._copies(6)
+        calls = self._patched(start_s=0.5)
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        meshguard.write_brep(Box(1, 1, 1), d / "box.brep")
+        one: dict = {}
+        meshguard.run(d / "box.brep", -1, 0.01, 0.1, False, 5.0, one)     # what one start takes here, now
+        M = mc._Mesher(shape, guard=True)
+        self.addCleanup(M.close)
+        t0 = time.time()
+        _out, rep = mc._close(M, shape, 0.01, 0.1, 4.0, t0, t0 + 4.0)
+        took = time.time() - t0
+        print(f"\nbudget 4 s, every solid in a child: {took:.1f} s (one start {one['start_s']:.1f} s, "
+              f"{calls['child']} children)")
+        # the budget, the first start (free), and what may run past the end: one rung already started (a start and
+        # its limit, here 1 s at most) and the short margin of the repair of the solid it reached (budget / 3).
+        # Before, every start was free: 23 s here, for 11 children.
+        self.assertLess(took, 4.0 + 2 * one["start_s"] + 1.0 + 4.0 / 3 + 2.0, (took, one, calls))
+        self.assertLessEqual(M.start_s, 2 * one["start_s"] + 1.0)
+        self.assertIn("per_solid", rep)
+
 if __name__ == "__main__":
     unittest.main()
