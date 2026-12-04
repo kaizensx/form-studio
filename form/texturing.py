@@ -395,8 +395,9 @@ def on_design(st, project: str, kind: str = "", depth: float = 0.4, scale: float
     note = f"Texture: {kind}, {depth:g} mm deep, {scale:g} mm"
     r = edits.edit(st, p, ops, expect_head=expect_head, note=note, origin=origin)
     out = {"head": r["head"], "texture": s.public(), "parameters": [PARAM_DEPTH, PARAM_SCALE],
-           "label": meshtex.LABEL, "headline": note + " (a feature: the STEP keeps the smooth body; STL, 3MF, OBJ, GLB "
-                                                    "and the stage carry the texture)."}
+           "label": meshtex.LABEL, "headline": note + " (a feature: the STEP keeps the smooth body; the STL, OBJ, GLB "
+                                                    "and the stage carry the texture, and so does a release's 3MF; "
+                                                    "texture(out=\"x.3mf\") writes one now)."}
     return out
 
 

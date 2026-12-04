@@ -104,7 +104,8 @@ SOLID COUNT
 
 CHECKS THAT FAIL (verdict FAIL; blocking lists them)
   One valid solid            an operand was invalid: craft.inspect(shape) per stage, craft.repair as a last resort
-  Export mesh is closed      a texture or chamfer crossed fine edges: soften the ends first, texture last
+  Export mesh is closed      open, non-manifold, flipped, duplicate or degenerate faces (the detail names which); a
+                             texture's size is not one of them. A chamfer crossed fine edges: soften the ends first
   Thinnest wall / feature    measure it: analyze(map="thickness") gives the place; an inner cavity must be an
                              offset of the outer surface (craft.shell, offset_2d), never a second shape by eye
   Parts overlap assembled    a part is not where its mate is: check placement, declare the Mate for pairs that

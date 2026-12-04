@@ -108,9 +108,11 @@ def register_tools(mcp, studio, run_async, RO, RW, origin) -> None:
         noise, cells, grain, weave, ribs or heightmap (image= a grayscale PNG/JPEG). depth: mm along the normal
         (negative presses in); scale: mm (cell, pitch, ring or tile size). With project=: one feature in the
         design's source (a mesh_texture() method and the parameters tex_depth, tex_scale), one new revision; the
-        STEP keeps the smooth body, the STL, 3MF, OBJ, GLB and the stage carry the texture; remove=True takes it
-        out; pass expect_head; out= (.stl or .3mf) also writes the textured export mesh, audited. With file= (STL,
-        OBJ, PLY, 3MF): textured and written to out=. Projection is triplanar or solid noise (no UV seam); masks: features= (the design's feature ids), pick=
+        STEP keeps the smooth body; the STL, OBJ, GLB and the stage carry the texture (a design's exports have no 3MF:
+        a release adds one, and out= writes one now); remove=True takes it out; pass expect_head; out= (.stl or .3mf)
+        also writes the textured export mesh, audited. With file= (STL, OBJ, PLY, 3MF): textured and written to out=.
+        A texture too fine for the triangle budget is refused with the scale that fits; a place where the texture
+        would cross itself is damped until it does not ("unfolded" says where); progress is reported as it goes. Projection is triplanar or solid noise (no UV seam); masks: features= (the design's feature ids), pick=
         [[x, y, z]] (a bare mesh's regions under those points, split at creases), region=[[lo], [hi]], exclude=
         [box, ...], skip_up_deg / skip_down_deg (leave faces near flat smooth), with edge_falloff mm at every border.
         A file result carries an audit computed on the triangles: closed, oriented, shells, self-intersections
