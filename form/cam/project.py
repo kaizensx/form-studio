@@ -181,8 +181,23 @@ def post(st, p: dict, dialect: str | None = None, options: dict | None = None, u
         name = f"{stem}_r{pl['rev']:02d}_setup{s['n']}_{did}{ext}"
         f = d / pok / name
         _write(f, text)
-        programs.append({"setup": s["n"], "name": s["name"], "file": str(f), "filename": name,
-                         "sha256": hashlib.sha256(text.encode()).hexdigest(), "lines": text.count("\n")})
+        prog = {"setup": s["n"], "name": s["name"], "file": str(f), "filename": name,
+                "sha256": hashlib.sha256(text.encode()).hexdigest(), "lines": text.count("\n")}
+        pieces = cam.split_by_tool(s["events"]) if not post_mod.DIALECTS[did]["m6"] else []
+        if len(pieces) > 1:
+            # no tool changer and no tool length offsets: one file per tool, each zeroed by the person
+            prog["per_tool"] = []
+            for k, (tn, ev) in enumerate(pieces, 1):
+                tname = f"{stem}_r{pl['rev']:02d}_setup{s['n']}_{k}_T{tn}_{did}{ext}"
+                ttext = cam.post_setup(pl, s, did, units, wcs, line_numbers, events=ev,
+                                       part=f"file {k} of {len(pieces)} for this setup: load T{tn}, set its Z zero, run")
+                _write(d / pok / tname, ttext)
+                prog["per_tool"].append({"tool": tn, "file": str(d / pok / tname), "filename": tname,
+                                         "sha256": hashlib.sha256(ttext.encode()).hexdigest()})
+            prog["per_tool_why"] = (f"{post_mod.DIALECTS[did]['label']} has no tool changer and no tool length offsets: "
+                                    "run one file per tool, setting Z zero for each; the whole program with its M0 "
+                                    "pauses is the one simulated")
+        programs.append(prog)
     if not programs:
         raise cam._err("The plan has nothing to cut.", "Check the stock: with a blank the size of the part and no "
                        "pockets there is nothing to machine.")
@@ -199,9 +214,32 @@ def post(st, p: dict, dialect: str | None = None, options: dict | None = None, u
         st.save(q)
         p["cam"] = cc
     res = simulate(st, p, sim_cell=sim_cell, force=force)
-    return {"project": p["id"], "rev": pl["rev"], "dialect": did, "post": post_mod.DIALECTS[did]["label"], "units": units,
+    sheet = _current(d, programs, cam.setup_sheet(pl, programs, simulate(st, p, sim_cell=sim_cell, full=True),
+                                                   post_mod.DIALECTS[did]["label"]))
+    return {"project": p["id"], "rev": pl["rev"], "dialect": did, "setup_sheet": sheet, "current_dir": str(d / "current"), "post": post_mod.DIALECTS[did]["label"], "units": units,
             "wcs": wcs, "programs": programs, "label": cam.LABEL, "include_in_release": bool(p["cam"].get("include")),
             "simulation": res, "preview": _head(programs[0]["file"]), "status": status(st, p)}
+
+
+def _current(d: Path, programs: list, sheet: str) -> str:
+    """The last posted job in one folder, artifacts/cam/current/: its programs (and per-tool files) and the setup
+    sheet, nothing older beside them. Returns the setup sheet's path."""
+    import shutil
+    cur = d / "current"
+    if cur.is_dir():
+        for f in cur.iterdir():
+            if f.is_file():
+                f.unlink()
+    cur.mkdir(parents=True, exist_ok=True)
+    for pg in programs:
+        for q in [pg] + pg.get("per_tool", []):
+            try:
+                shutil.copyfile(q["file"], cur / q["filename"])
+            except OSError:
+                pass
+    path = cur / "setup-sheet.md"
+    _write(path, sheet)
+    return str(path)
 
 
 def _head(path, n: int = 40) -> str:

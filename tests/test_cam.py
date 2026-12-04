@@ -601,6 +601,60 @@ class Operations(unittest.TestCase):
         self.assertEqual(plain["verdict"], "fail")
         self.assertAlmostEqual(plain["gouge"]["max_mm"], 0.354, delta=0.03)
 
+    def test_a_modelled_chamfer_is_cut_to_the_model_with_coolant_and_nothing_under_the_vise(self):
+        # the head-to-head plate: a 1 mm chamfer round the top edge was left uncut, finishing passes ran round the
+        # outline below a blank the size of the part (where the vise holds it), and aluminium was cut dry
+        from build123d import Align, Axis, chamfer
+        body = Box(40, 30, 8, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        body = chamfer(body.edges().group_by(Axis.Z)[-1], 1.0) - Pos(0, 0, 4) * Box(16, 10, 10, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        opts = {"tools": [FLAT, CHAMFER], "material": "aluminum", "stock": {"margin_xy": 0, "margin_top": 0.5}}
+        plan, s, g, r = run(body, opts)
+        ops = {o["op"]: o for o in s["ops"]}
+        self.assertIn("chamfer", ops)
+        m = ops["chamfer"]["info"]["modelled"][0]
+        self.assertAlmostEqual(m["height_mm"], 1.0, places=3)
+        self.assertAlmostEqual(m["edge_mm"], 2 * (41 + 31), delta=4.0)    # the tip, 0.5 mm outside the wall
+        self.assertEqual(r["gouge"]["gouged_samples"], 0, r["gouge"])
+        corners = 4 * 9 * (1 - math.pi / 4) * 4                                # the pocket's square corners only
+        self.assertLess(r["leftover"]["above_tolerance_mm3"], 1.25 * corners)
+        self.assertEqual(len(r["leftover"]["regions"]), 4)
+        self.assertFalse(any("sloped or curved" in n for n in s["notes"]))
+        bot = s["stock"]["box"][4]
+        feeds_z = [e[3] for e in s["events"] if e[0] == "feed"]
+        self.assertGreaterEqual(min(feeds_z), bot - 1e-6)                    # nothing below the blank's underside
+        self.assertEqual(s["coolant"]["mode"], "flood")
+        self.assertIn("M8", g)
+        self.assertIn("M9", g)
+        # without a chamfer mill the chamfer is left and the plan says why
+        plan2 = cam.make_plan(*tris_of(body), {"tools": [FLAT], "material": "aluminum"})
+        self.assertTrue(any("no chamfer mill" in n for n in plan2["setups"][0]["notes"]))
+        self.assertEqual(plan2["setups"][0]["coolant"]["mode"], "flood")
+        self.assertEqual(cam.make_plan(*tris_of(body), {"tools": [FLAT], "material": "acrylic"})["setups"][0]["coolant"]["mode"], "none")
+
+    def test_one_file_per_tool_for_grbl_and_the_contour_last(self):
+        body = Box(50, 30, 6) - Pos(0, 0, 3) * Box(20, 10, 6)
+        opts = {"tools": [FLAT, CHAMFER], "material": "acrylic", "stock": {"margin_xy": 10, "margin_top": 0},
+                "chamfer": 0.5, "ops": [{"op": "contour", "tool": "6mm-flat"}, {"op": "adaptive", "tool": "6mm-flat"},
+                                        {"op": "chamfer", "tool": "6mm-chamfer", "width": 0.5}]}
+        tri, holes = tris_of(body)
+        plan = cam.make_plan(tri, holes, opts)
+        s = plan["setups"][0]
+        self.assertEqual([o["op"] for o in s["ops"]], ["adaptive", "chamfer", "contour"])
+        self.assertTrue(any("moved to the end" in n for n in s["notes"]))
+        pieces = cam.split_by_tool(s["events"])
+        self.assertEqual([n for n, _ev in pieces], [1, 2, 1])
+        for n, ev in pieces:
+            self.assertEqual([e[1] for e in ev if e[0] == "tool"], [n])
+            self.assertEqual(ev[-3:], [("stop",), ("home",), ("end",)])
+            g = cam.post_setup(plan, s, "grbl", events=ev)
+            self.assertNotIn("M0", g)
+            self.assertTrue(g.rstrip().endswith("M2"))
+        moves = [e for e in s["events"] if e[0] in ("feed", "rapid", "arc")]
+        self.assertEqual(sum(len([e for e in ev if e[0] in ("feed", "rapid", "arc")]) for _n, ev in pieces), len(moves))
+        sheet = cam.setup_sheet(plan, [{"setup": 1, "filename": "x.nc", "per_tool": [{"tool": 1, "filename": "x_1.nc"}]}])
+        self.assertIn("| 1 | ", sheet)
+        self.assertIn("Coolant: no coolant for acrylic", sheet)
+
     def test_3d_finishing_on_a_dome(self):
         body = Box(50, 50, 10) + (Pos(0, 0, 5 - 30) * Sphere(40) & Pos(0, 0, 15) * Box(50, 50, 20))
         plan, s, g, r = run(body, {"tools": [FLAT, BALL], "material": "aluminum", "scallop": 0.02})

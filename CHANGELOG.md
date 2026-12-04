@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### CAM programs that cut what the model has, and nothing under the vise
+
+- The design's own chamfers are cut: a chamfer mill whose cone lies on the chamfer faces runs round them with its tip just below the lower edge, so a modelled 1 mm chamfer is cut to the model. It used to be refused ("no edge with room for the tool") and left as leftover; the head-to-head mounting plate shipped without it. A chamfer mill is picked for them without a `chamfer` width, and a plan without one says the chamfers are left.
+- A finishing pass runs only where there is material for it to take. On a blank the size of the part, passes no longer trace the outline down to 0.3 mm below the blank's underside, where the vise holds it; on a part cut free, no finishing pass goes round the outline below the underside, so the contour with its tabs releases the part, last. A contour given before other operations is moved to the end of its setup, and the plan says so.
+- Coolant: flood (M8, M9 around tool changes and at the end) for aluminium, steels, stainless, titanium and copper; none for plastics, wood, brass and cast iron; `coolant` (auto, flood, mist, off) to choose.
+- Grbl and Marlin, which have no tool changer: a setup with several tools is also written one file per tool, each ending like a whole program, so each tool is zeroed and run on its own.
+- Every post fills `artifacts/cam/current/` with the last programs only, and a `setup-sheet.md` (stock, work zero, coolant, deepest cut, files, simulated time and verdict, and the operations with tool, rpm, feed and plunge).
+
 ### Flat-pattern DXF a shop can cut as sent
 
 - Every cut contour of a flat pattern or cut profile is one closed LWPOLYLINE (arcs as bulges) and every hole a CIRCLE; the outline was a dozen loose LINE segments the shop's CAM had to join.
