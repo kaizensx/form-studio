@@ -3038,8 +3038,16 @@ class Studio:
 
     def reference_companions(self, p: dict) -> list:
         """Imported parts as viewport companions. `size`/`origin` give older viewers a bounding box to draw."""
-        out, d = [], self.dir(p["id"]) / "references"
+        out, d, drawn = [], self.dir(p["id"]) / "references", False
+        if p.get("board"):                           # a design made around a circuit board: the board itself, in colour
+            from .board import view as board_view
+            b = board_view.companion(self, p)
+            if b:
+                out.append(b)
+                drawn = True
         for r in self.references(p):
+            if r.get("role") == "board" and drawn:     # drawn above as the board, not as a blueprint outline
+                continue
             f = d / (r["file"] + ".view.json")
             try:
                 v = json.loads(f.read_text(encoding="utf-8"))

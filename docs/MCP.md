@@ -255,9 +255,9 @@ instead.
 | [`repair_sketch`](#repair_sketch) | changes | Repair a sketch (a feature's, a sketch object, or a DXF profile at path): closes gaps up to tol (mm), removes zero-length and duplicate edges, merges collinear segments (within angle_tol degrees) and reports self-intersections. |
 | [`standard_part`](#standard_part) | changes | Standard parts to buy (screws, nuts, washers, inserts, bearings, dowels, collars, shafts, LM bushings, GT2 pulleys and belts, NEMA motors, V-Slot extrusion and T-nuts, magnets, O-rings), generated from published tables: every dimension names its standard and table, or the maker's datasheet. |
 | [`bom`](#bom) | changes | The parts list a buyer orders from: purchased items grouped by standard designation (e.g. "ISO 4762 M5×12 A2-70") with quantity, material and mass (the maker's catalogue value, else the modelled volume on the B-rep times the sourced density, else none), the made parts with their mass (mass_properties), and supplier numbers. |
-| [`board_import`](#board_import) | changes | Bring a circuit board in and get an enclosure that is checked against it. |
+| [`board_import`](#board_import) | changes | Bring a circuit board in and get an enclosure that is checked against it, with the board drawn inside it. |
 | [`board_check`](#board_check) | read-only | Check a design's board and its enclosure. |
-| [`board_fab`](#board_fab) | changes | Fab files for a design's board through the person's KiCad (kicad-cli): kinds from gerbers, drill, pos (pick-and-place), bom (from the schematic beside the board) and step (the board STEP); default all. |
+| [`board_fab`](#board_fab) | changes | Fab files for a design's board through the person's KiCad (kicad-cli): kinds from gerbers, drill, pos (pick-and-place), bom (from the board's schematic) and step (the board STEP); default all. |
 | [`board_schematic`](#board_schematic) | changes | A KiCad schematic (.kicad_sch), read and written by Form Studio's own code. |
 | [`board_place`](#board_place) | changes | Place a board's parts against its enclosure (force-directed, then every constraint made exact). |
 | [`board_route`](#board_route) | changes | Route a KiCad board: real segments and vias written into the .kicad_pcb. |
@@ -1638,19 +1638,25 @@ only with confirm=True after the person agreed. No provider ships, so the state 
 
 ### `board_import`
 
-Bring a circuit board in and get an enclosure that is checked against it. file: a KiCad .kicad_pcb (read
-by Form Studio's own parser, no KiCad needed; its .kicad_pro and .kicad_sch are copied with it) or an IDF 3.0
-.emn (with its .emp). Read: outline and holes, thickness, each part's courtyard and the height the footprint
-states, connectors and the board edge they mate through, mounting holes (with the screw that fits), keep-outs.
-Without project: a new design is made around the board, as editable features (shell with corner lugs,
-cavity, standoffs under the mounting holes with heat-set inserts, openings sized from each plug's envelope
-and aligned to its connector's face, a lid printed beside the box with a lip, vents, the inserts and screws
-from the standard-parts tables). With project: the board replaces that design's board and the enclosure is
+Bring a circuit board in and get an enclosure that is checked against it, with the board drawn inside it.
+file: a KiCad .kicad_pcb (read by Form Studio's own parser; its .kicad_pro and .kicad_sch are copied with it)
+or an IDF 3.0 .emn (with its .emp). Read: outline and holes, thickness, each part's courtyard and height,
+connectors and the board edge they mate through, the parts the person sees or presses (buttons, LEDs, IR
+receivers, light sensors, displays), mounting holes (with the screw that fits), keep-outs.
+Without project: a new design is made around the board, as editable features: a box with rounded corners,
+standoffs with heat-set inserts under the mounting holes (a ledge when there are none), an opening sized from
+each plug's envelope at its connector, a press tab with a post over each button, a hole over each LED, a
+window for each IR receiver or sensor at an edge, and a flush lid with a lip, screwed down through the board's
+own holes with countersunk screws (lid_fix=1) or snapped on (lid_fix=0, and always for a board without holes).
+The board itself is shown in the design (coloured: board, parts, tracks, pads) and follows the box assembled
+and exploded; it is not printed. With project: the board replaces that design's board and the enclosure is
 kept (regenerate=True makes it again), so board_check says what no longer fits; "changes" lists what moved.
-Heights are never guessed: step= a board STEP KiCad exported (heights measured over each courtyard),
-use_kicad_step=True to have the person's KiCad export it, or heights={"C1": 10.5} from the person; parts
-without one are "not checked". connectors={"J2": {"side": "+x", "plug": [w, h]}} overrides a mating side
-(-x, +x, -y, +y, up) or gives a plug's size.
+board_place on the design makes the enclosure again by itself while its code is still the one made here.
+Heights are never guessed: step= a board STEP KiCad exported, or KiCad's own export when it is installed
+(use_kicad_step: default on when KiCad is installed; False skips it), or heights={"C1": 10.5} from the
+person; parts without one are "not checked". connectors={"J2": {"side": "+x", "plug": [w, h]}} overrides a
+mating side (-x, +x, -y, +y, up) or gives a plug's size. faces={"D3": {"looks": "+y"}} says where a part the
+person sees looks out ("up", a side, or "none"); {"U4": {"kind": "led"}} marks a part the names do not.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1660,8 +1666,9 @@ without one are "not checked". connectors={"J2": {"side": "+x", "plug": [w, h]}}
 | `step` | string |  |
 | `heights` | object \| null |  |
 | `connectors` | object \| null |  |
+| `faces` | object \| null |  |
 | `regenerate` | boolean |  |
-| `use_kicad_step` | boolean |  |
+| `use_kicad_step` | boolean \| null |  |
 | `lid_screw` | number |  |
 | `purpose` | string \| null |  |
 | `expect_head` | integer \| null |  |
@@ -1689,14 +1696,17 @@ with its page and the date it was read). what="all": both. No findings is not a 
 ### `board_fab`
 
 Fab files for a design's board through the person's KiCad (kicad-cli): kinds from gerbers, drill, pos
-(pick-and-place), bom (from the schematic beside the board) and step (the board STEP); default all. Written
-under <project>/board/fab/<board hash>/; nothing is uploaded or sent to a fab. Without KiCad only "step" is
-made, from Form Studio's plain board model (slab and part boxes), and said so; the rest name the install route.
+(pick-and-place), bom (from the board's schematic) and step (the board STEP); default all. Written
+under <project>/board/fab/<board hash>/; nothing is uploaded or sent to a fab. schematic: the board's
+.kicad_sch when it was not beside the board at board_import (kept with the board from then on). Without KiCad
+only "step" is made, from Form Studio's plain board model (slab and part boxes), and said so; the rest name
+the install route.
 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
 | `kinds` | array \| null |  |
+| `schematic` | string |  |
 
 ### `board_schematic`
 
@@ -1720,7 +1730,9 @@ the result says it did not run. "symbols": query= finds symbols in the KiCad lib
 "ref", "name", "value"} (a field, e.g. Footprint); {"op": "remove", "ref"}; {"op": "annotate"} (R? becomes
 R1). Returns what was done and the ERC subset of the result. "to_board" (file= only): a new .kicad_pcb of
 size=[w, d] with each part's footprint from the KiCad footprint libraries on this computer and its pads on
-their nets; a part whose footprint is not found is listed, never substituted. Then board_place, board_route.
+their nets; a part whose footprint is not found is listed, never substituted. Mounting holes (MountingHole:...
+footprints) go to the board's corners, where the enclosure's standoffs and lid screws meet them; add four for a
+board that goes in an enclosure. Then board_place, board_route.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1782,6 +1794,10 @@ board edge, keep-outs, holes, connections not made; labelled, with what it does 
 "kicad_drc" is KiCad's DRC when kicad-cli is installed, otherwise it says it did not run. A net that could
 not be finished is in "unrouted" with the reason and the pads left out; it is never dropped. Zone fills are
 not seen: fill the zones again in KiCad. Never report a routed board as clean without saying who checked.
+net_classes={"Power": {"track_width": 0.8, "clearance": 0.2, "via_diameter": 0.8, "via_drill": 0.4,
+"nets": ["VBUS", "+5V", "GND"]}, "Default": {"track_width": 0.25}} writes net classes into the board's
+.kicad_pro (router and KiCad's DRC both use them): give power and ground nets wider tracks. fab="jlcpcb" (or
+another fab board_check knows) makes every class's vias at least that fab's recommended annular ring.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1802,6 +1818,8 @@ not seen: fill the zones again in KiCad. Never report a routed board as clean wi
 | `time_limit` | number |  |
 | `kicad` | boolean |  |
 | `overwrite` | boolean |  |
+| `net_classes` | object \| null |  |
+| `fab` | string |  |
 
 ### `remove_feature`
 

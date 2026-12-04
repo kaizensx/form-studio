@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Boards and their enclosures
+
+- The board is on screen. A design made around a circuit board shows the board inside the box: the board in solder-mask green, its parts (KiCad's own bodies when there is a board STEP, otherwise a block per part as tall as its height), connector shells, tracks and pads. It sits on the standoffs, follows the box put together and pulled apart, is in every render the agent looks at, and says what it is under the pointer (size, parts, tracks, "not printed"). It was only a faint blueprint outline, hidden when the design was shown assembled, so the board seemed missing.
+- The enclosure looks like a product: a box with rounded corners and a rounded bottom edge, 2.2 mm walls, and a flush lid with a rounded top and a locating lip. The lid is screwed down through the board's own mounting holes with countersunk screws into heat-set inserts (one screw clamps lid, board and box); a board without holes rests on a ledge, is held by pins under the lid, and the lid snaps on (lid_fix = 0 chooses the snap lid for any board). The free-standing barrel lugs at the corners are gone.
+- Every part the person sees or touches gets its opening, read from the board: a press tab with a post over each button, a hole over each LED, a window in the wall for an IR LED, IR receiver or light sensor that looks out at the edge, a window over a display, a hole for a knob's shaft (its body stays under the lid), vent holes over air sensors and sound holes over buzzers, an opening in the lid for a connector that mates from above. Batteries and radio modules are listed with what to do about them. board_import's "faces" says what was found and why; faces= corrects it.
+- The space over the parts is chosen so every opening clears the lid's lip: a USB-C opening no longer refuses to build.
+- Placing the board's parts in a design (board_place) makes the enclosure again around them, keeping its parameter values, while its code is still the one board_import wrote; code edited since is kept and the result says how to make it again. The board drawn in the design follows every placement and routing.
+- With KiCad installed, board_import uses KiCad's own STEP of the board for part heights and the drawing (use_kicad_step=False skips it).
+- board_route takes net classes (wider tracks for power and ground, written into the board's .kicad_pro so KiCad's DRC checks the same) and a fab, whose recommended annular ring sizes the vias.
+- The BOM finds the board's schematic when the board was saved under a longer name (board-placed-routed beside board.kicad_sch), and board_fab takes schematic= when it is elsewhere.
+- `form chat` runs the tools from the same code as the chat itself; from a source checkout it could start another install's form-mcp.
+
 ### Fixes
 
 - Show me around (the palette, Help, the window menu) shows the tour at once. It waited for the engine to answer first, and with the engine busy the command showed nothing for seconds.

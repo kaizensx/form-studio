@@ -32,6 +32,12 @@ Item {
     property string hovered: ""
     property var flagged: []
     property bool showCompanions: true
+    // a circuit board the design holds (companion kind "board", form/board/view.py): drawn solid, in its own colours,
+    // in the box's frame, in every arrangement; hovering it says what it is
+    property bool showBoard: true
+    property string boardTip: ""
+    readonly property var boards: model && model.companions ? model.companions.filter(function (c) { return c.kind === "board" && !!c.meshes }) : []
+    readonly property var refComps: model && model.companions ? model.companions.filter(function (c) { return c.kind !== "board" }) : []
     property bool showDims: true
     property bool showOrigin: true           // the faint origin cross on the floor; off where words sit over an empty floor
     property bool interactive: true
@@ -507,7 +513,7 @@ Item {
         return o.plus(ax.times((compTo - shiftTo.z - o.z) / Math.max(0.2, ax.z)))
     }
     readonly property var compNotes: {       // one note per companion that is cut short
-        var out = [], cs = showCompanions && !asmOn && !lite && interactive && model && model.companions ? model.companions : []
+        var out = [], cs = showCompanions && !asmOn && !lite && interactive && model ? refComps : []
         for (var i = 0; i < cs.length; i++) if (compCut(cs[i])) {
             var c = cs[i], at = compLabelAt(c)
             out.push({ p: [at.x, at.y, at.z], text: (c.label || "Reference") + " · " + F.trim(c.size[2], 1) + " mm tall · not printed" })
@@ -1432,7 +1438,7 @@ Item {
 
                 // the thing the part holds, as a blueprint volume
                 Repeater3D {
-                    model: vp.showCompanions && !vp.asmOn && vp.model && vp.model.companions ? vp.model.companions : []
+                    model: vp.showCompanions && !vp.asmOn && vp.model ? vp.refComps : []
                     Node {
                         id: comp
                         required property var modelData
@@ -1470,6 +1476,40 @@ Item {
                             materials: CustomMaterial { shadingMode: CustomMaterial.Unshaded; fragmentShader: "shaders/companion.frag"; vertexShader: "shaders/line.vert"
                                 sourceBlend: CustomMaterial.One; destinationBlend: CustomMaterial.OneMinusSrcAlpha
                                 property color uColor: Theme.blueprint; property real uFade0: comp.f0; property real uFade1: comp.f1 } }
+                    }
+                }
+
+                // the circuit board it holds: solid, in its own colours, riding on the part it sits in (the box)
+                Repeater3D {
+                    model: vp.showBoard && !vp.mapShown ? vp.boards : []
+                    Node {
+                        id: brd
+                        objectName: "boardNode"
+                        required property var modelData
+                        required property int index
+                        readonly property var xf: vp.shownXf(modelData.attach || "")
+                        position: xf ? xf.pos : Qt.vector3d(0, 0, 0)
+                        rotation: xf ? xf.rot : Qt.quaternion(1, 0, 0, 0)
+                        Behavior on position { enabled: vp.asmTween; Vector3dAnimation { duration: Motion.part; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.out } }
+                        Behavior on rotation { enabled: vp.asmTween; QuaternionAnimation { duration: Motion.part; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.out } }
+                        Repeater3D {
+                            model: brd.modelData.meshes || []
+                            Model {
+                                required property var modelData
+                                readonly property string boardNote: brd.modelData.note || "Board"
+                                objectName: "boardMesh"
+                                pickable: vp.interactive; castsShadows: !vp.lite
+                                geometry: MeshGeometry { positions: modelData.positions; indices: modelData.indices }
+                                materials: PrincipledMaterial {
+                                    baseColor: modelData.color; cullMode: Material.NoCulling
+                                    roughness: modelData.role === "connectors" || modelData.role === "pads" ? 0.32 : modelData.role === "pcb" ? 0.55 : 0.7
+                                    metalness: modelData.role === "connectors" || modelData.role === "pads" ? 0.75 : 0
+                                }
+                            }
+                        }
+                        Model { pickable: false; castsShadows: false; visible: !!brd.modelData.edges && vp._altMix < 0.5 && vp.edgesShown
+                            geometry: LineGeometry { segments: brd.modelData.edges || "" }
+                            materials: PrincipledMaterial { baseColor: "#101412"; lighting: PrincipledMaterial.NoLighting } }
                     }
                 }
 
@@ -1864,6 +1904,15 @@ Item {
         }
     }
 
+    // what the board under the pointer is (it is held, not printed)
+    Rectangle {
+        objectName: "boardTip"
+        visible: vp.boardTip !== "" && vp.pointerIn && !ma.pressed
+        x: Math.min(vp.width - width - 8, vp.pointer.x + 14); y: Math.max(8, vp.pointer.y - height - 10)
+        width: btt.implicitWidth + 14; height: 21; radius: Theme.rXs; color: Theme.alpha(Theme.plate, 0.92); border.color: Theme.alpha(Theme.ink, 0.18)
+        Txt { id: btt; anchors.centerIn: parent; kind: "fine"; text: vp.boardTip; wrapMode: Text.NoWrap }
+    }
+
     // ── input: drag to orbit, right-drag or shift to pan, wheel or pinch to zoom, click to select ──
     MouseArea {
         id: ma
@@ -1873,7 +1922,11 @@ Item {
         property point down
         property bool moved: false
         cursorShape: vp.instrumentOn && !pressed ? Qt.BlankCursor : painting ? Qt.CrossCursor : pressed && moved ? Qt.ClosedHandCursor : vp.measuring || vp.selecting ? Qt.CrossCursor : vp.hovered ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        function hit(x, y) { var r = view.pick(x, y); return r.objectHit && r.objectHit.feature !== undefined ? r.objectHit.feature : "" }
+        function hit(x, y) {
+            var r = view.pick(x, y)
+            vp.boardTip = r.objectHit && r.objectHit.boardNote ? r.objectHit.boardNote : ""
+            return r.objectHit && r.objectHit.feature !== undefined ? r.objectHit.feature : ""
+        }
         property point hoverAt
         Timer { id: valueAt; interval: 30                // the map's value under the pointer: pick, then interpolate on the mesh
             onTriggered: {

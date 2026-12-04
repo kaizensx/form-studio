@@ -399,6 +399,7 @@ QtObject {
     function applyStageView() {
         if (!viewer) return
         viewer.showCompanions = stage === "fit" ? true : (companions && stage !== "prove")
+        viewer.showBoard = companions || stage === "fit"
         var sec = sectionNow()
         viewer.setSection(sec ? sec.axis : "", sec ? sec.t : 0.5)
         viewer.showDims = dims && !sec

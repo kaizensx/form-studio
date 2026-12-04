@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = 4          # part of every cached render's name: change the drawing, change this
+VERSION = 5          # part of every cached render's name: change the drawing, change this (5: the board it holds)
 
 VIEWS = {
     #            azimuth (deg, from +X toward +Y), elevation (deg)
@@ -41,6 +41,31 @@ def _arr(b64: str, dtype, cols: int) -> np.ndarray:
 
 
 POSES = ("assembled", "exploded")       # a multi-part design put together (or pulled apart), seen from iso
+
+
+def with_board(view_data: dict) -> dict:
+    """The view with the circuit board it holds (a companion of kind "board", form/board/view.py) added as meshes in
+    their own colours, riding on the part they sit in (the box), so a render shows the board in the enclosure, put
+    together or pulled apart. Unchanged when there is no board."""
+    boards = [c for c in (view_data.get("companions") or []) if c.get("kind") == "board" and c.get("meshes")]
+    if not boards:
+        return view_data
+    parts = {x.get("id") for x in ((view_data.get("assembly") or {}).get("parts") or [])}
+    mesh, edges = list(view_data["mesh"]), [view_data["edges"]] if view_data.get("edges") else []
+    for b in boards:
+        for m in b["meshes"]:
+            n = len(base64.b64decode(m["positions"])) // 12
+            rgb = tuple(int(m["color"][i:i + 2], 16) for i in (1, 3, 5))
+            cols = np.tile(np.array([*rgb, 255], dtype=np.uint8), (n, 1))
+            mesh.append({"feature": "__board__", "part": b.get("attach") if b.get("attach") in parts else "",
+                         "positions": m["positions"], "indices": m["indices"],
+                         "colors": base64.b64encode(cols.tobytes()).decode()})
+        if b.get("edges"):
+            edges.append(b["edges"])
+    out = {**view_data, "mesh": mesh}
+    if edges:
+        out["edges"] = base64.b64encode(b"".join(base64.b64decode(e) for e in edges)).decode()
+    return out
 
 
 def posed(view_data: dict, pose: str) -> dict:

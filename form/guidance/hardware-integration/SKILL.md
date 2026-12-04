@@ -49,7 +49,19 @@ Never type a screw, insert, bearing or thread dimension. Read it from the table,
 
 9. Boards (KiCad): `board_schematic(action="symbols", query=)` looks up symbols in the KiCad libraries beside the
    KiCad that runs (`form install kicad` or Settings › Modules installs one); with no libraries, its message says
-   how to get them. After `board_place` or `board_route` changes the board, run `board_check` and `board_fab`
-   again: each fab export starts from an empty folder and lists what it wrote.
+   how to get them. Without KiCad, say so in the first line of the reply and offer to install it
+   (`install_software("kicad")`); never make an enclosure around an imagined board without saying that the board
+   is assumed and that no board exists yet.
+   Order: schematic → `to_board` (add mounting holes: `MountingHole:MountingHole_3.2mm_M3` near the corners, so
+   the lid screws through them) → `board_import` (the enclosure and the board drawn inside it) → `board_place`
+   and `board_route` with project= (the enclosure follows a placement by itself while its code is the generated
+   one; the result's "enclosure" says what happened) → `board_check` → `board_fab`. Route with net classes:
+   `board_route(net_classes={"Power": {"track_width": 0.8, "nets": [...]}}, fab="jlcpcb")`. Read board_import's
+   "faces": every button, LED, IR emitter or receiver, sensor, display, knob and connector gets its opening from
+   it; a part named oddly is marked with `faces={"U4": {"kind": "led"}}`, a direction with `{"looks": "+y"}`.
+   Render the assembled and exploded views and look: the board must be in the box. After `board_place` or
+   `board_route` changes the board, run `board_check` and `board_fab` again: each fab export starts from an empty
+   folder and lists what it wrote; the BOM needs the schematic (`board_fab(schematic=...)` when it was not beside
+   the board).
 
 After placing hardware, read the proof sheet and the thinnest wall: a new hole can thin its neighbour.

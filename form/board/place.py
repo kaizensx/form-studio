@@ -395,6 +395,11 @@ def constraints(doc: Pcb, board: dict | None = None, layout: dict | None = None,
             if k["side"] != "up":
                 c.fixed[k["ref"]] = (f"it mates through the {k['side_name']} wall" +
                                      (": the enclosure's opening is cut for it there" if layout else ""))
+        from .model import SIDE_NAMES, faces
+        for f in faces(board, board.get("face_overrides")):
+            if f["looks"] in SIDE_NAMES and f["looks"] != "up" and f["ref"] not in c.fixed:
+                c.fixed[f["ref"]] = (f"it looks out through the {SIDE_NAMES[f['looks']]} wall (a {f['label']})" +
+                                     (": the enclosure's window is cut for it there" if layout else ""))
         for h in board.get("mounting_holes") or []:
             try:
                 from .. import parts as std
@@ -403,6 +408,8 @@ def constraints(doc: Pcb, board: dict | None = None, layout: dict | None = None,
                 head_d = None
             sd = (values or {}).get("standoff_d")
             top_r = (head_d / 2 + 0.5) if head_d else h["d"] / 2 + 1.5
+            if sd and (layout or {}).get("lid_fix") == "screws":     # the lid's post comes down onto the board there
+                top_r = max(top_r, sd / 2 + 0.3)
             c.keepouts.append({"circle": (F((h["x"], h["y"])), top_r), "side": "top",
                                "why": f"the head of the {h['screw']} screw in {h['ref'] or 'a mounting hole'} and its driver (" +
                                       ("head diameter from the tables + 0.5 mm" if head_d else "hole radius + 1.5 mm, assumed") + ")"})

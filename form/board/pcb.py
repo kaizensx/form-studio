@@ -631,7 +631,7 @@ def from_netlist(netlist: dict, size: tuple, dirs: list[Path], thickness: float 
     for net in netlist["nets"]:
         for n in net["nodes"]:
             pin_net[(n["ref"], n["pin"])] = net["name"]
-    placed, missing = [], []
+    placed, missing, corners_used = [], [], []
     x = y = 3.0
     row_h = 0.0
     for c in sorted(netlist["components"], key=lambda c: c["ref"]):
@@ -645,6 +645,15 @@ def from_netlist(netlist: dict, size: tuple, dirs: list[Path], thickness: float 
         nets = {pin: nm for (ref, pin), nm in pin_net.items() if ref == c["ref"]}
         doc.add_footprint_tree(tree, c["ref"], c.get("value", ""), (0.0, 0.0), 0.0, nets, fp)
         box = doc.footprint(c["ref"])["box"] or (-1, -1, 1, 1)
+        if model.MOUNT_LIB.search(fp) and len(corners_used) < 4:
+            # a mounting hole goes to a corner, where the enclosure's standoff and the lid's screw meet it
+            # (the placer never moves holes)
+            inset = max(3.5, (box[2] - box[0]) / 2 + 1.0)
+            cx, cy = [(inset, inset), (size[0] - inset, inset), (inset, size[1] - inset), (size[0] - inset, size[1] - inset)][len(corners_used)]
+            doc.move_footprint(c["ref"], 100.0 + cx, 100.0 + cy, 0.0)
+            corners_used.append(c["ref"])
+            placed.append(c["ref"])
+            continue
         bw, bh = box[2] - box[0], box[3] - box[1]
         if x + bw > size[0] - 3.0 and x > 3.0:
             x, y, row_h = 3.0, y + row_h + 1.0, 0.0

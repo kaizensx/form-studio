@@ -33,7 +33,7 @@ import's frame, so a connector that moved reads as moved.
 
 **Heights are never guessed.** They come from a footprint property (`Height`, `Component Height`, `3D Height`,
 `Max Height`), an IDF library, a board STEP, or the person (`heights={"C1": 10.5}`). A part without one is "not
-checked" against the lid, never a pass. `use_kicad_step=True` has the Board module export the STEP.
+checked" against the lid, never a pass. With KiCad installed its own STEP export is used by default (`use_kicad_step=False` skips it).
 
 **Mounting holes** are mounting-hole footprints, non-plated holes of 2.1 mm and more, and round holes in the outline.
 Each gets the largest metric screw whose ISO 273 close clearance hole fits it (Ø3.2 takes M3).
@@ -51,18 +51,32 @@ size a parameter, so it is edited like any other design (`edit_design`, the app)
 
 | Feature | What it does |
 |---|---|
-| Shell | outer walls and four corner lugs outside the cavity, clear of the board's corners |
-| Cavity | the board and every courtyard plus `clearance` per side; height = standoffs + board + tallest part + `headroom` |
-| Standoffs | a column under each mounting hole, top at the board's underside |
+| Shell | a box with rounded corners (`corner_r`) and a rounded bottom edge (`edge_r`), walls `wall` (2.2 mm) |
+| Cavity | the board and every courtyard plus `clearance` per side; height = standoffs + board + tallest part + `headroom`, chosen so every opening clears the lid's lip (a knob's shaft that comes through the lid counts only its body) |
+| Standoffs | a column under each mounting hole, top at the board's underside, with a heat-set insert |
+| Board ledge | for a board without mounting holes: a rim it rests on |
 | Connector openings | each plug's envelope plus `port_clearance`, centred on its connector's face; a rounded rectangle whose corners still pass the envelope |
-| Lid, Lid lip | the lid printed turned over beside the box, its lip inside the walls |
-| Vents | slots through the lid over the board |
-| Inserts and screws | CNC Kitchen heat-set inserts in the standoffs and lugs, ISO 7380-1 board and lid screws, from the standard-parts tables (form/catalog.py) with their mating cuts; placed from the values (`std_parts`), so they follow every change; `assembly()` lists them for the parts list |
+| Windows | a window in the wall for each LED or sensor that looks out at an edge (a horizontal IR LED, an IR receiver, a light sensor) |
+| Snap grooves, Lid lip | the lid's locating lip inside the walls; on a snap lid (`lid_fix` = 0) ridges on the lip click into grooves in the walls |
+| Lid | flush with the walls, its top edge rounded, printed turned over beside the box |
+| Lid posts | with a screwed lid: a post down onto the board around each mounting hole (narrower where a part stands close); without holes: pins that hold the board on its ledge |
+| Buttons, lights and displays | a press tab with a post over each button, a hole over each LED that faces up, a window over a display or a sensor, a hole for a knob's shaft, vent holes over an air sensor, sound holes over a buzzer, an opening over a connector that mates from above |
+| Vents | slots through the lid (`vents`, 0 by default) |
+| Inserts and screws | CNC Kitchen heat-set inserts in the standoffs; with a screwed lid an ISO 10642 countersunk screw per hole through lid, post and board into the insert (one screw clamps all three), otherwise the board's own button or socket head screws; from the standard-parts tables (form/catalog.py) with their mating cuts, placed from the values (`std_parts`); `assembly()` lists them for the parts list |
+
+The lid is screwed down (`lid_fix` = 1) when the board has mounting holes and a stock countersunk screw reaches from
+the lid into the insert; otherwise it snaps on. What the person sees or touches comes from `form/board/model.py`
+`faces()`, read from each part's reference, footprint and value, and is listed in board_import's `"faces"`
+(`faces={"U4": {"kind": "led"}}` or `{"looks": "+y" | "up" | "none"}` corrects it). Batteries and radio modules are
+listed with what to do about them (open the lid; keep metal off the antenna).
 
 The board is a constant in the source (`BOARD`), named with the file's SHA-256, so the design's geometry key changes
 with the board it was made for. `assembly()` puts the lid on the box; `board_layout()` says where the board and the lid
-are for the checks. The board is drawn beside the design as a reference part (`board.step`): the board STEP when one
-was given, otherwise Form Studio's plain model (the slab and a box per part of known height), and it says which.
+are for the checks. The board itself is drawn in the box (`form/board/view.py`, `<project>/board/board-view.json`):
+solder mask, component bodies (KiCad's own from the board STEP when there is one, otherwise a block per part of known
+height), connector shells, tracks and pads; it follows the box assembled and pulled apart, is in every render, and is
+not printed. It is also kept as a reference part (`board.step`) a design can read. `board_place` on a design makes
+the enclosure again around the moved parts while its code is still the one `board_import` wrote.
 
 ## The checks
 

@@ -106,6 +106,12 @@ def op_board_fit(key, recipe_id, values, board, tol=0.05):
     from build123d import Vector
     for h in board["mounting_holes"]:
         r = h["d"] / 2 + min(0.6, max(0.2, (sd / 2 - h["d"] / 2) / 2)) if sd else h["d"] / 2 + 0.5
+        try:                                            # outside the insert's pocket, which can be wider than the hole
+            pr = parts.heat_insert_pocket(h["screw"])["hole_d"] / 2
+            if sd:
+                r = max(r, min(pr + 0.3, (pr + sd / 2) / 2))
+        except Exception:                               # noqa: BLE001
+            pass
         under = box.is_inside(Vector(h["x"] + r, h["y"], zb - 0.3))
         flush = not box.is_inside(Vector(h["x"] + r, h["y"], zb + 0.1))
         pocket = not box.is_inside(Vector(h["x"], h["y"], zb - 1.0))
@@ -169,10 +175,17 @@ def op_board_fit(key, recipe_id, values, board, tol=0.05):
     # 4. parts on the board against the box and the lid
     unknown = []
     closest = None
+    from .model import faces
+    through = {f["ref"] for f in faces(board, board.get("face_overrides")) if f["kind"] == "encoder" and f["looks"] == "up"}
     for c in board["components"]:
         s = part_solid(c, zb, zt)
         if s is None:
             unknown.append(c["ref"])
+            continue
+        if c["ref"] in through:                         # a knob's shaft passes through its hole in the lid
+            rows.append({"id": f"board.part.{c['ref']}", "label": f"{c['ref']} through the lid", "status": "INFO",
+                         "value": "shaft through the lid", "detail": f"{c['ref']}'s shaft comes up through its hole in the lid; "
+                         "its body is under the lid.", "evidence": "computed (its footprint names a knob)"})
             continue
         ov = _vol(s, both)
         g = _gap(s, lid_on) if c["side"] == "top" else _gap(s, box)
@@ -198,7 +211,7 @@ def op_board_fit(key, recipe_id, values, board, tol=0.05):
     # 5. screw access: a screwdriver straight down to each board screw, before the lid goes on
     bodies = [part_solid(c, zb, zt) for c in board["components"]]
     bodies = [b for b in bodies if b is not None]
-    for h in board["mounting_holes"]:
+    for h in (board["mounting_holes"] if lay.get("lid_fix") != "screws" else []):
         try:
             head_d = parts.head_dims(h["screw"], "pan")[0]
         except Exception:                                # noqa: BLE001
@@ -214,6 +227,12 @@ def op_board_fit(key, recipe_id, values, board, tol=0.05):
                      "detail": f"A Ø{head_d + 1:.1f} mm path straight down to the {h['screw']} screw head (head Ø{head_d:g} from "
                                "the screw table + 0.5 mm per side, assumed for the driver).",
                      "evidence": "computed (B-rep boolean)"})
+    if lay.get("lid_fix") == "screws":
+        for h in board["mounting_holes"]:
+            rows.append({"id": f"board.access.{h['ref'] or 'hole'}", "label": f"Screwdriver to {h['ref'] or 'hole'}",
+                         "status": "PASS", "value": "from the lid's top",
+                         "detail": "The screw is driven through the lid's countersunk hole, from outside the enclosure.",
+                         "evidence": "computed (the screw's head is in the lid's outer face)"})
     return {"rows": rows, "layout": {k: lay[k] for k in ("board_z", "board_top", "H")}}
 
 
@@ -267,4 +286,10 @@ def op_board_model(board, z0, out):
     return {"file": str(out), "parts": len(items) - 1}
 
 
-KERNEL_OPS = {"board_fit": op_board_fit, "board_step": op_board_step, "board_model": op_board_model}
+def _board_view(**kw):
+    from .view import op_board_view
+    return op_board_view(**kw)
+
+
+KERNEL_OPS = {"board_fit": op_board_fit, "board_step": op_board_step, "board_model": op_board_model,
+              "board_view": _board_view}

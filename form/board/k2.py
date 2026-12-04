@@ -66,8 +66,10 @@ def _project_files(st, pid: str) -> tuple[dict, dict, Path, Path]:
     return p, board, pcb, pcb.with_suffix(".kicad_sch")
 
 
-def _refresh(st, p: dict, pcb: Path, prev: dict, text: str) -> dict:
-    """Read the board model again from the changed file (in the same frame), and record it on the design."""
+def _refresh(st, p: dict, pcb: Path, prev: dict, text: str, follow: bool = False) -> tuple[dict, dict | None]:
+    """Read the board model again from the changed file (in the same frame), and record it on the design. follow:
+    the parts moved, so the enclosure is made again around the board when its code is still the one board_import
+    wrote (api.follow); the board drawn in the design is made again either way. Returns (board, follow's result)."""
     board = api.read(pcb, origin=prev.get("origin"))
     known = {c["ref"]: c["height"] for c in prev["components"] if (c.get("height") or {}).get("provenance") in ("given", "measured")}
     for c in board["components"]:
@@ -75,6 +77,8 @@ def _refresh(st, p: dict, pcb: Path, prev: dict, text: str) -> dict:
             c["height"] = known[c["ref"]]
     if prev.get("connector_overrides"):
         board["connector_overrides"] = prev["connector_overrides"]
+    if prev.get("face_overrides"):
+        board["face_overrides"] = prev["face_overrides"]
     board["connectors"] = model.connectors(board, board.get("connector_overrides"))
     board["imported"] = {**(prev.get("imported") or {}), "changed": time.time(), "changed_by": text}
     d = pcb.parent
@@ -88,7 +92,27 @@ def _refresh(st, p: dict, pcb: Path, prev: dict, text: str) -> dict:
                       "ts": time.time(), "key": api.board_key(board)}
         st.decide(p, "board", text)
         st.save(p)
-    return board
+    fol = api.follow(st, st.load(p["id"]), board) if follow else None
+    api._companion(st, st.load(p["id"]), board, _fresh_step(st, pcb))   # the board drawn as it is now
+    return board, fol
+
+
+def _fresh_step(st, pcb: Path) -> Path | None:
+    """KiCad's STEP of the board as it is now (the parts' real bodies for the drawing), or None without KiCad."""
+    exe = kicad_cli.find(st.cfg)
+    if not exe:
+        return None
+    try:
+        tmp = pcb.parent / ".step-export"
+        r = kicad_cli.export(exe, pcb, "step", tmp)
+        if not (r.get("ok") and r.get("files")):
+            return None
+        out = pcb.with_suffix(".step")
+        shutil.copyfile(r["files"][0], out)
+        shutil.rmtree(tmp, ignore_errors=True)
+        return out
+    except Exception:                                    # noqa: BLE001 - the drawing falls back to the board model
+        return None
 
 
 def _out_path(src: Path, out: str | None, suffix: str, overwrite: bool) -> Path:
@@ -256,8 +280,11 @@ def place(st, project: str | None = None, file: str | None = None, out: str | No
     if p is not None:
         kept = _keep(pcb)
         doc.save(pcb)
-        new = _refresh(st, p, pcb, board, f"Board parts placed: {len(res['moved'])} moved (Form Studio placement).")
+        new, fol = _refresh(st, p, pcb, board, f"Board parts placed: {len(res['moved'])} moved (Form Studio placement).",
+                            follow=bool(res["moved"]))
         res["changes"] = api.changes(board, new)
+        if fol:
+            res["enclosure"] = fol
         target = pcb
     else:
         target = _out_path(pcb, out, "placed", overwrite)
@@ -283,11 +310,54 @@ def _kicad_drc(st, pcb: Path, use: bool) -> dict:
     return kicad_cli.drc(ks["path"], pcb, pcb.parent / "kicad" / ("drc-" + _sha(pcb)[:16]))
 
 
+def with_classes(pcb: Path, classes: dict | None, fab: str = "") -> dict | None:
+    """The board's project settings (.kicad_pro beside it, or a new one) with these net classes written in:
+    {"Power": {"track_width": 0.8, "clearance": 0.2, "via_diameter": 0.8, "via_drill": 0.4, "nets": ["+5V", "GND"]},
+    "Default": {...}}. fab: each class's vias made at least the fab's recommended annular ring (form/board/fabs.py).
+    None when there is nothing to change."""
+    if not classes and not fab:
+        return None
+    pro_f = pcb.with_suffix(".kicad_pro")
+    try:
+        pro = json.loads(pro_f.read_text(encoding="utf-8")) if pro_f.is_file() else {}
+    except (OSError, ValueError):
+        pro = {}
+    ns = pro.setdefault("net_settings", {})
+    have = {str(c.get("name") or "Default"): c for c in ns.get("classes") or []}
+    have.setdefault("Default", {"name": "Default"})
+    pats = [x for x in ns.get("netclass_patterns") or []]
+    for name, c in (classes or {}).items():
+        cur = have.setdefault(name, {"name": name})
+        for k in ("track_width", "clearance", "via_diameter", "via_drill"):
+            if c.get(k) is not None:
+                cur[k] = float(c[k])
+        for net in c.get("nets") or []:
+            pats = [x for x in pats if x.get("pattern") != net] + [{"pattern": str(net), "netclass": name}]
+    if fab:
+        from . import fabs as fabs_mod
+        if fab not in fabs_mod.FABS:
+            raise _err(f"Unknown fab “{fab}”.", ", ".join(fabs_mod.FABS))
+        ring = fabs_mod.process_for(fab, 2).get("annular_rec") or fabs_mod.process_for(fab, 2).get("annular")
+        if ring:
+            for cur in have.values():
+                drill = float(cur.get("via_drill", pcb_defaults()["via_drill"]))
+                cur["via_drill"] = drill
+                cur["via_diameter"] = max(float(cur.get("via_diameter", pcb_defaults()["via_diameter"])), round(drill + 2 * ring[0], 3))
+    ns["classes"] = list(have.values())
+    ns["netclass_patterns"] = pats
+    return pro
+
+
+def pcb_defaults() -> dict:
+    from .pcb import KICAD_DEFAULTS
+    return KICAD_DEFAULTS
+
+
 def route(st, project: str | None = None, file: str | None = None, out: str | None = None, engine: str = "form",
           nets: list | None = None, skip: list | None = None, layers: list | None = None, pitch: float | None = None,
           strategy: str = "auto", algorithm: str = "auto", keep_existing: bool = True, vias: bool = True,
           smooth: bool = True, passes: int = 20, time_limit: float = 120.0, kicad: bool = True,
-          overwrite: bool = False) -> dict:
+          overwrite: bool = False, net_classes: dict | None = None, fab: str = "") -> dict:
     eng = (engine or "form").lower()
     if eng not in ("form", "freerouting"):
         raise _err(f"Unknown engine “{engine}”.", "form (Form Studio's router) or freerouting (yours, when installed).")
@@ -298,6 +368,10 @@ def route(st, project: str | None = None, file: str | None = None, out: str | No
     else:
         raise _err("Give project= (a design with a board) or file= (a .kicad_pcb).")
     doc = Pcb.load(pcb)
+    pro = with_classes(pcb, net_classes, fab)
+    if pro is not None:                      # the router and KiCad's DRC read the same classes
+        from .pcb import Rules
+        doc.rules = Rules(pro, pcb.with_suffix(".kicad_pro").name)
     try:
         if eng == "form":
             res = route_mod.route(doc, pitch=pitch, layers=tuple(layers or ("F.Cu", "B.Cu")), nets=nets, skip=skip,
@@ -315,12 +389,16 @@ def route(st, project: str | None = None, file: str | None = None, out: str | No
     if p is not None:
         kept = _keep(pcb)
         doc.save(pcb)
-        _refresh(st, p, pcb, board, f"Board routed by {res['by']}: {res.get('segments', 0)} segments, {res.get('vias', 0)} vias.")
         target = pcb
     else:
         target = _out_path(pcb, out, "routed", overwrite)
         doc.save(target)
         kept = None
+    if pro is not None:
+        target.with_suffix(".kicad_pro").write_text(json.dumps(pro, indent=2), encoding="utf-8")
+        res["net_classes"] = doc.rules.describe()
+    if p is not None:
+        _refresh(st, p, pcb, board, f"Board routed by {res['by']}: {res.get('segments', 0)} segments, {res.get('vias', 0)} vias.")
     # the checks read the file as it was written, not the router's memory of it
     written = Pcb.load(target)
     res["check"] = drc_mod.check(written)

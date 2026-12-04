@@ -252,6 +252,41 @@ class KiCadCli(unittest.TestCase):
         self.assertTrue(Path(r["report"]).is_file())
 
 
+class Faces(unittest.TestCase):
+    """The parts the person sees or touches, read from reference, footprint and value."""
+
+    def test_kinds(self):
+        k = lambda ref, fp, val="": model.face_kind({"ref": ref, "footprint": fp, "value": val})
+        self.assertEqual(k("SW1", "Button_Switch_SMD:SW_SPST_TL3342", "RESET"), "button")
+        self.assertEqual(k("D1", "LED_SMD:LED_0603_1608Metric", "PWR"), "led")
+        self.assertEqual(k("D2", "LED_THT:LED_D5.0mm_Horizontal_O1.27mm_Z3.0mm", "TSAL6100"), "led")
+        self.assertEqual(k("U2", "OptoDevice:Vishay_MINICAST-3Pin", "TSOP38238"), "ir_receiver")
+        self.assertEqual(k("SW3", "Rotary_Encoder:RotaryEncoder_Alps_EC11E-Switch_Vertical_H20mm", "EC11"), "encoder")
+        self.assertEqual(k("DS1", "Display:OLED-128O064D", "SSD1306"), "display")
+        self.assertEqual(k("U3", "Package_LGA:Bosch_LGA-8_2.5x2.5mm", "BME280"), "air")
+        self.assertEqual(k("BT1", "Battery:BatteryHolder_Keystone_3034_1x20mm", "CR2032"), "battery")
+        self.assertEqual(k("U1", "RF_Module:ESP32-C3-WROOM-02", "ESP32-C3-WROOM-02"), "antenna")
+        self.assertIsNone(k("D3", "Diode_SMD:D_SOD-123", "1N4148"))
+        self.assertIsNone(k("R1", "Resistor_SMD:R_0603_1608Metric", "1k"))
+        self.assertIsNone(k("J1", "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12", "USB-C"))
+
+    def test_where_they_look(self):
+        b = {"outline": [[-30, -19], [30, -19], [30, 19], [-30, 19]], "components": [
+            {"ref": "D1", "footprint": "LED_THT:LED_D5.0mm_Horizontal_O1.27mm_Z3.0mm", "value": "TSAL6100", "side": "top",
+             "x": 0, "y": 16, "bbox": [[-3.2, 13], [3.2, 19]], "height": {"value": 6.0}},
+            {"ref": "U2", "footprint": "OptoDevice:Vishay_MINICAST-3Pin", "value": "TSOP38238", "side": "top",
+             "x": 20, "y": 16, "bbox": [[16.5, 14], [23.5, 18.5]], "height": {"value": 6.95}},
+            {"ref": "SW1", "footprint": "Button_Switch_SMD:SW_SPST_TL3342", "value": "SEND", "side": "top",
+             "x": 0, "y": 0, "bbox": [[-2.6, -2.6], [2.6, 2.6]], "height": {"value": 1.5}}], "connectors": []}
+        f = {x["ref"]: x for x in model.faces(b)}
+        self.assertEqual(f["D1"]["looks"], "+y")                     # a horizontal IR LED looks out of its wall
+        self.assertEqual(f["D1"]["z_mid"], 3.0)                      # at the height its footprint names
+        self.assertEqual(f["D1"]["w"], 5.4)                          # its 5 mm body + 0.2 mm a side
+        self.assertEqual(f["U2"]["looks"], "+y")                     # the receiver at the edge: its lens faces out
+        self.assertEqual(f["SW1"]["looks"], "up")
+        self.assertEqual(model.faces(b, {"U2": {"looks": "up"}})[1]["looks"], "up")
+
+
 class OnTheKernel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -300,8 +335,9 @@ class OnTheKernel(unittest.TestCase):
         from form import bom
         b = bom.build(self.st, self.st.load(self.pid), made=False)
         got = {x["designation"]: x["quantity"] for x in b["purchased"]}
-        self.assertEqual(got.get("Heat-set insert M3×5.7 (CNC Kitchen), brass"), 8)
-        self.assertEqual(sum(q for d, q in got.items() if d.startswith("ISO 7380")), 8)
+        # one insert per standoff; one countersunk screw per mounting hole clamps lid, board and box together
+        self.assertEqual(got.get("Heat-set insert M3×5.7 (CNC Kitchen), brass"), 4)
+        self.assertEqual(sum(q for d, q in got.items() if d.startswith("ISO 10642")), 4)
 
     def test_4_a_moved_connector_fails_until_the_enclosure_is_made_again(self):
         st = self.st
@@ -315,6 +351,42 @@ class OnTheKernel(unittest.TestCase):
         api.import_board(st, str(fixture("moved.kicad_pcb", usb_x=55.0)), project=self.pid, regenerate=True)
         r = api.fit(st, st.load(self.pid))
         self.assertTrue(r["ok"], [x for x in r["rows"] if x["status"] == "FAIL"])
+
+    def test_3b_the_board_is_drawn_in_the_box(self):
+        from form import render
+        p = self.st.load(self.pid)
+        v = self.st.view(p)
+        boards = [c for c in v["companions"] if c.get("kind") == "board"]
+        self.assertEqual(len(boards), 1)
+        b = boards[0]
+        self.assertEqual(b["attach"], "box")
+        self.assertTrue({"pcb", "parts", "connectors", "copper", "pads"} <= {m["role"] for m in b["meshes"]})
+        self.assertIn("not printed", b["note"])
+        lay = self.st.recipe(p).board_layout(self.st.recipe(p).validate(self.st.rev(p)["values"]))
+        self.assertAlmostEqual(b["origin"][2], lay["board_z"], places=2)       # on the standoffs, under the board top
+        self.assertFalse([c for c in v["companions"] if c.get("label") == "board.step"])   # not twice
+        r = render.with_board(v)
+        self.assertEqual(len(r["mesh"]), len(v["mesh"]) + len(b["meshes"]))
+        self.assertTrue(all(m.get("colors") for m in r["mesh"] if m["feature"] == "__board__"))
+        png = render.render_png(render.posed(r, "assembled"), [], "iso", size=(320, 240))
+        self.assertTrue(png.startswith(b"\x89PNG"))
+
+    def test_3c_placing_the_parts_makes_the_enclosure_again(self):
+        from form.board import k2
+        st = self.st
+        head = st.load(self.pid)["head"]
+        res = k2.place(st, project=self.pid)
+        if not res["moved"]:
+            self.skipTest("the placer moved nothing on this board")
+        self.assertTrue(res["enclosure"]["regenerated"], res["enclosure"])
+        p = st.load(self.pid)
+        self.assertEqual(p["head"], head + 1)
+        self.assertTrue(api.fit(st, p)["ok"])
+        st.update_design(p, st.source_text(p) + "\n# edited by hand\n", note="a hand edit")
+        res = k2.place(st, project=self.pid, fixed={"J1": "stays"}, only=["C1"])
+        if res.get("enclosure"):
+            self.assertFalse(res["enclosure"]["regenerated"])
+            self.assertIn("kept", res["enclosure"]["why"])
 
     def test_5_a_part_without_a_height_is_not_checked(self):
         st = self.st

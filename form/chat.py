@@ -1062,11 +1062,15 @@ class Chat:
 
     def _mcp(self, job: ChatJob | None = None) -> dict:
         # the launcher path may contain spaces ("Application Support"): never split it
-        if getattr(sys, "frozen", False):           # the packaged app is its own MCP server; never a form-mcp on PATH
-            cmd0, args0 = sys.executable, ["-m", "form.mcp_server"]
-        else:
-            cmd0, args0 = (self.mcp, []) if Path(self.mcp).exists() else (sys.executable, ["-m", "form.mcp_server"])
+        # The tools run from the same code as this chat: the packaged app is its own MCP server, and a source or
+        # pip install runs this interpreter on this `form` package. A form-mcp launcher can belong to another
+        # checkout or an older install (the venv's entry point), so it is never used here.
+        cmd0, args0 = sys.executable, ["-m", "form.mcp_server"]
         env = {"FORM_DATA": str(self.data)}
+        if not getattr(sys, "frozen", False):
+            here = str(Path(__file__).resolve().parent.parent)
+            rest = [x for x in os.environ.get("PYTHONPATH", "").split(os.pathsep) if x and x != here]
+            env["PYTHONPATH"] = os.pathsep.join([here] + rest)
         if self.cfg.get("_path") and Path(str(self.cfg["_path"])).exists():
             env["FORM_CONFIG"] = self.cfg["_path"]
         if job is not None and job.ask and job.conversation:          # ask_user reaches this conversation

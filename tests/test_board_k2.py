@@ -570,6 +570,20 @@ class Placement(unittest.TestCase):
         self.assertEqual(stand["circle"], [[103.5, 103.5], 3.8])             # in the board file's own coordinates
 
 
+class NetClasses(unittest.TestCase):
+    def test_classes_and_fab_vias_are_written_beside_the_board(self):
+        from form.board import k2
+        f = kicad.write_fixture(tmp("cls.kicad_pcb"))
+        pro = k2.with_classes(f, {"Power": {"track_width": 0.8, "nets": ["VBUS", "GND"]}, "Default": {"track_width": 0.25}},
+                              fab="jlcpcb")
+        rules = pcb.Rules(pro, "cls.kicad_pro")
+        self.assertEqual(rules.for_net("VBUS")["track_width"], 0.8)
+        self.assertEqual(rules.for_net("D0")["track_width"], 0.25)
+        for c in rules.classes.values():                     # JLCPCB's recommended 0.25 mm ring around a 0.3 mm drill
+            self.assertGreaterEqual(c["via_diameter"], 0.8 - 1e-9)
+        self.assertIsNone(k2.with_classes(f, None, ""))
+
+
 class Specctra(unittest.TestCase):
     def test_the_design_file_has_the_board(self):
         doc = synth.header_to_ic()

@@ -320,6 +320,124 @@ def connectors(board: dict, overrides: dict | None = None) -> list:
     return out
 
 
+# ---- parts the person sees or touches through the enclosure ----------------------------------------------------------
+FACE_PATTERNS = {               # read over the footprint and the value
+    "button": re.compile(r"button|tact|sw_push|sw_spst|pts\d|evqp|b3f|kmr|tl\d{4}", re.I),
+    "ir_receiver": re.compile(r"tsop|tssp|vs1838|ir.?receiver|irm-?\d|tsmp|minicast", re.I),
+    "display": re.compile(r"oled|lcd|display|ssd1306|e.?paper|epd", re.I),
+    "light_sensor": re.compile(r"photo.?(diode|transistor|resistor)|ldr|bpw34|tept|apds|veml|ambient.?light", re.I),
+    "led": re.compile(r"led|tsal|sfh4|ir333|vsly|ws2812|sk6812", re.I),
+    "encoder": re.compile(r"encoder|rotary|ec11|ec12|pec1\d|potentiometer|alps_rk", re.I),
+    "sound": re.compile(r"buzzer|speaker|piezo|mic(rophone)?_|mems_mic", re.I),
+    "air": re.compile(r"bme\d{3}|bmp\d{3}|sht\d|shtc\d|aht\d|scd\d|sgp\d|hdc\d|si70\d\d|dht\d|ens160|ccs811", re.I),
+    "antenna": re.compile(r"wroom|wrover|esp32-c\d-mini|esp-?12|nrf52\d*-?module|rfm9\d|ra-?0\d|antenna|bl65\d|cc1101", re.I),
+    "battery": re.compile(r"battery|batteryholder|cr2032|cr2450|18650|aaa?_|keystone_10\d\d", re.I),
+}
+FACE_LABELS = {"button": "button", "ir_receiver": "IR receiver", "display": "display", "light_sensor": "light sensor",
+               "led": "LED", "encoder": "knob shaft", "sound": "sound holes", "battery": "battery",
+               "air": "air vents", "connector": "connector from above", "antenna": "radio antenna"}
+ENCODER_BODY = 7.0                # mm: what of a knob's part stays under the lid (its shaft comes through the lid)
+ENCODER_HOLE = 7.0                # mm: a 6 mm knob shaft (EC11 and most panel potentiometers) with its clearance
+FACE_EDGE = 4.0                   # mm: an emitter or sensor this close to an edge looks out through that wall
+_DIA = re.compile(r"D(\d+(?:\.\d+)?)mm", re.I)
+_ZOFF = re.compile(r"Z(\d+(?:\.\d+)?)mm", re.I)
+
+
+def face_kind(c: dict) -> str | None:
+    """What a part is for the person outside the enclosure: "button", "led", "ir_receiver", "display",
+    "light_sensor", or None (read from its reference, footprint and value; a connector is never one)."""
+    if is_connector(c):
+        return None
+    m = re.match(r"[A-Za-z]+", c.get("ref") or "")
+    pre = m.group(0).upper() if m else ""
+    text = " ".join(str(c.get(k) or "") for k in ("footprint", "value"))
+    if FACE_PATTERNS["encoder"].search(text):
+        return "encoder"
+    if pre in ("SW", "S", "BTN", "KEY") or (pre not in ("R", "C", "L", "D", "Q", "K", "U") and FACE_PATTERNS["button"].search(text)):
+        return "button"
+    for kind in ("encoder", "battery", "antenna", "ir_receiver", "display", "light_sensor", "sound", "air"):
+        if FACE_PATTERNS[kind].search(text):
+            return kind
+    if pre in ("D", "LED", "DS", "IR") and FACE_PATTERNS["led"].search(text):
+        return "led"
+    return None
+
+
+def faces(board: dict, overrides: dict | None = None) -> list:
+    """The parts the person sees or touches, each with where the enclosure opens for it.
+
+    looks: "up" (a hole or window in the lid over it) or an edge "-x" | "+x" | "-y" | "+y" (a window in that wall):
+    an LED or sensor whose footprint is a horizontal (right-angle) one looks out through the wall it faces, and so
+    does an IR receiver or light sensor within FACE_EDGE mm of an edge (its lens faces sideways); everything else,
+    buttons and displays included, is reached through the lid. size: the hole's diameter
+    (a round LED: the body diameter its footprint names) or the window [w, h], from the courtyard (computed).
+    overrides: {ref: {"looks": "up" | side | "none"}} from the person."""
+    out = []
+    ov = overrides or {}
+    up = {k["ref"] for k in board.get("connectors") or [] if k["side"] == "up"}
+    for c in board["components"]:
+        kind = "connector" if c["ref"] in up else face_kind(c)
+        o = ov.get(c["ref"]) or {}
+        if kind is None and not o.get("kind"):
+            continue
+        kind = o.get("kind") or kind
+        (bx0, by0), (bx1, by1) = c["bbox"]
+        fp = c.get("footprint") or ""
+        side, gap = connector_side(c, board)
+        horizontal = bool(re.search(r"horizontal|right.?angle|side", fp, re.I))
+        looks = "up"
+        how = "computed: it faces up, so the lid opens over it"
+        if (kind == "led" and horizontal) or (kind in ("ir_receiver", "light_sensor") and (horizontal or gap <= FACE_EDGE)):
+            looks = side
+            how = (f"computed: its footprint is a horizontal one, facing the {SIDE_NAMES[side]} edge" if horizontal else
+                   f"computed: it is {gap:.2f} mm from the {SIDE_NAMES[side]} edge, so it looks out through that wall")
+        if o.get("looks"):
+            looks, how = o["looks"], "given by the person"
+        if looks == "none":
+            continue
+        h = (c.get("height") or {}).get("value")
+        d = _DIA.search(fp)
+        w, dd = bx1 - bx0, by1 - by0
+        if kind == "battery":                        # reached by opening the lid; listed so the reply can say so
+            looks = "inside"
+            how = "computed: a battery is changed with the lid off, so the enclosure has no opening for it"
+        elif kind == "antenna":
+            looks = "inside"
+            how = ("a radio module: the enclosure is plastic, which radio passes through; keep metal (screws, inserts, "
+                   "foil, a metal case) away from its antenna end")
+        if kind == "led":
+            size = round(float(d.group(1)) + 0.4, 3) if d else 2.0
+            src = f"the {d.group(1)} mm body its footprint names + 0.2 mm a side" if d else "a 2 mm light hole (assumed)"
+        elif kind == "encoder":
+            size = ENCODER_HOLE
+            src = "a 6 mm shaft + 0.5 mm a side (assumed: the common EC11 / panel potentiometer shaft)"
+        elif kind == "button":
+            size = 0.0
+            src = "a press tab in the lid over the switch, a post down to the actuator"
+        else:
+            size = [round(w + 0.4, 3), round(dd + 0.4, 3)] if looks == "up" else None
+            src = "the courtyard + 0.2 mm a side (computed)"
+        z = _ZOFF.search(fp)
+        z_mid = float(z.group(1)) if (z and horizontal) else (h / 2 if h else None)
+        if looks == "inside":
+            out.append({"ref": c["ref"], "kind": kind, "label": FACE_LABELS.get(kind, kind), "looks": looks, "how": how,
+                        "board_side": c["side"], "height": h})
+        elif looks != "up":
+            span = (bx0, bx1) if looks in ("-y", "+y") else (by0, by1)
+            win_w = size if isinstance(size, float) else round(span[1] - span[0] + 0.4, 3)
+            win_h = size if isinstance(size, float) else round(h + 0.4, 3) if h else None
+            face = {"-y": by0, "+y": by1, "-x": bx0, "+x": bx1}[looks]
+            out.append({"ref": c["ref"], "kind": kind, "label": FACE_LABELS.get(kind, kind), "looks": looks, "how": how,
+                        "board_side": c["side"], "u": round((span[0] + span[1]) / 2, 4), "face": round(face, 4),
+                        "w": win_w, "h": win_h, "z_mid": z_mid, "height": h, "source": src})
+        else:
+            out.append({"ref": c["ref"], "kind": kind, "label": FACE_LABELS.get(kind, kind), "looks": "up", "how": how,
+                        "board_side": c["side"], "x": round(c.get("x", (bx0 + bx1) / 2), 4),
+                        "y": round(c.get("y", (by0 + by1) / 2), 4), "size": size, "height": h, "source": src,
+                        "bbox": [[round(bx0, 4), round(by0, 4)], [round(bx1, 4), round(by1, 4)]]})
+    return out
+
+
 def summary(board: dict) -> dict:
     """A short reading of the board for a reply or the app."""
     top = [c for c in board["components"] if c["side"] == "top"]
