@@ -1190,10 +1190,13 @@ def register_mcp(mcp, get_studio, run) -> None:
         jid = r.get("job")
         if isinstance(jid, str) and jid in st.jobs:
             t0 = time.time()
-            while time.time() - t0 < max(0.0, min(float(wait_s), 300)) and st.jobs[jid]["state"] == "running":
+            while time.time() - t0 < max(0.0, min(float(wait_s), 300)) and (st.jobs.get(jid) or {}).get("state") == "running":
                 await anyio.sleep(0.25)
             from .digest import job_digest
-            job = st.jobs[jid]
+            job = st.jobs.get(jid)
+            if job is None:          # cleared while waited for (a newer run, the job store trimmed): the entry says
+                return {"job": {"id": jid, "state": "unknown"},          # what is stored, never a KeyError
+                        "entry": await run(lambda: show(st, st.load(project), id))}
             out = {"job": job_digest(job)}
             if job["state"] == "running":
                 return out | {"next": f"get_job(project='{project}', job='{jid}'), then get_study"}

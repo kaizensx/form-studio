@@ -692,7 +692,9 @@ QtObject {
                 toast("Outputs are current", F.plural(j.steps.filter(function (x) { return x.state === "done" }).length, "step") + " rebuilt in " + ((Date.now() - _jobT0) / 1000).toFixed(1) + " s.")
             var t = Object.assign({}, thumbTick); t[pid] = (t[pid] || 0) + 1; thumbTick = t
             refresh(true)
-        }, function () { job = ""; running = ({}); jobSteps = [] })
+        // a job the engine no longer knows (cleared, or an answer that did not come): the Bench is asked again, so a
+        // row and the sheet's foot show the entry's real state, never a Running… that nothing will end
+        }, function () { job = ""; running = ({}); jobSteps = []; loadBench() })
     }
 
     // ── stage & view ─────────────────────────────────────────

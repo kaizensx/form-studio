@@ -23,6 +23,8 @@
 - A design without a STEP because it is a mesh no longer says OpenSCAD made it when a lattice or an imported mesh did.
 - A mesh body (a gyroid lattice, a scan, a lithophane, an imported mesh) opens its view about three times sooner and builds faster. Its triangles are read as they are; before, the mesher made each triangle again, face by face, for every view, check and study: a gyroid block's view took 14 s on a Mac with every core busy, and a Windows runner gave up waiting for it after 155 s. On the Mac it now takes 5 s, its mass properties 7 s instead of 14 and its build 20 s instead of 26, with a quarter of the processor time.
 - The view of the design you open, a click on the model and a dimension you drag no longer wait behind exports and checks. They go before background work waiting for a geometry worker, and when every worker is busy they get one of their own.
+- The Bench sheet opened while a design is still loading stays open. When the Bench arrived a moment later, the tab that was in front the last time (the Report, say) was put back, which changed the mode and shut the sheet under your click. A tab is put back now only when you have not opened anything or changed the mode meanwhile, and going back to the model is remembered, so a tab you left is not brought to the front next time.
+- A Bench job the engine no longer knows (cleared, or replaced by a newer run) never leaves its row on Running…: the Bench is read again and shows the row's real state. run_study answers with the stored entry when its job is cleared while it waits, instead of failing.
 
 ### Statistics
 

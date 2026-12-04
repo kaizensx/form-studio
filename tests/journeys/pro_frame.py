@@ -297,6 +297,29 @@ def journey_tabs(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home", 10, "Home")
     open_project(ui, pid)
     ui.wait_until(lambda: [t["key"] for t in ui.js("Frame.all")] == ["design", "compare:1", "doc:report"], 5, "the tabs restored")
+    # the tab in front is put back once the Bench is in, but never over what the person opened meanwhile: the report
+    # in front, Home, the design opened again and the Bench sheet opened at once, before its entries arrive. When they
+    # do, the sheet stays open in the mode it was opened in (12-04: the tab put back changed the mode, which shut the
+    # sheet under its Run on a slow runner)
+    ui.click("docTab-doc:report")
+    ui.wait_until(lambda: ui.js("Frame.active") == "doc:report", 3, "the report")
+    ui.click("stage-shape")
+    ui.wait_until(lambda: ui.js("Store.mode") == "shape", 3, "Design")
+    ui.click("docTab-doc:report")
+    ui.wait_until(lambda: ui.js("Frame.active") == "doc:report" and ui.js("Store.mode") == "document", 3, "the report, in Document")
+    ui.run_js("Store.home()")
+    ui.wait_until(lambda: ui.store.get("screen") == "home" and ui.js("Store.pid") == "", 10, "Home, the design let go")
+    ui.run_js("Store.setStage('shape'); Store.bench = null; "
+              "Store.reloadStudio().then(function () { Store.open(%r); Store.benchOpen = true; Store.benchSheetSel = 'checks' })" % pid)
+    ui.wait_until(lambda: ui.js("!!Store.bench && Store.bench.project === %r && !!Store.data && Store.data.project.id === %r" % (pid, pid)),
+                  30, "the design and its Bench")
+    ui.idle(300)
+    ui.settle(600)
+    ui.check(ui.js("Store.benchOpen") is True, "the Bench sheet opened while the design loaded is still open")
+    ui.eq(ui.js("Store.mode"), "shape", "the mode it was opened in")
+    ui.wait_until(lambda: ui.exists("benchFoot") and ui._shown(ui.item("benchFoot")), 5, "the sheet's foot")
+    ui.run_js("Store.benchOpen = false")
+    ui.settle(300)
     # close
     ui.click("docTab-doc:report")
     ui.wait_until(lambda: ui.js("Frame.active") == "doc:report", 3, "the report")
