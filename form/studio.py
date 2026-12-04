@@ -2558,6 +2558,14 @@ class Studio:
         model = purpose_mod.is_model(p)
         s = self.slicer_info(p=p) if not model else {}
         pe = self.printer_env(p) if not model else {"envelope": MODEL_ENVELOPE, "margin": 0.0, "name": "no printer"}
+        # the assembly checks run beside the part checks, each in its own kernel worker: one after the other, a
+        # gearbox's 15 s of walls and mesh waited for its 85 s of joint sweeps
+        import contextvars
+        from concurrent.futures import ThreadPoolExecutor
+        pool = ThreadPoolExecutor(1, thread_name_prefix="form-assembly-checks")
+        asm_job = pool.submit(contextvars.copy_context().run, self._assembly_checks, p, rev, keys,
+                              getattr(self._tl, "step", None))
+        pool.shutdown(wait=False)
         # their time is the mesh's, not the build's: a tablet stand built in 0.4 s took over a minute to check on a
         # busy CI runner and was stopped at the build-based 60 s
         a = self._k("analyse", timeout=max(self.floor_for(CHECKS_MIN_S, p, self.rid(p)), self.deadline("analyse", p, self.rid(p))),
@@ -2567,7 +2575,7 @@ class Studio:
                     orient=plates_mod.part_orientations(p), margin=pe["margin"])
         if a.get("mesh", {}).get("sha256") and a["mesh"]["sha256"] != ex["files"]["stl"]["sha256"]:
             raise StudioError("The STL on disk is not the one that was exported.", "Run the pipeline again to regenerate exports.")
-        asm_rows = self._assembly_checks(p, rev, keys, getattr(self._tl, "step", None))
+        asm_rows = asm_job.result()
         if asm_rows:
             a["assembly"] = asm_rows
         summary = self.read(p, "geometry", keys["geometry"])

@@ -616,24 +616,45 @@ GUARD_FACES = 60                # a shape with more faces is meshed in a child p
 
 class _Mesher:
     """Triangles of the solids of one shape at given settings: in this process for a small shape, else in a child
-    process that is killed when it runs over (a hung BRepMesh cannot be interrupted here)."""
+    process that is killed when it runs over (a hung BRepMesh cannot be interrupted here).
+
+    The whole shape goes to a child when it has more than GUARD_FACES faces; one solid of it (the per-solid rungs)
+    only when that solid has, and then the child reads that solid alone. 48 copies of a 16-face part that needed the
+    repaired rung started 5 children per copy, each reading all 48 solids again: 145 s for a 35 s budget, growing with
+    the square of the copies. guard=True sends every call to a child, guard=False none.
+
+    The budget does not pay for starting the first child (what a start costs on this machine: 1 s on one, 15 s on a
+    Windows runner with a virus scanner); every later start is the export's time like any other (start_s)."""
 
     def __init__(self, shape, guard: bool | None = None):
         self.shape, self.pieces = shape, _pieces(shape)
+        self.forced = guard
         self.guard = (len(shape.faces()) > GUARD_FACES) if guard is None else guard
         self.brep = None
+        self.piece_brep: dict = {}
         self.hung: list = []
-        self.start_s = 0.0             # what starting the child processes took: not the mesher's time (meshguard.run)
+        self.start_s = 0.0             # the first child's start: not the mesher's time (meshguard.run)
+        self.starts = 0                # children started
+        self.tmp = None
         if self.guard:
-            import tempfile
+            self.brep = self._dir() / "shape.brep"
             from . import meshguard
-            self.tmp = Path(tempfile.mkdtemp(prefix="form-meshclose-"))
-            self.brep = self.tmp / "shape.brep"
             meshguard.write_brep(shape, self.brep)
+
+    def _dir(self) -> Path:
+        if self.tmp is None:
+            import tempfile
+            self.tmp = Path(tempfile.mkdtemp(prefix="form-meshclose-"))
+        return self.tmp
+
+    def guarded(self, piece: int) -> bool:
+        if piece < 0 or self.forced is not None:
+            return self.guard
+        return len(self.pieces[piece].faces()) > GUARD_FACES
 
     def mesh(self, piece: int, tol: float, ang: float, timeout: float, faces_alone: bool = False):
         """[(V, faces without triangles)] for piece (-1: every solid), or None when it did not finish in time."""
-        if not self.guard:
+        if not self.guarded(piece):
             target = self.shape if piece < 0 else self.pieces[piece]
             _mesh(target, tol, ang)
             out = []
@@ -649,20 +670,31 @@ class _Mesher:
                 out.append((V, len(miss)))
             return out
         from . import meshguard
+        brep, at = self.brep, piece
+        if piece >= 0 and len(self.pieces) > 1:          # the child reads this solid only, not every copy again
+            if piece not in self.piece_brep:
+                self.piece_brep[piece] = self._dir() / f"piece-{piece}.brep"
+                meshguard.write_brep(self.pieces[piece], self.piece_brep[piece])
+            brep, at = self.piece_brep[piece], -1
+        elif brep is None:
+            brep = self.brep = self._dir() / "shape.brep"
+            meshguard.write_brep(self.shape, brep)
         stats: dict = {}
         try:
-            res = meshguard.run(self.brep, piece, tol, ang, faces_alone, timeout, stats)
+            res = meshguard.run(brep, at, tol, ang, faces_alone, timeout, stats)
         except Exception as e:                 # noqa: BLE001 - reported with the rung that could not run
             self.hung.append({"tolerance": tol, "error": f"{type(e).__name__}: {e}"[:200]})
             return None
         finally:
-            self.start_s += float(stats.get("start_s") or 0.0)
+            self.starts += 1
+            if self.starts == 1:
+                self.start_s += float(stats.get("start_s") or 0.0)
         if res is None:
             self.hung.append({"tolerance": tol, "seconds": round(timeout, 1), "piece": piece})
         return res
 
     def close(self):
-        if self.brep is not None:
+        if self.tmp is not None:
             import shutil
             shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -784,8 +816,8 @@ def _close(M, shape, tol, ang, budget_s, t0, deadline):
     pieces = M.pieces
     reserve = min(12.0, budget_s * 0.35)          # kept for the mesh-side rungs (welded, repaired)
     mesh_by = deadline - reserve
-    # the budget is time spent meshing and mending: what starting the mesher's child processes took on this machine
-    # (M.start_s) is not counted against it
+    # the budget is time spent meshing and mending: what starting the first of the mesher's child processes took on
+    # this machine (M.start_s) is not counted against it; later starts are
     now = lambda: time.time() - M.start_s            # noqa: E731
     left = lambda: max(1.0, mesh_by - now())         # noqa: E731
     first = None
@@ -848,11 +880,13 @@ def _close(M, shape, tol, ang, budget_s, t0, deadline):
                 sew_tol = min(1e-3, used_tol / 10)
                 s2 = _sewn(solid, sew_tol)
                 if s2 is not None:
-                    M2 = _Mesher(s2, guard=M.guard)
+                    M2 = _Mesher(s2, guard=M.forced)
+                    M2.starts = M.starts                 # a start is free once per export, not once per mesher
                     try:
                         r = M2.mesh(-1, used_tol, ang, min(left(), max(5.0, budget_s * 0.25)))
                     finally:
                         M.start_s += M2.start_s
+                        M.starts = M2.starts
                         M2.close()
                     if r is not None:
                         V2, missing2 = r[0]

@@ -78,6 +78,15 @@ class Instances(unittest.TestCase):
             self.assertTrue(instances._fits(base, p, M), f"solid {i}")
         self.assertEqual(instances.summary(groups, len(solids))["copies"], 11)
 
+    def test_a_small_assembly_is_exported_as_it_is(self):
+        """Under kernel.INSTANCE_MIN_SOLIDS solids the search costs more than it saves (a 9-solid vise: +0.3 s on a
+        2.1 s export for one copy): the exports and walls take every solid as it is."""
+        from form import kernel
+        few = _copies(kernel.INSTANCE_MIN_SOLIDS - 1)
+        self.assertIsNone(kernel._instance_groups({"shape": few}))
+        many = _copies(kernel.INSTANCE_MIN_SOLIDS)
+        self.assertEqual(len(kernel._instance_groups({"shape": many})), 1)
+
     def test_switch_off(self):
         from form import instances
         with mock.patch.dict(os.environ, {"FORM_NO_INSTANCES": "1"}):
@@ -334,6 +343,91 @@ class LightVerdict(unittest.TestCase):
         self.assertTrue(Path(one["step"]).is_file() and Path(one["stl"]).is_file())
         self.assertAlmostEqual(one["volume_mm3"], 1000.0, delta=1.0)
         self.assertTrue(one["closure"]["closed"])
+
+
+def v12_print_source() -> str:
+    """The V12-like fixture cut to one cylinder a bank, its block and heads one cylinder long (34 solids: every kind
+    of copy is still there, shared and rebuilt, both banks turned), for a design made for printing, whose checks have
+    the Thinnest-wall row. Measuring every solid of the full engine takes minutes; this takes seconds."""
+    src = (ROOT / "tests" / "fixtures" / "assemblies" / "v12_like.py").read_text(encoding="utf-8")
+    for old, new in (("        for k in range(6):\n            out.append(((k - 2.5)", "        for k in range(1):\n            out.append(((k - 2.5)"),
+                     ("    solids = 208\n", "    solids = 34\n"),
+                     ("            h = Box(6 * PITCH + 60, 150, 90, align=UP)\n            for k in range(6):",
+                      "            h = Box(PITCH + 60, 150, 90, align=UP)\n            for k in range(1):"),
+                     ("Box(6 * PITCH + 60, 360, 220, align=UP)", "Box(PITCH + 60, 360, 220, align=UP)"),
+                     ("Box(6 * PITCH + 20, 200, 120, align=UP)", "Box(PITCH + 20, 200, 120, align=UP)"),
+                     ("        c = Rot(0, 90, 0) * Cylinder(30, 6 * PITCH + 120)\n        for k in range(6):",
+                      "        c = Rot(0, 90, 0) * Cylinder(30, 6 * PITCH + 120)\n        for k in range(1):"),
+                     ("                        if len(out) < 48:", "                        if len(out) < 4:"),
+                     ('@feature("Pistons", parts=12)', '@feature("Pistons", parts=2)'),
+                     ('@feature("Wrist pins", parts=12)', '@feature("Wrist pins", parts=2)'),
+                     ('@feature("Connecting rods", parts=12)', '@feature("Connecting rods", parts=2)'),
+                     ('@feature("Rod bolts", parts=24)', '@feature("Rod bolts", parts=4)'),
+                     ('@feature("Valves", parts=48)', '@feature("Valves", parts=8)'),
+                     ('@feature("Valve springs", parts=48)', '@feature("Valve springs", parts=8)'),
+                     ('@feature("Head bolts", parts=48)', '@feature("Head bolts", parts=4)')):
+        assert old in src, old
+        src = src.replace(old, new)
+    return src
+
+
+class WallParity(unittest.TestCase):
+    """Wall thickness measured on one of each group of identical parts (form/instances.py) gives the Thinnest-wall
+    row the same value as measuring every solid, on the V12-like engine made for printing. On the full 208-solid
+    engine made for printing: 2.00 mm both ways, 12 s instanced against 485 s on a busy Mac."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="form-large-wall-")
+        cls.env = {k: os.environ.get(k) for k in ("FORM_DATA", "FORM_REFINE", "FORM_NO_INSTANCES")}
+        os.environ["FORM_DATA"] = cls.tmp
+        os.environ["FORM_REFINE"] = "off"
+        os.environ.pop("FORM_NO_INSTANCES", None)
+        from form import config
+        from form.studio import Studio
+        cls.st = Studio(config.load())
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.st.kernel.stop()
+        finally:
+            for k, v in cls.env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+            shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_thinnest_wall_is_the_same_with_and_without_instances(self):
+        from form import checks as checks_mod
+        from form import kernel
+        st = self.st
+        p = st.create_design("V12 print", v12_print_source(), purpose="print")
+        st.run_sync(p["id"], ["geometry"])
+        q = st.load(p["id"])
+        self.assertEqual(q.get("purpose"), "print")
+        rev, rid, keys = st.rev(q), st.rid(q), st.keys(q)
+        summary = st.read(q, "geometry", keys["geometry"])
+        ctx = {"orientation": q["orientation"], "envelope": (400, 400, 400), "margin": 2.0, "printer": "test",
+               "nozzle": 0.4, "nozzle_assumed": True}
+        rows, thin = {}, {}
+        for name, off in (("instanced", ""), ("every solid", "1")):
+            with mock.patch.dict(os.environ, {"FORM_NO_INSTANCES": off}):
+                model = kernel._get(keys["geometry"], rid, rev["values"], 0.05)
+                model.pop("_instances", None)                   # found again under this setting
+                t = time.perf_counter()
+                a = kernel.op_analyse(f"{keys['geometry']}-{name}", rid, rev["values"], None, orientation=q["orientation"])
+                print(f"\nV12 print ({name}): analyse {time.perf_counter() - t:.1f} s, thinnest {a['thin']}")
+                kernel._cache.pop((f"{keys['geometry']}-{name}", 0.05), None)
+            model.pop("_instances", None)
+            thin[name] = a["thin"]
+            rows[name] = next(r for r in checks_mod.build(st.recipe(q), summary, a, ctx, None) if r["id"] == "wall")
+        self.assertTrue(thin["instanced"] and thin["every solid"])
+        self.assertEqual(thin["instanced"]["t"], thin["every solid"]["t"])
+        self.assertEqual(rows["instanced"]["label"], "Thinnest wall")
+        self.assertEqual((rows["instanced"]["status"], rows["instanced"]["value"]),
+                         (rows["every solid"]["status"], rows["every solid"]["value"]))
 
 
 if __name__ == "__main__":

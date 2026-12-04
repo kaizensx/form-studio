@@ -19,6 +19,7 @@ located. Everything checks a deadline; what was not reached is reported as not c
 from __future__ import annotations
 
 import math
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -102,7 +103,10 @@ def _xf(M, P):
 
 
 def _dot(u, v):
-    return np.einsum("ij,ij->i", u, v)
+    """Row-wise dot product of (n, 3) arrays, summed left to right: the same bits as the Rust port
+    (.fast/ports/form.collide.triangle_distance), and faster than einsum, whose summation order is its own."""
+    p = u * v
+    return (p[:, 0] + p[:, 1]) + p[:, 2]
 
 
 # ---- primitives (vectorised) ------------------------------------------------------------------------------
@@ -236,7 +240,7 @@ def inside(body: Body, pts) -> np.ndarray:
             s = p - a
             u = _dot(s, h) * inv
             qv = np.cross(s, e1)
-            v = (qv @ d) * inv
+            v = _dot(qv, np.broadcast_to(d, qv.shape)) * inv
             t = _dot(e2, qv) * inv
             hits = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-9)
             votes[i] += int(hits.sum()) % 2
@@ -266,12 +270,79 @@ class Prox:
         return "gap" if self.exact else "far"
 
 
+def nearest_within(P, Q, far: float, tree=None) -> np.ndarray:
+    """For each point of P, its distance to the nearest point of Q, or `far` when that is farther (min(d, far)).
+    `tree`: a k-d tree of Q. Distances are x, y and z squared and summed left to right under the root, the nearest
+    being the least of them, so the Rust port (.fast/ports/form.collide.nearest_within, its own tree) returns the
+    same bits. The k-d tree rounds its own way: two points it finds equally near are both measured again, and where
+    more might tie, every point of Q that close is."""
+    from scipy.spatial import cKDTree
+    out = np.full(len(P), float(far))
+    if not len(P) or not len(Q):
+        return out
+    tree = tree if tree is not None else cKDTree(Q)
+    bound = far * (1 + 1e-12) + 1e-12
+
+    def exact(i, j):
+        d = P[i] - Q[j]
+        d *= d
+        return np.sqrt((d[:, 0] + d[:, 1]) + d[:, 2])
+    k = min(2, len(Q))
+    got, idx = tree.query(P, k=k, distance_upper_bound=bound, workers=-1)
+    got, idx = got.reshape(len(P), k), idx.reshape(len(P), k)
+    hit = np.nonzero(np.isfinite(got[:, 0]))[0]
+    best = exact(hit, idx[hit, 0])
+    if k == 2:
+        two = np.isfinite(got[hit, 1])
+        best[two] = np.minimum(best[two], exact(hit[two], idx[hit[two], 1]))
+        # a third point as near as the second: measure every point that close
+        for r in np.nonzero(two & (got[hit, 1] <= got[hit, 0] * (1 + 1e-9) + 1e-300))[0]:
+            i = hit[r]
+            js = np.asarray(tree.query_ball_point(P[i], got[i, 1] * (1 + 1e-9) + 1e-12), np.int64)
+            if len(js):
+                best[r] = min(best[r], float(exact(np.full(len(js), i), js).min()))
+    out[hit] = np.minimum(best, far)
+    return out
+
+
+def near_pairs(CA, ta, tb, tc, rA, BC, Br, Btlo, Bthi, cut: float, reach: float, tree=None):
+    """The triangle pairs (A triangle i, B triangle j) that can be within `cut` of each other, with a lower bound on
+    their distance: (i, j, lb) sorted by lb, then i, then j. A triangle i: centroid CA[i], corners ta/tb/tc[i],
+    bounding radius rA[i]; B triangle j likewise (BC, Br) with its box (Btlo, Bthi). lb is the larger of the bounding
+    spheres' gap (centroid distance minus both radii) and the boxes' gap; a pair is kept when lb <= cut. Every pair
+    that can be is within `reach` (>= cut + both largest radii) centroid to centroid. `tree`: a k-d tree of BC.
+
+    The Rust port (.fast/ports/form.collide.near_pairs) finds the same pairs on a grid and returns the same arrays.
+    Here the k-d tree's pairs within reach are a superset, measured again below with the port's float operations."""
+    from scipy.spatial import cKDTree
+    none = np.zeros(0, np.int64)
+    if not len(CA) or not len(BC):
+        return none, none, np.zeros(0)
+    tree = tree if tree is not None else cKDTree(BC)
+    sp = cKDTree(CA).sparse_distance_matrix(tree, reach * (1 + 1e-12) + 1e-12, output_type="ndarray")
+    si, jj = sp["i"].astype(np.int64), sp["j"].astype(np.int64)
+    rough = sp["v"] - rA[si] - Br[jj] <= cut + 1e-9 * (1.0 + reach)      # the k-d tree's own rounding: a superset
+    si, jj = si[rough], jj[rough]
+    d = CA[si] - BC[jj]
+    d *= d
+    plb = np.sqrt((d[:, 0] + d[:, 1]) + d[:, 2]) - rA[si] - Br[jj]        # bounding spheres ...
+    keep = plb <= cut
+    si, jj, plb = si[keep], jj[keep], plb[keep]
+    alo, ahi = np.minimum(np.minimum(ta, tb), tc)[si], np.maximum(np.maximum(ta, tb), tc)[si]
+    g = np.maximum(0.0, np.maximum(Btlo[jj] - ahi, alo - Bthi[jj]))   # ... and boxes, whichever is tighter
+    g *= g
+    plb = np.maximum(plb, np.sqrt((g[:, 0] + g[:, 1]) + g[:, 2]))
+    keep = plb <= cut
+    si, jj, plb = si[keep], jj[keep], plb[keep]
+    o = np.lexsort((jj, si, plb))
+    return si[o], jj[o], plb[o]
+
+
 def query(A: Body, B: Body, M, cutoff: float, deadline: float | None = None, chunk: int = 40000,
           max_pairs: int = 1_500_000) -> Prox:
     """Proximity of A (placed in B's frame by the 4x4 M) to B, exact below `cutoff` mm."""
     if A.tree is None or B.tree is None:
         return Prox(math.inf, False)
-    from scipy.spatial import cKDTree
     VA = _xf(M, A.V)
     lo, hi = VA.min(0), VA.max(0)
     gap = np.maximum(0, np.maximum(B.lo - hi, lo - B.hi))
@@ -280,8 +351,7 @@ def query(A: Body, B: Body, M, cutoff: float, deadline: float | None = None, chu
         return Prox(box_gap, False)
     CA = _xf(M, A.C)
     far = max(20.0, 4 * cutoff)                                # beyond this, "at least this far" is enough
-    dist, _ = B.tree.query(CA, k=1, distance_upper_bound=far, workers=-1)
-    dist = np.where(np.isfinite(dist), dist, far)
+    dist = nearest_within(CA, B.C, far, B.tree)
     tlb = np.maximum(0.0, dist - A.r - B.rmax).astype(np.float32)   # each A triangle is at least this far from B
     lb = float(tlb.min())
     ub = float(dist.min())                                     # centroids lie on the mesh: the distance is at most this
@@ -290,33 +360,16 @@ def query(A: Body, B: Body, M, cutoff: float, deadline: float | None = None, chu
     if lb > cutoff or not len(near):
         return _nest(A, B, M, VA, Prox(max(lb, cutoff, box_gap), False, tlb=tlb))
     reach = cut + A.rmax + B.rmax
-    sub = cKDTree(CA[near])
-    sp = sub.sparse_distance_matrix(B.tree, reach, output_type="ndarray")
-    ii, jj, dc = near[sp["i"]], sp["j"].astype(np.int64), sp["v"]
-    plb = dc - A.r[ii] - B.r[jj]                               # per-pair lower bound: bounding spheres ...
-    keep = plb <= cut
-    ii, jj, plb = ii[keep], jj[keep], plb[keep]
-    if len(ii):                                                # ... and bounding boxes, whichever is tighter
-        ua, inv = np.unique(ii, return_inverse=True)
-        ta, tb, tc = _xf(M, A.a[ua]), _xf(M, A.b[ua]), _xf(M, A.c[ua])
-        alo, ahi = np.minimum(np.minimum(ta, tb), tc)[inv], np.maximum(np.maximum(ta, tb), tc)[inv]
-        g = np.maximum(0, np.maximum(B.tlo[jj] - ahi, alo - B.thi[jj]))
-        plb = np.maximum(plb, np.sqrt((g * g).sum(1)))
-        keep = plb <= cut
-        ii, jj, plb = ii[keep], jj[keep], plb[keep]
-    if not len(ii):
+    ta, tb, tc = _xf(M, A.a[near]), _xf(M, A.b[near]), _xf(M, A.c[near])     # each near triangle once
+    si, jj, plb = near_pairs(CA[near], ta, tb, tc, A.r[near], B.C, B.r, B.tlo, B.thi, cut, reach, B.tree)
+    if not len(si):
         return _nest(A, B, M, VA, Prox(max(lb, cutoff), False, tlb=tlb))
-    capped = len(ii) > max_pairs
     rest_lb = math.inf                                         # lower bound of the pairs left out (capped)
-    if capped:
-        o = np.argpartition(plb, max_pairs)
-        rest_lb = float(plb[o[max_pairs]])
-        o = o[:max_pairs]
-        o = o[np.argsort(plb[o], kind="stable")]
-    else:
-        o = np.argsort(plb, kind="stable")
-    ii, jj, plb = ii[o], jj[o], plb[o]
-    tri = lambda e: ((_xf(M, A.a[ii[e]]), _xf(M, A.b[ii[e]]), _xf(M, A.c[ii[e]])), (B.a[jj[e]], B.b[jj[e]], B.c[jj[e]]))
+    if len(si) > max_pairs:
+        rest_lb = float(plb[max_pairs])
+        si, jj, plb = si[:max_pairs], jj[:max_pairs], plb[:max_pairs]
+    ii = near[si]
+    tri = lambda e: ((ta[si[e]], tb[si[e]], tc[si[e]]), (B.a[jj[e]], B.b[jj[e]], B.c[jj[e]]))
 
     # 1. crossings: only triangles whose bounding spheres overlap can cross
     n0 = int(np.searchsorted(plb, 0.0, side="right"))
@@ -435,6 +488,40 @@ class SweepResult:
     seconds: float
 
 
+PAIR_THREADS = 8          # the pairs of one sweep position are compared side by side (FORM_SWEEP_THREADS=1: in turn)
+_pool = None
+_pool_lock = threading.Lock()
+
+
+def _pair_pool():
+    global _pool
+    import os
+    try:
+        n = min(PAIR_THREADS, int(os.environ.get("FORM_SWEEP_THREADS") or PAIR_THREADS))
+    except ValueError:
+        n = PAIR_THREADS
+    if n <= 1:
+        return None
+    with _pool_lock:
+        if _pool is None:
+            from concurrent.futures import ThreadPoolExecutor
+            _pool = ThreadPoolExecutor(n, thread_name_prefix="form-pairs")
+        return _pool
+
+
+def _queries(bodies, F, pairs, cutoff, deadline) -> list:
+    """query() for every pair at one pose, in the pairs' order. The heavy parts (k-d trees, the Rust ports) let go
+    of the GIL, so the pairs of a position run side by side: a gear carrier against a housing and the parts around
+    it was the one sweep the others waited for."""
+    def one(ab):
+        a, b = ab
+        return query(bodies[a], bodies[b], np.linalg.inv(F[b]) @ F[a], cutoff, deadline)
+    pool = _pair_pool() if len(pairs) > 1 else None
+    if pool is None:
+        return [one(ab) for ab in pairs]
+    return list(pool.map(one, pairs))           # results in order; an OutOfTime is raised here
+
+
 def sweep(bodies: dict, frames, pairs: list, values: list, bound, *, tol: float, warn: float, cutoff: float,
           deadline: float, refine: bool = True, min_step: float = 0.5, max_evals: int = 240, on_sample=None,
           hopeless: float = 16.0) -> SweepResult:
@@ -452,9 +539,7 @@ def sweep(bodies: dict, frames, pairs: list, values: list, bound, *, tol: float,
         nonlocal n_eval
         F = frames(v)
         s = Sample(v, "clear", math.inf, True, refined=refined)
-        for a, b in pairs:
-            M = np.linalg.inv(F[b]) @ F[a]
-            r = query(bodies[a], bodies[b], M, cutoff, deadline)
+        for (a, b), r in zip(pairs, _queries(bodies, F, pairs, cutoff, deadline)):
             st = r.state(tol)
             if st in ("gap", "far"):                 # per triangle of the moving body where known, else one number
                 s.lbs[(a, b)] = (np.maximum(r.tlb, r.d) - tol).clip(0) if r.tlb is not None else max(0.0, r.d - tol)
@@ -583,3 +668,81 @@ def _merge(iv):
         else:
             out.append((a, b))
     return out
+
+
+# >>> fast-anything: form.collide.triangle_distance >>>
+# Uses the verified Rust port (.fast/ports/form.collide.triangle_distance, built by scripts/build_native.py), which
+# also holds triangles_cross. FAST_ANYTHING_DISABLE=1 runs the Python above instead.
+# Undo with:  fast-anything disable form.collide.triangle_distance
+def _fast_anything_load():
+    import os, sys
+    if os.environ.get("FAST_ANYTHING_DISABLE"):
+        return None
+    lib = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.fast/lib"))
+    if lib not in sys.path:
+        sys.path.append(lib)
+    try:
+        from fa_form_collide_triangle_distance import triangle_distance, triangles_cross
+    except ImportError:
+        return None
+    return triangle_distance, triangles_cross
+triangle_distance, triangles_cross = _fast_anything_load() or (triangle_distance, triangles_cross)
+del _fast_anything_load
+# <<< fast-anything: form.collide.triangle_distance <<<
+
+# >>> fast-anything: form.collide.near_pairs >>>
+# Uses the Rust port (.fast/ports/form.collide.near_pairs, written by hand and built by scripts/build_native.py like
+# the fast-anything ports). FAST_ANYTHING_DISABLE=1 runs the Python above instead.
+def _fast_anything_load():
+    import os, sys
+    if os.environ.get("FAST_ANYTHING_DISABLE"):
+        return None
+    lib = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.fast/lib"))
+    if lib not in sys.path:
+        sys.path.append(lib)
+    try:
+        from fa_form_collide_near_pairs import near_pairs
+    except ImportError:
+        return None
+    return near_pairs
+near_pairs = _fast_anything_load() or near_pairs
+del _fast_anything_load
+# <<< fast-anything: form.collide.near_pairs <<<
+
+# >>> fast-anything: form.collide.nearest_within >>>
+# Uses the Rust port (.fast/ports/form.collide.nearest_within, written by hand and built by scripts/build_native.py like
+# the fast-anything ports). FAST_ANYTHING_DISABLE=1 runs the Python above instead.
+def _fast_anything_load():
+    import os, sys
+    if os.environ.get("FAST_ANYTHING_DISABLE"):
+        return None
+    lib = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.fast/lib"))
+    if lib not in sys.path:
+        sys.path.append(lib)
+    try:
+        from fa_form_collide_nearest_within import nearest_within
+    except ImportError:
+        return None
+    return nearest_within
+nearest_within = _fast_anything_load() or nearest_within
+del _fast_anything_load
+# <<< fast-anything: form.collide.nearest_within <<<
+
+# >>> fast-anything: form.collide.inside >>>
+# Uses the Rust port (.fast/ports/form.collide.inside, written by hand and built by scripts/build_native.py like
+# the fast-anything ports). FAST_ANYTHING_DISABLE=1 runs the Python above instead.
+def _fast_anything_load():
+    import os, sys
+    if os.environ.get("FAST_ANYTHING_DISABLE"):
+        return None
+    lib = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.fast/lib"))
+    if lib not in sys.path:
+        sys.path.append(lib)
+    try:
+        from fa_form_collide_inside import inside
+    except ImportError:
+        return None
+    return inside
+inside = _fast_anything_load() or inside
+del _fast_anything_load
+# <<< fast-anything: form.collide.inside <<<

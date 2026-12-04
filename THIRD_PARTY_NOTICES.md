@@ -125,9 +125,9 @@ Not bundled and not installed by the app: a person who wants them installs the e
 ## Native speed-ups
 
 A few pure-Python hot spots have Rust versions in `.fast/ports/` (the renderer's z-buffer, the STL screen, the
-primitive fits' Jacobian, closest points on triangles). `scripts/build_native.py` builds them into `.fast/lib`, the
-packaged app carries the built libraries, and each module keeps its Python and uses it whenever the library is not
-there (or `FAST_ANYTHING_DISABLE=1` is set).
+primitive fits' Jacobian, closest points on triangles, the assembly checks' proximity queries).
+`scripts/build_native.py` builds them into `.fast/lib`, the packaged app carries the built libraries, and each module
+keeps its Python and uses it whenever the library is not there (or `FAST_ANYTHING_DISABLE=1` is set).
 
 - **fast-anything** 0.9.2 (https://github.com/EL4CTEO/fast-anything). Licence: MIT, Copyright (c) 2026 EL4CTEO.
   The tool that profiled the workloads, recorded real calls, generated each port's crate skeleton and the short block

@@ -1613,15 +1613,20 @@ def _export_parts(model, out: Path, name: str, orientation="as_modelled", tol=0.
     return res
 
 
+INSTANCE_MIN_SOLIDS = 16   # fewer solids: the exports and walls take each one as it is (finding copies costs more)
+
+
 def _instance_groups(model):
     """The design's solids as groups of identical parts (form/instances.py), cached on the model; None when there are
-    no copies to share (one solid, or every solid different): the export then writes the shape as it is."""
+    no copies to share (one solid, or every solid different), or fewer than INSTANCE_MIN_SOLIDS solids: the export
+    then writes the shape as it is. On a 9-solid vise the search added 0.3 s to a 2.1 s export and found one copy; on a
+    25-solid gearbox the exports took 23 s instead of 26 and the walls 8.5 s instead of 17."""
     if "_instances" not in model:
         from . import instances
         groups = None
         try:
             solids = list(model["shape"].solids())
-            if len(solids) >= instances.MIN_SOLIDS and instances.enabled():
+            if len(solids) >= max(instances.MIN_SOLIDS, INSTANCE_MIN_SOLIDS) and instances.enabled():
                 g = instances.find(solids)
                 groups = g if instances.saves(g) else None
         except Exception:                              # noqa: BLE001 - not found: the export writes every solid

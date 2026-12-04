@@ -53,7 +53,9 @@ def native(ext: str, name: str):
 
 PORTED = (("form.render", "_raster"), ("form.recon.fit", "_jacobian"),
           ("form.recon.distance", "closest_on_triangles"), ("form.mesh_audit", "audit"),
-          ("form.recon.distance", "nearest_in_boxes"))
+          ("form.recon.distance", "nearest_in_boxes"), ("form.collide", "triangle_distance"),
+          ("form.collide", "triangles_cross"), ("form.collide", "near_pairs"), ("form.collide", "nearest_within"),
+          ("form.collide", "inside"))
 
 FALLBACK = r"""
 import importlib.abc, json, sys
@@ -399,6 +401,163 @@ class Audit(unittest.TestCase):
         self.same(s, bed=(180, 180, float("inf")))
         self.same(s, margin=-1)
         self.same(s, expected_size=[1, 2])
+
+
+def _soup(rng, n, spread=10.0, size=1.0):
+    """n random triangles in a box `spread` wide, each about `size` across."""
+    a = rng.uniform(-spread / 2, spread / 2, size=(n, 3))
+    return a, a + rng.normal(size=(n, 3)) * size, a + rng.normal(size=(n, 3)) * size
+
+
+class TriangleDistance(unittest.TestCase):
+    """form.collide.triangle_distance and triangles_cross: row-wise distance with the closest points, and crossing.
+    The same bits as the Python (its dot products are summed left to right for that), ties included."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.py = staticmethod(python_original("form.collide", "triangle_distance"))
+        cls.pyx = staticmethod(python_original("form.collide", "triangles_cross"))
+        cls.rs = native("fa_form_collide_triangle_distance", "triangle_distance")
+        cls.rsx = native("fa_form_collide_triangle_distance", "triangles_cross")
+
+    def setUp(self):
+        if self.rs is None:
+            self.skipTest("native library not built (scripts/build_native.py)")
+
+    def check(self, A, B):
+        with np.errstate(all="ignore"):
+            a, ax = self.py(A, B), self.pyx(A, B)
+        b, bx = self.rs(A, B), self.rsx(A, B)
+        for x, y in zip(a, b):
+            self.assertTrue(same_floats(x, y), "distances or closest points differ")
+        self.assertTrue(np.array_equal(ax, bx), "crossings differ")
+
+    def test_random_pairs_near_and_crossing(self):
+        rng = np.random.default_rng(11)
+        n = 40_000                                   # several threads
+        self.check(_soup(rng, n, 3.0), _soup(rng, n, 3.0))
+
+    def test_shared_corners_parallel_and_degenerate(self):
+        z, x, y = np.zeros(3), np.array([1.0, 0, 0]), np.array([0.0, 1, 0])
+        A = tuple(np.array(v, float) for v in ([z, z, z, x], [x, x, z, x], [y, y, z, x]))
+        B = tuple(np.array(v, float) for v in ([z, z + [0, 0, 1], z, [np.nan, 0, 0]], [x, x + [0, 0, 1], z, x],
+                                                [y, y + [0, 0, 1], z, y]))
+        self.check(A, B)
+        e = np.zeros((0, 3))
+        self.check((e, e, e), (e, e, e))
+
+
+class NearPairs(unittest.TestCase):
+    """form.collide.near_pairs: the triangle pairs that can be within the cut, with their lower bounds, sorted."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.py = staticmethod(python_original("form.collide", "near_pairs"))
+        cls.rs = native("fa_form_collide_near_pairs", "near_pairs")
+
+    def setUp(self):
+        if self.rs is None:
+            self.skipTest("native library not built (scripts/build_native.py)")
+
+    def args(self, rng, na, nb, spread, cut):
+        ta, tb, tc = _soup(rng, na, spread, 0.4)
+        sa, sb, sc = _soup(rng, nb, spread, 0.4)
+        CA, BC = (ta + tb + tc) / 3, (sa + sb + sc) / 3
+        rA = np.sqrt(np.max([((v - CA) ** 2).sum(1) for v in (ta, tb, tc)], axis=0))
+        Br = np.sqrt(np.max([((v - BC) ** 2).sum(1) for v in (sa, sb, sc)], axis=0))
+        lo, hi = np.minimum(np.minimum(sa, sb), sc), np.maximum(np.maximum(sa, sb), sc)
+        return CA, ta, tb, tc, rA, BC, Br, lo, hi, cut, cut + rA.max() + Br.max()
+
+    def check(self, args):
+        a, b = self.py(*args), self.rs(*args)
+        for x, y in zip(a, b):
+            self.assertTrue(same_floats(x, y), "pairs differ")
+        return a
+
+    def test_dense_and_sparse(self):
+        rng = np.random.default_rng(3)
+        got = self.check(self.args(rng, 20_000, 30_000, 40.0, 0.5))
+        self.assertGreater(len(got[0]), 1000)
+        self.assertTrue(np.all(np.diff(got[2]) >= 0))
+        self.check(self.args(rng, 500, 800, 400.0, 2.0))         # far apart: few or none
+
+    def test_ties_sort_by_triangle(self):
+        rng = np.random.default_rng(4)
+        args = list(self.args(rng, 300, 300, 5.0, 1.0))
+        for k in (1, 2, 3):                                       # every A triangle the same: one lower bound per B
+            args[k] = np.repeat(args[k][:1], 300, axis=0)
+        args[0] = (args[1] + args[2] + args[3]) / 3
+        args[4] = np.repeat(args[4][:1], 300)
+        si, jj, lb = self.check(tuple(args))
+        self.assertGreater(len(si), 300)
+
+    def test_empty(self):
+        e, r = np.zeros((0, 3)), np.zeros(0)
+        rng = np.random.default_rng(1)
+        full = self.args(rng, 10, 10, 5.0, 1.0)
+        self.check((e, e, e, e, r) + full[5:])
+        self.check(full[:5] + (e, r, e, e) + full[9:])
+
+
+class NearestWithin(unittest.TestCase):
+    """form.collide.nearest_within: each point's distance to the nearest of a set, capped at far."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.py = staticmethod(python_original("form.collide", "nearest_within"))
+        cls.rs = native("fa_form_collide_nearest_within", "nearest_within")
+
+    def setUp(self):
+        if self.rs is None:
+            self.skipTest("native library not built (scripts/build_native.py)")
+
+    def check(self, P, Q, far):
+        a, b = self.py(P, Q, far), self.rs(P, Q, far)
+        self.assertTrue(same_floats(a, b), "distances differ")
+        return a
+
+    def test_surface_points_near_far_and_ties(self):
+        rng = np.random.default_rng(8)
+        u = rng.uniform(0, 2 * np.pi, (60_000, 2))
+        Q = np.c_[30 * np.cos(u[:, 0]), 30 * np.sin(u[:, 0]), 10 * u[:, 1]]          # a hollow drum's wall
+        P = rng.uniform(-45, 45, (50_000, 3))
+        d = self.check(P, Q, 20.0)
+        self.assertTrue(0 < (d == 20.0).sum() < len(d))
+        g = np.array([[x, y, 0.0] for x in range(-5, 6) for y in range(-5, 6)])      # equidistant neighbours
+        self.check(g + 0.5, g, 3.0)
+        self.check(P, Q, 20.0)                                                       # the cached tree
+        self.check(P[:10], Q[::-1].copy(), 20.0)                                     # another set, another tree
+
+    def test_empty(self):
+        e = np.zeros((0, 3))
+        self.assertEqual(len(self.check(e, np.ones((4, 3)), 5.0)), 0)
+        self.assertTrue(np.all(self.check(np.ones((3, 3)), e, 5.0) == 5.0))
+
+
+class Inside(unittest.TestCase):
+    """form.collide.inside: ray parity on a body's closed mesh."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.py = staticmethod(python_original("form.collide", "inside"))
+        cls.rs = native("fa_form_collide_inside", "inside")
+
+    def setUp(self):
+        if self.rs is None:
+            self.skipTest("native library not built (scripts/build_native.py)")
+
+    def test_a_box_inside_outside_and_on_it(self):
+        from form import collide
+        V = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], float) * 10
+        F = np.array([[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5],
+                      [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]])
+        body = collide.Body(V, F, 0.05)
+        rng = np.random.default_rng(2)
+        pts = np.r_[rng.uniform(-5, 15, (3000, 3)), V, [[5, 5, 5], [5, 5, 10], [np.nan, 0, 0]]]
+        a, b = self.py(body, pts), self.rs(body, pts)
+        self.assertTrue(np.array_equal(a, b))
+        self.assertTrue(a[-3])                                         # the centre
+        self.assertEqual(len(self.rs(body, np.zeros((0, 3)))), 0)
 
 
 if __name__ == "__main__":
