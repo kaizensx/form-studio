@@ -399,7 +399,8 @@ def render_png(view_data: dict, features: list, view: str = "iso", highlight: st
     for r_i, row in enumerate(rows):
         y = Hh - 28 - (len(rows) - 1 - r_i) * 20
         for k, label, x in row:
-            c = tuple(int(v) for v in (base[k]))
+            own = has[F == k]              # a feature drawn in its own colour (an appearance zone) shows it here
+            c = tuple(int(v) for v in (mapped[F == k][0] if own.size and own.all() and k != hl else base[k]))
             d.rectangle([x, y, x + 12, y + 12], fill=c, outline=INK)
             d.text((x + 17, y - 1), label, fill=INK if (hl is None or k == hl) else MUTED, font=f_small)
     # scale bar: a round length near 1/5 of the image width
