@@ -298,10 +298,15 @@ def project(st, p: dict, copies: int = 1, overrides: dict | None = None, with_ma
     """Cost of the project's current slice (raises StudioError if there is none)."""
     from . import toolpath
     from .studio import StudioError
+    from . import purpose as purpose_mod
+    if purpose_mod.of(p) != "print":         # a model or a game asset is never sliced: run_pipeline cannot help
+        raise StudioError("This design is not for 3D printing, so it is not sliced and has no print cost.",
+                          "cost_compare(project) gives a cost by process (CNC, laser, sheet metal, moulding, printing "
+                          "services), from the solid.", status=409)
     key = st.keys(p)["slice"]
     meta = st.read(p, "slice", key)
     if not meta:
-        raise StudioError("There is no current slice to cost.", "Run the pipeline first (form run <project>).", status=409)
+        raise StudioError("There is no current slice to cost.", "Run the pipeline first: run_pipeline(project) (MCP), or `form run <project>` (CLI).", status=409)
     settings = toolpath.gcode_settings(st.apath(p, "slice", key) / meta["gcode"])
     prefs = load_prefs(st.cfg)
     out = estimate(meta, settings, prefs, copies, overrides)

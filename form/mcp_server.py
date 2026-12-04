@@ -50,7 +50,7 @@ more revision (refine_design undoes it). Rules: design_rules; a failing feature:
 (exports, checks, proof): get_job.
 
 Rules:
-- Units: mm, degrees, grams. Change only parameters describe_recipe lists; commit with expect_head.
+- Units: mm, degrees, grams. Change only parameters get_project lists; commit with expect_head.
 - Provenance is evidence: "measured" only for a number the user measured and gave. Never invent physical results;
   record_physical_result is only for what the user reports.
 - A slice is a simulation; fit yield is a model.
@@ -180,6 +180,10 @@ def _bench(path: str = "") -> str | None:
 MESSAGE_MAX = 1200          # characters of an error's message a tool returns: a refusal is short and names what to do
 REPEAT_S = 900.0            # the same refusal again within this time is said to be the same
 
+import contextvars as _cv
+#: the tool being called and a digest of its arguments: a refusal repeats only for the same call (form/mcp_server.py)
+_CALL: _cv.ContextVar[str] = _cv.ContextVar("form_mcp_call", default="")
+
 
 def _fail(e: StudioError) -> ToolError:
     """An engine error as a tool error: the message, the hint, the details. A message longer than MESSAGE_MAX is cut
@@ -202,8 +206,9 @@ def _fail(e: StudioError) -> ToolError:
     now = time.time()
     for k in [k for k, (_n, t) in seen.items() if now - t > REPEAT_S]:
         del seen[k]
-    n = seen.get(msg, (0, now))[0] + 1
-    seen[msg] = (n, now)
+    key = _CALL.get() + "\x00" + msg          # the same tool with the same arguments, refused the same way
+    n = seen.get(key, (0, now))[0] + 1
+    seen[key] = (n, now)
     again = (f"\nThis is the same refusal as {'before' if n == 2 else f'the last {n - 1} times'}: the same call will fail "
              "again. Do what the hint says, or change the input.") if n > 1 else ""
     return ToolError(msg + (f"\nHint: {hint}" if hint else "") + again + (f"\nDetails: {details}" if details else ""))
@@ -225,6 +230,24 @@ async def _run(fn, *a, **kw):
             crash.record_exception(e, "mcp")
             raise
     return await anyio.to_thread.run_sync(call)
+
+
+def _file_arg(arg: str) -> Path | None:
+    """project_or_file: the file it names (quotes and file:// taken off), None for a project id. A path that is not
+    there is refused as a missing file, never looked up as a project ("Unknown project." would hide the typo)."""
+    from . import formats
+    s = formats.clean_path(arg)
+    src = Path(s).expanduser()
+    if src.suffix and src.is_file():
+        return src
+    if formats.looks_like_path(s) or src.is_absolute():
+        if src.is_dir():
+            raise StudioError(f"{src} is a folder, not a file.", "Give one mesh file in it, or files=[paths] for the "
+                              "parts of one product.")
+        raise StudioError(f"There is no file at {src}.", "Give the absolute path of the mesh file (for example "
+                          "/Users/me/Downloads/part.stl or C:\\Users\\me\\Downloads\\part.stl); a project id "
+                          "reconstructs that project's imported mesh.")
+    return None
 
 
 def _origin(ctx: Context | None) -> str:
@@ -336,7 +359,7 @@ def _purpose(purpose: str | None) -> str | None:
 PRINT_TOOLS = ("choose_printer", "plate_plan", "pack_plate", "print_simulation", "slice_test_piece", "set_print_setup",
                "open_in_slicer")
 PRINTING_OFF = ("printing is off; enable it in Settings (Set up for › 3D printing). Form Studio still designs, checks "
-                "and exports this as a 3D model (STEP, STL, 3MF, OBJ, GLB).")
+                "and exports this as a 3D model (STEP, STL, OBJ, GLB; a release adds a 3MF).")
 
 
 def _printing_on() -> bool:
@@ -545,6 +568,10 @@ def _explained(fn):
 
     @functools.wraps(fn)
     async def run(*a, **kw):
+        import hashlib
+        args = {k: v for k, v in kw.items() if k != "ctx"}
+        digest = hashlib.sha256(json.dumps([a, args], sort_keys=True, default=str).encode()).hexdigest()[:12]
+        token = _CALL.set(f"{name}:{digest}")
         try:
             return await fn(*a, **kw)
         except Exception as e:
@@ -552,6 +579,12 @@ def _explained(fn):
             from mcp.shared.exceptions import MCPError
             if isinstance(e, (MCPServerError, MCPError)):     # a deliberate refusal, or the protocol's own
                 raise
+            if isinstance(e, StudioError):            # an engine refusal raised outside _run keeps its own hint
+                raise _fail(e) from e
+            if isinstance(e, RecipeError):
+                pub = e.public()
+                raise _fail(StudioError(pub.pop("message"), pub.pop("hint", ""),
+                                        **{k: v for k, v in pub.items() if v})) from e
             text = " ".join(str(e).split())[:MESSAGE_MAX // 2] or "(no message)"
             inside = _internal(e)
             if inside:
@@ -560,6 +593,8 @@ def _explained(fn):
             raise ToolError(f"{name} could not use this input: {type(e).__name__}: {text}\nHint: Read "
                             f"{INPUT_GUIDES.get(name, 'its description')}, change the input and call again; the same "
                             "input fails the same way.") from e
+        finally:
+            _CALL.reset(token)
     return run
 
 
@@ -621,6 +656,7 @@ def build() -> MCPServer:
                 "print_tools": list(PRINT_TOOLS),
                 "modules": _modules(st.cfg),
                 "workflow": OVERVIEW_WORKFLOW,
+                **({"settings_problem": st.cfg["_error"]} if st.cfg.get("_error") else {}),
             }
             if not env["purpose"]["printing"]:      # printing is off (the default): no printer talk at all
                 out.pop("printer"); out.pop("calibration_profile"); out.pop("print_tools")
@@ -642,6 +678,7 @@ def build() -> MCPServer:
                     "software": [{k: r[k] for k in ("id", "label", "why", "level", "status", "detail", "size", "installable", "manual")}
                                  | {"commands": (r["plan"] or {}).get("commands", [])} for r in rows],
                     **installer.summary(rows),
+                    **({"settings_problem": studio().cfg["_error"]} if studio().cfg.get("_error") else {}),
                     "tell_the_user": "Form Studio's app installs these under Settings, Modules. Headless: `form install <id>`, "
                                      "or install_software(id, confirm=True) after the user agrees to the command shown."}
         return await _run(go)
@@ -694,10 +731,16 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RO)
     async def describe_recipe(recipe: str) -> dict:
-        """Describe a recipe's parameters. Parameters (unit, range, group, the feature each one drives), features and what the recipe checks."""
+        """Describe a recipe's parameters. Parameters (unit, range, group, the feature each one drives), features and what the recipe checks.
+        recipe: a built-in recipe id, the src:/scad: id get_design_source shows, or a project id (its head's design)."""
         st = studio()
         if recipe not in st.recipes:
-            raise ToolError(f"Unknown recipe “{recipe}”. Known: {', '.join(st.recipes.builtins())}.")
+            try:
+                p = st.load(recipe)                     # a project id: the design its head is built from
+            except StudioError:
+                raise ToolError(f"Unknown recipe “{recipe}”. Known: {', '.join(st.recipes.builtins())}. For a design "
+                                "written as code, pass its project id, or read get_project's parameters.") from None
+            recipe = st.rid(p)
         r = st.recipes[recipe]
         pub = r.public()
         return {"id": r.id, "title": r.title, "summary": r.summary, "category": r.category, "tags": list(r.tags),
@@ -2687,10 +2730,19 @@ def build() -> MCPServer:
         return await _run(go)
 
     @mcp.tool(annotations=RW)
-    async def remove_feature(project: str, feature_id: str, expect_head: int | None = None) -> dict:
+    async def remove_feature(project: str, feature_id: str = "", expect_head: int | None = None,
+                             feature: str = "") -> dict:
         """Remove a feature as a new revision: a standard feature added with add_feature ("boss_1", "hook_1"), or any
-        feature of a FeatureDesign (its method goes; the features before it load from their checkpoints)."""
+        feature of a FeatureDesign (its method goes; the features before it load from their checkpoints).
+        feature: the same as feature_id (the name the other feature tools use)."""
         st = studio()
+        if feature and feature_id and feature != feature_id:
+            raise ToolError(f"feature “{feature}” and feature_id “{feature_id}” name different features. "
+                            "Hint: give one of them.")
+        feature_id = feature_id or feature
+        if not feature_id:
+            raise ToolError("Name the feature to remove. Hint: remove_feature(project, feature=\"slot\"); "
+                            "get_project lists the features.")
         def go():
             from . import feature_helpers as fh
             return fh.remove(st, st.load(project), feature_id, expect_head, origin="agent")
@@ -2972,13 +3024,20 @@ def build() -> MCPServer:
         "strength" in the result lists every candidate solved with its numbers and evidence, and only those count as
         feasible. fea.safety_factor is the lower value (stated error applied); not an objective."""
         st = studio()
+        goals = [k for k in (objective or {}) if k in ("minimize", "maximize")]
+        if len(objective or {}) != 1 or len(goals) != 1 or not isinstance(objective[goals[0]], str) or not objective[goals[0]]:
+            raise ToolError("objective needs exactly one of minimize or maximize, naming a metric. "
+                            "Hint: objective={\"minimize\": \"solid_mass_g\"} or {\"maximize\": \"statics.safety_factor\"}.")
+        if not isinstance(vary, list) or not 1 <= len(vary) <= 4 or not all(isinstance(x, dict) and x.get("key") for x in vary):
+            raise ToolError("vary needs 1 to 4 parameters, each with key, min and max. "
+                            "Hint: vary=[{\"key\": \"wall\", \"min\": 1.6, \"max\": 4}]; get_project lists the keys.")
         def go():
             from . import optimize as opt
             p = st.load(project)
             try:
                 return opt.run(st, p, vary, objective, constraints or [], budget, study=study)
             except (opt.OptimizeError, KeyError) as e:
-                raise StudioError(str(e).strip("'"), "Check parameter keys with describe_recipe.")
+                raise StudioError(str(e).strip("'"), "get_project lists this design's parameter keys and ranges.")
         act(project, "search", f"Searching: {next(iter(objective))} {next(iter(objective.values()))}"
             + (f" with {', '.join(constraints)}" if constraints else ""), ctx)
         res = await _run(go)
@@ -3172,8 +3231,8 @@ def build() -> MCPServer:
         from .recon import compare as recon_compare
 
         def go():
-            src = Path(project_or_file).expanduser()
-            if not (src.suffix and src.is_file()):
+            src = _file_arg(project_or_file)
+            if src is None:
                 p = st.load(project_or_file)
                 meshes = [r["file"] for r in st.references(p) if r.get("format") != "step"]
                 if not meshes:
@@ -3261,8 +3320,8 @@ def build() -> MCPServer:
             if not project_or_file:
                 raise StudioError("Give the mesh to reconstruct.", "project_or_file=<absolute path>, or files=[paths] "
                                   "for the parts of one product.")
-            src = Path(project_or_file).expanduser()
-            if src.suffix and src.is_file():
+            src = _file_arg(project_or_file)
+            if src is not None:
                 return st.reconstruct(src, **one)
             p = st.load(project_or_file)
             meshes = [r["file"] for r in st.references(p) if r.get("format") != "step"]

@@ -164,6 +164,8 @@ def remove(st, p, mark_id: str, expect_head=None, origin="you") -> dict:
     marks = split(_python_source(st, p))[1]
     left = [m for m in marks if m.get("id") != mark_id]
     if len(left) == len(marks):
-        raise _err(f"No text “{mark_id}” on this design.", "List them with `form engrave <project> --list`.")
+        ids = ", ".join(str(m.get("id")) for m in marks)
+        raise _err(f"No text “{mark_id}” on this design." + (f" Its text: {ids}." if ids else " It has no text."),
+                   "get_design_source shows each text block with its id (CLI: `form engrave <project> --list`).")
     gone = next(m for m in marks if m.get("id") == mark_id)
     return _commit(st, p, left, f"Removed text “{gone['text']}”", expect_head, origin)

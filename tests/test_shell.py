@@ -229,7 +229,8 @@ class Cli(Base):
         self.assertTrue(Path(out["trash"]).is_dir())
         self.assertNotIn("cli-second", self.ids())
         rc, out = self.cli("delete", "no-such-project")
-        self.assertEqual((rc, out["error"]["message"]), (2, "Unknown project."))
+        self.assertEqual((rc, out["error"]["message"]), (2, "Unknown project “no-such-project”."))
+        self.assertIn("search_projects", out["error"]["hint"])
 
 
 class McpTools(unittest.TestCase):

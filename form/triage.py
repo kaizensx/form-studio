@@ -459,6 +459,18 @@ def assess_brep(path: Path) -> dict:
     return _cad_out(path, facts, solids, faces, "An OpenCASCADE BREP file", None)
 
 
+def step_complete(path: Path) -> bool:
+    """Does a STEP file end as STEP files end (END-ISO-10303-21;)? A download or copy cut short does not."""
+    try:
+        with Path(path).open("rb") as fh:
+            fh.seek(0, 2)
+            n = fh.tell()
+            fh.seek(max(0, n - 4096))
+            return b"END-ISO-10303-21" in fh.read().upper()
+    except OSError:
+        return True                               # unreadable here: the reader that follows says why
+
+
 def assess_step(path: Path) -> dict:
     """A STEP file, read as text (no kernel): solids, faces, units, product names."""
     head = b""
@@ -480,6 +492,14 @@ def assess_step(path: Path) -> dict:
                 elif re.search(rb"CONVERSION_BASED_UNIT\(\s*'INCH'", blob, re.I):
                     unit = "inch"
             head = chunk[-64:]
+    if not step_complete(path):
+        return {"input": {"kind": "cad", "path": str(path)}, "facts": {"file": path.name, "format": "step", "bytes": size,
+                                                                     "complete": False},
+                "class": None, "route": "unknown", "prepare": [], "alternates": [], "ask": None,
+                "why": f"{path.name} is cut short: a STEP file ends with END-ISO-10303-21; and this one does not "
+                       "(an interrupted download or copy).",
+                "cannot": ["Reading a STEP file that is incomplete."],
+                "steps": ["Download or export the file again, then triage it again."]}
     solids = counts["MANIFOLD_SOLID_BREP"] + counts["BREP_WITH_VOIDS"]
     facts = {"file": path.name, "format": "step", "bytes": size, "solids": solids, "faces": counts["ADVANCED_FACE"],
              "products": counts["PRODUCT("], "units": {"units": unit or "unknown", "source": "the file" if unit else "not stated"},
@@ -599,12 +619,19 @@ def assess_archive(path: Path, tolerance: float = 0.02) -> dict:
 def _word_route(text: str, intent: str = "") -> dict:
     t = text.strip()
     nums = re.findall(r"\d+(?:[.,]\d+)?\s*(?:mm|cm|m\b|in\b|inch|\"|°|deg|M\d)", t, re.I) + re.findall(r"\bM\d{1,2}\b", t)
-    precise = len(nums) >= 2
-    facts = {"words": len(t.split()), "dimensions_stated": len(nums)}
+    count = len(nums)
+    try:                                     # what design_brief reads: "80 x 60 x 20 mm", "4 x Ø5.2", "Ø30 bore"
+        from . import contract
+        per = {"bbox": 3, "bolt_circle": 2, "pattern": 2}
+        count = max(count, sum(per.get(c.get("kind"), 1) for c in contract.chips(t).get("chips") or []))
+    except Exception:                        # noqa: BLE001  the brief's reader is a help here, never a failure
+        pass
+    precise = count >= 2
+    facts = {"words": len(t.split()), "dimensions_stated": count}
     if precise:
         return {"input": {"kind": "text"}, "facts": facts, "class": None, "route": "describe", "prepare": [],
                 "alternates": ["concepts"], "ask": None, "cannot": [],
-                "why": f"The words give {len(nums)} dimensions: a specification to build, not an open idea.",
+                "why": f"The words give {count} dimensions: a specification to build, not an open idea.",
                 "steps": ["design_brief (the numbers become a checked contract)", "design_guide -> create_design",
                           "get_project: the proof sheet"]}
     return {"input": {"kind": "text"}, "facts": facts, "class": None, "route": "concepts", "prepare": [],
@@ -662,7 +689,7 @@ def assess_raster_drawing(path: Path) -> dict | None:
 def triage(source, intent: str = "", tolerance: float = 0.02) -> dict:
     """Assess anything the person brings and choose the route. source: a file path, a link, or their words."""
     t0 = time.perf_counter()
-    s = str(source or "").strip()
+    s = formats.clean_path(source)          # "quoted", file:///… : the same file however it was copied
     out = None
     if re.match(r"^https?://", s, re.I):
         out = {"input": {"kind": "link", "url": s}, "facts": {}, "class": None, "route": "link", "prepare": [],
@@ -672,7 +699,17 @@ def triage(source, intent: str = "", tolerance: float = 0.02) -> dict:
                          "triage(the file it saved) and follow that route"]}
     else:
         p = Path(s).expanduser() if s and "\n" not in s and len(s) < 1024 else None
-        if p is not None and p.is_file():
+        try:
+            is_dir = p is not None and ("/" in s or "\\" in s or s.startswith("~")) and p.is_dir()
+        except OSError:
+            is_dir = False
+        if is_dir:
+            out = {"input": {"kind": "folder", "path": str(p)}, "facts": {}, "class": None, "route": "unknown",
+                   "prepare": [], "alternates": [], "ask": None,
+                   "why": f"{p} is a folder, not a file.", "cannot": ["Reading a whole folder at once."],
+                   "steps": ["Give one file in it (its absolute path), or a zip of the folder; several files of one "
+                             "product: reconstruct(files=[paths])."]}
+        elif p is not None and p.is_file():
             ext = p.suffix.lower()
             if ext in MESH:
                 try:

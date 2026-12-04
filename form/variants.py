@@ -62,7 +62,8 @@ def save(st, p: dict, name: str, values: dict | None = None, rev: int | None = N
                               "Check that revision out first, then save the variant.")
         unknown = [k for k in (values or {}) if k not in base["values"]]
         if unknown:
-            raise StudioError("Unknown parameter(s): " + ", ".join(unknown) + ".", "List valid keys with describe_recipe or `form recipe <id>`.")
+            from .studio import unknown_params
+            raise unknown_params(unknown, base["values"])
         vals = st._validate(rid, {**base["values"], **{k: float(v) for k, v in (values or {}).items()}})
         st._k("summary", key="pv-" + H(rid, vals), recipe_id=rid, values=vals, tol=0.1, p=p)      # it must build
         vid = _slug(name)

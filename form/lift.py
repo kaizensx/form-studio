@@ -420,6 +420,21 @@ def lift(source: str, feature: str | None = None) -> dict:
                 "unit": s.unit, "group": "form", "feature": s.fid if s.fid != "setup" else "",
                 "doc": f"{MARK} {s.fid} wrote {s.text}"}
         out = edits._insert_param(out, spec)
+    # a parameter this lift made before whose number was written again outside the range it was given: the range
+    # comes from the new number, by the same rule as a new site (nobody declared the old range; the lift did)
+    for s in sites:
+        if s.key not in old:
+            continue
+        f = edits._param_fields(old[s.key]["call"])
+        try:
+            lo, hi = (float(ast.literal_eval(f["min"])), float(ast.literal_eval(f["max"])))
+        except (KeyError, ValueError, TypeError, SyntaxError):
+            continue                                     # a limit written as an expression: the build validates it
+        v = float(s.value)
+        if lo - 1e-9 <= v <= hi + 1e-9:
+            continue
+        out = edits._set_param(out, {"param": s.key, "default": s.value, "min": min(s.lo, v, lo),
+                                     "max": max(s.hi, v, hi), "doc": f"{MARK} {s.fid} wrote {s.text}"}, {})
     ast.parse(out)
     return {"source": out, "params": [s.key for s in new_params], "values": values, "skipped": skipped}
 

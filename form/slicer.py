@@ -224,9 +224,12 @@ def set_kind(cfg: dict, kind: str) -> dict:
     if kind != "auto" and kind not in SLICERS:
         raise SlicerBlocked(f"Unknown slicer kind “{kind}”. Known: auto, {', '.join(SLICERS)}.")
     path = config_target(cfg)
-    old = path.read_text(encoding="utf-8") if path.exists() else ""
+    old = path.read_text(encoding="utf-8-sig") if path.exists() else ""
     new = set_kind_text(old or "# Form Studio configuration (written by Form Studio)\n", kind)
-    before = tomllib.loads(old) if old else {}
+    try:
+        before = tomllib.loads(old) if old else {}
+    except ValueError as e:                     # a file that does not read is never rewritten (form/config.py)
+        raise SlicerBlocked(f"{path} is not valid TOML, so Form Studio will not edit it: {e}") from None
     after = tomllib.loads(new)
     a, b = dict(after), dict(before)
     a_s, b_s = dict(a.pop("slicer", {})), dict(b.pop("slicer", {}))

@@ -404,7 +404,8 @@ def op_model_pick(key, recipe_id, values, kind, picks, opts=None, tol=0.05):
                 info["radius_mm"] = q["r"]
             rows.append(info)
         if not rows:
-            raise RecipeError(f"A {kind} needs at least one picked edge", "", "Pick the edges to round.")
+            raise RecipeError(f"A {kind} needs at least one picked edge", "", "Pick the edges to round; an agent passes "
+                              "picks=[{\"at\": [x, y, z]}], a point on each edge.")
         out["edges"] = rows
         out["shortest_mm"] = min(r["length_mm"] for r in rows)
     elif kind in ("hole", "shell"):
@@ -412,7 +413,8 @@ def op_model_pick(key, recipe_id, values, kind, picks, opts=None, tol=0.05):
             if kind == "shell":
                 out["face"] = None
                 return out
-            raise RecipeError("A hole needs a picked face", "", "Click the flat face to drill into.")
+            raise RecipeError("A hole needs a picked face", "", "Click the flat face to drill into; an agent passes "
+                              "picks=[{\"at\": [x, y, z]}], a point on that face (analyze_selection returns one).")
         at = picks[0].get("at") or [0, 0, 0]
         d, f = _nearest_face(body, at)
         if d > 0.5:

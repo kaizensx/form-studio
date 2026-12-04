@@ -302,7 +302,7 @@ def project_parts(st, p: dict, work: Path) -> list:
     ex = st.read(p, "exports", keys["exports"])
     if not ex:
         from .studio import StudioError
-        raise StudioError("There is no current exported model.", "Run the pipeline first (form run <project>).", status=409)
+        raise StudioError("There is no current exported model.", "Run the pipeline first: run_pipeline(project) (MCP), or `form run <project>` (CLI).", status=409)
     stl = st.apath(p, "exports", keys["exports"]) / ex["files"]["stl"]["name"]
     look = looks.resolved(p, "")
     return [{"id": p["id"], "label": p["name"], "stl": str(stl), "size": list(ex.get("print_bbox") or [0, 0, 0]),
@@ -358,7 +358,7 @@ def for_project(st, p: dict) -> dict:
     keys = st.keys(p)
     ch = st.read(p, "checks", keys["checks"])
     if not ch:
-        raise StudioError("The checks have not been produced for this revision.", "Run the pipeline first (form run <project>).",
+        raise StudioError("The checks have not been produced for this revision.", "Run the pipeline first: run_pipeline(project) (MCP), or `form run <project>` (CLI).",
                           status=409)
     pe = st.printer_env(p)
     parts = ch.get("parts") or []

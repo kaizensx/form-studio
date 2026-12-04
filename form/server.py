@@ -440,10 +440,14 @@ def make_handler(st: Studio):
                 if not job:
                     raise StudioError("Unknown job.", status=404)
                 return self._json(job)
-            if rest == "/archive":
-                f = st.export_archive(p)
-                return self._send(200, f.read_bytes(), "application/zip",
-                                  {"Content-Disposition": _attachment(f.name)})
+            if rest == "/archive":                    # the .formstudio bundle: the project, its conversations and its code
+                from . import bundle
+                import tempfile
+                with tempfile.TemporaryDirectory() as td:   # served, not kept beside the designs
+                    f = bundle.export_project(st, p["id"], Path(td) / f"{p['id']}{bundle.EXT}",
+                                              conversations=q.get("conversations") != "0")
+                    data = f.read_bytes()
+                return self._send(200, data, "application/zip", {"Content-Disposition": _attachment(f.name)})
             # -- design tools: revision timeline, variants board, share card (form/share.py, form/variants.py) --
             if rest == "/revisions":
                 from . import share
@@ -719,9 +723,13 @@ def make_handler(st: Studio):
                                        body.get("rates"), body.get("fx"), bool(body.get("activate")),
                                        delete=bool(body.get("delete")), part_prices=body.get("part_prices"))
                 return self._json(cost_rates.listing(st.cfg, None if body.get("delete") else (body.get("shop") or None)))
-            if path == "/api/import":
-                p = st.import_archive(body if isinstance(body, bytes) else b"")
-                return self._json({"id": p["id"]})
+            if path == "/api/import":                     # a .formstudio, or an older .formproj (form/bundle.py)
+                from . import bundle
+                try:
+                    got = bundle.import_bytes(st, body if isinstance(body, bytes) else b"")
+                except bundle.BundleError as e:
+                    raise StudioError(str(e), e.hint, status=e.status) from None
+                return self._json({"id": got["id"]})
             if path == "/api/contract/parse":              # what the brief's parser reads in a sentence, as it is typed
                 from . import contract
                 return self._json(contract.chips(str((body if isinstance(body, dict) else {}).get("text") or "")))

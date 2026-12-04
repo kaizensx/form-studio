@@ -98,7 +98,7 @@ more revision (refine_design undoes it). Rules: design_rules; a failing feature:
 (exports, checks, proof): get_job.
 
 Rules:
-- Units: mm, degrees, grams. Change only parameters describe_recipe lists; commit with expect_head.
+- Units: mm, degrees, grams. Change only parameters get_project lists; commit with expect_head.
 - Provenance is evidence: "measured" only for a number the user measured and gave. Never invent physical results;
   record_physical_result is only for what the user reports.
 - A slice is a simulation; fit yield is a model.
@@ -423,6 +423,7 @@ and asks the person instead (always for a non-commercial licence, even with conf
 *Read-only.*
 
 Describe a recipe's parameters. Parameters (unit, range, group, the feature each one drives), features and what the recipe checks.
+recipe: a built-in recipe id, the src:/scad: id get_design_source shows, or a project id (its head's design).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1806,12 +1807,14 @@ not seen: fill the zones again in KiCad. Never report a routed board as clean wi
 
 Remove a feature as a new revision: a standard feature added with add_feature ("boss_1", "hook_1"), or any
 feature of a FeatureDesign (its method goes; the features before it load from their checkpoints).
+feature: the same as feature_id (the name the other feature tools use).
 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
-| `feature_id` | string | yes |
+| `feature_id` | string |  |
 | `expect_head` | integer \| null |  |
+| `feature` | string |  |
 
 ### `compare_printers`
 

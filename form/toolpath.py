@@ -296,7 +296,7 @@ def for_project(st, p: dict, plate: int | None = None) -> Toolpath:
     if hit is not None:
         return hit
     if not st.read(p, "slice", st.keys(p)["slice"]):
-        raise StudioError("There is no current slice to simulate.", "Run the pipeline first (form run <project>).", status=409)
+        raise StudioError("There is no current slice to simulate.", "Run the pipeline first: run_pipeline(project) (MCP), or `form run <project>` (CLI).", status=409)
     meta, folder, gcode = st.plate_meta(p, plate)
     layers = st.layers(p, plate)
     if not layers:

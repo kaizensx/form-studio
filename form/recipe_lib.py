@@ -74,8 +74,13 @@ def _const_str(node) -> str | None:
     return None
 
 
+#: the classes a design is written on: a plain Recipe, or a FeatureDesign (form/featureprog.py; the form the design
+#: guide teaches), which is a Recipe
+RECIPE_BASES = ("Recipe", "FeatureDesign")
+
+
 def _is_recipe_base(b) -> bool:
-    return (isinstance(b, ast.Name) and b.id == "Recipe") or (isinstance(b, ast.Attribute) and b.attr == "Recipe")
+    return (isinstance(b, ast.Name) and b.id in RECIPE_BASES) or (isinstance(b, ast.Attribute) and b.attr in RECIPE_BASES)
 
 
 def read_python(source: str) -> dict:
@@ -87,7 +92,7 @@ def read_python(source: str) -> dict:
     classes = [n for n in tree.body if isinstance(n, ast.ClassDef) and any(_is_recipe_base(b) for b in n.bases)]
     if len(classes) != 1:
         return {"title": "", "summary": "", "params": 0,
-                "problems": [f"A recipe file defines exactly one subclass of Recipe; this one has {len(classes)}."]}
+                "problems": [f"A recipe file defines exactly one subclass of Recipe or FeatureDesign; this one has {len(classes)}."]}
     c = classes[0]
     out = {"title": "", "summary": "", "params": 0, "problems": [], "class": c.name}
     for st in c.body:
@@ -154,7 +159,7 @@ def _entry(root, rid: str) -> dict:
     for m in mine(root):
         if m["id"] == rid:
             return m
-    raise LibraryError("Unknown recipe.", "List installed recipes with `form recipes --section mine`.")
+    raise LibraryError("Unknown recipe.", "recipe_library(section=\"mine\") lists installed recipes (CLI: `form recipes --section mine`).")
 
 
 def source(root, rid: str) -> dict:

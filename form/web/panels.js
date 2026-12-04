@@ -447,8 +447,8 @@ function release(viewer) {
       [...p.decisions].reverse().slice(0, 12).map(x => h('div.fine', { style: 'padding:4px 0;border-top:1px dotted var(--rule)' }, h('b', { style: 'color:var(--ink-2)' }, `${pad(x.rev)} · ${x.kind}`), ' — ', x.text, x.cost_usd != null ? ` ($${x.cost_usd.toFixed(3)})` : '')),
       p.decisions.length ? null : h('p.fine', null, 'Approvals, model consultations, orientation changes and physical results are logged here.')),
     h('section', null, h('div.cap', null, 'Project file'),
-      h('p', null, 'Everything in one archive: revisions, provenance, artifacts, releases.'),
-      h('div.btns', null, h('a.btn', { href: `/api/projects/${S.pid}/archive` }, 'Save .formproj'))),
+      h('p', null, 'Everything in one file: revisions, provenance, artifacts, releases, conversations and the code the design was built from.'),
+      h('div.btns', null, h('a.btn', { href: `/api/projects/${S.pid}/archive` }, 'Save .formstudio'))),
   ];
 }
 
@@ -489,7 +489,7 @@ export function openProjects(first) {
   const name = h('input', { type: 'text', placeholder: 'Name, e.g. “Hallway phone dock”', id: 'new-name' });
   const recipe = h('select.field', { id: 'new-recipe', style: 'width:100%;padding:8px' }, st.recipes.map(r => h('option', { value: r.id }, `${r.title} — ${r.summary}`)));
   const brief = h('textarea', { rows: 3, placeholder: 'What is it for? (optional; you can write this later)' });
-  const file = h('input', { type: 'file', accept: '.formproj,.zip', hidden: true, onchange: async e => {
+  const file = h('input', { type: 'file', accept: '.formstudio,.formproj,.zip', hidden: true, onchange: async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const r = await api('/import', await f.arrayBuffer(), true); S.studio = await api('/studio'); $('sheet').hidden = true; await A.open(r.id); toast('Project restored', 'Artifacts were re-verified against this machine’s kernel and presets.'); }
     catch (err) { toast(err.message, err.hint, true); }
@@ -499,7 +499,7 @@ export function openProjects(first) {
       h('div.btns', null, h('button.btn.primary', { id: 'create', onclick: async () => {
         try { const r = await api('/projects', { name: name.value || recipe.selectedOptions[0].textContent.split(' — ')[0], recipe: recipe.value, brief: brief.value }); S.studio = await api('/studio'); $('sheet').hidden = true; S.stage = 'brief'; await A.open(r.id); A.track(r.job); }
         catch (e) { toast(e.message, e.hint, true); }
-      } }, 'Create'), h('label.btn.quiet', null, 'Restore .formproj', file)),
+      } }, 'Create'), h('label.btn.quiet', null, 'Import .formstudio', file)),
       h('p.fine', { style: 'margin-top:12px' }, 'Inputs FORM works from: a written brief, dimensions you measure, and reference photos with a marked scale. It does not reconstruct geometry from photos or scans.')),
     h('div.plist', null, h('div.cap', { style: 'margin-bottom:4px' }, 'Open'),
       st.projects.length ? st.projects.map(p => p.error ? h('div.err', null, h('b', null, p.id), p.error) :

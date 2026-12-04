@@ -444,6 +444,8 @@ QtObject {
     function _bootLoad(startProject, startStage) {
         get("/studio").then(function (st) {
             studio = st; bootStep = "ready"
+            // studio.toml could not be read: the app runs on the defaults and says why, once (form/config.py)
+            if (st.env && st.env.config_error) toast("Settings file not read", st.env.config_error, true)
             var want = startProject, found = null
             for (var i = 0; i < st.projects.length; i++) if (st.projects[i].id === want && !st.projects[i].error) found = st.projects[i]
             if (found) open(found.id).then(function () { if (startStage) setStage(startStage) })

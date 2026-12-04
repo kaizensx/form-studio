@@ -195,8 +195,9 @@ def journey_release(ui):
     # the project archive
     toasts_gone(ui)
     fold(ui, "Project file")
-    ui.click_text("Save .formproj…")
-    arch = ui.saved(S["pid"] + ".formproj", 60)
-    ui.check(zipfile.is_zipfile(arch), "the .formproj is an archive")
+    ui.click_text("Save .formstudio…")
+    arch = ui.saved(S["pid"] + ".formstudio", 60)
+    ui.check(zipfile.is_zipfile(arch), "the .formstudio is an archive")
+    ui.check("manifest.json" in zipfile.ZipFile(arch).namelist(), "the .formstudio carries its manifest")
     ui.settle(300)
     ui.shot("release-files")
