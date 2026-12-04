@@ -69,6 +69,8 @@ TASK_TOOLS: dict[str, Callable[[dict], bool]] = {
     "print_simulation": lambda a: True,
     "install_software": lambda a: _arg(a, "confirm", False) is True,
     "fetch_link": lambda a: True,
+    # a texture on a mesh file, or one that writes and audits the textured export mesh: up to minutes on a large part
+    "texture": lambda a: bool(_arg(a, "file", "") or (_arg(a, "out", "") and _arg(a, "kind", ""))),
     # Blender work (registered by form.adapters.blender_model / form.game): a bake or an op replay takes minutes
     "model_mesh": lambda a: True,
     "game_asset": lambda a: _arg(a, "action", "build") in ("build", "export"),

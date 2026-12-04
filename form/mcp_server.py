@@ -537,15 +537,17 @@ def extensions() -> list:
 def _timed_tools(mcp) -> None:
     """Register every tool through form/usage_log.wrap_tool: its time, whether it finished and the class of a failure
     go to the local log (<data>/.metrics). The log stays on this computer; a daily summary of it leaves only when the
-    person opted in (form/telemetry.py)."""
+    person opted in (form/telemetry.py). And with a heartbeat (form/mcp_heartbeat.py): a call that has said nothing
+    for a while sends a progress notification, so a client never aborts a long call that is working."""
     from . import usage_log
+    from .mcp_heartbeat import heartbeat
     plain = mcp.tool
 
     def tool(*a, **kw):
         if a and callable(a[0]) and not kw:              # @mcp.tool without parentheses
-            return plain(_explained(usage_log.wrap_tool(a[0])))
+            return plain(heartbeat(_explained(usage_log.wrap_tool(a[0]))))
         deco = plain(*a, **kw)
-        return lambda fn: deco(_explained(usage_log.wrap_tool(fn)))
+        return lambda fn: deco(heartbeat(_explained(usage_log.wrap_tool(fn))))
     mcp.tool = tool
 
 
