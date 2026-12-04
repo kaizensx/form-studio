@@ -159,6 +159,39 @@ says why it was broken. Your own copies are never touched.
   designs, text, paths or names, with its own random id (not the rollout id above). The daily tuning pack it fetches
   sends nothing about you. Everything, with each field and the switches, is in [PRIVACY.md](PRIVACY.md).
 
+## Form Studio Live
+
+Form Studio Live fixes guidance and explains known errors without waiting for an app release. Once a day the engine
+downloads one small signed file from this repository on GitHub
+(`https://raw.githubusercontent.com/kaizensx/form-studio/main/live/v1/index.json`) and, when it names a pack for this
+version, that pack (`live/packs/pack-<sha>.json.gz`). The request is a plain download: no id, no query string,
+nothing about you or this computer.
+
+What a pack can carry, and nothing else:
+
+- **Remedies**: a plain-language explanation for a known error, shown where the error is shown (the chat's error
+  card, the setup failure card, Setup & Updates, a Bench card, the Connect card), tagged *updated guidance*, with at
+  most one button. The button comes from a fixed list in the app: open a Settings page, open Modules (you press
+  Install), sign in, retry, check for updates, use another agent, open a page on Form Studio's own site or a page the
+  app already links to, or copy a short text. It never runs a command, changes a setting or sends anything.
+- **Guidance**: corrected or added design guides for agents (read at the next agent run), and short additions to the
+  agents' instructions, appended after the built-in ones, never replacing them.
+- **Data**: a corrected material property, always with its source, link and the quote it was read from; a minimum
+  design-library version.
+- **Install recipe changes**, signed by a second key that never leaves the maintainer's computer: a method marked as
+  not working with its reason, a different order, a note, or a download page on the same site. Never a new command,
+  program or site.
+
+Every file is checked before it is used: the signature against the public keys built into the app, the serial
+(never older than one already seen), the expiry (45 days), the pack's SHA-256, and each section on its own. If
+anything fails, or nothing is published for your version, Form Studio uses what it shipped with, silently. Settings ›
+Setup & Updates shows one line: what is in use and **Check now**.
+
+**Turn it off**: `form live off` (or `[updates] live = false` in `studio.toml`), the environment variable
+`FORM_NO_LIVE=1`, or by turning off the update check (it follows `[updates] check` and `FORM_NO_UPDATE_CHECK=1`).
+One part alone: `[live] remedies = false` (likewise `guidance`, `agent_text`, `materials`, `pointers`, `recipes`).
+`form live status` shows what is in use, `form live refresh` checks now.
+
 ## What needs the owner
 
 - **Signing**: a Developer ID certificate and notarization for macOS (the release workflow signs ad hoc today) and an

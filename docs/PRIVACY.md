@@ -290,9 +290,19 @@ what Form Studio sends or how often.
 | No local log (and no problem records) | `FORM_NO_METRICS=1` |
 | No problem records | `FORM_NO_CRASH=1` |
 | No community tuning | Settings › Privacy, `[stats] tuning = false`, or `FORM_NO_TUNING=1` |
+| No Form Studio Live | `form live off`, `[updates] live = false`, `FORM_NO_LIVE=1`, or the update check off |
 
-Other network requests Form Studio makes, such as update checks and module downloads, are listed in
-[Setup and updates](SETUP_AND_UPDATES.md). None of them carries the statistics install id.
+Other network requests Form Studio makes, such as update checks, module downloads and the daily Form Studio Live
+file, are listed in [Setup and updates](SETUP_AND_UPDATES.md). None of them carries the statistics install id.
+
+## Form Studio Live
+
+Once a day Form Studio downloads a small signed file of guidance and known-error explanations from GitHub
+(`raw.githubusercontent.com/kaizensx/form-studio`). It is a plain GET with no id, no query string and nothing about you,
+the same as the update check, and it is off whenever the update check is off. Which pack applies to your version is
+decided on your computer. When a published explanation is shown, or its button pressed, one line goes into the local
+log on this computer (the explanation's id only); it is not part of the daily summary. Turn Live off with
+`form live off`, `[updates] live = false` or `FORM_NO_LIVE=1`.
 
 ## Your rights and contact
 

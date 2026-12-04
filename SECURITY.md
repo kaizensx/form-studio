@@ -48,6 +48,24 @@ shasum -a 256 -c SHA256SUMS --ignore-missing
   `requirements.lock` and writes its findings to the workflow's job summary.
 - Dependabot alerts and security updates, secret scanning and push protection are on.
 
+## Form Studio Live keys
+
+Form Studio Live (`form/live`, `docs/plans/2026-12-04-live-channel.md`) is signed content, never code. Two Ed25519
+keys, whose public halves are in `form/live/keys.py` (one spare slot each for a rotation):
+
+- **live key**: signs the index (`live/v1/index.json`), which carries each pack's SHA-256. Its private half exists
+  only on the maintainer's computer and as the secret `LIVE_SIGNING_KEY` of the GitHub Environment `live-publish`,
+  whose every run needs the maintainer's approval. It cannot reach a shell: remedies' buttons come from a fixed list
+  in the app, and agent text can only be appended, capped in length.
+- **root key**: signs install recipe changes only. It never leaves the maintainer's computer and is never in CI.
+  Even a root-signed change cannot add a command, a program or a host.
+
+The app refuses an index that is unsigned, signed by another key, older than one it has seen, expired (45 days) or
+that points at a pack whose hash differs, and a revoked pack. Test keys named in the environment
+(`FORM_LIVE_PUBKEY`) are honoured only for a local `file://` index or in a test run. If a key is suspected
+compromised: report it as above; the maintainer publishes a revocation (`live/revoked.json`) and rotates to the spare
+slot in the next release. Users can turn Live off at once with `form live off` or `FORM_NO_LIVE=1`.
+
 ## Security model
 
 Form Studio runs on your computer. Its engine, the desktop app, the CLI and the MCP server share one local project folder.

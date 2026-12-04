@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Form Studio Live: fixes for known errors without waiting for a release.** Once a day Form Studio downloads a small signed file from GitHub (no id, nothing about you). When an error you hit has a published explanation, it is shown where the error is, tagged *updated guidance*, with one button that opens the right place (Settings, Modules, Sign in, a page). Every file is checked against keys built into the app; anything that does not verify is ignored and the built-in guidance stays. Settings › Setup & Updates shows what is in use; `form live off` or `FORM_NO_LIVE=1` turns it off.
+- **Live can correct guidance and data too.** Design guides for agents, short additions to their instructions (appended, never replacing), material properties with their source, and the minimum design-library version can be updated the same way. Install recipe changes need a second key kept offline and can never add a command or a site.
+
 - **Agent apps are never pre-ticked in setup.** Claude Code was ticked by default in the launcher's agent step, so a user who chose Gemini got Claude Code installed (and a failed sign-in). An agent app is now installed only when you tick it.
 - **No "Try again" that installs everything.** After setup ran, the launcher's main button reran every item still missing, agents nobody chose included. It now opens Form Studio; what did not install has its own Retry and Skip, for those items only.
 - **A failed sign-in shows Sign in again.** An agent whose last reply said it is not signed in read as "signed in" when its files held a key or an old sign-in, so Settings hid Sign in and the chat showed no Connect card. Until it answers again, it shows Sign in and Test, and the chat offers Connect an agent. Antigravity CLI has Sign in too.

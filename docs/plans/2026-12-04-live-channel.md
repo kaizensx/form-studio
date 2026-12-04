@@ -10,6 +10,34 @@ Design only, nothing implemented. To be saved as `docs/plans/2026-12-04-live-cha
 > `.../main/live/packs/<file>`. Wherever this document says `kaizensx/form-studio-live`, read the `live/` folder of
 > form-studio.
 
+## Built for 1.1.0 (2026-12-04)
+
+Phases 1–3 and the safe parts of 4–5 are in the tree; the rest of this document is the design they follow.
+
+| Phase | Built | Where |
+|---|---|---|
+| 1. Core | Signed index (Ed25519, `form/modules/ed25519.py`), pack SHA-256/size/gzip/app-range checks, serial (no rollback), 45-day expiry, revoked list, rollout buckets, daily fetch in the engine thread, cache in `<data>/.live/` re-verified on read, `GET /api/live`, `POST /api/live/refresh`, `POST /api/live/hit`, `form live status\|refresh\|off\|on`, off switches (`FORM_NO_LIVE`, `[updates] live`, update check off, `[live] <section>`, dev builds need `FORM_LIVE_DEV=1`). The owner's live and root public keys are in `form/live/keys.py`, so Live is on in 1.1.0; nothing published yet (a 404) reads quietly as bundled only. | `form/live/{__init__,keys,verify,routes,cli}.py`, `form/telemetry.py` |
+| 2. Remedies | Matching (surface, adapter, step, software, os, app range, error class, any/all, safe regex; override before the built-in explanation, fallback after), the fixed action list with the URL allow-list, hooks in chat (CLI and API errors), the agent test, failed setup steps (`step["remedy"]` beside `step["help"]`), the slicer and studies, `RemedyBtn.qml` in Talk, InstallLog, SetupPage, BenchCard and ConnectCard, the *updated guidance* tag, local hit log. | `form/live/{remedy,actions}.py`, `form/chat.py`, `form/connect.py`, `form/installer.py`, `form/slicer.py`, `form/studies.py`, QML |
+| 3. Publisher | `scripts/live/{keygen,build,sign,sign_root,try,surface}.py` over `form/live/publish.py`; `live/` with `lines/1.1/` (an empty pack line); `live-publish.yml` (PR check; publish in Environment `live-publish`, inert until `LIVE_SIGNING_KEY` is set; weekly re-sign); `app.yml` commits each release's surface manifest; app build workflows ignore `live/**`. | `form/live/publish.py`, `scripts/live/`, `live/`, `.github/workflows/` |
+| 4. Guidance and agent text | Overlay in `guidance.read_bytes`, `files`, `skills` with `bundled=True` for `gen_skills`; `base_sha256` rule; append-only instructions and prompt (never formatted), caps. | `form/guidance/__init__.py`, `form/mcp_server.py`, `form/chat.py`, `form/live/overlay.py` |
+| 5. Data and recipes | Material patch (sourced records only, marked `live`), `pointers.library_min_tag` in the library row; install recipes (T2, root-signed, bound to serial and line) with the operations `disable`, `order`, `note`, `open_url` (same host), applied in `methods_for` and `manual`. | `form/material_library.py`, `form/modules/items.py`, `form/installer.py` |
+
+Tests: `tests/test_live_{verify,fetch,remedy,build,overlay}.py`, the journey `install_remedy.py`
+(`test_install_remedy`), `scripts/ci/selftest.py` (`LivePublish`).
+
+**Left, and why**
+- TODO (T2): the recipe operations `param` and `script_path` are not implemented. Both change command text; `param`
+  needs the installer's brew/winget/flatpak/npm command templates factored into one function the overlay can call
+  (they are built inline today), and `script_path` a host-equality check against that rebuilt command. Until then a
+  pack's `param` or `script_path` operation is ignored by this reader (unknown operation), and `build.py` refuses it.
+- The provider probe (§6.4, `providers.py:352`) has no error emit at that line any more; the updater outcome's Python
+  producer was still not located: neither carries remedies yet.
+- `pointers.modules_bad_tags` is validated and readable (`overlay.pointers()`), but nothing acts on it yet.
+- Phase 6 telemetry (`remedies` counts in the shared summary, Worker, dashboard) is not done: hits are logged locally
+  only, kind `live`.
+- `backport.py`, the per-tag test runs in `live-publish.yml` and a generic `StudioError.public()` hook are not done.
+- The `every_action` journey was not extended for the remedy buttons; `install_remedy.py` covers the setup card.
+
 ## 1. Goals and non-goals
 
 **Goals**
