@@ -226,7 +226,9 @@ def _strength(st, p: dict, e: dict, opts: dict) -> dict:
         # the verdict's numbers (ResultCard's sentence and its load-scale slider): a linear static study scales exactly
         # with its loads, so the card may say what the factor is at k times them; a thermal stress study does not
         out["safety"] = {k: sf.get(k) for k in ("value", "low", "against")} if sf.get("value") is not None else None
-        out["linear"] = kind == "static"
+        # (the engine reports a thermal stress study as kind "static" with a "thermal" block: the definition's kind and
+        # that block say what it is, so the temperature field's stress is never scaled with the loads)
+        out["linear"] = kind == "static" and row.get("kind") == "static" and not r.get("thermal")
         if sf.get("value") is not None:
             lines.append({"k": "Safety factor", "v": "%.2f" % sf["value"], "ev": "simulated",
                           "note": ("at least %.2f with the stated error, against %s" % (sf.get("low") or sf["value"], sf.get("against") or "the strength"))})

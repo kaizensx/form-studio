@@ -245,7 +245,9 @@ class Brake:
 def bend_order(res: dict, punch: str = "gooseneck", die_v: float | None = None, budget: int = 4000) -> dict:
     """A feasible bend sequence for an unfold result, with the collisions that rule others out."""
     if not res.get("bends"):
-        return {"feasible": True, "sequence": [], "bends": [], "model": MODEL, "headline": "No bends: nothing to order."}
+        return {"feasible": True, "sequence": [], "bends": [], "blocked": [], "checks": 0, "budget_hit": False,
+                "per_bend": {}, "model": MODEL, "evidence": "computed (B-rep unfold: no bends)",
+                "headline": "No bends: nothing to order."}
     if not res.get("regions"):
         raise ValueError("The unfold has no regions: run it again with this version.")
     br = Brake(res, punch, die_v)
