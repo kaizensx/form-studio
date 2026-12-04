@@ -23,14 +23,17 @@ def summary(st, p: dict) -> dict:
     from . import study
     rows = study.listing(st, p)
     if not rows:
-        out = {"state": "never", "headline": "", "studies": [],
+        out = {"state": "never", "headline": "", "studies": [], "empty": True,
                "why": "No strength study is defined for this design yet (strength_study: pick the faces that are held "
                       "and the faces that are loaded)."}
         if python(st.cfg) is None:
             out.update({"state": "unavailable", "state_before": "never", "why": HOW_TO_GET})
         return out
+    rows = with_definitions(p, rows)
     worst = min(rows, key=lambda r: ORDER.index(r["state"]) if r["state"] in ORDER else 0)
     out = {"state": worst["state"], "studies": rows, "rev": worst.get("rev") or worst.get("last_rev"), "headline": ""}
+    if worst["state"] == "unavailable" and not worst.get("key"):
+        out["edit"] = worst["id"]               # it cannot be keyed (its material): the setup opens on this study
     factors = []
     for r in rows:
         if r["state"] != "current" or r["kind"] != "static":
@@ -52,13 +55,35 @@ def summary(st, p: dict) -> dict:
     return out
 
 
-def run_all(st, pid: str, force: bool = False) -> dict:
-    """Solve every study of the design that is not current. Returns the entry's summary afterwards."""
+def with_definitions(p: dict, rows: list) -> list:
+    """Each study's row with its definition (what the setup starts from when it is opened on that study)."""
+    from . import study
+    out = []
+    for r in rows:
+        try:
+            d = study.get(p, r["id"])
+        except Exception:                                # noqa: BLE001 - a row without its definition is still a row
+            out.append(r)
+            continue
+        out.append({**r, "definition": {k: d.get(k) for k in ("kind", "name", "fixtures", "loads", "material", "materials",
+                                                                "thermal", "reference_C", "modes", "layers", "mesh")
+                                         if d.get(k) is not None}})
+    return out
+
+
+def run_all(st, pid: str, force: bool = False, cancelled=None, layers: bool | None = None, job_id: str = "") -> dict:
+    """Solve every study of the design that is not current (with layers True/False: only the layered ones, or only
+    the others). Returns the entry's summary afterwards. cancelled: the job's stop flag, passed to every solve."""
     from . import study
     p = st.load(pid)
     for r in study.listing(st, p):
+        if layers is not None and bool(study.get(p, r["id"]).get("layers")) != layers:
+            continue
+        if cancelled and cancelled():
+            from ..studio import StudioError
+            raise StudioError("Cancelled. No result was stored for the studies not yet solved.", status=409, kind="cancelled")
         if force or r["state"] in ("never", "stale", "failed"):
-            study.run(st, pid, r["id"], force=force)
+            study.run(st, pid, r["id"], force=force, cancelled=cancelled, job_id=job_id)
     p = st.load(pid)
     s = summary(st, p)
     return {"headline": s.get("headline") or "", "evidence": s.get("evidence") or EVIDENCE,
@@ -73,7 +98,8 @@ def register_studies(register) -> None:
         doc="Stress, displacement and a safety factor under the loads you define, with the discretisation error "
             "stated; also natural frequencies and buckling.",
         evidence=EVIDENCE,
-        run=lambda ctx: run_all(ctx.st, ctx.p["id"]),
+        run=lambda ctx: run_all(ctx.st, ctx.p["id"], cancelled=getattr(ctx, "cancelled", None),
+                                job_id=(getattr(ctx, "job", None) or {}).get("id") or ""),
         state_fn=lambda ctx: summary(ctx.st, ctx.p),
         needs=("step",), inputs=("geometry", "material", "supports and loads", "engine"),
         by="engine", app="strength", tool="strength_study", heavy=True, order=24))

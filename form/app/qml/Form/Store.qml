@@ -3143,11 +3143,12 @@ QtObject {
     property var benchSaid: ({})
     // ── every Bench button does something (owner-fix-1): the row's main button follows the entry's `next`
     //    (form/benchcards.py next_step): run it, open its setup, install its module, open Settings, start a design ──
-    property var strengthSetup: null           // { entry: id } while the strength setup is open in that row's card
+    property var strengthSetup: null           // { entry: id, edit: study id or "" } while the strength setup is open in that row's card
     function benchDo(e) {
         if (!e) return ""
         var n = e.next || { kind: "run" }
-        if (n.kind === "setup") { if (stage !== benchModeOf(benchChapter(e))) setStage(benchModeOf(benchChapter(e))); benchPick(benchChapter(e), e); strengthSetup = { entry: e.id }; return "setup" }
+        if (n.kind === "setup") { if (stage !== benchModeOf(benchChapter(e))) setStage(benchModeOf(benchChapter(e))); benchPick(benchChapter(e), e); strengthSetup = { entry: e.id, edit: n.edit || "" }; return "setup" }
+        if (n.kind === "open") { var o = benchEntry(n.id); if (o) openStudy(o); return "open:" + n.id }
         if (n.kind === "install") { installModule(n.module, n.label); return "install" }
         if (n.kind === "settings") { openSettings(n.page || "software"); return "settings" }
         if (n.kind === "start") { benchStart(e); return "start" }
@@ -3157,9 +3158,14 @@ QtObject {
         return "run"
     }
     // a row's play button and the sheet's foot: a step that is not a plain run goes through benchDo
-    function benchStep(e) { var n = e && e.next || { kind: "run" }; return ["setup", "install", "settings", "start", "none"].indexOf(n.kind) >= 0 || (n.kind === "run" && !!n.id && n.id !== e.id) ? n : null }
+    function benchStep(e) { var n = e && e.next || { kind: "run" }; return ["setup", "install", "settings", "start", "none", "open"].indexOf(n.kind) >= 0 || (n.kind === "run" && !!n.id && n.id !== e.id) ? n : null }
     function benchAct(e) { if (!e) return ""; if (benchStep(e)) return benchDo(e); runStudy(e.id, e.state === "current"); return "run" }
-    function benchStepIcon(n) { return !n ? "" : ({ setup: "map_pin", install: "download", settings: "sliders_horizontal", start: "plus", run: "play", none: "" })[n.kind] || "" }
+    function benchStepIcon(n) { return !n ? "" : ({ setup: "map_pin", install: "download", settings: "sliders_horizontal", start: "plus", run: "play", open: "sliders_horizontal", none: "" })[n.kind] || "" }
+    // stop a running Bench job (a study's solver, a search): it stops at its next step and stores nothing
+    function cancelJob(jid) {
+        if (!jid) return
+        ppost("/job_cancel", { job: jid }).then(function () { toast("Stopping", "It stops at its next step; nothing is stored."); loadBench() }, fail)
+    }
     // install one module from a Bench row: the Modules page shows its progress; one that cannot be installed from here
     // opens that page with what it needs
     function installModule(mid, label) {
@@ -3171,19 +3177,27 @@ QtObject {
             else toast(label || "Install the module", "Settings › Modules says what it needs.")
         })
     }
-    // save a strength study from the setup (StrengthSetup.qml), then run it when the engine is here
-    function defineStrength(definition) {
+    // save a strength study from the setup (StrengthSetup.qml), then run it when the engine is here. With id, the
+    // study of that id is replaced (the setup opened on it), never a second one added beside it
+    function defineStrength(definition, id) {
         var at = strengthSetup ? strengthSetup.entry : "strength"
-        return ppost("/strength_define", { definition: definition }).then(function (r) {
-            toast("Strength study saved", "Held on " + F.plural(definition.fixtures.length, "face") + ", " + F.plural(definition.loads.length, "load") + ".")
+        var body = { definition: definition }
+        if (id) body.id = id
+        return ppost("/strength_define", body).then(function (r) {
+            toast(id ? "Strength study changed" : "Strength study saved", "Held on " + F.plural(definition.fixtures.length, "face") + ", " + F.plural(definition.loads.length, "load") + ".")
             strengthSetup = null
             return pget("/bench").then(function (b) {
                 bench = b
+                // the strength rows run what was saved; another row (Inverse design, Topology) runs when asked
                 var e2 = benchEntry(at)
-                if (e2 && e2.state !== "unavailable") runStudy(at, false)
+                if ((at === "strength" || at === "print.strength") && e2 && e2.state !== "unavailable") runStudy(at, false)
                 return r
             })
         }, function (e2) { return { error: (e2.message || "It was not saved.") + (e2.hint ? " " + e2.hint : "") } })
+    }
+    // remove one strength study of the design, with its results (the row lists each, BenchCard.qml)
+    function removeStrength(id) {
+        return ppost("/strength_remove", { id: id }).then(function () { toast("Strength study removed", ""); loadBench() }, fail)
     }
     // what a current entry opens: its own surface in the window, or its file
     function openStudy(e) {

@@ -60,6 +60,19 @@ Rectangle {
         // what the result says, line by line (a strength study's convergence, a check's rules, a setup's operations)
         ResultCard { id: rcard; e: card.drawn ? card.e : null; width: parent.width }
         Txt { visible: text !== ""; width: parent.width; kind: "fine"; tone: 3; text: card.e ? card.e.note || "" : "" }
+        // the strength studies the row holds, each with its state: one is changed or removed here (a study that cannot
+        // run is never a dead end: its setup opens on it, and Save replaces it)
+        Column { objectName: "cardStudies"; visible: !card.setupOpen && !!card.e && (card.e.id === "strength" || card.e.id === "print.strength") && (card.e.studies || []).length > 0
+            width: parent.width; spacing: 2
+            Repeater { model: card.e && card.e.studies ? card.e.studies : []
+                Item { required property var modelData; width: col.width; height: 26
+                    Txt { objectName: "cardStudy"; anchors.verticalCenter: parent.verticalCenter; width: parent.width - edit.width - rm.width - 12; kind: "fine"; tone: 2; elide: Text.ElideRight; wrapMode: Text.NoWrap
+                        text: (modelData.name || modelData.id) + " · " + Store.benchSays({ state: modelData.state, head: card.e.head, rev: modelData.rev || modelData.last_rev }) }
+                    Btn { id: edit; objectName: "cardStudyEdit"; anchors.right: rm.left; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; small: true; kind: "quiet"
+                        visible: modelData.state !== "running"; text: "Edit"; tip: "Change its faces, loads or material; Save replaces it"
+                        onClicked: Store.strengthSetup = { entry: card.e.id, edit: modelData.id } }
+                    Btn { id: rm; objectName: "cardStudyRemove"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; kind: "quiet"; icon: "x"
+                        visible: modelData.state !== "running"; tip: "Remove this study and its results"; onClicked: Store.removeStrength(modelData.id) } } } }
         // the strength setup, on the part, while it is open for this row
         Loader { active: card.setupOpen; visible: active; width: parent.width
             sourceComponent: StrengthSetup { width: col.width; e: card.e } }
@@ -89,6 +102,9 @@ Rectangle {
                 icon: "download"; onClicked: Store.installModule(card.step.then.module, card.step.then.label) }
             Btn { objectName: "cardAgain"; small: true; visible: card.opens && !card.drawn; text: "Run again"; onClicked: Store.runStudy(card.e.id, true) }
             Btn { small: true; kind: "quiet"; visible: !!card.e && card.e.state === "running"; busy: true; text: "Running…"; enabled: false }
+            // a run under way stops here: the job stops at its next step and stores nothing
+            Btn { objectName: "cardCancel"; small: true; kind: "quiet"; icon: "x"; visible: !!card.e && card.e.state === "running" && !!card.e.job
+                text: "Stop"; tip: "Stop the run; nothing is stored"; onClicked: Store.cancelJob(card.e.job) }
             Btn { objectName: "cardReveal"; small: true; kind: "quiet"; visible: card.filed && !(card.opens && !card.surface); text: "Show the file"
                 onClicked: Bridge.reveal(Bridge.fileUrl(card.e.files[0])) } }
     }

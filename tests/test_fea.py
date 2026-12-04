@@ -390,14 +390,17 @@ class WithoutTheEngine(WithStudio):
         d = study.define(self.st, self.load(), STATIC)
         with mock.patch.object(study, "python", lambda cfg=None: None):
             s = study.state(self.st, self.load(), d["id"])
-            self.assertEqual(s["state"], "never")
+            # it cannot run here, and says so as its state (a "never" row offered a Run that only failed)
+            self.assertEqual(s["state"], "unavailable")
+            self.assertEqual(s["state_before"], "never")
+            self.assertIn("optional engine", s["why"])
             self.assertIn("optional engine", s["unavailable"])
             for call in (lambda: study.start(self.st, self.p["id"], d["id"]), lambda: study.run(self.st, self.p["id"], d["id"])):
                 with self.assertRaises(StudioError) as cm:
                     call()
                 self.assertEqual(cm.exception.extra.get("kind"), "unavailable")
                 self.assertIn("No result was made up", str(cm.exception))
-            self.assertEqual(bench.summary(self.st, self.load())["state"], "never")
+            self.assertEqual(bench.summary(self.st, self.load())["state"], "unavailable")
         self.assertFalse(list(study._dir(self.st, self.load(), d["id"]).glob("*.json")))
         study.remove(self.st, self.load(), d["id"])
         self.assertEqual(study.definitions(self.load()), [])

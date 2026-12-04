@@ -58,6 +58,7 @@ READY_WORDS = {
     "slicer": ("A slicing module", "Settings › Modules"),
     "blender": ("Blender, installed by you", "about 1 GB"),
     "freecad": ("FreeCAD, installed by you", "about 1 GB"),
+    "warp_material": ("The material's expansion and glass transition", "sourced, or from your datasheet"),
 }
 
 # inputs a person gives (the rest of an entry's inputs are read from the design)
@@ -159,6 +160,8 @@ READY_FIX = {
     "slicer": ({"kind": "settings", "page": "software", "label": "Set up a slicer in Settings"}, ("slicer",)),
     "blender": ({"kind": "settings", "page": "software", "label": "Set up Blender in Settings"}, ("blender",)),
     "freecad": ({"kind": "settings", "page": "software", "label": "Set up FreeCAD in Settings"}, ("freecad",)),
+    # the warp risk reads the material's expansion and glass transition: the step is the design's material
+    "warp_material": ({"kind": "open", "id": "materials", "label": "Set the material"}, ("material",)),
 }
 
 
@@ -189,14 +192,25 @@ def _install(e: dict, cfg: dict | None = None) -> dict | None:
         if m.get("kind") == "builtin" or _installed(mid, cfg):
             continue
         size = (m.get("size") or "").replace(" download", "")
+        why = e.get("why") or ""
+        if not why or _material_reason(why.lower()):     # its own reason, never another step's
+            why = f"The {m['label']} is not installed on this computer."
         return {"kind": "install", "module": mid, "label": f"Install the {m['label']}" + (f" · {size}" if size else ""),
-                "why": e.get("why") or ""}
+                "why": why}
     return None
+
+
+MATERIAL_WORDS = ("poisson", "young's modulus", "material", "thermal conductivity", "thermal expansion")
+
+
+def _material_reason(low: str) -> bool:
+    return any(w in low for w in MATERIAL_WORDS)
 
 
 def next_step(e: dict, cfg: dict | None = None) -> dict:
     """What the Bench row's main button does now, so that no button is a silent no-op (owner-fix-1). kind:
 
+    open      another entry's surface opens (id: that entry; the design's material, for the warp risk)
     run       Run starts the entry (a job the activity bar tracks, or a result at once); with "id", that entry first
     setup     nothing is defined yet: Run opens the setup the entry needs on the part (setup: its name); "then" is
               the step after it when the entry also cannot run here yet (an install)
@@ -228,17 +242,31 @@ def next_step(e: dict, cfg: dict | None = None) -> dict:
         if then:
             out["then"] = then
         return out
+    if state == "never" and e.get("empty"):
+        # nothing defined for it to work on: never a Run that ends "done" and changes nothing. Its setup in the
+        # window when it has one (a static strength study, for inverse design and topology), else the reason in place
+        if e.get("setup") in SETUP_LABEL:
+            return {"kind": "setup", "setup": e["setup"], "label": "Set up a strength study", "why": why}
+        return {"kind": "none", "why": why or "There is nothing for it to work on yet."}
     if state == "unavailable":
         low = why.lower()
         for n in e.get("needs") or []:
             if n in READY_FIX and any(w in low for w in READY_FIX[n][1]):
                 return {**READY_FIX[n][0], "why": why}
+        if setup and _material_reason(low):
+            # a material value no source gives: the setup is where the material (and a value with its source) is set.
+            # Said first, with the install as the step after it when the module is missing too: the reason beside
+            # the button is the button's own (a material reason beside "Install the Strength module" misled)
+            out = {"kind": "setup", "setup": setup, "label": "Set the material", "layers": sid == "print.strength",
+                   "why": why}
+            if e.get("edit"):
+                out["edit"] = e["edit"]
+            then = _install(e, cfg)
+            if then:
+                out["then"] = then
+            return out
         inst = _install(e, cfg)
         if inst:
             return inst
-        if setup and any(w in low for w in ("poisson", "young's modulus", "material", "thermal conductivity")):
-            # a material value no source gives: the setup is where the material (and a value with its source) is set
-            return {"kind": "setup", "setup": setup, "label": "Set the material", "layers": sid == "print.strength",
-                    "why": why}
         return {"kind": "none", "why": why or "It cannot run on this computer yet."}
     return {"kind": "run"}

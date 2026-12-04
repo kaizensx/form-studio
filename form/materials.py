@@ -134,19 +134,42 @@ SWATCHES = ["#e9e5dc", "#2b2d30", "#8a9097", "#c8483c", "#e08a2c", "#e6c34a", "#
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 
-def _poisson_sourced(k: str) -> bool:
-    """Does a source give this material's Poisson's ratio? A strength study cannot run without one; the study's setup
-    asks for it (with where it is from) when none does."""
+MECH_NEED = (("E", "E"), ("poisson", "poisson"))       # (catalogue name, library property): a strength study needs both
+
+
+def _mech_missing(k: str) -> list:
+    """The mechanical values a strength study needs that no source gives for this material: "E" (Young's modulus)
+    and "poisson". A value counts only when the library has it and it is sourced (a property with no value and no
+    status, as alloy steel 4140's, is missing). The study's setup asks for each, with where it is from."""
     try:
         from . import material_library
-        return material_library.prop(k, "poisson").get("status") != material_library.UNSOURCED
     except Exception:                                    # noqa: BLE001
-        return False
+        return [n for n, _ in MECH_NEED]
+    out = []
+    for n, prop in MECH_NEED:
+        try:
+            p = material_library.prop(k, prop) or {}
+        except Exception:                                # noqa: BLE001
+            p = {}
+        if p.get("status") == material_library.UNSOURCED or p.get("value") is None:
+            out.append(n)
+    return out
+
+
+def _poisson_sourced(k: str) -> bool:
+    """Does a source give this material's Poisson's ratio? (kept for older readers of the catalogue: mech_missing
+    says every missing value)"""
+    return "poisson" not in _mech_missing(k)
+
+
+def _mech(k: str) -> dict:
+    miss = _mech_missing(k)
+    return {"poisson_sourced": "poisson" not in miss, "mech_missing": miss}
 
 
 def catalogue() -> dict:
-    return {"materials": [{"id": k, "kind": "filament", **v, "poisson_sourced": _poisson_sourced(k)} for k, v in MATERIALS.items()]
-            + [{"id": k, **v, "poisson_sourced": _poisson_sourced(k)} for k, v in engineering().items()], "swatches": SWATCHES,
+    return {"materials": [{"id": k, "kind": "filament", **v, **_mech(k)} for k, v in MATERIALS.items()]
+            + [{"id": k, **v, **_mech(k)} for k, v in engineering().items()], "swatches": SWATCHES,
             "source": "Typical values from filament datasheets; brands differ. Engineering materials: bd_materials "
                       "typical values (form/material_library.py)."}
 
