@@ -1,0 +1,1629 @@
+{
+ "action_types": [
+  "settings",
+  "install",
+  "signin",
+  "retry",
+  "check_updates",
+  "switch_agent",
+  "open_url",
+  "copy"
+ ],
+ "adapters": [
+  "anthropic",
+  "antigravity",
+  "claude",
+  "codex",
+  "copilot",
+  "cursor",
+  "deepseek",
+  "gemini",
+  "google",
+  "groq",
+  "llamacpp",
+  "lmstudio",
+  "mistral",
+  "ollama",
+  "openai",
+  "opencode",
+  "openrouter",
+  "qwen",
+  "xai"
+ ],
+ "pack_schema": 1,
+ "sections": [
+  "remedies",
+  "guidance",
+  "agent_text",
+  "materials",
+  "pointers",
+  "recipes"
+ ],
+ "settings_pages": [
+  "general",
+  "printer",
+  "chat",
+  "agents",
+  "costs",
+  "apps",
+  "appearance",
+  "backups",
+  "updates",
+  "advanced",
+  "privacy",
+  "software",
+  "about",
+  "engines",
+  "modules",
+  "network",
+  "setup"
+ ],
+ "skills": {
+  "assemblies-and-mechanisms": {
+   "SKILL.md": "3ee083c369c575a460c6615c66c488bee8edfc48773bfc5fd79eaa147c0ae7be",
+   "references/mechanisms.md": "f478889a663be6519f13be1d5cb5a68ef7557485ee2934fd6d8f418cfe7733e6"
+  },
+  "brief-to-contract": {
+   "SKILL.md": "b06c3de59ffcded28ae45574f196261b435bdd975331d745fe76210539a8cb31",
+   "references/brief.md": "bfa2df57036586f32f1475459808adf1b678716414c820507d0779dbf8b95314"
+  },
+  "cad-core": {
+   "SKILL.md": "9c5f11ef17ceba1ed9ddfcb1bceb67ec57a9d02f1397c9b12d6edb3d61fff5b7",
+   "references/assemblies.md": "4dce9cf5cf8fa303c193248d2d107aa5d49d260022e2dad133f6edc53e30dd6e",
+   "references/contract.md": "f0b2143aa26355fbd8e2c9ca5bba2e4164f1eb87e094bf9da2be0b86067b9c6e",
+   "references/example-features.md": "02c53627eae60e356051fd06ad942d40e56a7ca495f020d06a91d077becd11b8",
+   "references/example-recipe.md": "eae1368c5eb2ff608d215be351397bffff4f26b20926a8c7ce572b6d66af0d45",
+   "references/hardware.md": "fd6aa38840e81f5aca322262e171d554341bcb75b3367b1cae62a73d3102d62c",
+   "references/marks.md": "6c65e8a62170ae8495048bef9b6cabc5e8c81b1d8ceb12b64b9cac8132604325",
+   "references/openscad.md": "5c69854151c4a3ff9ce7debac0edab2ef8af1b4a6a8fdb7e4d3801582c802660",
+   "references/robust.md": "d9759c1fbd9a220640d3a221ed8c91a85f794d3aad13031bb30cd5f66be4c0f4",
+   "references/sketch.md": "8a93750098b18a01e9740300b3ad792b563d4d2bb2f43d70d0a836ff779d02f3"
+  },
+  "concept-generation": {
+   "SKILL.md": "7ea981da171996e2d7fbc0a87dfe6433544c49b09cc2ee484013a49b8b0dccc6",
+   "references/concepts.md": "9d7988d58578ed8528464d02e19a176ed2a29d853817aa275ee10566f48038b1"
+  },
+  "design-review": {
+   "SKILL.md": "eb1ae0c47e83a126de1d9b8f27c4c1a0935d68fdb4400b00f665042afc249ce4"
+  },
+  "dimensioning-and-tolerances": {
+   "SKILL.md": "c6c7964527dc7efd914ffbb2ce25adfd1824b61ff4f2e388d10b4c4c110969d3",
+   "references/tolerances.md": "76c2c64af256fa35f13ef9197cc763d9a918d678bfc96e278f1fa63aad6cfbcc"
+  },
+  "explore-variants": {
+   "SKILL.md": "bebe766def9c25162cfba1a95bdf502c4b9a0860a9a231621398e77dabb6f96f"
+  },
+  "failure-recovery": {
+   "SKILL.md": "2a4bd6ac8ab7aa65cfea7bbb9b99c24facfd69273d527e89fe8acaf46253522f",
+   "references/recovery.md": "7774926d5dc7fddec3720a004fa12c0cf6289ad8beb524b201320aa7bebd46c6"
+  },
+  "fdm-engineering": {
+   "SKILL.md": "cdc409357393f0c579442c6384d0a37803e0d54f49e8f087b7a2b4aba9931ed3",
+   "references/dfm.md": "88b64befe9caaaad2ae81fabe60d863a8fe2d81a7ec3ee90a6f3dea76d31f08b"
+  },
+  "fit-calibration": {
+   "SKILL.md": "ea9a0aa9c08f319e59a4a19dc85eaae7dc73cd071c57cd07370a8bec5450c99f"
+  },
+  "game-asset": {
+   "SKILL.md": "71f3a1e79d1d41d875f8eb573e7f036eabd5774bcfcb713b6a8e84ebf3affdc7",
+   "references/game.md": "9358d0c7c04fa89742abea3dd8d1d5466e9ff1720ce8f4187c9baf653314e2ec"
+  },
+  "grips-and-ergonomics": {
+   "SKILL.md": "0b10de387b0606c3f108d98c30cd2ff2e1c484652dee99efc1dea2887777d2d5",
+   "references/grips.md": "fef61a1f6f71df394ad75df7ece996eeeeddfd68d37c9295c3af22f0c0017e62"
+  },
+  "hardware-integration": {
+   "SKILL.md": "3adeec75b60be52b9a8ec2fae56f7922bfec1af623628511be36cc24ff97ffe2"
+  },
+  "industrial-design": {
+   "SKILL.md": "73c5bf96d07a9015ee9f5d2e7a75f0ccbaf7d0202323c79f5016d15a82be38e9",
+   "references/aesthetics.md": "e48ad7a7b96ce760b3848e000a70f7f721f33c37dc19790eb1165a6880b9d751"
+  },
+  "intake": {
+   "SKILL.md": "7755e29ea2f5269e446d1b8e0cdde16d26f96cc5ae2f1114e4abb87df472de52"
+  },
+  "modular-storage": {
+   "SKILL.md": "08d3b599b2d673088e11472add32eee0a0c820682a4864423377dfc8c73e723d"
+  },
+  "parametric-design": {
+   "SKILL.md": "293ed6c1c159069d31a1c8738c6c282bfa7edb3d5a612b4f9241d11833406acd"
+  },
+  "print-feedback": {
+   "SKILL.md": "862ff5c9ce747fbd2b74431e732f4a5a5e789d445fd8f8a9004767612ee675e4"
+  },
+  "release": {
+   "SKILL.md": "276278620e905b1b2e583830d3093198d2a3271babb56d23bce78bc753c7579a"
+  },
+  "remodel-from-mesh": {
+   "SKILL.md": "d8cc84a2e69384f83477c3c5bf51714724e2e418beea3947dfdf4aee855c5d5c",
+   "references/hybrid.md": "2f81608005e4caeb15080599a341be8f164db645e36134215f0495edee4cf5e6",
+   "references/reference-parts.md": "2c227e7a2e51a588ba002e7b42965686ac9c83c9f28bb4c93f188e210164c63a"
+  },
+  "self-verification": {
+   "SKILL.md": "09e512a3caa16b88c28487c2a4a487a70bbbae265406b99738a5b9df755b98b0",
+   "references/verify.md": "79e38296b6fea48c8584f8cb250ce85eeb5e60c3b18d0d111200e9d3d8816135"
+  },
+  "sheet-metal-and-cnc": {
+   "SKILL.md": "30acd568a876bd80575cba407678fcfd7b448ae2863d4305fa6ff6dc64e92462",
+   "references/processes.md": "5076077565e26efa1cc0b28583ab4ed22b1514492dcf2a3329521120d7663d4a"
+  },
+  "snap-fits-and-living-hinges": {
+   "SKILL.md": "efa706963638fcc5444a01f4786c2c27a18294847e228dd0a2b0e7170a4ae718",
+   "references/snaps.md": "7a1d6d06bec0a5c2e73df2617ddcdc237bc19b5e0b11162c883da81c7aba0c7a"
+  },
+  "staged-design": {
+   "SKILL.md": "ae76ff27c508a4597ca81ae324f3339cec2fc6806d182a8ea31d43964442956a"
+  },
+  "strength-studies": {
+   "SKILL.md": "a40a35989356e5691a54517cfc51f110363e6e8697bc6a3f18b1bdfc42f0e2b3",
+   "references/strength.md": "d6655ad42df0a0ce899cce93f9f33a124ca1cae822721cc8c6934d3c1a6a7ee9"
+  },
+  "surfacing-organic": {
+   "SKILL.md": "34d592796d157185bef6cc2125e78d6094b39066f03309cd90e7958f7fbedb1e",
+   "references/organic.md": "eb7535697c9960325675c0607341462f1727de7eee4d6a595f8d885bafb17174",
+   "references/surfacing.md": "be57a657219bf43c1fcd82335d590e414f1e4e178978fec68cfecdc632941c8c"
+  },
+  "texture": {
+   "SKILL.md": "0a75cb0ceb4999b9f5df41ce030b51be84d5cb0b9a2a3871ad0696f58873bebf",
+   "references/texture.md": "1c76a6afa45bd5ca5298f2e24e01bb0c0ec4df60f042ff2e63d4b3fe1ea48537"
+  },
+  "verify-print": {
+   "SKILL.md": "d4de9328f558c38535b21e7e34dafd231a6d9749843f6688273565f7b268ed4e"
+  }
+ },
+ "software": {
+  "agent.antigravity": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   }
+  },
+  "agent.claude": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   }
+  },
+  "agent.codex": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   }
+  },
+  "agent.cursor": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   }
+  },
+  "agent.desktop": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   }
+  },
+  "agent.gemini": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   }
+  },
+  "agent.vscode": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   }
+  },
+  "agent.windsurf": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    }
+   }
+  },
+  "antigravity": {
+   "darwin": {
+    "download": {
+     "host": "antigravity.google",
+     "kind": "open"
+    },
+    "script": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "antigravity.google",
+     "kind": "open"
+    },
+    "script": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "antigravity.google",
+     "kind": "open"
+    },
+    "script": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "antigravity.signin": {
+   "darwin": {
+    "docs": {
+     "host": "antigravity.google",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "docs": {
+     "host": "antigravity.google",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "docs": {
+     "host": "antigravity.google",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "blender": {
+   "darwin": {
+    "brew": {
+     "host": "",
+     "kind": "command"
+    },
+    "download": {
+     "host": "www.blender.org",
+     "kind": "open"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "claude": {
+   "darwin": {
+    "brew": {
+     "host": "",
+     "kind": "command"
+    },
+    "download": {
+     "host": "code.claude.com",
+     "kind": "open"
+    },
+    "native": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "code.claude.com",
+     "kind": "open"
+    },
+    "native": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "code.claude.com",
+     "kind": "open"
+    },
+    "native": {
+     "host": "",
+     "kind": "command"
+    },
+    "winget": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "claude.signin": {
+   "darwin": {
+    "login": {
+     "host": "",
+     "kind": "login"
+    }
+   },
+   "linux": {
+    "login": {
+     "host": "",
+     "kind": "login"
+    }
+   },
+   "windows": {
+    "login": {
+     "host": "",
+     "kind": "login"
+    }
+   }
+  },
+  "codex": {
+   "darwin": {
+    "brew": {
+     "host": "",
+     "kind": "command"
+    },
+    "download": {
+     "host": "developers.openai.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "developers.openai.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "developers.openai.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "codex.signin": {
+   "darwin": {
+    "docs": {
+     "host": "developers.openai.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "docs": {
+     "host": "developers.openai.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "docs": {
+     "host": "developers.openai.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "copilot": {
+   "darwin": {
+    "brew": {
+     "host": "",
+     "kind": "command"
+    },
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    },
+    "winget": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "copilot.signin": {
+   "darwin": {
+    "docs": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "docs": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "docs": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "cursor": {
+   "darwin": {
+    "download": {
+     "host": "cursor.com",
+     "kind": "open"
+    },
+    "script": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "cursor.com",
+     "kind": "open"
+    },
+    "script": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "cursor.com",
+     "kind": "open"
+    }
+   }
+  },
+  "cursor.signin": {
+   "darwin": {
+    "docs": {
+     "host": "cursor.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "docs": {
+     "host": "cursor.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "docs": {
+     "host": "cursor.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "data": {
+   "darwin": {
+    "choose": {
+     "host": "",
+     "kind": "bundled"
+    }
+   },
+   "linux": {
+    "choose": {
+     "host": "",
+     "kind": "bundled"
+    }
+   },
+   "windows": {
+    "choose": {
+     "host": "",
+     "kind": "bundled"
+    }
+   }
+  },
+  "exemplars.cadevolve": {
+   "darwin": {
+    "download": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "exemplars.library": {
+   "darwin": {
+    "download": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "exemplars.library.study": {
+   "darwin": {
+    "fetch": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "fetch": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "fetch": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "fea": {
+   "darwin": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "freecad": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "freerouting": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "game.coacd": {
+   "darwin": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "gemini": {
+   "darwin": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "gemini.signin": {
+   "darwin": {
+    "key": {
+     "host": "aistudio.google.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "key": {
+     "host": "aistudio.google.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "key": {
+     "host": "aistudio.google.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "kernel": {
+   "darwin": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "kicad": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "apt": {
+     "host": "",
+     "kind": "command"
+    },
+    "download": {
+     "host": "www.kicad.org",
+     "kind": "open"
+    },
+    "flatpak": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "opencode": {
+   "darwin": {
+    "brew": {
+     "host": "",
+     "kind": "command"
+    },
+    "download": {
+     "host": "opencode.ai",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    },
+    "script": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "opencode.ai",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    },
+    "script": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "opencode.ai",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "opencode.signin": {
+   "darwin": {
+    "docs": {
+     "host": "opencode.ai",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "docs": {
+     "host": "opencode.ai",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "docs": {
+     "host": "opencode.ai",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "openscad": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "parts": {
+   "darwin": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "qwen": {
+   "darwin": {
+    "brew": {
+     "host": "",
+     "kind": "command"
+    },
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "download": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "npm": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "qwen.signin": {
+   "darwin": {
+    "docs": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "docs": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "docs": {
+     "host": "github.com",
+     "kind": "open"
+    },
+    "terminal": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "recon.cadfit": {
+   "darwin": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    },
+    "pip": {
+     "host": "",
+     "kind": "action"
+    },
+    "uv": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    },
+    "pip": {
+     "host": "",
+     "kind": "action"
+    },
+    "uv": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    },
+    "pip": {
+     "host": "",
+     "kind": "action"
+    },
+    "uv": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "recon.learned": {
+   "darwin": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "linux": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "pip": {
+     "host": "",
+     "kind": "command"
+    },
+    "uv": {
+     "host": "",
+     "kind": "command"
+    }
+   }
+  },
+  "robot.mujoco": {
+   "darwin": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "engine": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "slicer.bambu": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "slicer.elegoo": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "slicer.orca": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "slicer.prusa": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "download": {
+     "host": "www.prusa3d.com",
+     "kind": "open"
+    },
+    "flatpak": {
+     "host": "",
+     "kind": "command"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "slicer.qidi": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "slicer.snapmaker": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  },
+  "slicer.superslicer": {
+   "darwin": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "linux": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   },
+   "windows": {
+    "mirror": {
+     "host": "",
+     "kind": "action"
+    }
+   }
+  }
+ },
+ "surfaces": [
+  "chat",
+  "connect",
+  "provider",
+  "setup",
+  "slicer",
+  "study",
+  "update",
+  "any"
+ ],
+ "tools": [
+  "add_feature",
+  "add_text",
+  "analyze",
+  "analyze_assembly",
+  "analyze_reference",
+  "analyze_selection",
+  "animate",
+  "annotate",
+  "apply_fix",
+  "apply_lighter",
+  "apply_topology",
+  "ask_measurement",
+  "ask_user",
+  "assembly_instructions",
+  "assembly_sequence",
+  "backup",
+  "bend_order",
+  "board_check",
+  "board_fab",
+  "board_import",
+  "board_place",
+  "board_route",
+  "board_schematic",
+  "bom",
+  "brief_presets",
+  "build_candidates",
+  "calculate",
+  "cam_plan",
+  "cam_post",
+  "cam_simulate",
+  "catalogue_parts",
+  "check_drawing",
+  "checkout_revision",
+  "choose_printer",
+  "commit_change",
+  "compare_drawing",
+  "compare_printers",
+  "compare_reconstructions",
+  "compare_revisions",
+  "compare_to_reference",
+  "constrain_sketch",
+  "cost_compare",
+  "cost_rates",
+  "create_design",
+  "create_project",
+  "critique",
+  "cut_file_check",
+  "delete_project",
+  "describe_recipe",
+  "design_as_recipe",
+  "design_brief",
+  "design_examples",
+  "design_guide",
+  "design_rules",
+  "design_table",
+  "dismiss_concepts",
+  "drawing",
+  "drawing_to_cad",
+  "drawing_views",
+  "duplicate_project",
+  "edit_design",
+  "edit_sketch",
+  "estimate_cost",
+  "explain_design",
+  "explore_alternatives",
+  "export_conversation",
+  "export_pmi",
+  "export_project",
+  "export_recipe",
+  "fetch_link",
+  "fit_params",
+  "flat_pattern",
+  "form_overview",
+  "freecad_macro",
+  "freecad_partdesign",
+  "fusion_script",
+  "game_asset",
+  "generate_mesh",
+  "geometry_diff",
+  "get_design_source",
+  "get_inverse_design",
+  "get_job",
+  "get_project",
+  "get_sketch",
+  "get_strength_study",
+  "get_study",
+  "get_tolerance_stack",
+  "get_topology",
+  "import_project",
+  "import_reference",
+  "inspect_fcstd",
+  "install_software",
+  "intent_edit",
+  "inverse_design",
+  "lattice_fill",
+  "lattice_properties",
+  "linkage_synthesis",
+  "list_annotations",
+  "list_concepts",
+  "list_printers",
+  "list_starters",
+  "list_studies",
+  "list_variants",
+  "make_cable_clip",
+  "make_drawer_divider",
+  "make_gridfinity",
+  "make_hinge_box",
+  "make_hook",
+  "make_knob",
+  "make_lighter",
+  "make_lithophane",
+  "make_name_tag",
+  "make_spur_gears",
+  "make_stand",
+  "make_threaded_jar",
+  "manufacturability",
+  "mass_properties",
+  "measure",
+  "mesh_generators",
+  "mesh_preflight",
+  "mesh_quality",
+  "model_mesh",
+  "motion_study",
+  "open_bench",
+  "open_in",
+  "open_in_slicer",
+  "optimize",
+  "pack_plate",
+  "photo_profile",
+  "photos_to_cad",
+  "pick_concept",
+  "place_part",
+  "plan_design",
+  "plate_plan",
+  "preview_change",
+  "print_orient",
+  "print_simulation",
+  "print_strength",
+  "print_warp",
+  "project_knowledge",
+  "propose_concepts",
+  "read_document",
+  "recipe_library",
+  "reconstruct",
+  "record_physical_result",
+  "redefine_feature",
+  "reference_residual",
+  "refine_design",
+  "remove_feature",
+  "remove_text",
+  "rename_project",
+  "render",
+  "render_photo",
+  "repair_feature",
+  "repair_sketch",
+  "replace_part_guide",
+  "request_release",
+  "resolve_model_page",
+  "results_report",
+  "robot_files",
+  "run_pipeline",
+  "run_study",
+  "save_variant",
+  "scan_check",
+  "search_projects",
+  "service_preflight",
+  "service_specs",
+  "set_appearance",
+  "set_part_print",
+  "set_print_setup",
+  "setup_status",
+  "share_card",
+  "slice_test_piece",
+  "standard_part",
+  "strength_study",
+  "suggest_orientation",
+  "suggest_replies",
+  "test_plan",
+  "texture",
+  "tolerance_stack",
+  "topology_optimise",
+  "triage",
+  "turntable",
+  "update_design",
+  "verify_release"
+ ],
+ "topics": [
+  "aesthetics",
+  "assemblies",
+  "brief",
+  "concepts",
+  "core",
+  "dfm",
+  "game",
+  "grips",
+  "hardware",
+  "hybrid",
+  "marks",
+  "mechanisms",
+  "openscad",
+  "organic",
+  "processes",
+  "recovery",
+  "reference_parts",
+  "robust",
+  "sketch",
+  "snaps",
+  "strength",
+  "surfacing",
+  "texture",
+  "tolerances",
+  "verify"
+ ],
+ "version": "1.1.0"
+}
