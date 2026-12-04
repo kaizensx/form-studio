@@ -1197,8 +1197,17 @@ and what to do.
 - **Add any provider by its address.** Settings › Agents › Add a provider… (or `form providers add URL`) takes a base
   URL and an optional key, finds the format (OpenAI-, Anthropic- or Gemini-compatible, with or without `/v1`, or
   Ollama), reads the models and which of them call tools, and shows what it found, for example "Connected:
-  OpenAI-compatible, 374 models, tools supported by 323 of 374", before you save. The key is kept in Form Studio's private secrets file and never shown again. Saved
-  providers can be edited, tested on one model or removed.
+  OpenAI-compatible, 374 models, tools supported by 323 of 374", before you save. It sends one real test message
+  ("Reply OK", a few tokens) and, when the server does not list tool support, one ping-tool request, so a llama.cpp,
+  LM Studio, vLLM or Ollama server is marked as calling tools only when a model did; a refusal shows the server's own
+  words, and a model still loading ends in a timeout that says so. The key is kept in Form Studio's private secrets
+  file and never shown again. Saved providers can be edited, tested on one model or removed.
+- **Test connection always ends.** Each agent app's test runs it headless with a 90-second limit and ends with the
+  reply, the error and what the program wrote, or the command it ran. On Windows the program is also looked for where
+  its own installer puts it (Qwen Code's `%USERPROFILE%\.qwen\bin\qwen\qwen.exe`, npm's `.cmd` shims, winget,
+  scoop, `%LOCALAPPDATA%\Programs`).
+- **Chat off says so.** With "Chat with an agent in Form Studio" turned off, the prompt, the agent selector and
+  Settings say "Chat is off" with Turn on chat, never "No agent is connected"; agents keep their state and Test.
 - **A model menu for hundreds of models.** Search, vendor sections, ↑ ↓ and Return, free models marked, the models you
   used pinned under Recent. Batch-only variants and models without tool calls are left out.
 - **No surprise default.** A provider's Default is the model you last used with it; until then the menu asks you to

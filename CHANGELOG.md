@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Agent connection that says what is true (reported on GitHub, #21)
+
+- Adding a provider sends one real, minimal message ("Reply OK", a few tokens) to one of its models, then one ping-tool request when the server does not list tool support. It used to send an empty body, which llama.cpp's server and LM Studio refuse with "'messages' is required", so the check proved nothing and tool support stayed "not listed". A model that calls the ping tool is marked as calling tools, one the server refuses tools for is marked so, and the answer is saved with the provider. Addresses with or without `/v1`, LM Studio, llama.cpp, vLLM and Ollama are each tested against a stand-in server.
+- Every provider check ends: a reply, the server's own error words, or a timeout (90 s for a server on this computer or network, which may be loading the model) that says what to check. A provider row no longer stays on "Looking…": it says "Chat is off" with Turn on chat, "Not checked yet" with Look again, or the server's answer.
+- Test connection for every agent app (Claude Code, Codex, Gemini CLI, Antigravity CLI, Qwen Code, Cursor CLI, Copilot CLI, OpenCode) ends within 90 seconds with the reply, the error, or the command it ran and what the program wrote; a watchdog ends a test whose worker is stuck before the program starts, and the app gives up on a test the engine lost. On Windows the program is found where its own installer puts it when that folder is not on PATH (Qwen Code's `%USERPROFILE%\.qwen\bin\qwen\qwen.exe`, npm's `.cmd` shims instead of a `.ps1`, winget, scoop, `%LOCALAPPDATA%\Programs`).
+- With "Chat with an agent in Form Studio" off, the home prompt, the agent selector, the conversation, Settings and every "ask the agent" button now say "Chat is off" with one Turn on chat button, instead of "No agent is connected yet" after a successful test. The same place names the real reason in every other case: an agent to sign in (Sign in), one that failed its test (Test), another agent that is ready (Use it), or none set up yet (Connect an agent). Agents stay listed with their state while chat is off.
+- Form Studio Live carries two remedies for 1.1.0: the "'messages' is required" message from a provider check, and a Qwen Code test that ends without a reply.
+
 ### Boards that come out clean
 
 - Placement and routing leave the silkscreen clean too: each part's reference that lands over a pad, over another reference or at the board edge is moved to the nearest free spot around its courtyard (smaller down to 0.8 mm when that is what fits, the fab layer when nothing does, said so). On a packed board this was most of the 9 to 20 findings KiCad's DRC gave. Courtyards keep the board's own copper-to-edge clearance; vias stay out of pads of every net.

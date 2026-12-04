@@ -11,7 +11,14 @@ A turn is a dict: {"text": "...", "tools": [(name, args), ...], "thinking": "...
 For detecting a provider added by URL (form/agents/custom.py): `prefix` is where the API lives ("/v1", "", "/api/v1")
 and `strict=True` answers only there; `shape="gemini"` lists models the way Gemini's own API does, with an
 OpenAI-compatible endpoint under <prefix>/openai; `ollama=True` also answers /api/tags and /api/show (a model's
-"capabilities" key). An empty POST body is refused with 400, as real servers do, and uses no turn.
+"capabilities" key). An empty POST body is refused with 400 ("'messages' is required", as llama.cpp and LM Studio
+say), and uses no turn.
+
+The connection check of form/agents/custom.py (one "Reply OK" message, then one "ping" tool request) is answered the
+way a working server answers it and uses no turn either; it is recorded in `srv.checks`. A model with
+"calls_tools": True calls the ping tool, one with "no_tools": True is refused with the error servers give for tools
+("tools are not supported"), others answer in text. `check_status`/`check_error` make the check fail as a server
+would; `check_delay` makes it slow (seconds).
 """
 from __future__ import annotations
 
@@ -22,9 +29,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 class FakeProvider:
     def __init__(self, wire: str = "openai", models=None, script=None, key: str | None = None, delay: float = 0.0,
-                 prefix: str = "/v1", strict: bool = False, shape: str | None = None, ollama: bool = False):
+                 prefix: str = "/v1", strict: bool = False, shape: str | None = None, ollama: bool = False,
+                 check_status: int | None = None, check_error: str = "", check_delay: float = 0.0):
         self.wire, self.models, self.script, self.key, self.delay = wire, models or [], list(script or []), key, delay
         self.prefix, self.strict, self.shape, self.ollama = prefix, strict, shape, ollama
+        self.check_status, self.check_error, self.check_delay = check_status, check_error, check_delay
+        self.checks: list[dict] = []
         self.gets: list[str] = []
         self.requests: list[dict] = []
         self.headers: list[dict] = []
@@ -80,10 +90,14 @@ class FakeProvider:
                 if outer.ollama and path == "/api/show":
                     m = next((m for m in outer.models if m["id"] == body.get("model")), None)
                     return self._json(200 if m else 404, {"capabilities": (m or {}).get("capabilities", ["completion"])})
-                if body == {}:                              # how detection checks that the chat endpoint exists
-                    if outer.strict and not path.startswith(outer.prefix + "/"):
-                        return self._json(404, {"error": {"message": "not found"}})
-                    return self._json(400, {"error": {"message": "messages: field required"}})
+                if outer.strict and not path.startswith(outer.prefix + ("/openai" if outer.shape == "gemini" else "") + "/"):
+                    return self._json(404, {"error": {"message": "not found"}})
+                if body == {} or not body.get("messages"):  # what Form Studio 1.0 and 1.1.0 sent as a check
+                    return self._json(400, {"error": {"code": 400, "message": "'messages' is required",
+                                                      "type": "invalid_request_error"}})
+                first = (body.get("messages") or [{}])[0].get("content")
+                if first in ("Reply OK", "This is a connection check: call the ping tool.") and len(body["messages"]) == 1:
+                    return self._check(body, first)
                 outer.requests.append(body)
                 outer.headers.append(dict(self.headers))
                 if not self._auth_ok():
@@ -113,6 +127,34 @@ class FakeProvider:
                         self._openai(turn, body)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
+
+            def _check(self, body, text):
+                outer.checks.append(body)
+                if outer.check_delay:
+                    import time
+                    time.sleep(outer.check_delay)
+                if not self._auth_ok():
+                    return self._json(401, {"error": {"message": "invalid api key"}})
+                if outer.check_status:
+                    return self._json(outer.check_status, {"error": {"message": outer.check_error or "failed"}})
+                m = next((m for m in outer.models if m["id"] == body.get("model")), None)
+                if m is None:
+                    return self._json(404, {"error": {"message": f"model '{body.get('model')}' not found"}})
+                if not isinstance(body.get("max_tokens"), int):
+                    return self._json(400, {"error": {"message": "max_tokens is required"}})
+                calls = []
+                if body.get("tools"):
+                    if m.get("no_tools"):
+                        return self._json(400, {"error": {"message": "tools are not supported by this model"}})
+                    if m.get("calls_tools"):
+                        calls = [("ping", {})]
+                if outer.wire == "anthropic":
+                    content = [{"type": "tool_use", "id": "toolu_c", "name": "ping", "input": {}}] if calls else [{"type": "text", "text": "OK"}]
+                    return self._json(200, {"type": "message", "role": "assistant", "content": content})
+                msg = {"role": "assistant", "content": None if calls else "OK"}
+                if calls:
+                    msg["tool_calls"] = [{"id": "call_c", "type": "function", "function": {"name": "ping", "arguments": "{}"}}]
+                return self._json(200, {"choices": [{"index": 0, "message": msg, "finish_reason": "tool_calls" if calls else "stop"}]})
 
             def _sse(self, obj, event=None):
                 s = (f"event: {event}\n" if event else "") + "data: " + (obj if isinstance(obj, str) else json.dumps(obj)) + "\n\n"

@@ -167,7 +167,8 @@ Column {
             text: "The agent looks at " + (root.p ? F.pad(root.p.head) : "the head revision") + " at three scales (silhouette, relationships, details) as designer, engineer" + (Store.printUi ? " and print technician" : "") + ", scores six criteria and lists concrete fixes. It changes nothing." }
         Btn { kind: "default"; icon: "eye"; text: Store.chatBusy ? Store.chatAgentLabel + " is answering…" : "Ask " + Store.chatAgentLabel + " for a design review"
             enabled: Store.canAskReview; onClicked: Store.askReview() }
-        Txt { kind: "fine"; width: parent.width; visible: !Store.chat.available; color: Theme.amber; text: Store.chat.note || "No agent is connected." }
+        Txt { kind: "fine"; width: parent.width; visible: !Store.chatReady; color: Theme.amber; text: Store.chatBlocker ? Store.chatBlocker.title + ". " + Store.chatBlocker.text : "" }
+        Btn { visible: !Store.chatReady && !!Store.chatBlocker; small: true; text: Store.chatBlocker ? Store.chatBlocker.label : ""; onClicked: Store.runChatBlocker() }
     }
 
     // ── share (design tools) ────────────────────────────────

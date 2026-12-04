@@ -1469,7 +1469,50 @@ QtObject {
     readonly property var chatDefault: chat["default"] || ({ agent: "claude", model: "default", effort: "" })
     function agentInfo(id) { for (var i = 0; i < chatAgents.length; i++) if (chatAgents[i].id === id) return chatAgents[i]; return null }
     readonly property var chatAgentInfo: agentInfo(chatAgent)
-    readonly property bool chatReady: !!chatAgentInfo && chatAgentInfo.available
+    // chat turned off ("Chat with an agent in Form Studio"): agents are still listed with their state, none answers here
+    readonly property bool chatOn: chat.enabled !== false
+    readonly property bool chatReady: chatOn && !!chatAgentInfo && chatAgentInfo.available
+    // why chat cannot answer now, as one reason with its one action (form/chat.py blocker): off → Turn on chat,
+    // signin → Sign in, failed → Test, other → Use <a ready agent>, install → Connect an agent. null when it can.
+    // Every surface that used to say "No agent is connected" says this instead: never "no agent" when one is ready.
+    readonly property var chatBlocker: _chatBlocker(chat, chatAgentInfo, chatReady, studio)
+    function _chatBlocker(ch, info, ready, st) {
+        if (!st || ready) return null
+        var b = ch.blocker || null
+        if (b && (b.kind === "off" || !info || info.id === chatDefault.agent)) return b
+        if (info && !info.available) {
+            var si = info.signin || {}
+            if (info.kind !== "api" && info.cli && si.signed_in === false)
+                return { kind: "signin", title: info.label + " needs you to sign in", text: si.how || "", action: "signin", agent: info.id, label: "Sign in" }
+            if (info.kind === "api")
+                return { kind: "failed", title: info.label + " is not answering", text: info.why || "", action: "settings", agent: info.id, label: "Open Agents" }
+            return { kind: "failed", title: info.label + " cannot answer", text: info.why || "", action: info.cli ? "test" : "connect", agent: info.id,
+                     label: info.cli ? "Test" : "Connect an agent" }
+        }
+        return b || { kind: "install", title: "No agent is set up yet", text: "Connect an agent app, a provider's key or a model on this computer.",
+                      action: "connect", label: "Connect an agent" }
+    }
+    // one line for places with room for a sentence only: the reason, never a bare "No agent"
+    readonly property string chatBlockerLine: chatBlocker ? chatBlocker.title + (chatBlocker.label ? ": " + chatBlocker.label.charAt(0).toLowerCase() + chatBlocker.label.slice(1) : "") : ""
+    function runChatBlocker(b) {
+        b = b || chatBlocker
+        if (!b) return null
+        if (b.action === "chat_on") return turnOnChat()
+        if (b.action === "signin") return connectSignIn(b.agent)
+        if (b.action === "use") return useAgent(b.agent)
+        if (b.action === "test") { openSettings("chat", "agent:" + b.agent); return testAgent(b.agent) }
+        if (b.action === "connect") { connectWanted(""); return null }
+        openSettings("chat", b.agent ? "agent:" + b.agent : "group:chat")
+        return null
+    }
+    function turnOnChat() {
+        return saveConfig({ "chat.enabled": true }, true).then(function (r) {
+            if (!r) return r
+            return refreshAgents().then(function () {
+                toast("Chat is on", chatReady ? "New conversations use " + chatAgentInfo.label + "." : chatBlocker ? chatBlocker.title + "." : "")
+                return r })
+        })
+    }
     // a provider with many models and none used yet has no Default: the first message asks for a model first
     readonly property bool chatNeedsModel: chatReady && (chatModel === "" || (chatModel === "default" && !!chatAgentInfo.pick))
     property string pendingSend: ""          // the message waiting for that pick; sent as soon as a model is chosen
@@ -1854,7 +1897,7 @@ QtObject {
     }
     // "Fix with <agent>": open this design's conversation (or a new one) and send the failure, word for word
     function fixWith(subject, details) {
-        if (!chat.available || !chatReady) return toast("No agent is connected", "Choose one in Settings › Agents.", true)
+        if (!chat.available || !chatReady) return toast(chatBlocker ? chatBlocker.title : "Chat cannot answer yet", chatBlocker ? chatBlocker.text + " Settings › Agents." : "Settings › Agents.", true)
         if (chatBusy) return toast("The conversation is still answering", "Wait for it, or stop it, then press Fix again.", true)
         var text = fixPrompt(subject, details), here = pid
         talkOpen = true
@@ -2026,26 +2069,39 @@ QtObject {
         _step("signin", { state: "done", note: "Done in the terminal window" }); _runState("running"); _connectNext()
     }
     function testAgent(id) {
-        if (connectRun && connectRun.id === id) _step("test", { state: "run", note: "Waiting for the reply (up to two minutes)…" })
+        if (connectRun && connectRun.id === id) _step("test", { state: "run", note: "Starting it…" })
         var t = Object.assign({}, connectTest); t[id] = { state: "running" }; connectTest = t
-        return post("/connect/test", { id: id }).then(function (j) { _pollTest(j) },
+        return post("/connect/test", { id: id }).then(function (j) { j._since = Date.now(); _pollTest(j) },
             function (e) { var t2 = Object.assign({}, connectTest); t2[id] = { state: "done", ok: false, error: e.message }; connectTest = t2
                            if (connectRun && connectRun.id === id) { _step("test", { state: "fail", note: e.message }); _runState("failed") } })
     }
+    // a test always ends: the engine's own limit (j.timeout) and watchdog, and here a deadline of that limit plus a
+    // minute for when the engine cannot be asked (restarted, the job gone): then it ends with what is known
     function _pollTest(j) {
         var t = Object.assign({}, connectTest); t[j.agent] = j; connectTest = t
-        if (j.state === "running") { Qt.callLater(function () { s._testTimer.jid = j.id; s._testTimer.restart() }); return }
+        if (j.state === "running") {
+            if (connectRun && connectRun.id === j.agent)
+                _step("test", { state: "run", note: (j.phase === "wait" ? "Waiting for the reply" : "Test: " + (j.doing || "starting"))
+                                                    + " (" + Math.round(j.seconds || 0) + " s of up to " + (j.timeout || 90) + " s)…" })
+            Qt.callLater(function () { s._testTimer.job = j; s._testTimer.restart() }); return }
         var mine = connectRun && connectRun.id === j.agent
         if (j.ok) {
-            if (mine) { _step("test", { state: "done", note: "It replied: " + j.reply }); _runState("done") }
+            if (mine) { _step("test", { state: "done", note: "It replied: " + j.reply + (chatOn ? "" : " Chat is off, so it is not used here until you turn chat on.") }); _runState("done") }
+            if (!chatOn) toast(((agentInfo(j.agent) || {}).label || "The agent") + " answered", "Chat is off, so it is not used here yet. Turn on “Chat with an agent in Form Studio” in Settings › Agents.")
             useAgent(j.agent, true)
         } else if (mine) {
             _step("test", { state: "fail", note: (j.hint ? j.hint + " " : "") + (j.error || "No reply.") }); _runState("failed")
         }
         loadConnect()
     }
-    property var _testTimer: Timer { property string jid: ""; interval: 1200
-        onTriggered: s.get("/connect/test/" + jid).then(function (j) { s._pollTest(j) }, function () { s._testTimer.restart() }) }
+    property var _testTimer: Timer { property var job: null; interval: 1200
+        onTriggered: { var was = job
+            s.get("/connect/test/" + was.id).then(function (j) { j._since = was._since; s._pollTest(j) }, function (e) {
+                var late = Date.now() - (was._since || Date.now()) > ((was.timeout || 90) + 60) * 1000
+                if (!late && e.status !== 404) { s._testTimer.restart(); return }
+                s._pollTest(Object.assign({}, was, { state: "done", ok: false,
+                    error: e.status === 404 ? "The test was lost: Form Studio's engine restarted while it ran. Press Test again."
+                                            : "No answer about the test within " + ((was.timeout || 90) + 60) + " seconds: " + (e.message || "the engine did not answer") + "." })) }) } }
     // make it the agent new conversations use, and refresh the chat's list
     function useAgent(id, quiet) {
         return post("/chat/defaults", { agent: id }).then(function () {
@@ -2519,6 +2575,8 @@ QtObject {
     function _agentIssues(agents, st, ci, ch) {
         var out = [], seen = ({})
         var add = function (x) { if (!seen[x.id]) { seen[x.id] = true; out.push(x) } }
+        if (ch && ch.enabled === false)
+            add(_issue("chat_off", "Chat is off", (ch.blocker || {}).text || "", "Turn on chat", "chat_on", "chat.enabled"))
         if ((agents || []).length && !agents.some(function (a) { return a.available }))
             add(_issue("none", "No agent can chat yet", "Install an agent app and sign in, add a provider's key, or start a model on this computer.", "Show agents", "show", "group:agents"))
         ;(agents || []).forEach(function (a) {
@@ -3159,7 +3217,10 @@ QtObject {
         if (!text) text = chatAttach.some(function (a) { return a.kind === "sketch" }) ? "Design this from my sketch."
                         : chatAttach.some(function (a) { return a.kind === "image" }) ? "Design a part from this photo."
                         : chatAttach.length ? "Design a part around this file." : "Start from this link."
-        if (!chatReady) { toast("No agent is connected", "Connect one here, or start blank.", true); connectWanted(""); return }
+        if (!chatReady) {
+            var cb = chatBlocker
+            if (cb && cb.kind !== "install") { toast(cb.title, cb.text, true); runChatBlocker(cb); return }
+            toast(cb ? cb.title : "No agent is set up yet", "Connect one here, or start blank.", true); connectWanted(""); return }
         if (pid) { pid = ""; data = null; view = null }
         designingSince = Date.now() / 1000
         blankCanvas = false; convNoDesign = false; steered = false; agentElsewhere = null

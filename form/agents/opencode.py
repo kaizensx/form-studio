@@ -88,6 +88,7 @@ class OpenCodeParser(Parser):
 
 class OpenCode(Adapter):
     id, label, cli = "opencode", "OpenCode", "opencode"
+    win_dirs = (("USERPROFILE", ".opencode", "bin"),)
     install_hint = "Install OpenCode (opencode) and connect a model provider to use it here."
     verified = "not run: not yet verified with a live reply"
     web_tool = True               # honours run.web (web search and fetch)

@@ -40,13 +40,13 @@ Item {
         height: parent.height; verticalAlignment: Text.AlignVCenter
         width: Math.min(Math.ceil(implicitWidth), Math.max(0, mchip.room - 58)); elide: Text.ElideRight
         color: mchip.needsModel ? Theme.amber : Theme.ink2
-        text: !Store.chatReady ? "Connect an agent"
+        text: !Store.chatReady ? (!Store.chatBlocker || Store.chatBlocker.kind === "install" ? "Connect an agent" : Store.chatBlocker.title)
             : Store.chatAgentLabel + " · " + (mchip.needsModel ? "Choose a model" : Store.modelShort(Store.chatAgent, Store.chatModel) + (Store.chatEffort ? " · " + Store.chatEffort : "")) }
     Icon { visible: mchip.chevron; x: mchip.width - 10 - 12; name: Store.chatReady ? "chevron_down" : "chevron_right"; size: 12; color: Theme.ink3; anchors.verticalCenter: parent.verticalCenter }
     FocusRing { on: mchip.activeFocus; radius: mchip.height / 2 + 2 }
     MouseArea { id: mcm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: mchip.act() }
     Tip { show: mcm.containsMouse && !mpop.opened
-        text: !Store.chatReady ? "No agent is connected yet: connect one here"
+        text: !Store.chatReady ? (Store.chatBlocker ? Store.chatBlocker.title + ". " + Store.chatBlocker.text : "Connect an agent here")
             : mchip.needsModel ? Store.chatAgentLabel + " has no default model yet: pick one before you send" : mchip.tipText }
     Pop {
         id: mpop; objectName: mchip.objectName + "Pop"; width: mchip.popW; padding: 6

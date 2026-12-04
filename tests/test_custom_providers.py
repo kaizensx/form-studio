@@ -65,9 +65,12 @@ class Detect(Env):
         got = custom.detect(srv.root)
         self.assertTrue(got["ok"], got)
         self.assertEqual((got["wire"], got["base"], got["count"], got["tools"]), ("openai", srv.root + "/v1", 2, "yes"))
-        self.assertEqual(got["message"], "Connected: OpenAI-compatible, 2 models, tools supported")
-        self.assertEqual(got["warnings"], [], "the chat endpoint answered the empty request with 400")
-        self.assertEqual(srv.requests, [], "detection generates nothing")
+        self.assertEqual(got["message"], "Connected: OpenAI-compatible, 2 models, tools supported, big-coder replied")
+        self.assertEqual(got["warnings"], [], "the test message got a reply")
+        self.assertEqual(srv.requests, [], "the check uses no scripted turn")
+        self.assertEqual([c["messages"][0]["content"] for c in srv.checks], ["Reply OK"], "tools were listed: no ping needed")
+        self.assertEqual(srv.checks[0]["model"], "big-coder")
+        self.assertIsInstance(srv.checks[0]["max_tokens"], int)
 
     def test_a_pasted_endpoint_url_or_a_server_at_the_root_or_under_api_v1(self):
         for prefix in ("", "/api/v1", "/v1"):
