@@ -367,13 +367,43 @@ class DxfRoundTrip(unittest.TestCase):
         bends = [e for e in got["entities"] if e["intent"] == "bend"]
         self.assertEqual(len(bends), 4)
         self.assertEqual({e["layer"] for e in bends}, {"BEND_UP"})
-        notes = [t for t in got["texts"] if t["layer"] == "NOTES"]
+        notes = [t for t in got["texts"] if t["layer"] == "NOTES" and t["text"][:1] == "B" and t["text"][1].isdigit()]
         self.assertEqual(len(notes), 4)
-        self.assertTrue(all(n["text"].startswith("UP 90.0° R1") for n in notes))
+        self.assertEqual(sorted(n["text"][:14] for n in notes), [f"B{i} UP 90.0° R1" for i in range(1, 5)])
         self.assertTrue([e for e in got["entities"] if e["layer"] == "ETCH"])
         self.assertFalse([t for t in got["texts"] if t["intent"] != "ignore"])  # the label is outlines, not text
         chk = cutcheck.check_file(path, "cut_laser", {"t": 1.0})
         self.assertEqual(chk["verdict"], "pass", [r for r in chk["rows"] if r["status"] != "pass"])
+
+    def test_cut_contours_are_closed_polylines_and_bends_turn_up(self):
+        # a shop's CAM joins nothing: every contour is one closed LWPOLYLINE, the flanges of a part bent up read
+        # BEND_UP whichever face of the base is the larger, the label stays on the blank, the order is written
+        part = L_bracket(up=False).solid()
+        from build123d import Cylinder, Pos
+        part = part - Pos(25, 20, 0) * Cylinder(2.5, 10)
+        res = unfold.unfold(part, kf())
+        self.assertTrue(res["ok"], res["reasons"])
+        self.assertEqual([b["direction"] for b in res["bends"]], ["up"])
+        etch = ops._label(res, "BRACKET 2.0 STEEL")
+        self.assertTrue(etch)
+        path = Path(TMP) / "closed.dxf"
+        dxf.write(path, res["entities"], res["bends"], etch, notes=["t = 2 mm"], order=[1])
+        msp = ezdxf.readfile(str(path)).modelspace()
+        cut = [e.dxftype() for e in msp if e.dxf.layer == "CUT"]
+        self.assertEqual(sorted(cut), ["CIRCLE", "LWPOLYLINE"])
+        self.assertTrue(all(e.closed for e in msp.query('LWPOLYLINE[layer=="CUT"]')))
+        from ezdxf import bbox
+        c, e = bbox.extents(msp.query('*[layer=="CUT"]')), bbox.extents(msp.query('*[layer=="ETCH"]'))
+        self.assertTrue(c.extmin.x <= e.extmin.x and e.extmax.x <= c.extmax.x and c.extmin.y <= e.extmin.y
+                        and e.extmax.y <= c.extmax.y, (c, e))
+        texts = [t.dxf.text for t in msp.query("TEXT")]
+        self.assertIn("Bend order: B1", texts)
+        self.assertTrue(any(t.startswith("B1 UP 90.0°") for t in texts))
+        got = dxf.read(path)
+        loops, opens = dxf.loops_of([x for x in got["entities"] if x["intent"] == "cut"])
+        self.assertFalse(opens)
+        self.assertEqual(len(loops), 2)
+        self.assertEqual(cutcheck.check_file(path, "cut_laser", {"t": 2.0})["verdict"], "pass")
 
     def test_arcs_survive_including_a_flipped_extrusion(self):
         doc = ezdxf.new("R2010")

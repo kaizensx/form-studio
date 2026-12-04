@@ -26,19 +26,21 @@ program. The Bench entry is **CNC, 3-axis**.
 |---|---|
 | `face` | Level passes over the top of the stock down to the part's top |
 | `adaptive` | Clearing at constant engagement. At each level the cutter is steered so that the width of material it meets stays at the stepover asked for; it enters from open stock or down a 3° helix, never straight into a full slot; a radial and an axial allowance stay for finishing. The plan reports the engagement it kept (mean, 95th percentile, maximum) |
-| `finish` | 2.5D finishing: each level floor in rings, then the walls that stand on it, along the exact boundary of where the tool can be. A wall taller than the flutes is taken in steps |
-| `contour` | The part's outline cut through in depth steps, with holding tabs (count, width, height) |
+| `finish` | 2.5D finishing: each level floor in rings, then the walls that stand on it, along the exact boundary of where the tool can be. A wall taller than the flutes is taken in steps. A pass runs only where there is material for it to take, so a wall that is the blank's own edge gets none and nothing runs below a blank the size of the part (where the vise holds it); when the part is cut free, no finishing pass goes round the outline below the underside: the contour releases the part, last |
+| `contour` | The part's outline cut through in depth steps, with holding tabs (count, width, height). A contour given before other operations is moved to the end of its setup, and the plan says so |
 | `drill` | Drilling, pecking by one diameter when the hole is deeper than three; the depth is where the drill's own point meets the part |
 | `bore` | A hole between 1.05 and 1.9 cutter diameters: down a helix, once around at the bottom |
-| `chamfer` | Edges of level faces broken with a chamfer mill by a stated width. On a model whose edge is sharp this cuts into the model on purpose: the plan declares it, and the simulation reports it as an edge break, not a gouge |
+| `chamfer` | The design's own chamfers (faces the mill's cone lies flat on, found on the model): the tip runs just below the chamfer's lower edge, round where the cone lies on the face, so the chamfer is cut to the model. With a stated `width`, also the edges of level faces broken by it; on a model whose edge is sharp this cuts into the model on purpose: the plan declares it, and the simulation reports it as an edge break, not a gouge |
 | `raster` | 3D finishing in parallel passes; the stepover comes from the scallop height asked for |
 | `waterline` | 3D finishing at constant heights, for steep faces |
 
 Without `ops`, the plan takes what the part's shape calls for with the tools given: facing when the stock stands
 above the part, drilling for holes with a drill of their size, boring for holes a cutter fits, adaptive clearing,
 finishing with every flat tool (largest first), parallel finishing with a ball when the part has sloped or curved
-faces (and waterline where they are steeper than 56°), the chamfer when `chamfer` gives a width, the outline with
-tabs when the stock is larger than the part. What cannot be done with the tools given is said in the plan's notes
+faces (and waterline where they are steeper than 56°), the chamfer when the design has chamfers a chamfer mill
+given fits or `chamfer` gives a width, the outline with tabs when the stock is larger than the part. Coolant
+(`coolant`: auto, flood, mist, off) is flood (M8, M9 at each tool change and at the end) for aluminium, steels,
+stainless, titanium and copper, and none for plastics, wood, brass and cast iron, unless given. What cannot be done with the tools given is said in the plan's notes
 and shows up as leftover in the simulation: a hole with no drill of its size, a curved face with no ball.
 
 ### Tools
@@ -104,7 +106,8 @@ change it).
 - **Cycle time.** A trapezoidal speed profile per move under one acceleration for all axes, the speed through a
   corner from the junction deviation of Grbl's planner, with a backward and a forward pass. The limits (rapid rate,
   acceleration, junction deviation, feed ceiling) are yours (`machine: {...}`) or defaults named as assumed.
-  Spindle run-up and tool changes are not timed.
+  Each tool change adds the machine's `tool_change_s` (10 s assumed, the tool-to-tool time of a machining centre's
+  changer; give your own in `machine`). Spindle run-up is not timed.
 
 The verdict is **fail** on a gouge, a rapid through stock, a shank or holder collision, a cut deeper below the
 stock than cutting through needs, a word the controller would not accept, or a file whose motion is not the
@@ -136,6 +139,13 @@ could not be installed without building it. Nothing of it is in Form Studio.
 | `fanuc` (generic mill) | `T n M6`, `G43 H n` on the first Z move | `G98 G81` / `G83 Q` | `G91 G28 Z0`, `M30`, `%` | `%`, `O1000`, comments in capitals |
 | `haas` | as Fanuc | as Fanuc | `G53 G0 Z0`, `M30`, `%` | `%`, `O00001` |
 | `marlin` (Marlin with a spindle) | `M5`, a pause `M0` | written out | `M5` | `;` comments; `G0` carries the rapid rate as `F`; no G54 unless another offset is asked for; no M2/M30 |
+
+For a post with no tool changer (`grbl`, `marlin`), a setup with several tools is also written as one file per
+tool (`..._setup1_2_T3_grbl.nc`), each opening with its operation and ending like a whole program, so the person
+loads the tool, sets its Z zero and runs the next file; the whole program with its `M0` pauses is the one
+simulated. Every post also fills `artifacts/cam/current/` with the programs of the last post and nothing older,
+and a `setup-sheet.md`: per setup the stock, the work zero, the coolant, the deepest cut against the stock's
+underside, the files, the simulated time and verdict, and a table of operations with tool, rpm, feed and plunge.
 
 Every program states its units (`G21` or `G20`), absolute distances (`G90`), the XY plane and feed per minute where
 the controller knows them, and its work offset (`G54` to `G59`). Words are modal. Coordinates have three decimals

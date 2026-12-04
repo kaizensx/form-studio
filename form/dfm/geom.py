@@ -470,3 +470,55 @@ def voids(shape) -> list:
             bb = Shell(sh.wrapped).bounding_box()
             out.append({"volume": vol, "at": c, "bbox": [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]]})
     return out
+
+
+def thickest_section(surf, cells: int = 96) -> dict | None:
+    """The thickest section of a closed solid: twice the radius of the largest ball that fits inside it, on a
+    voxel grid (inside by the parity of vertical rays through the triangles, distance by an exact Euclidean
+    distance transform), within about one voxel. This is the section a moulding cools through and a casting
+    feeds from; a wall ray only sees walls nearer than its cap and calls a solid block's 15 mm a 6 mm wall.
+    {"value" (mm), "at" (the ball's centre), "cell" (mm)}; None when no inside is found."""
+    from scipy import ndimage
+    lo, hi = np.asarray(surf.lo, float), np.asarray(surf.hi, float)
+    ext = hi - lo
+    c = max(float(ext.max()) / cells, 0.05)
+    n = np.maximum(np.ceil(ext / c).astype(int), 1)
+    pr = Projection(surf, (0.0, 0.0, 1.0), cells=160)
+    xs = lo[0] + (np.arange(n[0]) + 0.5) * c
+    ys = lo[1] + (np.arange(n[1]) + 0.5) * c
+    zs = lo[2] + (np.arange(n[2]) + 0.5) * c
+    gx, gy = np.meshgrid(xs, ys, indexing="ij")
+    pts = np.stack([gx.ravel(), gy.ravel(), np.zeros(gx.size)], axis=1)
+    q2 = np.stack([pts @ pr.u, pts @ pr.w], axis=1)
+    sgn = 1.0 if float(pr.d @ np.array([0.0, 0.0, 1.0])) > 0 else -1.0
+    vol = np.zeros((gx.size, len(zs)), bool)
+    for i0 in range(0, len(q2), 40000):
+        q = q2[i0:i0 + 40000]
+        rid, tri = pr._cands(q)
+        if not len(rid):
+            continue
+        z = pr._hits(q, rid, tri) * sgn
+        ok = ~np.isnan(z)
+        rid, z = rid[ok], z[ok]
+        order = np.lexsort((z, rid))
+        rid, z = rid[order], z[order]
+        # one crossing per surface: hits closer than a micron along one ray (a shared edge) count once
+        keep = np.ones(len(z), bool)
+        keep[1:] = ~((rid[1:] == rid[:-1]) & (np.abs(z[1:] - z[:-1]) < 1e-6))
+        rid, z = rid[keep], z[keep]
+        start = np.searchsorted(rid, np.arange(len(q)))
+        stop = np.searchsorted(rid, np.arange(len(q)), side="right")
+        for j in np.nonzero(stop - start >= 2)[0]:
+            zz = z[start[j]:stop[j]]
+            if len(zz) % 2:
+                continue                                   # a ray along an edge: parity unknown, left outside
+            for a, b in zip(zz[0::2], zz[1::2]):
+                vol[i0 + j] |= (zs > a) & (zs < b)
+    vol = vol.reshape(n[0], n[1], len(zs))
+    if not vol.any():
+        return None
+    d = ndimage.distance_transform_edt(np.pad(vol, 1), sampling=c)[1:-1, 1:-1, 1:-1]
+    k = np.unravel_index(int(np.argmax(d)), d.shape)
+    # a voxel centre's distance to the nearest outside centre overstates the ball by half a voxel
+    r = max(float(d[k]) - c / 2, c / 2)
+    return {"value": round(2 * r, 3), "at": [float(xs[k[0]]), float(ys[k[1]]), float(zs[k[2]])], "cell": round(c, 4)}

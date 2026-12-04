@@ -22,6 +22,8 @@ from __future__ import annotations
 import math
 import time
 
+import numpy as np
+
 from . import models, rates as rates_mod
 from .models import LABELS, PROCESSES, drv
 
@@ -189,6 +191,48 @@ def _measure(measures: dict, key: str, agg=max):
     return (agg(vals) if vals else None), m.get("state")
 
 
+def _support_free(D: Design) -> tuple[bool, str] | None:
+    """Whether the part prints without supports lying on one of its six sides: no face pointing down steeper than
+    45° except those on the bed. (True, which side) or (False, the least overhang); None when not measured."""
+    try:
+        from ..cam import project as camp
+        tri, _h, _gk = camp.target(D.st, D.p)
+    except Exception:                            # noqa: BLE001 - a mesh design, a kernel failure: not measured
+        return None
+    tri = np.asarray(tri, float).reshape(-1, 3, 3)
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    a = np.linalg.norm(n, axis=1)
+    ok = a > 1e-12
+    n, a = n[ok] / a[ok, None], a[ok] / 2
+    c = tri[ok].mean(axis=1)
+    names = {(0, 0, -1): "its −Z side", (0, 0, 1): "its +Z side", (-1, 0, 0): "its −X side", (1, 0, 0): "its +X side",
+             (0, -1, 0): "its −Y side", (0, 1, 0): "its +Y side"}
+    best = None
+    for dn, name in names.items():
+        down = np.asarray(dn, float)
+        h = c @ down
+        on_bed = (n @ down > 1 - 1e-6) & (h > h.max() - 1e-3)
+        over = (n @ down > math.cos(math.radians(45))) & ~on_bed
+        area = float(a[over].sum())
+        if best is None or area < best[0]:
+            best = (area, name)
+    free = best[0] <= max(5.0, 0.002 * float(a.sum()))
+    return free, (f"prints without supports lying on {best[1]} (no face steeper than 45° overhangs; computed on the "
+                  "tessellation), so labour per part is a check, not support removal" if free else
+                  f"needs supports in every orientation (at least {best[0]:.0f} mm² overhangs, lying on {best[1]})")
+
+
+def _dfm_verdict(D: Design, d: dict, name: str, res: dict) -> None:
+    """The process's own manufacturability verdict, kept with its cost: a price for a part that fails it is the
+    price of the part as drawn, and the result says so."""
+    rows = [r for r in res.get("rows") or [] if r.get("status") == "fail"]
+    d["_dfm"] = {"verdict": res.get("verdict"), "fails": [(r.get("title") or r.get("id") or "")[:120] for r in rows][:6]}
+    if res.get("verdict") == "fail":
+        D.notes.append(f"{name}: the part as drawn fails manufacturability for this process ("
+                       + "; ".join(d["_dfm"]["fails"][:3]) + "). This is the cost of the part as drawn; a part changed "
+                       "to pass (for moulding: cored to an even wall with draft) costs differently, so cost that variant too.")
+
+
 def drivers(D: Design, process: str, R) -> dict:
     """The drivers of one process, each with its evidence (see models.py)."""
     if D.candidate and process not in CANDIDATE_PROCESSES:
@@ -231,6 +275,11 @@ def drivers(D: Design, process: str, R) -> dict:
                            if D.candidate else
                            "FDM: no current slice, so grams and hours are estimated from the volume; slice the design for the slicer's numbers.")
         d["material_key"] = key or "PLA"
+        if not D.candidate:
+            sup = _support_free(D)
+            if sup is not None:
+                d["supports"] = not sup[0]
+                D.notes.append(f"FDM: {sup[1]}")
         try:
             from .. import cost as legacy
             prefs = legacy.load_prefs(D.st.cfg)
@@ -268,14 +317,6 @@ def drivers(D: Design, process: str, R) -> dict:
                           f"the current CAM simulation ({stt.get('dialect')}), not proven on a machine", "Cycle time")
         except Exception:                        # noqa: BLE001
             cyc = None
-        if cyc is None:
-            mrr = R.get("cnc.mrr_cm3_min")
-            removed = max(0.0, box - vol["value"])
-            cyc = drv("cycle_s", removed / 1000 / mrr["value"] * 60, "s", "estimated",
-                      f"removed {removed / 1000:.4g} cm³ / {mrr['value']:g} cm³/min (assumed; no current CAM simulation)", "Cycle time")
-            D.notes.append("CNC: no current CAM simulation, so the cycle time is estimated from the removed volume; "
-                           "cam_plan and cam_post give the simulated time.")
-        d["cycle_s"] = cyc
         opts = {"tool_d": float(o.get("tool_d", 6)), "material": "metal" if D.mat in METALS else "plastic", **{
             k: v for k, v in o.items() if k in ("axes", "tool_d", "material")}}
         n = None
@@ -287,10 +328,29 @@ def drivers(D: Design, process: str, R) -> dict:
                                   f"the fewest setups for a {opts['tool_d']:g} mm cutter"
                                   + (f", measured on r{D.rev} (a candidate's sizes are taken not to change it)"
                                      if D.candidate else ""), "Setups")
+            _dfm_verdict(D, d, "CNC", res)
         except Exception as e:                   # noqa: BLE001
             D.notes.append(f"CNC: setups not measured ({getattr(e, 'msg', e)}); one is assumed.")
         if n is None:
             d["setups"] = drv("setups", 1, "setups", "assumed", "manufacturability did not count setups", "Setups")
+        if cyc is None:
+            # roughing (the removed volume), finishing (the part's surface) and each setup's tool changes and
+            # approaches: a small part's time is mostly finishing and overhead, not stock removal
+            mrr, fin, per = R.get("cnc.mrr_cm3_min"), R.get("cnc.finish_cm2_min"), R.get("cnc.setup_cycle_s")
+            removed = max(0.0, box - vol["value"])
+            area = D.s.get("area")
+            if area is None:
+                area = 2 * (D.size[0] * D.size[1] + D.size[1] * D.size[2] + D.size[0] * D.size[2])
+            t_r = removed / 1000 / mrr["value"] * 60
+            t_f = area / 100 / fin["value"] * 60
+            t_o = models.v(d["setups"]) * per["value"]
+            cyc = drv("cycle_s", t_r + t_f + t_o, "s", "estimated",
+                      f"roughing {removed / 1000:.4g} cm³ / {mrr['value']:g} cm³/min = {t_r:.0f} s; finishing "
+                      f"{area / 100:.4g} cm² / {fin['value']:g} cm²/min = {t_f:.0f} s; {models.v(d["setups"]):g} setups × "
+                      f"{per['value']:g} s = {t_o:.0f} s (assumed rates; no current CAM simulation)", "Cycle time")
+            D.notes.append("CNC: no current CAM simulation, so the cycle time is estimated from the removed volume, the "
+                           "surface to finish and the setups; cam_plan and cam_post give the simulated time.")
+        d["cycle_s"] = cyc
     elif process == "injection":
         resin = str(o.get("resin") or MATERIAL_RESIN.get(D.mat or "", "") or "ABS").upper()
         if not o.get("resin") and D.mat not in MATERIAL_RESIN:
@@ -309,6 +369,7 @@ def drivers(D: Design, process: str, R) -> dict:
                                      f"{src}, pull {data.get('pull_name', '')}", "Projected area")
             hmax, _s = _measure(meas, "wall_max_mm")
             d["wall_max_mm"] = drv("wall_max_mm", hmax, "mm", "computed (B-rep)", f"{src}: the thickest wall", "Thickest wall")
+            _dfm_verdict(D, d, "Moulding", res)
             d["side_actions"] = drv("side_actions", len(data.get("side_actions") or []), "side actions",
                                     "computed (B-rep)", src, "Side actions")
             pull = data.get("pull") or [0, 0, 1]
@@ -384,6 +445,8 @@ def _run(D: Design, process: str, R) -> dict:
     else:
         res = getattr(models, process)(d, R)
     res["drivers"] = {k: x for k, x in d.items() if isinstance(x, dict) and "evidence" in x}
+    if d.get("_dfm"):
+        res["dfm"] = d["_dfm"]
     return res
 
 
@@ -456,12 +519,92 @@ def compare(st, p: dict, processes=None, quantities=None, options: dict | None =
                          "complete_only": True})
     full = {pr: r["totals"] for pr, r in rows.items() if r.get("totals") and r["totals"]["complete"]}
     switches = [{**_crossing(rows, a, b, q, R.currency), "on_cheapest": True} for a, b, q in models.envelope(full)]
-    return {"project": p["id"], "rev": D.rev, "shop": R.shop_id, "currency": R.currency, "quantities": qs,
-            "processes": rows, "purchased": bought, "crossovers": crossings, "cheapest": cheapest,
-            "switches": switches, "cheapest_at_1": cheapest[0]["process"] if qs[0] == 1 else None,
-            "notes": D.notes, "note": NOTE + " Crossovers use counted lines only; a process with lines not counted "
-                                              "says so beside its crossing.",
-            "rates_digest": rates_mod.digest(), "computed_at": time.time()}
+    out = {"project": p["id"], "rev": D.rev, "shop": R.shop_id, "currency": R.currency, "quantities": qs,
+           "processes": rows, "purchased": bought, "crossovers": crossings, "cheapest": cheapest,
+           "switches": switches, "cheapest_at_1": cheapest[0]["process"] if qs[0] == 1 else None,
+           "notes": D.notes, "note": NOTE + " Crossovers use counted lines only; a process with lines not counted "
+                                             "says so beside its crossing.",
+           "rates_digest": rates_mod.digest(), "computed_at": time.time()}
+    if not candidate:
+        try:
+            out["files"] = write_report(st, p, out)
+        except OSError as e:                      # the numbers stand without the file; say why there is none
+            out["notes"] = out["notes"] + [f"The cost report was not written: {e}"]
+    return out
+
+
+def write_report(st, p: dict, res: dict) -> dict:
+    """The comparison as files beside the design, in artifacts/cost/: a CSV with one row per process, line and
+    quantity (amount per part at that quantity, its basis, formula and evidence), and a Markdown report (cost per
+    part by quantity, the crossovers, each process's lines and drivers, the notes). The last comparison is also
+    cost.csv and cost-report.md. Returns their paths."""
+    import csv
+    import io
+    from .. import fsutil
+    d = st.dir(p["id"]) / "artifacts" / "cost"
+    d.mkdir(parents=True, exist_ok=True)
+    cur, qs = res["currency"], res["quantities"]
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["process", "line", "basis", "quantity", f"per_part_{cur}", f"amount_{cur}", "formula", "evidence"])
+    for pr, r in res["processes"].items():
+        if not r.get("totals"):
+            w.writerow([pr, "error", "", "", "", "", r.get("error", ""), ""])
+            continue
+        for ln in r["lines"]:
+            for q in qs:
+                amt = ln.get("amount")
+                per = None if amt is None else (amt / q if ln.get("basis") == "fixed" else amt)
+                w.writerow([pr, ln["item"], ln.get("basis"), q, "" if per is None else f"{per:.4f}",
+                            "" if amt is None else f"{amt:.4f}", ln.get("formula", ""), "; ".join(ln.get("evidence") or [])])
+        for c in r["totals"]["curve"]:
+            w.writerow([pr, "TOTAL", "", c["quantity"], f"{c['per_part']:.4f}", f"{c['order']:.4f}", "", ""])
+    L = [f"# Cost comparison: {p.get('name', p['id'])} (r{res['rev']:02d})", "",
+         f"Currency {cur}. {res['note']}", "", "## Cost per part", "",
+         "| Process | " + " | ".join(f"{q:,}" for q in qs) + " | Fixed | Per part |", "|---" * (len(qs) + 3) + "|"]
+    for pr, r in res["processes"].items():
+        t = r.get("totals")
+        if not t:
+            L.append(f"| {LABELS.get(pr, pr)} | " + " | ".join("-" for _ in qs) + f" | error: {r.get('error', '')} | |")
+            continue
+        L.append(f"| {LABELS.get(pr, pr)} | " + " | ".join(f"{c['per_part']:.2f}" for c in t["curve"])
+                 + f" | {t['fixed']:.2f} | {t['per_part_variable']:.2f} |")
+    if res.get("switches") or res.get("crossovers"):
+        L += ["", "## Crossovers", ""] + [f"- {c['text']} ({c['math']})" for c in (res.get("switches") or res["crossovers"])]
+    for pr, r in res["processes"].items():
+        if not r.get("totals"):
+            continue
+        L += ["", f"## {LABELS.get(pr, pr)}", ""]
+        if r.get("dfm"):
+            L.append(f"Manufacturability for this process: {r['dfm']['verdict']}"
+                     + (" (" + "; ".join(r["dfm"]["fails"]) + ")" if r["dfm"].get("fails") else "") + ".")
+            L.append("")
+        if r.get("cycle_formula"):
+            L += [f"Cycle: {r['cycle_formula']}", ""]
+        L += ["| Line | Basis | Amount | Formula | Evidence |", "|---|---|---|---|---|"]
+        for ln in r["lines"]:
+            amt = ln.get("amount")
+            L.append(f"| {ln['item']} | {ln.get('basis', '')} | {'not counted' if amt is None else f'{amt:.4f}'} | "
+                     f"{str(ln.get('formula', '')).replace('|', '/')} | {', '.join(ln.get('evidence') or [])} |")
+        drv_ = r.get("drivers") or {}
+        if drv_:
+            L += ["", "Drivers: " + "; ".join(f"{x.get('label') or k} {x.get('value'):.4g} {x.get('unit', '')} ({x.get('evidence')})"
+                                              for k, x in drv_.items() if isinstance(x.get("value"), (int, float)))]
+    if res.get("notes"):
+        L += ["", "## Notes", ""] + [f"- {n}" for n in res["notes"]]
+    out = {}
+    stem = f"cost-r{res['rev']:02d}"
+    for name, text in ((f"{stem}.csv", buf.getvalue()), (f"{stem}.md", "\n".join(L) + "\n")):
+        path = d / name
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        fsutil.replace(tmp, path)
+        latest = d / ("cost.csv" if name.endswith(".csv") else "cost-report.md")
+        tmp = latest.with_name(latest.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        fsutil.replace(tmp, latest)
+        out["csv" if name.endswith(".csv") else "report"] = str(latest)
+    return out
 
 
 def _crossing(rows, lo, hi, q, cur) -> dict:
@@ -541,10 +684,12 @@ def brief(res: dict) -> dict:
                 "per_part_variable": r["totals"]["per_part_variable"], "curve": r["totals"]["curve"],
                 "not_counted": r["totals"]["not_counted"], "assumed_share": r["totals"]["assumed_share"],
                 "lines": [{k: ln.get(k) for k in ("item", "basis", "amount", "formula", "evidence", "needs") if ln.get(k) is not None}
-                          for ln in r["lines"]], **({k: r[k] for k in ("clamp_kN", "cycle_s", "resin", "cavities") if k in r})}
+                          for ln in r["lines"]], **({k: r[k] for k in ("clamp_kN", "cycle_s", "cooling_s", "resin", "cavities", "dfm")
+                                                     if k in r})}
     if "processes" in res:
         return {**{k: res[k] for k in ("project", "rev", "shop", "currency", "quantities", "switches", "crossovers",
                                        "cheapest", "notes", "note")},
+                **({"files": res["files"]} if res.get("files") else {}),
                 "processes": {k: one(r) for k, r in res["processes"].items()}, "purchased": one(res["purchased"])}
     return {**{k: res[k] for k in ("project", "rev", "shop", "currency", "quantities", "notes", "note") if k in res}, **one(res)}
 

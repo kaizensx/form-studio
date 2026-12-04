@@ -111,7 +111,9 @@ def _setup_name(up) -> str:
 
 OPTION_KEYS = ("tools", "material", "origin", "zero", "cell", "sim_cell", "tolerance", "leftover_tolerance",
                "clearance", "through", "scallop", "chamfer", "machine", "stock", "setups", "ops", "feeds", "cutout",
-               "tabs")
+               "tabs", "coolant")
+COOLANTS = ("auto", "flood", "mist", "off")
+FLOOD_MATERIALS = ("alumin", "steel", "stainless", "titanium", "copper", "inconel", "nickel")
 STOCK_KEYS = ("margin_xy", "margin_top", "size")
 FEED_KEYS = ("rpm", "feed", "plunge")
 OP_COMMON = ("op", "tool", "feeds")
@@ -176,7 +178,25 @@ def clean(options: dict | None) -> dict:
     for k in ("cutout", "tabs"):
         if k in o:
             out[k] = o[k]
+    if "coolant" in o:
+        out["coolant"] = strict_choice(str(o["coolant"]).strip().lower(), COOLANTS, "cam options coolant")
     return out
+
+
+def coolant_for(o: dict) -> tuple[str | None, str]:
+    """The coolant a plan turns on (flood, mist or None) and why: as given, or flood for a metal that is cut wet
+    (aluminium sticks to a dry cutter; steels and stainless need the heat taken away), none for plastics, wood,
+    brass and cast iron, which are cut dry or with air."""
+    c = o.get("coolant", "auto")
+    if c in ("flood", "mist"):
+        return c, "as given"
+    if c == "off":
+        return None, "off, as given"
+    m = feeds.material(o.get("material")) if o.get("material") else None
+    name = ((m or {}).get("id") or o.get("material") or "").lower()
+    if any(k in name for k in FLOOD_MATERIALS):
+        return "flood", f"flood for {name} (M8; coolant=off or mist to change it)"
+    return None, "no coolant for " + (name or "a material not stated") + " (coolant=flood or mist to add it)"
 
 
 # ---- the plan (plain numpy: no kernel, no Studio) ------------------------------------------------------------------
@@ -233,6 +253,13 @@ def auto_ops(job, tools: list, opts: dict) -> list:
     for t in flats:
         ops.append({"op": "finish", "tool": t.id})
     mask, slope = paths.freeform(job)
+    modelled = [(t, paths.modelled_chamfers(job, t)) for t in chamf]
+    fit = next(((t, m) for t, m in modelled if m), None)
+    if fit:
+        # the chamfer mill takes the design's chamfers: they are not freeform for a ball
+        cot = 1.0 / math.tan(fit[0].half_angle)
+        for top, bot, _a in fit[1]:
+            mask &= ~((job.T >= bot - job.c) & (job.T <= top + job.c) & (np.abs(slope - cot) < 0.35 * cot))
     if float(mask.sum()) * job.c ** 2 >= 1.0:
         if balls:
             ops.append({"op": "raster", "tool": balls[0].id, **({"scallop": opts["scallop"]} if "scallop" in opts else {})})
@@ -241,8 +268,14 @@ def auto_ops(job, tools: list, opts: dict) -> list:
         else:
             job.notes.append("the part has sloped or curved faces and no ball end mill was given: they are left "
                              "in steps, which the simulation reports as leftover")
-    if chamf and opts.get("chamfer"):
-        ops.append({"op": "chamfer", "tool": chamf[0].id, "width": float(opts["chamfer"])})
+    if chamf and (opts.get("chamfer") or fit):
+        t = fit[0] if fit else chamf[0]
+        ops.append({"op": "chamfer", "tool": t.id, **({"width": float(opts["chamfer"])} if opts.get("chamfer") else {})})
+    elif not chamf:
+        probe = tools_mod.make("6mm-chamfer-90")
+        if paths.modelled_chamfers(job, probe):
+            job.notes.append("the design has 45° chamfers and no chamfer mill was given: they are left, and the "
+                             "simulation reports them as leftover (add a chamfer mill, e.g. \"6mm-chamfer-90\")")
     if job.cutout:
         ops.append({"op": "contour", "tool": flats[0].id, **({"tabs": int(opts["tabs"])} if "tabs" in opts else {})})
     return ops
@@ -321,6 +354,14 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
         job = paths.Job((tw[:, 0], tw[:, 1], tw[:, 2]), boxw, cell, pad, hw, clearance=float(o.get("clearance", 5.0)),
                         cutout=cutout, through=thr, precut=precut)
         ops_in = o.get("ops") or auto_ops(job, tools, o)
+        # the part is cut free last: a contour that would release it before other operations goes to the end
+        if any(x.get("op") == "contour" for x in ops_in[:-1]) and any(x.get("op") != "contour" for x in ops_in):
+            ordered = [x for x in ops_in if x.get("op") != "contour"] + [x for x in ops_in if x.get("op") == "contour"]
+            if ordered != list(ops_in):
+                snotes.append("the outline contour was moved to the end of the setup: the part is cut free only after "
+                              "every other operation")
+                ops_in = ordered
+        cool, cool_why = coolant_for(o)
         events: list = []
         ops_out = []
         cur_tool, cur_rpm = None, None
@@ -392,9 +433,13 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
             events.append(("op", n, f"{paths.LABELS[kind]}, {tool.id}"))
             if cur_tool != tool.number:
                 if cur_tool is not None:
+                    if cool:
+                        events.append(("coolant", "off"))
                     events.append(("stop",))
                 events.append(("tool", tool.number))
                 events.append(("spindle", fs["rpm"]))
+                if cool:
+                    events.append(("coolant", cool))
                 cur_tool, cur_rpm = tool.number, fs["rpm"]
             elif cur_rpm != fs["rpm"]:
                 events.append(("spindle", fs["rpm"]))
@@ -404,7 +449,7 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
                 plan["assumed"].append(f"operation {n} ({kind}, {tool.id}): {a}")
             ops_out.append(rec)
         if events:
-            events += [("stop",), ("home",), ("end",)]
+            events += ([("coolant", "off")] if cool else []) + [("stop",), ("home",), ("end",)]
         plan["setups"].append({
             "n": si + 1, "name": _setup_name(up), "up": [float(v) for v in up],
             "frame": {"R": Rm.tolist(), "origin": org.tolist(),
@@ -414,6 +459,7 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
                       "cutout": cutout},
             "cell_mm": cell, "clearance_z": job.zc, "through_mm": round(thr + max_drill, 4),
             "ops": ops_out, "events": [list(e) for e in events], "intended": job.intended, "precut": precut,
+            "coolant": {"mode": cool or "none", "why": cool_why},
             "notes": snotes + job.notes})
     if len(plan["setups"]) > 1 and not any("earlier setup removed" in n for n in plan["notes"]):
         plan["notes"].append("each setup is planned and simulated from the blank as that side sees it: of what an "
@@ -495,15 +541,94 @@ def tools_of(plan: dict) -> dict:
 
 
 def post_setup(plan: dict, setup: dict, dialect: str = "grbl", units: str = "mm", wcs: str = "G54",
-               line_numbers: bool = False, label: str = LABEL) -> str:
+               line_numbers: bool = False, label: str = LABEL, events: list | None = None, part: str = "") -> str:
     tools = {n: t.label + (f", flute {t.flute_l:g}, stick-out {t.length:g}" if t.length else "") for n, t in tools_of(plan).items()}
-    used = {e[1] for e in setup["events"] if e[0] == "tool"}
+    ev = events if events is not None else events_of(setup)
+    used = {e[1] for e in ev if e[0] == "tool"}
     sz = setup["stock"]["size"]
     header = [f"setup {setup['n']} ({setup['name']}): {setup['frame']['text']}",
               f"stock {sz[0]:g} x {sz[1]:g} x {sz[2]:g} mm" + (f", material {plan['material']}" if plan.get("material") else "")]
-    return post_mod.post(events_of(setup), dialect, name=plan.get("name", "program"), units=units, wcs=wcs,
+    if part:
+        header.append(part)
+    return post_mod.post(ev, dialect, name=plan.get("name", "program"), units=units, wcs=wcs,
                          tools={n: t for n, t in tools.items() if n in used}, mach=plan["machine"], header=header,
                          line_numbers=line_numbers, label=label)
+
+
+def split_by_tool(events: list) -> list[tuple[int, list]]:
+    """A setup's events as one program per tool, for a controller with no tool changer or tool length offsets
+    (Grbl): each piece starts at its operation's comment, runs one tool and ends like a whole program (coolant
+    off, spindle off, home, end), so the person loads the tool, sets its Z zero and runs the next file.
+    [(tool number, events)]."""
+    ev = [tuple(e) for e in events]
+    tail = ("coolant", "stop", "home", "end")
+    starts = []
+    for i, e in enumerate(ev):
+        if e[0] != "tool":
+            continue
+        j = i - 1
+        while j >= 0 and ev[j][0] in ("coolant", "stop"):
+            j -= 1
+        starts.append(j if j >= 0 and ev[j][0] == "op" else i)
+    if len(starts) <= 1:
+        n = next((int(e[1]) for e in ev if e[0] == "tool"), 0)
+        return [(n, ev)]
+    out = []
+    for k, a in enumerate(starts):
+        b = starts[k + 1] if k + 1 < len(starts) else len(ev)
+        piece = list(ev[a:b])
+        while piece and piece[-1][0] in tail:
+            piece.pop()
+        cool = any(e[0] == "coolant" and e[1] != "off" for e in piece)
+        piece += ([("coolant", "off")] if cool else []) + [("stop",), ("home",), ("end",)]
+        out.append((next(int(e[1]) for e in piece if e[0] == "tool"), piece))
+    return out
+
+
+def setup_sheet(plan: dict, programs: list, sim: dict | None = None, dialect: str = "") -> str:
+    """The setup sheet a machinist reads before running the job: per setup the stock, the zero, the coolant, the
+    tools in order with their speeds and feeds, the files to run and the simulated time; then what was assumed."""
+    tools = {n: t for n, t in tools_of(plan).items()}
+    sims = {s.get("setup"): s for s in (sim or {}).get("setups", [])}
+    L = [f"# Setup sheet: {plan.get('name', 'part')}", "",
+         f"{LABEL}. Material: {plan.get('material') or 'not stated'}. Post: {dialect or '-'}.", ""]
+    for s in plan["setups"]:
+        if not s.get("events"):
+            continue
+        sz = s["stock"]["size"]
+        L += [f"## Setup {s['n']} ({s['name']})", "",
+              f"- Stock: {sz[0]:g} x {sz[1]:g} x {sz[2]:g} mm" + (" (cut free with tabs)" if s["stock"].get("cutout") else ""),
+              f"- Work zero: {s['frame']['text']}",
+              f"- Coolant: {(s.get('coolant') or {}).get('why', 'not stated')}"]
+        lowest = min((e[3] for e in s["events"] if e[0] in ("feed", "arc")), default=None)
+        if lowest is not None:
+            bot = s["stock"]["box"][4]
+            L.append(f"- Deepest cut: Z{lowest:.3f}" + (f", {bot - lowest:.2f} mm below the stock's underside: "
+                                                        "support the part on parallels clear of it" if lowest < bot - 1e-6 else
+                                                        ", above the stock's underside"))
+        sm = sims.get(s["n"])
+        if sm:
+            L.append(f"- Simulated time: {sm['cycle_time']['text']} ({sm['cycle_time'].get('tool_changes', 0)} tool changes); "
+                     f"verdict {sm.get('verdict')}" + (": " + "; ".join(sm.get("fails", [])[:3]) if sm.get("fails") else ""))
+        files = [pg for pg in programs if pg.get("setup") == s["n"]]
+        if files:
+            L.append("- Files: " + ", ".join(pg["filename"] for pg in files))
+            for pg in files:
+                for q in pg.get("per_tool", []):
+                    L.append(f"  - T{q['tool']}: {q['filename']}")
+        L += ["", "| Op | Operation | Tool | rpm | feed mm/min | plunge mm/min |", "|---|---|---|---|---|---|"]
+        for o in s["ops"]:
+            t = tools.get(o["T"])
+            fs = o.get("feeds") or {}
+            note = f" (skipped: {o['skipped']})" if o.get("skipped") else ""
+            L.append(f"| {o['n']} | {o['label']}{note} | T{o['T']} {t.label if t else o['tool']} | "
+                     f"{fs.get('rpm') or 0:.0f} | {fs.get('feed') or 0:.0f} | {fs.get('plunge') or 0:.0f} |")
+        for n in s.get("notes") or []:
+            L.append(f"- Note: {n}")
+        L.append("")
+    if plan.get("assumed"):
+        L += ["## Assumed (confirm before running)", ""] + [f"- {a}" for a in plan["assumed"]] + [""]
+    return "\n".join(L)
 
 
 def simulate_setup(plan: dict, setup: dict, tri, gcode: str | None = None, dialect: str = "grbl",
@@ -553,9 +678,12 @@ def simulate_setup(plan: dict, setup: dict, tri, gcode: str | None = None, diale
     res["sample_spacing_mm"] = round(samples[3], 4)
     ct = motion.cycle_time(segs, plan["machine"])
     tcum = ct.pop("t")
+    changes = max(0, len(segs["tools"]) - 1)
+    tcs = float(plan["machine"].get("tool_change_s", motion.MACHINE_DEFAULTS["tool_change_s"]))
+    ct["seconds"] = ct["seconds"] + changes * tcs          # each change: the machine's tool-to-tool time (assumed 10 s)
     ct["seconds"], ct["feed_s"], ct["rapid_s"] = (round(ct[k], 3) for k in ("seconds", "feed_s", "rapid_s"))
     res["cycle_time"] = {**ct, "evidence": "simulated", "text": _hms(ct["seconds"]),
-                         "tool_changes": max(0, len(segs["tools"]) - 1)}
+                         "tool_changes": changes, "tool_change_s": round(changes * tcs, 3)}
     names = {op["n"]: op for op in setup["ops"]}
     per = []
     for n, v in sorted(res.pop("per_op").items()):

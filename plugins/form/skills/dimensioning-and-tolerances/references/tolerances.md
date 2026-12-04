@@ -73,6 +73,15 @@ PARAMETERS THAT STAY HONEST
   * Derive the mating size in code (cavity = nominal + 2 * clearance) and report it in derived(), so the drawing
     and the checks show the number that will be made.
 
+TOLERANCE STACK FROM NUMBERS (dimensions the person gives; no design)
+  tolerance_stack(rows=[{"name": "Pocket", "nominal": 22.30, "tol": 0.08, "sign": 1},
+                        {"name": "Bearing", "nominal": 7.00, "tol": "+0/-0.12", "sign": -1}, ...], spec=[0.05, 0.45])
+  * sign +1: the dimension opens the gap; -1: it closes it. tol: ±t, [lower, upper] deviations, "+0/-0.12", or
+    plus= and minus=. dist per row: normal (±3 sigma = tol, default) or uniform.
+  * Returns worst case, RSS, Monte Carlo, Cpk, each row's share, can_go_negative, and fix: the nominal change that
+    centres the gap (per row), or the tolerance to remove (one row alone, or all alike). files: report.md,
+    stack.csv, histogram.png, input.json (with project=, beside the design). Quote them; do not redo the arithmetic.
+
 TOLERANCE STACK (a gap between two faces, across parts)
   tolerance_stack(project, a={"at": [x, y, z], "part": "cell"}, b={"at": [x, y, z], "part": "bay"},
                   tolerances={"cell_h": [-0.2, 0.3], "bay_h": 0.2}, spec=[0.1, 1.2])
@@ -148,6 +157,11 @@ ON THE DRAWING
           "datums": [{"letter": "A", "at": {"feature": "disc", "normal": [0, 0, -1]}}],
           "gdt": [{"type": "position", "value": 0.1, "datums": ["A"], "at": {"feature": "holes", "cylinder": True, "d": 5.2}}],
           "surface": [{"ra": 1.6, "at": {"feature": "bore", "cylinder": True, "d": 30}}]}
+  A position frame needs its datums to locate the feature: give the planar datums that locate it (for a bore
+  through a block, A the mounting face, B and C two side faces). The drawing then writes boxed (basic)
+  dimensions from B and C to every axis the frame controls, drops the toleranced pitch and location sizes of that
+  feature, and hangs the frame under the feature's size callout; report.basic says what was located and what
+  could not be. A note "Material: ..." fills the title block when the design has no material.
   GD&T is drawn only where declared: do not invent datums or tolerances the person did not ask for. export_pmi
   writes STEP AP242 with that PMI and reads it back. check_drawing compares a person's drawing with the part;
   a digit you cannot read is marked unsure, never guessed.

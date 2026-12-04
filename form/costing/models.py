@@ -97,7 +97,10 @@ def fdm(d: dict, R) -> dict:
     w, el = R.get("fdm.power_w"), R.get("electricity")
     L.add("Electricity", "part", v(w) / 1000 * v(h) * v(el), f"{_f(v(w))} W / 1000 × {_f(v(h))} h × {_f(v(el))} {R.currency}/kWh",
           [w, h, el])
-    _labour(L, R, "fdm.post_min", "Labour per part (supports, check)")
+    if d.get("supports") is False:
+        _labour(L, R, "fdm.check_min", "Labour per part (no supports: take off, check)")
+    else:
+        _labour(L, R, "fdm.post_min", "Labour per part (supports, check)")
     _setup(L, R, "print.setup_min", "Build job setup")
     return L.result()
 
@@ -193,6 +196,10 @@ def cnc(d: dict, R) -> dict:
     L.add("Machining", "part", run, f"{_f(v(cyc))} s / 3600 × ({_f(v(mach))} + {_f(v(lab))}) {R.currency}/h", [cyc, mach, lab])
     tw = R.get("cnc.tool_wear")
     L.add("Tool wear", "part", run * v(tw), f"{_f(v(tw))} × machining", [cyc, mach, lab, tw])
+    ld = R.get("cnc.load_min")
+    n = d["setups"]
+    L.add("Loading per setup", "part", v(n) * v(ld) / 60 * (v(mach) + v(lab)),
+          f"{_f(v(n))} setups × {_f(v(ld))} min / 60 × ({_f(v(mach))} + {_f(v(lab))}) {R.currency}/h", [n, ld, mach, lab])
     _setup(L, R, "cnc.setup_min", "Setups", d["setups"])
     _setup(L, R, "cnc.program_min", "Programming (once)")
     return L.result()

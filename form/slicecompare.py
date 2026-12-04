@@ -72,10 +72,28 @@ def _one(st, p, keys, stl: Path, pr: dict, prefs: dict) -> dict:
     try:
         choice = printers.complete(st.cfg, {"kind": pr["kind"], "machine": pr["name"], "process": pr.get("process") or "",
                                             "filament": pr.get("filament") or ""})
-        row.update(process=choice["process"], filament=choice["filament"])
         r = printers.resolve(st.cfg, choice)
         if not r.get("available"):
+            row.update(process=choice["process"], filament=choice["filament"])
             return row | {"status": "unavailable", "reason": r.get("reason") or "This printer cannot slice here."}
+        # the design's material, on every printer: a PETG part is compared in each printer's PETG preset, not in
+        # whatever filament that printer has selected
+        from . import filaments
+        mat = filaments.stated(p)
+        if mat:
+            c2, note = filaments.choice_for(st.cfg, choice, r, mat)
+            row["material"] = mat
+            row["material_note"] = note["text"]
+            if note["changed"]:
+                r2 = printers.resolve(st.cfg, c2)
+                if r2.get("available"):
+                    choice, r = c2, r2
+                else:
+                    row["material_note"] = f"{note['filament']} cannot slice here ({r2.get('reason')}); sliced with {choice['filament']}"
+            if not note["matched"]:
+                row["not_counted"] = row["not_counted"] + [f"not in {mat}: {note['text']}"]
+        r = st._with_print_overrides(r, p)             # the design's own layer, walls and infill, as its slice uses
+        row.update(process=choice["process"], filament=choice["filament"])
         presets = {k: v.get("sha") for k, v in (r.get("presets") or {}).items()}
         key = H("slicecompare", keys["exports"], presets, choice, *_slicer_tag(r))
         out = st.dir(p["id"]) / "artifacts" / "side" / ("compare-" + key)
@@ -91,7 +109,7 @@ def _one(st, p, keys, stl: Path, pr: dict, prefs: dict) -> dict:
             tmp.rename(out)
         e = cost.estimate(meta, toolpath.gcode_settings(out / meta["gcode"]), prefs)
         row.update(time_s=meta.get("time_s"), filament_g=meta.get("filament_g"), layers=meta.get("layers"),
-                   cost=e["per_plate_as_sliced"]["cost"], not_counted=e["per_plate_as_sliced"]["not_counted"],
+                   cost=e["per_plate_as_sliced"]["cost"], not_counted=e["per_plate_as_sliced"]["not_counted"] + row["not_counted"],
                    slicer_version=meta.get("slicer_version") or "", gcode=str(out / meta["gcode"]))
     except Exception as ex:                      # one printer's failure never hides the others
         row.update(status="failed", reason=str(ex) or type(ex).__name__)

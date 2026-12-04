@@ -90,6 +90,61 @@ class MonteCarlo(unittest.TestCase):
         self.assertNotEqual(AN.monte_carlo(1.0, cs, samples=400_000, seed=8)["mean"], mc["mean"])
 
 
+class Rows(unittest.TestCase):
+    """A stack of dimensions the person gives, no design: the head-to-head housing pocket (spacer, bearing, plate in a
+    pocket), which was done by hand because the tool only worked through a design's assembly."""
+    ROWS = [{"name": "Pocket depth", "nominal": 22.30, "tol": 0.08, "sign": 1},
+            {"name": "Spacer", "nominal": 12.00, "tol": 0.05, "sign": -1},
+            {"name": "Bearing", "nominal": 7.00, "tol": "+0/-0.12", "sign": -1},
+            {"name": "Retaining plate", "nominal": 3.00, "plus": 0.10, "minus": 0.10, "sign": "-"}]
+
+    def test_by_hand(self):
+        from form.stack import rows
+        r = rows.stack_rows(self.ROWS, [0.05, 0.45])
+        self.assertAlmostEqual(r["gap"]["nominal"], 0.30, 9)
+        wc = r["worst_case"]
+        self.assertAlmostEqual(wc["mean"], 0.36, 9)                         # the bearing's −0.12/0 shifts it up 0.06
+        self.assertAlmostEqual(wc["min"], 0.36 - 0.29, 9)                   # 0.08 + 0.05 + 0.06 + 0.10
+        self.assertAlmostEqual(wc["max"], 0.65, 9)
+        sig = math.sqrt((0.08 / 3) ** 2 + (0.05 / 3) ** 2 + (0.06 / 3) ** 2 + (0.10 / 3) ** 2)
+        self.assertAlmostEqual(r["rss"]["sigma"], sig, 9)
+        self.assertLess(abs(r["monte_carlo"]["out_of_spec"] - r["capability"]["out_of_spec"]),
+                        4 * r["monte_carlo"]["out_of_spec_se"])
+        self.assertFalse(r["can_go_negative"]["worst_case"])
+        f = r["fix"]
+        self.assertFalse(f["feasible_by_centring"])
+        self.assertAlmostEqual(f["tolerance_to_remove"], 0.58 - 0.40, 9)
+        self.assertAlmostEqual(f["centre_shift"], 0.25 - 0.36, 9)
+        plate = next(o for o in f["options"] if o.get("label") == "Retaining plate")
+        self.assertAlmostEqual(plate["tol_needed"], 0.10 - 0.09, 9)
+        # the fix holds: the plate at ±0.01 and the pocket 0.11 shallower keep the worst case in 0.05 to 0.45
+        fixed = [dict(x) for x in self.ROWS]
+        fixed[0]["nominal"] += f["centre_shift"]
+        fixed[3] = {"name": "Retaining plate", "nominal": 3.0, "tol": plate["tol_needed"], "sign": -1}
+        w2 = rows.stack_rows(fixed, [0.05, 0.45])["worst_case"]
+        self.assertGreaterEqual(w2["min"], 0.05 - 1e-9)
+        self.assertLessEqual(w2["max"], 0.45 + 1e-9)
+
+    def test_files_and_the_tool(self):
+        from form.stack import tools
+        st = Studio(config.load())
+        try:
+            r = tools.call(st, "", rows=self.ROWS, spec=[0.05, 0.45], samples=20000, name="Housing pocket")
+            for k in ("report", "csv", "histogram", "input"):
+                self.assertTrue(Path(r["files"][k]).is_file(), k)
+            text = Path(r["files"]["report"]).read_text(encoding="utf-8")
+            self.assertIn("Worst case | 0.3600 | 0.0700 | 0.6500", text)
+            self.assertIn("Keeping the gap in specification", text)
+            with self.assertRaises(StudioError):
+                tools.call(st, "", rows=self.ROWS, tolerances={"x": 0.1})
+            with self.assertRaises(StudioError):
+                tools.call(st, "", rows=[{"name": "x", "nominal": 1, "tol": 0.1, "sign": 2}])
+            with self.assertRaises(StudioError):
+                tools.call(st, "")
+        finally:
+            st.kernel.stop()
+
+
 class Sources(unittest.TestCase):
     def test_precedence_and_labels(self):
         ctx = {"tolerances": {}, "drawing": {}, "provenance": {}, "purpose": "print", "calibration": {"source": "assumed"}}

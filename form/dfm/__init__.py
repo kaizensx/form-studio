@@ -273,8 +273,66 @@ def check(st, p: dict, process: str | None = None, options: dict | None = None, 
         opath = _dir(st, p) / f"overlay-{res['key']}.json"
         _write(opath, ov)
         res["overlay_file"] = str(opath)
+    try:
+        res["report_file"] = write_review(st, p, res)
+    except OSError:                                   # the check stands without its written copy
+        pass
     _write(path, res)
     return res
+
+
+def _fmt(v, unit: str = "") -> str:
+    if isinstance(v, bool) or v is None:
+        return "-" if v is None else str(v)
+    if isinstance(v, (int, float)):
+        return f"{v:.4g}" + (f" {unit}" if unit else "")
+    return str(v)[:60]
+
+
+def review_text(p: dict, res: dict) -> str:
+    """The check as a document a person reads: the verdict, one row per rule (measured, limit, where, the source)
+    and each place that fails or warns with its fix."""
+    L = [f"# Manufacturability review: {p.get('name', p['id'])} (r{res['rev']:02d}), {res.get('label', res['process'])}",
+         "", f"Verdict: **{res['verdict']}**. {res.get('headline', '')}", ""]
+    data = res.get("data") or {}
+    if data.get("pull_name"):
+        L.append(f"Pull direction: {data['pull_name']}." + (f" Side actions: {len(data.get('side_actions') or [])}." if
+                                                             "side_actions" in data else ""))
+        L.append("")
+    L += ["| Rule | Status | Measured | Fail at | Warn at | Places | Source |", "|---|---|---|---|---|---|---|"]
+    for r in res.get("rows") or []:
+        lim = (r.get("op") or "") + " " if r.get("op") in ("<=", ">=", "<", ">") else ""
+        L.append(f"| {r['title']} | {r['status']} | {_fmt(r.get('value'), r.get('unit', ''))} | "
+                 f"{lim}{_fmt(r.get('fail'), r.get('unit', ''))} | {lim}{_fmt(r.get('warn'), r.get('unit', ''))} | "
+                 f"{r.get('places', '')} | {str(r.get('source') or '').replace('|', '/')} |")
+    bad = [f for f in res.get("findings") or [] if f.get("status") in ("fail", "warn")]
+    if bad:
+        L += ["", "## Places to change", ""]
+        for f in bad[:60]:
+            at = f.get("at")
+            where = (f" at ({', '.join(f'{c:.1f}' for c in at)})" if isinstance(at, (list, tuple)) and len(at) == 3 else "")
+            L.append(f"- **{f['status']}** {f['title']}: {_fmt(f.get('value'), f.get('unit', ''))} against "
+                     f"{f.get('op', '')} {_fmt(f.get('limit'), f.get('unit', ''))}{where}"
+                     + (f", faces {', '.join(str(x) for x in (f.get('faces') or [])[:6])}" if f.get("faces") else "")
+                     + (f". Fix: {f['fix']}" if f.get("fix") else "."))
+    if res.get("fixes"):
+        L += ["", "## Fixes Form Studio can apply (apply_fix)", ""]
+        for fx in res["fixes"][:20]:
+            L.append(f"- {fx.get('id', '')}: {fx.get('summary') or fx.get('kind') or ''}")
+    return "\n".join(L) + "\n"
+
+
+def write_review(st, p: dict, res: dict) -> str:
+    """The review as Markdown beside the design: artifacts/dfm/<process>-review-rNN.md, and the latest as
+    <process>-review.md. Returns the latest's path."""
+    d = _dir(st, p)
+    d.mkdir(parents=True, exist_ok=True)
+    text = review_text(p, res)
+    path = d / f"{res['process']}-review-r{res['rev']:02d}.md"
+    path.write_text(text, encoding="utf-8")
+    latest = d / f"{res['process']}-review.md"
+    latest.write_text(text, encoding="utf-8")
+    return str(latest)
 
 
 # ---- the overlay ---------------------------------------------------------------------------------------------

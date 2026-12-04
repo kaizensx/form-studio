@@ -38,12 +38,12 @@ assumed input. Cost per part at quantity *q* is `fixed / q + per part`.
 
 | Process | Per part | Fixed | Drivers |
 |---|---|---|---|
-| FDM | filament (g × price/kg) + printer write-off (h × price / life) + electricity (W × h × price/kWh) + labour | job setup | the slicer's grams and hours when sliced (simulated); otherwise volume × an assumed solid fraction and an assumed deposition rate |
+| FDM | filament (g × price/kg) + printer write-off (h × price / life) + electricity (W × h × price/kWh) + labour (support removal, or a check when no face overhangs past 45° on the best of its six sides) | job setup | the slicer's grams and hours when sliced (simulated); otherwise volume × an assumed solid fraction and an assumed deposition rate |
 | SLA | resin (volume × support factor × price/L) + printer write-off + labour (wash, cure, supports) | job setup | B-rep volume |
 | SLS, MJF | powder (mass × consumption factor × price/kg) + machine time + labour (depowder) | job setup | B-rep volume; the density of the design's polyamide, or PA's as a labelled stand-in |
 | LPBF | powder + machine time (volume / build rate × rate) + labour | job setup | B-rep volume; the design's metal, or 316L |
-| CNC | stock (bounding box + margin × density × price/kg) + cycle time × (machine + operator) + tool wear | setups × setup time; programming | the current CAM simulation's cycle time (simulated), or removed volume / an assumed removal rate; the fewest setups from manufacturability |
-| Injection moulding | machine (cycle × rate / cavities) + resin | mould base + cavities and cores | projected area, thickest wall and side actions from manufacturability; depth along the pull |
+| CNC | stock (bounding box + margin × density × price/kg) + cycle time × (machine + operator) + tool wear + loading (setups × minutes per part × (machine + operator)) | setups × setup time; programming | the current CAM simulation's cycle time (simulated), or roughing (removed volume / an assumed removal rate) + finishing (the part's surface / an assumed finishing rate) + an assumed overhead per setup; the fewest setups from manufacturability |
+| Injection moulding | machine (cycle × rate / cavities) + resin | mould base + cavities and cores | projected area, thickest section (the wall rays, or the largest ball inside when the part is thicker than they look) and side actions from manufacturability; depth along the pull. A part that fails its own moulding check is priced as drawn, and the result says so |
 | Sheet metal | sheet (flat area × t × nesting × density × price/kg) + laser (cut length / speed + pierces) + bends × time × (brake + operator) | batch setup | the unfold, proved by folding back: flat area, thickness, cut length, contours, bends |
 | Purchased | quantity × your price | | the parts list, at prices you gave |
 
@@ -147,21 +147,23 @@ slice and no CAM simulation, so FDM and CNC use the estimated times.
 
 | Process | Fixed | Per part | 1 | 10 | 100 | 1,000 | 10,000 | Not counted |
 |---|---|---|---|---|---|---|---|---|
-| FDM printing | 6.72 | 4.15 | 10.86 | 4.82 | 4.21 | 4.15 | 4.15 | |
+| FDM printing | 6.72 | 1.79 | 8.51 | 2.47 | 1.86 | 1.80 | 1.80 | |
 | Resin printing (SLA) | 6.72 | 9.37 | 16.09 | 10.04 | 9.44 | 9.38 | 9.37 | |
 | Powder bed (SLS) | 6.72 | 9.36 | 16.08 | 10.03 | 9.43 | 9.37 | 9.36 | |
 | Multi Jet Fusion | 6.72 | 5.47 | 12.19 | 6.14 | 5.54 | 5.48 | 5.47 | machine time |
 | Metal printing (LPBF) | 6.72 | 122.08 | 128.80 | 122.75 | 122.15 | 122.09 | 122.08 | |
-| CNC milling, 3-axis | 80.60 | 38.48 | 119.08 | 46.54 | 39.29 | 38.56 | 38.49 | |
+| CNC milling, 3-axis | 80.60 | 57.02 | 137.62 | 65.08 | 57.83 | 57.11 | 57.03 | |
 | Injection moulding | 2,523.95 | 0.13 | 2,524.08 | 252.53 | 25.37 | 2.66 | 0.38 | |
 
-Injection moulding costs less per part than FDM printing from about 628 parts:
-(2,523.95 − 6.72) / (4.1457 − 0.1315) = 627.1.
+Injection moulding costs less per part than FDM printing from about 1,514 parts:
+(2,523.95 − 6.72) / (1.7949 − 0.1315) = 1,513.4.
 
-The moulding numbers come from a 276 kN clamp on the 300 kN machine and an 11.2 s cycle (1 s fill, 10.4 s cooling
-for 2 mm of ABS, resetting). The mould is 1,543 EUR of mould base and 981 EUR of cavity and core, both in the book's
-dollars. Labour dominates FDM at this size, and labour is a sourced rate times an assumed 5 minutes per part, so
-FDM's assumed share is high. Set your own times to firm it up.
+The moulding numbers come from a 276 kN clamp on the 300 kN machine and an 11.2 s cycle (1 s fill, 7.0 s cooling
+for 2 mm of ABS, 3.2 s resetting). The mould is 1,543 EUR of mould base and 981 EUR of cavity and core, both in the book's
+dollars. The tray prints without supports standing on its floor, so FDM's labour is an assumed 1.5 minutes to take
+it off and check it, not 5 minutes of support removal; labour still dominates FDM at this size, so FDM's assumed
+share is high. Set your own times to firm it up. Each comparison is also written beside the design as
+`artifacts/cost/cost-report.md` and `cost.csv` (every line at every quantity, with its formula and evidence).
 
 ## For optimise and inverse design
 

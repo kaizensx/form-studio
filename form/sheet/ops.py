@@ -92,25 +92,50 @@ def _label(res: dict, label: str | None, label_at=None, height: float | None = N
         return []
     O = max(outer, key=lambda lp: abs(lp["area"]))
     holes = [lp for lp in loops if lp["depth"] == 1]
-    lines = [lp["pts"] for lp in loops] + [np.asarray(b["line"], float) for b in res.get("bends") or []]
+    bend_zones = []
+    for b in res.get("bends") or []:
+        if b.get("start") and b.get("end"):
+            S, E = np.asarray(b["start"], float), np.asarray(b["end"], float)
+            bend_zones.append(np.vstack([S, E[::-1], S[:1]]))
+    lines = [lp["pts"] for lp in loops] + [np.asarray(b["line"], float) for b in res.get("bends") or []] + bend_zones
     lo, hi = O["pts"].min(axis=0), O["pts"].max(axis=0)
-    best, at = -1.0, None
-    n = 24
-    for gx in np.linspace(lo[0], hi[0], n)[1:-1]:
-        for gy in np.linspace(lo[1], hi[1], n)[1:-1]:
-            p = np.array([gx, gy])
-            if not geom2d.inside(p, O["pts"]) or any(geom2d.inside(p, hl["pts"]) for hl in holes):
-                continue
-            # clearance across the text's width counts most: test the point and two to each side
-            w = 0.31 * h * len(text)
-            probes = [p + np.array([dx, 0.0]) for dx in (-w, -w / 2, 0.0, w / 2, w)]
-            d = min(geom2d.seg_dist(np.array([q]), L)[0] for q in probes for L in lines)
-            if d > best:
-                best, at = d, p
-    if at is None:
-        return []
-    h = min(h, max(1.0, 0.8 * best))
-    return text_outlines(text, h, at.tolist())
+    # the text's real width per mm of height (the font's own advance, not a guess)
+    probe = text_outlines(text, 10.0, [0.0, 0.0])
+    ratio = (float(geom2d.bbox(probe)[1][0] - geom2d.bbox(probe)[0][0]) / 10.0) if probe else 0.6 * len(text)
+    margin = 1.0
+    for _try in range(12):
+        w = ratio * h
+        best, at = -1.0, None
+        n = 24
+        for gx in np.linspace(lo[0], hi[0], n)[1:-1]:
+            for gy in np.linspace(lo[1], hi[1], n)[1:-1]:
+                p = np.array([gx, gy])
+                box = [p + np.array([sx * w / 2, sy * h / 2]) for sx in (-1, -0.5, 0, 0.5, 1) for sy in (-1, 0, 1)]
+                if not all(geom2d.inside(q, O["pts"]) for q in box) or \
+                        any(geom2d.inside(q, hl["pts"]) for hl in holes for q in box):
+                    continue
+                d = min(geom2d.seg_dist(np.array(box), L)[0] for L in lines)
+                if d > best:
+                    best, at = d, p
+        if at is not None and best >= margin:
+            ents = text_outlines(text, h, at.tolist())
+            if _inside_blank(ents, O, holes, lines, margin * 0.5):
+                return ents
+        h *= 0.8
+        if h < 1.0:
+            break
+    return []
+
+
+def _inside_blank(ents: list, outer: dict, holes: list, lines: list, clear: float) -> bool:
+    """Every point of the etched text inside the blank, out of every hole and `clear` mm from every contour, bend
+    line and bend zone: a label that runs off the part or across a bend is no label."""
+    pts = np.vstack([geom2d.polyline(e) for e in ents]) if ents else np.zeros((0, 2))
+    for q in pts[:: max(1, len(pts) // 400)]:
+        if not geom2d.inside(q, outer["pts"]) or any(geom2d.inside(q, hl["pts"]) for hl in holes):
+            return False
+    sub = pts[:: max(1, len(pts) // 120)]
+    return all(geom2d.seg_dist(sub, L)[0] >= clear for L in lines)
 
 
 def op_sheet_unfold(key, recipe_id, values, k=None, label=None, label_at=None, tol=0.05):

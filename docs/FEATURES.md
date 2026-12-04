@@ -1088,7 +1088,11 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
   holes with the delta rule), checked against the published tables; ISO 2768 general tolerances by class.
 - **GD&T and surface texture, only where declared.** Feature control frames (ISO 1101 / ASME Y14.5), datum
   features (ISO 5459) and surface symbols (ISO 21920-1) from the design's `drawing(v)` method or the person's
-  `drawing(spec=...)`; a declaration that breaks the standard is refused with the reason.
+  `drawing(spec=...)`; a declaration that breaks the standard is refused with the reason. A position frame's
+  feature is located by boxed (basic, theoretically exact) dimensions from the frame's planar datums, in place of
+  toleranced pitch and location sizes that would conflict with it, and the frame hangs under the feature's size
+  callout; a section never takes a datum's letter, repeated notes are written once, and a "Material:" note fills
+  an empty title block.
 - **Files.** Vector PDF by Qt with the fonts embedded, SVG, DXF (one layer per line type), paper and night PNGs, and
   the sheet as a scene graph (`sheet.json`) for the app's sheet pane.
 - **STEP AP242 with semantic PMI.** The drawing's dimensions with their limits, datums and geometric tolerances on
@@ -1313,6 +1317,9 @@ Measurements from a printed coupon calibrate the printer profile and are reused 
   parts about Z and keeps the gap, the brim's room and the bed's excluded zones clear. The 3D view shows every plate.
   The 3MF carries every plate the way the slicer reads plates (plate entries for the slicers for Bambu printers and
   most printers, a bed grid for the slicer for Prusa printers), and Open in slicer opens them all. A part too big for any plate is named, with what would fit it.
+  Each part can have its own orientation, material and layer height (`set_part_print`): parts that differ in
+  material or layer height go on separate plates, each sliced with its own filament and layer height, and the 3MF
+  carries the layer height on the object.
   Review and the print simulation switch between plates. `form plates`, `form pack --3mf DIR`; MCP `plate_plan`,
   `set_part_print`, `open_in_slicer(copies=N)`.
 - **Watch it print.** The G-code is read back and played in 3D with a nozzle marker, line-type filters, a per-layer time

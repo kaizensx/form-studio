@@ -402,7 +402,7 @@ of asking the agent to change its input.
 | [`topology_optimise`](#topology_optimise) | changes | Topology optimisation written back as editable features. |
 | [`get_topology`](#get_topology) | read-only | Read a topology optimisation: running with its progress (iteration, compliance), or the stored result. |
 | [`apply_topology`](#apply_topology) | changes | Keep a topology optimisation. Default: its lightening pockets become features of the design, as one revision (each can be suppressed, deleted or reshaped; topo_inset, topo_fillet and topo_web are parameters). |
-| [`tolerance_stack`](#tolerance_stack) | changes | Tolerance stack-up of a gap between two faces of an assembly. |
+| [`tolerance_stack`](#tolerance_stack) | changes | Tolerance stack-up of a gap. From dimensions the person gives, no design needed: rows=[{"name", "nominal" (mm), "tol": ±t \| [lower, upper] (deviations) \| "+0/-0.12", or "plus" and "minus", "sign": +1 opens the gap \| -1 closes it, "dist": normal \| uniform}], spec=[LSL, USL]: worst case, RSS, Monte Carlo (seeded), Cpk, each row's share, whether the gap can go negative, and what keeps it in spec (centring with the nominal change per row, or the tolerance to remove, row by row); written as report.md, stack.csv, histogram.png and input.json (files), beside the design when project is given, else under the data folder. |
 | [`get_tolerance_stack`](#get_tolerance_stack) | read-only | Read the tolerance stacks kept with a design. |
 | [`lattice_properties`](#lattice_properties) | read-only | What a lattice or TPMS cell is worth, before anything is built. |
 | [`lattice_fill`](#lattice_fill) | changes | Fill a design (or a box inside it) with a lattice or TPMS, leaving a skin: one feature in the design's source, a new revision. |
@@ -2280,7 +2280,9 @@ fea.safety_factor is the lower value (stated error applied); not an objective.
 ### `slice_test_piece`
 
 Cut a thin ring through the fit interface of this revision and slice it, so a cheap test print can check the fit
-before the whole part. Returns its STL path and simulated time and material.
+before the whole part. A design that defines no test_piece gets a thin horizontal band of the part where its
+section has the most outline for its area (slots, clips, holes). Returns its STL path and simulated time and
+material.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3067,8 +3069,10 @@ export.files.
 
 Set one part's print settings. Print settings for one printed part of a multi-part design (part ids from plate_plan): orientation (a named
 one, a "down:x,y,z" id, or "auto" for the best-ranked way for that part alone), material (PLA, PETG, TPU, ...;
-parts in different materials go on different plates, each sliced with its own filament), color ("#rrggbb").
-"" clears a setting. Checks and slice go stale; the pipeline runs again.
+parts in different materials go on different plates, each sliced with its own filament), color ("#rrggbb"),
+layer_mm (this part's layer height, 0.04 to 0.4 mm; 0 clears it: a part with its own layer height goes on its
+own plate, sliced with it, and the plates 3MF carries it on the object). "" clears a setting. Checks and slice
+go stale; the pipeline runs again.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3077,6 +3081,7 @@ parts in different materials go on different plates, each sliced with its own fi
 | `orientation` | string \| null |  |
 | `material` | string \| null |  |
 | `color` | string \| null |  |
+| `layer_mm` | number \| null |  |
 
 ### `pack_plate`
 
@@ -4093,7 +4098,13 @@ strength study is stale on the new revision until it is run there.
 
 ### `tolerance_stack`
 
-Tolerance stack-up of a gap between two faces of an assembly. a, b: the faces, each {"at": [x, y, z]} (a
+Tolerance stack-up of a gap. From dimensions the person gives, no design needed: rows=[{"name",
+"nominal" (mm), "tol": ±t | [lower, upper] (deviations) | "+0/-0.12", or "plus" and "minus", "sign": +1 opens
+the gap | -1 closes it, "dist": normal | uniform}], spec=[LSL, USL]: worst case, RSS, Monte Carlo (seeded),
+Cpk, each row's share, whether the gap can go negative, and what keeps it in spec (centring with the nominal
+change per row, or the tolerance to remove, row by row); written as report.md, stack.csv, histogram.png and
+input.json (files), beside the design when project is given, else under the data folder. From a design:
+the gap between two faces of an assembly. a, b: the faces, each {"at": [x, y, z]} (a
 point on the face as built, the frame analyze_selection uses; add "part", or "frame": "assembled") or
 {"face": model face index}. direction: the gap's direction (default: face A's outward normal). Form Studio
 finds the loop itself: the chain of parts from A's part to B's through the declared mates that hold them
@@ -4117,7 +4128,7 @@ call is refused for a while with cheaper calls (fewer params, fewer samples); fo
 
 | Argument | Type | Required |
 |---|---|---|
-| `project` | string | yes |
+| `project` | string |  |
 | `a` | object \| null |  |
 | `b` | object \| null |  |
 | `direction` | array \| null |  |
@@ -4135,6 +4146,7 @@ call is refused for a while with cheaper calls (fewer params, fewer samples); fo
 | `save` | boolean |  |
 | `stack` | string |  |
 | `force` | boolean |  |
+| `rows` | array \| null |  |
 
 ### `get_tolerance_stack`
 

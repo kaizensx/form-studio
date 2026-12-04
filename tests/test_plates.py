@@ -357,6 +357,15 @@ class SeveralPlatesWithAStandIn(unittest.TestCase):
             self.st.set_part(p["id"], "lid", material="unobtainium")
         self.st.set_part(p["id"], "lid", orientation="", material="", color="")
         self.assertEqual(self.st.keys(self.st.load(p["id"])), before)          # cleared: the earlier outputs are current again
+        # a part's own layer height (the lid at 0.12 mm, the box at the process's): into the keys, refused out of range
+        self.st.set_part(p["id"], "lid", layer=0.12)
+        p = self.st.load(p["id"])
+        self.assertEqual(p["parts"]["lid"], {"layer": 0.12})
+        self.assertNotEqual(self.st.keys(p)["slice"], before["slice"])
+        with self.assertRaises(StudioError):
+            self.st.set_part(p["id"], "lid", layer=0.8)
+        self.st.set_part(p["id"], "lid", layer=0)
+        self.assertEqual(self.st.keys(self.st.load(p["id"])), before)
 
 
 def _real_slicer():
@@ -400,6 +409,47 @@ class SeveralPlatesWithTheRealSlicer(unittest.TestCase):
             self.assertEqual(sl["slicer_kind"], slicer.resolve(cfg)["kind"])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+
+class ComparePrintersInTheDesignsMaterial(unittest.TestCase):
+    """compare_printers sliced a PETG design in each printer's selected filament (PLA): each printer now slices it in
+    its own preset for the design's material, with the design's print settings."""
+
+    def test_each_printer_slices_the_designs_material(self):
+        from unittest import mock
+        from form import slicecompare
+        tmp = Path(tempfile.mkdtemp(prefix="form-cmp-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        resolved = []
+
+        def resolve(cfg, choice):
+            resolved.append(dict(choice))
+            return {"available": True, "presets": {"filament": {"name": choice["filament"], "sha": choice["filament"]}},
+                    "summary": {"filament_type": "PLA" if "PLA" in choice["filament"] else "PETG"}}
+
+        def slice_stl(r, stl, out, timeout=None):
+            Path(out).mkdir(parents=True, exist_ok=True)
+            (Path(out) / "a.gcode").write_text("; x\n", encoding="utf-8")
+            return {"gcode": "a.gcode", "time_s": 600, "filament_g": 5.0, "layers": 50}
+
+        st = mock.Mock()
+        st.cfg = {"slicer": {"timeout_s": 60}}
+        st.dir.return_value = tmp
+        st._with_print_overrides.side_effect = lambda r, p: r
+        pr = {"id": "x", "name": "Printer X", "slicer": "Orca", "kind": "orca", "filament": "Generic PLA"}
+        with mock.patch("form.printers.complete", lambda cfg, c: dict(c, process="0.20mm")), \
+                mock.patch("form.printers.resolve", resolve), \
+                mock.patch("form.filaments.pick_filament", lambda cfg, kind, machine, key: "Generic PETG"), \
+                mock.patch("form.slicer.slice_stl", slice_stl), \
+                mock.patch("form.toolpath.gcode_settings", lambda path: {}), \
+                mock.patch("form.cost.estimate", lambda meta, gs, prefs: {"per_plate_as_sliced": {"cost": 1.0, "not_counted": []}}):
+            row = slicecompare._one(st, {"id": "clip", "material": "PETG"}, {"exports": "k"}, tmp / "m.stl", pr, {})
+        self.assertEqual(row["status"], "ok", row)
+        self.assertEqual(row["material"], "PETG")
+        self.assertEqual(row["filament"], "Generic PETG")
+        self.assertEqual(resolved[-1]["filament"], "Generic PETG")
+        st._with_print_overrides.assert_called()
 
 
 if __name__ == "__main__":

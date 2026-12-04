@@ -1701,11 +1701,51 @@ def op_plate_parts(key, recipe_id, values, out_dir, name, orientation="as_modell
     return {"parts": parts}
 
 
+def band_test_piece(shape):
+    """A test piece for a design that does not define one: a thin horizontal band of the part, at the height where
+    its cross-section has the most outline for its area (thin walls, slots, clips and holes: where a fit is), lowered
+    to z = 0. (solid, info) or None when no band is one solid smaller than the part."""
+    from build123d import Align, Box, Pos
+    bb = shape.bounding_box()
+    H = bb.size.Z
+    if H < 3.0:
+        return None
+    h = min(5.0, max(2.0, 0.25 * H))
+    best = None
+    for k in range(1, 12):
+        z = bb.min.Z + H * k / 12
+        try:
+            sec = shape & (Pos(bb.center().X, bb.center().Y, z) * Box(bb.size.X + 2, bb.size.Y + 2, 0.02))
+            area = sum(f.area for f in sec.faces() if abs(f.normal_at().Z) > 0.99) / 2
+            length = sum(e.length for e in sec.edges()) / 2
+        except Exception:                                          # noqa: BLE001 - a level that does not section
+            continue
+        if area > 1e-6:
+            score = length / area ** 0.5
+            if best is None or score > best[0] + 1e-9:
+                best = (score, z)
+    if best is None:
+        return None
+    z0 = min(max(best[1] - h / 2, bb.min.Z), bb.max.Z - h)
+    piece = shape & (Pos(bb.center().X, bb.center().Y, z0) * Box(bb.size.X + 2, bb.size.Y + 2, h,
+                                                                   align=(Align.CENTER, Align.CENTER, Align.MIN)))
+    if not piece.is_valid or len(piece.solids()) != 1 or piece.volume >= 0.9 * shape.volume:
+        return None
+    return Pos(0, 0, -z0) * piece, {
+        "label": "Band", "height": h, "z_mm": round(z0, 3), "generic": True,
+        "doc": f"A {h:g} mm band of the part from z = {z0:.2f} mm, where its section has the most outline for its area "
+               "(the design defines no test piece of its own): it prints the slots, clips and holes there as the part "
+               "has them, so their fit can be checked first."}
+
+
 def op_test_piece(key, recipe_id, values, out_dir, name, tol=0.01):
     model = _get(key, recipe_id, values, 0.05)
     res = model["recipe"].test_piece(model["values"], model["shape"])
     if res is None:
-        raise RecipeError("This recipe does not define a test piece", "", "Print the fit coupon instead.")
+        res = band_test_piece(model["shape"])
+    if res is None:
+        raise RecipeError("This design defines no test piece, and no thin band of it is one solid smaller than the "
+                          "part", "", "Print the fit coupon instead, or define test_piece(v, shape) in the design.")
     piece, info = res
     if not piece.is_valid or len(piece.solids()) != 1:
         raise RecipeError("The test piece did not come out as one solid", "", "Adjust the pocket so its walls are continuous.")

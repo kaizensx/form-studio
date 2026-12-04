@@ -35,7 +35,7 @@ import numpy as np
 
 from . import geom2d, tables
 
-VERSION = 1
+VERSION = 2
 OPTION_KEYS = ("k", "method", "material", "forming", "label", "label_at")
 
 
@@ -151,7 +151,9 @@ def flat_pattern(st, p: dict, options: dict | None = None, rev: int | None = Non
     if res.get("entities") and dxf:
         path = Path(out) if out else d / f"flat-{res['key']}.dxf"
         if out or not path.is_file():
-            dxfmod.write(path, res["entities"], res["bends"], res.get("etch"), title=p.get("name", ""))
+            notes, order = dxf_notes(res)
+            dxfmod.write(path, res["entities"], res["bends"], res.get("etch"), title=p.get("name", ""),
+                         notes=notes, order=order)
         res["dxf"] = str(path)
     if res.get("entities") and png:
         pp = d / f"flat-{res['key']}{'' if res.get('ok') else '-unproven'}.png"
@@ -159,6 +161,31 @@ def flat_pattern(st, p: dict, options: dict | None = None, rev: int | None = Non
             render_flat(res, pp, title=f"{p.get('name', '')} · flat pattern" + ("" if res.get("ok") else " · NOT PROVEN"))
         res["png"] = str(pp)
     return res
+
+
+def dxf_notes(res: dict) -> tuple[list, list | None]:
+    """The note block of a flat pattern's DXF (thickness, material, K-factor with its source, size) and a bend
+    order a press brake can form (form/sheet/brake.py), or None when no order was found."""
+    o = res.get("options") or {}
+    notes = [f"Units mm. Sheet t = {res.get('t', 0):.3g} mm" + (f", material {o['material']}" if o.get("material") else "")
+             + (f". Blank {res['size_mm'][0]:.3f} x {res['size_mm'][1]:.3f} mm" if res.get("size_mm") else "") + "."]
+    ks = {}
+    for b in res.get("bends") or []:
+        src = b.get("k_source") or {}
+        ks.setdefault((round(b["K"], 4), src.get("method"), src.get("source")), []).append(b)
+    for (K, method, source), _bs in ks.items():
+        notes.append(f"K = {K:g} ({method or 'table'}; {str(source or 'unsourced')[:200]}); BA = angle x (r + K t).")
+    order = None
+    if res.get("bends") and res.get("regions"):
+        try:
+            from . import brake
+            got = brake.bend_order(res)
+            ids = [b["id"] for b in res["bends"]]
+            if got.get("feasible") and got.get("sequence"):
+                order = [ids.index(s["id"]) + 1 for s in got["sequence"] if s.get("id") in ids] or None
+        except Exception:                                    # noqa: BLE001 - the order is a note, the cut file stands
+            order = None
+    return notes, order
 
 
 def profile(st, p: dict, kerf: float = 0.0, label: str | None = None, rev: int | None = None, out: str | None = None,

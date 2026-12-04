@@ -9,7 +9,8 @@
     contour     the part's outline cut through in depth steps, with holding tabs
     drill       drilling, pecking when the hole is deep; the depth is where the drill's own point meets the part
     bore        a hole wider than the cutter, down a helix and once around at the bottom
-    chamfer     edges of level faces broken with a chamfer mill, by a width the plan declares
+    chamfer     the design's own chamfers cut with a chamfer mill whose cone lies on them, and edges of level faces
+                broken by a width the plan declares
     raster      3D finishing in parallel passes; every point's height is the drop-cutter's
     waterline   3D finishing at constant heights along the drop-cutter's contours
 
@@ -506,9 +507,16 @@ def finish(job: Job, tool, prm: dict, fs: dict) -> dict:
     disc = _disc((R + c) / c)
     tools_map = {tool.number: tool}
     for z, is_floor in full:
-        mat = job.stock.Z > max(z, job.zb) + 1e-4
+        # material this pass can take: above the pass and above the part, where the part itself is no higher than
+        # the pass (a tool at the boundary never reaches a cell standing above its end). A wall that is the stock's
+        # own edge (a blank the size of the part) has nothing beside it, so it gets no pass, and no pass runs
+        # below the stock where the vise holds it.
+        zl = max(z, job.zb)
+        mat = (job.stock.Z > zl + 1e-4) & (job.stock.Z > job.Tn + 1e-3) & (job.Tn <= zl + 1e-3)
         if job.cutout:
-            mat &= ndimage.binary_dilation(job.domain, iterations=1)
+            # the outline is cut free by the contour, last, with its tabs: a finishing pass below the underside
+            # works only inside the outline (through holes), never around it, so the part is not released early
+            mat &= job.domain if z < job.zb - 1e-9 else ndimage.binary_dilation(job.domain, iterations=1)
         near = _count(mat, disc) > 0                              # cells where a tool standing there meets material
         if not near.any():
             continue
@@ -719,18 +727,103 @@ def bore(job: Job, tool, prm: dict, fs: dict) -> dict:
 
 # ---- chamfer -----------------------------------------------------------------------------------------------------
 
+def modelled_chamfers(job: Job, tool, tol_deg: float = 3.0) -> list:
+    """The chamfers the design has, that this chamfer mill's cone lies flat on: faces facing up at (90° − the
+    tool's half angle) from level. [(top z, bottom z, area mm²)], the largest first."""
+    A, B, C = job.tris
+    n = np.cross(B - A, C - A)
+    ar = np.linalg.norm(n, axis=1)
+    ok = ar > 1e-12
+    nz = np.where(ok, n[:, 2] / np.maximum(ar, 1e-300), 0.0)
+    want = math.cos(math.pi / 2 - tool.half_angle)
+    sel = ok & (np.abs(np.degrees(np.arccos(np.clip(nz, -1, 1))) - math.degrees(math.acos(want))) < tol_deg) & (nz > 0)
+    if not sel.any():
+        return []
+    zt = np.round(np.maximum(np.maximum(A[sel, 2], B[sel, 2]), C[sel, 2]), 3)
+    zb = np.round(np.minimum(np.minimum(A[sel, 2], B[sel, 2]), C[sel, 2]), 3)
+    area = ar[sel] / 2
+    out: dict = {}
+    for t, b, a in zip(zt, zb, area):
+        if t - b < 0.05:
+            continue
+        top, bot, s = out.get(t, (t, b, 0.0))
+        out[t] = (top, min(bot, b), s + a)
+    return sorted([(float(t), float(b), float(s)) for t, b, s in out.values() if s >= 1.0], key=lambda r: -r[2])
+
+
+def _modelled_chamfer_paths(job: Job, tool, pen, fs) -> dict:
+    """Cut the design's own chamfers: the cone, its tip just below the chamfer's lower edge, goes round where it
+    lies on the chamfer face (the cone's waterline at the tip's height), kept where what it touches halfway up
+    is the chamfer (not a wall it only brushes)."""
+    c = job.c
+    ta = math.tan(tool.half_angle)
+    rt = tool.tip_d / 2
+    done = []
+    edges = 0.0
+    for top, bot, _area in modelled_chamfers(job, tool):
+        h = top - bot
+        # the tip as low as the cone's width allows: the whole face within the cone, the tip off the face
+        z_lo = top - (tool.r - rt) / ta + 0.05
+        if z_lo > bot - 0.02:
+            done.append({"top_mm": round(top, 3), "height_mm": round(h, 3),
+                         "skipped": f"a Ø{tool.d:g} mm chamfer mill is too small for a {h:g} mm chamfer"})
+            continue
+        z_tip = max(z_lo, bot - min(0.5, 0.5 * (bot - z_lo)))
+        F = job.level_field(tool, z_tip)
+        lines = dropcutter.waterline(job.mesh, tool, z_tip, (job.xc[0], job.yc[0]), c, (job.nx, job.ny), F=F,
+                                     min_len=4 * c)
+        mid = (top + bot) / 2
+        rho = rt + (mid - z_tip) * ta
+        tol = max(0.3 * h, 1.5 * c * max(ta, 1 / max(ta, 1e-9)))
+        length = 0.0
+        for l in lines:
+            d = np.gradient(l, axis=0)
+            nrm = np.stack([d[:, 1], -d[:, 0]], axis=1)
+            nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-12)[:, None]
+            ok = np.zeros(len(l), bool)
+            for sgn in (1.0, -1.0):
+                qi, qj = job.nodes(l + sgn * nrm * rho)
+                ok |= job.inside[qi, qj] & (np.abs(job.T[qi, qj] - mid) < tol)
+            for part in _keep_where(l, ok):
+                part = dropcutter.simplify(part, 0.003)
+                if len(part) < 2:
+                    continue
+                pen.over(*part[0])
+                pen.down(z_tip)
+                pen.line(part[1:], z_tip)
+                length += float(np.linalg.norm(np.diff(part, axis=0), axis=1).sum())
+        edges += length
+        done.append({"top_mm": round(top, 3), "height_mm": round(h, 3), "tip_z_mm": round(z_tip, 3),
+                     "edge_mm": round(length, 2)})
+    return {"chamfers": done, "edge_mm": edges}
+
+
 def chamfer(job: Job, tool, prm: dict, fs: dict) -> dict:
-    """Break the edges of level faces by `width` (the chamfer's height and, at 45°, its leg). The tool's cone
-    passes through the edge's wall `width` below the face; the axis runs beside the edge at the offset that keeps
-    the tip off the wall. On a model whose edge is sharp this cuts into the model by design, which the plan
-    declares and the simulation reports as an edge break."""
+    """Cut the design's own chamfers (faces the cone lies flat on), and, when `width` is given, break the edges
+    of level faces by it (the chamfer's height and, at 45°, its leg). For an edge break the tool's cone passes
+    through the edge's wall `width` below the face; the axis runs beside the edge at the offset that keeps the tip
+    off the wall. On a model whose edge is sharp this cuts into the model by design, which the plan declares and the
+    simulation reports as an edge break."""
     from . import tools as tools_mod
     c = job.c
+    pen0 = Pen(job, tool, fs)
+    modelled = _modelled_chamfer_paths(job, tool, pen0, fs) if prm.get("modelled", True) else {"chamfers": [], "edge_mm": 0}
+    if modelled["edge_mm"]:
+        pen0.up()
+    if "width" not in prm and modelled["chamfers"]:
+        if not modelled["edge_mm"]:
+            return {"events": [], "info": {"skipped": "; ".join(m.get("skipped", "no edge with room for the tool")
+                                                               for m in modelled["chamfers"]), "modelled": modelled["chamfers"]}}
+        return {"events": pen0.ev, "info": {"modelled": modelled["chamfers"], "edge_mm": round(modelled["edge_mm"], 2),
+                                            "declared": "the design's own chamfers, cut to the model"}}
     w = float(prm.get("width", 0.5))
     ta = math.tan(tool.half_angle)
     rt = tool.tip_d / 2
     e = float(prm.get("offset") or max(rt, min(tool.r - w * ta - 0.2, max(0.25 * tool.r, rt))))
     if e + w * ta > tool.r + 1e-9 or e < rt - 1e-9:
+        if modelled["edge_mm"]:
+            return {"events": pen0.ev, "info": {"modelled": modelled["chamfers"], "edge_mm": round(modelled["edge_mm"], 2),
+                                                "skipped_edge_break": f"a Ø{tool.d:g} mm chamfer mill cannot cut a {w:g} mm chamfer"}}
         return {"events": [], "info": {"skipped": f"a Ø{tool.d:g} mm chamfer mill cannot cut a {w:g} mm chamfer"}}
     probe = tools_mod.make({"kind": "flat", "d": max(2 * e, 2 * c), "flute_l": 1, "length": 1})
     levels = prm.get("levels") or [h for h in job.floors(max(1.0, tool.r ** 2 * 0.25)) if h > job.zb + w + 1e-6]
@@ -763,11 +856,13 @@ def chamfer(job: Job, tool, prm: dict, fs: dict) -> dict:
                 job.intended.append({"line": part.tolist(), "z": float(h), "w": e + w * ta, "h": w,
                                      "depth": w * math.sin(tool.half_angle) if abs(ta - 1) < 1e-9 else w * max(math.sin(tool.half_angle), math.cos(tool.half_angle))})
     pen.up()
-    if not edges:
-        return {"events": [], "info": {"skipped": "no edge with room for the tool"}}
-    return {"events": pen.ev, "info": {"width_mm": w, "edge_mm": round(edges, 2), "axis_offset_mm": round(e, 3),
-                                       "declared": "an edge break of this width on the edges of the level faces; on a "
-                                                   "sharp modelled edge it is cut into the model on purpose"}}
+    extra = {"modelled": modelled["chamfers"]} if modelled["chamfers"] else {}
+    if not edges and not modelled["edge_mm"]:
+        return {"events": [], "info": {"skipped": "no edge with room for the tool", **extra}}
+    return {"events": pen0.ev + pen.ev, "info": {
+        "width_mm": w, "edge_mm": round(edges + modelled["edge_mm"], 2), "axis_offset_mm": round(e, 3), **extra,
+        "declared": "an edge break of this width on the edges of the level faces; on a sharp modelled edge it is cut "
+                    "into the model on purpose" + ("; and the design's own chamfers, cut to the model" if extra else "")}}
 
 
 # ---- 3D finishing ------------------------------------------------------------------------------------------------

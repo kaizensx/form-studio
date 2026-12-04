@@ -109,6 +109,7 @@ class Models(unittest.TestCase):
         self.assertAlmostEqual(a["Tool wear"], 0.1 * run, 6)
         self.assertAlmostEqual(a["Setups"], 2 * 30 / 60 * LAB, 6)
         self.assertAlmostEqual(a["Programming (once)"], LAB, 6)
+        self.assertAlmostEqual(a["Loading per setup"], 2 * 1 / 60 * (8.28 + LAB), 6)    # each part, each setup
         res = models.cnc({**d, "material_key": "TITANIUM"}, R())          # no published titanium stock price
         self.assertIsNone(amounts(res)["Stock"])
 
@@ -333,6 +334,75 @@ class Design(FeatureDesign):
         w = v["wall"]
         return Box(80, 60, 30) - Pos(0, 0, w) * Box(80 - 2 * w, 60 - 2 * w, 30)
 '''
+
+
+CLAMP = '''
+from build123d import Align, Box, Cylinder, Pos, Rot
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+
+class Design(FeatureDesign):
+    title = "Clamp block"
+    params = [Param("h", "Height", 15.0, 8, 30, 0.5, "mm", "form", "body")]
+
+    @feature("Body")
+    def body(self, v, body):
+        b = Box(40, 20, v["h"], align=(Align.CENTER, Align.CENTER, Align.MIN)) - Rot(90, 0, 0) * Cylinder(4, 30)
+        for x in (-13, 13):
+            b = b - Pos(x, 0, 0) * Cylinder(2.15, 40)
+        return b
+'''
+
+
+class SolidBlock(unittest.TestCase):
+    """The head-to-head cable clamp: a solid 40 × 20 × 15 mm ABS block was moulded in a 61 s cycle (its 'thickest
+    wall' was the 6 mm a wall ray looks), CNC took 105 s over three setups, the print paid five minutes of support
+    removal for a part that needs none, and nothing was written to a file."""
+    @classmethod
+    def setUpClass(cls):
+        cls.st = Studio(config.load())
+        cls.p = cls.st.create_design("Clamp block", CLAMP, purpose="model")
+        cls.r = costing.compare(cls.st, cls.p, ["fdm", "cnc", "injection"], [10, 500, 10000])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.st.kernel.stop()
+
+    def test_the_moulding_cools_through_the_thickest_section(self):
+        inj = self.r["processes"]["injection"]
+        # the largest ball inside: about 11 mm over the groove (z 4..15, between the holes), within a voxel or two
+        self.assertGreater(inj["drivers"]["wall_max_mm"]["value"], 10.0)
+        self.assertLess(inj["drivers"]["wall_max_mm"]["value"], 13.5)
+        self.assertGreater(inj["cycle_s"], 180)
+        self.assertEqual(inj["dfm"]["verdict"], "fail")
+        self.assertTrue(any("fails manufacturability" in n for n in self.r["notes"]))
+
+    def test_cnc_counts_finishing_and_loading(self):
+        cnc = self.r["processes"]["cnc"]
+        cyc = cnc["drivers"]["cycle_s"]
+        self.assertIn("finishing", cyc["source"])
+        self.assertGreater(cyc["value"], 300)
+        items = {ln["item"]: ln for ln in cnc["lines"]}
+        self.assertIn("Loading per setup", items)
+        self.assertGreater(cnc["totals"]["per_part_variable"], 8.0)
+
+    def test_a_print_without_supports_is_not_charged_for_removing_them(self):
+        items = [ln["item"] for ln in self.r["processes"]["fdm"]["lines"]]
+        self.assertIn("Labour per part (no supports: take off, check)", items)
+
+    def test_the_comparison_is_a_file(self):
+        f = self.r["files"]
+        self.assertTrue(Path(f["csv"]).is_file() and Path(f["report"]).is_file())
+        text = Path(f["report"]).read_text(encoding="utf-8")
+        for k in ("Cost per part", "FDM printing", "CNC milling", "Injection moulding", "Cycle: fill"):
+            self.assertIn(k, text)
+        import csv
+        with Path(f["csv"]).open(encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        tot = [r_ for r_ in rows if r_["process"] == "cnc" and r_["line"] == "TOTAL" and r_["quantity"] == "500"]
+        self.assertAlmostEqual(float(tot[0]["per_part_EUR"]), self.r["processes"]["cnc"]["totals"]["curve"][1]["per_part"], 3)
+        self.assertEqual(costing.brief(self.r)["files"], f)
 
 
 class Project(unittest.TestCase):

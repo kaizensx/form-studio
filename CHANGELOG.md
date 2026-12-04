@@ -21,6 +21,52 @@
 - The parts list, cost estimates and comparisons, the plate plan (and its plates' 3MF), tolerance stacks, strength studies, Bench study entries and manufacturability reviews are written as files too: a JSON of the result, a readable Markdown page and, where it is a table, a CSV, named `<design>_rNN_<kind>`. A result that describes another revision than the current one is not filed as the current one's.
 - get_project, verify and every build tool's short status list the files with their paths (`output_files`), and the chat asks the agent to name them in its reply.
 - reconstruct keeps the solids of routes it did not take apart, under `reconstruction/routes/` with a note, and says which file is which and which route the design was made from. compare_reconstructions says its STEP files are candidates in a cache, not deliverables, and gives the call that makes the chosen one the design.
+### Manufacturability reviews as documents
+
+- Every manufacturability check writes a review beside the design (`artifacts/dfm/<process>-review-rNN.md`, the latest as `<process>-review.md`, in the result's `report_file`): the verdict, the pull, one row per rule with the measured value, the limits and the source, each failing place with its fix, and the fixes that can be applied. The head-to-head moulding review existed only as JSON in the conversation.
+
+### Printer comparison in the design's material, and a test piece for every design
+
+- `compare_printers` slices a design that states a material in each printer's preset for that material (a PETG clip in each printer's PETG, not in whatever filament the printer had selected, which was PLA in the head-to-head run), with the design's own layer, wall and infill settings; each row names its material, and a printer with no preset for it says so.
+- `slice_test_piece` on a design that defines no test piece cuts a thin band of the part where its section has the most outline for its area (the clip's slot, its screw hole) instead of refusing with "This recipe does not define a test piece".
+
+### A layer height per part
+
+- `set_part_print(layer_mm=)` gives one part of a multi-part design its own layer height (0.04 to 0.4 mm; 0 clears it). Parts that differ in layer height go on separate plates like parts that differ in material, each plate is sliced with its own layer height, and the plates 3MF carries it on the object (`layer_height` in Bambu Studio and Orca's model settings, and in PrusaSlicer's object config), read back by `plate3mf.read`. The head-to-head pill box could only set 0.12 mm for the whole design, and no plate file carried it.
+
+### Tolerance stacks from the numbers the person gives
+
+- `tolerance_stack(rows=[...], spec=[LSL, USL])` stacks dimensions given as rows (name, nominal, tolerance as ±t, [lower, upper] or "+0/-0.12", sign, distribution), with no design: worst case, RSS, Monte Carlo (seeded), Cpk, each row's share, whether the gap can go negative, and what keeps it in specification (the nominal change that centres it, row by row, or the tolerance to remove, one row alone or all alike). It writes report.md, stack.csv, histogram.png and input.json, beside the design when a project is given. The head-to-head housing pocket was worked by hand with no file because the tool only took faces of a design.
+
+### Cost estimates with believable cycle times, written to a file
+
+- Moulding cools through the thickest section: when a part is thicker than the wall rays look (6 mm), the thickest wall is the diameter of the largest ball inside the solid (a voxel distance transform). The head-to-head 40 × 20 × 15 mm ABS clamp went from a 61 s cycle (a "5.8 mm wall") to 258 s (12.1 mm), in line with the textbook cooling formula on its real section; manufacturability's maximum-wall rule sees the same section.
+- CNC without a CAM simulation adds finishing (the part's surface at an assumed 10 cm²/min) and 30 s per setup of tool changes and approaches to the roughing time, and every part pays loading per setup (1 min each, machine and operator): the clamp went from 105 s and 3.84 EUR a part to 399 s and 10.64 EUR, near a shop's 9 minutes.
+- A part that fails its own manufacturability check for CNC or moulding is priced as drawn and the result says so, with the failing rules, so a reply cannot call it done; `dfm` is in each process's result.
+- FDM labour is a 1.5 minute check, not 5 minutes of support removal, when the part has a side it prints on with no face overhanging past 45°.
+- Every cost comparison is written beside the design: `artifacts/cost/cost-report.md` (cost per part by quantity, crossovers, each process's lines, drivers and cycle) and `cost.csv` (every line at every quantity, with formula and evidence); the result's `files` names them.
+
+### Drawings whose position tolerances are defined
+
+- A position frame's feature gets boxed basic dimensions from the frame's planar datums (the bore of the head-to-head bearing housing: 30 from B and 20 from C; its holes 10 and 50 from B), and the toleranced pitch (40 ±0.3) and location sizes of that feature, which conflicted with the frame, are gone. One basic dimension serves features on the same line. The report's `basic` names what was located from which datum, and what could not be.
+- The frame of a hole, bore or boss hangs directly under its size callout, where it reads as that feature's, instead of floating on a hidden edge with a long leader.
+- A section is never named with a datum's letter (the section A–A beside datum A); repeated notes are written once ("Unless stated, Ra 3.2" after "Surface finish Ra 3.2 unless stated"); a "Material:" note fills an empty title block; a note says boxed dimensions are theoretically exact.
+
+### CAM programs that cut what the model has, and nothing under the vise
+
+- The design's own chamfers are cut: a chamfer mill whose cone lies on the chamfer faces runs round them with its tip just below the lower edge, so a modelled 1 mm chamfer is cut to the model. It used to be refused ("no edge with room for the tool") and left as leftover; the head-to-head mounting plate shipped without it. A chamfer mill is picked for them without a `chamfer` width, and a plan without one says the chamfers are left.
+- A finishing pass runs only where there is material for it to take. On a blank the size of the part, passes no longer trace the outline down to 0.3 mm below the blank's underside, where the vise holds it; on a part cut free, no finishing pass goes round the outline below the underside, so the contour with its tabs releases the part, last. A contour given before other operations is moved to the end of its setup, and the plan says so.
+- Coolant: flood (M8, M9 around tool changes and at the end) for aluminium, steels, stainless, titanium and copper; none for plastics, wood, brass and cast iron; `coolant` (auto, flood, mist, off) to choose.
+- Grbl and Marlin, which have no tool changer: a setup with several tools is also written one file per tool, each ending like a whole program, so each tool is zeroed and run on its own.
+- The simulated cycle time counts each tool change (`machine.tool_change_s`, 10 s assumed); it left them out.
+- Every post fills `artifacts/cam/current/` with the last programs only, and a `setup-sheet.md` (stock, work zero, coolant, deepest cut, files, simulated time and verdict, and the operations with tool, rpm, feed and plunge).
+
+### Flat-pattern DXF a shop can cut as sent
+
+- Every cut contour of a flat pattern or cut profile is one closed LWPOLYLINE (arcs as bulges) and every hole a CIRCLE; the outline was a dozen loose LINE segments the shop's CAM had to join.
+- A part bent up reads BEND_UP: when most bends of an unfold come out down (the base's outside face was the larger by a rounding error), the unfold starts again from the base's other face. The U-bracket of the head-to-head test read BEND_DOWN for flanges bent up.
+- The etched label is sized from the font's real width and kept only when every point of it lies on the blank, out of the holes and clear of the bend zones; it ran 25 mm off the blank before.
+- The DXF carries a note block under the blank: thickness, material, blank size, the K-factor with its source, what UP means, and the bend order from the press-brake model. Each bend note is numbered (B1, B2 …) to match it.
 
 ### Windows gives back the heap pages a closed design used
 

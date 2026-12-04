@@ -332,15 +332,46 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
         geo_f = resolve(s["at"], m, binding, cands)
         ann["surface"].append({**{k: v for k, v in s.items() if k != "at"}, "id": s.get("id") or f"s{i + 1}",
                                "faces": [x["face"] for x in geo_f], "_faces_geo": geo_f})
+    # a position frame's feature is located by basic (boxed) dimensions from its datums, not by a toleranced one
+    basic_report = D.basic_locations(plan, cands, ann["gdt"], ann["datum"], m["planes"])
+    for q in plan:
+        if q.get("basic"):
+            q["_units"] = units
+            q.pop("_tol", None)
+    if any(q.get("basic") for q in plan):
+        ann["notes_basic"] = True
     # the general tolerance is written only when it is stated: an unstated class is not a requirement of the part
     notes = ([f"General tolerances ISO 2768-{gen}{geo}"] if stated else []) \
         + (["Dimensioning and tolerancing per ASME Y14.5-2018"] if spec.get("standard") == "asme" else []) \
         + (["Dimensions in inches"] if units == "inch" else []) + [str(n) for n in spec.get("notes") or []]
+    if any(q.get("basic") for q in plan):
+        notes.append("Boxed dimensions are theoretically exact (ISO 1101): the frames tolerate them")
+    notes = dedupe_notes(notes)
     ann["notes"] = notes
     title = {**title, "tolerance": STD.tolerance_note(gen, geo) if stated else ""}
+    if not title.get("material"):
+        import re as _re
+        mt = next((_re.match(r"\s*material\s*[:=]\s*(.+)", n, _re.I) for n in notes if _re.match(r"\s*material\s*[:=]", n, _re.I)), None)
+        val = mt.group(1).strip().rstrip(".") if mt else ""
+        if mt and not _re.fullmatch(r"(to be (specified|decided|confirmed)|tbd|tbc|n/?a|unknown|none|-+)", val, _re.I):
+            title["material"] = val[:48]
+            title.setdefault("mass_evidence", "material from the drawing's note; no density chosen, so no mass")
     places = SH.decimals_for(gen)                 # the drawing's precision rule: sizes written to 0.01 mm (2768-f/m)
     for d in plan:
         d["_decimals"] = places
+    # a section is never named with a datum's letter (ISO 5459 and 128-3 share the alphabet on one sheet)
+    letters = {d["letter"] for d in ann["datum"]}
+    if any(x.get("id") in letters for x in raw.get("sections") or []):
+        from . import gdt as G
+        taken = set(letters) | {x.get("id") for x in raw["sections"]}
+        secs = []
+        for x in raw["sections"]:
+            if x.get("id") in letters:
+                new = next(c for c in G.LETTERS if c not in taken)
+                taken.add(new)
+                x = {**x, "id": new}
+            secs.append(x)
+        raw = {**raw, "sections": secs}
     fixed = tuple(int(x) for x in str(spec["scale"]).split(":")) if spec.get("scale") else None
     try:
         sc = SH.compose(raw, plan, ann, title, sheet, projection, theme, cands=cands, scale=fixed)
@@ -367,12 +398,33 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
               "units": units, "standard": spec.get("standard") or "iso", "tolerances": tol_report,
               "scale_stated": bool(fixed),
               "annotations": {"datums": len(ann["datum"]), "gdt": len(ann["gdt"]), "surface": len(ann["surface"])},
-              "fits_sheet": sc["fits_sheet"], "placed": len(placed), "dropped": sc["dropped"]}
+              "fits_sheet": sc["fits_sheet"], "placed": len(placed), "dropped": sc["dropped"],
+              "basic": basic_report}
     return {"sheet": sc, "report": report, "annotations": ann, "plan": plan, "cands": cands}
+
+
+def dedupe_notes(notes: list) -> list:
+    """The notes with repeats dropped: a note whose words are all in an earlier one ("Unless stated, Ra 3.2" after
+    "Surface finish Ra 3.2 unless stated") says nothing new."""
+    import re as _re
+    stop = {"the", "a", "an", "of", "to", "and", "all", "is", "are", "on", "in", "per", "surface", "finish"}
+    out, seen = [], []
+    for n in notes:
+        w = {t for t in _re.findall(r"[a-z0-9.]+", n.lower()) if t not in stop}
+        if len(w) >= 2 and any(w <= s or s <= w for s in seen if len(s) >= 2):
+            if any(s < w for s in seen):                 # the new one says more: it replaces the shorter one
+                k = next(i for i, s in enumerate(seen) if s < w)
+                out[k], seen[k] = n, w
+            continue
+        out.append(n)
+        seen.append(w)
+    return out
 
 
 def _tol_of(meta: dict, gen: str, stated: bool = True, given=None) -> dict:
     from . import standards as STD
+    if meta.get("basic"):
+        return {"kind": "basic", "why": "theoretically exact: the feature control frame tolerates it"}
     if meta.get("fit"):
         f = meta["fit"]
         return {"kind": "fit", "class": f["class"], "upper": f["upper_um"] / 1000, "lower": f["lower_um"] / 1000}

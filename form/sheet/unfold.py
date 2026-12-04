@@ -211,11 +211,40 @@ class _Bend:
         return _apply(self.M, x0 + (ph * self.R_n)[:, None] * self.d[None, :])
 
 
-def unfold(shape, kfactor, tol_fold: float = TOL_FOLD, max_samples: int = 6000) -> dict:
+def unfold(shape, kfactor, tol_fold: float = TOL_FOLD, max_samples: int = 6000, base_face: int | None = None,
+           prefer_up: bool = True) -> dict:
     """The flat pattern of a solid. kfactor(r, t, angle_deg) -> {"K", "method", "source", "evidence", ...}.
+
+    The flat is seen from the side most of its bends turn toward (prefer_up): a U-channel bent up is drawn with
+    its bends UP, as a shop lays the blank on the brake, whichever of the base's two faces is the larger by a
+    rounding error. base_face picks the face to start from (an index into the solid's faces).
 
     Returns {"ok", "reasons" (why it cannot be unfolded), "t", "entities" (cut edges, flat frame, mm), "loops",
     "bends", "frame" (flat -> world), "verify" (the fold-back), "faces" (what each face is), "area_mm2", ...}."""
+    res = _unfold(shape, kfactor, tol_fold, max_samples, base_face)
+    bends = res.get("bends") or []
+    downs = sum(1 for b in bends if b["direction"] == "down")
+    if prefer_up and base_face is None and downs * 2 > len(bends) and res.get("base_face") is not None:
+        other = _opposite_face(_Topo(shape).info, res["base_face"], res.get("t"))
+        if other is not None:
+            alt = _unfold(shape, kfactor, tol_fold, max_samples, other)
+            if (alt.get("ok") or not res.get("ok")) and \
+                    sum(1 for b in alt.get("bends") or [] if b["direction"] == "down") < downs:
+                return alt
+    return res
+
+
+def _opposite_face(info: list, base: int, t) -> int | None:
+    """The largest flat face behind `base` at the sheet's thickness, facing the other way: the sheet's other side."""
+    if t is None:
+        return None
+    n0, p0 = info[base]["n"], info[base]["p"]
+    cands = [i for i, f in enumerate(info) if f["kind"] == "plane" and float(f["n"] @ n0) < -1 + 1e-6
+             and abs(float((p0 - f["p"]) @ n0) - float(t)) < 1e-6]
+    return max(cands, key=lambda i: info[i]["area"]) if cands else None
+
+
+def _unfold(shape, kfactor, tol_fold: float, max_samples: int, base_face: int | None) -> dict:
     t0 = time.perf_counter()
     T = _Topo(shape)
     info = T.info
@@ -223,7 +252,7 @@ def unfold(shape, kfactor, tol_fold: float = TOL_FOLD, max_samples: int = 6000) 
     planes = [i for i, f in enumerate(info) if f["kind"] == "plane"]
     if not planes:
         return {"ok": False, "reasons": [{"why": "The solid has no flat face to start from: it is not sheet metal."}]}
-    base = max(planes, key=lambda i: info[i]["area"])
+    base = base_face if base_face in planes else max(planes, key=lambda i: info[i]["area"])
     n0, p0 = info[base]["n"], info[base]["p"]
     # ---- thickness: the nearest face parallel to the base, facing away from it, behind it
     cands = []

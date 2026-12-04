@@ -291,6 +291,14 @@ assumed = true
 why = "No published figure; depends on the part."
 
 [[rate]]
+id = "fdm.check_min"
+label = "FDM, labour per part with no supports (take off the plate, check)"
+value = 1.5
+unit = "min"
+assumed = true
+why = "No published figure; used when the part needs no supports in its best orientation."
+
+[[rate]]
 id = "fdm.solid_fraction"
 label = "FDM, share of the solid's volume deposited (walls and infill) without a slice"
 value = 0.45
@@ -537,6 +545,30 @@ value = 8
 unit = "cm3/min"
 assumed = true
 why = "Used only when there is no current CAM simulation; its cycle time replaces it."
+
+[[rate]]
+id = "cnc.finish_cm2_min"
+label = "CNC, surface finished per minute without a CAM simulation (walls, floors, profiles)"
+value = 10
+unit = "cm2/min"
+assumed = true
+why = "Used only when there is no current CAM simulation; its cycle time replaces it. A 6 mm cutter at about 1 m/min with half its diameter as stepover, and approach, retract and step-down moves taking as long again."
+
+[[rate]]
+id = "cnc.setup_cycle_s"
+label = "CNC, machine time per setup per part beyond cutting (tool changes, approach, probing)"
+value = 30
+unit = "s"
+assumed = true
+why = "Used only when there is no current CAM simulation (which counts its own tool changes and rapids)."
+
+[[rate]]
+id = "cnc.load_min"
+label = "CNC, loading and unloading per setup per part (open the vise, turn or swap the part, clean, close)"
+value = 1
+unit = "min"
+assumed = true
+why = "No published figure; a vise and a stop, one part at a time."
 
 [[rate]]
 id = "cnc.tool_wear"

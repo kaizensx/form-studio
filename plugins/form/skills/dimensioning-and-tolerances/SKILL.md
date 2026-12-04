@@ -30,7 +30,9 @@ Fit tables, hole sizes, the stack-up method and a worked stack: `references/tole
    records how), specified with the named document, otherwise assumed. Pass it with `commit_change(provenance=)`.
 7. **A gap that matters across parts:** `tolerance_stack(project, a={...}, b={...}, spec=[lsl, usl])` finds the loop
    through the mates and returns worst case, RSS, Monte Carlo, Cpk and each contributor's share. Tighten the
-   largest contributor, not all of them.
+   largest contributor, not all of them. Numbers the person gives (a part list with nominals and tolerances, no
+   design needed): `tolerance_stack(rows=[{"name", "nominal", "tol", "sign"}], spec=[lsl, usl])`, which also writes
+   the report, the CSV and the histogram; never do a stack by hand.
 8. **Confirm on the solid:** `measure(at=...)` on the hole wall, then the drawing: `drawing(project)` dimensions
    the size parameters from the solid; fits, datums and GD&T appear only where you declare them in `spec`.
 
