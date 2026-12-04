@@ -13,9 +13,32 @@ The 22 creation briefs (tests/design_bench/creation_briefs.json) run twice throu
 
 This is the first run since refinement became something the person turns on; the 2026-11-25 numbers it replaces measured the old default, which also kept material zones.
 
-- **Two gates fail, and both are reported as they are.** No brief may score lower with refinement on: **hero_helmet** went from 89 to 65. Automatic refinement kept an "Edge break" that folds the helmet's lofted skin (the critic: "lofted skin folds (2 sample pairs, worst 157.4 deg)", capped at 65), and the refinement's own integrity gate (form/refine/engine.py, "the skin folds") did not stop it. A second run of this brief alone gave the same result (Edge break kept, 65). The gate and the critic read the same fold count (form/craft/organic.py loft_report), but the critic measures the source at its default values and 0.05 mm, the gate the design's values at 0.1 mm; which difference hides the fold is not settled yet. Until it is fixed, automatic refinement can make a lofted shell worse.
+- **No brief lower: failed in this run, fixed since (see "After the fix" below).** hero_helmet went from 89 to 65: automatic refinement kept an "Edge break" that folds the helmet's lofted skin (the critic: "lofted skin folds (2 sample pairs, worst 157.4 deg)", capped at 65). The cause was not the tolerance: the gate and the critic read the same B-rep fold count. The same source built a different solid depending on the cache: a refine feature keeps clear of the frozen features' boxes, and on a design read from its checkpoints those boxes covered nearly the whole helmet (featureprog.made_box probed each face at its centre of area, which is off a curved face), so the edge break refinement measured rounded 4 edges and did not fold, while the bench's fresh build of the same source rounded 38 and folded.
 - **First visible** missed its 5 % gate (median 0.072 s on, 0.0615 s off). Both runs went one after the other at low priority on a Mac that was busy with other work: a brief took about four times as long as on 2026-11-25 (1077.9 s off against 278.3 s then). The skeleton is built before any refinement starts, so this run cannot tell load from a real cost; it needs a quiet machine to settle.
 - **What automatic refinement does now:** 8 of 22 designs changed (10 changes, against 21 and 30 on 2026-11-25), only fillet hierarchy and edge breaks, no material zones; the mean critic gain is 0.82 (1.91 before, when zones were counted in the changes but moved no critic item). Six briefs gained 7 points each; 16 of 22 runs ended within their budget.
+
+## After the fix (2026-12-04, evening)
+
+The made_box probe is a point on the face now (kernel.point_on_face), the integrity gate also counts crossing triangles and closed-surface failures on the welded view mesh (form/meshcross.py, form/mesh_audit.CLOSED_FAILURES), and the source that lands is built and gated again before it is committed. hero_helmet and four other organic briefs, run on (19:10) and off (19:16) back to back, 2 kernel workers, at low priority on a busy Mac:
+
+| Brief | Critic off | Critic on | Checks same | Kept | Refused by a gate |
+|---|---|---|---|---|---|
+| hero_helmet | 89 | 89 | yes | none | edge break: "integrity: the skin folds (2 sample pairs, the base 0)" |
+| scooter_helmet | 93 | 93 | yes | Fillet hierarchy | none |
+| mouse_shell | 60 | 60 | yes | none | fillet hierarchy: the class outline score fell from 0.63 to 0.44 |
+| creature_horn | 93 | 93 | yes | none | fillet hierarchy: 9.1 % of the walls thin |
+| earbud_case | 93 | 100 | yes | Fillet hierarchy | none |
+
+No brief is lower with refinement on; earbud_case gains 7.
+
+### All 22 briefs, twice on and twice off (19:40 to 21:33)
+
+Four full runs back to back (on, off, on, off; `--no-score`, 2 kernel workers, nice 10), then each run's final head source scored by the same critic (tests/design_bench/bench.py) in one process:
+
+- **No brief lower: pass in both on runs.** Critic mean 90.1 off, 93.6 and 93.3 on. Ten briefs gain 7 (shaft_coupler, planetary, spiral_vase, knurled_knob, earbud_case, screwed_enclosure, aa_box, magnet_organizer, ratchet, hang_injected; twisted_shade in the first on run only, where an edge break was kept). hero_helmet is 89 in all four runs.
+- More designs are refined than before the fix (12 and 11 of 22, against 8): with tight frozen boxes the fillet hierarchy reaches edges the whole-body boxes used to hide. hex_planter, refined in the earlier run, is not any more.
+- Function checks identical on and off in both pairs (22 of 22).
+- **First visible within 5 %: not settled; the machine never went quiet.** The 1-minute load was 5.4 at the start, 14.5 at its peak and 7.7 at the end (other work on the Mac). Pair 1: median 0.062 s on, 0.089 s off (on 31 % faster); pair 2: 0.099 s on, 0.065 s off (on 52 % slower). Per brief, on minus off: median -0.015 s in pair 1 (range -0.104 to +0.020) and +0.033 s in pair 2 (range -0.017 to +1.494). Pooled over both pairs: 0.081 s on, 0.072 s off. The swing between pairs is several times the 5 % margin, and the skeleton is built before any refinement of the brief starts, so these runs cannot show a cost of refinement either way; the gate needs a quiet machine.
 
 ## Per brief
 

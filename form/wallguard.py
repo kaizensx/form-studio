@@ -71,7 +71,7 @@ def cut_walls(before, after, n: int = SAMPLES, ignore_below: float = 0.0) -> dic
     from OCP.TopAbs import TopAbs_IN
     from OCP.gp import gp_Pnt
     from . import analysis
-    from .kernel import _Skin
+    from .kernel import _Skin, point_on_face
     if before is None or after is None or not hasattr(after, "faces") or not hasattr(before, "faces"):
         return None
     try:
@@ -84,8 +84,8 @@ def cut_walls(before, after, n: int = SAMPLES, ignore_below: float = 0.0) -> dic
         for f in faces:
             if hash(f) in skin.ids:
                 continue
-            c = f.center()
-            if skin.holds(f, (c.X, c.Y, c.Z), Vertex(c.X, c.Y, c.Z), 0.01):
+            c = point_on_face(f)               # on the face: a curved face's centre of area is off its surface
+            if skin.holds(f, c, Vertex(*c), 0.01):
                 continue
             new.append(f)
         if not new or len(new) > MAX_FACES:

@@ -99,6 +99,57 @@ class _Skin:
         return any(pt.distance_to(self.faces[i]) <= d for i in self._near(probe, d))
 
 
+ON_FACE_UV = ((0.5, 0.5), (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75), (0.5, 0.25), (0.5, 0.75),
+              (0.25, 0.5), (0.75, 0.5), (0.1, 0.1), (0.9, 0.9), (0.1, 0.9), (0.9, 0.1))
+
+
+def point_on_face(face) -> tuple[float, float, float]:
+    """A point that lies on the face itself, for _Skin.holds(): the first of a few (u, v) samples inside the face's
+    trimmed region (BRepClass_FaceClassifier); for a face none of them falls on (a thin ring, a sliver), the centre
+    of its largest triangle at a fine tessellation, put back on the surface; else its centre. face.center() is the centre of area: on a curved face
+    (a lofted or scaled-sphere skin) it lies inside the solid, off every surface, so a skin face an operation only
+    trimmed read as made by that operation. Whether it did then depended on whether the two shapes shared the face's
+    TShape (built in one run) or not (read from checkpoints), and refine features got frozen boxes over the whole
+    body on a design read from its checkpoints and tight ones on the same design built afresh."""
+    try:
+        from OCP.BRepAdaptor import BRepAdaptor_Surface
+        from OCP.BRepClass import BRepClass_FaceClassifier
+        from OCP.BRepTools import BRepTools
+        from OCP.TopAbs import TopAbs_IN
+        from OCP.gp import gp_Pnt2d
+        w = face.wrapped
+        u0, u1, v0, v1 = BRepTools.UVBounds_s(w)
+        srf = BRepAdaptor_Surface(w)
+        for a, b in ON_FACE_UV:
+            u, v = u0 + a * (u1 - u0), v0 + b * (v1 - v0)
+            if BRepClass_FaceClassifier(w, gp_Pnt2d(u, v), 1e-7).State() == TopAbs_IN:
+                q = srf.Value(u, v)
+                return (q.X(), q.Y(), q.Z())
+    except Exception:                                  # noqa: BLE001
+        pass
+    try:
+        from OCP.BRep import BRep_Tool
+        from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
+        from OCP.gp import gp_Pnt
+        bb = face.bounding_box()
+        V, T = face.tessellate(max(1e-3, 0.002 * max(bb.size.X, bb.size.Y, bb.size.Z)))
+        if T:
+            P = np.array([(x.X, x.Y, x.Z) for x in V], dtype=np.float64)
+            T = np.asarray(T, dtype=np.int64)
+            a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
+            k = int(np.argmax(np.linalg.norm(np.cross(b - a, c - a), axis=1)))
+            m = (a[k] + b[k] + c[k]) / 3
+            pj = GeomAPI_ProjectPointOnSurf(gp_Pnt(*map(float, m)), BRep_Tool.Surface_s(face.wrapped))
+            if pj.NbPoints():
+                q = pj.NearestPoint()
+                return (q.X(), q.Y(), q.Z())
+            return tuple(float(x) for x in m)
+    except Exception:                                  # noqa: BLE001 - the centre, as before
+        pass
+    c = face.center()
+    return (c.X, c.Y, c.Z)
+
+
 def _where(e: BaseException, recipe) -> str:
     """The exception and, for a design written as code, the line of that code it came from: an agent fixes the
     source from this, so the type alone ("TypeError") is not enough."""
