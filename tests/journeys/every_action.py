@@ -307,10 +307,17 @@ def do_strength_setup(ui, name, pid):
                 ui.fill("strengthPoissonFrom", "journey test value")
                 ui.settle(150)
         picture(ui, f"strength-setup-{eid}-{name.replace(' ', '-')}")         # the setup in its card, and the part
-        press(ui, f"{name} · setup", "Save the study", lambda: ui.click("strengthSave"), timeout=10)
+        setup = ui.item("strengthSetup")
+        state = {k: setup.property(k) for k in ("ready", "saving", "needMaterial", "material", "needPoisson", "poissonOk",
+                                                 "modulusOk", "needHeld", "needLoads", "said", "kind")}
+        state["held_n"], state["loads_n"] = len(setup.property("held") or []), len(setup.property("loads") or [])
+        save = ui.item("strengthSave")
+        state["save_enabled"] = save.property("enabled")
+        ch = press(ui, f"{name} · setup", "Save the study", lambda: ui.click("strengthSave"), timeout=10)
         defs = ui.api("/projects/" + pid)["project"].get("strength") or {}
         ok = any((d.get("layers") is not None) == (eid == "print.strength") for d in defs.values())
-        rec(f"{name} · setup", f"{eid} saved in the design", [f"{len(defs)} studies defined"] if ok else [], None if ok else "not saved")
+        rec(f"{name} · setup", f"{eid} saved in the design", [f"{len(defs)} studies defined"] if ok else [],
+            None if ok else f"not saved; the setup before Save: {state}; changes after: {ch}")
         ui.run_js("Store.loadBench()")
         ui.wait_until(lambda: (ui.js("Store.benchEntry(%r)" % eid) or {}).get("next", {}).get("kind") != "setup", 15, "the row to move on")
         e2 = ui.js("Store.benchEntry(%r)" % eid)
