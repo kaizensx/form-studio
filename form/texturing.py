@@ -399,6 +399,21 @@ def on_design(st, project: str, kind: str = "", depth: float = 0.4, scale: float
            "label": meshtex.LABEL, "headline": note + " (a feature: the STEP keeps the smooth body; the STL, OBJ, GLB "
                                                     "and the stage carry the texture, and so does a release's 3MF; "
                                                     "texture(out=\"x.3mf\") writes one now)."}
+    # the depth as made, measured on the export's textured mesh: the reply reports this, not the request
+    try:
+        q = st.load(project)
+        m = st._k("texture_relief", timeout=900, key=st.keys(q)["geometry"], recipe_id=st.rid(q),
+                  values=st.rev(q)["values"], p=q)
+    except Exception as e:                                  # noqa: BLE001 - the texture is made; say it was not measured
+        m = {"not_measured": f"{type(e).__name__}: {e}"}
+    if m:
+        out["measured"] = m
+        rel = (m.get("relief") or [{}])[-1]
+        if rel.get("max_mm") is not None:
+            out["headline"] += (f" Measured on the export mesh: {rel['max_mm']:g} mm deepest, {rel['mean_mm']:g} mm "
+                                f"mean, {rel['depth_area_pct']:g} % of the textured surface at the full depth.")
+            if rel.get("short"):
+                out["headline"] += f" Short of the depth: {rel['short']}."
     return out
 
 
@@ -494,10 +509,23 @@ def op_texture_mesh(key, recipe_id, values, out=None, tol=0.05):
         return {"error": "This design carries no texture.", "hint": "texture(project, kind=...) puts one on it."}
     V, F, _tags, info = tex
     res = {"triangles": int(len(F)), "texture": info.get("textures"), "audit": audit(V, F),
-           **({k: info[k] for k in ("coarser", "unfolded", "not_checked") if info.get(k)})}
+           **({k: info[k] for k in ("coarser", "unfolded", "not_checked", "relief") if info.get(k)})}
     if out:
         res["file"] = write(out, V, F)
     return res
 
 
-KERNEL_OPS = {"texture_mesh": op_texture_mesh, "texture_preflight": op_texture_preflight}
+def op_texture_relief(key, recipe_id, values, tol=0.05):
+    """Worker: the head's texture as the export makes it (kernel._textured at the export budget, cached on the model
+    so the export reuses it), measured: the depth reached (meshtex.relief), with what was coarsened or damped."""
+    from . import kernel
+    model = kernel._get_near(key, recipe_id, values, tol)
+    tex = kernel._textured(model, meshtex.EXPORT_BUDGET)
+    if tex is None:
+        return {}
+    info = tex[3]
+    return {k: info[k] for k in ("relief", "coarser", "unfolded", "not_checked") if info.get(k)}
+
+
+KERNEL_OPS = {"texture_mesh": op_texture_mesh, "texture_preflight": op_texture_preflight,
+              "texture_relief": op_texture_relief}

@@ -292,3 +292,66 @@ def emboss_cells(w: float, d: float, cell: float = 6.0, height: float = 0.6, kin
         cells.insert(0, Pos(0, 0, -num(base, "base", positive=True)) * Box(W, D, base + 0.01, align=BOTTOM))
     out = cells[0].fuse(*cells[1:]) if len(cells) > 1 else cells[0]
     return plane * one(out)
+
+
+def cylinder_cells(radius: float, z0: float, z1: float, cell: float = 4.0, depth: float = 0.6, wall: float = 0.8,
+                   kind: str = "hex", inward: bool = True):
+    """A regular pattern of cells wrapped round a cylinder about Z (radius at the surface), between z0 and z1, as one
+    solid: subtract it for pockets `depth` deep (inward=True: a honeycomb grip, pocket floors on a cylinder at radius
+    - depth, ribs `wall` wide flush with the surface), or fuse it for raised cells (inward=False: tiles `depth` proud).
+    kind "hex" (hexagons, pointy along the axis: the honeycomb), "diamond" (squares turned 45 degrees) or "square".
+    The count round is whole (the cell is stretched to fit, no seam); rows are trimmed flat at z0 and z1.
+    Exact B-rep: the STEP carries the pattern and the depth is exact, measured on the solid like any feature. Use it
+    for a regular pattern with a stated depth; a mesh texture (MeshTexture) is for fine, irregular surface."""
+    R = num(radius, "radius", lo=2)
+    c, d, w = num(cell, "cell", lo=1), num(depth, "depth", lo=0.05), num(wall, "wall", lo=0.2)
+    need(z1 > z0, "cylinder_cells: z1 must be above z0", "Give the band's bottom and top.", ["z0", "z1"])
+    need(kind in ("hex", "diamond", "square"), f"cylinder_cells: unknown kind {kind!r}", "Use hex, diamond or square.",
+         ["kind"])
+    need(w < c, "cylinder_cells: the wall is wider than a cell", "Use a thinner wall or larger cells.", ["wall"])
+    need(d < R / 3, "cylinder_cells: depth is over a third of the radius", "Use a shallower pattern.", ["depth"])
+    n = max(3, int(round(2 * math.pi * R / c)))                 # whole cells round
+    pitch = 2 * math.pi * R / n                                 # the cell's pitch round, at the surface
+    step = 360.0 / n
+    if kind == "hex":
+        row = pitch * math.sqrt(3) / 2                          # row pitch along the axis
+        circ = (pitch - w) / math.sqrt(3)                       # pocket circumradius, pointy along Z
+        poly = [(circ * math.sin(math.radians(60 * i)), circ * math.cos(math.radians(60 * i))) for i in range(6)]
+        stagger = True
+    elif kind == "diamond":
+        row = pitch / 2
+        h = (pitch - w * math.sqrt(2)) / 2
+        need(h > 0.1, "cylinder_cells: the wall leaves no diamond", "Use a thinner wall.", ["wall"])
+        poly = [(h, 0.0), (0.0, h), (-h, 0.0), (0.0, -h)]
+        stagger = True
+    else:
+        row = pitch
+        h = (pitch - w) / 2
+        poly = [(h, -h), (h, h), (-h, h), (-h, -h)]
+        stagger = False
+    r_in, r_out = (R - d - 0.3, R + 0.3) if inward else (R - 0.3, R + d + 0.3)
+
+    def ring(r):                                                # the cell outline on the plane x = r, sides radial
+        k = r / R
+        return Wire.make_polygon([Vector(r, u * k, v) for u, v in poly], close=True)
+    unit = Solid.make_loft([ring(r_in), ring(r_out)])
+    zc = (z0 + z1) / 2
+    reach = max(abs(v) for _, v in poly)
+    kmax = int(((z1 - z0) / 2 + reach) // row) + 1
+    _cap(n * (2 * kmax + 1), "cylinder_cells", ["cell"])
+    from build123d import Compound
+    cells = []
+    for k in range(-kmax, kmax + 1):
+        z = zc + k * row
+        if z + reach < z0 or z - reach > z1:
+            continue
+        off = step / 2 if (stagger and k % 2) else 0.0
+        cells += [unit.moved(Pos(0, 0, z) * Rot(0, 0, j * step + off)) for j in range(n)]
+    band = Pos(0, 0, z0) * (Cylinder(r_out + 1, z1 - z0, align=BOTTOM) - Cylinder(R - d if inward else R, z1 - z0,
+                                                                                   align=BOTTOM))
+    if not inward:
+        band = Pos(0, 0, z0) * (Cylinder(R + d, z1 - z0, align=BOTTOM) - Cylinder(R - 0.3, z1 - z0, align=BOTTOM))
+    out = band & Compound(cells)
+    note(f"cylinder_cells: {len(cells)} {kind} cells, {n} round, pitch {pitch:.3g} mm round x {row:.3g} mm along, "
+         f"{'pockets' if inward else 'raised'} {d:g} mm")
+    return one(out)

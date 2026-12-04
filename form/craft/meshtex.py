@@ -247,25 +247,38 @@ def flip_flat(V, F, tag, active, rounds: int = 3, flat_deg: float = 1.0, zone=No
     return F, total
 
 
+FLIP_DEG = 8.0      # split_long_edges flips pairs bent by up to this: a CAD tessellation of a curved face steps by a
+                    # few degrees between its strips (about 6 at 0.02 mm on a 15 mm radius), so a 1 degree limit left
+                    # a cylinder's long axial slivers as slivers; they fold through each other once a steep texture
+                    # moves them, and the unfolding then flattened a 0.6 mm hex to 0.15 mm. A flip within one feature
+                    # bent this little moves the surface by about the tessellation's own chord error.
+
+
 def split_long_edges(V, F, tag, active, max_edge: float, budget: int, flips: bool = True):
     """Split every edge longer than max_edge that borders an active triangle (midpoint), repeatedly, keeping the mesh
     watertight (the decision is per edge, so both neighbours split it the same way). tag and active ride along with
     each child triangle. Between rounds, flat active pairs are flipped to the Delaunay criterion (flip_flat), so long
     slivers become well-shaped triangles instead of many thinner slivers. Stops before a round that would pass the
     triangle budget. Returns V, F, tag, active, reached (bool)."""
-    for _ in range(40):
+    for _ in range(80):
         n = len(F)
         E = _edges(F)
         key = E[:, 0].astype(np.int64) * len(V) + E[:, 1]
         uk, inv = np.unique(key, return_inverse=True)
         ea, eb = uk // len(V), uk % len(V)
         L = np.linalg.norm(V[ea] - V[eb], axis=1)
-        act_e = np.zeros(len(uk), dtype=bool)
-        np.logical_or.at(act_e, inv, np.tile(active, 3))
-        split = act_e & (L > max_edge)
+        # longest-edge bisection (Rivara): each active triangle whose longest edge is over max_edge has that edge
+        # split (its neighbour across it too, to stay conforming). Splitting every long edge at once instead keeps a
+        # CAD tessellation's long thin strips thin: their short edges are halved again and again into fans of slivers
+        # (0.004 mm wide on a textured cylinder) that fold through each other once the texture moves them.
+        Lt = L[inv].reshape(3, n).T
+        k = np.argmax(Lt, axis=1)
+        want = active & (Lt[np.arange(n), k] > max_edge)
+        split = np.zeros(len(uk), dtype=bool)
+        split[inv.reshape(3, n).T[np.arange(n), k][want]] = True
         if not split.any():
             if flips:
-                F, _n = flip_flat(V, F, tag, active, zone=_near(F, active, len(V)))
+                F, _n = flip_flat(V, F, tag, active, flat_deg=FLIP_DEG, zone=_near(F, active, len(V)))
             return V, F, tag, active, True
         # each split edge adds one triangle to each triangle it borders: exactly the incidences
         est = n + int(np.bincount(inv, minlength=len(uk))[split].sum())
@@ -297,7 +310,7 @@ def split_long_edges(V, F, tag, active, max_edge: float, budget: int, flips: boo
         F = np.concatenate(out).astype(np.int64)
         tag, active = np.concatenate(otag), np.concatenate(oact)
         if flips:
-            F, _n = flip_flat(V, F, tag, active, zone=_near(F, active, len(V)))
+            F, _n = flip_flat(V, F, tag, active, flat_deg=FLIP_DEG, zone=_near(F, active, len(V)))
     return V, F, tag, active, True
 
 
@@ -473,6 +486,20 @@ def pattern(spec: MeshTexture, V, N):
     return 2.0 * h - 1.0 if spec.symmetric else h
 
 
+def tile_projection(spec: MeshTexture, rad=None) -> str:
+    """How a tiled pattern (hex, brick, weave) is laid on the surface: as asked (cylindrical, planar), or for
+    "triplanar" on a surface that is a cylinder about the texture's axis (every point within 4 % of one radius)
+    cylindrical, because three planar projections blended round a cylinder overlay three lattices at 45 degrees and
+    average a tile's full depth away (a 0.6 mm hex measured 0.16 mm mean relief that way)."""
+    if spec.projection in ("cylindrical", "planar"):
+        return spec.projection
+    if spec.projection == "triplanar" and rad is not None and len(rad):
+        m = float(np.median(rad))
+        if m > 1e-6 and float(np.percentile(np.abs(rad - m), 98)) <= 0.04 * m:
+            return "cylindrical"
+    return "triplanar"
+
+
 def _pattern(spec: MeshTexture, V, N):
     s = float(spec.scale)
     kind = ALIASES.get(spec.kind, spec.kind)
@@ -488,15 +515,25 @@ def _pattern(spec: MeshTexture, V, N):
         if kind == "grain":
             h = 0.65 * h + 0.35 * fbm(V / (s * 0.45), 2, spec.seed + 5)
         return h
-    if kind == "brick":
-        return _triplanar(_brick_height, V, N, s, spec.groove)
     ax, e1, e2, c = _frame(spec.axis, spec.center)
     R = V - c
     z = R @ ax
     rad = np.hypot(R @ e1, R @ e2)
     th = np.arctan2(R @ e2, R @ e1)
-    if kind in ("hex", "weave"):
-        fn2 = _hex_height if kind == "hex" else (lambda a, b, s_, g: _weave_height(a, b, s_))
+    if kind in ("hex", "weave", "brick"):
+        fn2 = (_hex_height if kind == "hex" else _brick_height if kind == "brick"
+               else (lambda a, b, s_, g: _weave_height(a, b, s_)))
+        proj = tile_projection(spec, rad)
+        if proj == "cylindrical":
+            # unrolled about the axis: u along the circumference at the median radius, v along the axis; the tile
+            # repeat round is stretched to a whole number so the pattern closes at the back (no seam, no half tile)
+            rref = float(np.median(rad)) if len(rad) else 1.0
+            circ = 2 * math.pi * rref
+            period = {"hex": s, "brick": 2 * s, "weave": 4 * s}[kind]
+            k = _whole(period, circ) / period
+            return fn2((th % (2 * math.pi)) * rref / k, z, s, spec.groove)
+        if proj == "planar":
+            return fn2(R @ e1, R @ e2, s, spec.groove)
         return _triplanar(fn2, V, N, s, spec.groove)
     if kind == "wood":
         # growth rings: the distance from the axis bent by low-frequency noise, through an early/late-wood profile
@@ -636,6 +673,38 @@ def _unfold(V0, F, Nv, disp, moved_tri, radius: float, deadline: float | None, i
     return W
 
 
+def relief(V0, V1, F, Nv, textured: np.ndarray, s: MeshTexture) -> dict:
+    """The texture's depth as made, measured on the mesh: each textured vertex's displacement along its normal, the
+    statistics weighted by the surface each vertex stands for (a third of its triangles' area). depth_area_pct is the
+    share of the textured surface within 10 % of the full depth (a pocket's floor, a tile's top): a pattern that never
+    reaches its depth shows here, whatever was asked."""
+    d = np.abs(np.einsum("ij,ij->i", V1 - V0, Nv))
+    a, b, c = V1[F[:, 0]], V1[F[:, 1]], V1[F[:, 2]]
+    ar = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    va = np.zeros(len(V1))
+    for i in range(3):
+        np.add.at(va, F[:, i], ar / 3)
+    m = np.asarray(textured, bool)
+    asked = abs(float(s.amplitude))
+    out = {"kind": s.kind, "asked_mm": round(asked, 4), "evidence": "computed (displacement along the normal, "
+           "area-weighted over the textured surface)"}
+    if not m.any() or va[m].sum() <= 0:
+        return {**out, "textured_area_mm2": 0.0}
+    dd, ww = d[m], va[m]
+    W = float(ww.sum())
+    o = np.argsort(dd)
+    cw = np.cumsum(ww[o])
+    p95 = float(dd[o][min(int(np.searchsorted(cw, 0.95 * W)), len(dd) - 1)])
+    out.update({"max_mm": round(float(dd.max()), 4), "p95_mm": round(p95, 4),
+                "mean_mm": round(float((dd * ww).sum() / W), 4),
+                "depth_area_pct": round(100 * float(ww[dd >= 0.9 * asked].sum()) / W, 2) if asked > 0 else 0.0,
+                "textured_area_mm2": round(W, 2)})
+    if asked > 0 and dd.max() < 0.9 * asked:
+        out["short"] = (f"the texture reaches {dd.max():.3g} mm at most of the {asked:.3g} mm asked (edge falloff, "
+                        "unfolding or a coarse mesh)")
+    return out
+
+
 def apply(P: np.ndarray, T: np.ndarray, tri_feature: list | np.ndarray, specs: list, budget: int = EXPORT_BUDGET,
           strict: bool = False, unfold: bool | None = None, deadline: float | None = None, progress=None):
     """Texture a feature-tagged triangle soup. P (n, 3) float, T (m, 3) int, tri_feature: the feature id of each
@@ -700,12 +769,14 @@ def apply(P: np.ndarray, T: np.ndarray, tri_feature: list | np.ndarray, specs: l
         h = np.zeros(len(V))
         h[sel] = pattern(s, V[sel], Nv[sel])
         disp = s.amplitude * h * w
+        V_before = V
         if unfold:
             say((si + 0.6) / len(specs), f"{s.kind}: checking that the surface does not cross itself")
             moved_tri = (disp[F] != 0).any(axis=1)
             V = _unfold(V, F, Nv, disp, moved_tri, max(2 * me, abs(s.amplitude) * 4), deadline, info, s.kind)
         else:
             V = V + Nv * disp[:, None]
+        info.setdefault("relief", []).append(relief(V_before, V, F, Nv, inside & (w > 0), s))
     info["triangles_out"] = int(len(F))
     return V, F, names[tag], info
 

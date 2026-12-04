@@ -430,6 +430,24 @@ def analyse(V, F, tol: float = 0.05, budget_s: float = 60.0, name: str = "part",
         secs[AXES[k]] = [secmod.analyse(V, F, k, float(L), tol=max(tol / 2, 0.01)) for L in levels_k]
     out["_sections"] = secs
     out["sections"] = {k: [secmod.public(s) for s in v] for k, v in secs.items()}
+    # the outer outline along the up axis, as loft sections: a tapered or sculpted body (a keycap, a knob, a handle)
+    # is rebuilt by lofting through these, not by a box with a few rounds; each row's fit residual says where a
+    # rounded rectangle is not enough
+    try:
+        st_ = secmod.stack(V, F, up)
+        srows = st_["rows"]
+        u_, v_ = secmod.PLANE_UV[up]
+        if len(srows) >= 3:
+            out["section_stack"] = {
+                "axis": AXES[up], "coords": [AXES[u_], AXES[v_]], "rows": srows,
+                "how": "rounded rectangle per level (low and high side on each axis, corner radius), fitted to the "
+                       "mesh's section: loft through them (Solid.make_loft of rounded-rectangle wires) for the outer "
+                       "body instead of a box with rounds; add levels where the rows change fastest",
+                "worst_fit_mm": max(r["max_mm"] for r in srows),
+                **({"breaks_at": st_["breaks_at"], "above": "the section is no longer a rounded rectangle there (a "
+                    "dished or sloped top, a boss): cut or add it as its own feature"} if st_["breaks_at"] else {})}
+    except Exception:                                   # noqa: BLE001 - the rest of the analysis stands without it
+        pass
     # openings across the up axis: pockets, slots and cutouts
     seen_open = {}
     for s in secs.get(AXES[up], []):

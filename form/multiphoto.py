@@ -354,6 +354,14 @@ def read(photos: list, views: list | None = None, reference=None, dimension: dic
     else:
         out["model"], out["_sig"] = _model(vs, sizes)
         out["route"] = "prismatic"
+        boss = round_boss(vs, out["model"], lambda a, L: next((_sigma(v, L) for v in vs
+                                                                 if a in (v["axes"][0][0], v["axes"][1][0])), 0.1))
+        if boss:
+            out["model"]["boss"] = boss
+            out["model"]["inferred"].append(
+                f"round boss Ø{boss['d']:.2f}: the {boss['views'][0]} and {boss['views'][1]} views show a block of one "
+                "width, shaded like a cylinder (" + ", ".join(f"{n}: contrast {r.get('contrast', 0):.2f}"
+                                                              for n, r in boss["shading"].items()) + ")")
         for v in vs:
             if v["loops"][0][0]["k"] == "circle":
                 out["not_applied"].append({"feature": "outline", "view": v["view"], "what": "round outline",
@@ -434,6 +442,95 @@ def _model(vs: list, sizes: dict):
              "inferred": [f"hole Ø{2 * h['segs'][0]['r']:.2f} ({h['view']} view): seen through, so through the part"
                           for h in holes]}
     return model, sig
+
+
+def shading(path: str) -> dict:
+    """Whether the top block of a side view (a boss standing on a wider base) is a curved face or a flat one, read off
+    the photo's shading: across a cylinder seen side-on the light falls off smoothly from one side to the other
+    (Lambert's cosine), across a flat face square to the camera it is even. The foreground mask (phototrace) gives
+    each row's extent; the rows narrower than 85 % of the widest, at the top, are the block; their middle 60 % are
+    averaged column by column inside its edges. Round when the brightness spans over 6 % of full scale and a quartic
+    in the position explains it (a smooth fall-off, not a printed pattern or a seam). Returns {"block": bool,
+    "round": bool, "contrast", "smooth", "rows", "cols"} (pixels of the photo as loaded)."""
+    img, _shrink = PT.load(path)
+    d, t = PT.foreground(img)
+    m = d > t
+    rows = np.flatnonzero(m.any(axis=1))
+    if len(rows) < 10:
+        return {"block": False, "round": False}
+    left = np.array([np.flatnonzero(m[r])[0] for r in rows])
+    right = np.array([np.flatnonzero(m[r])[-1] for r in rows])
+    w = right - left + 1
+    narrow = (w < 0.85 * w.max()) & (w > 0.05 * w.max())
+    if not narrow[0] and not narrow[:3].any():
+        return {"block": False, "round": False}
+    k = 0
+    while k < len(rows) and narrow[k]:
+        k += 1
+    if k < 8:
+        return {"block": False, "round": False}
+    sel = slice(int(0.2 * k), max(int(0.8 * k), int(0.2 * k) + 1))
+    lo, hi = int(np.median(left[sel])), int(np.median(right[sel]))
+    pad = max(2, (hi - lo) // 25)
+    if hi - lo - 2 * pad < 12:
+        return {"block": True, "round": False}
+    g = img[rows[sel]][:, lo + pad:hi - pad + 1].mean(axis=2).mean(axis=0)
+    x = np.linspace(-1, 1, len(g))
+    contrast = float(g.max() - g.min())
+    fit = np.polyval(np.polyfit(x, g, 4), x)
+    smooth = float(1 - np.sqrt(np.mean((g - fit) ** 2)) / max(contrast, 1e-9))
+    return {"block": True, "round": bool(contrast > 0.06 and smooth > 0.8), "contrast": round(contrast, 4),
+            "smooth": round(smooth, 3), "rows": [int(rows[0]), int(rows[k - 1])], "cols": [lo, hi]}
+
+
+def _top_band(poly, ua: int, height: float):
+    """The top band of a side view's outline (axes u, z): (z where it starts, u low, u high), or None when the top
+    is as wide as the bottom."""
+    zs = sorted({p[1] for p in poly})
+    if len(zs) < 3:
+        return None
+    z0 = zs[-2]
+    if height - z0 < 1e-6:
+        return None
+    c = _cuts(poly, 1, (z0 + height) / 2)
+    b = _cuts(poly, 1, z0 / 2)
+    if len(c) != 2 or len(b) < 2 or (c[1] - c[0]) > 0.9 * (b[-1] - b[0]):
+        return None
+    return z0, c[0], c[1]
+
+
+def round_boss(vs: list, model: dict, sigma_of) -> dict | None:
+    """A boss that is round, not square: the front (or back) and right (or left) views both show a top block of one
+    width over one level (the prismatic intersection of the two would be a square column), and at least one of them
+    is shaded like a cylinder (shading), neither like a flat face. Returns {"d", "x", "y", "z0", "views", "shading"}
+    in model millimetres, or None."""
+    prof = {p["view"]: p for p in model["profiles"]}
+    S = model["size"]
+    fr = next((prof[n] for n in ("front", "back") if n in prof), None)
+    rt = next((prof[n] for n in ("right", "left") if n in prof), None)
+    if not fr or not rt or fr["axes"][1] != "z" or rt["axes"][1] != "z":
+        return None
+    a = _top_band(fr["poly"], 0, S["z"])
+    b = _top_band(rt["poly"], 0, S["z"])
+    if not a or not b or abs(a[0] - b[0]) > 1e-6:
+        return None
+    wx, wy = a[2] - a[1], b[2] - b[1]
+    tol = 3 * math.hypot(sigma_of("x", wx), sigma_of("y", wy)) + 0.3
+    if abs(wx - wy) > tol:
+        return None
+    shade = {}
+    for v in vs:
+        if v["view"] in (fr["view"], rt["view"]):
+            try:
+                shade[v["view"]] = shading(v["photo"])
+            except Exception:                           # noqa: BLE001 - no shading read: no claim either way
+                shade[v["view"]] = {"block": False, "round": False}
+    rounds = [n for n, r in shade.items() if r.get("round")]
+    flats = [n for n, r in shade.items() if r.get("block") and not r.get("round") and r.get("contrast", 1) < 0.02]
+    if not rounds or flats:
+        return None
+    return {"d": (wx + wy) / 2, "x": (a[1] + a[2]) / 2, "y": (b[1] + b[2]) / 2, "z0": a[0],
+            "views": [fr["view"], rt["view"]], "shading": shade, "sigma": tol / 3}
 
 
 def _cuts(poly, axis_i: int, at: float) -> list:
@@ -606,15 +703,20 @@ def source(conv: dict, title: str, names: str):
                 s = min(sig["diam"].items(), key=lambda kv: abs(kv[0] - value))[1] if sig.get("diam") else None
             elif (m := re.fullmatch(r"bore(\d+)_d", key)):
                 s = sig["bore"][int(m.group(1)) - 1]
-            v = round(float(value), 2)
+            v, snapped = snap(float(value), s)
             doc = (f"estimated from the photos {names}: sigma {s:.2f} mm (k = 1), U95 {2 * s:.2f} mm; measure it before "
                    "a fit depends on it" if s is not None else f"estimated from the photos {names}")
+            if snapped:
+                doc += f"; read {float(value):.2f}, taken as {v:g} (the nearest 0.5 mm, within its uncertainty)"
             self.params.append({"key": key, "label": label, "value": v, "min": 0.0, "max": round(max(4 * abs(v) + 10, 10), 1),
                                 "step": step or 0.1, "unit": "mm", "group": group, "feature": feature, "doc": doc,
                                 "provenance": "assumed", "sigma_mm": None if s is None else round(s, 4)})
             return v
     book = PhotoBook([])
     src, values = tocad.source(conv["model"], book, title, names)
+    boss = conv["model"].get("boss")
+    if boss:
+        src, values = _with_boss(src, values, book.params, boss, names)
     head = (f'"""{title}: rebuilt from the photos {names} by Form Studio (photos_to_cad).\n\n'
             "Every size is a parameter, and every one is assumed: estimated from the photos at the scale their "
             "reference gave,\nwith the sigma in its note. Measure what a fit depends on.\n\"\"\"")
@@ -629,6 +731,58 @@ def source(conv: dict, title: str, names: str):
                             "        except Exception:      # noqa: BLE001 - reported by photos_to_cad as not applied\n"
                             "            return body\n"), src)
     return src, values, book.params
+
+
+def snap(value: float, sigma: float | None, step: float = 0.5) -> tuple[float, bool]:
+    """A size read off a photo, as a designer would write it: the nearest `step` (0.5 mm) when that lies within
+    twice its uncertainty (at least 0.15 mm), else to 0.01 mm. Returns (value, snapped)."""
+    q = round(value / step) * step
+    if abs(q - value) <= max(2 * (sigma or 0.0), 0.15):
+        return float(q), abs(q - value) > 0.005
+    return round(value, 2), False
+
+
+BOSS_METHOD = """
+    @feature('Round boss')
+    def round_boss(self, v, body):
+        # the views show a block of one width shaded like a cylinder: the boss is round, not the square column the
+        # front and right outlines intersect to; everything below its foot level stays as it was
+        c = self.ctx
+        z0 = c['z'][{zi}]
+        keep = _prism([(0.0, 0.0), (c['x'][-1], 0.0), (c['x'][-1], c['y'][-1]), (0.0, c['y'][-1])], ('x', 'y'), 'z',
+                      c['z'][0] - EXT, z0)
+        keep = keep + _cyl('z', {{'x': v["boss_x"], 'y': v["boss_y"]}}, v["boss_d"] / 2, z0 - EXT, c['z'][-1] + EXT)
+        return body & keep
+"""
+
+
+def _with_boss(src: str, values: dict, params: list, boss: dict, names: str):
+    """The design source with a round boss: parameters boss_d, boss_x, boss_y and a feature after the outlines that
+    keeps the body below the boss's foot and, above it, only what lies inside the cylinder."""
+    import re
+    zlv = re.search(r"z = \[([^\]]*)\]", src)
+    nz = len(zlv.group(1).split(",")) if zlv else 3
+    zs = sorted({round(x, 4) for x in [0.0] + [values.get(f"z{i}", 0.0) for i in range(1, nz)]})
+    zi = min(range(len(zs)), key=lambda i: abs(zs[i] - snap(boss["z0"], boss.get("sigma"))[0]))
+    rows = []
+    for key, label, val in (("boss_d", "Boss diameter", boss["d"]), ("boss_x", "Boss centre X", boss["x"]),
+                            ("boss_y", "Boss centre Y", boss["y"])):
+        v, sn = snap(float(val), boss.get("sigma"))
+        doc = (f"estimated from the photos {names}: a round boss (the front and side views show one width, shaded like "
+               f"a cylinder); sigma {boss.get('sigma', 0.1):.2f} mm (k = 1)"
+               + (f"; read {float(val):.2f}, taken as {v:g} (the nearest 0.5 mm, within its uncertainty)" if sn else ""))
+        params.append({"key": key, "label": label, "value": v, "min": 0.0, "max": round(max(4 * abs(v) + 10, 10), 1),
+                       "step": 0.1, "unit": "mm", "group": "form", "feature": "round_boss", "doc": doc,
+                       "provenance": "assumed", "sigma_mm": boss.get("sigma")})
+        values[key] = v
+        rows.append(f"        Param({key!r}, {label!r}, {v!r}, 0.0, {round(max(4 * abs(v) + 10, 10), 1)!r}, 0.1, 'mm', "
+                    f"'form', 'round_boss', {doc!r}, 'assumed'),")
+    i = src.index("    ]\n", src.index("    params = ["))
+    src = src[:i] + "\n".join(rows) + "\n" + src[i:]
+    m = re.search(r"\n    @feature\('(Round \d|Hole \d|Chamfer)", src)
+    meth = BOSS_METHOD.format(zi=zi)
+    src = (src[:m.start()] + "\n" + meth.rstrip("\n") + src[m.start():]) if m else src.rstrip("\n") + "\n" + meth
+    return src, values
 
 
 def _cylinders(shape) -> list:
@@ -652,7 +806,7 @@ def check_features(conv: dict, shape) -> list:
     lo = np.array([shape.bounding_box().min.X, shape.bounding_box().min.Y, shape.bounding_box().min.Z])
     out = []
 
-    def has(r, axis, near=None, dist=None, tol_r=0.02):
+    def has(r, axis, near=None, dist=None, tol_r=0.26):     # sizes are snapped to 0.5 mm within their uncertainty
         ax = np.eye(3)["xyz".index(axis)]
         for R, d, p in cyl:
             if abs(R - r) > max(tol_r, 1e-3 * r) or abs(abs(d @ ax) - 1) > 1e-4:
@@ -660,7 +814,7 @@ def check_features(conv: dict, shape) -> list:
             if near is None:
                 return True
             q = (p - lo) - ((p - lo) @ ax) * ax
-            if abs(np.linalg.norm(q - near) - (dist or 0.0)) <= max(0.5 * (dist or 0.0), 0.05):
+            if abs(np.linalg.norm(q - near) - (dist or 0.0)) <= max(0.5 * (dist or 0.0), 0.4):
                 return True
         return False
     if m["route"] == "prismatic":
@@ -864,6 +1018,9 @@ def run(st, photos: list, views: list | None = None, reference=None, dimension: 
         return out
     S = conv["model"]["size"]
     tol = max(2 * conv["sizes"][a]["sigma_mm"] for a in "xyz")
+    # the sizes as the design writes them (snap: the nearest 0.5 mm within their uncertainty), so the brief's
+    # contract checks the model against what it was built to, not against the photo's reading error
+    S = {a: snap(S[a], conv["sizes"][a]["sigma_mm"])[0] for a in "xyz"}
     dims = {f"size_{r['id'][-1]}" if r["id"].startswith("size_") else r["id"]:
             {"value": r["value_mm"], "unit": "mm", "source": "assumed",
              "note": f"estimated from photos, sigma {r['sigma_mm']} mm"} for r in conv["dimensions"]}
@@ -871,7 +1028,7 @@ def run(st, photos: list, views: list | None = None, reference=None, dimension: 
                           + ("turned part: the profile view's steps revolved about the end view's axis, bores cut."
                              if conv["route"] == "revolve" else
                              "prismatic part: the views' outlines extruded and intersected, round through holes cut."),
-                          requirements=[f"overall size {S['x']:.2f} x {S['y']:.2f} x {S['z']:.2f} mm (estimated from photos)"],
+                          requirements=[f"overall size {S['x']:g} x {S['y']:g} x {S['z']:g} mm (estimated from photos)"],
                           dimensions=dims, constraints=["every size assumed: estimated from photos"],
                           unknowns=[u["photo"] + ": " + u["reason"] for u in conv["unusable"]]
                           + ["hidden features (blind holes, pockets) a silhouette cannot show"],

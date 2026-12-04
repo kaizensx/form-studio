@@ -2466,6 +2466,8 @@ class Studio:
         meta = {"rev": rev["n"], "files": files, "orientation": p["orientation"], "stl_tolerance_mm": stl_tol(p),
                 "print_bbox": r["print_bbox"], "units": "mm", "source": f"recipe {self.rid(p)}@{self.recipe_sha(self.rid(p))}",
                 "kernel": self.kernel_id(), "geometry_key": keys["geometry"]}
+        if r.get("frame_note"):                          # a mesh design: the STL's offset from the design (and file)
+            meta["frame"], meta["frame_note"] = r.get("frame"), r["frame_note"]
         if "stl" in files:                                # OBJ and GLB for viewers, renderers and other tools (form/meshio.py)
             from . import meshio
             for kind, (_, _, make) in meshio.FORMATS.items():

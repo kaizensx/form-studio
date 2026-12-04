@@ -5,6 +5,11 @@ TEXTURE, two honest tiers
         fade eases the ribs into a plain foot and collar; past 80 deg of twist it lofts in runs (noted)
     craft.wrapped_ribs(radius, height, count, rib_w, rib_h, twist)             ribs to fuse onto a cylinder
     craft.emboss_cells(w, d, cell, height, kind="hex"|"diamond"|"dots"|"pyramids", base=0)   raised tiles for a flat face
+    craft.cylinder_cells(radius, z0, z1, cell, depth, wall, kind="hex"|"diamond"|"square", inward=True)
+        a regular pattern wrapped round a cylinder about Z: subtract it for pockets exactly `depth` deep (a honeycomb
+        grip: body - craft.cylinder_cells(15, 5, 55, cell=4, depth=0.6)), fuse it with inward=False for raised cells;
+        whole cells round, rows trimmed at z0 / z1. A regular pattern with a stated depth (hex, diamond, grid) is
+        B-rep: the depth is exact and the STEP carries it. A mesh texture is for fine, irregular surface.
     form.patterns: hex_vents, perforation_grid, slot_array, knurl, grip_ribs (cutters / adds with computed webs)
   Mesh texture (fine surface: leather grain, stone, carbon-like cells, sand-cast): declare it on the design; the STL,
   OBJ, GLB and the renders carry it, the STEP keeps the smooth body. Say so: "mesh texture; STEP carries the smooth body".
@@ -17,7 +22,9 @@ TEXTURE, two honest tiers
     no self-intersection; "closed" is the same as the "Export mesh is closed" check). Masks: features=, region=,
     exclude=, skip_up_deg / skip_down_deg (the angle mask); boxes are decided on the subdivided triangles.
     Where the texture would cross itself it is damped there ("unfolded" in the result): no need to make it shallower
-    by hand. A mesh file whose texture needs more triangles than the budget is refused with the scale that fits:
+    by hand. The result's "measured" holds the depth as made on the export mesh (max, mean, share of the textured
+    surface at full depth): report those numbers, never the depth asked. hex, brick and weave on a cylinder are laid
+    cylindrically (whole tiles round); projection="planar" lays them flat. A mesh file whose texture needs more triangles than the budget is refused with the scale that fits:
     take the hint, never repeat the call. Never use texture(file=...) as an audit of a design's export: get_project's
     "Export mesh is closed" check and texture(project, ..., out=) are that audit.
     kinds: knurl, hex, leather, wood, carbon (= weave), brick, voronoi (= cells), noise, grain, ribs,

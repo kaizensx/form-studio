@@ -482,6 +482,119 @@ def check_reference(ref, where: str = "reference") -> dict:
     return strict_keys(ref, REFERENCE_KEYS[kind], f"{where} ({kind})")
 
 
+# ── a photo not taken square on ───────────────────────────────────────────────────────────────────────────────────
+
+def fit_ellipse(P: np.ndarray):
+    """Least-squares conic through points (n, 2), as an ellipse: (centre (2,), semi-axes (major, minor), the minor
+    axis's unit direction, geometric RMS residual in the points' units), or None when the conic is not an ellipse."""
+    x, y = P[:, 0], P[:, 1]
+    mx, my = float(x.mean()), float(y.mean())
+    sc = float(max(np.ptp(x), np.ptp(y))) or 1.0
+    u, v = (x - mx) / sc, (y - my) / sc
+    D = np.c_[u * u, u * v, v * v, u, v, np.ones_like(u)]
+    _, _, vt = np.linalg.svd(D, full_matrices=False)
+    a, b, c, d, e, f = vt[-1]
+    M = np.array([[a, b / 2], [b / 2, c]])
+    w, V = np.linalg.eigh(M)
+    if w[0] * w[1] <= 0:
+        return None
+    try:
+        cen = np.linalg.solve(2 * M, [-d, -e])
+    except np.linalg.LinAlgError:
+        return None
+    k = -(f + d * cen[0] / 2 + e * cen[1] / 2)
+    if k / w[0] <= 0 or k / w[1] <= 0:
+        return None
+    ax = np.sqrt(k / w)                                  # semi-axes along V's columns
+    i_major = int(np.argmax(ax))
+    major, minor = float(ax[i_major]) * sc, float(ax[1 - i_major]) * sc
+    ndir = V[:, 1 - i_major]
+    C = cen * sc + np.array([mx, my])
+    Q = P - C
+    t = np.c_[Q @ V[:, i_major], Q @ ndir]
+    rho = np.sqrt((t[:, 0] / major) ** 2 + (t[:, 1] / minor) ** 2)
+    res = float(np.sqrt(np.mean(((rho - 1) * minor) ** 2)))
+    return C, (major, minor), ndir / np.linalg.norm(ndir), res
+
+
+def stretch(ndir, ratio: float, about) -> np.ndarray:
+    """The 2 x 3 affine map that stretches by 1/ratio along ndir about the point `about` (pixels): an ellipse of that
+    axis ratio, minor axis along ndir, becomes a circle. A camera tilted by acos(ratio) about the major axis,
+    corrected to first order (weak perspective: the part small against its distance)."""
+    n = np.asarray(ndir, float) / np.linalg.norm(ndir)
+    A = np.eye(2) + (1.0 / ratio - 1.0) * np.outer(n, n)
+    c = np.asarray(about, float)
+    return np.c_[A, c - A @ c]
+
+
+def _apply_affine(T: np.ndarray, P: np.ndarray) -> np.ndarray:
+    return P @ T[:, :2].T + T[:, 2]
+
+
+def oblique(part_px: np.ndarray, holes: list) -> dict:
+    """Is the photo square on to the part? Read from what should be round: see-through holes fitted as ellipses, and
+    the round ends of the outline (windows of a twelfth of it that fit an ellipse within 1.5 px and are much smaller
+    than the part). Returns {"holes": [...], "ends": [...], "ratio", "minor_dir", "from"}: the axis ratio (1 = square
+    on) and the direction the photo is foreshortened in, from the holes when there are any, else from the ends."""
+    size = float(np.ptp(part_px, axis=0).max())
+    hs = []
+    for H in holes:
+        if len(H) < 16 or abs(_area(H)) < 30:
+            continue
+        e = fit_ellipse(H)
+        if e and e[3] <= 1.0:
+            hs.append({"at": [round(float(x), 1) for x in e[0]], "ratio": round(e[1][1] / e[1][0], 3),
+                       "minor_dir": [round(float(x), 3) for x in e[2]], "diameter_px": round(2 * e[1][0], 1)})
+    # the round ends: each run of arcs between two straight sides of the outline (fit_loop), taken whole
+    ends = []
+    P = part_px if _area(part_px) > 0 else part_px[::-1]
+    try:
+        prims = fit_loop(P, 1.5)
+    except Exception:                                   # noqa: BLE001 - no ends read: nothing claimed
+        prims = []
+    if len(prims) > 2 and any(q["k"] == "line" for q in prims):
+        k0 = next(i for i, q in enumerate(prims) if q["k"] == "line")
+        order = prims[k0:] + prims[:k0]
+        runs, cur = [], []
+        short = 0.08 * size                             # a short straight bit inside a rounded end belongs to it
+        for q in order + [order[0]]:
+            if q["k"] == "arc" or (cur and math.dist(q["a"], q["b"]) < short):
+                cur.append(q)
+            elif cur:
+                while cur and cur[-1]["k"] != "arc":
+                    cur.pop()
+                runs.append(cur)
+                cur = []
+        for run in runs:
+            seen = sum(q.get("seen_deg", 0.0) for q in run)
+            if seen < 120:
+                continue
+            ia = int(np.argmin(np.linalg.norm(P - np.asarray(run[0]["a"]), axis=1)))
+            ib = int(np.argmin(np.linalg.norm(P - np.asarray(run[-1]["b"]), axis=1)))
+            Q = _span(P, ia, ib)
+            e = fit_ellipse(Q) if len(Q) >= 12 else None
+            if not e or e[3] > 3.0 or e[1][0] > 0.6 * size:
+                continue
+            ends.append({"at": [round(float(x), 1) for x in e[0]], "ratio": round(e[1][1] / e[1][0], 3),
+                         "minor_dir": [round(float(x), 3) for x in e[2]], "residual_px": round(e[3], 2),
+                         "turn_deg": round(seen)})
+    out = {"holes": hs, "ends": ends[:6]}
+    src = hs if hs else ends
+    if src:
+        r = float(np.median([x["ratio"] for x in src]))
+        dirs = np.array([x["minor_dir"] for x in src])
+        dirs = dirs * np.sign(dirs @ dirs[0])[:, None]
+        d = dirs.mean(axis=0)
+        agree = None
+        if len(src) > 1:
+            cosd = np.abs(dirs @ (d / np.linalg.norm(d)))
+            agree = bool(np.ptp([x["ratio"] for x in src]) <= 0.15 and cosd.min() >= math.cos(math.radians(20)))
+        out.update({"ratio": round(r, 3), "minor_dir": [round(float(x), 3) for x in d / np.linalg.norm(d)],
+                    "tilt_deg": round(math.degrees(math.acos(min(1.0, r))), 1), "from": "holes" if hs else "round ends",
+                    "readings": len(src), "agree": agree})
+    return out
+
+
 def _reference(loops: list, ref: dict, shrink: float):
     """(index of the reference's loop or None, a function pixel points -> mm, scale record)."""
     kind = str(ref.get("kind") or "card").lower()
@@ -687,7 +800,7 @@ def _dimension(sketch: dict, loops_prims: list, dims: list) -> dict:
 
 
 def trace(path, reference: dict | None = None, part_at=None, tolerance_mm: float | None = None,
-          min_hole_mm: float = 1.0, max_side: int | None = None) -> dict:
+          min_hole_mm: float = 1.0, max_side: int | None = None, rectify=None) -> dict:
     """The part in a photo as a dimensioned profile in millimetres. reference: {"kind": "card"} (default),
     {"kind": "coin", "coin": "eur_1" | "diameter_mm": d}, {"kind": "scale", "points": [[x, y], [x, y]], "length_mm": L};
     with "at": [x, y] (pixels) when the reference must be pointed at. part_at: a pixel on the part (default: the
@@ -706,6 +819,51 @@ def trace(path, reference: dict | None = None, part_at=None, tolerance_mm: float
     objects = [_retrace(d, P, t) for P in outer]
     outer = [o[0] for o in objects]
     ref = check_reference(reference or {"kind": "card"})
+    # a photo taken at an angle: what should be round reads as an ellipse. Measured first (oblique); corrected by
+    # an affine stretch along the foreshortened direction when see-through holes show it, when asked to trust the
+    # round ends (rectify="round_ends"), from points on an edge that is round on the part (rectify={"circle":
+    # [[x, y], ...]}), or from a given tilt (rectify={"tilt_deg": t, "axis_deg": a}); never with a card, whose
+    # corners already remove the perspective in its plane
+    rect = None
+    ob = None
+    if str(ref.get("kind", "card")).lower() != "card" and rectify != "off":
+        sel = max(range(len(outer)), key=lambda i: abs(_area(outer[i])))
+        if part_at is not None:
+            pa0 = (float(part_at[0]) * shrink, float(part_at[1]) * shrink)
+            inside = [i for i in range(len(outer)) if _inside(pa0, outer[i])]
+            sel = inside[0] if inside else sel
+        ob = oblique(objects[sel][0], objects[sel][1])
+        c0p = objects[sel][0].mean(axis=0)
+        if isinstance(rectify, dict) and rectify.get("circle"):
+            pts = np.asarray(rectify["circle"], float) * shrink
+            e = fit_ellipse(pts) if len(pts) >= 5 else None
+            if not e:
+                raise PhotoError("rectify.circle: those points do not lie on an ellipse.",
+                                 "Give at least five pixel points spread round one edge that is round on the part.")
+            rect = {"how": "points on an edge that is round on the part", "ratio": e[1][1] / e[1][0], "ndir": e[2]}
+        elif isinstance(rectify, dict) and rectify.get("tilt_deg") is not None:
+            t_ = math.radians(float(rectify["tilt_deg"]))
+            a_ = math.radians(float(rectify.get("axis_deg", 0.0)))
+            rect = {"how": "the tilt given", "ratio": math.cos(t_), "ndir": np.array([-math.sin(a_), math.cos(a_)])}
+        elif (ob.get("ratio") and ob["ratio"] < 0.95 and ob.get("agree") is not False
+              and (ob["from"] == "holes" or rectify == "round_ends")):
+            rect = {"how": f"the {ob['from']} read as ellipses", "ratio": ob["ratio"], "ndir": np.array(ob["minor_dir"])}
+        if rect:
+            T = stretch(rect["ndir"], rect["ratio"], c0p)
+            outer = [_apply_affine(T, P) for P in outer]
+            objects = [(_apply_affine(T, o[0]), [_apply_affine(T, H) for H in o[1]]) for o in objects]
+            if ref.get("points"):
+                ref = {**ref, "points": (_apply_affine(T, np.asarray(ref["points"], float) * shrink) / shrink).tolist()}
+            rect = {"how": rect["how"], "axis_ratio": round(float(rect["ratio"]), 4),
+                    "tilt_deg": round(math.degrees(math.acos(min(1.0, float(rect["ratio"])))), 2),
+                    "stretched_along": [round(float(x), 4) for x in rect["ndir"]],
+                    "note": "an affine stretch (weak perspective): the part's plane turned square on to first order; the "
+                            "far end of a long part still reads a little small, so measure what matters"}
+            if rect["tilt_deg"] > 15:
+                rect["side_wall"] = (f"seen {rect['tilt_deg']:.0f} degrees off square, a thick part shows its side wall "
+                                     "in the outline: widths across the tilt read up to thickness x "
+                                     f"{math.tan(math.radians(rect['tilt_deg'])):.2f} large on the side facing the "
+                                     "camera. Measure the width, or use a photo taken square on.")
     ri, to_mm, scale = _reference(outer, ref, shrink)
     cands = [(abs(_area(P)), i) for i, P in enumerate(outer) if i != ri]
     if part_at is not None:
@@ -783,7 +941,32 @@ def trace(path, reference: dict | None = None, part_at=None, tolerance_mm: float
         "caveats": ["Every dimension is estimated from the photo: use it as a start and measure what matters "
                     "(ask_measurement) before a fit depends on it."],
     }
-    out["headline"] = (f"Profile {out['size_mm'][0]:.1f} x {out['size_mm'][1]:.1f} mm from the photo: {counts['line']} "
+    if rect:
+        out["rectified"] = rect
+    if ob is not None:
+        out["square_on"] = {k: v for k, v in ob.items() if k in ("ratio", "tilt_deg", "minor_dir", "from", "agree")}
+        if not rect and rectify == "round_ends":
+            out["square_on"]["not_applied"] = (
+                "rectify=\"round_ends\" was not applied: " + ("the ends do not agree on the tilt (" + ", ".join(
+                    f"{x['ratio']:.2f}:1" for x in ob.get("ends", [])) + "): an end's outline includes the side wall of "
+                    "a thick part, so it is not the round edge itself" if ob.get("agree") is False
+                    else "no round end was found") + ". Give rectify={\"circle\": [[x, y], ...]} on an edge that is "
+                "round on the part, or a photo taken square on.")
+        if not rect and ob.get("ratio") and ob["ratio"] < 0.95:
+            out["square_on"]["warning"] = (
+                f"The photo looks taken at an angle: its {ob['from']} read as ellipses {ob['ratio']:.2f}:1 (about "
+                f"{math.degrees(math.acos(ob['ratio'])):.0f} degrees of tilt), so widths across that direction read "
+                "short and a side wall may show in the outline. Not corrected.")
+            out["square_on"]["hint"] = ("If those ends are round on the part, call again with rectify=\"round_ends\"; "
+                                        "or give rectify={\"circle\": [[x, y], ...]} (points on an edge that is round), "
+                                        "or ask for a photo taken square on from above.")
+            out["caveats"].append(out["square_on"]["warning"])
+        elif not ob.get("ratio"):
+            out["square_on"]["note"] = ("No round feature to test whether the photo is square on: if it was taken at an "
+                                        "angle, the sizes across the tilt read short (give rectify=...).")
+    out["headline"] = (("NOT SQUARE ON (see square_on): " if (out.get("square_on") or {}).get("warning") else "")
+                       + (f"Corrected for a {rect['tilt_deg']:.0f} degree tilt ({rect['how']}). " if rect else "")
+                       + f"Profile {out['size_mm'][0]:.1f} x {out['size_mm'][1]:.1f} mm from the photo: {counts['line']} "
                        f"line(s), {counts['arc']} arc(s), {counts['circle']} circle(s), {len(prims) - 1} hole(s); "
                        f"{out['mm_per_px']:.3f} mm per pixel; overall size ±{dims[-2]['uncertainty_mm']:.2f} mm (k = 2), "
                        f"estimated from the photo.")
@@ -824,12 +1007,13 @@ def create(st, result: dict, name: str = "", depth: float = 5.0, purpose: str | 
 # ── MCP and the command line ─────────────────────────────────────────────────────────────────────────────────────
 
 def call(st, photo: str, reference: dict | None = None, part_at=None, tolerance_mm: float | None = None,
-         build: bool = False, name: str = "", depth: float = 5.0, purpose: str | None = None, full: bool = False) -> dict:
+         build: bool = False, name: str = "", depth: float = 5.0, purpose: str | None = None, full: bool = False,
+         rectify=None) -> dict:
     """trace(), as the tool and the CLI return it: without the long outline unless full; build=True writes a design
     (the profile extruded) whose parameters are assumed, with the photo named as where they came from."""
     from .studio import StudioError
     try:
-        r = trace(photo, reference, part_at, tolerance_mm)
+        r = trace(photo, reference, part_at, tolerance_mm, rectify=rectify)
         sol = solved(r)
         r["sketch_solves"] = {"ok": bool(sol.get("ok")), "closed": bool(sol.get("closed")), "loops": sol.get("loops"),
                               "degrees_of_freedom": sol.get("dof"), **({"error": sol["error"]} if sol.get("error") else {})}
@@ -853,7 +1037,7 @@ def register_tools(mcp, studio, run_async, RO, RW, origin) -> None:
     @mcp.tool(annotations=RW)
     async def photo_profile(photo: str, reference: dict | None = None, part_at: list[float] | None = None,
                             tolerance_mm: float | None = None, build: bool = False, name: str = "", depth: float = 5.0,
-                            purpose: str = "", full: bool = False) -> dict:
+                            purpose: str = "", full: bool = False, rectify: str | dict | None = None) -> dict:
         """A flat part's outline from a photo with a reference object, as a dimensioned sketch in millimetres. photo:
         the path of a picture the person gave (taken square on, the part beside the reference on a plain background).
         reference: {"kind": "card"} (default: a bank card, ISO/IEC 7810 ID-1, 85.60 x 53.98 mm; its four corners
@@ -868,9 +1052,15 @@ def register_tools(mcp, studio, run_async, RO, RW, origin) -> None:
         and the reference's accuracy, each marked "estimated from the photo"), sketch (form.sketch2d data: points,
         lines, arcs, circles, horizontal / vertical / tangent, the driving dimensions) and what the uncertainty
         leaves out (parallax, lens distortion, tilt without a card). build=True writes a design: the profile
-        extruded by depth (assumed: a photo does not show it); its parameters are assumed, never measured."""
+        extruded by depth (assumed: a photo does not show it); its parameters are assumed, never measured.
+        A photo taken at an angle: square_on says whether what should be round reads as an ellipse (see-through holes,
+        the outline's round ends) and by how much. See-through holes correct it on their own (rectified); for round
+        ends say so with rectify="round_ends", or give rectify={"circle": [[x, y], ...]} (five or more pixel points on
+        an edge that is round on the part) or {"tilt_deg": t, "axis_deg": a}; "off" turns it off. Never build from
+        an uncorrected oblique photo without saying so: square_on.warning is in the caveats."""
         st = studio()
-        return await run_async(call, st, photo, reference, part_at, tolerance_mm, build, name, depth, purpose or None, full)
+        return await run_async(call, st, photo, reference, part_at, tolerance_mm, build, name, depth, purpose or None, full,
+                               rectify)
 
 
 def main(argv: list) -> int:

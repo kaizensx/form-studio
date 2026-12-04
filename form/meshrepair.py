@@ -99,10 +99,14 @@ def _compact(V, F):
 
 
 def repair(V: np.ndarray, F: np.ndarray, fill: bool = True, cap_planar: bool = False, drop_debris: bool = False,
-           top: dict | None = None) -> tuple[np.ndarray, np.ndarray, list, dict]:
+           top: dict | None = None, fair: bool = False) -> tuple[np.ndarray, np.ndarray, list, dict]:
     """Repair a welded mesh (V, F). Returns (V, F, repairs, topology): every repair is one record with what was done
     and how much; topology is form.recon.mesh.topology of the result, with "before" (the counts as given) and, when
-    openings were too large to fill, "large_holes"."""
+    openings were too large to fill, "large_holes".
+
+    fair=True (a scan or a sculpt): a hole in a curved surface is filled with rings of new points faired by a
+    bi-Laplacian (fair_fill), so the patch continues the curvature round it instead of lying flat across it; flat
+    openings, the caps and holes of three edges are filled as before."""
     V = np.asarray(V, dtype=np.float64)
     F = np.asarray(F, dtype=np.int64)
     top0 = top or meshmod.topology(V, F)
@@ -132,6 +136,13 @@ def repair(V: np.ndarray, F: np.ndarray, fill: bool = True, cap_planar: bool = F
     if top["boundary_edges"] and fill and not top["non_manifold_edges"]:
         diag = float(np.linalg.norm(V.max(axis=0) - V.min(axis=0)))
         loops = top["_loops"]
+        curved: list = []
+        if fair:                                        # holes in a curved surface: faired patches (fair_fill), below
+            probe = meshmod.fill_holes(V, F, loops, max_span=meshmod.HOLE_SPAN_FRAC * diag,
+                                       max_area=meshmod.HOLE_AREA_FRAC * top["area_mm2"])[2]
+            curved = [i for i, r in enumerate(probe) if r.get("filled", True) and r["edges"] > 6 and not r["planar"]]
+            loops = [lp for i, lp in enumerate(loops) if i not in curved]
+            curved = [top["_loops"][i] for i in curved]
         V2, F2, rec = meshmod.fill_holes(V, F, loops, max_span=meshmod.HOLE_SPAN_FRAC * diag,
                                          max_area=meshmod.HOLE_AREA_FRAC * top["area_mm2"])
         left = [r for r in rec if not r.get("filled", True)]
@@ -147,6 +158,9 @@ def repair(V: np.ndarray, F: np.ndarray, fill: bool = True, cap_planar: bool = F
                         r["repair"] = "capped a flat opening"
                 rec = rec2 + keep
         V, F = V2, F2
+        for lp in curved:                               # loop vertex ids are unchanged: fill_holes only appends
+            V, F, r = fair_fill(V, F, lp)
+            rec.append(r)
         large = [r for r in rec if not r.get("filled", True)]
         filled = [r for r in rec if r.get("filled", True)]
         caps = [r for r in filled if r["repair"] == "capped a flat opening"]
@@ -189,6 +203,114 @@ def repair(V: np.ndarray, F: np.ndarray, fill: bool = True, cap_planar: bool = F
     return V, F, repairs, top
 
 
+def uniform_laplacian(n: int, F: np.ndarray, V: np.ndarray | None = None):
+    """The graph Laplacian I - D^-1 A of a triangle mesh's edges (sparse, n x n). With V, each edge is weighted by
+    its inverse length (Fujiwara's scale-dependent umbrella): a fan of short edges near a patch's centre does not pull
+    harder than the long ones round it."""
+    import scipy.sparse as sp
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    E = np.unique(np.sort(E, axis=1), axis=0)
+    w = np.ones(len(E)) if V is None else 1.0 / np.maximum(np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1), 1e-12)
+    A = sp.coo_matrix((w, (E[:, 0], E[:, 1])), shape=(n, n))
+    A = (A + A.T).tocsr()
+    deg = np.asarray(A.sum(axis=1)).ravel()
+    return sp.eye(n, format="csr") - sp.diags(1.0 / np.maximum(deg, 1)) @ A
+
+
+def fair_fill(V: np.ndarray, F: np.ndarray, loop) -> tuple[np.ndarray, np.ndarray, dict]:
+    """Fill one open boundary loop with concentric rings of new points (spaced like the border's edges) and a centre,
+    then fair the new points: they solve the bi-Laplacian (L^T L x = 0) with every other vertex fixed, the smoothest
+    surface that meets the border with its position and slope. A hole in a curved scan is closed by a patch that
+    carries the curvature across, not by a flat fan (Botsch & Kobbelt 2004, the standard hole-fairing). Returns
+    (V, F, the repair record)."""
+    from scipy.sparse.linalg import spsolve
+    loop = np.asarray(loop, dtype=np.int64)
+    P = V[loop]
+    c = P.mean(axis=0)
+    k = len(loop)
+    span = float(2 * np.linalg.norm(P - c, axis=1).max())
+    edge = float(np.linalg.norm(np.diff(np.vstack([P, P[:1]]), axis=0), axis=1).mean())
+    rings = max(3, int(round(np.linalg.norm(P - c, axis=1).mean() / max(edge, 1e-9))))   # rings as far apart as the border's points
+    R = loop[::-1]                                      # the fill runs against the border's half-edges
+    PR = V[R]
+    nv = len(V)
+    newV, newF, outer = [], [], R
+    for i in range(1, rings):
+        t = 1 - i / rings
+        ring = np.arange(nv, nv + k)
+        newV.append(c + (PR - c) * t)
+        nv += k
+        j = np.roll(np.arange(k), -1)
+        newF += [np.stack([outer, outer[j], ring], 1), np.stack([outer[j], ring[j], ring], 1)]
+        outer = ring
+    centre = nv
+    newV.append(c[None])
+    j = np.roll(np.arange(k), -1)
+    newF.append(np.stack([outer, outer[j], np.full(k, centre)], 1))
+    free = np.arange(len(V), nv + 1)
+    V2 = np.vstack([V] + newV)
+    F2 = np.vstack([F] + newF)
+    L = uniform_laplacian(len(V2), F2)
+    M = (L.T @ L).tocsr()
+    fixed = np.setdiff1d(np.arange(len(V2)), free)
+    Muu = M[free][:, free].tocsc()
+    rhs = -(M[free][:, fixed] @ V2[fixed])
+    for d in range(3):
+        V2[free, d] = spsolve(Muu, rhs[:, d])
+    T = F2[len(F):]
+    area = float(0.5 * np.linalg.norm(np.cross(V2[T[:, 1]] - V2[T[:, 0]], V2[T[:, 2]] - V2[T[:, 0]]), axis=1).sum())
+    _, _, vt = np.linalg.svd(P - c, full_matrices=False)
+    flat = float(np.abs((P - c) @ vt[-1]).max())
+    bulge = float(np.abs((V2[free] - c) @ vt[-1]).max())
+    return V2, F2, {"repair": "filled hole", "edges": int(k), "span_mm": round(span, 4),
+                    "at": [round(float(x), 4) for x in c], "area_mm2": round(area, 4), "planar": False,
+                    "flatness_mm": round(flat, 6), "method": "faired patch (bi-Laplacian: continues the curvature "
+                    "round the hole)", "rings": int(rings), "bulge_mm": round(bulge, 4), "filled": True}
+
+
+def denoise(V: np.ndarray, F: np.ndarray, iterations: int = 10, lam: float = 0.5, mu: float = -0.53,
+            force: bool | None = None, threshold: float = 0.05) -> tuple[np.ndarray, dict]:
+    """Scanner noise off a mesh without shrinking it: Taubin's lambda|mu smoothing (Taubin 1995; a low-pass filter
+    on the surface, the shape kept), open-boundary vertices held where they are (a scan's rim stays planar for its
+    cap). Measured: how far it moved the surface (along the normals, RMS and max) against the mean edge.
+
+    force=None decides: the noise is the RMS move over the mean edge length; above `threshold` (0.05: a scan's grain)
+    it is applied, below it (a clean sculpt or CAD export: about 0.01) the mesh is returned unchanged and the record
+    says why. Returns (V, record)."""
+    n = len(V)
+    L = uniform_laplacian(n, F)
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    key = np.sort(E, axis=1)
+    _, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+    border = np.zeros(n, bool)
+    border[key[cnt[inv.ravel()] == 1].ravel()] = True
+    W = V.astype(np.float64).copy()
+    for _ in range(int(iterations)):
+        for f in (lam, mu):
+            d = -(L @ W)                                # the umbrella vector: mean of the neighbours minus the point
+            d[border] = 0.0
+            W = W + f * d
+    a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    nrm = np.cross(b - a, c - a)
+    vn = np.zeros_like(V, dtype=np.float64)
+    for i in range(3):
+        np.add.at(vn, F[:, i], nrm)
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-300)
+    move = np.einsum("ij,ij->i", V - W, vn)
+    edge = float(np.mean(np.linalg.norm(V[key[:, 0]] - V[key[:, 1]], axis=1)))
+    rms = float(np.sqrt(np.mean(move ** 2)))
+    ratio = rms / max(edge, 1e-12)
+    use = (ratio > threshold) if force is None else bool(force)
+    rec = {"repair": "scan noise smoothed" if use else "scan noise left as it is",
+           "method": f"Taubin lambda {lam} / mu {mu}, {iterations} passes, open rims held",
+           "moved_rms_mm": round(rms, 5), "moved_max_mm": round(float(np.abs(move).max()), 5),
+           "mean_edge_mm": round(edge, 5), "noise_ratio": round(ratio, 4), "applied": bool(use),
+           "why": ("its grain is over 5 % of the triangle size (a scan): smoothed, the shape kept" if use and force is None
+                   else "asked for" if use else "asked not to" if force is False
+                   else "its surface is already smooth (a sculpt or an export): nothing to remove")}
+    return (W if use else V), rec
+
+
 def open_text(top: dict) -> str:
     """What is open about a mesh, in words, from its topology (never "0 open boundaries" beside open edges)."""
     bits = []
@@ -207,25 +329,60 @@ def has_manifold() -> bool:
     return importlib.util.find_spec("manifold3d") is not None
 
 
+def area_samples(V, F, n: int, rng) -> np.ndarray:
+    """n points spread uniformly over the surface (mm2 for mm2): triangles drawn by area, uniform inside each."""
+    a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    ar = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    if not len(F) or ar.sum() <= 0:
+        return np.zeros((0, 3))
+    t = rng.choice(len(F), size=n, p=ar / ar.sum())
+    r1, r2 = rng.random(n), rng.random(n)
+    s1 = np.sqrt(r1)
+    return (1 - s1)[:, None] * a[t] + (s1 * (1 - r2))[:, None] * b[t] + (s1 * r2)[:, None] * c[t]
+
+
 def deviation(V, F, W, G, n: int = 60000, seed: int = 0) -> dict:
-    """Measured distance between a mesh (V, F) and its copy (W, G), both ways: up to n of the original's vertices
-    against the copy, and up to n points on the copy (the centroids and edge midpoints of its triangles) against
-    the original; exact point-to-triangle distance (form/recon/distance.py). Evidence: computed, sampled."""
+    """Measured distance between a mesh (V, F) and its copy (W, G), both ways, per unit of surface: n points spread
+    uniformly by area over each surface against the other (so the mean, p95 and p99 are shares of the surface, not of
+    the vertices: a densely meshed region does not outvote a large one), and for the maximum also up to n of the
+    original's vertices and the copy's triangle centroids and edge midpoints (where a flat triangle is furthest from a
+    curved surface); exact point-to-triangle distance (form/recon/distance.py). Evidence: computed, sampled."""
     from .recon import distance
     rng = np.random.default_rng(seed)
-    diag = float(np.linalg.norm(np.ptp(V, axis=0)))
-    A = V if len(V) <= n else V[rng.choice(len(V), size=n, replace=False)]
-    # the copy: its triangles' centroids and edge midpoints (where a flat triangle is furthest from a curved surface)
+    A = area_samples(V, F, n, rng)
+    B = area_samples(W, G, n, rng)
+    Va = V if len(V) <= n else V[rng.choice(len(V), size=n, replace=False)]
     Gs = G if 4 * len(G) <= n else G[rng.choice(len(G), size=n // 4, replace=False)]
     p0, p1, p2 = W[Gs[:, 0]], W[Gs[:, 1]], W[Gs[:, 2]]
-    B = np.vstack([(p0 + p1 + p2) / 3, (p0 + p1) / 2, (p1 + p2) / 2, (p2 + p0) / 2])
-    a = distance.MeshDistance(W, G).closest(A)[0]
-    b = distance.MeshDistance(V, F).closest(B)[0]
-    return {"max_mm": round(float(max(a.max(), b.max())), 4), "original_to_copy_max_mm": round(float(a.max()), 4),
-            "copy_to_original_max_mm": round(float(b.max()), 4),
-            "p99_mm": round(float(np.percentile(np.r_[a, b], 99)), 4), "mean_mm": round(float(np.r_[a, b].mean()), 4),
-            "points": int(len(a) + len(b)),
+    Bx = np.vstack([(p0 + p1 + p2) / 3, (p0 + p1) / 2, (p1 + p2) / 2, (p2 + p0) / 2])
+    da = distance.MeshDistance(W, G).closest(np.vstack([A, Va]))[0]
+    db = distance.MeshDistance(V, F).closest(np.vstack([B, Bx]))[0]
+    a, b = da[:len(A)], db[:len(B)]
+    both = np.r_[a, b]
+    return {"max_mm": round(float(max(da.max(), db.max())), 4), "original_to_copy_max_mm": round(float(da.max()), 4),
+            "copy_to_original_max_mm": round(float(db.max()), 4),
+            "mean_mm": round(float(both.mean()), 4), "rms_mm": round(float(np.sqrt((both ** 2).mean())), 4),
+            "p95_mm": round(float(np.percentile(both, 95)), 4), "p99_mm": round(float(np.percentile(both, 99)), 4),
+            "points": int(len(da) + len(db)), "weighting": "area (uniform samples over both surfaces)",
             "evidence": "computed (sampled points both ways, exact point-to-triangle distance)"}
+
+
+def against_original(V0, F0, W, G, n: int = 80000, seed: int = 1) -> dict:
+    """How far the body (W, G) is from the mesh as given (V0, F0), measured from the original: n points spread
+    uniformly by area over it and its vertices, each to the body (exact point-to-triangle). This direction covers every
+    point of the scan; the other one would also measure the filled holes and the cap against nothing. Area-weighted
+    mean, RMS, p95, p99 and max (mm)."""
+    from .recon import distance
+    rng = np.random.default_rng(seed)
+    A = area_samples(V0, F0, n, rng)
+    Vs = V0 if len(V0) <= n else V0[rng.choice(len(V0), size=n, replace=False)]
+    d = distance.MeshDistance(W, G).closest(np.vstack([A, Vs]))[0]
+    a = d[:len(A)]
+    return {"direction": "the mesh as given, to the body", "mean_mm": round(float(a.mean()), 4),
+            "rms_mm": round(float(np.sqrt((a ** 2).mean())), 4), "p95_mm": round(float(np.percentile(a, 95)), 4),
+            "p99_mm": round(float(np.percentile(a, 99)), 4), "max_mm": round(float(d.max()), 4),
+            "points": int(len(d)), "weighting": "area (uniform samples over the original surface)",
+            "evidence": "computed (exact point-to-triangle distance)"}
 
 
 def working_copy(V: np.ndarray, F: np.ndarray, target: int = WORK_TRIANGLES, tol: float | None = None,

@@ -32,7 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
-GRID = 140                 # samples along the longer side of a picture (about 0.7 mm apart on a 100 mm lithophane)
+GRID = 300                 # samples along the longer side of a picture (about 0.33 mm apart on a 100 mm lithophane:
+                           # finer than a 0.4 mm nozzle draws, so the picture's own detail sets the limit)
 MAX_IMAGE_BYTES = 40_000_000
 
 
@@ -85,7 +86,7 @@ GENERATORS: dict[str, Generator] = {g.id: g for g in (
               "A picture as a height field: thick where it is dark (a lithophane to hold to the light) or high where it "
               "is bright (a relief).", "source", "relief",
               {"lithophane": {"label": "Lithophane", "values": {"invert": 1, "min_t": 0.8, "max_t": 3.0}},
-               "relief": {"label": "Relief", "values": {"invert": 0, "min_t": 1.6, "max_t": 4.0, "frame_t": 4.6}}},
+               "relief": {"label": "Relief", "values": {"invert": 0, "min_t": 1.6, "max_t": 4.0}}},
               "lithophane", ("image",), ("lithophane", "relief", "picture", "photo", "image", "heightmap")),
     Generator("gridfinity", "Gridfinity bin or tray", "A Gridfinity bin or tray",
               "Gridfinity-compatible bins, shallow trays and baseplates from the built-in recipes.", "recipe",
@@ -225,8 +226,10 @@ def encode_grid(gray, grid: int = GRID) -> dict:
     nx, ny = max(8, round(w * s)), max(8, round(h * s))
     from PIL import Image
     from PIL import ImageFilter
-    # smoothed by about one sample, so no ridge or groove of the picture is narrower than a nozzle can draw
-    small = gray.resize((nx, ny), Image.Resampling.BOX).filter(ImageFilter.GaussianBlur(1.0))
+    # area-averaged to the grid, then softened by about 0.4 mm on a 100 mm picture (1.2 samples), so no ridge or
+    # groove is narrower than a nozzle can draw; the tones this flattens are stretched back to the full thickness
+    # range when the design is built (levels, makers.litho_tones)
+    small = gray.resize((nx, ny), Image.Resampling.BOX).filter(ImageFilter.GaussianBlur(1.2))
     data = small.tobytes()
     return {"grid": [nx, ny], "pixels": base64.b64encode(zlib.compress(data, 9)).decode("ascii")}
 
@@ -238,6 +241,62 @@ def decode_grid(make: dict):
     if len(data) != nx * ny:
         raise MakeError("The picture grid in this design is damaged.", "Make the design again from the picture.")
     return int(nx), int(ny), data
+
+
+def litho_tones(make: dict, v: dict):
+    """A lithophane's tones as built: (nx, ny, tones (ny, nx) in 0..1, 0 = black). Cropped (centred) to the panel's
+    inside when its outside size (outer_w, outer_h) is set, stretched so the picture's darkest and brightest 0.5 %
+    reach 0 and 1 when levels is on, then raised to gamma. Pure numpy: the template builds from it and make() reports
+    the thicknesses it gives (measured, not the request)."""
+    import numpy as np
+    nx, ny, data = decode_grid(make)
+    g = np.frombuffer(data, dtype=np.uint8).reshape(ny, nx).astype(np.float64) / 255.0
+    ow, oh, fr = float(v.get("outer_w", 0)), float(v.get("outer_h", 0)), float(v.get("frame", 0))
+    if ow > 0 and oh > 0:
+        want = (ow - 2 * fr) / (oh - 2 * fr)          # the inside's width : height; crop the picture to it
+        have = (nx - 1) / (ny - 1)
+        if have > want:                                 # picture wider: crop columns
+            k = max(2, int(round(want * (ny - 1))) + 1)
+            i0 = (nx - k) // 2
+            g = g[:, i0:i0 + k]
+        elif have < want:
+            k = max(2, int(round((nx - 1) / want)) + 1)
+            j0 = (ny - k) // 2
+            g = g[j0:j0 + k, :]
+        ny, nx = g.shape
+    if float(v.get("levels", 0)) >= 0.5:
+        lo, hi = np.percentile(g, 0.5), np.percentile(g, 99.5)
+        if hi - lo > 1e-6:
+            g = np.clip((g - lo) / (hi - lo), 0.0, 1.0)
+    gam = float(v.get("gamma", 1.0))
+    if abs(gam - 1.0) > 1e-9:
+        g = g ** gam
+    return nx, ny, g
+
+
+def litho_measured(make: dict, v: dict) -> dict:
+    """The thicknesses a lithophane is built with (its mesh is exact at every sample): thinnest, thickest, the share
+    of the asked range used, the frame's thickness and the sample spacing."""
+    nx, ny, g = litho_tones(make, v)
+    lo, hi = float(v["min_t"]), float(v["max_t"])
+    f = (1 - g) if float(v.get("invert", 1)) >= 0.5 else g
+    Z = lo + (hi - lo) * f
+    fr = float(v.get("frame", 0))
+    if float(v.get("outer_w", 0)) > 0 and float(v.get("outer_h", 0)) > 0:
+        W, D = float(v["outer_w"]) - 2 * fr, float(v["outer_h"]) - 2 * fr
+    else:
+        W = float(v.get("width", 100))
+        D = W / (nx - 1) * (ny - 1)
+    out = {"evidence": "computed (the mesh's sample heights)", "thinnest_mm": round(float(Z.min()), 3),
+           "thickest_mm": round(float(Z.max()), 3),
+           "range_used_pct": round(100 * float(Z.max() - Z.min()) / max(hi - lo, 1e-9), 1),
+           "samples": [int(nx), int(ny)], "sample_pitch_mm": round(W / (nx - 1), 3),
+           "picture_mm": [round(W, 2), round(D, 2)]}
+    if fr > 0:
+        ft = float(v.get("frame_t", 0)) or hi
+        out.update({"frame_mm": fr, "frame_thickness_mm": round(ft, 3),
+                    "panel_mm": [round(W + 2 * fr, 2), round(D + 2 * fr, 2)]})
+    return out
 
 
 def read_picture(path) -> tuple:
@@ -395,6 +454,11 @@ def make(st, gid: str, values: dict | None = None, text: str | None = None, imag
                    "run_pipeline checks and slices it for a print design."}
     if made:
         out["make"] = {k: v for k, v in made.items() if k != "pixels"}
+        if g.id == "lithophane":
+            try:
+                out["measured"] = litho_measured(made, rev["values"])
+            except Exception:                           # noqa: BLE001 - the report never costs the design
+                pass
     return out
 
 

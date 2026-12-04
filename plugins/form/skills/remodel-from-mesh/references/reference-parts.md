@@ -21,7 +21,10 @@ STAGES
      them), vector outlines, and features with sizes: holes, bosses, openings (pockets, slots, cutouts), walls, ribs,
      rails and grooves, plates, steps (levels), ramps with angles, draft, fillets and chamfers with radii and widths,
      detail areas (text, embossing, knurls), symmetry and wall thicknesses. Ask for sections where you need them
-     (levels={"z": [3.2, 6.5]}).
+     (levels={"z": [3.2, 6.5]}). A tapered or sculpted body (a keycap, a knob, a handle): section_stack gives a
+     rounded rectangle per level (low and high side on each axis, corner radius, fit residual) up to where the
+     section stops being one ("breaks_at": a dish or a slope starts); loft through those rows rather than a box with
+     rounds, and model what is above breaks_at as its own feature.
   3. Several parts: analyze_assembly(project, references=[fixed part first, ...]) gives mating surfaces and clearances,
      each part's travel (slide axes with their range, hinge axes with their range, bumps on the way: detents, snaps or
      flexing arms) and couplings (a slide meshing with a part that turns: rack and gear or cam, with the ratio; a slide
@@ -36,7 +39,9 @@ STAGES
      (solid=(x, y, z) a point inside it, move=(0, 0, 0) when modelled in place) and the joints analyze_assembly found
      (slide(part, axis, (lo, hi)), hinge(part, axis, origin, (lo, hi))), Mate() for pins in holes; gears and racks are
      not joints: model their teeth in mesh and put the ratio in derived().
-  6. compare_to_reference(project, reference, part=...) after every build: two-sided Hausdorff, the worst regions
+  6. compare_to_reference(project, reference, part=...) after every build: two-sided Hausdorff, the mean, RMS, p95
+     and p99 and the share of the surface over the tolerance, all weighted by area (per mm2 of surface, never per
+     vertex), each direction in by_direction; the worst regions
      with where they are and whether the design has too much or too little material there, and per-feature
      differences (the design's diameters and radii next to the mesh's). Fix the worst first.
      When the mesh is the design only moved or turned (a print export sits on the bed; a model's origin moved),

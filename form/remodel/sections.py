@@ -253,6 +253,52 @@ def analyse(V, F, axis: int, level: float, tol: float = 0.02, max_points: int = 
             "coords": [AXES[u], AXES[v]], "loops": rows}
 
 
+def rounded_rect_fit(L: np.ndarray) -> dict:
+    """The rounded rectangle (axis-aligned, its own corner radius, not centred: low and high side on each axis) that
+    best matches a closed outline: sides from the extent, the corner radius from the area (w h - (4 - pi) r^2 = A),
+    then refined to the least RMS distance of the outline's points to it. Returns u0, u1, v0, v1, r, rms_mm, max_mm."""
+    lo, hi = L.min(axis=0), L.max(axis=0)
+    w, h = float(hi[0] - lo[0]), float(hi[1] - lo[1])
+    A = abs(area2(L))
+
+    def dist(r):
+        r = min(max(r, 0.0), min(w, h) / 2)
+        c = np.clip(L, lo + r, hi - r)                  # the nearest point of the inner (unrounded) rectangle
+        inner = np.all((L > lo + r) & (L < hi - r), axis=1)
+        d_corner = np.linalg.norm(L - c, axis=1) - r    # outside the inner rectangle: distance to the rounded edge
+        d_side = np.min(np.c_[L[:, 0] - lo[0], hi[0] - L[:, 0], L[:, 1] - lo[1], hi[1] - L[:, 1]], axis=1)
+        return np.where(inner, d_side, np.abs(d_corner))
+    r0 = math.sqrt(max(w * h - A, 0.0) / (4 - math.pi))
+    rs = np.linspace(max(0.0, r0 * 0.6), min(min(w, h) / 2, r0 * 1.4 + 1e-3), 25)
+    best = min(rs, key=lambda r: float(np.sqrt(np.mean(dist(r) ** 2))))
+    d = dist(best)
+    return {"u0": round(float(lo[0]), 3), "u1": round(float(hi[0]), 3), "v0": round(float(lo[1]), 3),
+            "v1": round(float(hi[1]), 3), "r": round(float(best), 3), "rms_mm": round(float(np.sqrt(np.mean(d ** 2))), 4),
+            "max_mm": round(float(d.max()), 4)}
+
+
+def stack(V: np.ndarray, F: np.ndarray, axis: int, n: int = 16, good_mm: float = 0.25) -> dict:
+    """Sections of the outer outline at n even levels along `axis`, each fitted with a rounded rectangle
+    (rounded_rect_fit): what a lofted, tapered or sculpted body is built through, a loft section per row, low and high
+    sides kept apart (a mesh that is not symmetric front to back stays so). Rows whose fit is off by more than good_mm
+    at some point are left out and the first such level is returned as "breaks_at": above it the section is not a
+    rounded rectangle (a dished or sloped top cuts it, or a boss joins): model that part as its own feature."""
+    zmin, zmax = float(V[:, axis].min()), float(V[:, axis].max())
+    span = zmax - zmin
+    rows, breaks = [], None
+    for z in np.linspace(zmin + 0.01 * span, zmax - 0.01 * span, n):
+        loops = [L for L in cut(V, F, axis, float(z)) if len(L) >= 8]
+        if not loops:
+            continue
+        f = {"level": round(float(z), 3), **rounded_rect_fit(max(loops, key=lambda L: abs(area2(L))))}
+        if f["max_mm"] > good_mm:
+            breaks = f["level"] if breaks is None else breaks
+            continue
+        if breaks is None:
+            rows.append(f)
+    return {"rows": rows, "breaks_at": breaks}
+
+
 def public(sec: dict) -> dict:
     return {**sec, "loops": [{k: v for k, v in r.items() if not k.startswith("_")} for r in sec["loops"]]}
 
