@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-04T03:52:55Z",
+ "updated": "2026-12-04T06:10:28Z",
  "runs": [
   {
    "date": "2026-12-01T04:19:48Z",
@@ -950,6 +950,82 @@
     "journeys:Windows x64:3/6": "passed",
     "journeys:Windows x64:1/6": "failed"
    }
+  },
+  {
+   "date": "2026-12-04T06:10:28Z",
+   "commit": "c95d1a9c5802d5e692b5be5420dca7d904f73669",
+   "version": "1.1.0",
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/47272022205",
+   "result": "failed",
+   "release": "failed",
+   "release_parts": [
+    "unit",
+    "essentials"
+   ],
+   "systems": {
+    "linux": {
+     "unit": "failed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    },
+    "macos": {
+     "unit": "failed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    },
+    "windows": {
+     "unit": "failed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    }
+   },
+   "shards": {
+    "unit:linux": "failed",
+    "unit:macos": "failed",
+    "unit:windows": "failed",
+    "essentials:Linux x64": "passed",
+    "essentials:macOS arm64": "passed",
+    "essentials:Windows x64": "passed",
+    "journeys:Linux x64:1/6": "missing",
+    "journeys:Linux x64:2/6": "missing",
+    "journeys:Linux x64:3/6": "missing",
+    "journeys:Linux x64:4/6": "missing",
+    "journeys:Linux x64:5/6": "missing",
+    "journeys:Linux x64:6/6": "missing",
+    "journeys:macOS arm64:1/6": "missing",
+    "journeys:macOS arm64:2/6": "missing",
+    "journeys:macOS arm64:3/6": "missing",
+    "journeys:macOS arm64:4/6": "missing",
+    "journeys:macOS arm64:5/6": "missing",
+    "journeys:macOS arm64:6/6": "missing",
+    "journeys:Windows x64:1/6": "missing",
+    "journeys:Windows x64:2/6": "missing",
+    "journeys:Windows x64:3/6": "missing",
+    "journeys:Windows x64:4/6": "missing",
+    "journeys:Windows x64:5/6": "missing",
+    "journeys:Windows x64:6/6": "missing"
+   },
+   "partial": [
+    "essentials:Linux x64",
+    "essentials:Windows x64",
+    "essentials:macOS arm64"
+   ],
+   "carried": {}
   }
  ]
 }
