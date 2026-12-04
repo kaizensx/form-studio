@@ -1,1 +1,1 @@
-flaky retry: test_chat_signin (chat_signin.py) failed again; the first run: FAIL journey_not_signed_in (17.4s)  screenshot: /home/runner/work/_temp/ui-shots/fail-chat_signin-journey_not_signed_in.png  tree: /home/runner/work/_temp/ui-shots/fail-chat_signin-journey_not_signed_in.json
+flaky retry: test_chat_signin (chat_signin.py) failed again; the first run: FAIL journey_not_signed_in (18.0s)  screenshot: /home/runner/work/_temp/ui-shots/fail-chat_signin-journey_not_signed_in.png  tree: /home/runner/work/_temp/ui-shots/fail-chat_signin-journey_not_signed_in.json
