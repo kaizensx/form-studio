@@ -57,14 +57,14 @@ SCHEMA: dict[str, dict] = {
                     ("freerouting", "Freerouting"), ("bambu", "Bambu Studio"), ("orca", "OrcaSlicer"),
                     ("prusa", "PrusaSlicer"), ("superslicer", "SuperSlicer"), ("qidi", "QIDISlicer"),
                     ("elegoo", "ElegooSlicer"), ("snapmaker", "Snapmaker Orca"))},
-    "refine.enabled": {"type": "bool", "tab": "general", "label": "Refine every design after it builds",
-                       "help": "Adds named, reversible refinements (fillet tiers, parting lines, grip zones, materials) "
-                               "as one more revision, kept only when the design's checks still pass. Each one can be "
-                               "undone in the workspace."},
-    "refine.game": {"type": "bool", "tab": "general", "label": "Refine game assets",
-                    "help": "Off by default while game assets are in Beta: a game asset is refined only when you ask "
-                            "for it (Refine again in the workspace). On: every game asset is refined after it builds, "
-                            "like a CAD design."},
+    "refine.enabled": {"type": "bool", "tab": "general", "label": "Refine designs automatically after they build",
+                       "help": "Off by default: nothing is added to a design unless you or the agent pick it (Refine "
+                               "in the workspace shows proposals to apply). On: after every build, refinements that "
+                               "keep every check, the brief's requirements and the faces of the design's own features "
+                               "land as one more revision, each one undoable. Never adds parts or colours on its own."},
+    "refine.game": {"type": "bool", "tab": "general", "label": "Refine game assets automatically",
+                    "help": "Off by default while game assets are in Beta. On, with automatic refinement on: game "
+                            "assets are refined after they build too. Refine in the workspace works either way."},
     "data.dir": {"type": "path", "tab": "general", "label": "Project folder", "restart": True,
                  "help": "Where designs, their history and releases are kept. Takes effect when Form Studio restarts; "
                          "existing projects are not moved."},

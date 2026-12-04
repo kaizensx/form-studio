@@ -45,8 +45,9 @@ concept the person picks.
 7. **Critique.** `critique()` with close-ups, metrics and a checklist; for a design that must look good, score the
    aesthetic items from `render_photo()` pictures. Fix the lowest item and critique again. A briefed design cannot be
    released until its head revision has a critique pass.
-8. **Refinement.** The refinement engine runs after each build and lands one "Refined" revision, kept only when the
-   checks pass and interface faces are unchanged. `refine_design()` reports it, undoes one change or turns it off.
+8. **Refinement, when you choose.** `refine_design(action="propose")` offers measured, drawn refine changes that keep
+   the checks, the brief and the interface faces; the head stays as it is. Apply the ones that serve the design
+   (`action="apply", names=[...]`); `action="undo"` takes one out again.
 
 One request makes one design, and a conversation has one design in front. A second `create_design()` states its
 relation to it: `replaces` (a new revision of it: a better attempt at the same request), `part_of` (one more part

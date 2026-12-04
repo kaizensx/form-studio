@@ -188,7 +188,7 @@ class StudioError(Exception):
 
 def moved_on(p: dict, expect_head, hint: str = "Read the project again, then re-apply your edit.",
              err=None, building: bool = False) -> Exception:
-    """The refusal for a stale expect_head. When every revision after expect_head is background refinement's own
+    """The refusal for a stale expect_head. When every revision after expect_head is automatic refinement's own
     (origin "refine": form/refine), it says so, what refinement changed, and the head to build on, so an agent can
     go on without reading the project again (t11b: "The design moved on: head is r6, not r5", with no word that r6
     was the refinement of its own r5). Refinement stays reversible: refine_design(action="undo")."""
@@ -198,7 +198,7 @@ def moved_on(p: dict, expect_head, hint: str = "Read the project again, then re-
     what = "while this source was building: " if building else ""
     if after and all(str(r.get("origin") or "").startswith("refine") for r in after):
         notes = "; ".join(f"r{r['n']}: {r.get('note') or 'refined'}" for r in sorted(after, key=lambda r: r["n"]))
-        return err(f"The design moved on {what}only by background refinement of your r{expect_head}, now r{head} "
+        return err(f"The design moved on {what}only by automatic refinement of your r{expect_head}, now r{head} "
                    f"({notes}).",
                    f"Nothing else changed. To build on it, call again with expect_head={head}. To drop it first, "
                    f"refine_design(project, action=\"undo\") (then the head is a new revision of your r{expect_head}'s "

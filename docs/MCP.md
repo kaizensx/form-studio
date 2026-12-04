@@ -91,9 +91,9 @@ record of what is known. 3D printing is optional: off unless form_overview says 
 Workflow: form_overview -> create_design from your own code (design_guide), or create_project from a recipe
 (describe_recipe) -> render -> preview_change -> commit_change, or edit_design (ops on one feature or parameter;
 update_design: a whole file) -> get_project (checks, the brief's proof sheet, next actions). Only for purpose "print":
-run_pipeline (exports, print checks, a slice) -> request_release. After a build, background refinement lands as one
-more revision (refine_design undoes it). Rules: design_rules; a failing feature: repair_feature. Background jobs
-(exports, checks, proof): get_job.
+run_pipeline (exports, print checks, a slice) -> request_release. Nothing changes your design unless you ask:
+refine_design(action="propose") offers measured, drawn refine changes; action="apply" lands the ones you pick.
+Rules: design_rules; a failing feature: repair_feature. Background jobs (exports, checks, proof): get_job.
 
 Rules:
 - Units: mm, degrees, grams. Change only parameters get_project lists; commit with expect_head.
@@ -224,7 +224,7 @@ instead.
 | [`update_design`](#update_design) | changes | Replace a design's code as a new revision (history keeps every version). |
 | [`edit_design`](#edit_design) | changes | Edit a design's code by naming what changes: one build, one revision. |
 | [`build_candidates`](#build_candidates) | changes | Build 2-6 versions of a risky design or step at the same time (one kernel worker each), verify and score every one, and report them; you choose which to keep. |
-| [`refine_design`](#refine_design) | changes | Show, rerun, undo or turn off design refinement of a project. |
+| [`refine_design`](#refine_design) | changes | Refine a design when you choose to: candidate refine changes, built and measured, that you pick from. |
 | [`get_design_source`](#get_design_source) | read-only | Get a design's source code: the code a revision was built from (built-in recipes return their recipe file). |
 | [`create_project`](#create_project) | changes | Create a project from a built-in recipe (form_overview lists them: gridfinity_bin, storage_box, pegboard, device_stand, ...). |
 | [`get_project`](#get_project) | read-only | Get a project's state: current revision with every parameter and its provenance, output status (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate and bench link. |
@@ -838,9 +838,10 @@ relation: in Form Studio's chat, when the conversation already has a design in f
 it: "replaces" (a new revision of that design), "part_of" (one more part of that design, e.g. the lid of a
 box), "alternative" (a separate design in its family) or "new" (an unrelated design). One request makes one
 design: use part_of for the parts of one product.
-refine: "auto" (default): after the build, design refinement runs in the background and lands as one more
-revision, "Refined: N changes", each change a named refine feature you can undo (refine_design); "off": not
-for this design; "on": also for a game asset, which is not refined unless asked.
+refine: "off" (default): nothing is added to your design after it builds; when you want refine changes, call
+refine_design(action="propose") and apply the ones you pick. "on": refine this design automatically after
+every build (a background revision "Refined: N changes", kept only when the checks, the brief's requirements
+and the faces of your features hold). "auto": follow the person's Settings (off unless they turned it on).
 preflight: before the kernel is asked for anything, the source is checked without it and every problem comes
 back at once (a constraint its own values violate, a name or keyword build123d and form.craft do not have,
 a parameter that is read but not declared, a Polygon wound clockwise and extruded upward, a thread pair
@@ -996,24 +997,37 @@ sheet: look.
 
 ### `refine_design`
 
-Show, rerun, undo or turn off design refinement of a project. It runs on its own after every build (create_design, update_design,
-add_feature, a kept candidate): named, reversible refine features (fillet tiers, an edge break, a parting
-line, a grip texture, a recessed panel, button pads, ribs; materials and contrast; for game assets cage ops
-such as support loops, panel lines and silhouette breakers), each kept only when the function checks still
-pass, the faces of fit, access, mechanism and interface features are unchanged and the walls hold. What it
-keeps lands as one new revision, "Refined: N changes", each change with its reason and measured change.
-action: "status" (the job's stage and events, and the refine changes the head carries; wait=s waits up to s
-seconds for a running job), "rerun" (refine the head again now), "undo" (feature="refine_..." takes one change
-out, no feature takes all of them out, as a new revision; expect_head guards it), "off" (no automatic
-refinement for this design from now on; "on" turns it back on). Game assets (Beta) are not refined unless
-asked: "on" or "rerun" for this design, or Settings › General › Refine game assets for all. Measures are computed
-heuristics (form/refine/analyze.py); the checks are the kernel's.
+Refine a design when you choose to: candidate refine changes, built and measured, that you pick from.
+Nothing is added to a design unless you (or the person) apply it.
+action:
+  "propose": try each refine operator alone on the head (fillet tiers, an edge break, a parting line, a
+    draft, a knurl or grip zone, a recessed panel, button pads, ribs; materials and contrast; for game assets
+    cage ops) and return the ones that pass every gate (it builds; the checks do not get worse; the faces of
+    fit, access, mechanism and interface features are unchanged; the walls hold; the brief's requirements do
+    not regress). Each proposal: its name, label, reason, the code it adds, the measured change (heuristic
+    deficits, volume, faces, size, thinnest wall, checks) and a picture with the change picked out; one sheet
+    of the head and every proposal is returned to look at. The head does not change. style: a style to work
+    in (neutral, clean_consumer, rugged_tool, scifi_hard_surface, stylised_fantasy, organic); default the
+    brief's own style line, else neutral (no house look).
+  "apply": names=[...] lands exactly those proposals as one new revision "Refined: N changes", each a named
+    refine feature (role="refine"); the proposals must be for the head as it is (else propose again). Several
+    are built and gated together before they land.
+  "undo": feature="refine_..." takes one refine change out, no feature takes all of them out, as a new
+    revision (expect_head guards it).
+  "status": the proposals for the head, the refine changes it carries, and whether automatic refinement is
+    on (wait=s waits for a running job).
+  "on" / "off": automatic refinement for this design: after every build a background job lands what it keeps
+    (stricter: features without a role are frozen too, no parts or paint are added). Off unless the person
+    or you turn it on. "rerun" is an older name for "propose".
+Measures are computed heuristics (form/refine/analyze.py); the checks and the proof sheet are the kernel's.
 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
 | `action` | string |  |
+| `names` | array \| null |  |
 | `feature` | string |  |
+| `style` | string |  |
 | `wait` | number |  |
 | `expect_head` | integer \| null |  |
 

@@ -103,12 +103,13 @@ class Design:
     values: dict = field(default_factory=dict)
     brief: str = ""
     product_class: str | None = None
-    style: str = "clean_consumer"
+    style: str = "neutral"                       # form/refine/styles.py; "neutral" unless the brief or agent sets one
     features: dict = field(default_factory=dict)         # {feature id: {"role", "label", "doc"}} in build order
     frozen_boxes: dict = field(default_factory=dict)     # {frozen feature id: ((x0, y0, z0), (x1, y1, z1))}
     bbox: tuple | None = None                            # ((x0, y0, z0), (x1, y1, z1)) of the whole design
     checks: dict = field(default_factory=dict)           # {check id: status} of the base build (form/checks.py)
     head: int | None = None                              # the revision the source was read from (refine's expect_head)
+    also_frozen: set = field(default_factory=set)        # more frozen features (automatic refinement: the unlabelled)
 
     @property
     def feature_ids(self) -> list[str]:
@@ -116,7 +117,14 @@ class Design:
 
     @property
     def frozen(self) -> set:
-        return {k for k, f in self.features.items() if f.get("role") in FROZEN_ROLES}
+        return {k for k, f in self.features.items() if f.get("role") in FROZEN_ROLES} | (set(self.also_frozen)
+                                                                                          & set(self.features))
+
+    @property
+    def unlabelled(self) -> set:
+        """Features whose source gives no role (the default "structure"): what the agent wrote without saying it
+        may change. Automatic refinement keeps them frozen too (prepare(auto=True))."""
+        return {k for k, f in self.features.items() if f.get("role") != REFINE_ROLE and not f.get("role_given", True)}
 
     @property
     def refined(self) -> list[str]:
@@ -232,8 +240,9 @@ def _const(n) -> Any:
 
 
 def parse_features(source: str) -> dict:
-    """{feature id: {"role", "label", "doc"}} of a FeatureDesign source, in build order (empty when it is not one).
-    Read with ast, so nothing is imported or built."""
+    """{feature id: {"role", "label", "doc", "role_given"}} of a FeatureDesign source, in build order (empty when it
+    is not one). role_given: the source names the role (a feature without one has the default role "structure":
+    automatic refinement treats it as frozen, see unlabelled()). Read with ast, so nothing is imported or built."""
     try:
         tree = ast.parse(source or "")
     except SyntaxError:
@@ -252,7 +261,7 @@ def parse_features(source: str) -> dict:
             nm = target.id if isinstance(target, ast.Name) else getattr(target, "attr", "")
             if nm != "feature":
                 continue
-            meta = {"role": "structure", "label": "", "doc": ""}
+            meta = {"role": "structure", "label": "", "doc": "", "role_given": False}
             stages = False
             if isinstance(d, ast.Call):
                 if d.args:
@@ -260,6 +269,8 @@ def parse_features(source: str) -> dict:
                 for kw in d.keywords:
                     if kw.arg in ("role", "label", "doc"):
                         meta[kw.arg] = _const(kw.value) or meta[kw.arg]
+                    if kw.arg == "role" and _const(kw.value):
+                        meta["role_given"] = True
                     if kw.arg == "stages":
                         stages = bool(_const(kw.value))
             if stages:                                  # a wrapped Recipe (form/refine/adapter.py): its own features
@@ -285,8 +296,9 @@ def declared_features(cls: ast.ClassDef) -> dict:
             kw = {k.arg: _const(k.value) for k in e.keywords if k.arg}
             fid = args[0] if args else kw.get("id")
             if isinstance(fid, str):
+                role = (args[2] if len(args) > 2 else kw.get("role")) or ""
                 out[fid] = {"label": (args[1] if len(args) > 1 else kw.get("label")) or fid,
-                            "role": (args[2] if len(args) > 2 else kw.get("role")) or "structure",
+                            "role": role or "structure", "role_given": bool(role),
                             "doc": (args[3] if len(args) > 3 else kw.get("doc")) or ""}
     return out
 

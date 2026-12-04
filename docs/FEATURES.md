@@ -247,8 +247,8 @@ which is split into parts and rebuilt as CAD with a deviation map per part, labe
   table for it yet. Fixes come ranked as `edit_design` ops. A fix is safe when it moves a free form parameter toward
   the source's limit, stays inside the parameter's range and passes the design's own constraints. `apply=True` keeps
   every safe fix as one revision and scores it again; `undo="<rule>"` or `undo="all"` puts the values back as a new
-  revision. These fixes are their own revision, not part of the background refinement: refinement adds geometry
-  features, and these are parameter values.
+  revision. These fixes are their own revision, not part of refinement: refinement proposes geometry features
+  to pick from, and these are parameter values.
 - **Edits in words.** `intent_edit` turns "a little taller", "20 % wider", "stronger", "lighter" or "height to 50 mm"
   into parameter changes. Walls, ribs and rounds keep their ratio to the size they follow (`keep="sizes"` moves the
   driver alone). Fits, clearances and holes stay unless the words name them, and "lighter" never goes under the

@@ -40,11 +40,11 @@ feature that made it, and derives STEP, STL, checks and pictures from it. The so
    is in the failure-recovery skill.
 8. Worked examples that build: `references/example-recipe.md` (a two-part box written as a Recipe) and
    `references/example-features.md` (a FeatureDesign with one method per feature).
-9. After every build Form Studio refines the design automatically (fillet tiers, edge breaks, parting lines, grip,
-   materials) as one more revision, kept only when the checks still pass and the interface features are unchanged.
-   Give fit, access, mechanism and interface features those roles so they stay exact. `refine_design()` reports the
-   status, takes one change out (`action="undo"`) or turns refinement off. A game asset is not refined unless it is
-   turned on (`action="on"`).
+9. Nothing is added to your design after a build unless you ask. `refine_design(action="propose")` builds candidate
+   refine changes (fillet tiers, an edge break, a grip zone, ribs, ...) that keep the checks, the brief and the faces
+   of fit, access, mechanism and interface features, each measured and drawn; the head stays as it is. Apply only
+   the ones that serve the design (`action="apply", names=[...]`); `action="undo"` takes one out again. Give fit,
+   access, mechanism and interface features those roles so they stay exact.
 10. Before you say it is done: read the result, look at the sheet, measure, read the proof sheet (the
     self-verification skill).
 

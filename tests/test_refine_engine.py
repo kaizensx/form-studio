@@ -314,20 +314,36 @@ class TestSearch(unittest.TestCase):
 
 class TestOptOutsStylesLedger(unittest.TestCase):
     def test_opt_outs(self):
-        self.assertTrue(engine.enabled({}, SOURCE)[0])
-        self.assertFalse(engine.enabled({}, SOURCE, "off")[0])
+        on = {"refine": {"enabled": True}}
+        # automatic refinement is off unless the person turns it on; proposals and an explicit ask always run
+        self.assertFalse(engine.enabled({}, SOURCE)[0])
+        self.assertIn("automatic refinement is off", engine.enabled({}, SOURCE)[1])
+        self.assertTrue(engine.enabled(on, SOURCE)[0])
+        self.assertTrue(engine.enabled({}, SOURCE, "propose")[0])
+        self.assertTrue(engine.enabled({}, SOURCE, "on")[0])
+        self.assertFalse(engine.enabled(on, SOURCE, "off")[0])
         self.assertFalse(engine.enabled({"refine": {"enabled": False}}, SOURCE)[0])
         off = SOURCE.replace('    title, summary', '    refine = False\n    title, summary')
-        self.assertFalse(engine.enabled({}, off)[0])
-        self.assertFalse(engine.enabled({}, "x = 1\n")[0])
+        self.assertFalse(engine.enabled(on, off)[0])
+        self.assertTrue(engine.enabled(on, off, "propose")[0])        # the class stops automatic runs, not proposals
+        self.assertFalse(engine.enabled(on, "x = 1\n")[0])
 
     def test_style_detection(self):
         self.assertEqual(styles.detect("a rugged field tool with a knurled grip"), "rugged_tool")
         self.assertEqual(styles.detect("sci-fi drone armour panel"), "scifi_hard_surface")
         self.assertEqual(styles.detect("a fantasy treasure chest"), "stylised_fantasy")
         self.assertEqual(styles.detect("a soft organic pebble vase"), "organic")
-        self.assertEqual(styles.detect("a thing"), "clean_consumer")
-        self.assertEqual(styles.detect("", "helmet_fullface"), "scifi_hard_surface")
+        # no house look: a style only when one is named, never from a design's name or class
+        self.assertIsNone(styles.detect("a thing"))
+        self.assertEqual(styles.detect("rugged_tool"), "rugged_tool")
+        self.assertEqual(styles.DEFAULT, "neutral")
+        for name in ("Windshield phone holder", "Wooden spoon rest"):          # both got clean_consumer before
+            self.assertEqual(engine.style_of({"name": name, "brief": {"text": "a " + name.lower()}}), "neutral")
+        self.assertEqual(engine.style_of({"design": {"brief": {"style": "rugged, knurled"}}}), "rugged_tool")
+        self.assertEqual(engine.style_of({}, "organic"), "organic")
+        with self.assertRaises(ValueError):
+            engine.style_of({}, "baroque")
+        self.assertEqual(styles.weight(None, "parting_line"), 1.0)          # neutral: no operator favoured
         self.assertEqual(styles.params("rugged_tool", refine.ExampleEdgeBreak())["r"], 0.3)
 
     def test_ledger_file_is_local_and_resets(self):

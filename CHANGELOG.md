@@ -39,6 +39,14 @@
 - set_part_print refuses a part id the design does not have.
 - robot_files: limits= names real moving joints and known keys, takes damping and friction (URDF dynamics, MJCF damping and frictionloss), and flags a missing velocity as well as a missing effort.
 - linkage_synthesis reads a pose's "deg" as its angle (it was solved at 0) and refuses other keys.
+### Refinement is yours to ask for
+
+- Nothing is added to a design behind your back. Automatic refinement after every build is off by default (Settings › General › Designing, "Refine designs automatically after they build"). A settings file that never set it now reads as off; one where you set it keeps your choice.
+- Refine in the workspace (and `refine_design(action="propose")` for an agent) proposes changes to pick from: fillet tiers, an edge break, a draft, a grip zone, ribs and more, each tried alone on the design, built, checked, measured (volume, faces, size, thinnest wall, the checks) and drawn with the change picked out. The design does not change. Tick the ones you want and Apply (`action="apply", names=[...]`) lands exactly those as one revision, each undoable on its own.
+- A proposal is offered only when the checks do not get worse, the faces of fit, access, mechanism and interface features are unchanged, the walls hold, the brief's requirements (the proof sheet) still pass and the measured score improves.
+- When automatic refinement is turned on, it is stricter: features the design gives no role stay exactly as written, it never adds button pads, a recessed panel, a parting line or material colours, and a change that breaks a requirement of the brief is taken out before anything lands.
+- No house look: a refinement style is used only when you or the brief name one (`style=`); a phone holder or a spoon rest is no longer treated as a "clean consumer" product.
+- `create_design(refine=)` now defaults to "off"; "on" turns automatic refinement on for that one design.
 
 ### Boards and their enclosures
 

@@ -104,4 +104,4 @@ False alarms of the new preflight rules on the 67 unmodified exemplars: 0.
 - Most exemplars have few parameters the rules can read (the rule rows are mostly n/a or not checked), so few get a safe fix. That is the honest coverage today, not a ceiling.
 - The repair mutations are synthetic. Real failures written by an agent are more varied; the rewrites cover fillet, chamfer, boolean, loft and shell failures only.
 - Ergonomics is not scored: there is no sourced table of grip sizes or button forces in Form Studio yet.
-- The safe fixes are applied by `design_rules(apply=True)` as their own revision, undoable rule by rule; they do not go through the background refinement job, whose operators add geometry features rather than change parameter values. Folding them in needs a parameter-patch kind of refine operator.
+- The safe fixes are applied by `design_rules(apply=True)` as their own revision, undoable rule by rule; they do not go through refinement, whose operators add geometry features rather than change parameter values. Folding them in needs a parameter-patch kind of refine operator.

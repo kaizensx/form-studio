@@ -61,7 +61,8 @@ TASK_TOOLS: dict[str, Callable[[dict], bool]] = {
     "optimize": lambda a: True,
     "build_candidates": lambda a: True,
     "propose_concepts": lambda a: True,
-    "refine_design": lambda a: _arg(a, "action", "status") == "rerun",       # the action that starts a refinement
+    # the actions that build candidates: propose (and its older name rerun), apply
+    "refine_design": lambda a: _arg(a, "action", "status") in ("propose", "rerun", "apply"),
     "run_pipeline": lambda a: True,
     "commit_change": lambda a: bool(_arg(a, "run", True)),
     "render_photo": lambda a: True,

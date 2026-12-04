@@ -25,10 +25,11 @@ ROUTES FOR GAME ASSETS (design_guide topic "hybrid")
   Styled hard surface: subd_cage, so LODs come from the cage. Creatures and rocks: sculpt_recon, baked down to a low
   poly. Kits and repeated detail: procedural. Parts that must also fit a real object stay kernel.
 
-REFINEMENT (off for game assets unless asked)
-  Automatic refinement (cage ops such as support loops, panel lines and silhouette breakers) does not run on a game
-  asset by default. refine_design(project, action="on") turns it on for one design, action="rerun" runs it once, and
-  Settings › General › Refine game assets ([refine] game = true) turns it on for all of them.
+REFINEMENT (when you ask for it)
+  Refinement (cage ops such as support loops, panel lines and silhouette breakers) does not run on its own.
+  refine_design(project, action="propose") offers candidates, each with a quick bake and the measured change;
+  action="apply", names=[...] lands the ones you pick. Automatic refinement after every build: action="on" for one
+  design, or Settings › General › Refine game assets ([refine] game = true) with automatic refinement on.
 
 Print checks do not apply to a game asset, and nothing is sliced. Until the pipeline is in this build, design the
 object as a 3D model (purpose "model") and export GLB; budgets, LODs, UVs and bakes then wait for it.

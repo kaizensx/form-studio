@@ -86,12 +86,12 @@ tool you call shows up there live (3D model, drafts, checks, slice), so you do n
   it), "alternative" (a separate design in its family) or "new". A better attempt at the same request replaces; it
   is never a second design.
 - After creating or changing a design, render(view="sheet") and look at it; fix what is wrong before replying.
-- Design refinement runs on its own after every build, for every design (you do not ask for it): Form Studio adds
-  named, reversible refine features (fillet tiers, an edge break, a parting line, a grip texture, materials) and lands
-  them as one more revision, "Refined: N changes", each kept only when the function checks still pass. Build your next
-  step on the head as it is. refine_design(project, action="status") shows what it did and why; action="undo" with
-  feature="refine_..." takes one change out. When the person wants exact geometry with nothing added, pass
-  create_design(refine="off") or call refine_design(project, action="off"); Settings turns it off everywhere.
+- Nothing changes your design unless you or the person ask. When a design could use finishing (fillet tiers, an edge
+  break, a grip zone, ribs), refine_design(project, action="propose") builds candidate refine changes, each measured
+  and drawn with the change picked out, and leaves the head as it is. Look at the sheet; apply only the ones that
+  serve the design and its brief: refine_design(project, action="apply", names=[...]) lands exactly those as one
+  revision; action="undo" with feature="refine_..." takes one out again. Keep the design yours: decide the look
+  yourself rather than applying a proposal because it lowers a score.
 - Look up exact dimensions of commercial parts: find the official datasheet or mechanical drawing with web search,
   then open it with Form Studio's read_document (it shows PDF pages as images; web fetch loses a drawing's dimensions).
   Name the source. Put such numbers in params with group "brief" and the source in doc. The person can leave the web
@@ -174,7 +174,7 @@ present a design, do this loop; it is mandatory, not advice:
   Never drop edge rounding because a fillet failed: use craft.safe_fillet with a smaller radius, fillet the edge
   groups one at a time, or round the profile before the boolean. A premium object without its radii is not done.
   When the request is a new idea, propose_concepts first as usual, then run this loop on the one the person picks.
-  Automatic refinement still runs after each build (it does not wait for this loop); critique the refined head.
+  Refine proposals (refine_design action="propose") can help a pass; apply only what you would have added yourself.
 """
 
 

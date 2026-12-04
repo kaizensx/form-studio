@@ -32,4 +32,4 @@ FORM tools: `texture()`, `design_guide()`, `add_feature()`, `edit_design()`, `re
    what the material could hold just to make it visible.
 6. For a print, texture survives only above about two nozzle widths in plan and 0.3 mm in depth.
 
-The automatic refinement can add a grip texture on its own; `refine_design()` reports each change and can undo it.
+`refine_design(action="propose")` can offer a grip texture among its proposals; nothing is added until you apply it, and `action="undo"` takes it out.

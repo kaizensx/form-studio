@@ -116,7 +116,7 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
                    # (form/telemetry.py endpoint(): an address that is not HTTPS is no address)
                    FORM_STATS_ENDPOINT="off", FORM_NO_STATS_THREAD="1",
                    FORM_UITEST_OUT=os.environ.get("FORM_UI_SHOTS") or str(Path(tmp) / "shots"), FORM_REDUCED_MOTION="0",
-                   FORM_REFINE="off",          # design refinement only in the journeys about it (env_extra FORM_REFINE="on")
+                   FORM_REFINE="off",          # design refinement only in the journeys about it (env_extra FORM_REFINE="")
                    PYTHONIOENCODING="utf-8",   # a journey prints → and °: on Windows a pipe is cp1252 otherwise
                    TMPDIR=str(Path(tmp) / "tmp"), TEMP=str(Path(tmp) / "tmp"), TMP=str(Path(tmp) / "tmp"))
         if os.environ.get("FORM_UI_STUDIO_TOML"):      # CI: a studio.toml that pins a slicer and presets for every journey
@@ -450,11 +450,11 @@ class Journeys(unittest.TestCase):
     def test_build_stages(self):            # an agent's build is drawn stage by stage before it is saved, then the saved design
         self.journey("build_stages.py")
 
-    def test_refine(self):                  # a design refined in the background: the panel, its changes, undo one, Settings
-        self.journey("refine.py", env_extra={"FORM_APPEARANCE": "dark", "FORM_REFINE": "on"})
+    def test_refine(self):                  # nothing added after a build; Refine proposes, Apply lands the picked one, undo it, Settings
+        self.journey("refine.py", env_extra={"FORM_APPEARANCE": "dark", "FORM_REFINE": ""})
 
     def test_refine_light(self):            # the same in the light appearance
-        self.journey("refine.py", env_extra={"FORM_APPEARANCE": "light", "FORM_REFINE": "on"})
+        self.journey("refine.py", env_extra={"FORM_APPEARANCE": "light", "FORM_REFINE": ""})
 
     def test_game_asset(self):              # Make it for: Game asset; build in Blender, switch LODs, export for Unreal
         self.journey("game_asset.py", env_extra={"FORM_APPEARANCE": "dark"})
