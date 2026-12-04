@@ -1,0 +1,56 @@
+# A snapshot of the statistics for a bug pass (scripts/telemetry/stats_snapshot.py): reads the Worker's owner routes
+# with TELEMETRY_STATS_TOKEN and adds a summary, with the raw aggregates, as a comment on the issue "stats: snapshots"
+# in the private kaizensx/form-studio-ops (FORM_OPS_TOKEN, Issues: write there). This repository is public and so are
+# its logs: the job prints only "written" or a short reason, and keeps no artifact. Read-only on the statistics.
+# workflow_dispatch runs the copy on the branch picked in the Run workflow menu (dev works too).
+name: Statistics snapshot
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Range in days (7, 30 or 90)"
+        type: choice
+        options: ["30", "7", "90"]
+        default: "30"
+
+permissions: {}
+
+concurrency:
+  group: stats-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    name: Snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Tokens present?
+        id: gate
+        env:
+          HAS_STATS: ${{ secrets.TELEMETRY_STATS_TOKEN != '' }}
+          HAS_OPS: ${{ secrets.FORM_OPS_TOKEN != '' }}
+        run: |
+          if [ "$HAS_STATS" = "true" ] && [ "$HAS_OPS" = "true" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice title=Statistics snapshot::Needs the TELEMETRY_STATS_TOKEN and FORM_OPS_TOKEN secrets."
+            echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+      - name: Snapshot to the operations repository
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          TELEMETRY_STATS_TOKEN: ${{ secrets.TELEMETRY_STATS_TOKEN }}
+          TELEMETRY_ENDPOINT: ${{ vars.TELEMETRY_ENDPOINT }}
+          OPS_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          OPS_REPO: kaizensx/form-studio-ops
+          SNAPSHOT_DAYS: ${{ inputs.days }}
+        run: python scripts/telemetry/stats_snapshot.py

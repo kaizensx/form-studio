@@ -10,6 +10,10 @@
 - The STL, OBJ and GLB of a mesh body with sealed voids (a sheet gyroid with a skin) wind the voids inward. They were wound like the outside, so the file held about three times the part's volume.
 - A design without a STEP because it is a mesh no longer says OpenSCAD made it when a lattice or an imported mesh did.
 
+### Statistics
+
+- The statistics dashboard names Settings pages as 1.1 does (Settings › Agents, Modules, Updates & network…), counting the page ids of earlier versions with the page that holds them now, and the Health page sets error classes side by side for the newest versions. A new Statistics snapshot workflow, run by hand, files the numbers for a bug pass in the private operations repository; its log prints nothing but "written".
+
 ### Tests
 
 - Interface journeys record a slicer, CAD app or viewer the app opens instead of opening it, and close any they open for real when they end (every_action left four PrusaSlicers running on Windows).

@@ -61,6 +61,28 @@ const csvMap = (head, m) => () => [head, ...sorted(m).map(([k, v]) => [k, total(
 const csvBuckets = (m) => () => { const out = [["group", "bucket", "count"]]; for (const [g, by] of entries(m)) for (const [b, n] of entries(by)) out.push([g, b, n]); return out; };
 const opt = (cond, node, title, hint) => (cond ? node : empty(title, hint));
 const OPTIN = "Appears when installs that share statistics send their daily summary.";
+// Settings pages by their names since 1.1.0 (form/app/qml/Form/SettingsPages.js): the ids the app sends stay
+// settings_<page id>; ids of earlier versions are counted with the page that now holds what they meant
+export const SETTINGS_PAGES = { general: "General", chat: "Agents", software: "Modules", printer: "Printing", costs: "Costs",
+  appearance: "Appearance", backups: "Backups", updates: "Updates & network", privacy: "Privacy", about: "About" };
+export const SETTINGS_ALIASES = { agents: "chat", engines: "software", modules: "software", apps: "software", advanced: "about",
+  setup: "software", network: "updates" };
+/** A panel or feature map with every settings_<id> under its current page (counts of older ids added in). */
+export function settingsMerged(m) {
+  const out = {};
+  for (const [k, v] of entries(m)) {
+    const t = k.startsWith("settings_") ? k.slice(9) : null;
+    const key = t === null ? k : `settings_${SETTINGS_ALIASES[t] || t}`;
+    out[key] = (out[key] ?? 0) + total(v);
+  }
+  return out;
+}
+/** "Settings › Agents" for settings_chat (and its older ids); anything else as pretty() writes it. */
+export const panelLabel = (k) => {
+  if (!String(k).startsWith("settings_")) return pretty(k);
+  const t = k.slice(9), id = SETTINGS_ALIASES[t] || t;
+  return `Settings › ${SETTINGS_PAGES[id] || pretty(t)}`;
+};
 const E12 = "Appears when the app sends usage details (plan row E12).";
 
 // ---- marketing snapshots, as series by day ----
@@ -337,6 +359,8 @@ async function healthPage(ctx) {
   const crashes = entries(st.crashes).sort((a, b) => (b[1].n ?? 0) - (a[1].n ?? 0)).slice(0, 15);
   const tools = entries(st.tools).sort((a, b) => b[1].p90 - a[1].p90).slice(0, 12);
   const errs = {}; for (const m of Object.values(st.errors_by_version || {})) for (const [e, n] of entries(m)) errs[e] = (errs[e] ?? 0) + n;
+  const errVers = Object.keys(st.errors_by_version || {}).sort(vcmp).slice(0, 4);
+  const errRows = sorted(errs).slice(0, 15);
   const hw = (field, order) => {
     const m = st.usage?.[field];
     if (!has(m)) return empty("No data yet", E12);
@@ -367,6 +391,9 @@ async function healthPage(ctx) {
       card({ title: "Slowest tools", meta: "p90", csv: () => [["tool", "calls", "failed", "p50 ms", "p90 ms"], ...tools.map(([k, t]) => [k, t.n, t.fail, t.p50, t.p90])],
         body: tools.length ? bars(tools.map(([k, t]) => ({ label: k, value: t.p90, valueText: ms(t.p90), sub: `p50 ${ms(t.p50)} · ${num(t.n)} calls · ${num(t.fail)} failed` }))) : empty("No data yet", OPTIN) }),
       card({ title: "Error classes", csv: csvMap(["error", "count"], errs), body: has(errs) ? bars(rowsOf(errs, 12, (k) => k)) : empty("No data yet", OPTIN) }),
+      card({ title: "Error classes by version", desc: "The newest versions side by side: a class that grows or first shows on a release is where to look.",
+        csv: () => [["error", ...errVers], ...errRows.map(([e]) => [e, ...errVers.map((v) => st.errors_by_version[v]?.[e] ?? 0)])],
+        body: errRows.length ? table(["Error", ...errVers.map((v) => [v, "r"])], errRows.map(([e]) => [e, ...errVers.map((v) => num(st.errors_by_version[v]?.[e] ?? 0))])) : empty("No data yet", OPTIN) }),
       card({ title: "Frame time by hardware class", csv: csvBuckets(st.usage?.frame_ms), body: hw("frame_ms", L.frame), meta: "p95, top 10" }),
       card({ title: "Memory by hardware class", csv: csvBuckets(st.usage?.memory_mb), body: hw("memory_mb", L.memory), meta: "top 10" })),
   ];
@@ -423,11 +450,11 @@ async function usagePage(ctx) {
       simple("Screens and panels", u.screens, E12),
       card({ title: "Time per screen", csv: csvBuckets(screenTime), body: stKeys.length ? stackBars(entries(screenTime).map(([k, by]) => ({ label: pretty(k), parts: stKeys.map((b, i) => ({ key: b, v: by[b] ?? 0, cls: seriesClass(i, b) })) })), { keys: stKeys, keyLabel: (k) => k }) : empty("No data yet", E12) }),
       card({ title: "Session length", csv: csvMap(["bucket", "count"], u.session_length), body: has(u.session_length) ? hist(u.session_length, L.session) : empty("No data yet", E12) }),
-      simple("Feature discovery", u.discovery, E12, pretty, "Features used for the first time."),
+      simple("Feature discovery", settingsMerged(u.discovery), E12, panelLabel, "Features used for the first time. Settings pages by their 1.1 names; older page ids are counted with the page that holds them now."),
       simple("Settings changed", u.settings, E12, (k) => k, "Keys only, never values."),
       simple("Features used", st.features, OPTIN)),
     section("Inside the app", "Panels, modules, speed and machines", null,
-      simple("Panels opened", au.panels, E12),
+      simple("Panels opened", settingsMerged(au.panels), E12, panelLabel, "Settings pages by their 1.1 names; older page ids are counted with the page that holds them now."),
       card({ title: "Module installs", desc: "Installs and updates of modules, by result.",
         csv: () => [["module", ...L.results], ...entries(au.modules).map(([k, r]) => [k, ...L.results.map((x) => r[x] ?? 0)])],
         body: has(au.modules) ? stackBars(sorted(au.modules).slice(0, 14).map(([k, r]) => ({ label: k, parts: L.results.map((x) => ({ key: x, v: r[x] ?? 0, cls: RESULT_CLS[x] })), sub: r.failed ? `${pct(r.failed / total(r))} failed` : null })),

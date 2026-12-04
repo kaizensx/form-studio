@@ -76,7 +76,7 @@ export async function fillSample(env, { days = 75, installs = 90, seed = 7 } = {
         tokens: { [kind]: { [pick(["10k-99k", "100k-999k", "100k-999k"])]: made } },
         // how the app is used (E12), the two optional questions (E16) and problem reports (E11)
         screens: { home: { [pick(["10-60s", "1-5m"])]: 1 }, work: { [pick(["5-30m", "30m-2h", "5-30m"])]: int(1, 2) }, designing: { [pick(["1-5m", "5-30m"])]: 1 } },
-        panels: { [pick(["render", "settings_privacy", "variants", "slicer", "share", "parts"])]: int(1, 3), [pick(["concepts", "compare", "update", "import"])]: 1 },
+        panels: { [pick(["render", "settings_privacy", "settings_chat", "settings_apps", "settings_software", "variants", "slicer", "share", "parts"])]: int(1, 3), [pick(["concepts", "compare", "update", "import"])]: 1 },
         session_length: { [pick(["10-30m", "30-60m", "1-3h", "1-3h", "3-8h"])]: int(1, 2) },
         sessions: { [pick(["1", "1", "2", "3-5"])]: 1 },
         ...(n === start ? { funnel: Object.fromEntries(["app_started", "first_run_shown", "first_run_done", "home_shown", "consent_answered", "first_prompt", "first_design", "first_pass", "first_export", "first_accept"].slice(0, int(6, 10)).map((k) => [k, 1])) } : {}),

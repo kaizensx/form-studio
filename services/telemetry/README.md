@@ -48,8 +48,8 @@ none of the request's headers to the asset store.
 | Overview | Fourteen tiles, each with its 7- and 30-day trend and a sparkline: daily, weekly and monthly active installs, new installs, share rate, crash-free starts, designs accepted, GitHub stars, site visitors, downloads, Discord members, problem reports, sponsors; and NPS (score and the 0–6, 7–8, 9–10 split; answers carry no day, so no trend) |
 | Growth | The funnel (site visitors, downloads, first launches from the anonymous count's first-day flag, new sharing installs, made, accepted, exported) with the conversion at each step; active installs by version and system; version adoption (days to half the active installs); rolling retention and weekly cohorts as a heatmap |
 | Marketing | GitHub (stars, forks, watchers, traffic, clones, referrers, pages, downloads by version, system and asset), the site (visitors, pages, referrers, countries, devices), Discord (members, joins and leaves, messages), sponsors, "how did you hear about us" (`heard_from`), and NPS (`nps`) |
-| Health | Crash-free starts and sessions (`sessions`) per version, failed starts per day, top problems (`crashes`: error, where, kind, count, installs, first and last version, trend; open a row for its own frames, dropped frames, first and last day and systems), the slowest tools (p90), error classes, frame time and memory per hardware class |
-| Usage | Panels opened, module installs by result, start and first-frame time, frame times per screen (p95, with the usual p50), sessions per day, the hardware mix (cores, memory, graphics), the first run step by step, languages (`app_use`, `hardware`, `usage`); screens, time per screen, session length, feature discovery, settings changed, features used, kinds of part, routes and their success, exports, concept picks, slicers, printers, MCP clients, models and effort, cost and tokens |
+| Health | Crash-free starts and sessions (`sessions`) per version, failed starts per day, top problems (`crashes`: error, where, kind, count, installs, first and last version, trend; open a row for its own frames, dropped frames, first and last day and systems), the slowest tools (p90), error classes, and side by side for the newest four versions (`errors_by_version`), frame time and memory per hardware class |
+| Usage | Panels opened (Settings pages by their 1.1 names, `SETTINGS_PAGES` in `dashboard/pages.js`; the ids of earlier versions, such as `settings_apps` and `settings_advanced`, count with the page that holds them now, as `SettingsPages.js` aliases them), module installs by result, start and first-frame time, frame times per screen (p95, with the usual p50), sessions per day, the hardware mix (cores, memory, graphics), the first run step by step, languages (`app_use`, `hardware`, `usage`); screens, time per screen, session length, feature discovery, settings changed, features used, kinds of part, routes and their success, exports, concept picks, slicers, printers, MCP clients, models and effort, cost and tokens |
 | Quality | Tries until a design passes, edits after the agent, time to accept, proof-sheet results, feature failures by error class, retries, and all of it per release |
 | Algorithm | The current pack (date, number, installs and samples behind it, signature), what it learned per kind of part, routes, refine rules and deadlines, the pack-by-pack timeline of what moved (with the samples behind each value), the before and after of each pack (estimated: a correlation, not proof), and the values still short of their samples |
 | Sending | How often copies send each kind (hourly, daily, off), saved and signed with the tuning key; and the versions in use today, with the share on 1.0.1 or later (the first to read the schedule). It only sets the pace of what each person allowed; off always wins in the app |
@@ -102,6 +102,19 @@ npm run dashboard:sample     # made-up numbers from test/sample.js, written only
 ```
 
 Then open http://localhost:8787/dashboard/ with the token `local`. Sample data never goes to the live Worker.
+
+Form Studio Live sends nothing to this service: a remedy shown or pressed is one line in the local log only
+(docs/PRIVACY.md, *Form Studio Live*), so the dashboard has no Live panel. Adding one needs the optional `remedies`
+field of the Live plan (docs/plans/2026-12-04-live-channel.md, section 10) first.
+
+**A snapshot for a bug pass.** `.github/workflows/stats-snapshot.yml` (Actions › Statistics snapshot › Run workflow,
+7, 30 or 90 days) runs `scripts/telemetry/stats_snapshot.py`: it reads `/v1/stats`, `/growth`, `/live` and
+`/algorithm` with `TELEMETRY_STATS_TOKEN` and adds a Markdown summary (starts and sessions by version, top problems,
+error classes by version, slow and failing tools, module installs by result, agents, first run, hardware and systems)
+with the aggregates as compact JSON, as a comment on the issue "stats: snapshots" in the private
+kaizensx/form-studio-ops (`FORM_OPS_TOKEN`, Issues: write). The repository is public and so are its logs: the job
+prints only "written" or a short reason and keeps no artifact. Read it with
+`gh issue view --comments -R kaizensx/form-studio-ops "<number>"`.
 
 ## Marketing numbers
 

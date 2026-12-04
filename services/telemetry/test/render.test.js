@@ -110,6 +110,19 @@ describe("the dashboard in a DOM", () => {
     expect(main.textContent).toContain("NPS (answers)");
   });
 
+  it("names Settings pages as 1.1 does, counting older page ids with the page that holds them now", async () => {
+    const { settingsMerged, panelLabel } = await import("../dashboard/pages.js");
+    const m = settingsMerged({ settings_apps: 2, settings_software: 3, settings_advanced: 1, settings_about: 1, settings_chat: 4, whatsnew: 5 });
+    expect(m).toEqual({ settings_software: 5, settings_about: 2, settings_chat: 4, whatsnew: 5 });
+    expect(Object.keys(m).map(panelLabel)).toEqual(["Settings › Modules", "Settings › About", "Settings › Agents", "whatsnew"]);
+    expect(panelLabel("settings_updates")).toBe("Settings › Updates & network");
+    expect(panelLabel("settings_printer")).toBe("Settings › Printing");
+    const { main } = await render(sample, "health");
+    const c = [...main.querySelectorAll(".card")].find((x) => x.querySelector("h3")?.textContent.startsWith("Error classes by version"));
+    expect(c.querySelector(".empty")).toBeNull();
+    expect([...c.querySelectorAll("th")].length).toBeGreaterThan(1);
+  });
+
   it("shows NPS honestly empty: no score without answers", async () => {
     const { main } = await render(empty, "overview");
     const npsTile = [...main.querySelectorAll(".tile")].find((t) => t.querySelector(".k").textContent === "NPS");
