@@ -9,6 +9,20 @@ Screenshots:
 
 QML paths below are relative to `form/app/qml/Form/` in the repo.
 
+## Built for 1.1.0 (2026-12-04)
+
+Direction A with B's status strip, as recommended below, is in the tree. Each step of §5:
+
+| Step | State | Where |
+|---|---|---|
+| 1. Remove duplicates | done | no Engines on General, no agent rows on Modules; agent Install in place; every Use switch labelled; printing rows only with printing on |
+| 2. Components | done | `Plate.qml`, `Line.qml`, `SettingsGroup.qml`, `StateRow.qml` (the one row grammar), `ModuleRow.qml`; one file per page (`Settings<Page>.qml`), `SettingsSheet.qml` the frame |
+| 3. Modules page | done | sections, filter (All, Installed, Updates, Needs attention) and name filter, row detail, plan banner, health line, `StatusStrip.qml`, Remove everything at the foot; `state`, `reason`, `installed_by` from `form/installer.py` |
+| 4. Agents page | done | one list with the chat switch first, Connected apps, What agents may do; `chat.cli` and `chat.ask_timeout_s` on Agents |
+| 5. Updates & network; Advanced dissolved | done | plan and health on Modules, this computer on About, Advanced rows on Printing, Privacy and About; old page ids open the new page (`Store.openSettings`) |
+| 6. Search | done | `SettingsPages.js` is the one table of pages, groups and actions; a result opens its row, lit |
+| 7. Docs, copy and isolation | done | `docs/APP.md` Settings and its pictures, `IA.md`, every "Settings › …" string, `settings_tour.py`, journeys on `FORM_APPS_HOME` |
+
 ## 1. Audit
 
 The owner is right, and the cause is structural. The same installable things appear in four places with four row layouts and about a dozen state words. Page heights below are at 1440x900, where one view is 778 px.

@@ -191,6 +191,12 @@ lock's SHA-256 and size; each tag's `lock.json` against the index's SHA-256; the
 against its `.sha256`. The result goes to `status/mirror.json` on `ci-assets`; a failure is posted in Discord #github and
 as an issue on `kaizensx/form-studio-ops`.
 
+**Form Studio Live at a release.** The release job writes the tagged code's surface manifest
+(`scripts/live/surface.py`) to `live/surfaces/<version>.json` on `main`, so a pack is checked against what that
+version has. A new minor version needs its own line, `live/lines/<X.Y>/line.json` with `{"app": {"min": "X.Y.0",
+"below": "X.Y+1.0"}}`, before its first pack. Live content is published only by the `live-publish` workflow, after
+the owner approves its run; a release never publishes it ([live/README.md](../live/README.md)).
+
 **The Status page** (`/status/` on the website). The current release and the next version (the one dev carries), the last nightly
 result per system, the compatibility summary per Form Studio version and the mirror's health, from
 `status/status.json` (`scripts/ci/status_data.py refresh`). The site is rebuilt when the nightly run or the mirror

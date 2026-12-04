@@ -1340,6 +1340,15 @@ Measurements from a printed coupon calibrate the printer profile and are reused 
   it has left, waits while hovered or focused, is announced to screen readers and is reached with F6.
 - **Installs from the row.** Install starts on the first press; its log opens directly under the row, and the page
   stays where it was.
+- **One row for anything with a state.** Modules, apps, slicers, mesh generators, agents, providers and connected apps
+  read the same way: where it stands as a tag (Installed, Not installed, Update available, Sign in needed, Ready),
+  the one thing to do now, and the rest behind a chevron (Remove… says how much it frees).
+- **Remove everything Form Studio installed.** At the foot of Settings › Modules: every module, data set and program
+  copy Form Studio downloaded, with its size, and the apps its tools are taken out of. Your designs, settings and own
+  programs stay.
+- **Form Studio Live.** Once a day a small signed file explains known errors where they appear, tagged *updated
+  guidance*, with one button that opens the right place. Nothing about you is sent, anything that does not verify is
+  ignored, and Settings › Updates & network or `form live off` turns it off.
 - **A theme from three colours, and high contrast.** Settings › Appearance › Theme makes every colour from a room, a
   text and an accent colour, each contrast checked and listed. High contrast gives black and white with solid panes.
 - **Sound, off by default.** Six short sounds, each with one meaning (a pick lands, done, waiting for you, a result

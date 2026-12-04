@@ -5,9 +5,8 @@ foot is written by `python scripts/status.py` from git and must never be edited 
 [WORKFLOW.md](WORKFLOW.md); the plan is [plans/2026-11-27-beyond-studio.md](plans/2026-11-27-beyond-studio.md);
 what the window shows is direction I's table, [design/directions/i/IA.md](design/directions/i/IA.md) (*Built so far*).
 
-Last read by hand: 2026-12-02, the launch fixes merged into `dev` (`launch-fix-fcstd-onebody` with
-`launch-mcp-usability`, `launch-fcstd-lint`, `launch-drawing-reader`, `launch-fix-slides`, `launch-fix-workspace-freed`,
-`launch-bench-harness`, `cadbench-run`), 185 MCP tools; version `1.0.0`, not yet tagged (docs/plans/2026-12-01-launch-1.0.md).
+Last read by hand: 2026-12-04, release 1.1.0 prepared on `rel-110` (the 1.0.4 bug pass, the Settings redesign,
+Form Studio Live and the speed fixes, all merged), 185 MCP tools; version `1.1.0`, not yet tagged.
 
 ## Waves
 
@@ -110,7 +109,9 @@ where it is written; the source is the record, this list is the index.
   over 1.0.1, the 1.0.2 updater (first real run: 1.0.2 to 1.0.3 in the app), the start window, long messages over
   stdin, the sign-in terminal, Antigravity CLI, the Windsurf and VS Code configs, the setup failure card. Agents
   run live only with Claude Code and Codex (the 1.0.3 agent audit). PETG and ASA have no sourced Poisson's ratio.
-  Next: a bug-fix release from the full Nightly on `v1.0.3`.
+- **Release 1.1.0 (2026-12-04), prepared, not tagged:** the bug pass, Settings in ten pages, Form Studio Live (off
+  until the first signed index is published; line `live/lines/1.1` holds its first remedies) and the speed fixes.
+  The Windows note for 1.0.0 and 1.0.1 (install with the setup once) is in its changelog section.
 - **Untracked in the main checkout, in no commit on any branch:** `scripts/ui_headless.sh` and
   `scripts/headless/Dockerfile` (2026-11-25; journeys on a virtual screen in a Linux container). Commit them on a
   branch or delete them on purpose.

@@ -65,7 +65,7 @@ grid and its outline ease in, and leave on the way back. Home, cards and Designi
 
 ## Appearance
 
-Two appearances, one design: the dark studio (the default) and paper (light). Settings › General ›
+Two appearances, one design: the dark studio (the default) and paper (light). Settings ›
 Appearance chooses Dark, Light or Match system. Every colour token is a pair, so a screen that uses only tokens is
 right in both; a hard-coded colour is a bug.
 

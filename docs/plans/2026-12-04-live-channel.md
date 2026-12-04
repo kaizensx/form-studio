@@ -37,6 +37,8 @@ Tests: `tests/test_live_{verify,fetch,remedy,build,overlay}.py`, the journey `in
   only, kind `live`.
 - `backport.py`, the per-tag test runs in `live-publish.yml` and a generic `StudioError.public()` hook are not done.
 - The `every_action` journey was not extended for the remedy buttons; `install_remedy.py` covers the setup card.
+- Content: `live/lines/1.1/remedies/` holds the first remedies (Gemini quota on a personal account, a module's
+  download source down). Nothing is published until the owner approves the first `live-publish` run.
 
 ## 1. Goals and non-goals
 
@@ -157,7 +159,7 @@ New package `form/live/` (stdlib only, importable by the MCP server and the CLI)
 - **Cache:** `<data>/.live/index.json` (envelope + `fetched` + `tried` + etag), `<data>/.live/pack-<sha>.json`, `<data>/.live/state.json` (highest serial seen). Writes go through tmp + `os.replace` (`tuning.py:209-211`). The previous pack is kept for one cycle.
 - **Read path:** `live.pack(cfg)` re-verifies the index signature, expiry, serial and pack SHA on load, memoised by `(path, mtime, day)` as at `tuning.py:246-259`. Pure-Python verify is slow, so the memo matters. The MCP server process reads the cache only and never fetches.
 - **Fallback:** missing key, off switch, offline, bad signature, lower serial, expired, revoked, no matching entry, hash mismatch or a parse error all yield `pack() is None`, and every hook returns bundled data. Hooks wrap the overlay call in `try/except Exception`.
-- **Status:** `GET /api/live` returns `{enabled, serial, issued, expires, source: "live"|"bundled", sections, why}`, shown as one line in Settings › Setup & Updates.
+- **Status:** `GET /api/live` returns `{enabled, serial, issued, expires, source: "live"|"bundled", sections, why}`, shown as one line in Settings › Updates & network.
 - **Local kill:** `FORM_NO_LIVE=1`, `[updates] live = false`, and per section `[live] guidance = false`, and so on. `form live status|refresh|off` in the CLI.
 
 ## 6. How each content kind overrides bundled data

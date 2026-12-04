@@ -49,6 +49,7 @@ form chat "Make the base 92 mm deep" --project phone-stand --agent codex
 | `form secrets status \| set NAME \| clear NAME` | Agent keys such as `gemini_api_key`, read from a hidden prompt |
 | `form providers list \| add URL [--name N] [--no-key] \| edit ID \| test ID [--model M --tools\|--images] \| remove ID` | Model providers added by address: format and models detected; the key is read from stdin or a hidden prompt, never an argument |
 | `form update` | Is there a newer version (`--check` prints JSON; `--install` installs it) |
+| `form live status\|refresh\|off\|on` | Form Studio Live, the daily signed explanations for known errors and guidance fixes: what is in use, fetch now, or turn it off or on (`FORM_NO_LIVE=1` also turns it off) |
 | `form capabilities [on\|off <id>]` | What Form Studio is set up for (core, parts, mesh, render, exchange, print); off never uninstalls |
 
 ## Start a design
