@@ -138,6 +138,37 @@ SHORT_KEEP = ("verdict", "blocking", "done", "open", "project", "name", "head", 
               "recovered")
 
 
+#: get_project lists this many parameters; the rest are one get_result away (a design with hundreds of parameters spent most of
+#: its get_project result on the list)
+PARAMS_SHOWN = 24
+
+
+def compact_parameters(st, pid: str, d: dict, rest: str, limit: int = PARAMS_SHOWN) -> dict:
+    """The digest with its parameters summarised when there are more than `limit`: the ones changed from their
+    default or given a source (measured, specified, calibrated) first, then the rest in order up to `limit`, and
+    "parameters_more" saying how many are left and the call (`rest`) that reads them all."""
+    params = d.get("parameters") or {}
+    if len(params) <= limit:
+        return d
+    p = st.load(pid)
+    recipe, head = st.recipe(p), st.rev(p)
+
+    def changed(k: str) -> bool:
+        try:
+            sp = recipe.spec(k)
+        except KeyError:
+            return True
+        src = (head["provenance"].get(k) or {}).get("source", "assumed")
+        return head["values"].get(k) != sp.default or src not in ("assumed", sp.provenance)
+    first = [k for k in params if changed(k)]
+    shown = (first + [k for k in params if k not in first])[:limit]
+    out = {k: ({n: params[n] for n in shown} if k == "parameters" else v) for k, v in d.items()}
+    out["parameters_more"] = {"shown": len(shown), "of": len(params), "changed_or_sourced": len(first),
+                              "order": "changed from the default or given a source first, then in order",
+                              "all": rest}
+    return out
+
+
 def short(d: dict) -> dict:
     """A build tool's default result: the verdict, what blocks, the checks that did not pass, the proof sheet and the
     design's id and head, in a few hundred bytes instead of the whole digest (P9: an agent that builds forty times

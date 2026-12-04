@@ -1202,7 +1202,7 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RW, structured_output=False)
     async def critique(project: str, notes: str = "", reads_as: str = "", product_class: str = "",
-                       aesthetic: dict[str, float] | None = None, ctx: Context = None) -> list:
+                       aesthetic: dict[str, float] | None = None, full: bool = False, ctx: Context = None) -> list:
         """Critique a design with close-ups and metrics. Stage 5: look closely and measure. Returns a close-up render of each feature, computed metrics (smallest
         fillet, sharp-edge fraction, symmetry, proportions, surface mix, sliver faces, planned features missing, folds
         in lofted skins, wall thickness by rays with break-through spots, silhouette kinks) and a checklist to answer
@@ -1217,7 +1217,9 @@ def build() -> MCPServer:
         something beautiful, at least twice.
         All of it is heuristic evidence: numbers to prompt a look, not a verdict. Records one critique pass for the
         head revision (with your notes: what you saw, what you will change); a briefed or planned design cannot be
-        released before its head revision has one."""
+        released before its head revision has one.
+        The first pass in a session is whole; a later pass on the same design says only what changed since the last
+        one ("since_last_pass" names what did not and the get_result call for the whole pass). full=true: whole."""
         st = studio()
         from . import critique as crit
         r = await _run(crit.run, st, project, notes, reads_as, product_class or None, aesthetic or None)
@@ -1225,7 +1227,11 @@ def build() -> MCPServer:
         out: list = []
         if r.get("closeups"):
             out.append(Image(path=r["closeups"]))
-        out.append(json.dumps({k: v for k, v in r.items() if k != "closeups"}, indent=1, default=str))
+        body = {k: v for k, v in r.items() if k != "closeups"}
+        from . import mcp_budget
+        body = mcp_budget.pass_delta(f"critique:{project}", body, full=full,
+                                     always=("project", "rev", "aesthetic_passes", "recorded", "next"))
+        out.append(json.dumps(body, separators=(",", ":"), ensure_ascii=False, default=str))
         return out
 
     @mcp.tool(annotations=RW)
@@ -2087,11 +2093,21 @@ def build() -> MCPServer:
         return await _run(digest, st, p["id"])
 
     @mcp.tool(annotations=RO)
-    async def get_project(project: str) -> dict:
-        """Get a project's state: current revision with every parameter and its provenance, output status (current/stale/failed/missing),
-        checks, fit model, next best actions, simulated slice, file paths, release gate and bench link."""
+    async def get_project(project: str, full: bool = False) -> dict:
+        """Get a project's state: current revision with its parameters and their provenance, output status
+        (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate
+        and bench link. A design with many parameters lists the first 24 (those changed from their default or given a
+        source first); "parameters_more" names the get_result call that reads them all. full=true lists every one."""
         st = studio()
-        return await _run(digest, st, project)
+        d = await _run(digest, st, project)
+        if full:
+            return d
+        from . import mcp_budget
+        from .digest import PARAMS_SHOWN, compact_parameters
+        if len(d.get("parameters") or {}) <= PARAMS_SHOWN:
+            return d
+        rid = mcp_budget.keep(d)
+        return await _run(compact_parameters, st, project, d, f"get_result(id='{rid}', path='parameters')")
 
     @mcp.tool(annotations=RW)
     async def verify(project: str, wait_s: float = 90.0) -> dict:

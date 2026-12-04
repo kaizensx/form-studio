@@ -112,6 +112,48 @@ def poll_delta(name: str, args: dict, out: dict) -> dict:
     return delta
 
 
+def _delta(prev: Any, now: Any, depth: int) -> tuple[Any, bool]:
+    """(what changed in `now` since `prev`, whether anything did): dicts key by key down to `depth` levels, anything
+    else whole."""
+    if prev == now:
+        return None, False
+    if depth > 0 and isinstance(prev, dict) and isinstance(now, dict):
+        out = {}
+        for k, v in now.items():
+            d, ch = _delta(prev.get(k, _MISSING), v, depth - 1) if k in prev else (v, True)
+            if ch:
+                out[k] = d
+        gone = [k for k in prev if k not in now]
+        if gone:
+            out["_gone"] = gone
+        return out, True
+    return now, True
+
+
+_MISSING = object()
+
+
+def pass_delta(key: str, out: dict, full: bool = False, always: tuple = ()) -> dict:
+    """A repeated pass of the same work (a critique of the same design) as what changed since the last pass, two
+    levels deep: a metric that moved is said, the ones that did not are named. The first pass, and full=True, are
+    whole; the whole pass stays readable with get_result."""
+    with _lock:
+        prev = _polls.get("pass:" + key)
+        _polls["pass:" + key] = out
+    if full or not isinstance(prev, dict):
+        return out
+    rid = keep(out)
+    delta, _ = _delta(prev, out, 2)
+    delta = delta if isinstance(delta, dict) else {}
+    res = {k: out[k] for k in always if k in out}
+    res.update({k: v for k, v in delta.items() if k not in res})
+    res["since_last_pass"] = {"unchanged": [k for k in out if k not in delta and k not in always],
+                              "whole_pass": f"get_result(id='{rid}')",
+                              "note": "Only what changed since the last pass of this design is shown; within "
+                                      "metrics and aesthetic only the entries that changed."}
+    return res
+
+
 def _item_key(x: Any) -> str:
     if isinstance(x, dict):
         x = {k: x.get(k) for k in ("rule", "kind", "feature", "message", "id", "label") if k in x} or x

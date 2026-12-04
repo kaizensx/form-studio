@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Every argument is read strictly, at the door
+
+- Every tool's objects, lists and choices are checked before anything opens (form/argcheck): a key, value or list element a tool would not use is refused by name with the accepted ones, closest first. tests/test_no_silent_keys.py probes every such argument of every tool and runs with no expected failures; names only a design knows (parameters, parts, joints) are refused by the tool itself and probed on a real design.
+- `get_project` lists at most 24 parameters, the ones changed from their default or given a source first; `parameters_more` names the get_result call for the rest (`full=true` lists all). A 252-parameter design's result went from 7,879 to 2,257 characters (compact JSON, measured).
+- A second `critique` of the same design in a session says only what changed since the last pass (metrics and aesthetic scores entry by entry); `since_last_pass` names what did not and the get_result call for the whole pass (`full=true`: whole).
+
 - STEP AP242 PMI: a datum that no tolerance references now passes its read-back check. OCCT writes it (datum feature on its face, then the datum), but its reader brings a datum in only through a tolerance's datum system, so `export_pmi` said "not in the file" for a datum that was there. The check now reads such a datum from the file's own STEP entities, with its face.
 
 ### A design opens promptly while background work runs
