@@ -153,12 +153,15 @@ class RecipeBook(dict):
 
 
 _book = None
+_book_store = None
 
 
 def resolve(recipe_id: str) -> Recipe:
-    """Used by the kernel worker; FORM_SOURCES is set by the Studio before the worker starts."""
-    global _book
-    if _book is None:
-        store = _os.environ.get("FORM_SOURCES")
-        _book = RecipeBook(_Path(store) if store else None)
+    """Used by the kernel worker; FORM_SOURCES is set by the Studio before the worker starts. The book follows
+    FORM_SOURCES: a process that opens a second Studio (another data folder) resolves its sources from that one's
+    store, not from the first store it ever read (brepstore and featureprog read the variable on every call too)."""
+    global _book, _book_store
+    store = _os.environ.get("FORM_SOURCES")
+    if _book is None or store != _book_store:
+        _book, _book_store = RecipeBook(_Path(store) if store else None), store
     return _book[recipe_id]

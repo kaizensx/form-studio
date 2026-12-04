@@ -891,8 +891,14 @@ class StudioEvaluator(Evaluator):
             except Exception as e:                               # noqa: BLE001 - a candidate that cannot be measured
                 results[i] = Evaluation(ok=False, error=f"{type(e).__name__}: {e}"[:300])
         pool = getattr(self.st.kernel, "size", 1)
-        with ThreadPoolExecutor(max_workers=max(1, min(len(sources), pool))) as ex:
-            list(ex.map(one, range(len(sources))))
+        try:
+            with ThreadPoolExecutor(max_workers=max(1, min(len(sources), pool))) as ex:
+                list(ex.map(one, range(len(sources))))
+        except RuntimeError as e:
+            # the process is exiting while a background refinement still runs (this is a daemon thread): no more
+            # candidates can start, and nobody waits for the batch; what did not build stays "over the time budget"
+            if "interpreter shutdown" not in str(e):
+                raise
 
 
 def prepare(st, pid: str, refine=None, style: str | None = None,

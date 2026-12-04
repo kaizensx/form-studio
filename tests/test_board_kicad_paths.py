@@ -97,6 +97,18 @@ class PinnedCopy(unittest.TestCase):
     """library_dirs and the symbol libraries with Form Studio's own copy in the modules folder, per layout."""
 
     def setUp(self):
+        # the lock pins KiCad only where KiCad publishes a file (macOS, Windows; Linux installs it from Flathub or the
+        # distribution: the lock's "missing"), so the pinned copy is read as on a platform that has one, on any runner
+        real = lock.platform_key
+        here = real()
+        pinned_on = list((lock.app("kicad") or {}).get("platforms") or {})
+        if not pinned_on:
+            self.skipTest("this lock pins no KiCad")
+        plat = here if here in pinned_on else pinned_on[0]
+        self.plat = mock.patch.object(lock, "platform_key",
+                                      lambda os_name=None, machine=None: real(os_name, machine)
+                                      if (os_name or machine) else plat)
+        self.plat.start()
         self.tmp = tempfile.TemporaryDirectory()
         self.mods = Path(self.tmp.name).resolve() / ".modules"
         self.env = mock.patch.dict(os.environ, {"FORM_MODULES_DIR": str(self.mods), "FORM_KICAD_CLI": "",
@@ -108,6 +120,7 @@ class PinnedCopy(unittest.TestCase):
         self.cfg = {"data": {"dir": self.tmp.name}}
 
     def tearDown(self):
+        self.plat.stop()
         self.env.stop()
         self.tmp.cleanup()
 

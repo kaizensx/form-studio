@@ -663,10 +663,12 @@ class ApplyAndRollback(Base):
         got = appupdate.prepare(self.cfg, info)
         d = Path(self.cfg["data"]["dir"]) / ".updates"
         self.assertTrue((d / "pending.json").exists())
-        (d / "previous.json").write_text(json.dumps({"version": "1.1.0", "folder": str(self.tmp),
-                                                     "replaced_by": "1.2.0"}), encoding="utf-8")
+        # two versions that are not the one running, whatever it is (the app's own version moves at every release)
+        older, newer = [v for v in ("0.0.1", "0.0.2", "0.0.3") if v != updates.__version__][:2]
+        (d / "previous.json").write_text(json.dumps({"version": older, "folder": str(self.tmp),
+                                                     "replaced_by": newer}), encoding="utf-8")
         self.assertIsNotNone(appupdate.status(self.cfg)["pending"])                    # made by this version: kept
-        self.assertIsNone(appupdate.status(self.cfg)["previous"])                       # 1.2.0 is not running: cleared
+        self.assertIsNone(appupdate.status(self.cfg)["previous"])                       # newer is not running: cleared
         self.assertFalse((d / "previous.json").exists())
         with mock.patch.object(updates, "__version__", "0.0.1"):                       # replaced by hand since
             self.assertEqual(appupdate.reconcile(self.cfg), ["pending"])

@@ -312,6 +312,17 @@ def defaults(cfg: dict, agent_status: list[dict] | None = None) -> dict:
     return {"agent": agent, "model": model, "effort": effort}
 
 
+def _statuses(ads: list, cfg: dict) -> list[dict]:
+    """Each agent's status, at once: a CLI agent asks its program (`claude --help`, `gemini models`, npm's prefix),
+    about a second each where a program starts slowly (Node on Windows), and one after the other they added up to
+    ten seconds before Chat could say anything. In the adapters' order."""
+    if len(ads) < 2:
+        return [a.status(cfg) for a in ads]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(8, len(ads)), thread_name_prefix="agent-status") as ex:
+        return list(ex.map(lambda a: a.status(cfg), ads))
+
+
 def status(cfg: dict) -> dict:
     c = cfg.get("chat", {})
     on = c.get("enabled", True)
@@ -327,7 +338,7 @@ def status(cfg: dict) -> dict:
         learned, recent = Learned(Path(cfg["data"]["dir"])), Recent(Path(cfg["data"]["dir"]))
         learned.seed()
         recent.seed(learned)                              # before the statuses: a provider's Default is its last-used model
-    ags = [a.status(cfg) for a in ads]
+    ags = _statuses(ads, cfg)
     if learned is not None:
         ags = [learned.decorate(a, recent) for a in ags]
     d = defaults(cfg, ags)

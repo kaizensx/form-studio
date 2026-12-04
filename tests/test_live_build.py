@@ -182,7 +182,8 @@ class Line(unittest.TestCase):
         r = run("scripts/live/keygen.py", "--kind", "live", "--out", str(out))
         self.assertEqual(r.returncode, 0)
         self.assertNotIn(out.read_text().strip(), r.stdout)                   # the private key is never printed
-        self.assertEqual(out.stat().st_mode & 0o777, 0o600)
+        if os.name == "posix":                                                # Windows keeps no POSIX mode bits
+            self.assertEqual(out.stat().st_mode & 0o777, 0o600)
         self.assertNotEqual(run("scripts/live/keygen.py", "--kind", "live", "--out", str(out)).returncode, 0)
 
     def test_surface_script(self):

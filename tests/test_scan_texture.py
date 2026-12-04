@@ -19,6 +19,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))      # tests/machine.py: how fast this machine is, for the timed tests
 TMP = tempfile.mkdtemp(prefix="form-scan-texture-")
 atexit.register(shutil.rmtree, TMP, True)
 os.environ["FORM_DATA"] = TMP
@@ -183,7 +184,11 @@ class Texture(unittest.TestCase):
         t = time.monotonic()
         r = texturing.on_mesh(p, "hex", 0.3, 3.0, pick_points=[[10, 10, 8]])
         self.assertTrue(r["audit"]["printable"], r["audit"]["why_not"])
-        self.assertLess(time.monotonic() - t, 60)
+        # about 27 s on the reference machine (1.17 million triangles checked twice for crossings); the limit is
+        # per machine (tests/machine.py), as a CI runner is two to four times slower at the same code
+        import machine
+        took, k = time.monotonic() - t, machine.speed()
+        self.assertLess(took, 60 * k, f"{took:.0f} s at machine speed {k:.2f}")
 
     def test_too_fine_a_texture_is_refused_with_the_scale_that_fits(self):
         V, F = box(200, 200, 200, n=2)

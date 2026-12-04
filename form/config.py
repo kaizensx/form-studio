@@ -157,9 +157,9 @@ def read_file(path: Path) -> tuple[dict, str | None]:
     A byte order mark (Notepad's "UTF-8 with BOM", PowerShell 5's Set-Content -Encoding UTF8) is read past."""
     try:
         raw = Path(path).read_bytes()
-    except IsADirectoryError:
-        return {}, f"{path} is a folder, not a settings file; Form Studio started on its defaults."
     except OSError as e:
+        if isinstance(e, IsADirectoryError) or Path(path).is_dir():     # Windows says "Permission denied" for a folder
+            return {}, f"{path} is a folder, not a settings file; Form Studio started on its defaults."
         return {}, f"{path} could not be read ({e.strerror or e}); Form Studio started on its defaults."
     try:
         text = raw.decode("utf-8-sig")

@@ -317,7 +317,8 @@ class RemoveAnAgent(unittest.TestCase):
                                              f'Remove-Item -Recurse -Force "{home / ".local" / "share" / "claude"}"'])
             agy = home / "AppData" / "Local" / "agy" / "bin" / "agy"
             r = u("antigravity", str(agy), "linux")
-            self.assertEqual(r["commands"][0], f"rm -f {agy}")
+            # quoted for the shell (a Windows temp path, as on CI, has backslashes, which a POSIX shell would eat)
+            self.assertEqual(r["commands"][0], f"rm -f {__import__('shlex').quote(str(agy))}")
         self.assertIn("url", u("claude", "D:/Tools/claude.exe", "win32"))    # not where its installer puts it: the guide
 
 

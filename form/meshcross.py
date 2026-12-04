@@ -101,6 +101,8 @@ def crossing(V: np.ndarray, F: np.ndarray, subset: np.ndarray | None = None, dea
     c0 = max(float(np.percentile(ext[take], 25)), size * 1e-6, 1e-9)
     level = np.maximum(np.ceil(np.log2(np.maximum(ext / c0, 1.0))), 0).astype(np.int64)
     base = lo.min(0) - eps
+    lo_a = [np.ascontiguousarray(lo[:, a]) for a in range(3)]      # the box test reads one axis at a time
+    hie_a = [np.ascontiguousarray(hi[:, a] + eps) for a in range(3)]
     levels = sorted(set(level[take].tolist()))
     hits, tested, cand, done = [], 0, 0, 0
     complete = True
@@ -139,8 +141,9 @@ def crossing(V: np.ndarray, F: np.ndarray, subset: np.ndarray | None = None, dea
             # counted in the cell of the overlap's low corner only
             ok = (level[i] < L) | (i < j)
             i, j, ck = i[ok], j[ok], ck[ok]
-            ok = np.all((lo[i] <= hi[j] + eps) & (lo[j] <= hi[i] + eps), axis=1)
-            i, j, ck = i[ok], j[ok], ck[ok]
+            for a in range(3):          # one axis at a time, on contiguous columns: most pairs leave at the first
+                ok = (lo_a[a][i] <= hie_a[a][j]) & (lo_a[a][j] <= hie_a[a][i])
+                i, j, ck = i[ok], j[ok], ck[ok]
             oc = np.floor((np.maximum(lo[i], lo[j]) - base) / cell).astype(np.int64)
             ok = ((oc[:, 0] * dims[1] + oc[:, 1]) * dims[2] + oc[:, 2]) == ck
             i, j = i[ok], j[ok]

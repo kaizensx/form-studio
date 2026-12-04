@@ -174,6 +174,16 @@ class OneBuild(unittest.TestCase):
         self.assertGreaterEqual(before, 3)
         self.assertEqual(len(list(d.glob("*.bin"))), 2)
 
+    def test_sources_resolve_from_the_store_the_environment_names_now(self):
+        """A process that resolved a source from one store and then opens a Studio on another (a second data
+        folder; test modules sharing a shard) resolves the new store's sources, not a stale book's."""
+        kernel.resolve(RID)
+        other = Path(tempfile.mkdtemp(prefix="form-brepstore-other-"))
+        self.addCleanup(shutil.rmtree, other, True)
+        rid = store_source(other / ".sources", BORED.replace("Bored block", "Bored block, elsewhere"))
+        os.environ["FORM_SOURCES"] = str(other / ".sources")
+        self.assertEqual(kernel.resolve(rid).title, "Bored block, elsewhere")
+
 
 class Deadlines(unittest.TestCase):
     def test_deadline_follows_the_predicted_build(self):

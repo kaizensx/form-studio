@@ -34,7 +34,7 @@ def _candidates() -> list[str]:
         apps = ["/Applications/KiCad/KiCad.app"] + sorted(glob.glob("/Applications/KiCad*/KiCad.app"), reverse=True) + \
             sorted(glob.glob("/Applications/KiCad*.app"), reverse=True) + \
             sorted(glob.glob(str(Path.home() / "Applications" / "KiCad*" / "KiCad.app")), reverse=True)
-        return [str(Path(a) / "Contents/MacOS/kicad-cli") for a in apps]
+        return [f"{a}/Contents/MacOS/kicad-cli" for a in apps]       # a macOS path, written as one (as pcb's)
     if sys.platform.startswith("win"):
         roots = []
         for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramW6432", ""),
