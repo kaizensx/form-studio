@@ -101,9 +101,10 @@ class HandEditsMakeTheBenchStale(unittest.TestCase):
         self.assertEqual(self.e("features")["headline"], "4 built")
         self.assertIn(self.e("mass")["state"], ("stale", "current"))
         e = self.e("mass")
-        if e["state"] == "current":                              # same code and material as a run before: say so
-            self.assertNotEqual(e["rev"], self.p()["head"])
+        if e["state"] == "current" and e["rev"] != self.p()["head"]:   # same code and material as a run before: say so
             self.assertIn("inputs are the same", e.get("note", ""))
+        elif e["state"] == "current":                            # the restored geometry was measured already: the
+            self.assertIn("PLA", e["headline"])                   # head's own result, for its own material
 
 
 if __name__ == "__main__":

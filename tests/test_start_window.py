@@ -23,6 +23,8 @@ class StartWindow(unittest.TestCase):
     def test_drawn_before_it_returns(self):
         from PySide6.QtGui import QGuiApplication
         app = QGuiApplication.instance() or QGuiApplication([])
+        if not app.screens():                       # a process whose Qt has no screen: a window cannot be made here
+            self.skipTest("no screen in this process")
         from form.app import launch
         icon = Path(launch.__file__).resolve().parent / "assets" / "icon-256.png"
         w = launch.start_window(icon)

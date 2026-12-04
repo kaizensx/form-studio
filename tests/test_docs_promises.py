@@ -28,10 +28,9 @@ def _user_facing():
 
 class SettingsPlaces(unittest.TestCase):
     def test_tab_names_match_the_settings_sheet(self):
-        qml = (QML / "SettingsSheet.qml").read_text(encoding="utf-8")
-        m = re.search(r"readonly property var tabNames: \(\{(.+?)\}\)", qml)
-        self.assertTrue(m)
-        sheet = dict(re.findall(r'(\w+): "([^"]+)"', m.group(1)))
+        js = (QML / "SettingsPages.js").read_text(encoding="utf-8")      # the pages' one table (SettingsSheet, palette)
+        sheet = dict(re.findall(r'\{ value: "(\w+)", text: "([^"]+)"', js))
+        self.assertTrue(sheet)
         self.assertEqual(sheet, config_edit.TAB_NAMES)
         for key, row in config_edit.SCHEMA.items():
             self.assertIn(row["tab"], config_edit.TAB_NAMES, key)
