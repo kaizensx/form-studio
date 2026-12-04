@@ -23,9 +23,11 @@ numbers measure the engine and the tools (a real agent is scripts/design_eval.py
   checkpoint hits     features loaded from their checkpoint / features loaded or built, over every build_log
   parts               the declared and built part count of the last revision that reported it
   total seconds       the brief from its first call to its last
-  refinement          (--refine on, the default) the background refinement after the last call, waited for with
-                      refine_design(action="status", wait=...): its state, wall seconds, kept changes, and the final
-                      source scored is the refined head
+  refinement          (--refine on, this script's default: FORM_REFINE=on, the automatic refinement the person's
+                      Settings switch turns on; Form Studio has it off by default) the background refinement after
+                      the last call, waited for with refine_design(action="status", wait=...): its state, wall
+                      seconds, kept changes, and the final source scored is the refined head. Proposals
+                      (refine_design action="propose", applied only when picked) are not run by this bench
   function checks     the checks of the final design (form/checks.py, purpose model: solid, interfaces, mesh, STL vs
                       CAD, size, walls, statics), run in this process after the MCP session on the same data folder
 Kernel workers: FORM_KERNEL_WORKERS (default 2 here). Every number written is measured in this run; nothing is
@@ -276,8 +278,11 @@ def write_doc(on: dict, off: dict, path: Path) -> None:
     L = ["# Creation bench: refinement on and off", "",
          f"The {len(c['rows'])} creation briefs (tests/design_bench/creation_briefs.json) run twice through the MCP "
          "server by the scripted agent (tests/fixtures/scripted_agent.py, deterministic, no model): once with design "
-         "refinement on (the default: it runs in the background after every build and the bench waits for the last "
-         "one), once with FORM_REFINE=off. "
+         "automatic refinement turned on (FORM_REFINE=on, the person's Settings switch; it is off by default, and "
+         "in this mode it keeps unlabelled features frozen and never adds button pads, a recessed panel, a parting "
+         "line or material zones; the bench waits for the last run), once with FORM_REFINE=off. The other way to "
+         "refine, refine_design(action=\"propose\") and the person applying the proposals they pick, lands nothing "
+         "by itself and is not measured here. "
          f"On: {on.get('started')}, off: {off.get('started')}, {on.get('workers')} kernel workers. Every number is "
          "measured in these runs; the critic score is the design bench's heuristic (tests/design_bench/bench.py), "
          "not a person's judgement.", "",
@@ -316,7 +321,7 @@ def write_doc(on: dict, off: dict, path: Path) -> None:
           "- The critic is the design bench's score out of 100 (staging, builds, features, craft, form, integrity, "
           "and a product class's silhouette). Refinement can move only some of it: craft (rounds present, sharp-edge "
           "share under 0.6), integrity (it must not fold a skin or thin a wall) and the class silhouette. Material "
-          "zones change the deficit vector the engine searches on but no critic item, so most briefs keep their score.",
+          "zones change no critic item; automatic runs no longer add them (they are a proposal the person picks).",
           "- First visible is the time from the brief's first call to the first stage the kernel reports: the "
           "skeleton, built before any refinement starts. The difference on and off is a few milliseconds.",
           f"- Refinement time: {(so.get('refine') or {}).get('within_budget')} of {(so.get('refine') or {}).get('of')} "
