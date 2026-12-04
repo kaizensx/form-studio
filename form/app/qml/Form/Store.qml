@@ -1822,7 +1822,7 @@ QtObject {
     }
     // "Fix with <agent>": open this design's conversation (or a new one) and send the failure, word for word
     function fixWith(subject, details) {
-        if (!chat.available || !chatReady) return toast("No agent is connected", "Choose one under Settings, Agents.", true)
+        if (!chat.available || !chatReady) return toast("No agent is connected", "Choose one in Settings › Agents & models.", true)
         if (chatBusy) return toast("The conversation is still answering", "Wait for it, or stop it, then press Fix again.", true)
         var text = fixPrompt(subject, details), here = pid
         talkOpen = true
@@ -2191,7 +2191,7 @@ QtObject {
         if (firstRun) firstRun = Object.assign({}, firstRun, { show: false, done: true })
         post("/firstrun/finish", { how: how || "done" }).then(function (r) { firstRun = r }, function () {})
     }
-    // ── what Form Studio is set up for (form/capabilities.py): the launcher's cards and Settings › Set up for ──
+    // ── what Form Studio is set up for (form/capabilities.py): the launcher's cards and Settings › General › Set up for ──
     // Printing is the capability "print" and is off unless the person turns it on. printOn: printing is on;
     // printUi: printing is on and a design made for printing is open. With no design open (Home, a design being made)
     // there is nothing to print, so nothing about printing shows. Every print surface follows printUi.

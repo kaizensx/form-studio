@@ -7,7 +7,7 @@
   form capabilities [on|off <id>]    what Form Studio is set up for (3D printing is opt-in); off never uninstalls
   form serve                         the bench on http://127.0.0.1:4173
   form mcp                           MCP server over stdio (what agents launch)
-  form update [--check]              is there a newer release on GitHub? (never installs)
+  form update [--check|--install]    is there a newer release on GitHub? (--install runs the upgrade: pip/uv/source)
   form doctor                        what is installed and usable
   form list                          projects
   form recipe <id>                   parameters, units, ranges, features
@@ -262,7 +262,7 @@ def main(argv=None):
     if argv[:1] == ["app"]:                       # the desktop app has its own flags
         from .app.main import main as app_main
         return app_main(argv[1:])
-    if argv[:1] == ["update"]:                    # checks only; never installs
+    if argv[:1] == ["update"]:                    # checks; installs only with --install
         from .updates import main as update_main
         return update_main(argv[1:])
     if argv[:1] == ["doctor"] and len(argv) > 1:  # the health check's own flags (form/modules/doctor.py)
@@ -434,7 +434,7 @@ def main(argv=None):
     m = sub.add_parser("mcp", help="MCP server over stdio")
     m.add_argument("--no-bench", action="store_true")
     sub.add_parser("setup", help="find what is missing and fix what you choose (--check, --yes, --dry-run)")
-    sub.add_parser("update", help="is there a newer Form Studio? (--check prints JSON; never installs)")
+    sub.add_parser("update", help="is there a newer Form Studio? (--check prints JSON; --install runs the upgrade for pip/uv/source installs)")
     sub.add_parser("chat", help='send one message to an agent: form chat "message" [--project ID] [--model X] [--json]')
     sub.add_parser("conversations", help="saved conversations: list | show ID | delete ID | rename ID TITLE | pin ID | designs ID | migrate")
     sub.add_parser("start", help='start a design: --text "…" [--photo F] [--file F] [--sketch F.json] [--link URL] '

@@ -8,7 +8,7 @@
     form generate cad <mesh file> [--size 80] [--label L]   the second half alone: a mesh you have, into parts and CAD
 
 Before a hosted run the disclosure (what is sent, to which host, billed to whom) is printed and you are asked;
---yes answers it for you. Keys are stored with `form secrets set meshy_api_key` (or in Settings > Agents).
+--yes answers it for you. Keys are stored with `form secrets set meshy_api_key` (or in Settings › Agents & models).
 """
 from __future__ import annotations
 

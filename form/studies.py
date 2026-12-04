@@ -214,7 +214,7 @@ def _need_exports(ctx):
 
 def _need_slicer(ctx):
     s = ctx.st.slicer_info(p=ctx.p)
-    return None if s.get("available") else "The slicer cannot run here: " + str(s.get("reason") or "none is set up (Settings, Software).")
+    return None if s.get("available") else "The slicer cannot run here: " + str(s.get("reason") or "none is set up (Settings › Modules).")
 
 
 def _need_blender(ctx):

@@ -27,7 +27,7 @@ and operators, so tests drive it with stubs and Studio drives it with StudioEval
 
 Opt-out at three levels: `refine = False` on the design class, refine="off" from the caller, `[refine] enabled =
 false` in studio.toml. Game assets are opt-in: refine="on", the design turned on (refine_design action="on"), or
-`[refine] game = true` (Settings › Refine game assets). Learning: form/refine/ledger.py records every try (local file, never uploaded).
+`[refine] game = true` (Settings › General › Refine game assets). Learning: form/refine/ledger.py records every try (local file, never uploaded).
 """
 from __future__ import annotations
 
@@ -607,7 +607,7 @@ def enabled(cfg: dict | None, source: str, refine=None, game: bool | None = None
     """(on, why not) from the opt-outs, in order: the caller, FORM_REFINE=off, the config, the design class; then
     whether the source can take refinement at all (kind_of). A game asset (game=True, or a cage source when game is
     None) is refined only when it is asked for: refine="on" (refine_design action="on" or "rerun") or
-    [refine] game = true (Settings › Refine game assets). CAD designs are refined unless turned off."""
+    [refine] game = true (Settings › General › Refine game assets). CAD designs are refined unless turned off."""
     import os
     if refine in (False, "off", "no", 0):
         return False, "refine=\"off\" was asked for"
@@ -619,7 +619,7 @@ def enabled(cfg: dict | None, source: str, refine=None, game: bool | None = None
     if game is None:
         game = is_game(None, source)
     if game and refine not in ASKED_ON and rc.get("game", False) in (False, "off", 0, "false", None):
-        return False, ("refinement of game assets is off unless you turn it on (Settings › Refine game assets, or "
+        return False, ("refinement of game assets is off unless you turn it on (Settings › General › Refine game assets, or "
                        "refine_design action=\"on\" for this design)")
     if class_opt_out(source):
         return False, "the design class says refine = False"

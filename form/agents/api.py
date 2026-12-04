@@ -19,6 +19,7 @@ import time
 import uuid
 from pathlib import Path
 
+from .. import config_edit
 from . import providers as prov
 from .base import LIVE_TEXT_MAX, Adapter, Run, short
 from .mcp_client import MCPClient, MCPError
@@ -306,8 +307,8 @@ class ApiAdapter(Adapter):
                 if cost is not None and run.budget_usd and cost >= run.budget_usd:
                     err = {"message": f"This reply stopped at the spending cap of ${run.budget_usd:.2f} per message "
                                       f"(it cost ${cost:.2f}). Everything it saved before that point is kept in the project.",
-                           "hint": "Send “continue” to carry on from there, or raise the cap in Settings › Chat › "
-                                   "Spending cap per message."}
+                           "hint": "Send “continue” to carry on from there, or raise the cap in "
+                                   f"{config_edit.where('chat.budget_usd_per_message')}."}
                     break
             else:
                 if rounds >= MAX_ROUNDS and not control.stopped:

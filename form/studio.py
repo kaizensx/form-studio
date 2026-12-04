@@ -17,7 +17,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from . import __version__, checks as checks_mod, fit as fit_mod, slicer
+from . import __version__, checks as checks_mod, config_edit, fit as fit_mod, slicer
 from . import cad_bridges
 from . import use as use_mod
 from .recipes import RecipeBook, RecipeError, SCAD_PREFIX, SOURCE_PREFIX, is_source, source_path, store_source
@@ -416,15 +416,15 @@ class Studio:
                     "how": "To print it, set its purpose to “For 3D printing” in the design's settings."}
         if not self.cfg["slicer"].get("enabled", True):
             return {"on": False, "why": "settings", "text": "Slicing is turned off for every design.",
-                    "how": "Turn on Settings › Printer and slicer › Slice designs, or set [slicer].enabled = true in studio.toml."}
+                    "how": f"Turn on {config_edit.where('slicer.enabled')}, or set [slicer].enabled = true in studio.toml."}
         if isinstance(p, dict) and p.get("design_only"):
             return {"on": False, "why": "project", "text": "This design is set to Design only.",
-                    "how": "Turn slicing on for this design in Prove, or run `form design-only <project> off`."}
+                    "how": "Turn slicing on for this design in Check, or run `form design-only <project> off`."}
         s = self.slicer_info(p=p)
         app = s.get("app") or ""
         if not s.get("available") and not (app and (Path(app).is_file() or shutil.which(app))):
             return {"on": False, "why": "no_slicer", "text": "No slicer is installed, so designs are not sliced.",
-                    "how": "Install Bambu Studio, OrcaSlicer or PrusaSlicer (Settings › Set up); slicing starts on its own."}
+                    "how": "Install Bambu Studio, OrcaSlicer or PrusaSlicer (Settings › Modules); slicing starts on its own."}
         return {"on": True, "why": "", "text": "", "how": ""}
 
     def set_part(self, pid: str, part: str, by: str = "you", **fields) -> dict:

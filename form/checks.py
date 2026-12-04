@@ -105,7 +105,7 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
                    and r["footprint_mm"][0] <= env[0] - 2 * margin and r["footprint_mm"][1] <= env[1] - 2 * margin
                    and r["height_mm"] <= env[2]]
             if alt:
-                detail += f" It fits lying “{alt[0]['label']}”: change the print orientation in Prove."
+                detail += f" It fits lying “{alt[0]['label']}”: change the print orientation in Check."
         add("envelope", "Fits the build volume", "PASS" if fits else "FAIL",
             f"{size[0]:.1f} × {size[1]:.1f} × {size[2]:.1f} mm", detail, "computed")
 

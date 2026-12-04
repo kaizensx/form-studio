@@ -71,7 +71,7 @@ def too_big_entry(x: dict, bed: list, margin: float, exclude=(), gap: float = 0.
     if sides:
         s = sides[0]
         tips.append(f"Lay it on another side ({s['footprint_mm'][0]:g} × {s['footprint_mm'][1]:g} mm on the plate, "
-                    f"{s['height_mm']:g} mm tall): set its print orientation in Prove.")
+                    f"{s['height_mm']:g} mm tall): set its print orientation in Check.")
     tips.append(f"Scale it to {int(scale * 100)} % or less.")
     tips.append("Split it into parts that each fit (and join them after printing).")
     tips.append("Choose a printer with a larger bed.")
