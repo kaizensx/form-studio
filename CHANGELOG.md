@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Refinement on slow machines
+
+- Refinement's time budgets follow the machine's measured pace: a run, a round and a batch of proposals get at least three times the design's own build time per candidate (two rounds for a run, capped at 4 minutes for CAD). On a slow Windows runner the fixed 20 s kept the quick material zones and silently lost the fillet hierarchy. A candidate the time still runs out on is listed under `not_tried` ("not tried: over budget", with the design's build time), never counted as a gate failure or a miss in the ledger; operators left untried when a run's time ends are listed the same way.
+
 ### Lithophanes in seconds
 
 - A lithophane (62,780 triangle faces) is made in about 5 s and edited in about 3 s, from 26 s and 21 s on the same Mac (a minute on a slower one). A mesh body is now read by the triangles it was made from (checked on a sample of its faces): no OCCT validity check on each stage (meaningless for a mesh), no volume integration (its triangles give volume, area and centre of mass exactly), and the picture is told from the frame by the triangles each stage had instead of a face-by-face surface test. The template is a mesh design (`mesh = True`: STL and 3MF, no STEP of 60,000 faces). The thickness at every sample is unchanged (tested to 1e-9 mm). Gyroids and imported meshes gain the same.

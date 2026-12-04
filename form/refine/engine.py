@@ -84,6 +84,8 @@ class Evaluator:
     """Builds sources and measures them. evaluate() gets a batch and may build it in parallel."""
     purpose: str = "model"
     budgets: list | None = None           # game: triangles per LOD
+    base_build_s: float | None = None     # how long the base design takes to build on this machine (measured)
+    workers: int = 1                      # candidates built at once
 
     def evaluate(self, sources: list[str], timeout: float | None = None) -> list[Evaluation]:
         raise NotImplementedError
@@ -304,6 +306,45 @@ def engine_budget(purpose: str) -> float:
     return BUDGET_S["game" if purpose == "game" else "cad"]
 
 
+# A slow machine (a Windows runner at a third of a Mac's speed) builds every candidate slower: a fixed budget then
+# kept the quick candidates (a material zone) and silently lost the slow ones (a fillet hierarchy). The budget is at
+# least what the candidates need at this machine's measured pace, and a candidate the budget still cannot reach is
+# reported as not tried, never as a miss.
+PACE_BUILDS = 3.0                 # a candidate may take this many times the base design's own build
+PACE_ROUNDS = 2                   # a run's budget covers at least two rounds of candidates at that pace
+PACE_CAP_S = {"cad": 240.0, "game": 900.0}
+OVER_BUDGET = "over the time budget"
+
+
+def scaled_budget(seconds: float, base_build_s: float | None, purpose: str = "model", n: int = PER_ROUND,
+                  workers: int = 1, rounds: int = 1) -> float:
+    """seconds, or more when this machine's pace needs it: `rounds` rounds of n candidates built `workers` at a time,
+    each allowed PACE_BUILDS times the base design's measured build (capped at PACE_CAP_S)."""
+    import math
+    if not base_build_s or base_build_s <= 0:
+        return float(seconds)
+    waves = math.ceil(max(1, n) / max(1, int(workers)))
+    need = PACE_BUILDS * float(base_build_s) * waves * max(1, rounds)
+    cap = PACE_CAP_S["game" if purpose == "game" else "cad"]
+    return float(max(seconds, min(need, cap)))
+
+
+def _not_tried(batch: list, evals: list, out: dict, rnd: int, round_s: float, pace_s: float | None) -> tuple:
+    """Take the candidates the round's time ran out on out of the batch: each is listed in out["not_tried"] with why,
+    and is neither a strike nor a miss in the ledger (it was not judged). Returns (batch, evals) of the rest."""
+    keep_b, keep_e = [], []
+    for b, ev in zip(batch, evals):
+        if not ev.ok and (ev.error or "") == OVER_BUDGET:
+            out.setdefault("not_tried", []).append(
+                {"operator": b[1].name, "feature": b[4], "round": rnd,
+                 "why": f"not tried: over budget (the round's {round_s:.0f} s ran out before it was built"
+                        + (f"; the design takes {pace_s:.1f} s to build here)" if pace_s else ")")})
+        else:
+            keep_b.append(b)
+            keep_e.append(ev)
+    return keep_b, keep_e
+
+
 def _priority(op: Operator, a: Analysis, style: str, ledger: Ledger, product_class) -> float:
     t = [a.deficits.get(k, 0.0) for k in op.targets] or [0.0]
     if _community_off(op.name, ledger, product_class, style):
@@ -327,6 +368,8 @@ def search(design: Design, evaluator: Evaluator, ops: list[Operator] | None = No
     emit = progress or (lambda ev: None)
     if base is None:
         base = evaluator.evaluate([design.source], timeout=budget.left())[0]
+    pace = max(float(getattr(evaluator, "base_build_s", None) or 0.0), float(base.seconds or 0.0)) or None
+    budget.seconds = scaled_budget(budget.seconds, pace, purpose, per_round, getattr(evaluator, "workers", 1), PACE_ROUNDS)
     out = {"style": style, "product_class": design.product_class, "purpose": purpose, "rounds": [], "rejected": [],
            "applied": [], "changed": False, "source": design.source}
     if not base.ok or base.analysis is None:
@@ -379,8 +422,14 @@ def search(design: Design, evaluator: Evaluator, ops: list[Operator] | None = No
         emit({"kind": "refine_try", "round": d + 1, "operators": [b[1].name for b in batch],
               "labels": [b[3].label or b[1].label or b[1].name for b in batch]})
         t0 = clock()
-        evals = evaluator.evaluate([b[2] for b in batch], timeout=budget.left())
+        evals = evaluator.evaluate([b[2] for b in batch],
+                                   timeout=scaled_budget(budget.left(), pace, purpose, len(batch),
+                                                         getattr(evaluator, "workers", 1)))
         round_s = clock() - t0
+        batch, evals = _not_tried(batch, evals, out, d + 1, round_s, pace)
+        if not batch:
+            stopped = "time budget spent"
+            break
         children, rows = [], []
         for (s, op, src, patch, fid), ev in zip(batch, evals):
             why = gate(s.eval, ev, purpose, evaluator.budgets) if ev.ok and ev.analysis is not None else \
@@ -472,6 +521,14 @@ def search(design: Design, evaluator: Evaluator, ops: list[Operator] | None = No
                         "params": st.params, "before": st.before, "after": st.after, "doc": doc,
                         "deltas": {k: v for k, v in st.deltas.items() if abs(v) >= 0.005},
                         **({"edit": st.edit} if st.edit else {})})
+    if stopped == "time budget spent":                        # what would have been tried next, said, not dropped
+        judged = {n for n, _p, _g in tried} | {x["operator"] for x in out.get("not_tried") or []}
+        for op in ops:
+            if op.name in judged or not op.check(root.design, base.analysis)[0]:
+                continue
+            if _priority(op, base.analysis, style, ledger, design.product_class) > 0:
+                out.setdefault("not_tried", []).append({"operator": op.name, "feature": None, "round": None,
+                                                        "why": "not tried: over budget (the run's time ran out first)"})
     out.update(source=src, changed=bool(best.steps), applied=applied, stopped=stopped,
                final={"total": best.eval.analysis.total, "deficits": best.eval.analysis.deficits, "score": best.score},
                seconds=round(budget.spent(), 2), budget_s=budget.seconds, strikes=strikes,
@@ -817,7 +874,14 @@ class StudioEvaluator(Evaluator):
 
     def measure_base(self, src: str) -> Evaluation:
         """The base design measured from its own build (the head's, already in the kernel's cache): no candidate
-        build. A source that is not the head's (a wrapped Recipe) is built once here."""
+        build. A source that is not the head's (a wrapped Recipe) is built once here. base_build_s: the head's own
+        build time on this machine, the pace the time budgets scale with (scaled_budget)."""
+        try:
+            t = (self.st.head_summary(self.p).get("timing") or {})
+            self.base_build_s = float(t.get("total_s") or t.get("build_s") or 0.0) or None
+        except Exception:                                         # noqa: BLE001 - no pace known: the fixed budgets
+            self.base_build_s = None
+        self.workers = max(1, int(getattr(self.st.kernel, "size", 1) or 1))
         try:
             return self._measure(src, {"ok": True})
         except Exception as e:                                    # noqa: BLE001 - reported as a base that did not build
@@ -825,7 +889,10 @@ class StudioEvaluator(Evaluator):
 
     def evaluate(self, sources, timeout=None):
         """Build and measure the batch. With timeout, the engine waits that long (wall clock) and counts what has
-        not finished as over budget; that work runs on in its kernel workers and its results are dropped."""
+        not finished as over budget; that work runs on in its kernel workers and its results are dropped. The wait is
+        at least what the batch needs at this machine's measured pace (scaled_budget), for every caller."""
+        if timeout and self.base_build_s:
+            timeout = scaled_budget(float(timeout), self.base_build_s, self.purpose, len(sources), self.workers)
         self.timeout = max(15.0, float(timeout)) if timeout else 180.0
         self._gen += 1
         gen = self._gen
@@ -847,7 +914,7 @@ class StudioEvaluator(Evaluator):
                 self.close()                 # what is left of the batch is stale: nothing more starts or is measured
             for k, i in enumerate(todo):
                 results[i] = sub[k]
-        return [r if r is not None else Evaluation(ok=False, error="over the time budget") for r in results]
+        return [r if r is not None else Evaluation(ok=False, error=OVER_BUDGET) for r in results]
 
     def close(self) -> None:
         """Make every batch still running stale (the engine stopped waiting for it, or the run is over): a stale
