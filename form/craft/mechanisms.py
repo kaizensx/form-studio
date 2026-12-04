@@ -1,5 +1,6 @@
-"""Mechanisms as real geometry with their numbers: hinges, snap fits, bayonets, dovetails, detents, ratchets, cams,
-four-bar linkages, gear trains and planetary sets.
+"""Mechanisms as real geometry with their numbers: hinges, snap fits, lip joints between shells, bayonets, dovetails,
+detents, ratchets, cams, four-bar linkages, gear trains and planetary sets, with the clearance each needs by process
+and material (clearance()).
 
 Every function returns a `Mech`: named build123d solids in .shapes (e.g. hinge.shapes["leaf_a"]), the numbers it was
 sized from in .dims ({name: {"value", "unit", "provenance", "source"}}, the same shape as form.parts), and .checks
@@ -53,6 +54,75 @@ def _row(id_, label, status, value, evidence="computed", detail=""):
     return {"id": id_, "label": label, "status": status, "value": value, "evidence": evidence, "detail": detail}
 
 
+# ---- clearances: how much room a moving or mating pair needs, by process and material ---------------------------
+#
+# Per side, in mm. A print-in-place pin or knuckle must not fuse while it prints (FDM: the next layer sags onto the
+# one below it, and a 0.4 mm nozzle lays a line about 0.45 mm wide); a slide or a lip joint is assembled, so it needs
+# less; a snap's catch only needs to clear the lip. SLS and MJF need room for the powder to come out; SLA needs less;
+# machined and moulded parts are toleranced (ISO 286 for a pin: form.craft.iso_fit gives the exact fit). The material
+# adds to FDM values: PETG strings, TPU and nylon spread, ABS and ASA shrink. These are the usual starting values,
+# not measurements: provenance "assumed", and a coupon (fit_params, slice_test_piece) replaces them with the printer's.
+
+CLEARANCE = {   # kind: fdm, sla, sls (and mjf), cnc, injection
+    "pin": (0.40, 0.20, 0.50, 0.05, 0.05),        # print-in-place pin in its bore (radial)
+    "knuckle": (0.40, 0.20, 0.50, 0.10, 0.10),    # around a hinge knuckle (radial)
+    "axial": (0.40, 0.20, 0.50, 0.20, 0.20),      # between neighbouring knuckles (along the axis)
+    "assembled_pin": (0.20, 0.10, 0.25, 0.02, 0.03),   # a pin pushed in after printing
+    "slide": (0.20, 0.10, 0.30, 0.03, 0.05),      # a slide, a dovetail, a lid that slides in
+    "snap": (0.20, 0.10, 0.20, 0.05, 0.05),       # a snap hook's lip against its catch
+    "lip": (0.20, 0.10, 0.20, 0.05, 0.05),        # a lip in a rebate between two shells
+}
+PROCESSES = ("fdm", "sla", "sls", "cnc", "injection")
+_PROCESS_ALIAS = {"mjf": "sls", "fff": "fdm", "print": "fdm", "resin": "sla", "milled": "cnc", "machined": "cnc",
+                  "moulded": "injection", "molded": "injection", "im": "injection"}
+_FDM_MATERIAL = {"PETG": 0.05, "TPU": 0.10, "PA": 0.05, "NYLON": 0.05, "ABS": 0.05, "ASA": 0.05, "PC": 0.05}
+
+
+def clearance_for(kind: str = "pin", process: str = "fdm", material: str | None = None) -> dict:
+    """The clearance a pair needs, per side, mm: {"value", "unit", "provenance", "source"} (a dimension, like
+    Mech.dims). kind: pin, knuckle, axial, assembled_pin, slide, snap or lip. process: fdm, sla, sls (mjf), cnc or
+    injection. material adds to FDM values (PETG, TPU, PA and ABS/ASA print wider)."""
+    k = str(kind).lower()
+    if k not in CLEARANCE:
+        raise fail(f"Unknown clearance kind {kind!r}", "Kinds: " + ", ".join(CLEARANCE) + ".", ["kind"])
+    pr = _PROCESS_ALIAS.get(str(process).lower(), str(process).lower())
+    if pr not in PROCESSES:
+        raise fail(f"Unknown process {process!r}", "Processes: fdm, sla, sls (mjf), cnc, injection.", ["process"])
+    v = CLEARANCE[k][PROCESSES.index(pr)]
+    extra = 0.0
+    if pr == "fdm" and material:
+        m = str(material).upper().split("-")[0]
+        extra = _FDM_MATERIAL.get(m, 0.0)
+    src = (f"{k} clearance per side for {pr.upper()}" + (f" in {str(material).upper()} (+{extra:g} mm)" if extra else "")
+           + (": a usual allowance; an ISO 286 fit (craft.iso_fit) gives exact limits" if pr in ("cnc", "injection")
+              else ": a usual starting value, not measured; a fit coupon gives your printer's"))
+    return _dim(round(v + extra, 3), provenance="assumed", source=src)
+
+
+def _given_or(value, kind, process, material, name):
+    """(clearance in mm, its dimension row): the value given, or the model's for this process and material."""
+    if value is not None:
+        return num(value, name, lo=0, hi=2.0), _dim(float(value), provenance="specified", source="given")
+    d = clearance_for(kind, process, material)
+    return d["value"], d
+
+
+clearance = clearance_for       # craft.clearance(...): the helpers' own argument is called clearance too
+
+
+def _fillet_strip(x_face: float, side: int, r: float, width: float, n: int = 8):
+    """A concave fillet standing on z = 0 against a face at x = x_face (side +1: the material is at x > x_face, -1:
+    at x < x_face): the root fillet of a beam fused to a body below it, as a prism along Y."""
+    pts = [(x_face, 0.0), (x_face + side * r, 0.0)]
+    for i in range(1, n):
+        a = math.pi / 2 * i / n
+        pts.append((x_face + side * (r - r * math.sin(a)), r - r * math.cos(a)))
+    pts.append((x_face, r))
+    if side < 0:
+        pts = pts[::-1]
+    return _prism_xz(pts, width)
+
+
 @dataclass
 class Mech:
     name: str
@@ -100,19 +170,26 @@ def _prism_xz(pts, length):
 
 # ---- hinges ---------------------------------------------------------------------------------------------------
 
-def pin_hinge(length: float = 60, outer_d: float = 8, pin_d: float = 3.6, knuckles: int = 5, clearance: float = 0.35,
-              leaf_w: float = 18, leaf_t: float = 2.4, gap: float | None = None) -> Mech:
+def pin_hinge(length: float = 60, outer_d: float = 8, pin_d: float = 3.6, knuckles: int = 5,
+              clearance: float | None = None, leaf_w: float = 18, leaf_t: float = 2.4, gap: float | None = None,
+              process: str = "fdm", material: str | None = None, root_r: float | None = None) -> Mech:
     """A print-in-place pin hinge along X, centred on the origin, lying flat (leaves on z = 0, axis at z = outer_d/2).
     Leaf A (y < 0) carries the even knuckles and the pin; leaf B (y > 0) the odd knuckles, bored pin_d + 2 clearance.
-    The two leaves never touch: radial clearance at the pin and around each knuckle, axial gap between knuckles."""
+    The two leaves never touch: radial clearance at the pin and around each knuckle, axial gap between knuckles.
+    clearance and gap default to the clearance model for the process and material (craft.clearance: FDM PLA 0.4 mm
+    per side, PETG 0.45, SLA 0.2, SLS 0.5, CNC 0.05); give them to override. root_r rounds where each leaf meets its
+    knuckles (default: half the leaf, at most 1 mm), where a flat leaf cracks first."""
     L = num(length, "length", lo=10)
     D = num(outer_d, "outer_d", lo=3)
     pd = num(pin_d, "pin_d", lo=1.2)
     k = num(knuckles, "knuckles", lo=3, hi=15, integer=True)
-    c = num(clearance, "clearance", lo=0.1, hi=1.0)
+    c, c_dim = _given_or(clearance, "pin", process, material, "clearance")
+    need(0.02 <= c <= 1.0, f"clearance {c:g} mm is outside 0.02 to 1 mm", "Give a clearance per side.", ["clearance"])
     w = num(leaf_w, "leaf_w", lo=3)
     t = num(leaf_t, "leaf_t", lo=0.8)
-    g = num(gap if gap is not None else max(c, 0.3), "gap", lo=0.1)
+    g, g_dim = _given_or(gap, "axial", process, material, "gap")
+    need(g >= 0.05, "gap is under 0.05 mm", "Give a larger gap.", ["gap"])
+    rr = num(root_r if root_r is not None else min(1.0, t / 2), "root_r", lo=0, hi=3)
     need(pd + 2 * c + 1.6 <= D, f"pin_d {pd:g} + 2 x clearance leaves under 0.8 mm of knuckle wall in a {D:g} mm knuckle",
          "Use a larger outer_d or a thinner pin.", ["outer_d", "pin_d", "clearance"])
     need(t <= D / 2 + 1e-9, "leaf_t is thicker than the knuckle radius", "Use leaf_t <= outer_d / 2.", ["leaf_t"])
@@ -140,14 +217,40 @@ def pin_hinge(length: float = 60, outer_d: float = 8, pin_d: float = 3.6, knuckl
             b = b - cyl(pd / 2 + c, x0 - 0.1, x0 + seg + 0.1)
     a = a + cyl(pd / 2, xs[0], xs[-1] + seg)                            # the pin runs through every knuckle
     a, b = one(a), one(b)
+    filleted = {}
+    if rr > 0:                                       # the leaf's top face into its own knuckles: a root fillet
+        from .surfaces import guarded_blend
+        for name, solid, sign in (("leaf_a", a, -1), ("leaf_b", b, 1)):
+            es = [e for e in solid.edges().filter_by(Axis.X)
+                  if abs(e.center().Z - t) < 0.05 and sign * e.center().Y > 0 and abs(e.center().Y) < R + c + 0.05]
+            try:
+                out = guarded_blend(solid, rr, es) if es else None
+                if out is not None and ok(out) and overlap(out, b if name == "leaf_a" else a) < 1e-6:
+                    filleted[name] = len(es)
+                    if name == "leaf_a":
+                        a = one(out)
+                    else:
+                        b = one(out)
+            except Exception:                        # noqa: BLE001 - said in the checks
+                pass
     need(ok(a) and ok(b), "pin_hinge: a leaf did not build as a valid solid", "Change clearance or knuckle count slightly.",
          ["clearance", "knuckles"])
     need(overlap(a, b) < 1e-6, "pin_hinge: the leaves overlap", "Increase clearance.", ["clearance"])
-    dims = {"knuckle_length": _dim(round(seg, 3)), "radial_clearance": _dim(c, provenance="assumed",
-            source="FDM print-in-place clearance per side"), "axial_gap": _dim(g, provenance="assumed"),
-            "knuckle_wall": _dim(round((D - pd - 2 * c) / 2, 3), source="(outer_d - pin_d - 2 c) / 2")}
-    checks = [_row("hinge_clearance", "Print-in-place clearance", "PASS" if c >= 0.3 else "WARN", f"{c:g} mm",
-                   "heuristic", "Below 0.3 mm per side, FDM hinges often fuse. Calibrate with a coupon.")]
+    model = clearance_for("pin", process, material)["value"]
+    dims = {"knuckle_length": _dim(round(seg, 3)), "radial_clearance": c_dim, "axial_gap": g_dim,
+            "knuckle_wall": _dim(round((D - pd - 2 * c) / 2, 3), source="(outer_d - pin_d - 2 c) / 2"),
+            "root_fillet_r": _dim(rr if filleted else 0.0, source="where each leaf meets its knuckles")}
+    checks = [_row("hinge_clearance", "Print-in-place clearance", "PASS" if c >= 0.85 * model else "WARN", f"{c:g} mm",
+                   "heuristic", f"The usual clearance for {str(process).upper()}"
+                   + (f" in {material}" if material else "") + f" is {model:g} mm per side; below it the knuckles may "
+                   "fuse. Calibrate with a coupon."),
+              _row("hinge_knuckle_wall", "Knuckle wall around the pin", "PASS" if (D - pd - 2 * c) / 2 >= 1.2 else "WARN",
+                   f"{(D - pd - 2 * c) / 2:.2f} mm", "computed", "At least three lines of a 0.4 mm nozzle (1.2 mm) "
+                   "around the bore, or the knuckle splits along its layers."),
+              _row("hinge_root_fillet", "Leaf root fillet", "PASS" if filleted or rr == 0 else "WARN",
+                   f"{rr:g} mm" if filleted else "not made", "computed",
+                   "Where the flat leaf meets the knuckle the bending stress peaks; a fillet of half the leaf "
+                   "spreads it.")]
     relief_a = relief_b = None                                         # clearance around each leaf's knuckles
     for i, x0 in enumerate(xs):
         cut = cyl(R + c, x0 - g + 0.05, x0 + seg + g - 0.05)
@@ -193,18 +296,50 @@ def living_hinge(width: float = 30, gap: float = 6, web_t: float = 0.5, panel_t:
 
 # ---- snap fits ------------------------------------------------------------------------------------------------
 
-def cantilever_snap(length: float = 12, thickness: float = 1.6, width: float = 6, undercut: float = 0.8,
-                    lead_angle: float = 30, return_angle: float = 90, allow_strain: float = 0.02) -> Mech:
+def cantilever_snap(length: float | None = None, thickness: float = 1.6, width: float = 6, undercut: float = 0.8,
+                    lead_angle: float = 30, return_angle: float = 90, allow_strain: float | None = None,
+                    material: str | None = None, use: str = "frequent", clearance: float | None = None,
+                    process: str = "fdm", root_r: float | None = None) -> Mech:
     """A cantilever snap hook standing on z = 0: the beam rises along +Z (thickness along X from 0 to t, width centred on
     Y), the hook lip at the top points +X by `undercut`. lead_angle is the ramp that pushes it in (from the beam
-    axis), return_angle the retaining face (90 = permanent, 45 = releasable). Strain e = 1.5 t y / L^2 (computed)."""
-    L = num(length, "length", lo=3)
+    axis), return_angle the retaining face (90 = permanent, 45 = releasable). Strain e = 1.5 t y / L^2 (computed).
+
+    Sized for the material: the permissible strain comes from allow_strain, else the material's datasheet by the
+    snap-fit guide (form.calc.snapfit: half the elongation at break, 60 % of it for a joint opened often, use=
+    "frequent", the default), else 2 % (a rule of thumb, labelled). length None: the shortest beam that stays within
+    it (at least 5 t), rounded up to 0.5 mm. root_r: a root fillet on both faces of the beam at z = 0 (default half
+    the thickness, the guide's minimum; 0 for none), so fuse the hook onto a face with its root on it. clearance: the
+    gap between the lip and its catch (default from craft.clearance("snap", process)); what holds is the undercut
+    less it, the engagement, checked against 0.5 mm."""
     t = num(thickness, "thickness", lo=0.6)
     w = num(width, "width", lo=1)
     y = num(undercut, "undercut", lo=0.1)
     la = num(lead_angle, "lead_angle", lo=10, hi=60)
     ra = num(return_angle, "return_angle", lo=30, hi=90)
-    allow = num(allow_strain, "allow_strain", lo=0.001, hi=0.2)
+    allow_src, allow_ev = "", "heuristic"
+    if allow_strain is not None:
+        allow = num(allow_strain, "allow_strain", lo=0.001, hi=0.5)
+        allow_src, allow_ev = "given", "specified"
+    elif material:
+        from ..calc import snapfit
+        try:
+            r = snapfit.run({"kind": "cantilever", "material": material, "length": 10, "width": w, "undercut": y,
+                             "use": use})
+        except Exception as e:                       # noqa: BLE001 - an unknown material is the caller's to fix
+            raise fail(f"cantilever_snap: no permissible strain for {material!r}: {e}",
+                       "Give allow_strain, or a material from the library (PLA, PETG, ABS, ASA, PA, PC, TPU, ...).",
+                       ["material"]) from None
+        allow = next(v["value"] for v in r["values"] if v["key"] == "strain_allow")
+        allow_src, allow_ev = f"{material}: permissible strain from its datasheet, snap-fit guide ({use})", "computed"
+    else:
+        allow, allow_src = 0.02, "2 %: a rule of thumb for printed PLA and PETG along the layers"
+    L_need = math.sqrt(1.5 * t * y / allow)
+    if length is None:
+        L = max(5 * t, math.ceil(L_need * 2) / 2)
+    else:
+        L = num(length, "length", lo=3)
+    c, c_dim = _given_or(clearance, "snap", process, material, "clearance")
+    rr = num(root_r if root_r is not None else 0.5 * t, "root_r", lo=0, hi=5)
     lead_h = y / math.tan(math.radians(la))
     ret_h = 0.0 if ra >= 89.999 else y / math.tan(math.radians(ra))
     lip_h = max(1.0, 0.6 * t)
@@ -212,19 +347,125 @@ def cantilever_snap(length: float = 12, thickness: float = 1.6, width: float = 6
     pts = [(0, 0), (t, 0), (t, z0), (t + y, z0 + ret_h), (t + y, z0 + ret_h + lip_h * 0.3),
            (t, z0 + ret_h + lip_h * 0.3 + lead_h), (0, z0 + ret_h + lip_h * 0.3 + lead_h)]
     hook = _prism_xz(pts, w)
+    if rr > 0:
+        hook = hook + _fillet_strip(0.0, -1, rr, w) + _fillet_strip(t, 1, rr, w)
     e = 1.5 * t * y / L ** 2
+    engage = y - c
     dims = {"strain": _dim(round(e, 5), "", source="1.5 t y / L^2 (constant section)"), "beam_length": _dim(L),
-            "undercut": _dim(y), "total_height": _dim(round(pts[-1][1], 3))}
+            "undercut": _dim(y), "total_height": _dim(round(pts[-1][1], 3)),
+            "allowed_strain": _dim(round(allow, 5), "", provenance="specified" if allow_ev == "specified" else
+                                   "computed" if allow_ev == "computed" else "assumed", source=allow_src),
+            "length_for_strain": _dim(round(L_need, 2), source="sqrt(1.5 t y / allowed strain)"),
+            "catch_clearance": c_dim, "engagement": _dim(round(engage, 3), source="undercut - catch clearance"),
+            "root_fillet_r": _dim(rr, source="half the thickness: the snap-fit guide's minimum root radius")}
     st = "PASS" if e <= allow else "FAIL"
-    checks = [_row("snap_strain", "Snap hook strain", st, f"{e * 100:.2f} % (allowed {allow * 100:.1f} %)",
-                   "computed" if allow_strain != 0.02 else "heuristic",
-                   "Allowed strain is a material value; 2 % is a rule of thumb for printed PLA/PETG along the layers. "
-                   "Print the beam with its length in the XY plane.")]
-    return Mech("cantilever_snap", {"hook": one(hook)}, dims, checks)
+    checks = [_row("snap_strain", "Snap hook strain", st, f"{e * 100:.2f} % (allowed {allow * 100:.2f} %)", allow_ev,
+                   (allow_src + ". ") + (f"A {L_need:.1f} mm beam stays within it." if st == "FAIL" else "")
+                   + " Print the beam with its length in the XY plane."),
+              _row("snap_engagement", "Snap engagement after clearance", "PASS" if engage >= 0.5 else "WARN",
+                   f"{engage:.2f} mm", "computed", f"The lip holds by the undercut ({y:g} mm) less the gap to its catch "
+                   f"({c:g} mm); under 0.5 mm a printed snap lets go under a light pull."),
+              _row("snap_root", "Root fillet", "PASS" if rr >= 0.5 * t - 1e-9 else "WARN", f"{rr:g} mm", "heuristic",
+                   "A root radius of at least half the thickness keeps the stress at the root near 1.5 x the beam's.")]
+    return Mech("cantilever_snap", {"hook": one(hook)}, dims, checks,
+                info={"mounting": "Stand the hook's root (z = 0) on the face it grows from, sunk 0.2 mm, and fuse: the "
+                                  "root fillets then blend into that face. The catch in the other part sits "
+                                  f"{c:g} mm clear of the lip."})
+
+
+def lip_joint(width: float, length: float, wall: float, height: float | None = None, corner_r: float = 0.0,
+              clearance: float | None = None, process: str = "fdm", material: str | None = None) -> Mech:
+    """The joint between two shells that meet at a parting line (a box and its lid, the two halves of a case or a
+    mouse): a lip on one and a rebate in the other, so the shells locate, the seam does not open into a gap and a
+    light leak or a lever has nowhere to start. Both stand on z = 0 at the parting plane, centred on the origin,
+    for an outline of width x length (outer) with walls `wall` thick and corners of corner_r.
+
+    ["lip"]: a ring on the inner half of the wall, rising `height` (default 1.5 wall, at least 2 mm) above z = 0,
+    to fuse onto the lower shell's rim. ["rebate_cutter"]: the inner half of the wall plus the clearance, from z = 0
+    up to height + clearance, to cut from the upper shell, which stands on the same parting plane. In this one frame
+    the lip sits inside the rebate with the clearance all round and on top. The clearance per side defaults to
+    craft.clearance("lip", process, material)."""
+    W = num(width, "width", lo=5)
+    Lg = num(length, "length", lo=5)
+    t = num(wall, "wall", lo=0.8)
+    H = num(height if height is not None else max(2.0, 1.5 * t), "height", lo=0.5)
+    r = num(corner_r, "corner_r", lo=0)
+    c, c_dim = _given_or(clearance, "lip", process, material, "clearance")
+    lip_t = t / 2 - c
+    need(lip_t >= 0.6, f"lip_joint: a {t:g} mm wall leaves a {lip_t:.2f} mm lip after {c:g} mm clearance",
+         "Use a wall of at least 1.6 mm, or a smaller clearance.", ["wall", "clearance"])
+
+    def outline(inset):
+        from build123d import Rectangle, RectangleRounded
+        w2, l2 = W - 2 * inset, Lg - 2 * inset
+        rr = max(0.0, r - inset)
+        return RectangleRounded(w2, l2, rr) if rr > 0.05 else Rectangle(w2, l2)
+
+    lip = extrude(outline(t / 2 + c), H) - Pos(0, 0, -0.1) * extrude(outline(t), H + 0.2)
+    cutter = Pos(0, 0, -OVERSHOOT) * (extrude(outline(t / 2), H + c + OVERSHOOT)
+                                       - Pos(0, 0, -0.1) * extrude(outline(t + 0.01), H + c + OVERSHOOT + 0.2))
+    dims = {"lip_height": _dim(H, source="1.5 x wall, at least 2 mm" if height is None else "given"),
+            "lip_thickness": _dim(round(lip_t, 3), source="wall / 2 - clearance"), "clearance": c_dim,
+            "rebate_depth": _dim(round(H + c, 3), source="lip height + clearance")}
+    need(float(getattr(lip - cutter, "volume", 0.0) or 0.0) < 1e-3, "lip_joint: the lip does not sit inside its rebate",
+         "Check width, length and corner_r.", ["corner_r"])
+    checks = [_row("lip_thickness", "Lip thickness", "PASS" if lip_t >= 0.8 else "WARN", f"{lip_t:.2f} mm", "computed",
+                   "Two lines of a 0.4 mm nozzle (0.8 mm) at least, or the lip breaks off along a layer."),
+              _row("lip_clearance", "Lip clearance per side", "PASS", f"{c:g} mm", c_dim["provenance"],
+                   c_dim["source"])]
+    return Mech("lip_joint", {"lip": one(lip), "rebate_cutter": one(cutter)}, dims, checks,
+                info={"mounting": "Fuse lip onto the lower shell's rim (its z = 0 on the parting plane) and cut "
+                                  "rebate_cutter from the upper shell, both with the same transform (the parting "
+                                  "plane). The outlines follow the shells' outer outline: give the same width, length "
+                                  "and corner radius. For a curved parting line (a mouse), build the lip as a band "
+                                  "offset inward from the shell: the same rule, wall / 2 - clearance thick."})
+
+
+def shell_lip(inset, wall: float, parting_z: float, height: float | None = None, clearance: float | None = None,
+              process: str = "fdm", material: str | None = None) -> Mech:
+    """The lip joint for two shells of any form split at a horizontal parting plane (a mouse, a handheld, a
+    lofted case): lip_joint's rule on the shell's own outline. inset(d) returns the closed outer solid moved inward
+    by d mm (a lofted body: lambda d: craft.inset_body(F["sections"], d, tip=F["tip"]); a box: lambda d: Box(...)
+    shrunk by 2 d), so inset(0) is the outside and inset(wall) the cavity.
+
+    ["lip"]: the band between inset(wall / 2 + clearance) and inset(wall), from 0.2 mm below parting_z (into the lower
+    shell's wall, so it fuses) to parting_z + height: fuse it to the lower shell. ["rebate_cutter"]: the band between
+    inset(wall / 2) and the cavity, from parting_z - 0.2 to parting_z + height + clearance: cut it from the upper
+    shell. Same frame as the shells; nothing to place."""
+    t = num(wall, "wall", lo=0.8)
+    z = num(parting_z, "parting_z")
+    H = num(height if height is not None else max(2.0, 1.5 * t), "height", lo=0.5)
+    c, c_dim = _given_or(clearance, "lip", process, material, "clearance")
+    lip_t = t / 2 - c
+    need(lip_t >= 0.6, f"shell_lip: a {t:g} mm wall leaves a {lip_t:.2f} mm lip after {c:g} mm clearance",
+         "Use a wall of at least 1.6 mm, or a smaller clearance.", ["wall", "clearance"])
+    big = 1e4
+
+    def slab(z0, z1):
+        return Pos(0, 0, z0) * Box(big, big, z1 - z0, align=BOTTOM)
+    try:
+        band_lip = inset(t / 2 + c) - inset(t)
+        band_cut = inset(t / 2) - inset(t + 0.01)
+    except Exception as e:                           # noqa: BLE001 - the caller's inset function failed
+        raise fail(f"shell_lip: inset() did not build: {type(e).__name__}: {e}"[:200],
+                   "inset(d) must return the closed outer solid moved inward by d mm.", ["inset"]) from None
+    lip = band_lip & slab(z - OVERSHOOT, z + H)
+    cutter = band_cut & slab(z - OVERSHOOT, z + H + c)
+    need(lip is not None and float(getattr(lip, "volume", 0) or 0) > 1e-3, "shell_lip: the lip band is empty at "
+         f"z = {z:g}", "Check parting_z: the shell must cross it.", ["parting_z"])
+    dims = {"lip_height": _dim(H, source="1.5 x wall, at least 2 mm" if height is None else "given"),
+            "lip_thickness": _dim(round(lip_t, 3), source="wall / 2 - clearance"), "clearance": c_dim,
+            "rebate_depth": _dim(round(H + c, 3), source="lip height + clearance"), "parting_z": _dim(z)}
+    checks = [_row("lip_thickness", "Lip thickness", "PASS" if lip_t >= 0.8 else "WARN", f"{lip_t:.2f} mm", "computed",
+                   "Two lines of a 0.4 mm nozzle (0.8 mm) at least, or the lip breaks off along a layer.")]
+    return Mech("shell_lip", {"lip": one(lip), "rebate_cutter": one(cutter)}, dims, checks,
+                info={"mounting": "bottom = fuse(bottom, lip); top = cut(top, rebate_cutter). Then parts(top=..., "
+                                  "bottom=..., touching=[('top', 'bottom')])."})
 
 
 def annular_snap(d: float = 20, undercut: float = 0.4, height: float = 8, wall: float = 1.6, lead_angle: float = 30,
-                 clearance: float = 0.1, allow_strain: float = 0.03) -> Mech:
+                 clearance: float | None = None, allow_strain: float = 0.03, process: str = "fdm",
+                 material: str | None = None) -> Mech:
     """A ring bead (male, on a tube of outer diameter d) and the matching groove cutter (female). Both are rings
     around Z: the bead sits at z = height - bead height on the tube, the groove cutter at the same height in a bore of
     d + 2 clearance. Strain of the ring that stretches over the bead: y / d (computed)."""
@@ -233,7 +474,8 @@ def annular_snap(d: float = 20, undercut: float = 0.4, height: float = 8, wall: 
     H = num(height, "height", lo=2)
     t = num(wall, "wall", lo=0.8)
     la = num(lead_angle, "lead_angle", lo=15, hi=60)
-    c = num(clearance, "clearance", lo=0, hi=0.6)
+    c, _c_dim = _given_or(clearance, "snap", process, material, "clearance")
+    need(c <= 0.6, "clearance is over 0.6 mm", "Give a smaller clearance.", ["clearance"])
     r = D / 2
     ramp = y / math.tan(math.radians(la))
     zb = H - ramp - y - 0.4
@@ -298,7 +540,8 @@ def bayonet(d: float = 30, height: float = 12, lugs: int = 3, lug_w: float = 6, 
     return Mech("bayonet", {"male": male, "female_cutter": cutter}, dims, [], axis=(0, 0, 1), origin=(0, 0, 0))
 
 
-def dovetail(length: float = 40, width: float = 12, height: float = 5, angle: float = 60, clearance: float = 0.2) -> Mech:
+def dovetail(length: float = 40, width: float = 12, height: float = 5, angle: float = 60, clearance: float | None = None,
+             process: str = "fdm", material: str | None = None) -> Mech:
     """A dovetail rail along Y standing on z = 0 (narrow at the root, `width` across the top) and the matching slot
     cutter (the profile grown by clearance per side, opening at z = 0 going down, overshooting above). angle: flank
     to base, degrees (60 is the usual dovetail; 90 would be a plain key)."""
@@ -306,7 +549,8 @@ def dovetail(length: float = 40, width: float = 12, height: float = 5, angle: fl
     W = num(width, "width", lo=3)
     H = num(height, "height", lo=1)
     a = num(angle, "angle", lo=45, hi=85)
-    c = num(clearance, "clearance", lo=0, hi=1)
+    c, _c_dim = _given_or(clearance, "slide", process, material, "clearance")
+    need(c <= 1, "clearance is over 1 mm", "Give a smaller clearance.", ["clearance"])
     inset = H / math.tan(math.radians(a))
     need(W - 2 * inset >= 1.0, "dovetail: the root is narrower than 1 mm", "Make it wider or lower, or steepen angle.",
          ["width", "height", "angle"])

@@ -262,6 +262,26 @@ class Archives(Tmp):
         self.assertNotEqual(res2["conversations"][0]["id"], res["conversations"][0]["id"])
         self.assertEqual(len(Conversations(st2.root).list(project=res["id"])), 1)   # the first import is untouched
 
+    def test_an_archive_it_wrote_is_one_it_reads_with_stored_calls(self):
+        # a chat stores each tool call (calls/<id>.json, for retry) and the turn in progress (now.json); the export
+        # carried them and the import refused its own archive ("unexpected file in a conversation")
+        p, c, _ = self.project_with_conversation()
+        cd = Conversations(self.st.root).dir(c["id"])
+        (cd / "calls").mkdir(exist_ok=True)
+        (cd / "calls" / "toolu_011Kic7QuYf2Dcg5jaV5f1SH.json").write_text('{"name": "preview_change"}', encoding="utf-8")
+        (cd / "now.json").write_text("{}", encoding="utf-8")
+        (cd / "calls" / "half.json.tmp").write_text("{", encoding="utf-8")         # a write in progress stays out
+        f = bundle.export_project(self.st, p["id"], self.tmp / "out" / "calls.formstudio")
+        names = zipfile.ZipFile(f).namelist()
+        self.assertIn(f"conversations/{c['id']}/calls/toolu_011Kic7QuYf2Dcg5jaV5f1SH.json", names)
+        self.assertNotIn(f"conversations/{c['id']}/calls/half.json.tmp", names)
+        st2 = make_studio(self.tmp / "calls")
+        res = bundle.import_bytes(st2, f.read_bytes())
+        new = res["conversations"][0]["id"]
+        self.assertTrue((Conversations(st2.root).dir(new) / "calls" / "toolu_011Kic7QuYf2Dcg5jaV5f1SH.json").is_file())
+        with self.assertRaises(bundle.BundleError):                        # other folders are still refused
+            bundle.import_bytes(st2, self.zip_with({f"conversations/{c['id']}/secrets/x.json": b"{}"}))
+
     def zip_with(self, extra: dict, manifest=None, drop=()):
         p, _, _ = self.project_with_conversation()
         src = zipfile.ZipFile(bundle.export_project(self.st, p["id"]))

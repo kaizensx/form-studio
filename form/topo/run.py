@@ -26,6 +26,11 @@ from pathlib import Path
 import numpy as np
 
 
+TETS_PER_H3 = 12.0      # tetrahedra per h^3 of volume Netgen makes at element size h (measured 11 and 17 on two brackets)
+MIN_ITER = 20           # iterations that must fit the time limit, or the mesh is made coarser once
+KEEP_SHARE = 0.75       # the default kept regions may hold at most this share of the volume asked for
+
+
 def _b64(a) -> str:
     return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode("ascii")
 
@@ -67,35 +72,86 @@ def solve(job: dict, d: Path, progress, cancelled) -> dict:
     mode = o.get("mode", "pockets")
     if mode == "pockets" and pull is None:
         raise mesh3d.TopologyError("Pockets need a pull direction.")
-    h = float(o.get("h") or 0) or geo.diag / 40.0
-    progress(f"Meshing at {h:.3g} mm", 0.02)
+    notes = []
+    h_asked = float(o.get("h") or 0)
+    h = h_asked or geo.diag / 40.0
     elements_max = int(o.get("elements_max", 60000))
-    for _ in range(5):
-        prob = mesh3d.TetProblem(geo, spec, h, pull=pull if mode == "pockets" else None, cancelled=cancelled)
-        if prob.n <= elements_max:
-            break
-        h *= (prob.n / elements_max) ** (1 / 3) * 1.05   # coarser, to stay inside the stated size
+    # the mesh's size from the solid's volume before any mesh is made: a fine h on a large part asked the mesher for
+    # millions of elements and the run never came back (measured: h 1 mm on a 150 mm arm)
+    h_floor = (TETS_PER_H3 * float(geo.volume or 0) / elements_max) ** (1 / 3) if geo.volume else 0.0
+    if h < h_floor:
+        notes.append(f"Element size {h:.3g} mm would give more than {elements_max:,} elements on this solid; "
+                     f"started at {h_floor:.3g} mm.")
+        h = h_floor
+    budget = float(o.get("budget_s", 240.0))
+
+    def mesh_at(h):
+        progress(f"Meshing at {h:.3g} mm", 0.02)
+        for _ in range(5):
+            prob = mesh3d.TetProblem(geo, spec, h, pull=pull if mode == "pockets" else None, cancelled=cancelled)
+            if prob.n <= elements_max:
+                break
+            h *= (prob.n / elements_max) ** (1 / 3) * 1.05   # coarser, to stay inside the stated size
+        return prob, h
+    prob, h = mesh_at(h)
+    # the solid part first: what the layout is compared with, and how long one solve takes on this mesh. When fewer
+    # than MIN_ITER iterations would fit the time limit, the mesh is made coarser once (a solve costs about h^-4):
+    # a finished coarse layout is worth more than a fifth of a fine one
+    progress(f"Solving the solid part: {prob.model.sp.ndof:,} unknowns", 0.05)
+    t_s = time.perf_counter()
+    c_full, _ce = prob.solve(np.ones(prob.n))
+    t_solve = time.perf_counter() - t_s
+    if t_solve * MIN_ITER > budget:
+        h2 = h * (t_solve * MIN_ITER / budget) ** 0.25 * 1.05
+        notes.append(f"One solve took {t_solve:.1f} s at {h:.3g} mm, so fewer than {MIN_ITER} iterations would fit "
+                     f"the {budget:.0f} s limit; the mesh was made coarser ({h2:.3g} mm).")
+        prob, h = mesh_at(h2)
+        progress(f"Solving the solid part: {prob.model.sp.ndof:,} unknowns", 0.05)
+        c_full, _ce = prob.solve(np.ones(prob.n))
+    u_full = prob.u.copy()
     rmin = float(o.get("rmin") or 0) or 2.0 * h
     rmin = max(rmin, 1.05 * h) if mode == "pockets" else max(rmin, 1.2 * h)
     prob.check_filter(rmin)
-    keep_mm = float(o["keep"]) if o.get("keep") is not None else rmin
+    keep_set, rim_set = o.get("keep") is not None, o.get("rim") is not None
+    keep_mm = float(o["keep"]) if keep_set else rmin
     # a rim keeps every pocket inside the silhouette; half the smallest member is enough for that, and a wider one
     # takes material the layout needs for its diagonals (measured: a rim of rmin on a slender plate leaves a frame)
-    rim_mm = float(o["rim"]) if o.get("rim") is not None else (max(0.5 * rmin, h) if mode == "pockets" else 0.0)
-    solid = prob.keep(keep_mm, rim_mm if mode == "pockets" else 0.0)
-    md, sp = prob.model, prob.model.sp
+    rim_mm = float(o["rim"]) if rim_set else (max(0.5 * rmin, h) if mode == "pockets" else 0.0)
     vtot = float(prob.vol.sum())
     volfrac = float(o["volfrac"])
+    solid = prob.keep(keep_mm, rim_mm if mode == "pockets" else 0.0)
+    # the regions that must stay are sized to the part: on a thin part (a 5 mm bracket) a keep of rmin around the
+    # loaded and held faces and a rim along every wall took 97 % of the volume, and nothing could be optimised. The
+    # defaults shrink until those regions leave the optimiser room (at most KEEP_SHARE of the volume asked for);
+    # values the person set are kept, and the refusal names them
+    need = float(prob.vol[solid].sum()) / vtot
+    if need > KEEP_SHARE * volfrac and not (keep_set and rim_set):
+        k0, r0 = keep_mm, rim_mm
+        for f in (0.5, 0.25, 0.0):
+            keep_mm = k0 if keep_set else k0 * f
+            rim_mm = r0 if rim_set else r0 * f
+            solid = prob.keep(keep_mm, rim_mm if mode == "pockets" else 0.0)
+            need = float(prob.vol[solid].sum()) / vtot
+            if need <= KEEP_SHARE * volfrac:
+                break
+        notes.append(f"The regions kept solid around the held and loaded faces{' and along the walls' if mode == 'pockets' else ''} "
+                     f"were narrowed (keep {k0:.3g} to {keep_mm:.3g} mm, rim {r0:.3g} to {rim_mm:.3g} mm) so they hold "
+                     f"{need * 100:.0f} % of the volume, below the {volfrac * 100:.0f} % asked for.")
+    if need >= volfrac - 1e-9:
+        which = [k for k, on in (("keep", keep_set), ("rim", rim_set)) if on]
+        raise mesh3d.TopologyError(
+            f"The regions that must stay solid are {need * 100:.0f} % of the volume, not below the {volfrac * 100:.0f} % "
+            "asked for: the faces that carry the supports and loads hold that much material.",
+            (f"Lower {' and '.join(which)} (set now: " + ", ".join(f"{k} {o[k]:g} mm" for k in which) + "), or raise volfrac."
+             if which else f"Raise volfrac above {min(0.95, need + 0.1):.2f}, or hold and load smaller faces in the "
+             "strength study (the elements on those faces always stay)."))
+    md, sp = prob.model, prob.model.sp
     sam = mesh3d.Sampler(prob, pull if pull is not None else [0, 0, 1])
     surf = prob.surface()
     frames, surf_frames = [], []
     max_iter = int(o.get("max_iter", 80))
-    budget = float(o.get("budget_s", 240.0))
-
-    # the solid part first: what the layout is compared with
-    progress(f"Solving the solid part: {sp.ndof:,} unknowns", 0.05)
-    c_full, _ce = prob.solve(np.ones(prob.n))
-    u_full = prob.u.copy()
+    # the limit covers the whole run: what meshing and the first solves took comes out of the iterations' share
+    budget_iter = max(0.3 * budget, budget - (time.perf_counter() - t0))
 
     def on_iter(rec, xp):
         img = sam.image(xp)
@@ -109,11 +165,11 @@ def solve(job: dict, d: Path, progress, cancelled) -> dict:
         tmp.write_text(json.dumps(live), encoding="utf-8")
         tmp.replace(d / "live.json")
         progress(f"Iteration {rec['iteration']}: compliance {rec['compliance']:.4g} N mm, change {rec['change']:.2f}",
-                 0.08 + 0.8 * min(1.0, max(rec["iteration"] / max_iter, rec["seconds"] / budget)),
+                 0.08 + 0.8 * min(1.0, max(rec["iteration"] / max_iter, rec["seconds"] / budget_iter)),
                  iteration=rec["iteration"], compliance=rec["compliance"], volume=rec["volume"])
     out = simp.optimise(prob, volfrac, rmin, penal=float(o.get("penal", 3.0)), ft=o.get("filter", "density"),
                         max_iter=max_iter, tol=float(o.get("tol", 0.02)), solid=solid, on_iter=on_iter,
-                        cancelled=cancelled, emin=mesh3d.EMIN_3D, budget_s=budget)
+                        cancelled=cancelled, emin=mesh3d.EMIN_3D, budget_s=budget_iter)
     if out["stopped"] == "cancelled":
         raise mesh3d.TopologyError("Cancelled.", kind="cancelled")
     xp = out["density"]
@@ -202,7 +258,7 @@ def solve(job: dict, d: Path, progress, cancelled) -> dict:
         "mesh": {"tets": int(prob.n), "unknowns": int(sp.ndof), "h_mm": round(h, 4), "element": "quadratic tetrahedra",
                  "solver": prob.method, "solves": int(prob.solves)},
         "resolution": f"{prob.n:,} elements of about {h:.3g} mm; members thinner than {rmin:.3g} mm are not resolved",
-        "iterations": out["iterations"], "converged": out["converged"], "stopped": out["stopped"],
+        "iterations": out["iterations"], "converged": out["converged"], "stopped": out["stopped"], "notes": notes,
         "optimise_seconds": out["seconds"],
         "history": out["history"], "grey": round(out["grey"], 4),
         "non_design_fraction": round(float(prob.vol[solid].sum() / vtot), 4),

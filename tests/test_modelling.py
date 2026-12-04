@@ -269,7 +269,9 @@ class Kernel(unittest.TestCase):
     def test_9_a_lost_edge_leaves_the_feature_out_and_says_which(self):
         p = self.load()
         src = edits.canonical(self.st, p)["source"]
+        import re
         bad = src.replace('"pos": [0.5, 1.0', '"pos": [0.5, 0.5', 1)       # the picked edge's place moved far
+        bad = re.sub(r'("pos": \[0\.5, 0\.5[^\]]*\], "mm": \[)([^\]]*)\]', r'\g<1>0, 0, 99]', bad, count=1)   # in mm too
         self.assertNotEqual(bad, src)
         rid = self.st._load_design(bad, "python")
         s = self.st._k("summary", key="t-" + rid, recipe_id=rid, values=self.st.rev(p)["values"], p=p)
@@ -277,6 +279,82 @@ class Kernel(unittest.TestCase):
         self.assertIn("fillet_1", sk)
         self.assertIn("edge 1 of 2", sk["fillet_1"])
         self.assertIn("is not on the part now", sk["fillet_1"])
+
+
+BOSS_PLATE = '''
+from build123d import Align, Box, Cylinder, Pos
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+
+class Design(FeatureDesign):
+    title = "Base plate"
+    params = [Param("w", "Width", 80, 40, 120, 1, "mm", "form", "plate"),
+              Param("boss_h", "Boss height", 10, 2, 20, 0.5, "mm", "form", "boss")]
+
+    @feature("Plate")
+    def plate(self, v, body):
+        return Box(v["w"], 50, 6, align=(Align.CENTER, Align.CENTER, Align.MIN))
+
+    @feature("Boss")
+    def boss(self, v, body):
+        return body + Pos(-20, 0, 6) * Cylinder(8, v["boss_h"], align=(Align.CENTER, Align.CENTER, Align.MIN))
+'''
+
+
+class RemoveAFeatureUnderAPickedOne(unittest.TestCase):
+    """e03 in the head-to-head: a hole picked on the plate's top face, then the boss beside it removed. The boss set
+    the body's height, so the face's place as a fraction of the box moved (6/16 to 6/6): the hole lost its face and
+    the removal was refused. Then the hole deleted by hand left its parameters behind, and adding it again was refused
+    with "parameter already exists"."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.st = main_studio()
+        cls.p = cls.st.create_design("Boss plate", BOSS_PLATE, purpose="model")
+
+    def test_removing_the_boss_keeps_the_hole_on_the_plate(self):
+        from form import feature_helpers
+        st = self.st
+        p = st.load(self.p["id"])
+        pl = modelling.plan(st, p, "hole", [{"at": [25, 0, 6]}], standard="clearance", size="M4", style="counterbore",
+                            feature_id="screw_hole")
+        modelling.commit(st, p, pl["ops"], p["head"], planned=pl)
+        p = st.load(self.p["id"])
+        vol_with = st.head_summary(p)["volume_mm3"]
+        r = feature_helpers.remove(st, p, "boss", expect_head=p["head"])
+        p = st.load(self.p["id"])
+        log = {e["feature"]: e["status"] for e in st.rev(p)["build_log"]}
+        self.assertEqual(r["features"], ["plate", "screw_hole"])
+        self.assertNotIn(log.get("screw_hole"), ("skipped", "failed"), log)
+        self.assertNotIn("boss_h", st.rev(p)["values"])                     # the boss's own parameter went with it
+        self.assertAlmostEqual(vol_with - st.head_summary(p)["volume_mm3"], 3.14159 * 64 * 10, delta=1.0)
+
+        # an old trail without millimetres (written before 1.1): the hole's point still finds its face
+        src = st.source_text(p)
+        import re
+        old = re.sub(r', "mm": \[[^\]]*\]', "", src)
+        self.assertNotEqual(old, src)
+        rid = st._load_design(old, "python")
+        s = st._k("summary", key="t-" + rid, recipe_id=rid, values=st.rev(p)["values"], p=p)
+        self.assertFalse(s.get("skipped"), s.get("skipped"))
+
+        # deleted by hand, then added again under the same name: its parameters went with it
+        modelling.commit(st, p, [{"op": "delete", "feature": "screw_hole"}], p["head"])
+        p = st.load(self.p["id"])
+        self.assertFalse([k for k in st.rev(p)["values"] if k.startswith("screw_hole")])
+        pl = modelling.plan(st, p, "hole", [{"at": [25, 0, 6]}], standard="clearance", size="M5", style="counterbore",
+                            feature_id="screw_hole")
+        modelling.commit(st, p, pl["ops"], p["head"], planned=pl)
+        p = st.load(self.p["id"])
+        self.assertEqual(st.rev(p)["values"]["screw_hole_d"], 5.5)
+
+    def test_a_parameter_still_read_is_not_replaced(self):
+        src = BOSS_PLATE
+        with self.assertRaises(Exception) as e:
+            _ops(src, [{"op": "insert", "param": {"key": "w", "default": 1, "min": 0, "max": 2}}])
+        self.assertIn("already exists", str(e.exception))
+        self.assertEqual(edits.orphan_params(src, "boss"), [])               # boss reads boss_h
 
 
 class Mcp(unittest.TestCase):

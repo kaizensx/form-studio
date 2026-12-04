@@ -1840,5 +1840,6 @@ def add_code_feature(st, p, fid: str, code: str, label: str = "", role: str = "s
 
 
 def remove_code_feature(st, p, fid: str, origin: str = "agent", expect_head: int | None = None) -> dict:
-    src = delete_feature(_source(st, p), fid)
+    from . import edits
+    src = edits.prune_orphans(delete_feature(_source(st, p), fid), fid)[0]
     return st.update_design(p, src, f"Removed feature {fid}", None, origin, expect_head, "python")

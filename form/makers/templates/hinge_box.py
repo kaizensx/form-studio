@@ -76,7 +76,8 @@ class Design(Recipe):
         stages.append(Stage("hinge", body))
         # latch: a cantilever hook on the lid's front wall, rising above its rim, lip pointing back toward the hinge
         y_front = gap + D
-        snap = craft.cantilever_snap(length=14, thickness=1.8, width=14, undercut=v["latch_undercut"], lead_angle=35)
+        snap = craft.cantilever_snap(length=14, thickness=1.8, width=14, undercut=v["latch_undercut"], lead_angle=35,
+                                     root_r=0)   # its root is 6 mm inside the wall: no fillet there
         hook = Pos(0, y_front + 1.8 - 0.2, Hl - 6) * Rot(0, 0, -90) * snap.shapes["hook"]
         lid_side = lid_side + hook
         body = base_side + lid_side
@@ -96,7 +97,8 @@ class Design(Recipe):
         return parts.checked(stages)
 
     def derived(self, v):
-        snap = craft.cantilever_snap(length=14, thickness=1.8, width=14, undercut=v["latch_undercut"], lead_angle=35)
+        snap = craft.cantilever_snap(length=14, thickness=1.8, width=14, undercut=v["latch_undercut"], lead_angle=35,
+                                     root_r=0)   # its root is 6 mm inside the wall: no fillet there
         W, D, t, Hb, Hl, R, gap, h = self._dims(v)
         return snap.derived("latch", "latch.") + [
             {"key": "hinge_axis_z", "label": "Hinge axis height", "value": h, "unit": "mm", "feature": "hinge",

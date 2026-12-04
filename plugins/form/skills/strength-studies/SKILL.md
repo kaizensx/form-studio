@@ -83,6 +83,13 @@ is approximate. Removing the material that carries no load: `topology_optimise(v
 study's mesh and rebuilds it as lightening pockets (features with `topo_inset`, `topo_fillet`, `topo_web`), then
 studies the rebuilt part. Report the rebuilt part's studied safety factor, never the density field's; when the
 outcome is "mesh body", say that it is a mesh and not editable CAD. Nothing changes until `apply_topology`.
+Pockets go along the pull direction: for a bracket or an arm loaded in its own plane, pull through its thickness
+(the side view becomes a truss); the default is the thinnest direction of the box. The run finishes inside
+`budget_s` (240 s by default, meshing included): a mesh too fine for the limit is made coarser before it starts
+and a run that reaches the limit returns its layout so far (`stopped` says so). The regions kept solid around the
+held and loaded faces shrink by themselves on a thin part (`notes` says by how much); a pocket that would cut a
+member through is left out and listed in `pockets_left_out`. Quote those lines; do not retry with other `h` or
+`rmin` hoping for a different answer.
 
 A printed part: `print_strength(project, study=...)` solves the same study with a layered material in the print
 orientation and gives the safety factor across the layers.

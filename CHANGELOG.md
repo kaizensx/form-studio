@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### Topology optimisation finishes, and its pockets become features
+
+- A layout with a pull direction is filtered by columns: the elements are binned into cells across the pull and the filter runs between cells, so its size no longer grows with the part's depth along the pull. A 150 mm cantilever pulled through its 74 mm flange asked for 166 million element pairs and was refused whatever h and rmin were; it now optimises in 232 s, is rebuilt as a pocket feature, studied (safety factor 11.4, converged) and kept with apply_topology.
+- The run keeps to its time limit, meshing included: an element size that would give more elements than allowed is raised before the mesher starts, a mesh on which fewer than 20 iterations would fit is made coarser once, and a run that reaches the limit returns its layout so far. Each change is in the record's notes.
+- The regions kept solid around the held and loaded faces and the rim along the walls shrink by themselves on a thin part until the optimiser has room (a 5 mm braced bracket: 95 % of the volume was to stay, refused; now 5 %). Values the person set are kept, and the refusal names them with the fraction they hold.
+- A pocket that would cut a member through (the part in two pieces) is left out and listed in pockets_left_out; the other pockets are built, studied and kept, where one such pocket used to cost the whole layout.
+
+### Removing a feature under a picked one, and archives with their tool calls
+
+- A hole picked on a face keeps that face when a feature that changed the body's size is removed (a boss beside it): picked faces and edges now also carry their place in millimetres, and a hole finds the face under its own point, so trails written before this keep working. remove_feature(boss) was refused with "its face ... is not on the part now".
+- Deleting a feature deletes the parameters that were its own and that nothing reads any more, and adding a parameter whose old declaration nothing reads takes its place: a hole deleted and added again under its name was refused with "parameter already exists".
+- import_project reads every archive export_project writes: a conversation's stored tool calls (calls/) and its turn state came along in the export and the import refused them as "an unexpected file in a conversation". One rule now says which files a conversation carries, for both.
+
+### Snaps, hinges and lips sized like an engineer would
+
+- craft.clearance(kind, process, material): the gap per side a pin, a knuckle, a slide, a snap or a lip needs on FDM, SLA, SLS/MJF, CNC or injection moulding, with what PETG, TPU, nylon and ABS add on FDM, labelled assumed with its source. pin_hinge, cantilever_snap, annular_snap and dovetail take their default from it.
+- cantilever_snap sizes its beam from the material's permissible strain (the snap-fit guide's rule, 60 % for a joint opened often) when given material= and no length, builds root fillets of half the thickness on both faces, and checks the engagement left after the catch clearance (WARN under 0.5 mm). pin_hinge rounds each leaf into its knuckles and checks the knuckle wall around the pin.
+- craft.lip_joint and craft.shell_lip: the lip and rebate between two shells (a box and its lid, the halves of a case or a mouse), the lip inside its rebate with the clearance all round.
+
+### Parameters lifted from code are the design's numbers
+
+- Lifting leaves alone what is not a design number: quarter turns that only point a primitive (Rot(90, 0, 0)), a multiple of another parameter (4 * v["t"]), the overcut that lets a cutting tool through and the overlap that fuses an added part, signs of a corner list, loops over one or two sides, tolerances under 0.05 mm, colours, and the outlines of topology pockets. On the 210 designs agents wrote in the head-to-head runs, 2374 lifted numbers become 1426.
+- Names say what the number is: safe_fillet's radius is root_fillet_safe_fillet_radius (was ..._arg3), a number given to a variable takes its name (tab_t, tab_len, tab_w = 1.0, 4.0, 8.0), a position in a loop takes the loop variable's. A size given to a variable is no longer forced to a whole number.
+
+### A design is checked as a product, not only as a shape
+
+- verify and critique name what a complete product needs and the design lacks: parts that rest on each other with no joint (no lip, snap, screw, pin or magnet), a part sized to what it goes over with no clearance (a 25 mm jaw on a 25 mm desk), a knob or handle with nothing to grip. verify keeps each open until it is fixed or said; the design guide's quick start lists what a complete product has.
+
+
 ### Windows gives back the heap pages a closed design used
 
 - Leaving a design for Home now also asks Windows to decommit the pages the low-fragmentation heaps keep free (HeapOptimizeResources). On the Windows runners the heaps' bytes in use stayed level over ten trips into a design and back while what they kept committed grew 1.4 to 1.8 MB a trip, most of the private bytes that grew (2.25 and 2.57 MB a trip, over the 2.0 allowed). The memory journey also writes what the heaps that are not compacted keep, and how many of these calls took.

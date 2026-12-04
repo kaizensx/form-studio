@@ -13,9 +13,14 @@ feature again takes the same parameter, with the new number as its value (lift()
 literal the agent wrote wins over the value the head carried).
 
 Not lifted, and why (said on the feature's card, form/codeops.py): 0 (no offset), indices and keys (x[0],
-v["w"]), the halving and doubling of a value (/ 2, * 2, ** 2), numbers in a test (if, while, comparisons),
-defaults of v.get, tolerances and budgets (tol=, budget=), strings (text is edited in place, not as a number), and
-numbers outside feature methods (module-level helpers have no values to read).
+v["w"]), the halving and doubling of a value (/ 2, * 2, ** 2), a multiple of another value (4 * v["t"]: a ratio,
+not a size), signs (the ±1 of a mirror or a corner list), quarter turns that only set which way a primitive faces
+(Rot(90, 0, 0)), the small overcut that lets a cutting tool go through (Cylinder(r, t + 2), Pos(0, 0, -1) on a
+cut), tolerances under 0.05 mm, loops over one or two sides (range(2)), colours, numbers in a test (if, while,
+comparisons), defaults of v.get, tolerances and budgets (tol=, budget=), strings (text is edited in place, not as a
+number), and numbers outside feature methods (module-level helpers have no values to read). What stays is the
+design's own numbers: sizes, positions, counts and angles, each named after the call and argument it sits in or the
+variable it is given to.
 """
 from __future__ import annotations
 
@@ -27,7 +32,14 @@ from . import featureprog
 
 MARK = "Lifted from the code:"
 SKIP_KW = {"tol", "tolerance", "budget", "seed", "quality", "max_solids", "min_solids", "clearance_tol", "mode",
-           "align", "kind", "keep", "rotation_kind", "taper_tol"}
+           "align", "kind", "keep", "rotation_kind", "taper_tol", "color", "colour", "rgb", "rgba", "alpha",
+           "opacity"}
+COLOUR = re.compile(r"colou?r|rgba?$|^alpha$|opacity")
+ROTATING = {"Rot", "Rotation", "rotate", "Location"}
+CUTTERS = {"safe_cut", "cut", "finish_cut"}
+OVERCUT = 2.0           # mm: an allowance this small on a cutting tool is there to cut through, not a design size
+TINY = 0.05             # mm: below this a number is a tolerance
+OVERLAP = 0.5           # mm: an added part made this much longer is there to fuse with the body
 ARGS = {
     "Box": ["length", "width", "height"], "Cylinder": ["radius", "height", "arc_size"], "Sphere": ["radius"],
     "Cone": ["bottom_radius", "top_radius", "height"], "Torus": ["major_radius", "minor_radius"],
@@ -44,10 +56,12 @@ ARGS = {
     "CounterBoreHole": ["radius", "counter_bore_radius", "counter_bore_depth", "depth"],
     "CounterSinkHole": ["radius", "counter_sink_radius", "depth", "counter_sink_angle"],
     "Hole": ["radius", "depth"], "loft": ["sections"], "sweep": ["sections", "path"],
+    "safe_fillet": ["shape", "edges", "radius"], "safe_chamfer": ["shape", "edges", "length"],
 }
 ANGLE = re.compile(r"angle|arc|deg|twist|rotation|tilt|lean|draft")
 COUNT = re.compile(r"count|^n$|_n$|number|side_count|teeth|copies")
-SIZE = re.compile(r"radius|length|width|height|thick|size|depth|amount|diam|^d$|spacing|pitch|separation")
+SIZE = re.compile(r"radius|length|width|height|thick|size|depth|amount|diam|^d$|spacing|pitch|separation|^r$|_r$|^t$|"
+                  r"_t$|wall|gap|clearance")
 
 
 class Refused(Exception):
@@ -124,8 +138,12 @@ def _walk(fn, fid: str, sites: list, skipped: list) -> None:
                         "(refine_design shows and undoes it)"})
         return
     if _by_hand(fn):
-        skipped.append({"feature": fid, "line": fn.lineno, "literal": "", "why": "made by hand in Form Studio: its "
-                        "sizes are parameters already, and the rest is the picked geometry it finds again"})
+        topo = any(isinstance(n, ast.ImportFrom) and (n.module or "") == "form.topo" for n in ast.walk(fn))
+        skipped.append({"feature": fid, "line": fn.lineno, "literal": "", "why": (
+            "written by a topology optimisation: its outline is the layout's, its sizes (topo_inset, topo_fillet, "
+            "topo_web) are parameters already" if topo else
+            "made by hand in Form Studio: its sizes are parameters already, and the rest is the picked geometry it "
+            "finds again")})
         return
     parents = {}
     for n in ast.walk(fn):
@@ -150,13 +168,136 @@ def _walk(fn, fid: str, sites: list, skipped: list) -> None:
         sites.append(s)
 
 
+def _reads_value(n) -> bool:
+    """Whether an expression reads a parameter (v["t"], self.ctx["t"]): a literal that multiplies one is a ratio.
+    A bare variable is not enough: in i * 12 the i counts and the 12 is a pitch, a size."""
+    return any(isinstance(x, ast.Subscript) and isinstance(x.slice, ast.Constant) and isinstance(x.slice.value, str)
+               for x in ast.walk(n))
+
+
+def _in_cutter(n, parents, fn) -> bool:
+    """Whether a literal is part of a tool that is cut away: the right of a -, the tool of safe_cut, a -= ."""
+    x = n
+    while x is not None and x is not fn:
+        up = parents.get(x)
+        if isinstance(up, ast.BinOp) and isinstance(up.op, ast.Sub) and up.right is x and \
+                isinstance(x, (ast.Call, ast.BinOp)) and _is_shape_expr(x):
+            return True
+        if isinstance(up, ast.AugAssign) and isinstance(up.op, ast.Sub) and up.value is x and _is_shape_expr(x):
+            return True
+        if isinstance(up, ast.Call) and _name(up.func) in CUTTERS and x in up.args[1:]:
+            return True
+        if isinstance(up, ast.Assign) and up.value is x and _is_shape_expr(x) and fn is not None:
+            # hole = Pos(...) * Cylinder(r, t + 2); body - hole: the variable is the tool
+            names = {t.id for t in up.targets if isinstance(t, ast.Name)}
+            return bool(names) and any(_names_in(c) & names for c in _cut_operands(fn))
+        x = up
+    return False
+
+
+def _in_union(n, parents, fn) -> bool:
+    """Whether a literal is part of a shape that is added to the body: either side of a + of shapes, an argument of
+    safe_union, a += , or a variable that is."""
+    x = n
+    while x is not None and x is not fn:
+        up = parents.get(x)
+        if isinstance(up, ast.BinOp) and isinstance(up.op, ast.Add) and _is_shape_expr(x) and \
+                isinstance(x, (ast.Call, ast.BinOp)) and _is_shape_expr(up.left if up.right is x else up.right):
+            return True
+        if isinstance(up, ast.AugAssign) and isinstance(up.op, ast.Add) and up.value is x and _is_shape_expr(x):
+            return True
+        if isinstance(up, ast.Call) and _name(up.func) in ("safe_union", "fuse") and x in up.args:
+            return True
+        if isinstance(up, ast.Assign) and up.value is x and _is_shape_expr(x) and fn is not None:
+            names = {t.id for t in up.targets if isinstance(t, ast.Name)}
+            return bool(names) and any(_names_in(c) & names for c in _union_operands(fn))
+        x = up
+    return False
+
+
+def _union_operands(fn) -> list:
+    out = []
+    for x in ast.walk(fn):
+        if isinstance(x, ast.BinOp) and isinstance(x.op, ast.Add):
+            out += [x.left, x.right]
+        elif isinstance(x, ast.AugAssign) and isinstance(x.op, ast.Add):
+            out.append(x.value)
+        elif isinstance(x, ast.Call) and _name(x.func) in ("safe_union", "fuse"):
+            out.extend(x.args)
+    return out
+
+
+def _names_in(x) -> set:
+    return {a.id for a in ast.walk(x) if isinstance(a, ast.Name)}
+
+
+def _cut_operands(fn) -> list:
+    """The expressions a feature method cuts away: right of a -, value of a -=, tool of safe_cut."""
+    out = []
+    for x in ast.walk(fn):
+        if isinstance(x, ast.BinOp) and isinstance(x.op, ast.Sub):
+            out.append(x.right)
+        elif isinstance(x, ast.AugAssign) and isinstance(x.op, ast.Sub):
+            out.append(x.value)
+        elif isinstance(x, ast.Call) and _name(x.func) in CUTTERS:
+            out.extend(x.args[1:])
+    return out
+
+
+SHAPES = {"Box", "Cylinder", "Cone", "Sphere", "Torus", "Wedge", "extrude", "Hole", "CounterBoreHole",
+          "CounterSinkHole", "revolve", "loft", "sweep"}
+
+
+def _is_shape_expr(x) -> bool:
+    return any(isinstance(c, ast.Call) and _name(c.func) in SHAPES for c in ast.walk(x))
+
+
+def _loop_iter(n, parents, fn):
+    """The for loop whose iterable holds this literal as data, or None."""
+    x = n
+    while x is not None and x is not fn:
+        up = parents.get(x)
+        if isinstance(up, (ast.For, ast.comprehension)) and up.iter is x:
+            return up
+        if not isinstance(up, (ast.Tuple, ast.List, ast.UnaryOp, ast.BinOp)):
+            return None
+        x = up
+    return None
+
+
 def _why_not(n, val, parents, fn) -> str:
     p = parents.get(n)
     if val == 0:
         return "0: no offset or size to change"
+    if abs(val) < TINY:
+        return f"under {TINY:g}: a tolerance, not a size"
     call = _call_of(n, parents, fn)
     if call is not None and _name(call.func) not in LIFTABLE:
         return f"an argument of {_name(call.func) or 'a call'}(), read as written (a fit, a standard, a helper)"
+    if call is not None and _name(call.func) in ROTATING and float(val) % 90 == 0:
+        return "a quarter turn that sets which way a primitive faces, not a design angle"
+    if call is not None and _name(call.func) == "range" and isinstance(val, int) and abs(val) <= 2:
+        return "a loop over one or two sides, not a count to change"
+    if isinstance(val, int) and val in (1, -1) and call is None:
+        box = parents.get(p) if isinstance(p, ast.UnaryOp) else p
+        if isinstance(box, (ast.Tuple, ast.List)) and (
+                isinstance(parents.get(box), (ast.Tuple, ast.List)) or _loop_iter(n, parents, fn) is not None):
+            return "a sign (a mirror or a corner), not a size"
+    if isinstance(p, ast.BinOp) and isinstance(p.op, ast.Mult) and _reads_value(p.right if p.left is n else p.left):
+        return "a multiple of another value: a ratio, not a size"
+    if abs(val) <= OVERLAP and _in_union(n, parents, fn) and isinstance(p, ast.BinOp) and \
+            isinstance(p.op, (ast.Add, ast.Sub)) and _call_of(n, parents, fn) is not None \
+            and _name(_call_of(n, parents, fn).func) in SHAPES | {"Pos", "Location"}:
+        return "an overlap so the added part fuses with the body, not a design size"
+    if abs(val) <= OVERCUT and _in_cutter(n, parents, fn) and (
+            (isinstance(p, ast.BinOp) and isinstance(p.op, (ast.Add, ast.Sub)))
+            or (call is not None and _name(call.func) in ("Pos", "Location", "Vector") and abs(val) <= 1)):
+        return "an overcut so the cutting tool goes through, not a design size"
+    for x in (p, parents.get(p)):
+        if isinstance(x, (ast.Assign, ast.AnnAssign)):
+            t = x.targets[0] if isinstance(x, ast.Assign) else x.target
+            if isinstance(t, ast.Name) and COLOUR.search(t.id.lower()):
+                return "a colour, not geometry"
     chain = []
     x = n
     while x is not None and x is not fn:
@@ -230,11 +371,12 @@ def _role(fn) -> str:
 
 
 def _by_hand(fn) -> bool:
-    """A feature Form Studio wrote for a pick or a sketch (form/modelling.py): it calls form.handfeat & co."""
+    """A feature Form Studio wrote for a pick or a sketch (form/modelling.py): it calls form.handfeat & co.; or one
+    a study wrote (form/topo/emit.py: a topology pocket's outline is the layout's, its sizes are parameters)."""
     for n in ast.walk(fn):
         if isinstance(n, ast.Name) and n.id in HAND:
             return True
-        if isinstance(n, ast.ImportFrom) and any(a.name in HAND for a in n.names):
+        if isinstance(n, ast.ImportFrom) and (any(a.name in HAND for a in n.names) or (n.module or "") == "form.topo"):
             return True
     return False
 
@@ -242,7 +384,7 @@ def _by_hand(fn) -> bool:
 def _name_site(s: _Site, parents) -> None:
     n = s.node
     ctx, arg, extra = "", "", False
-    x = n
+    x, prev = n, None
     while x is not None:
         up = parents.get(x)
         if up is None:
@@ -264,16 +406,36 @@ def _name_site(s: _Site, parents) -> None:
         if isinstance(up, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
             t = up.targets[0] if isinstance(up, ast.Assign) else up.target
             arg = t.id if isinstance(t, ast.Name) else ""
+            if isinstance(t, (ast.Tuple, ast.List)) and isinstance(x, (ast.Tuple, ast.List)) and x is up.value:
+                # tab_t, tab_len, tab_w = 1.0, 4.0, 8.0: each number is named after the variable it is given to
+                el = prev if prev is not None else n
+                k = next((i for i, e in enumerate(x.elts) if e is el), None)
+                if k is not None and k < len(t.elts) and isinstance(t.elts[k], ast.Name):
+                    arg = t.elts[k].id
             break
         if isinstance(up, ast.Return):
             break
-        x = up
+        prev, x = x, up
+    loop = _loop_iter(n, parents, None) if not (ctx or arg) else None
+    if loop is not None:                              # for x in (-37, 37): the positions of x
+        tgt = loop.target
+        names = [e.id for e in tgt.elts if isinstance(e, ast.Name)] if isinstance(tgt, ast.Tuple) else \
+            ([tgt.id] if isinstance(tgt, ast.Name) else [])
+        up = parents.get(n)
+        if isinstance(up, ast.UnaryOp):
+            up = parents.get(up)
+        idx = None
+        if isinstance(tgt, ast.Tuple) and isinstance(up, ast.Tuple) and up is not loop.iter:
+            k = next((i for i, e in enumerate(up.elts) if e is n or (isinstance(e, ast.UnaryOp) and e.operand is n)), None)
+            idx = k if k is not None and k < len(names) else None
+        arg = names[idx] if idx is not None else ("_".join(names) if names else "")
+        ctx = ""
     words = [w for w in (_slug(ctx), _slug(arg)) if w]
-    tail = "_".join(words) or "value"
+    tail = "_".join(words) or "number"
     if extra:
         tail += "_offset"
     s.key = f"{s.fid}_{tail}"[:44]
-    nice = " ".join(w.replace("_", " ") for w in words) or "value"
+    nice = " ".join(w.replace("_", " ") for w in words) or "number"
     s.label = (s.fid.replace("_", " ").capitalize() + ": " + nice + (" offset" if extra else ""))[:60]
     v = float(s.value)
     w = (arg or ctx).lower()
@@ -288,9 +450,25 @@ def _name_site(s: _Site, parents) -> None:
         s.unit, s.lo, s.hi, s.step = "mm", _r(v - span), _r(v + span), _step(v)
     # a whole number stays whole unless it is a size handed to a call known to take any number: 3 in Box(..., 3)
     # is 3 mm and may become 2.5, while a 2 used as an index, a count or a repeat elsewhere must stay an int
-    s.is_int = s.is_int and (s.unit == "" or ctx not in ARGS or ctx == "range")
+    # a number given to a variable is a size like any other, unless that variable counts or indexes something
+    counted = ctx == "" and arg and arg in _int_names(n, parents)
+    s.is_int = s.is_int and (s.unit == "" or ctx == "range" or counted or (ctx != "" and ctx not in ARGS))
     if s.is_int and s.step < 1:
         s.step = 1.0
+
+
+def _int_names(n, parents) -> set:
+    """Names the feature method uses where only a whole number works: range(), an index, int()."""
+    fn = n
+    while parents.get(fn) is not None:
+        fn = parents[fn]
+    out = set()
+    for x in ast.walk(fn):
+        if isinstance(x, ast.Call) and _name(x.func) in ("range", "int"):
+            out |= {a.id for a in ast.walk(x) if isinstance(a, ast.Name)}
+        elif isinstance(x, ast.Subscript):
+            out |= {a.id for a in ast.walk(x.slice) if isinstance(a, ast.Name)}
+    return out
 
 
 def _r(x: float) -> float:

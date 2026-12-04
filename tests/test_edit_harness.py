@@ -46,7 +46,7 @@ class Design(FeatureDesign):
     @feature("Bore", role="interface")
     def bore(self, v, body):
         r = 4
-        return body - Pos(0, 0, 1) * Cylinder(r, 20)
+        return body - Pos(0, 0, 3) * Cylinder(r, 20)
 '''
 
 PARTS = '''
@@ -85,9 +85,9 @@ def _lifted_plate() -> str:
 class LiftedFind(unittest.TestCase):
     def test_a_find_with_the_literal_as_written_before_the_lift(self):
         src = _lifted_plate()
-        self.assertNotIn("Pos(0, 0, 1)", src)                       # lifted: the text the agent wrote is gone
-        new, info = edits.apply(src, [{"op": "replace", "find": "return body - Pos(0, 0, 1) * Cylinder(r, 20)",
-                                       "with": "return body - Pos(0, 0, 1) * Cylinder(r, 24)"}])
+        self.assertNotIn("Pos(0, 0, 3)", src)                       # lifted: the text the agent wrote is gone
+        new, info = edits.apply(src, [{"op": "replace", "find": "return body - Pos(0, 0, 3) * Cylinder(r, 20)",
+                                       "with": "return body - Pos(0, 0, 3) * Cylinder(r, 24)"}])
         self.assertEqual(info["found"][0]["matched"], ["lifted"])
         line = next(ln for ln in new.splitlines() if "Cylinder(r" in ln)
         # the number kept is its parameter's read again; the number changed is written as sent (lifted on update)
@@ -98,11 +98,11 @@ class LiftedFind(unittest.TestCase):
 
     def test_a_find_that_lost_its_indentation_is_indented_back(self):
         src = PLATE
-        new, info = edits.apply(src, [{"op": "replace", "find": "r = 4\nreturn body - Pos(0, 0, 1) * Cylinder(r, 20)",
-                                       "with": "r = 5\nreturn body - Pos(0, 0, 1) * Cylinder(r, 20)"}])
-        self.assertIn("        r = 5\n        return body - Pos(0, 0, 1)", new)
+        new, info = edits.apply(src, [{"op": "replace", "find": "r = 4\nreturn body - Pos(0, 0, 3) * Cylinder(r, 20)",
+                                       "with": "r = 5\nreturn body - Pos(0, 0, 3) * Cylinder(r, 20)"}])
+        self.assertIn("        r = 5\n        return body - Pos(0, 0, 3)", new)
         new, info = edits.apply(src, [{"op": "replace",
-                                       "find": "    r = 4\n    return body-Pos(0,0,1) * Cylinder(r, 20)",
+                                       "find": "    r = 4\n    return body-Pos(0,0,3) * Cylinder(r, 20)",
                                        "with": "    r = 5\n    return body - Pos(0, 0, 2) * Cylinder(r, 20)"}])
         self.assertIn("        r = 5\n        return body - Pos(0, 0, 2) * Cylinder(r, 20)", new)
         self.assertEqual(info["found"][0]["matched"], ["indentation or spacing"])
@@ -118,12 +118,12 @@ class LiftedFind(unittest.TestCase):
 class Nearest(unittest.TestCase):
     def test_zero_hits_show_the_nearest_lines_once(self):
         with self.assertRaises(StudioError) as cm:
-            edits.apply(PLATE, [{"op": "replace", "find": "return body - Pos(0, 0, 1) * Cylindre(r, 20)",
+            edits.apply(PLATE, [{"op": "replace", "find": "return body - Pos(0, 0, 3) * Cylindre(r, 20)",
                                  "with": "x"}])
         msg = str(cm.exception)
         self.assertIn("the nearest is line 18", msg)
-        self.assertIn("-return body - Pos(0, 0, 1) * Cylindre(r, 20)", msg)
-        self.assertIn("+        return body - Pos(0, 0, 1) * Cylinder(r, 20)", msg)
+        self.assertIn("-return body - Pos(0, 0, 3) * Cylindre(r, 20)", msg)
+        self.assertIn("+        return body - Pos(0, 0, 3) * Cylinder(r, 20)", msg)
         self.assertNotIn("surrounding text", cm.exception.hint)
         self.assertEqual(cm.exception.extra["problems"], [{"op": 1}])   # said once: the details do not repeat it
 
@@ -218,7 +218,7 @@ class LiftReport(unittest.TestCase):
         for r in rows:
             self.assertEqual(set(r), {"feature", "from", "to", "line"})
             self.assertIn(r["to"], lines[r["line"] - 1])
-        self.assertIn({"feature": "bore", "from": "4", "to": 'int(v["bore_r"])', "line": 17}, rows)
+        self.assertIn({"feature": "bore", "from": "4", "to": 'v["bore_r"]', "line": 17}, rows)
         report: list = []
         lift.auto(PLATE, report=report)
         self.assertEqual(json.dumps(report), json.dumps(rows))

@@ -13,8 +13,11 @@ the same thing. The method calls one function here with the body, the solid as e
 Edges and faces are named by a stable query, not by an index: the features that made the faces around them (the
 same rule Form Studio colours faces by: a face belongs to the last feature that made the surface under it), the
 geometry class (a line, a circle, a plane...), the direction of a line or the normal of a plane, and where it sits
-in the body's bounding box as fractions of its size. A rebuild finds the edge whose owners and class match and whose
-place is nearest; when none is within POS_TOL the feature says which edge it lost and is left out of the build
+in the body's bounding box as fractions of its size, and (since 1.1) where it sits in millimetres. A rebuild finds the edge whose owners and class match and whose
+place is nearest, by the fractions or by millimetres, whichever is closer: removing a feature that changes the body's
+size (a boss on top of a plate) moves every fraction, while the plate's own faces stay where they were. A hole also
+names its point, so its face is the one under that point when the fractions have moved. When none is within POS_TOL
+the feature says which edge it lost and is left out of the build
 (the Program pane lists it as left out, with that reason), as every failing feature is. Nothing is guessed.
 
 Sizes: a fillet or chamfer is made at the size its parameter says or not at all (no silent reduction); a hole's
@@ -99,7 +102,7 @@ def _edges(body) -> list:
 def edge_query(e, adj: dict, own: dict, lo, sz) -> dict:
     geom = e.geom_type.name
     q = {"owners": sorted(own.get(hash(f), "?") for f in adj.get(hash(e), [])), "geom": geom,
-         "pos": _frac(_vec(e.center()), lo, sz)}
+         "pos": _frac(_vec(e.center()), lo, sz), "mm": [round(x, 3) for x in _vec(e.center())]}
     if geom == "LINE":
         q["dir"] = _unit([b - a for a, b in zip(_vec(e.position_at(0)), _vec(e.position_at(1)))])
     elif geom == "CIRCLE":
@@ -112,10 +115,20 @@ def edge_query(e, adj: dict, own: dict, lo, sz) -> dict:
 
 def face_query(f, own: dict, lo, sz) -> dict:
     geom = f.geom_type.name
-    q = {"owner": own.get(hash(f), "?"), "geom": geom, "pos": _frac(_vec(f.center()), lo, sz)}
+    q = {"owner": own.get(hash(f), "?"), "geom": geom, "pos": _frac(_vec(f.center()), lo, sz),
+         "mm": [round(x, 3) for x in _vec(f.center())]}
     if geom == "PLANE":
         q["normal"] = [round(x, 4) for x in _vec(f.normal_at(f.center()))]
     return q
+
+
+def _place(c: dict, q: dict, sz) -> float:
+    """How far a candidate is from where the query was picked: by fractions of the body's box, or by millimetres
+    over the body's largest size when the query has them, whichever is nearer."""
+    d = math.dist(c["pos"], q.get("pos") or c["pos"])
+    if q.get("mm") and c.get("mm"):
+        d = min(d, math.dist(c["mm"], q["mm"]) / max(max(sz), 1e-6))
+    return d
 
 
 def _say_edge(q: dict) -> str:
@@ -138,7 +151,7 @@ def find_edges(body, trail, queries: list, what: str) -> list:
                 continue
             if q.get("dir") and not (c.get("dir") and _par(c["dir"], q["dir"])):
                 continue
-            d = math.dist(c["pos"], q.get("pos") or c["pos"])
+            d = _place(c, q, sz)
             if q.get("r") and c.get("r"):
                 d += 0.5 * abs(c["r"] - q["r"]) / max(q["r"], 1e-6)
             if best is None or d < best[0]:
@@ -152,7 +165,9 @@ def find_edges(body, trail, queries: list, what: str) -> list:
     return out
 
 
-def find_face(body, trail, q: dict, what: str):
+def find_face(body, trail, q: dict, what: str, at=None):
+    """The face of body the query names. at: a point the feature is placed at (a hole's): a face of the same owner,
+    class and normal that has the point on it is that face, wherever the fractions of the body's box have moved."""
     own = owners_of(body, trail)
     lo, sz = _box(body)
     best = None
@@ -162,7 +177,14 @@ def find_face(body, trail, q: dict, what: str):
             continue
         if q.get("normal") and not (c.get("normal") and sum(x * y for x, y in zip(c["normal"], q["normal"])) >= PARALLEL):
             continue
-        d = math.dist(c["pos"], q.get("pos") or c["pos"])
+        d = _place(c, q, sz)
+        if at is not None and d > POS_TOL:
+            try:
+                from build123d import Vector
+                if float(f.distance_to(Vector(*at))) <= ON_FACE:
+                    d = 0.0
+            except Exception:                        # noqa: BLE001 - no distance: the box rule stands
+                pass
         if best is None or d < best[0]:
             best = (d, f)
     if best is None or best[0] > POS_TOL:
@@ -202,7 +224,7 @@ def hole(body, trail, face: dict, at, d: float, depth: float = 0.0, style: str =
     the sizes came from ({"standard": "clearance", "size": "M3", "fit": "normal"}); the property card reads it to
     change the standard in place (form/feature_repick.py). The geometry reads only the numbers."""
     from build123d import Cone, Cylinder, Plane, Pos, Vector
-    f = find_face(body, trail, face, what)
+    f = find_face(body, trail, face, what, at=at)
     n = Vector(*_vec(f.normal_at(f.center()))).normalized()
     p = Vector(*at)
     p = p - n * ((p - f.center()).dot(n))           # the point, on the face's plane as it is now
