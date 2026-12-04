@@ -12,7 +12,9 @@ FORM tools: `design_guide()`, `design_brief()`, `design_examples()`, `plan_desig
    `references/surfacing.md` (lofts, sweeps, revolves, shells, safe fillets, seam rules) and, for bodies that grow,
    bend or blend like living forms, `references/organic.md`. `design_guide(topic="surfacing")` and
    `design_guide(topic="organic")` return the same texts.
-2. Find a close exemplar with `design_examples()` and read its source for the construction.
+2. Learn the construction from a close exemplar (`design_examples(technique=...)`), not its form: the envelope
+   helpers (`craft.helmet_envelope`, `craft.mouse_envelope`, `craft.bottle_envelope`) give the numbers, and the
+   silhouettes you draw round them are the design.
 3. Give each feature a route in `plan_design()`: smooth styled skins are kernel lofts or a subd cage, fine sculpted
    detail is a mesh tier (see remodel-from-mesh, `references/hybrid.md`). Interfaces such as holes, bosses and pockets
    always stay in the kernel.

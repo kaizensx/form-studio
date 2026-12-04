@@ -6,7 +6,7 @@ description: Design the parts of a Form Studio design a hand touches — tool ha
 # Grips and ergonomics
 
 FORM tools: `design_brief()`, `plan_design()`, `create_design()`, `add_feature()`, `edit_design()`, `texture()`,
-`make_knob()`, `ask_measurement()`, `render()`, `render_photo()`, `measure()`, `critique()`.
+`ask_measurement()`, `render()`, `render_photo()`, `measure()`, `critique()`.
 
 Size it from the hand, shape it for the force, then add grip as its own feature. Dimensions with their sources,
 the helpers and a worked handle: `references/grips.md`, the same text as `design_guide(topic="grips")`.
@@ -22,7 +22,7 @@ the helpers and a worked handle: `references/grips.md`, the same text as `design
 4. **Then grip, as its own last feature, chosen by what it does:** a B-rep knurl or ribs where the hand applies
    torque or force (it is in the STEP and stays a parameter); a mesh texture where it is only felt, with
    `texture(project, kind=, depth=, scale=, features=[...])` (one feature, removable, the STEP stays smooth).
-   A knob for a shaft in one call: `make_knob()`.
+   A knob for a shaft: design it yourself; `references/grips.md` gives the turn-grip sizes and the D-shaft fit.
 5. **Keep it away from interfaces.** Sockets, bores and mating faces get `role="interface"` and stay smooth and
    exact; texture goes on named grip features only.
 6. **Round what the hand meets:** no edge under about 1 mm radius where a palm or finger presses, and no knurl

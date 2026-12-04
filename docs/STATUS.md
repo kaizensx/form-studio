@@ -6,7 +6,7 @@ foot is written by `python scripts/status.py` from git and must never be edited 
 what the window shows is direction I's table, [design/directions/i/IA.md](design/directions/i/IA.md) (*Built so far*).
 
 Last read by hand: 2026-12-04, release 1.1.0 prepared on `rel-110` (the 1.0.4 bug pass, the Settings redesign,
-Form Studio Live and the speed fixes, all merged), 185 MCP tools; version `1.1.0`, not yet tagged.
+Form Studio Live and the speed fixes, all merged), 179 MCP tools; version `1.1.0`, not yet tagged.
 
 ## Waves
 

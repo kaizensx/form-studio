@@ -13,8 +13,11 @@ sliders, the full code, the checks and the slice, never a baked STL. There are t
     makers.catalogue()                                   every generator, its presets and inputs
     makers.make(st, "name_tag", text="ANNA", preset="keychain", values={"cap_h": 9})
 
-The same call is `form make <generator> ...` (form/makers/cli.py), an MCP tool per generator (make_name_tag, ...;
-form/makers/tools.py) and a start option on Home (GET /api/makers, POST /api/makers/<id>).
+The same call is `form make <generator> ...` (form/makers/cli.py) and a start option on Home (GET /api/makers,
+POST /api/makers/<id>). Only the generators in MCP (a standard or data-driven geometry: ISO 21771 gears, the
+Gridfinity interface, the thread profile, a picture, real font outlines) are also MCP tools (make_spur_gears, ...;
+form/makers/tools.py). The others (hook, stand, knob, ...) are one-click starts for people: an agent designs those
+itself, so a canned part never stands in for its design.
 
 Nothing here reaches the network. A picture is read from the path the person gave, reduced to a grid of grey levels
 and written into the design; the picture itself is not copied anywhere.
@@ -53,12 +56,22 @@ class Generator:
     inputs: tuple = ()             # extra inputs beyond the parameters: "text", "image"
     tags: tuple = ()
 
+    @property
+    def tool(self) -> str:
+        """The MCP tool's name, or "" when the generator is for Home and the CLI only."""
+        return f"make_{self.id}" if self.id in MCP else ""
+
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "line": self.line, "summary": self.summary, "kind": self.kind,
                 "presets": [{"id": k, "label": p["label"], "values": p.get("values", {})} for k, p in self.presets.items()],
                 "default": self.default or next(iter(self.presets), ""), "inputs": list(self.inputs),
-                "tool": f"make_{self.id}", "cli": f"form make {self.id}", "tags": list(self.tags)}
+                "tool": self.tool, "cli": f"form make {self.id}", "tags": list(self.tags)}
 
+
+# Generators an agent may call over MCP: each builds a standard or data-driven geometry it should not redraw (a
+# gear pair to ISO 21771, the Gridfinity interface, a thread profile, a picture's grey levels, a font's outlines).
+# Everything else is a generic part the agent designs itself with the guides' numbers.
+MCP = frozenset({"name_tag", "lithophane", "gridfinity", "threaded_jar", "spur_gears"})
 
 GENERATORS: dict[str, Generator] = {g.id: g for g in (
     Generator("name_tag", "Name tag or keychain", "A name tag or keychain",

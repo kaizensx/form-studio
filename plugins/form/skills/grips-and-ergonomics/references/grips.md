@@ -40,7 +40,7 @@ SHAPE BEFORE TEXTURE (what stops slipping and turning is geometry)
     craft.handle(span=100, rise=32, section_w=22, section_h=16, n=2.6, foot=6)
         a D pull handle: a superellipse section swept over an arch from (-span/2, 0, 0) to (span/2, 0, 0), feet
         sunk foot mm below z = 0 to fuse into the part
-    craft.mouse_form(...)                        a palm-grip mouse body from the hand (surfacing-organic)
+    craft.mouse_envelope(...)                    a palm-grip mouse's size ranges from the hand (surfacing-organic)
 
 GRIP SURFACE: CHOOSE THE TIER BY WHAT IT DOES
   The surface            Tier                Call                                         In the STEP   Editable as
@@ -120,10 +120,12 @@ class Design(FeatureDesign):
          and the stage carry the texture, and so does a release's 3MF; texture(out="x.3mf") writes one now)."
   The collar's knurl is B-rep (it takes the torque and is in the STEP); the leather is mesh (it is only felt).
 
-A KNOB IN ONE CALL
-  make_knob(preset="knurled" | "smooth" | "large", values={...}) writes an editable knob for a D-shaft with the
-  parameters knob_d, height, knurl, pitch, knurl_depth, shaft_d, flat, fit, bore_depth, dish, set_screw.
-  Use it when the person asks for exactly a knob; the shaft diameter and its flat are measured or specified.
+A KNOB: DESIGN IT YOURSELF
+  There is no one-call knob over MCP: the knob is your design, from the numbers. What to decide, each a parameter:
+  the grip diameter (a turn grip for fingertips is about 20 to 45 mm; larger takes more torque), the height, the
+  grip (a B-rep knurl or ribs where it takes torque, as its own feature), a dished or domed cap, a pointer if the
+  position matters, and the D-shaft bore: the shaft diameter and its flat are measured or specified, the bore is
+  the shaft plus the fit model's clearance, with an optional set-screw pilot. Mark the bore role="interface".
 
 LOOK, MEASURE, SAY
   * render_photo close-ups from two sides: does the swell sit where the palm is, do the ends look kind to a hand,

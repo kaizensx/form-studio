@@ -1,20 +1,26 @@
 """Candidates: build several versions of a risky design (or of one risky step) at the same time, verify and score each,
-and keep the best. One shot becomes a search with the kernel as the judge.
+and report them. One shot becomes a search with the kernel as the judge; the agent picks which one to keep.
 
     from form import candidates
     r = candidates.run(st, [{"label": "loft", "source": A}, {"label": "sweep", "source": B},
                             {"label": "thin wall", "values": {"wall": 1.6}}],          # same source as the first, other values
-                       name="Bike grip", brief="...", targets={"size_mm": [130, 34, 34]}, keep="best")
-    r["ranking"]    # [{"label", "ok", "score", "parts": {...}, "build_s", "notes", "error", "diagnosis"}], best first
-    r["project"]    # the design made from the best candidate (keep="best" with a name), or the project updated
+                       name="Bike grip", brief="...", targets={"size_mm": [130, 34, 34]})
+    r["ranking"]    # [{"label", "ok", "score", "parts": {...}, "build_s", "notes", "advice", "error", "diagnosis"}]
+    r["project"]    # only with keep=<a candidate's label> (or "best"): the design made from it, or the project updated
+
+keep defaults to "none": nothing is saved, the agent reads the ranking and the renders and chooses. The score ranks
+what the kernel can measure about the agent's own intent (it builds, it meets the brief's numbers, it survives its
+parameter ranges); it never ranks taste. How the form looks (no fillet, many sharp edges) and how close it is to a
+product class's reference silhouette (form/product_classes.py) are reported, as advice and class_score, and never move
+a candidate up or down.
 
 Each candidate is built in its own kernel worker (form/worker.py KernelPool), so N candidates take about as long as
 the slowest one, not N times one. Scores (0-100, heuristic; the parts are reported):
   builds      gate: a valid B-rep with the declared number of solids; a candidate that fails scores 0 and carries
               the build diagnosis (form/build_diag.py)
   brief       targets: overall size (size_mm, within tolerance_mm), solids, and named derived values
-  quality     form.critique metrics: rounded where it matters (sharp-edge fraction, a fillet exists), no folded skins,
-              no invalid intermediate stage; the product class silhouette score when there is a class
+  quality     soundness the kernel measures: no folded skins, no invalid intermediate stage (the look is advice only:
+              sharp-edge fraction, a fillet exists; the product class silhouette is class_score, reported only)
   robust      fewer form.craft fallbacks taken (each one is an operation that did not work as written)
   editable    the share of parameters that still build at both ends of their range (a sweep within a time budget)
 A candidate that fails is dropped without sinking the others.
@@ -89,8 +95,24 @@ KERNEL_OPS = {"candidate": op_candidate}
 
 # ---- scoring (plain data) -----------------------------------------------------------------------------------------
 
+def advice(m: dict) -> list:
+    """What the form looks like, said and never scored: sharp edges, no fillet. The agent decides whether its
+    design wants them (a crisp block, a chamfered part and a soft grip are all designs)."""
+    mt = m.get("metrics") or {}
+    out = []
+    sharp = mt.get("sharp_edge_fraction")
+    if isinstance(sharp, (int, float)) and sharp > 0.6:
+        out.append(f"sharp-edge fraction {sharp:.2f}: round the edges a hand meets if the design wants it")
+    if mt and mt.get("smallest_fillet_mm") is None:
+        out.append("no fillet anywhere")
+    return out
+
+
 def score(m: dict, targets: dict | None = None) -> tuple[float, dict, list]:
-    """(score 0-100, parts, notes) for one built candidate's measurements m (op_candidate's result)."""
+    """(score 0-100, parts, notes) for one built candidate's measurements m (op_candidate's result).
+
+    Only what is measured against the agent's own intent counts: a sound solid, the brief's targets, robustness and
+    the parameter ranges. The look (advice()) and the product class score (m["class_score"]) never enter it."""
     notes = []
     if not m.get("valid") or m.get("solids") != m.get("declared"):
         return 0.0, {"builds": 0}, ["not a valid solid with the declared count"]
@@ -121,24 +143,15 @@ def score(m: dict, targets: dict | None = None) -> tuple[float, dict, list]:
             b *= 0.8
             notes.append(f"{k} = {got}, the brief wants {v}")
     parts["brief"] = round(b, 3)
-    # quality
+    # quality: soundness only
     mt = m.get("metrics") or {}
     q = 1.0
-    sharp = mt.get("sharp_edge_fraction")
-    if isinstance(sharp, (int, float)) and sharp > 0.6:
-        q -= min(0.3, (sharp - 0.6))
-        notes.append(f"sharp-edge fraction {sharp:.2f}")
-    if mt and mt.get("smallest_fillet_mm") is None:
-        q -= 0.1
-        notes.append("no fillet anywhere")
     if (mt.get("folds") or {}).get("folds"):
         q -= 0.35
         notes.append("a lofted skin folds")
     if any("not a valid solid" in n for n in m.get("craft_notes", [])):
         q -= 0.2
         notes.append("an intermediate stage was not a valid solid")
-    if "class_score" in m:
-        q = 0.5 * q + 0.5 * m["class_score"]
     parts["quality"] = round(max(0.0, q), 3)
     fb = [n for n in m.get("craft_notes", []) if "failed; used" in n or "did not fit" in n or "left sharp" in n]
     parts["robust"] = round(max(0.0, 1.0 - 0.15 * len(fb)), 3)
@@ -222,15 +235,19 @@ def _entries(cands: list, base: str | None = None) -> list[dict]:
 
 
 def run(st, cands: list, name: str = "", project: str = "", brief: str = "", targets: dict | None = None,
-        product_class: str | None = None, keep: str = "best", purpose: str | None = None, sweep: bool = True,
+        product_class: str | None = None, keep: str = "none", purpose: str | None = None, sweep: bool = True,
         sweep_budget_s: float = 25.0, note: str = "", expect_head: int | None = None, by: str = "agent") -> dict:
-    """Build every candidate in parallel, score, rank, and keep the best (see the module docstring).
-    keep: "best" (make the design from the best one: create with name, or a new revision of project) or "none"
-    (report only)."""
+    """Build every candidate in parallel, score and rank them (see the module docstring).
+    keep: "none" (the default: report only, the agent chooses), a candidate's label (make the design from that one:
+    create with name, or a new revision of project) or "best" (the top of the ranking)."""
     from .studio import H, StudioError
-    if keep not in ("best", "none"):
-        raise StudioError("keep is \"best\" or \"none\".")
-    if keep == "best" and not (name or project):
+    keep = str(keep or "none").strip()
+    labels = [" ".join(str((c if isinstance(c, dict) else {}).get("label") or f"Candidate {chr(65 + i)}").split())[:60]
+              for i, c in enumerate(cands if isinstance(cands, list) else [])]
+    if keep not in ("best", "none") and keep not in labels:
+        raise StudioError(f"keep is \"none\", \"best\" or a candidate's label; no candidate is labelled “{keep}”.",
+                          "Labels: " + ", ".join(labels) + ".")
+    if keep != "none" and not (name or project):
         raise StudioError("Name the design to create (name=...) or the project to update (project=...).",
                           "Or pass keep=\"none\" to compare the candidates only.")
     p = st.load(project) if project else None
@@ -267,6 +284,7 @@ def run(st, cands: list, name: str = "", project: str = "", brief: str = "", tar
                       sweep_budget_s=sweep_budget_s, product_class=product_class, p=p, timeout=240)
             row["score"], row["parts"], row["notes"] = score(m, targets)
             row["ok"] = row["parts"].get("builds") == 1
+            row["advice"] = advice(m)
             row.update(build_s=m["build_s"], seconds=m["seconds"], size_mm=[round(b - a, 1) for a, b in zip(*m["bbox"])],
                        solids=m["solids"], faces=m["faces"], craft_notes=m["craft_notes"],
                        **({"feature": e["feature"], "build_log": m.get("build_log", [])} if e.get("feature") else {}),
@@ -304,10 +322,18 @@ def run(st, cands: list, name: str = "", project: str = "", brief: str = "", tar
         st.activity(project or None, "candidates", f"None of {len(rows)} candidates built", by=by)
         raise StudioError("None of the candidates built.", "; ".join(
             f"{r['label']}: {(r.get('error') or {}).get('message', '')}" for r in rows)[:1500], ranking=ranking)
-    best = entries[order[0]]
-    if keep == "best":
+    if keep not in ("none", "best"):
+        pick = next(i for i, e in enumerate(entries) if e["label"] == keep)
+        if not rows[pick]["ok"]:
+            raise StudioError(f"The candidate “{keep}” did not build, so it was not kept.",
+                              "Read its error in the ranking; keep another or fix it.", ranking=ranking)
+    else:
+        pick = order[0]
+    best = entries[pick]
+    out["kept"] = best["label"] if keep != "none" else None
+    if keep != "none":
         if p is not None:
-            q = st.update_design(p, best["source"], note or f"Best of {len(rows)} candidates: {best['label']}",
+            q = st.update_design(p, best["source"], note or f"Chosen of {len(rows)} candidates: {best['label']}",
                                  best["values"] or None, by, expect_head, best["language"])
             out["project"], out["head"] = q["id"], q["head"]
         else:
@@ -315,10 +341,11 @@ def run(st, cands: list, name: str = "", project: str = "", brief: str = "", tar
             out["project"], out["head"] = q["id"], q["head"]
         with st.lock(out["project"]):
             q = st.load(out["project"])
-            st.decide(q, "candidates", f"r{q['head']}: best of {len(rows)} candidates, {best['label']} "
-                      f"(score {ranking[0]['score']:g}); " + ", ".join(f"{r['label']} {r['score']:g}" for r in ranking[1:]))
+            st.decide(q, "candidates", f"r{q['head']}: kept {best['label']} of {len(rows)} candidates (score "
+                      f"{rows[pick]['score']:g}); " + ", ".join(f"{r['label']} {r['score']:g}" for r in ranking
+                                                             if r is not rows[pick]))
             st.save(q)
     st.activity(out.get("project") or project or None, "candidates",
-                f"{out['built']} of {len(rows)} candidates built in {out['seconds']['build_and_score']:g} s; best: "
-                f"{out['best']}", by=by)
+                f"{out['built']} of {len(rows)} candidates built in {out['seconds']['build_and_score']:g} s; top: "
+                f"{out['best']}" + (f"; kept {out['kept']}" if out.get("kept") else ""), by=by)
     return out

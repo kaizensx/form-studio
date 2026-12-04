@@ -674,6 +674,26 @@ def _internal(e: BaseException) -> str:
     return ""
 
 
+def brief_examples(hits: list, query: str) -> list:
+    """design_brief's examples: techniques, not designs. Each exemplar comes as its title, its construction
+    techniques and the code blocks that match the brief (the closest one also with its lessons, the steps that get
+    skipped); never the whole source, so the agent learns the construction and draws its own form."""
+    from . import exemplars
+    out = []
+    for e in hits:
+        if e.get("tier") in ("reference", "library"):
+            continue
+        row = {"name": e["name"], "title": e.get("title", ""), "techniques": list(e.get("techniques") or [])}
+        snips = list(e.get("matching_snippets") or []) or exemplars.snippets(query, 2, names=[e["name"]])
+        row["snippets"] = [{"title": s["title"], "code": s["code"]} for s in snips[:2 if not out else 1]]
+        if not out:                                    # the closest one's lessons up front: they are what gets skipped
+            row["lessons"] = list(e.get("lessons") or [])
+        row["how_to_use"] = ("Learn the construction, do not copy the form: the silhouette, proportions and details "
+                             "are yours, from the brief. design_examples(name=\"" + e["name"] + "\") has the whole "
+                             "file if you need it.")
+        out.append(row)
+    return out
+
 def build() -> MCPServer:
     import secrets as _secrets
     from mcp.server.request_state import RequestStateSecurity
@@ -869,8 +889,11 @@ def build() -> MCPServer:
         before any code; a brief with conflicting or impossible numbers cannot be planned or built from.
         After a build, get_project and every commit return the proof sheet: one row per requirement with what the
         kernel measured, the tolerance, the evidence class and PASS, FAIL or UNPROVEN.
-        Also returns the brief id, whether it is complex (heuristic), which design_guide topics and exemplars to
-        read, and the route (prismatic, revolve, skin+features or mechanism) with how its skeleton is built."""
+        Also returns the brief id, whether it is complex (heuristic), which design_guide topics to read, the route
+        (prismatic, revolve, skin+features or mechanism) with how its skeleton is built, and the closest exemplars'
+        techniques: each one's construction steps and the code blocks that match the brief (examples[].snippets).
+        Learn the construction, do not copy the form: the form is yours. design_examples(name=...) returns a whole
+        exemplar only when you need it."""
         st = studio()
         from . import exemplars, staged
         b = await _run(staged.save_brief, st, name, goal, requirements, dimensions, constraints, unknowns, style,
@@ -883,10 +906,9 @@ def build() -> MCPServer:
             au["ask"] = ask
         a = b["assessment"]
         act(project, "design", f"Brief: {name}", ctx)
-        hits = exemplars.search(" ".join([name, goal, style]), 3)
-        ex = [{"name": e["name"], "title": e["title"]} for e in hits]
-        if ex:                                         # the closest one's lessons up front: they are what gets skipped
-            ex[0]["lessons"] = hits[0].get("lessons", [])
+        q = " ".join([name, goal, style])
+        hits = exemplars.search(q, 3)
+        ex = brief_examples(hits, q)
         words = " ".join([name, goal, " ".join(map(str, requirements or [])), " ".join(map(str, constraints or [])),
                           style])
         adv = staged.advice(" ".join([name, goal, " ".join(map(str, requirements or [])), style]))
@@ -899,8 +921,8 @@ def build() -> MCPServer:
                 "unknowns": b["unknowns"],
                 "contract": {"assertions": [{k: a[k] for k in ("id", "kind", "text", "tol", "provenance") if k in a}
                                             for a in con.get("assertions") or []], "audit": au},
-                "next": "design_guide(topic=...) for each topic, design_examples(name=...) for the closest exemplar, then "
-                        "plan_design(brief=...)."}
+                "next": "design_guide(topic=...) for each topic; design_examples(technique=...) for a construction "
+                        "you need; then plan_design(brief=...)."}
 
     @mcp.tool(annotations=RW)
     async def plan_design(brief: str, features: list[dict], parts: list[dict] | None = None,
@@ -1600,6 +1622,10 @@ def build() -> MCPServer:
         A design written as a plain Recipe is edited in its canonical form: its build() is lifted into one method
         per Stage, built once and accepted only when volume, face count and bounding box are unchanged (computed);
         get_design_source returns that form, and its feature ids are what ops name.
+        A project made from a built-in recipe (create_project, make_gridfinity) changes only by its parameters until
+        {"op": "eject"} (alone) writes the recipe as the design's own code: imports made absolute, the house-style
+        helpers written in, build() lifted into one method per Stage; it is built once and saved only when volume,
+        face count and bounding box equal the head's (computed). Then edit that code like any other.
         Only what changed is built: features before the first changed one load from their checkpoints. The source
         is checked without the kernel first (preflight: "block" refuses on errors the edit introduces, "warn",
         "off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
@@ -1651,11 +1677,11 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RW, structured_output=False)
     async def build_candidates(candidates: list[dict], name: str = "", project: str = "", brief: str = "",
-                               targets: dict | None = None, product_class: str = "", keep: str = "best",
+                               targets: dict | None = None, product_class: str = "", keep: str = "none",
                                purpose: str | None = None, plan: str = "", expect_head: int | None = None,
                                sweep: bool = True, ctx: Context = None) -> list:
         """Build 2-6 versions of a risky design or step at the same time (one kernel worker each), verify and score
-        every one, and keep the best. candidates: [{label, source}] or, after the first, {label, values} to try other
+        every one, and report them; you choose which to keep. candidates: [{label, source}] or, after the first, {label, values} to try other
         values on the first one's source. Use it when there are two or three plausible constructions (a loft or a
         sweep, one shell or two halves, a thick or a thin wall) instead of trying them one by one.
         One risky feature of a FeatureDesign: {label, feature, code} entries are versions of that one method on the
@@ -1663,14 +1689,17 @@ def build() -> MCPServer:
         features before it, so only the feature under test is built per version.
         Scores (0-100, heuristic, the parts are returned): builds (a valid solid with the declared count; a failure
         carries its diagnosis), brief (targets: {"size_mm": [x, y, z], "tolerance_mm": 1, "solids": n,
-        "derived": {key: value}}), quality (critique metrics; the product class silhouette with product_class),
-        robust (fewer form.craft fallbacks) and editable (the share of parameters that still build at both ends of
-        their range). keep="best": create the design `name` from the winner (or a new revision of `project`, with
-        expect_head); keep="none": only compare. A candidate that fails never sinks the others. Returns the ranking
-        and, when a design was kept, its six-view sheet: look."""
+        "derived": {key: value}}), quality (soundness: no folded skin, no invalid stage), robust (fewer form.craft
+        fallbacks) and editable (the share of parameters that still build at both ends of their range). Taste is
+        never scored: each row's advice (sharp edges, no fillet) and class_score (the silhouette against
+        product_class's reference, when given) are reported only and do not move the ranking.
+        keep="none" (default): only compare, then look and choose; keep=<a candidate's label>: create the design
+        `name` from that one (or a new revision of `project`, with expect_head); keep="best": the top of the ranking.
+        A candidate that fails never sinks the others. Returns the ranking and, when a design was kept, its six-view
+        sheet: look."""
         st = studio()
         from . import candidates as cand, staged
-        if keep == "best" and name and not project:
+        if keep != "none" and name and not project:
             first = next((c.get("source") for c in candidates if isinstance(c, dict) and c.get("source")), "")
             await _run(staged.require_plan, st, f"{name}. {brief}", first, plan)
         act(project or None, "design", f"Building {len(candidates)} candidates" + (f" for {name}" if name else ""), ctx)
@@ -1683,7 +1712,7 @@ def build() -> MCPServer:
             _made(pid, "build_candidates")
             if plan:
                 await _run(staged.attach_pending, st, pid, plan)
-        act(pid, "commit", f"r{r['head']:02d}: best of {len(candidates)} candidates ({r['best']})", ctx)
+        act(pid, "commit", f"r{r['head']:02d}: kept {r['kept']} of {len(candidates)} candidates", ctx)
         rf = _refine_after(st, pid, ctx)
         if rf:
             r["refinement"] = rf
@@ -1776,7 +1805,9 @@ def build() -> MCPServer:
         """Create a project from a built-in recipe (form_overview lists them: gridfinity_bin, storage_box, pegboard, device_stand, ...).
         For anything else, write a design: design_guide, then create_design. values override recipe defaults (all start as 'assumed').
         With run=True the solid, exports and checks are built (and sliced if a slicer is available and it is for printing).
-        purpose: "print" or "model" (just a 3D model); omitted: the person's default. process: see create_design."""
+        purpose: "print" or "model" (just a 3D model); omitted: the person's default. process: see create_design.
+        The project changes by its parameters only; to change its shape, edit_design(ops=[{"op": "eject"}]) makes the
+        recipe the design's own code (verified to build the same solid)."""
         st = studio()
         p = await _run(lambda: st.create(name, recipe, brief, values, purpose=_purpose(purpose), process=process))
         act(p["id"], "commit", f"Created {name} from the {recipe} recipe", ctx)

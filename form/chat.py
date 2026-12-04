@@ -65,8 +65,8 @@ tool you call shows up there live (3D model, drafts, checks, slice), so you do n
   safe_fillet, safe_chamfer and safe_shell (they retry the way the kernel needs and note what they gave up). When a
   build fails, read the error's diagnosis (the feature, the line, the likely cause, ranked fixes) and apply the first
   fix; do not guess. A risky step with two or three plausible constructions (a loft or a sweep, a thick or a thin wall):
-  write them all and call build_candidates once; it builds them in parallel, scores each (builds, brief, quality,
-  robustness, editability) and keeps the best.
+  write them all and call build_candidates once; it builds them in parallel and scores each (builds, brief, soundness,
+  robustness, editability); look at them and keep the one your design wants (keep=<its label>).
 - Something complex (a mechanism, an organic or styled form, a texture, several parts): analyse it like a top engineer
   and designer before any code. design_brief (requirements, key dimensions, unknowns), design_guide(topic=...) and
   design_examples for a close exemplar, plan_design (every feature and how it is built, risks), then

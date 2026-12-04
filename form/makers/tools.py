@@ -1,4 +1,7 @@
-"""The makers' generators over MCP: one tool per generator (form/mcp_server.py registers them from here).
+"""The makers' generators over MCP (form/mcp_server.py registers them from here): one tool per generator in
+makers.MCP, the ones that build a standard or data-driven geometry (ISO 21771 gears, the Gridfinity interface, a
+thread profile, a picture, font outlines). Generic parts (hook, stand, knob, cable clip, drawer divider, hinged box)
+stay on Home and the CLI only: over MCP the agent designs those itself, so no canned part replaces its design.
 
 Every tool takes preset (one of the generator's presets), values ({parameter: number}, applied over the preset),
 name and purpose, and returns {project, name, head, generator, preset, parameters, make, next}. The design is built
@@ -51,50 +54,6 @@ def register_tools(mcp, studio, run_async, RW, made=None) -> None:
         """Make a Gridfinity bin, tray or baseplate from the built-in recipes. Presets: bin, tray, parts_tray,
         baseplate. describe_recipe gridfinity_bin (or gridfinity_baseplate) lists the parameters."""
         return await go("gridfinity", preset, values, name=name, purpose=purpose, ctx=ctx)
-
-    @mcp.tool(annotations=RW)
-    async def make_knob(preset: str = "knurled", values: dict[str, float] | None = None, name: str = "", purpose: str | None = None,
-                        ctx: Context = None) -> dict:
-        """Make a knob for a D-shaft: knurled or smooth grip, dished cap, pointer, set screw. Presets: knurled, smooth,
-        large. Parameters: knob_d, height, knurl, pitch, knurl_depth, shaft_d, flat, fit, bore_depth, dish, set_screw."""
-        return await go("knob", preset, values, name=name, purpose=purpose, ctx=ctx)
-
-    @mcp.tool(annotations=RW)
-    async def make_cable_clip(preset: str = "single", values: dict[str, float] | None = None, name: str = "", purpose: str | None = None,
-                              ctx: Context = None) -> dict:
-        """Make a cable clip: one to four snap-in rings on a strip with countersunk screw holes. Presets: single,
-        double, thick. Parameters: cable_d, count, fit, opening, wall, width, strip_t, screw_d."""
-        return await go("cable_clip", preset, values, name=name, purpose=purpose, ctx=ctx)
-
-    @mcp.tool(annotations=RW)
-    async def make_hook(preset: str = "coat", values: dict[str, float] | None = None, name: str = "", purpose: str | None = None,
-                        ctx: Context = None) -> dict:
-        """Make a wall hook: a J arm on a back plate with two countersunk screw holes, printed on its side. Presets:
-        coat, small, heavy. Parameters: plate_h, t, width, opening, tip_h, screw_d."""
-        return await go("hook", preset, values, name=name, purpose=purpose, ctx=ctx)
-
-    @mcp.tool(annotations=RW)
-    async def make_stand(preset: str = "phone", values: dict[str, float] | None = None, name: str = "", purpose: str | None = None,
-                         ctx: Context = None) -> dict:
-        """Make a phone or tablet stand (the device_stand recipe): seat, lip, backrest, charging cut-out. Presets:
-        phone, tablet. describe_recipe device_stand lists the parameters."""
-        return await go("stand", preset, values, name=name, purpose=purpose, ctx=ctx)
-
-    @mcp.tool(annotations=RW)
-    async def make_drawer_divider(preset: str = "cutlery", values: dict[str, float] | None = None, name: str = "",
-                                  purpose: str | None = None, ctx: Context = None) -> dict:
-        """Make a drawer divider: an insert sized to the drawer, divided into rows and columns of rounded
-        compartments. Presets: cutlery, desk, small. Parameters: width, depth, height, clearance, cols, rows, wall,
-        floor, radius."""
-        return await go("drawer_divider", preset, values, name=name, purpose=purpose, ctx=ctx)
-
-    @mcp.tool(annotations=RW)
-    async def make_hinge_box(preset: str = "box", values: dict[str, float] | None = None, name: str = "", purpose: str | None = None,
-                             ctx: Context = None) -> dict:
-        """Make a hinged box printed in one piece: base and lid joined by a print-in-place pin hinge whose clearance
-        comes from the fit model (the printer's calibration when there is one), closed by a snap latch. Presets: box,
-        slim, deep. Parameters: inner_w, inner_d, half_h, wall, corner_r, clearance, latch_undercut."""
-        return await go("hinge_box", preset, values, name=name, purpose=purpose, ctx=ctx)
 
     @mcp.tool(annotations=RW)
     async def make_threaded_jar(preset: str = "printing", values: dict[str, float] | None = None, name: str = "",

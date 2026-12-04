@@ -195,7 +195,7 @@ instead.
 
 ## Tools at a glance
 
-185 tools. Read-only tools never change a project.
+179 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -223,7 +223,7 @@ instead.
 | [`create_design`](#create_design) | changes | Create a project from your own design code (see design_guide): one Python file defining one Recipe subclass, built with build123d. |
 | [`update_design`](#update_design) | changes | Replace a design's code as a new revision (history keeps every version). |
 | [`edit_design`](#edit_design) | changes | Edit a design's code by naming what changes: one build, one revision. |
-| [`build_candidates`](#build_candidates) | changes | Build 2-6 versions of a risky design or step at the same time (one kernel worker each), verify and score every one, and keep the best. |
+| [`build_candidates`](#build_candidates) | changes | Build 2-6 versions of a risky design or step at the same time (one kernel worker each), verify and score every one, and report them; you choose which to keep. |
 | [`refine_design`](#refine_design) | changes | Show, rerun, undo or turn off design refinement of a project. |
 | [`get_design_source`](#get_design_source) | read-only | Get a design's source code: the code a revision was built from (built-in recipes return their recipe file). |
 | [`create_project`](#create_project) | changes | Create a project from a built-in recipe (form_overview lists them: gridfinity_bin, storage_box, pegboard, device_stand, ...). |
@@ -351,12 +351,6 @@ instead.
 | [`make_name_tag`](#make_name_tag) | changes | Make a name tag or keychain: the text in real font outlines, raised (or engraved, sunk=1) on a rounded plate that grows with it, with a keyring hole (ring=1). |
 | [`make_lithophane`](#make_lithophane) | changes | Make a lithophane or relief from a picture the person gave (an absolute path; read locally, never sent): thick where dark (lithophane) or high where bright (relief), on a frame. |
 | [`make_gridfinity`](#make_gridfinity) | changes | Make a Gridfinity bin, tray or baseplate from the built-in recipes. |
-| [`make_knob`](#make_knob) | changes | Make a knob for a D-shaft: knurled or smooth grip, dished cap, pointer, set screw. |
-| [`make_cable_clip`](#make_cable_clip) | changes | Make a cable clip: one to four snap-in rings on a strip with countersunk screw holes. |
-| [`make_hook`](#make_hook) | changes | Make a wall hook: a J arm on a back plate with two countersunk screw holes, printed on its side. |
-| [`make_stand`](#make_stand) | changes | Make a phone or tablet stand (the device_stand recipe): seat, lip, backrest, charging cut-out. |
-| [`make_drawer_divider`](#make_drawer_divider) | changes | Make a drawer divider: an insert sized to the drawer, divided into rows and columns of rounded compartments. |
-| [`make_hinge_box`](#make_hinge_box) | changes | Make a hinged box printed in one piece: base and lid joined by a print-in-place pin hinge whose clearance comes from the fit model (the printer's calibration when there is one), closed by a snap latch. |
 | [`make_threaded_jar`](#make_threaded_jar) | changes | Make a threaded jar and its screw lid, side by side: a 45-degree printing thread at any pitch (iso=0) or ISO metric (iso=1: ISO 68-1 profile, ISO 261 coarse pitch). |
 | [`make_spur_gears`](#make_spur_gears) | changes | Make a spur gear pair in mesh with the gear calculator (ISO 21771 geometry, Lewis bending; every revision runs the calculation again). |
 | [`mesh_generators`](#mesh_generators) | read-only | List the mesh generators (TRELLIS.2 on this computer; Meshy and Tripo on the person's own key; Hunyuan, listed but not wired) with whether each is ready and what it needs. |
@@ -478,8 +472,11 @@ themselves (arithmetic, nothing measured). When audit.ask is there, put it to th
 before any code; a brief with conflicting or impossible numbers cannot be planned or built from.
 After a build, get_project and every commit return the proof sheet: one row per requirement with what the
 kernel measured, the tolerance, the evidence class and PASS, FAIL or UNPROVEN.
-Also returns the brief id, whether it is complex (heuristic), which design_guide topics and exemplars to
-read, and the route (prismatic, revolve, skin+features or mechanism) with how its skeleton is built.
+Also returns the brief id, whether it is complex (heuristic), which design_guide topics to read, the route
+(prismatic, revolve, skin+features or mechanism) with how its skeleton is built, and the closest exemplars'
+techniques: each one's construction steps and the code blocks that match the brief (examples[].snippets).
+Learn the construction, do not copy the form: the form is yours. design_examples(name=...) returns a whole
+exemplar only when you need it.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -923,6 +920,10 @@ written. All three are accepted only when the design builds the same solid (volu
 A design written as a plain Recipe is edited in its canonical form: its build() is lifted into one method
 per Stage, built once and accepted only when volume, face count and bounding box are unchanged (computed);
 get_design_source returns that form, and its feature ids are what ops name.
+A project made from a built-in recipe (create_project, make_gridfinity) changes only by its parameters until
+{"op": "eject"} (alone) writes the recipe as the design's own code: imports made absolute, the house-style
+helpers written in, build() lifted into one method per Stage; it is built once and saved only when volume,
+face count and bounding box equal the head's (computed). Then edit that code like any other.
 Only what changed is built: features before the first changed one load from their checkpoints. The source
 is checked without the kernel first (preflight: "block" refuses on errors the edit introduces, "warn",
 "off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
@@ -946,7 +947,7 @@ verbose=True adds the whole project as get_project gives it.
 ### `build_candidates`
 
 Build 2-6 versions of a risky design or step at the same time (one kernel worker each), verify and score
-every one, and keep the best. candidates: [{label, source}] or, after the first, {label, values} to try other
+every one, and report them; you choose which to keep. candidates: [{label, source}] or, after the first, {label, values} to try other
 values on the first one's source. Use it when there are two or three plausible constructions (a loft or a
 sweep, one shell or two halves, a thick or a thin wall) instead of trying them one by one.
 One risky feature of a FeatureDesign: {label, feature, code} entries are versions of that one method on the
@@ -954,11 +955,14 @@ project's head source (project=...) or on a first {label, source}; they share th
 features before it, so only the feature under test is built per version.
 Scores (0-100, heuristic, the parts are returned): builds (a valid solid with the declared count; a failure
 carries its diagnosis), brief (targets: {"size_mm": [x, y, z], "tolerance_mm": 1, "solids": n,
-"derived": {key: value}}), quality (critique metrics; the product class silhouette with product_class),
-robust (fewer form.craft fallbacks) and editable (the share of parameters that still build at both ends of
-their range). keep="best": create the design `name` from the winner (or a new revision of `project`, with
-expect_head); keep="none": only compare. A candidate that fails never sinks the others. Returns the ranking
-and, when a design was kept, its six-view sheet: look.
+"derived": {key: value}}), quality (soundness: no folded skin, no invalid stage), robust (fewer form.craft
+fallbacks) and editable (the share of parameters that still build at both ends of their range). Taste is
+never scored: each row's advice (sharp edges, no fillet) and class_score (the silhouette against
+product_class's reference, when given) are reported only and do not move the ranking.
+keep="none" (default): only compare, then look and choose; keep=<a candidate's label>: create the design
+`name` from that one (or a new revision of `project`, with expect_head); keep="best": the top of the ranking.
+A candidate that fails never sinks the others. Returns the ranking and, when a design was kept, its six-view
+sheet: look.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1023,6 +1027,8 @@ Create a project from a built-in recipe (form_overview lists them: gridfinity_bi
 For anything else, write a design: design_guide, then create_design. values override recipe defaults (all start as 'assumed').
 With run=True the solid, exports and checks are built (and sliced if a slicer is available and it is for printing).
 purpose: "print" or "model" (just a 3D model); omitted: the person's default. process: see create_design.
+The project changes by its parameters only; to change its shape, edit_design(ops=[{"op": "eject"}]) makes the
+recipe the design's own code (verified to build the same solid).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3494,80 +3500,6 @@ frame, frame_t.
 
 Make a Gridfinity bin, tray or baseplate from the built-in recipes. Presets: bin, tray, parts_tray,
 baseplate. describe_recipe gridfinity_bin (or gridfinity_baseplate) lists the parameters.
-
-| Argument | Type | Required |
-|---|---|---|
-| `preset` | string |  |
-| `values` | object \| null |  |
-| `name` | string |  |
-| `purpose` | string \| null |  |
-
-### `make_knob`
-
-Make a knob for a D-shaft: knurled or smooth grip, dished cap, pointer, set screw. Presets: knurled, smooth,
-large. Parameters: knob_d, height, knurl, pitch, knurl_depth, shaft_d, flat, fit, bore_depth, dish, set_screw.
-
-| Argument | Type | Required |
-|---|---|---|
-| `preset` | string |  |
-| `values` | object \| null |  |
-| `name` | string |  |
-| `purpose` | string \| null |  |
-
-### `make_cable_clip`
-
-Make a cable clip: one to four snap-in rings on a strip with countersunk screw holes. Presets: single,
-double, thick. Parameters: cable_d, count, fit, opening, wall, width, strip_t, screw_d.
-
-| Argument | Type | Required |
-|---|---|---|
-| `preset` | string |  |
-| `values` | object \| null |  |
-| `name` | string |  |
-| `purpose` | string \| null |  |
-
-### `make_hook`
-
-Make a wall hook: a J arm on a back plate with two countersunk screw holes, printed on its side. Presets:
-coat, small, heavy. Parameters: plate_h, t, width, opening, tip_h, screw_d.
-
-| Argument | Type | Required |
-|---|---|---|
-| `preset` | string |  |
-| `values` | object \| null |  |
-| `name` | string |  |
-| `purpose` | string \| null |  |
-
-### `make_stand`
-
-Make a phone or tablet stand (the device_stand recipe): seat, lip, backrest, charging cut-out. Presets:
-phone, tablet. describe_recipe device_stand lists the parameters.
-
-| Argument | Type | Required |
-|---|---|---|
-| `preset` | string |  |
-| `values` | object \| null |  |
-| `name` | string |  |
-| `purpose` | string \| null |  |
-
-### `make_drawer_divider`
-
-Make a drawer divider: an insert sized to the drawer, divided into rows and columns of rounded
-compartments. Presets: cutlery, desk, small. Parameters: width, depth, height, clearance, cols, rows, wall,
-floor, radius.
-
-| Argument | Type | Required |
-|---|---|---|
-| `preset` | string |  |
-| `values` | object \| null |  |
-| `name` | string |  |
-| `purpose` | string \| null |  |
-
-### `make_hinge_box`
-
-Make a hinged box printed in one piece: base and lid joined by a print-in-place pin hinge whose clearance
-comes from the fit model (the printer's calibration when there is one), closed by a snap latch. Presets: box,
-slim, deep. Parameters: inner_w, inner_d, half_h, wall, corner_r, clearance, latch_undercut.
 
 | Argument | Type | Required |
 |---|---|---|

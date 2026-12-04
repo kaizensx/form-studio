@@ -35,7 +35,7 @@ class Catalogue(unittest.TestCase):
         for g in cat:
             self.assertTrue(g["title"] and g["line"] and g["summary"] and g["presets"], g["id"])
             self.assertIn(g["default"], [p["id"] for p in g["presets"]])
-            self.assertEqual(g["tool"], "make_" + g["id"])
+            self.assertEqual(g["tool"], "make_" + g["id"] if g["id"] in makers.MCP else "")
 
     def test_source_templates_carry_make_and_params(self):
         for g in makers.GENERATORS.values():

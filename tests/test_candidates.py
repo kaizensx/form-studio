@@ -1,4 +1,5 @@
-"""The kernel pool runs builds in parallel; build_candidates scores and keeps the best; propose_concepts keeps the
+"""The kernel pool runs builds in parallel; build_candidates scores and ranks, and keeps only the candidate the agent
+names (keep defaults to "none"; the look and the product class never move the ranking); propose_concepts keeps the
 concepts that built and diagnoses the others."""
 import atexit
 import os
@@ -173,19 +174,29 @@ class Candidates(unittest.TestCase):
         cls.st.kernel.stop()
         shutil.rmtree(TMP, ignore_errors=True)
 
-    def test_best_candidate_is_kept_and_a_failure_does_not_sink_the_others(self):
-        r = candidates.run(self.st, [{"label": "plate", "source": PLATE},
-                                     {"label": "wide", "values": {"w": 70}},
-                                     {"label": "broken", "source": BROKEN}],
-                           name="Candidate plate", targets={"size_mm": [70, 30, 5], "tolerance_mm": 1})
+    def test_ranked_not_kept_by_default_and_a_failure_does_not_sink_the_others(self):
+        cands = [{"label": "plate", "source": PLATE}, {"label": "wide", "values": {"w": 70}},
+                 {"label": "broken", "source": BROKEN}]
+        r = candidates.run(self.st, cands, name="Candidate plate", targets={"size_mm": [70, 30, 5], "tolerance_mm": 1})
         rank = {x["label"]: x for x in r["ranking"]}
         self.assertEqual(r["best"], "wide")                       # it matches the target size
+        self.assertIsNone(r.get("project"))                       # keep defaults to "none": the agent chooses
+        self.assertIsNone(r["kept"])
         self.assertFalse(rank["broken"]["ok"])
         self.assertEqual(rank["broken"]["diagnosis"]["operation"], "fillet")
         self.assertEqual(rank["plate"]["parts"]["editable"], 1.0)
         self.assertLess(rank["plate"]["parts"]["brief"], 1.0)
+        self.assertIsInstance(rank["plate"]["advice"], list)
+        # the agent keeps the one its design wants, even when it is not the top of the ranking
+        r = candidates.run(self.st, cands, name="Candidate plate", targets={"size_mm": [70, 30, 5], "tolerance_mm": 1},
+                           keep="plate", sweep=False)
+        self.assertEqual(r["kept"], "plate")
         p = self.st.load(r["project"])
-        self.assertEqual(self.st.rev(p)["values"]["w"], 70)
+        self.assertEqual(self.st.rev(p)["values"]["w"], 40)
+        with self.assertRaises(StudioError):                      # a label that is not there is refused before a build
+            candidates.run(self.st, cands, name="x", keep="nope")
+        with self.assertRaises(StudioError):                      # keeping a candidate that did not build is refused
+            candidates.run(self.st, cands, name="x", keep="broken", sweep=False)
 
     def test_four_candidates_build_in_parallel(self):
         pool = self.st.kernel
@@ -207,6 +218,42 @@ class Candidates(unittest.TestCase):
             candidates.run(self.st, [{"label": "a", "source": BROKEN}, {"label": "b", "source": BROKEN + "\n#b\n"}],
                            keep="none", sweep=False)
         self.assertEqual(len(cm.exception.extra["ranking"]), 2)
+
+
+class Scoring(unittest.TestCase):
+    """The score ranks what is measured against the agent's own intent; taste never enters it."""
+    M = {"valid": True, "solids": 1, "declared": 1, "bbox": [[0, 0, 0], [40, 30, 5]], "craft_notes": [],
+         "metrics": {"smallest_fillet_mm": 2.0, "sharp_edge_fraction": 0.2, "folds": {"folds": 0}},
+         "sweep": {"rows": [{"param": "w", "at": "lo", "ok": True}, {"param": "w", "at": "hi", "ok": True}],
+                   "params": 1, "tested": 1}}
+
+    def test_class_score_is_report_only(self):
+        base = candidates.score(self.M)
+        for cs in (0.0, 0.3, 1.0):
+            self.assertEqual(candidates.score({**self.M, "class_score": cs})[:2], base[:2])
+
+    def test_ranking_unchanged_by_class_score(self):
+        a = {**self.M, "class_score": 0.05}                       # far from the reference silhouette
+        b = {**self.M, "class_score": 0.99}                       # a copy of it
+        self.assertEqual(candidates.score(a)[0], candidates.score(b)[0])
+
+    def test_the_look_is_advice_not_score(self):
+        crisp = {**self.M, "metrics": {"smallest_fillet_mm": None, "sharp_edge_fraction": 0.95, "folds": {"folds": 0}}}
+        self.assertEqual(candidates.score(crisp)[:2], candidates.score(self.M)[:2])
+        self.assertEqual(candidates.advice(self.M), [])
+        adv = candidates.advice(crisp)
+        self.assertTrue(any("no fillet" in a for a in adv) and any("sharp-edge" in a for a in adv), adv)
+
+    def test_soundness_still_counts(self):
+        folded = {**self.M, "metrics": {**self.M["metrics"], "folds": {"folds": 2}}}
+        self.assertLess(candidates.score(folded)[0], candidates.score(self.M)[0])
+
+    def test_keep_defaults_to_none(self):
+        import inspect
+        self.assertEqual(inspect.signature(candidates.run).parameters["keep"].default, "none")
+        from form import mcp_server
+        src = inspect.getsource(mcp_server)
+        self.assertIn('product_class: str = "", keep: str = "none"', src)
 
 
 class Concepts(unittest.TestCase):

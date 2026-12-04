@@ -16,9 +16,10 @@ Modules (each also importable on its own, e.g. `from form.craft import mechanism
   organic     section_body, section_shell, inset_body, inflate, dome_sections, helmet_shell, helmet_sections, grip,
               handle; silhouette-driven forms: curve, profile_sections, check_sections, loft_report, checked_body;
               details that follow a surface: two_view_cutter, surface_band, slot_grille; product families from
-              named proportions: head_form, helmet_fullface, helmet_open, mouse_form, bottle_profile, grip_sections
-              (tables HEADFORMS, ANSUR_HEAD, ANSUR_HAND, HELMET_LAYERS, PCO1881); magnets and splits on sculpted
-              bodies: surface_point, magnet_boss, magnet_pocket, split_with_magnets, split_spots;
+              proportions: the envelopes head_form, helmet_envelope, mouse_envelope, bottle_envelope,
+              grip_sections (the numbers a form must meet; the form is the design), and reference forms to learn
+              from: helmet_fullface, helmet_open, mouse_form, bottle_profile (tables HEADFORMS, ANSUR_HEAD,
+              ANSUR_HAND, HELMET_LAYERS, PCO1881); magnets and splits on sculpted bodies: surface_point, magnet_boss, magnet_pocket, split_with_magnets, split_spots;
               radial_grid_heightmap (web_heightmap is its deprecated name)
   subd        the skin route for organic shells: skin_from_sections (a section stack fitted as one B-spline grid,
               its deviation measured) returns a Skin: .shell(wall) (three faces), .band(amount, region, depth),
@@ -64,7 +65,8 @@ _LAZY = {
     "structure": ("rib", "rib_grid", "gusset", "boss_array", "lattice"),
     "organic": ("section_body", "section_shell", "inset_body", "inflate", "dome_sections", "helmet_shell",
                 "helmet_sections", "grip", "handle", "curve", "profile_sections", "check_sections", "loft_report",
-                "checked_body", "two_view_cutter", "grow_outline", "surface_band", "offset_body", "slot_grille", "head_form", "helmet_fullface",
+                "checked_body", "two_view_cutter", "grow_outline", "surface_band", "offset_body", "slot_grille", "head_form", "helmet_envelope",
+                "mouse_envelope", "bottle_envelope", "helmet_fullface",
                 "helmet_open", "mouse_form", "bottle_profile", "grip_sections", "HEADFORMS", "ANSUR_HEAD",
                 "ANSUR_HAND", "HELMET_LAYERS", "PCO1881", "surface_point", "magnet_boss", "magnet_pocket",
                 "split_with_magnets", "split_spots", "radial_grid_heightmap"),

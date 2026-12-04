@@ -138,7 +138,8 @@ def dome_sections(length: float, width: float, height: float, levels: int = 9, c
 
 def helmet_shell(length: float = 270, width: float = 215, height: float = 165, wall: float = 3.0, skirt: float = 95,
                  crown_back: float = 14, squash_front: float = 0.1):
-    """A closed helmet outer form (the dome continued down by `skirt` as a near-vertical wall) and its hollow shell.
+    """A plain reference helmet dome (the dome continued down by `skirt` as a near-vertical wall) and its hollow
+    shell, for tests and quick volumes; a designed helmet draws its own silhouettes round helmet_envelope().
     Returns (outer_solid, hollow_shell). Cut the eye port, neck and vents from the shell afterwards.
     The base of the skirt is at z = 0, the crown at skirt + height."""
     t = num(wall, "wall", lo=0.8)
@@ -515,10 +516,71 @@ def head_form(size="J", cephalic: float | None = None) -> dict:
             "source": "EN 960 / ECE 22.05 headform circumference; ANSUR II (2012) mean male head proportions"}
 
 
+# ── envelopes: the measured constraints a form must meet; the form itself is the designer's ────────────────────
+
+def helmet_envelope(size="J", kind: str = "fullface", layers: dict | None = None, cephalic: float | None = None) -> dict:
+    """The space a helmet must enclose and the outside it grows to, from a head size; no form. The head (EN 960 /
+    ECE 22.05 headform scaled from ANSUR II) plus the liner stack a side (comfort + EPS + shell) gives the minimum
+    outside length and width and the heights of the chin, eyes and vertex. kind: "fullface", "open" or "cycling".
+    Draw your own silhouettes round these numbers (profile_sections, a subd cage, ...): the shape is the design.
+    Keys: L_min, W_min (outside, mm), H (crown height above the lowest edge), z_eye, z_vertex, z_menton (fullface),
+    offset (liner stack a side), head, layers, source."""
+    need(kind in ("fullface", "open", "cycling"), f"helmet_envelope: unknown kind {kind!r}",
+         "Use fullface, open or cycling.", ["kind"])
+    hd = head_form(size, cephalic)
+    base = ({"comfort": 6.0, "eps": 24.0, "shell": 1.2} if kind == "cycling" else dict(HELMET_LAYERS))
+    ly = {**base, **(layers or {})}
+    off = ly["comfort"] + ly["eps"] + ly["shell"]
+    L = hd["length"] + 2 * off + (22 if kind == "cycling" else 0)
+    W = hd["breadth"] + 2 * off
+    out = {"L_min": round(L, 1), "W_min": round(W, 1), "offset": off, "head": hd, "layers": ly, "kind": kind,
+           "source": hd["source"] + "; liner stack " + ", ".join(f"{k} {v:g}" for k, v in ly.items() if k != "chin_clear")
+           + " mm a side (assumed typical values)"}
+    if kind == "fullface":
+        z_menton = ly["shell"] + 12.0
+        z_vertex = z_menton + hd["menton"]
+        out.update(H=round(z_vertex + off * 0.8, 1), z_menton=round(z_menton, 1), z_vertex=round(z_vertex, 1),
+                   z_eye=round(z_vertex - hd["eye"], 1))
+    else:
+        out.update(H=round(hd["tragion"] + (0 if kind == "cycling" else 40) + off, 1))
+    return out
+
+
+def mouse_envelope(hand_length: float | None = None, hand_breadth: float | None = None) -> dict:
+    """The size range a palm-grip mouse takes from the hand; no form. ANSUR II mean hand unless the person's own
+    hand is given. Rules of thumb (assumed): length about 0.6-0.7 x hand length, width about 0.65-0.75 x hand
+    breadth, height about 0.3-0.36 x the length, the palm hump 0.35-0.45 of the length from the back. The shape
+    (hump, tilt toward the thumb, flare, buttons) is the design. Keys: L, W, H as (low, typical, high), hump, hand,
+    source."""
+    hl = ANSUR_HAND["length"] if hand_length is None else num(hand_length, "hand_length", lo=140, hi=230)
+    hb = (ANSUR_HAND["breadth"] * hl / ANSUR_HAND["length"] if hand_breadth is None
+          else num(hand_breadth, "hand_breadth", lo=60, hi=120))
+    L = (0.60 * hl, 0.65 * hl, 0.70 * hl)
+    return {"L": tuple(round(x, 1) for x in L), "W": tuple(round(k * hb, 1) for k in (0.65, 0.70, 0.75)),
+            "H": tuple(round(k * L[1], 1) for k in (0.30, 0.33, 0.36)), "hump": (0.35, 0.45),
+            "hand": {"length": round(hl, 1), "breadth": round(hb, 1)},
+            "source": "ANSUR II mean male hand (or the given hand); palm-grip proportions are rules of thumb"}
+
+
+def bottle_envelope(volume_ml: float = 500, diameter: float | None = None, neck=None) -> dict:
+    """What a bottle of a capacity must be: the PCO 1881 neck finish it closes with and the body diameter and height
+    that hold the volume (a cylinder estimate plus 10 % for a shoulder); no profile. The silhouette (shoulder, waist,
+    heel, grip) is the design; check the capacity of your own profile with its revolved volume.
+    Keys: diameter, body_h (to the top of the shoulder), height (with the finish), volume_ml, neck, source."""
+    V = num(volume_ml, "volume_ml", lo=50, hi=3000) * 1000.0
+    D = num(diameter, "diameter", lo=30, hi=160) if diameter is not None else (4 * V * 0.38 / math.pi) ** (1 / 3)
+    nk = {**PCO1881, **(neck or {})}
+    Hb = V / (math.pi * (D / 2) ** 2) * 1.1
+    return {"diameter": round(D, 1), "body_h": round(Hb, 1), "height": round(Hb + nk["finish_h"], 1),
+            "volume_ml": V / 1000.0, "neck": nk,
+            "source": "PCO 1881 neck finish (specified); body from the stated volume (estimate)"}
+
+
 def helmet_fullface(size="J", layers: dict | None = None, cephalic: float | None = None, crown_back: float = 0.05,
                     chin: float = 1.0, tail: float = 1.0) -> dict:
-    """The form of a full-face (motorcycle) helmet from a head size: guide curves, sections and the outlines its
-    openings are cut from. The helmet faces +X; the chin bar's lowest point is near z = 0.
+    """A reference form of a full-face (motorcycle) helmet from a head size: guide curves, sections and the outlines
+    its openings are cut from. A reference to learn the construction from, not the design: start from
+    helmet_envelope() and draw your own silhouettes. The helmet faces +X; the chin bar's lowest point is near z = 0.
 
     Proportions follow the head: shell length = head length + 2 x (comfort + EPS + shell), width likewise, the crown
     that far above the vertex, the eye line where the head's eyes are. chin (0.6-1.4) scales how far the chin bar
@@ -577,8 +639,9 @@ def helmet_fullface(size="J", layers: dict | None = None, cephalic: float | None
 
 
 def helmet_open(size="J", kind: str = "cycling", layers: dict | None = None, cephalic: float | None = None) -> dict:
-    """A half-shell (kind="cycling": EPS 20-30 mm, a tail that drops over the occiput, brow above the eyebrows) or an
-    open-face helmet (kind="open": covers the ears, no chin bar). Same keys as helmet_fullface where they apply."""
+    """A reference half-shell (kind="cycling": EPS 20-30 mm, a tail that drops over the occiput, brow above the
+    eyebrows) or open-face helmet (kind="open": covers the ears, no chin bar). Same keys as helmet_fullface where they
+    apply. A reference, not the design: helmet_envelope(kind=...) gives the numbers to draw your own form round."""
     need(kind in ("cycling", "open"), f"helmet_open: unknown kind {kind!r}", "Use cycling or open.", ["kind"])
     hd = head_form(size, cephalic)
     base = {"comfort": 6.0, "eps": 24.0, "shell": 1.2} if kind == "cycling" else dict(HELMET_LAYERS)
@@ -606,7 +669,8 @@ def helmet_open(size="J", kind: str = "cycling", layers: dict | None = None, cep
 def mouse_form(length: float | None = None, width: float | None = None, height: float | None = None,
                hand: str = "right", hump: float = 0.40, tilt: float = 0.12, flare: float = 4.0, nose: float = 0.34,
                hand_length: float | None = None) -> dict:
-    """The form of a palm-grip mouse (nose toward +X, base at z = 0). Without length/width/height they follow the
+    """A reference form of a palm-grip mouse (nose toward +X, base at z = 0); learn from it, draw your own from
+    mouse_envelope(). Without length/width/height they follow the
     hand (ANSUR_HAND, or hand_length): length 0.65 x hand length, width 0.70 x hand breadth, height 0.33 x length.
     hump: where the palm hump peaks, as a fraction of the length from the back (0.35-0.45 for a palm grip).
     tilt: how far the top leans toward the thumb so the hand rolls toward the little finger (0 symmetric, 0.15 an
@@ -640,7 +704,8 @@ def mouse_form(length: float | None = None, width: float | None = None, height: 
 
 def bottle_profile(volume_ml: float = 500, diameter: float | None = None, shoulder: float = 0.22,
                    neck_d: float = PCO1881["thread_d"], waist: float = 0.04, base_r: float = 6.0) -> dict:
-    """A drinks bottle's revolve profile [(r, z)] (points for revolve_profile(spline=True)) for a capacity: the body
+    """A reference drinks-bottle revolve profile [(r, z)] (points for revolve_profile(spline=True)); the design's own
+    silhouette starts from bottle_envelope(). For a capacity: the body
     diameter (default about 0.38 x the body height), a shoulder over `shoulder` of the height running into a PCO 1881
     neck, an optional grip waist (fraction of the radius) and a rounded heel. The height is solved from the volume
     (a cylinder estimate plus 10 % for the shoulder). Keys: profile, height, diameter, neck."""

@@ -62,6 +62,12 @@ class StagedWorkflow(unittest.TestCase):
                                                             "D-shaft", "unknowns": ["panel thickness"]}))
                 self.assertTrue(b["complex"])
                 self.assertIn("knurled_knob", [e["name"] for e in b["examples"]])
+                for e in b["examples"]:                                 # techniques, not a design to copy
+                    self.assertNotIn("source", e)
+                    self.assertTrue({"name", "title", "techniques", "snippets", "how_to_use"} <= set(e), e)
+                    self.assertIn("do not copy the form", e["how_to_use"])
+                self.assertIn("lessons", b["examples"][0])
+                self.assertIn("design_examples(technique=", b["next"])
                 feats = [{"id": f, "label": f, "how": "see exemplar"} for f in ("skirt", "grip", "cap", "pointer", "bore")]
                 pl = data(await c.call_tool("plan_design", {"brief": b["brief"], "features": feats,
                                                             "risks": ["knurl too fine"]}))
