@@ -118,6 +118,9 @@ class VendorStep(Family):
         return "STEP files the person attached, each with its link and the date it was attached"
 
     def resolve(self, it):
+        from .strict import strict_keys
+        strict_keys(it, ("family", "size", "path", "name", "vendor", "url", "part_number", "attached", "origin"),
+                    "vendor part spec")
         sid = str(it.get("size") or "").strip().lower()
         if not re.fullmatch(r"[0-9a-f]{12}", sid):
             raise _err("A vendor part is named by its file's id (12 hex characters).", "Attach the STEP first.")

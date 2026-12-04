@@ -52,7 +52,9 @@ TOP = (Align.CENTER, Align.CENTER, Align.MAX)
 
 # ---- published dimensions ----------------------------------------------------------------------------------
 # (one copy, kernel-free: form/hardware_tables.py)
-from .hardware_tables import CLEARANCE, HEADS, INSERT_SOURCE, INSERTS, ISO_273, NUTS, PITCH  # noqa: E402,F401
+from .hardware_tables import (CLEARANCE, FINE_PITCHES, HEADS, INSERT_SOURCE, INSERTS, ISO_261, ISO_273,  # noqa: E402,F401
+                              NOT_METRIC, NUTS, PITCH, TAP_DRILL, TAP_RULE, TAP_SOURCE, tap_drill)
+from .hardware_tables import thread as metric_thread  # noqa: E402  (thread() below builds a helix)
 
 # Deep-groove ball bearings, ISO 15: bore d, outside D, width B, inner-ring shoulder d1, max housing shoulder Da.
 BEARING_SOURCE = "ISO 15 deep-groove ball bearing (SKF catalogue values, as tabulated in bd_warehouse)"
@@ -95,15 +97,11 @@ class HardwarePart:
                 for k, d in self.dims.items()]
 
 
-def _size(size: str) -> str:
-    s = str(size).strip().upper().split("-")[0].split("X")[0]
-    if not s.startswith("M"):
-        s = "M" + s
-    try:
-        float(s[1:])
-    except ValueError:
-        raise RecipeError(f"Unknown screw size “{size}”", "", "Use a metric size such as M2, M2.5, M3, M4, M5 or M6.")
-    return s.rstrip("0").rstrip(".") if "." in s else s
+def _size(size: str, pitch_ok: bool = False) -> str:
+    """"M3", "m3", "3", "M3-0.5", "M3x10" (a length) -> "M3". A fine pitch ("M6x0.75") is refused unless pitch_ok
+    (a clearance hole or a head does not depend on the pitch); a pitch ISO 261 does not list, and imperial or pipe
+    threads, are always refused (form/hardware_tables.thread)."""
+    return metric_thread(size, pitch_ok)[0]
 
 
 def size_name(d: float) -> str:
@@ -143,7 +141,7 @@ def _bd_size(s: str) -> str:
 
 
 def clearance_d(size: str, fit: str = "normal") -> tuple[float, str]:
-    s = _size(size)
+    s = _size(size, pitch_ok=True)
     col = {"close": 0, "normal": 1, "loose": 2}.get(fit)
     if col is None:
         raise RecipeError(f"Unknown fit “{fit}”", "", "Use close, normal or loose.")
@@ -155,7 +153,7 @@ def clearance_d(size: str, fit: str = "normal") -> tuple[float, str]:
 
 
 def head_dims(size: str, head: str) -> tuple[float, float, str]:
-    s = _size(size)
+    s = _size(size, pitch_ok=True)
     if head not in HEADS:
         raise RecipeError(f"Unknown screw head “{head}”", "", "Use socket, pan or countersunk.")
     src, table = HEADS[head]
@@ -179,7 +177,7 @@ def screw_clearance(size: str = "M3", length: float = 10.0, head: str = "socket"
     diameter (assumed, for FDM)."""
     if length <= 0:
         raise RecipeError("Screw hole length must be positive", "", "Give the material thickness the screw passes.")
-    s = _size(size)
+    s = _size(size, pitch_ok=True)
     d, src = clearance_d(s, fit)
     dk, k, hsrc = head_dims(s, head)
     hole = Pos(0, 0, OVERSHOOT) * Cylinder(d / 2, length + OVERSHOOT, align=TOP)
@@ -491,10 +489,8 @@ def gear_pair(module: float = 1.5, teeth_a: int = 15, teeth_b: int = 30, thickne
 
 
 # ---- the hardware itself (purchased parts: place them in an assembly, list them in the BOM) -------------------
-# Tap drills for ISO coarse threads (soft = aluminium/brass/plastic, hard = steel), mm. Same values as bd_warehouse
-# 0.4.0 data/tap_hole_sizes.csv.
-TAP_SOURCE = "tap drill for ISO coarse threads (bd_warehouse tap_hole_sizes, Soft/Hard)"
-TAP_DRILL = {"M2": (1.6, 1.75), "M2.5": (2.05, 2.2), "M3": (2.5, 2.7), "M4": (3.3, 3.5), "M5": (4.2, 4.5), "M6": (5.0, 5.4)}
+# Tap drills: TAP_DRILL, TAP_SOURCE and tap_drill() in form/hardware_tables.py (coarse M2..M6 from the published table,
+# every other size and fine pitch by D - P).
 # ISO 7089 plain washers (d1 inner, d2 outer, h thickness), mm, as tabulated in bd_warehouse 0.4.0.
 WASHER_SOURCE = "ISO 7089 plain washer (d1, d2, h; bd_warehouse table)"
 WASHERS = {"M2": (2.2, 5, 0.35), "M2.5": (2.7, 6, 0.55), "M3": (3.2, 7, 0.55), "M4": (4.3, 9, 0.9),
@@ -639,7 +635,7 @@ def nut(size: str = "M3", style: str = "hex") -> HardwarePart:
 
 def washer(size: str = "M3") -> HardwarePart:
     """An ISO 7089 plain washer standing on z = 0."""
-    s = _size(size)
+    s = _size(size, pitch_ok=True)
     if _have("fastener"):
         obj = _bd("fastener").PlainWasher(s, "iso7089")
         d1, d2, h = (float(obj.washer_data[k]) for k in ("d1", "d2", "h"))
@@ -684,24 +680,23 @@ def heat_insert(size: str = "M3") -> HardwarePart:
 
 
 def tap_hole(size: str = "M3", depth: float = 8.0, material: str = "soft") -> HardwarePart:
-    """A tap-drill hole for cutting an ISO coarse thread with a tap (metal, wood, dense plastic stock), below z = 0.
+    """A tap-drill hole for cutting an ISO metric thread with a tap (metal, wood, dense plastic stock), below z = 0.
+    size: "M3" (coarse) or a fine pitch "M6x0.75" (its own tap drill, D - P; never the coarse one).
 
     material: "soft" (aluminium, brass, plastics) or "hard" (steel). For a printed part use self_tap_pilot or a
     heat-set insert instead: a tapped thread in printed plastic strips."""
-    s = _size(size)
-    if material not in ("soft", "hard"):
-        raise RecipeError(f"Unknown tap material “{material}”", "", "Use soft (aluminium, brass, plastic) or hard (steel).")
-    if s in TAP_DRILL:
-        d, src = TAP_DRILL[s][0 if material == "soft" else 1], TAP_SOURCE
-    else:
-        f = _bd("fastener")
-        d = float(f.SocketHeadCapScrew(_bd_size(s), 10).tap_hole_diameters[material.capitalize()])
-        src = TAP_SOURCE + " (via bd_warehouse)"
-    P = PITCH.get(s) or float(_bd_size(s).split("-")[1])
-    D1 = float(s[1:]) - 1.0825 * P
+    d, P, s, src = tap_drill(size, material)
+    name, D, _p, series = metric_thread(size)
+    if series == "coarse" and name not in TAP_DRILL and _have("fastener"):
+        try:                                        # bd_warehouse's published tap drill for a bigger coarse thread
+            d = float(_bd("fastener").SocketHeadCapScrew(_bd_size(name), 10).tap_hole_diameters[material.capitalize()])
+            src = TAP_SOURCE + " (via bd_warehouse)"
+        except Exception:                           # noqa: BLE001 - not in its table: D - P stays
+            pass
+    D1 = D - 1.0825 * P
     shape = Pos(0, 0, OVERSHOOT) * Cylinder(d / 2, depth + OVERSHOOT, align=TOP)
     return HardwarePart(f"{s} tap hole ({material})", shape, "cut", {
-        "hole_d": _dim(d, source=src), "pitch": _dim(P, source="ISO 261 coarse"),
+        "hole_d": _dim(d, source=src), "pitch": _dim(P, source=f"{ISO_261}, {series}"),
         "basic_minor_d": _dim(round(D1, 3), provenance="computed", source="ISO 68-1: d - 1.0825 P"),
         "depth": _dim(depth, provenance="assumed", source="caller")})
 

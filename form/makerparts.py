@@ -21,7 +21,7 @@ import tomllib
 from pathlib import Path
 
 from . import catalog as C
-from .catalog import ASSUMED, COMPUTED, SPECIFIED, Family, _clearance, _err, _num_opt
+from .catalog import ASSUMED, COMPUTED, SPECIFIED, Family, _clearance, _err, _given, _num_opt
 
 DATA = Path(__file__).with_name("parts_data") / "maker.toml"
 VERSION = 1
@@ -230,7 +230,7 @@ class NemaFrames(C.Nema):
         if not self.small(it):
             return super().mating_dims(it, depth)
         g, dd = self.geom(it)
-        c = float(it.get("pilot_clearance") or 0.2)
+        c = _given(it, "pilot_clearance", 0.2)
         out = {"pilot_pocket_d": C._dim(g["pilot_d"] + c, f"pilot + {c:g} mm (assumed)", COMPUTED),
                "pilot_pocket_depth": C._dim(g["pilot_h"] + 0.2, "pilot height + 0.2 mm", COMPUTED),
                "shaft_hole_d": C._dim(g["shaft_d"] + 2.0, "shaft + 2 mm (assumed)", COMPUTED)}
@@ -311,7 +311,7 @@ class TSlotProfile(Maker):
         return self._part(it, shape, size=f"{it['size']}×{it['length']:g}")
 
     def mating_dims(self, it, depth):
-        c = float(it.get("clearance") or 0.2)
+        c = _given(it, "clearance", 0.2)
         return {"pocket_w": C._dim(self.v(it, "width") + c, f"width + {c:g} mm (assumed)", COMPUTED),
                 "pocket_depth": C._dim(float(it.get("pocket") or 0), "yours", ASSUMED)}
 

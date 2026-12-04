@@ -15,8 +15,10 @@ with build123d, so each one is a named feature in the viewport and the checks. A
 part is refused with the reason.
 
 Numbers and where they come from:
-  * Boss holes: "tapped" uses the ISO metric coarse tap-drill diameter, "clearance" ISO 273 medium clearance, "insert"
-    a typical brass heat-set insert hole (check your insert's datasheet; pass hole_d to override any of them).
+  * Boss holes: "tapped" uses the tap drill (the published table for coarse M2..M6; D - P for other sizes and for a
+    fine pitch such as "M6x0.75"), "clearance" ISO 273 medium clearance (M2..M20), "insert" the heat-set insert
+    datasheet's recommended hole (M2..M5, form/hardware_tables.INSERTS: one table for the whole app). hole_d overrides
+    any of them. Sizes are ISO metric only: UNC, UNF and NPT are refused, never mapped to a metric size.
   * Boss wall = (outer diameter - hole) / 2, compared with the nozzle (computed).
   * Snap hook strain = 1.5 * t * y / L^2, the constant-section rectangular cantilever formula of snap-fit design
     guides (computed), compared with an allowable strain you can give; the default is a rule of thumb (heuristic).
@@ -33,13 +35,30 @@ MAX_FEATURES = 24
 OVERLAP = 0.05
 KINDS = ("boss", "snap_hook")
 
-# hole diameters by screw size (mm)
-TAP_DRILL = {"M2": 1.6, "M2.5": 2.05, "M3": 2.5, "M4": 3.3, "M5": 4.2}          # ISO metric coarse tap drill
-CLEARANCE = {"M2": 2.4, "M2.5": 2.9, "M3": 3.4, "M4": 4.5, "M5": 5.5}           # ISO 273 medium
-INSERT = {"M2": 3.2, "M2.5": 3.6, "M3": 4.0, "M4": 5.6, "M5": 6.4}              # typical heat-set insert hole
+# hole diameters by screw size (mm), from the one set of tables (form/hardware_tables.py)
+from .hardware_tables import CLEARANCE as _ISO273, INSERT_SOURCE, INSERTS, TAP_DRILL as _TAP  # noqa: E402
+from .hardware_tables import tap_drill as _tap_drill, thread as _thread  # noqa: E402
+
+TAP_DRILL = {k: v[0] for k, v in _TAP.items()}                                  # coarse, soft: the published table
+CLEARANCE = {k: v[1] for k, v in _ISO273.items()}                               # ISO 273 medium
+INSERT = {k: v[2] for k, v in INSERTS.items() if not k.endswith("-short")}       # the insert datasheet's hole
 HOLES = {"tapped": TAP_DRILL, "clearance": CLEARANCE, "insert": INSERT}
-HOLE_SOURCE = {"tapped": "ISO metric coarse tap-drill diameter", "clearance": "ISO 273 medium clearance hole",
-               "insert": "typical brass heat-set insert hole; check your insert's datasheet"}
+HOLE_SOURCE = {"tapped": "tap drill (published table for coarse M2..M6; D - P otherwise)",
+               "clearance": "ISO 273 medium clearance hole", "insert": INSERT_SOURCE}
+SPEC_KEYS = {"boss": ("size", "hole", "height", "outer_d", "hole_d", "hole_depth", "up"),
+             "snap_hook": ("length", "thickness", "width", "lip", "lip_height", "up")}
+
+
+def hole_for(size: str, hole: str) -> tuple[str, float]:
+    """(the size as written back, e.g. "M6x0.75", the hole diameter) for a boss; refused with the sizes it has."""
+    if hole == "tapped":
+        d, _p, label, _src = _tap_drill(size, "soft")
+        return label, d
+    name = _thread(size, pitch_ok=hole == "clearance")[0]
+    table = HOLES[hole]
+    if name not in table:
+        raise _err(f"No {hole} hole for {size} in the table.", f"{hole} holes: " + ", ".join(table) + ".")
+    return name, table[name]
 ALLOW_STRAIN = 0.02          # rule of thumb for a printed cantilever bending along its layers (heuristic, shown as such)
 
 TEMPLATE = '''
@@ -117,6 +136,9 @@ def _d(o, k, default):
 def spec(kind: str, at, normal, **o) -> dict:
     """A checked feature spec. boss: size (M2..M5), hole (tapped | clearance | insert), height, outer_d, hole_d,
     hole_depth. snap_hook: length, thickness, width, lip (the undercut), lip_height."""
+    if kind in SPEC_KEYS:
+        from .strict import strict_keys
+        strict_keys(o, SPEC_KEYS[kind], f"{'boss' if kind == 'boss' else 'snap hook'} options")
     n = _vec(normal, "The face normal")
     if sum(c * c for c in n) < 0.5:
         raise _err("The face normal is not a direction.", "Pick a point on a flat face again.")
@@ -126,16 +148,19 @@ def spec(kind: str, at, normal, **o) -> dict:
     if kind == "boss":
         size = str(_d(o, "size", "M3"))
         hole = str(o.get("hole") or "tapped")
-        if size not in TAP_DRILL:
-            raise _err(f"Unknown screw size “{size}”.", "Use one of " + ", ".join(TAP_DRILL) + ".")
         if hole not in HOLES:
             raise _err(f"Unknown hole kind “{hole}”.", "Use tapped, clearance or insert.")
-        hd = _num(o["hole_d"], 0.5, 30, "The hole diameter") if o.get("hole_d") else HOLES[hole][size]
-        od = _num(o["outer_d"], 1, 60, "The outer diameter") if o.get("outer_d") else round(2 * hd + 0.8, 1)
+        from .recipes.base import RecipeError
+        try:
+            size, table_d = hole_for(size, hole)
+        except RecipeError as e:
+            raise _err(str(e), e.hint) from None
+        hd = _num(o["hole_d"], 0.5, 30, "The hole diameter") if o.get("hole_d") is not None else table_d
+        od = _num(o["outer_d"], 1, 60, "The outer diameter") if o.get("outer_d") is not None else round(2 * hd + 0.8, 1)
         h = _num(_d(o, "height", 8), 1, 100, "The boss height")
         if od <= hd + 0.2:
             raise _err("The boss must be wider than its hole.", f"Make the outer diameter more than {hd + 0.2:g} mm.")
-        dep = _num(o["hole_depth"], 0.5, 100, "The hole depth") if o.get("hole_depth") else h
+        dep = _num(o["hole_depth"], 0.5, 100, "The hole depth") if o.get("hole_depth") is not None else h
         out.update(size=size, hole=hole, hole_d=hd, outer_d=od, height=h, hole_depth=min(dep, h))
     elif kind == "snap_hook":
         L = _num(_d(o, "length", 12), 3, 80, "The hook length")

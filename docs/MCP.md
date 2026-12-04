@@ -1389,13 +1389,18 @@ saves it left out, release blocked). preview=True builds and reports, saves noth
 kind="code" (a FeatureDesign): feature = id, code = `def <feature>(self, v, body): return body_after`,
 label/role, after (default: last); earlier features load from checkpoints. Parts it adds:
 `@feature("Lenses", parts=2)`; while parts are to come the revision is partial.
-On a flat face (at / normal from analyze_selection): "boss" (size M2..M5; hole tapped = ISO tap drill,
-clearance = ISO 273, insert; height, outer_d, hole_d, hole_depth), "snap_hook" (length, thickness, width,
-lip, lip_height, up); checked: boss wall vs nozzle, hook strain 1.5·t·y/L² vs allow_strain.
+On a flat face (at / normal from analyze_selection): "boss" (size M2..M20, "M6x0.75" a fine thread; hole
+tapped (default) = tap drill (coarse M2..M6 from the table, otherwise D - P), clearance = ISO 273 (M2..M20),
+insert = heat-set insert hole (M2..M5); height, outer_d, hole_d, hole_depth, up), "snap_hook" (length,
+thickness, width, lip, lip_height, up); checked: boss wall vs nozzle, hook strain 1.5·t·y/L² vs allow_strain.
+A key the kind does not use is refused and named, never dropped. Threads are ISO metric only: UNC, UNF, NPT
+and BSP are refused (use a plain hole with its d).
 Picked (one named method plus parameters; refused with the reason when it cannot be made):
-"fillet" (radius), "chamfer" (length), "hole" (one face pick; standard clearance (size M2..M6, fit
-close|normal|loose), tapped, iso286 (nominal, fit e.g. H7, mid-tolerance) or plain (d); style
-plain|counterbore|countersink; depth 0 = through), "pattern" (of = feature id; linear: axis, count, pitch;
+"fillet" (radius), "chamfer" (length), "hole" (one face pick; standard (or hole=) clearance (size M2..M20,
+fit close|normal|loose), tapped (size "M6" or "M6x0.75", or pitch=0.75: tap drill from the table for coarse
+M2..M6, otherwise D - P), iso286 (nominal, fit e.g. H7, mid-tolerance) or plain (d); style
+plain|counterbore|countersink (head_d, head_depth, head_clearance); depth (or hole_depth) 0 = through; any
+other key is refused), "pattern" (of = feature id; linear: axis, count, pitch;
 polar: axis, origin, count, angle; or from a picked edge), "shell" (thickness; pick the open face or none).
 picks: [{"at": [x, y, z]}] in mm, kept as stable queries, not indexes.
 From a sketch: "extrude" | "cut" | "revolve" | "groove" (a revolve that cuts), sketch = {"plane": {"datum": "XY"|"XZ"|"YZ", "offset": mm}
@@ -1706,13 +1711,22 @@ Fab files for a design's board through the person's KiCad (kicad-cli): kinds fro
 under <project>/board/fab/<board hash>/; nothing is uploaded or sent to a fab. schematic: the board's
 .kicad_sch when it was not beside the board at board_import (kept with the board from then on). Without KiCad
 only "step" is made, from Form Studio's plain board model (slab and part boxes), and said so; the rest name
-the install route.
+the install route. options={"gerbers": {"layers": ["F.Cu", "B.Cu", "Edge.Cuts"], "precision": 6, "no_x2",
+"no_netlist", "subtract_soldermask", "disable_aperture_macros", "use_drill_file_origin",
+"include_border_title", "no_protel_ext", "exclude_refdes", "exclude_value"}, "drill": {"format":
+excellon|gerber, "units": mm|in, "zeros": decimal|suppressleading|suppresstrailing|keep, "oval": route|alternate,
+"origin": absolute|plot, "mirror_y", "min_header", "separate_th", "map" (true|false), "map_format":
+pdf|gerberx2|ps|dxf|svg, "gerber_precision": 5|6}, "pos": {"side": front|back|both, "format": csv|ascii|gerber,
+"units": mm|in, "bottom_negate_x", "use_drill_file_origin", "smd_only", "exclude_th", "exclude_dnp"}} pass
+straight to kicad-cli's own flags (the switches take true or false); defaults: drill excellon with a PDF map,
+pos CSV in mm for both sides. An option, a value or a kind kicad-cli does not take is refused and named.
 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
 | `kinds` | array \| null |  |
 | `schematic` | string |  |
+| `options` | object \| null |  |
 
 ### `board_schematic`
 
@@ -1762,7 +1776,10 @@ the lid (less under the lid's lip) and under the board down to the floor, the bo
 that forbid footprints, the outline, and a gap between courtyards. file: a .kicad_pcb on its own (the result
 goes to out=, default <name>-placed.kicad_pcb; give max_height for the room over the board). fixed={"U1":
 "why"} holds parts; keepouts=[{"polygon": [[x, y], ...] | "circle": [[x, y], r], "side": top|bottom|both,
-"why"}] in the board file's mm; only=[refs] moves just those; rotate=False keeps rotations.
+"why"}] in the board file's mm (any other key, or a side that is not one of those, is refused and named);
+only=[refs] moves just those; rotate=False keeps rotations; gap= the room between two courtyards on one side
+in mm (default 0.25, assumed: KiCad's courtyards carry the assembly margin). A ref in fixed or only that the
+board does not have is refused and named.
 check_only=True measures the placement as it is and changes nothing. Returns what moved, the wire length
 before and after (half-perimeter estimate), the constraints with where each came from, and the check of the
 result: computed on courtyard rectangles in the plane, not a 3D fit (board_check what="fit" measures that on
@@ -1781,6 +1798,7 @@ checked" against the lid. Tracks of nets whose parts moved are removed (they no 
 | `only` | array \| null |  |
 | `check_only` | boolean |  |
 | `overwrite` | boolean |  |
+| `gap` | number \| null |  |
 
 ### `board_route`
 
@@ -1791,7 +1809,9 @@ maze router (A*, or Lee's wavefront on a small grid; algorithm=auto|astar|lee) o
 rip-up and reroute, then PathFinder negotiated congestion for what is left (strategy=auto|ripup|negotiated),
 then a pull-tight pass to straight and 45 degree segments. Width, clearance and via size come from the net
 classes in the .kicad_pro beside the board; without one, KiCad's defaults are used and marked assumed.
-nets=/skip= choose nets; layers=["F.Cu"] routes one side; keep_existing=False removes the tracks first;
+nets=/skip= choose nets (a net the board does not have is refused and named; "VBUS" finds the schematic's
+"/VBUS"); layers=["F.Cu"] routes one side (a name that is not one of the board's copper layers is refused);
+keep_existing=False removes the tracks first;
 pitch= sets the grid (default: chosen from the rules). engine="freerouting": the person's own Freerouting (a
 separate GPL program, off until they install it and switch it on): Form Studio writes a Specctra .dsn, runs
 it, reads the .ses; when it is not there the result says so and nothing is routed. Every result is read back
@@ -1802,8 +1822,16 @@ not be finished is in "unrouted" with the reason and the pads left out; it is ne
 not seen: fill the zones again in KiCad. Never report a routed board as clean without saying who checked.
 net_classes={"Power": {"track_width": 0.8, "clearance": 0.2, "via_diameter": 0.8, "via_drill": 0.4,
 "nets": ["VBUS", "+5V", "GND"]}, "Default": {"track_width": 0.25}} writes net classes into the board's
-.kicad_pro (router and KiCad's DRC both use them): give power and ground nets wider tracks. fab="jlcpcb" (or
-another fab board_check knows) makes every class's vias at least that fab's recommended annular ring.
+.kicad_pro (router and KiCad's DRC both use them): give power and ground nets wider tracks. A class takes only
+track_width, clearance, via_diameter, via_drill (mm, more than zero) and nets (names or KiCad wildcards); any
+other key is refused and named. A class net the board names hierarchically ("VBUS" for "/VBUS") is written as
+the board's name; one that matches no net is returned in "unmatched_nets" and named in the headline.
+Without net classes and without a .kicad_pro the headline says every net was routed at KiCad's assumed
+Default (0.2 mm). currents={"VBUS": 2.0} (amps): each net's track at least the IPC-2221 external-layer width
+(assumed 10 °C rise, 1 oz copper; "currents" in the result), in a class of its own when its class is
+narrower. fab="jlcpcb" (pcbway, oshpark) raises every class to that fab's minimum track, clearance and via
+drill and its recommended via ring, for the fab's process at the board's copper layer count; every change is
+listed in "raised" with the fab's quoted rule.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1826,6 +1854,7 @@ another fab board_check knows) makes every class's vias at least that fab's reco
 | `overwrite` | boolean |  |
 | `net_classes` | object \| null |  |
 | `fab` | string |  |
+| `currents` | object \| null |  |
 
 ### `remove_feature`
 

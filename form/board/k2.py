@@ -141,12 +141,39 @@ def _file(path: str, suffix: str) -> Path:
 ACTIONS = ("read", "netlist", "erc", "edit", "symbols", "to_board")
 
 
+SCH_OPS = {"place": ("lib_id", "at", "ref", "value", "footprint", "rot", "mirror", "unit", "props"),
+           "wire": ("points",), "connect": ("from", "to"), "net": ("name", "pins", "kind"),
+           "label": ("name", "at", "pin", "kind", "rot"), "power": ("lib_id", "pin", "rot"), "junction": ("at",),
+           "no_connect": ("pin",), "set": ("ref", "name", "value"), "remove": ("ref",), "annotate": ()}
+
+
+def check_ops(ops, where: str = "board_schematic ops") -> list:
+    """Schematic operations read strictly, before the file is opened: an operation, a key or a label kind the
+    editor does not know is refused and named, never dropped."""
+    from ..strict import strict_choice, strict_keys
+    if ops is None:
+        return []
+    if not isinstance(ops, (list, tuple)):
+        raise _err(f"{where} is a list of operations, such as [{{\"op\": \"net\", \"name\": \"VBUS\", \"pins\": [\"J1.1\"]}}].")
+    for i, op in enumerate(ops):
+        if not isinstance(op, dict):
+            raise _err(f"{where}[{i}] is an object with an \"op\".")
+        k = strict_choice(op.get("op"), list(SCH_OPS), f"{where}[{i}].op")
+        strict_keys(op, ("op", *SCH_OPS[k]), f"{where}[{i}] ({k})")
+        if "kind" in op:
+            strict_choice(op["kind"], ("local", "global"), f"{where}[{i}].kind")
+        if "mirror" in op and op["mirror"] not in ("", None):
+            strict_choice(op["mirror"], ("x", "y"), f"{where}[{i}].mirror")
+    return list(ops)
+
+
 def schematic(st, action: str = "read", project: str | None = None, file: str | None = None, ops: list | None = None,
               libraries: list | None = None, query: str = "", out: str | None = None, size: list | None = None,
               overwrite: bool = False, kicad: bool = True) -> dict:
     a = (action or "read").lower()
     if a not in ACTIONS:
         raise _err(f"Unknown action “{action}”.", ", ".join(ACTIONS) + ".")
+    check_ops(ops)
     cfg = st.cfg
     if a == "symbols":
         libs = Libraries(libraries, cfg)
@@ -257,7 +284,11 @@ def _enclosure(st, p: dict) -> tuple[dict | None, dict | None]:
 
 def place(st, project: str | None = None, file: str | None = None, out: str | None = None, fixed: dict | None = None,
           keepouts: list | None = None, max_height: float | None = None, rotate: bool = True, only: list | None = None,
-          check_only: bool = False, overwrite: bool = False) -> dict:
+          check_only: bool = False, overwrite: bool = False, gap: float | None = None) -> dict:
+    keepouts = place_mod.check_keepouts(keepouts)          # read strictly before any file is opened
+    if gap is not None:
+        from ..strict import strict_positive
+        strict_positive(gap, "board_place gap (mm between courtyards)", allow_zero=True)
     if project:
         p, board, pcb, _sch = _project_files(st, project)
         layout, values = _enclosure(st, p)
@@ -268,7 +299,13 @@ def place(st, project: str | None = None, file: str | None = None, out: str | No
     else:
         raise _err("Give project= (a design with a board) or file= (a .kicad_pcb).")
     doc = Pcb.load(pcb)
-    cons = place_mod.constraints(doc, board, layout, values, fixed, keepouts, max_height)
+    if only:
+        refs = {f["ref"] for f in doc.footprints()}
+        bad = [r for r in only if r not in refs]
+        if bad:
+            raise _err(f"board_place only: the board has no part {', '.join(map(str, bad))}.",
+                       "Parts: " + ", ".join(sorted(refs)) + ".")
+    cons = place_mod.constraints(doc, board, layout, values, fixed, keepouts, max_height, gap=gap)
     if check_only:
         return {"file": str(pcb), "constraints": cons.describe(), "check": place_mod.check(doc, cons)}
     res = place_mod.place(doc, cons, rotate=rotate, only=only)
@@ -310,12 +347,104 @@ def _kicad_drc(st, pcb: Path, use: bool) -> dict:
     return kicad_cli.drc(ks["path"], pcb, pcb.parent / "kicad" / ("drc-" + _sha(pcb)[:16]))
 
 
-def with_classes(pcb: Path, classes: dict | None, fab: str = "") -> dict | None:
+CLASS_KEYS = ("track_width", "clearance", "via_diameter", "via_drill", "nets")
+CLASS_SIZES = ("track_width", "clearance", "via_diameter", "via_drill")
+# IPC-2221 (section 6.2): I = k * dT^0.44 * A^0.725, A in square mils, k = 0.048 for an external layer
+IPC_K_EXTERNAL = 0.048
+IPC_TEMP_RISE_C = 10.0                       # assumed temperature rise over ambient
+IPC_COPPER_UM = 35.0                         # assumed 1 oz/ft^2 copper
+IPC_SOURCE = (f"IPC-2221 external-layer conductor width (I = 0.048 dT^0.44 A^0.725), at an assumed {IPC_TEMP_RISE_C:g} °C "
+              f"rise and {IPC_COPPER_UM:g} um (1 oz) copper")
+
+
+def check_classes(classes, where: str = "board_route net_classes") -> dict:
+    """net_classes read strictly, before any file is touched: each class is {track_width, clearance, via_diameter,
+    via_drill, nets}; a key it does not know or a size that is not more than zero is refused and named."""
+    from ..strict import strict_keys, strict_positive
+    if classes is None:
+        return {}
+    if not isinstance(classes, dict):
+        raise _err(f"{where} is {{class name: {{track_width, clearance, via_diameter, via_drill, nets}}}}, not "
+                   f"{type(classes).__name__}.")
+    out = {}
+    for name, c in classes.items():
+        c = strict_keys(c, CLASS_KEYS, f"{where}.{name}")
+        for k in CLASS_SIZES:
+            if c.get(k) is not None:
+                c[k] = strict_positive(c[k], f"{where}.{name}.{k} (mm)")
+        nets = c.get("nets")
+        if nets is not None:
+            if isinstance(nets, str) or not isinstance(nets, (list, tuple)) or not all(isinstance(n, str) and n for n in nets):
+                raise _err(f"{where}.{name}.nets is a list of net names or patterns, such as [\"VBUS\", \"/USB_D*\"].")
+            c["nets"] = list(nets)
+        out[str(name)] = c
+    return out
+
+
+def check_currents(currents, where: str = "board_route currents") -> dict:
+    from ..strict import strict_positive
+    if currents is None:
+        return {}
+    if not isinstance(currents, dict):
+        raise _err(f"{where} is {{net: amps}}, such as {{\"VBUS\": 2.0}}.")
+    return {str(n): strict_positive(a, f"{where}.{n} (A)") for n, a in currents.items()}
+
+
+def ipc2221_width(amps: float, temp_rise: float = IPC_TEMP_RISE_C, copper_um: float = IPC_COPPER_UM) -> float:
+    """The external-layer track width (mm) IPC-2221 gives for a current, rounded up to 0.01 mm."""
+    import math
+    area_mil2 = (amps / (IPC_K_EXTERNAL * temp_rise ** 0.44)) ** (1 / 0.725)
+    width_mil = area_mil2 / (copper_um / 25.4)
+    return math.ceil(width_mil * 0.0254 * 100 - 1e-9) / 100
+
+
+def _matches(pat: str, net: str) -> bool:
+    import fnmatch
+    import re
+    if fnmatch.fnmatchcase(net, pat):
+        return True
+    try:
+        return re.fullmatch(pat, net) is not None
+    except re.error:
+        return False
+
+
+def resolve_nets(pattern: str, board_nets: list[str]) -> tuple[list[str], str]:
+    """(the board's nets a name or pattern means, how): its own matches first; otherwise the nets whose last
+    hierarchical part matches (KiCad names a schematic's local label "/VBUS", "/sheet/VBUS"); [] when none does."""
+    hit = [n for n in board_nets if _matches(pattern, n)]
+    if hit:
+        return hit, "as written"
+    leaf = [n for n in board_nets if "/" in n and _matches(pattern, n.rsplit("/", 1)[-1])]
+    return leaf, ("hierarchical name" if leaf else "")
+
+
+def board_net(name: str, board_nets: list[str], where: str) -> list[str]:
+    """The board nets one name means (its hierarchical name included); refused, with the nearest, when none."""
+    hit, _how = resolve_nets(name, board_nets)
+    if not hit:
+        import difflib
+        near = difflib.get_close_matches(name, board_nets, n=3, cutoff=0.4)
+        raise _err(f"{where}: the board has no net “{name}”.",
+                   ("Nearest: " + ", ".join(near) + ". " if near else "") + f"The board's nets: "
+                   + ", ".join(sorted(board_nets)[:40]) + ("..." if len(board_nets) > 40 else "") + ".")
+    return hit
+
+
+def with_classes(pcb: Path, classes: dict | None, fab: str = "", nets: list[str] | None = None, layers: int = 2,
+                 currents: dict | None = None, report: dict | None = None) -> dict | None:
     """The board's project settings (.kicad_pro beside it, or a new one) with these net classes written in:
     {"Power": {"track_width": 0.8, "clearance": 0.2, "via_diameter": 0.8, "via_drill": 0.4, "nets": ["+5V", "GND"]},
-    "Default": {...}}. fab: each class's vias made at least the fab's recommended annular ring (form/board/fabs.py).
+    "Default": {...}}. nets: the board's net names; a class's net that the board names hierarchically ("VBUS" for
+    "/VBUS") is written as the board's name, and one that matches nothing is listed in report["unmatched_nets"].
+    currents: {net: amps}: each net's class at least the IPC-2221 external-layer width (report["currents"]).
+    fab: every class raised to the fab's minimum track, spacing, via drill and the via ring it recommends, for its
+    process at this many copper layers (form/board/fabs.py); each change in report["raised"].
     None when there is nothing to change."""
-    if not classes and not fab:
+    classes = check_classes(classes)
+    currents = check_currents(currents)
+    report = report if report is not None else {}
+    if not classes and not fab and not currents:
         return None
     pro_f = pcb.with_suffix(".kicad_pro")
     try:
@@ -326,25 +455,88 @@ def with_classes(pcb: Path, classes: dict | None, fab: str = "") -> dict | None:
     have = {str(c.get("name") or "Default"): c for c in ns.get("classes") or []}
     have.setdefault("Default", {"name": "Default"})
     pats = [x for x in ns.get("netclass_patterns") or []]
-    for name, c in (classes or {}).items():
+    board_nets = [n for n in (nets or []) if n]
+    resolved, unmatched = [], []
+
+    def assign(net_pattern: str, name: str):
+        nonlocal pats
+        targets = [net_pattern]
+        if board_nets:
+            hit, how = resolve_nets(net_pattern, board_nets)
+            if not hit:
+                unmatched.append({"class": name, "pattern": net_pattern})
+            elif how == "hierarchical name":
+                targets = hit
+            resolved.append({"class": name, "pattern": net_pattern, "nets": hit, "matched": how or "nothing"})
+        for t in targets:
+            pats = [x for x in pats if x.get("pattern") != t] + [{"pattern": str(t), "netclass": name}]
+
+    for name, c in classes.items():
         cur = have.setdefault(name, {"name": name})
-        for k in ("track_width", "clearance", "via_diameter", "via_drill"):
+        for k in CLASS_SIZES:
             if c.get(k) is not None:
                 cur[k] = float(c[k])
         for net in c.get("nets") or []:
-            pats = [x for x in pats if x.get("pattern") != net] + [{"pattern": str(net), "netclass": name}]
+            assign(net, name)
+    raised = []
+
+    def lift(name, cur, key, low, why):
+        old = float(cur.get(key, pcb_defaults()[key]))
+        if old < low - 1e-9:
+            raised.append({"class": name, "key": key, "from": round(old, 4), "to": round(low, 4), "why": why})
+            cur[key] = round(low, 4)
+        else:
+            cur[key] = old
+
+    if currents:
+        from .pcb import Rules
+        rules = Rules({"net_settings": {"classes": list(have.values()), "netclass_patterns": pats}}, pro_f.name)
+        rows = []
+        for net, amps in currents.items():
+            names = board_net(net, board_nets, "board_route currents") if board_nets else [net]
+            need = ipc2221_width(amps)
+            for nm in names:
+                cl = rules.class_of(nm)
+                if cl == "Default" and (rules.classes["Default"]["track_width"] < need - 1e-9):
+                    cl = ("I_" + "".join(ch if ch.isalnum() else "_" for ch in nm).strip("_"))[:40] or "I_net"
+                    have.setdefault(cl, {"name": cl, **{k: float(have["Default"].get(k, pcb_defaults()[k]))
+                                                          for k in CLASS_SIZES}})
+                    pats = [x for x in pats if x.get("pattern") != nm] + [{"pattern": nm, "netclass": cl}]
+                lift(cl, have[cl], "track_width", need, f"{amps:g} A on {nm}: {IPC_SOURCE}")
+                rows.append({"net": nm, "amps": amps, "ipc_width_mm": need, "class": cl,
+                             "track_width_mm": have[cl]["track_width"], "temperature_rise_c": IPC_TEMP_RISE_C,
+                             "copper_um": IPC_COPPER_UM, "layer": "external",
+                             "evidence": f"computed ({IPC_SOURCE}; the rise and the copper are assumptions)"})
+        report["currents"] = rows
     if fab:
+        from ..strict import strict_choice
         from . import fabs as fabs_mod
-        if fab not in fabs_mod.FABS:
-            raise _err(f"Unknown fab “{fab}”.", ", ".join(fabs_mod.FABS))
-        ring = fabs_mod.process_for(fab, 2).get("annular_rec") or fabs_mod.process_for(fab, 2).get("annular")
-        if ring:
-            for cur in have.values():
+        strict_choice(fab, list(fabs_mod.FABS), "board_route fab")
+        pr = fabs_mod.process_for(fab, layers)
+        f = fabs_mod.FABS[fab]
+        url = pr.get("url", f["url"])
+
+        def rule(k):
+            v = pr.get(k)
+            return (v[0], f"{f['name']} {pr['label']}: “{v[1]}” ({url}, read {fabs_mod.READ})") if v else (None, "")
+        ring = pr.get("annular_rec") or pr.get("annular")
+        for name, cur in have.items():
+            for key, fk in (("track_width", "trace"), ("clearance", "space"), ("via_drill", "drill")):
+                v, why = rule(fk)
+                if v:
+                    lift(name, cur, key, v, why)
+            if ring:
                 drill = float(cur.get("via_drill", pcb_defaults()["via_drill"]))
                 cur["via_drill"] = drill
-                cur["via_diameter"] = max(float(cur.get("via_diameter", pcb_defaults()["via_diameter"])), round(drill + 2 * ring[0], 3))
+                lift(name, cur, "via_diameter", round(drill + 2 * ring[0], 3),
+                     f"{f['name']} {pr['label']}: via drill + 2 × ring “{ring[1]}” ({url}, read {fabs_mod.READ})")
+        report["fab"] = {"fab": f["name"], "process": pr["label"], "layers": layers, "url": url}
     ns["classes"] = list(have.values())
     ns["netclass_patterns"] = pats
+    report["raised"] = raised
+    if board_nets:
+        report["nets_resolved"] = resolved
+        report["unmatched_nets"] = unmatched
     return pro
 
 
@@ -357,10 +549,16 @@ def route(st, project: str | None = None, file: str | None = None, out: str | No
           nets: list | None = None, skip: list | None = None, layers: list | None = None, pitch: float | None = None,
           strategy: str = "auto", algorithm: str = "auto", keep_existing: bool = True, vias: bool = True,
           smooth: bool = True, passes: int = 20, time_limit: float = 120.0, kicad: bool = True,
-          overwrite: bool = False, net_classes: dict | None = None, fab: str = "") -> dict:
+          overwrite: bool = False, net_classes: dict | None = None, fab: str = "", currents: dict | None = None) -> dict:
     eng = (engine or "form").lower()
     if eng not in ("form", "freerouting"):
         raise _err(f"Unknown engine “{engine}”.", "form (Form Studio's router) or freerouting (yours, when installed).")
+    check_classes(net_classes)                   # read strictly before any file is opened
+    check_currents(currents)
+    if fab:
+        from ..strict import strict_choice
+        from . import fabs as fabs_mod
+        strict_choice(fab, list(fabs_mod.FABS), "board_route fab")
     if project:
         p, board, pcb, _sch = _project_files(st, project)
     elif file:
@@ -368,7 +566,17 @@ def route(st, project: str | None = None, file: str | None = None, out: str | No
     else:
         raise _err("Give project= (a design with a board) or file= (a .kicad_pcb).")
     doc = Pcb.load(pcb)
-    pro = with_classes(pcb, net_classes, fab)
+    cu = doc.cu_layers()
+    if layers:
+        from ..strict import strict_choice
+        layers = [strict_choice(x, cu, "board_route layers (the board's copper layers)") for x in layers]
+    board_nets = [n for n in doc.nets().values() if n]
+    if nets:
+        nets = [m for n in nets for m in board_net(str(n), board_nets, "board_route nets")]
+    if skip:
+        skip = [m for n in skip for m in board_net(str(n), board_nets, "board_route skip")]
+    report: dict = {}
+    pro = with_classes(pcb, net_classes, fab, nets=board_nets, layers=len(cu), currents=currents, report=report)
     if pro is not None:                      # the router and KiCad's DRC read the same classes
         from .pcb import Rules
         doc.rules = Rules(pro, pcb.with_suffix(".kicad_pro").name)
@@ -397,6 +605,7 @@ def route(st, project: str | None = None, file: str | None = None, out: str | No
     if pro is not None:
         target.with_suffix(".kicad_pro").write_text(json.dumps(pro, indent=2), encoding="utf-8")
         res["net_classes"] = doc.rules.describe()
+        res.update(report)
     if p is not None:
         _refresh(st, p, pcb, board, f"Board routed by {res['by']}: {res.get('segments', 0)} segments, {res.get('vias', 0)} vias.")
     # the checks read the file as it was written, not the router's memory of it
@@ -406,11 +615,26 @@ def route(st, project: str | None = None, file: str | None = None, out: str | No
     un = res["check"]["unconnected_total"]
     res.update({"file": str(target), "kept_previous": kept, "changed": True,
                 "checked_by": [drc_mod.BY] + ([res["kicad_drc"]["by"]] if res["kicad_drc"].get("ran") else []),
-                "headline": (f"{res.get('segments', 0)} segments and {res.get('vias', 0)} vias by {res['by']}; " +
+                "headline": (f"{res.get('segments', 0)} segments and {res.get('vias', 0)} vias by {res['by']}" +
+                             _rules_line(doc.rules, report) + "; " +
                              res["check"]["headline"] + ("; KiCad DRC: " + str(res["kicad_drc"]["total"]) + " findings"
                                                          if res["kicad_drc"].get("ran") else "; KiCad DRC not run")),
                 "complete": un == 0 and (res.get("complete", True) if eng == "form" else True)})
     return res
+
+
+def _rules_line(rules, report: dict) -> str:
+    """What the widths were, said in the headline: assumed when nothing gave them."""
+    out = ""
+    if str(rules.source).startswith("assumed"):
+        d = rules.classes["Default"]
+        out += (f" (all nets at assumed {d['track_width']:g} mm tracks, {d['clearance']:g} mm clearance: KiCad's Default "
+                "class; no net classes given)")
+    if report.get("raised"):
+        out += f"; {len(report['raised'])} class sizes raised (see raised)"
+    if report.get("unmatched_nets"):
+        out += "; class nets matching no board net: " + ", ".join(u["pattern"] for u in report["unmatched_nets"])
+    return out
 
 
 def copper_check(st, p: dict, kicad: bool = False) -> dict:
