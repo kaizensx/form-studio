@@ -1018,6 +1018,9 @@ def run(st, photos: list, views: list | None = None, reference=None, dimension: 
         return out
     S = conv["model"]["size"]
     tol = max(2 * conv["sizes"][a]["sigma_mm"] for a in "xyz")
+    # the sizes as the design writes them (snap: the nearest 0.5 mm within their uncertainty), so the brief's
+    # contract checks the model against what it was built to, not against the photo's reading error
+    S = {a: snap(S[a], conv["sizes"][a]["sigma_mm"])[0] for a in "xyz"}
     dims = {f"size_{r['id'][-1]}" if r["id"].startswith("size_") else r["id"]:
             {"value": r["value_mm"], "unit": "mm", "source": "assumed",
              "note": f"estimated from photos, sigma {r['sigma_mm']} mm"} for r in conv["dimensions"]}
@@ -1025,7 +1028,7 @@ def run(st, photos: list, views: list | None = None, reference=None, dimension: 
                           + ("turned part: the profile view's steps revolved about the end view's axis, bores cut."
                              if conv["route"] == "revolve" else
                              "prismatic part: the views' outlines extruded and intersected, round through holes cut."),
-                          requirements=[f"overall size {S['x']:.2f} x {S['y']:.2f} x {S['z']:.2f} mm (estimated from photos)"],
+                          requirements=[f"overall size {S['x']:g} x {S['y']:g} x {S['z']:g} mm (estimated from photos)"],
                           dimensions=dims, constraints=["every size assumed: estimated from photos"],
                           unknowns=[u["photo"] + ": " + u["reason"] for u in conv["unusable"]]
                           + ["hidden features (blind holes, pockets) a silhouette cannot show"],
