@@ -175,6 +175,11 @@ def _photo_profile(a: dict) -> None:
     if "reference" in a:
         from ..phototrace import check_reference
         check_reference(a["reference"], "photo_profile reference")
+    r = a.get("rectify")
+    if isinstance(r, dict):                       # a circle's points, or a given tilt: nothing else is read
+        strict_keys(r, ("circle", "tilt_deg", "axis_deg"), "photo_profile rectify")
+    elif r is not None:
+        strict_choice(r, ("round_ends", "off"), "photo_profile rectify")
 
 
 @check("photos_to_cad")
