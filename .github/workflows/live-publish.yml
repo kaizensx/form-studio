@@ -43,6 +43,8 @@ jobs:
             line=$(basename "$d")
             python scripts/live/build.py --line "$line" --root "$RUNNER_TEMP/live"
           done
+      - name: The app's dependencies (the Live tests read guidance, chat and studies through the app)
+        run: python -m pip install --quiet -r requirements.lock
       - name: The Live tests
         env:
           FORM_STATS_ENDPOINT: "off"
