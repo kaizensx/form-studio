@@ -706,7 +706,7 @@ def export_pmi(st, p: dict, n: int | None = None, sheet: str | None = None) -> d
            "read_back": {k: len(v) for k, v in out["read_back"].items() if isinstance(v, list)},
            "note": "Fit classes travel as their limits (a size range); OCCT's AP242 writer does not keep the class "
                    "name, so it is listed in the drawing, not read from the file. Each frame's datums are compared in "
-                   "order (primary, secondary, tertiary) with their material modifiers. omitted lists the drawing's "
+                   "order (primary, secondary, tertiary) with their material modifiers. A datum no tolerance references is read from the file's STEP entities (OCCT's reader keeps only datums a tolerance uses). omitted lists the drawing's "
                    "sizes the file does not carry, and why."}
     (Path(d["dir"]) / "pmi_check.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
