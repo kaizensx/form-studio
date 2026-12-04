@@ -47,18 +47,25 @@ def densify(L: np.ndarray, step: float = 0.05) -> np.ndarray:
 
 
 def rr_sdf(P: np.ndarray, u0, u1, v0, v1, r) -> np.ndarray:
-    """Signed distance of points to the rounded rectangle [u0, u1] x [v0, v1] with corner radius r (outside > 0)."""
+    """Signed distance of points to the rounded rectangle [u0, u1] x [v0, v1] (outside > 0). r: one corner radius,
+    or four, for the corners at (+u, +v), (-u, +v), (-u, -v) and (+u, -v)."""
     c = np.array([(u0 + u1) / 2, (v0 + v1) / 2])
-    h = np.array([(u1 - u0) / 2 - r, (v1 - v0) / 2 - r])
-    q = np.abs(P - c) - h
+    d = P - c
+    if np.ndim(r):
+        r4 = np.asarray(r, float)
+        r = np.where(d[:, 0] >= 0, np.where(d[:, 1] >= 0, r4[0], r4[3]), np.where(d[:, 1] >= 0, r4[1], r4[2]))
+    else:
+        r = np.full(len(P), float(r))
+    q = np.abs(d) - np.c_[(u1 - u0) / 2 - r, (v1 - v0) / 2 - r]
     return np.hypot(np.maximum(q[:, 0], 0), np.maximum(q[:, 1], 0)) + np.minimum(np.maximum(q[:, 0], q[:, 1]), 0) - r
 
 
-def rr_fit(L: np.ndarray, step: float = 0.05) -> dict:
+def rr_fit(L: np.ndarray, step: float = 0.05, corners: bool = True) -> dict:
     """The rounded rectangle (axis-aligned, sides free: low and high on each axis, its own corner radius) nearest to
     a closed outline in the least-squares sense along its length. A bulging side or a corner that is not a circle
     shares its error both ways instead of setting the side at the outline's extreme point. Returns u0, u1, v0, v1,
-    r, rms_mm, max_mm."""
+    r, rms_mm, max_mm, and r_corners (the radii at (+u, +v), (-u, +v), (-u, -v), (+u, -v)) when the corners differ
+    and a radius each fits clearly better (r is then their mean)."""
     from scipy.optimize import least_squares
     P = densify(np.asarray(L, float), step)
     lo, hi = P.min(axis=0), P.max(axis=0)
@@ -79,9 +86,30 @@ def rr_fit(L: np.ndarray, step: float = 0.05) -> dict:
     res = least_squares(lambda t: rr_sdf(P, *unpack(t)), x0, bounds=(lb, ub), x_scale="jac")
     u0, u1, v0, v1, r = unpack(res.x)
     d = rr_sdf(P, u0, u1, v0, v1, r)
-    return {"u0": round(float(u0), 4), "u1": round(float(u1), 4), "v0": round(float(v0), 4), "v1": round(float(v1), 4),
-            "r": round(float(r), 4), "rms_mm": round(float(np.sqrt(np.mean(d ** 2))), 4),
-            "max_mm": round(float(np.abs(d).max()), 4)}
+    out = {"u0": round(float(u0), 4), "u1": round(float(u1), 4), "v0": round(float(v0), 4), "v1": round(float(v1), 4),
+           "r": round(float(r), 4), "rms_mm": round(float(np.sqrt(np.mean(d ** 2))), 4),
+           "max_mm": round(float(np.abs(d).max()), 4)}
+    # each corner its own radius (a sculpted body's front and back corners differ): kept when it fits clearly better
+    if corners and w > 0 and h > 0:
+        def unpack4(t):
+            cu, cv, hu, hv = t[:4]
+            return (cu - hu, cu + hu, cv - hv, cv + hv), np.asarray(t[4:]) * min(hu, hv)
+        s1 = r / max(min(w, h) / 2, 1e-9)
+        x4 = np.r_[res.x[:4], [min(max(s1, 1e-6), 1 - 1e-6)] * 4]
+        lb4, ub4 = lb[:4] + [0.0] * 4, ub[:4] + [1.0] * 4
+        try:
+            r4 = least_squares(lambda t: rr_sdf(P, *unpack4(t)[0], unpack4(t)[1]), x4, bounds=(lb4, ub4), x_scale="jac")
+            (a0, a1, b0, b1), rc = unpack4(r4.x)
+            d4 = rr_sdf(P, a0, a1, b0, b1, rc)
+            rms4 = float(np.sqrt(np.mean(d4 ** 2)))
+            if rms4 < 0.85 * out["rms_mm"] and float(np.ptp(rc)) > 0.05:
+                out.update({"u0": round(float(a0), 4), "u1": round(float(a1), 4), "v0": round(float(b0), 4),
+                            "v1": round(float(b1), 4), "r": round(float(np.mean(rc)), 4),
+                            "r_corners": [round(float(x), 4) for x in rc], "rms_mm": round(rms4, 4),
+                            "max_mm": round(float(np.abs(d4).max()), 4)})
+        except Exception:                              # noqa: BLE001 - the one-radius fit stands
+            pass
+    return out
 
 
 # ---- frames and plane sections ----------------------------------------------------------------------------------------

@@ -6,7 +6,8 @@
     skin = craft.loft_wires(wires)                           # smooth loft (ruled as the noted fallback)
     skin = craft.cut(skin, craft.top_cutter(TOP))            # the dish, dome or sloped top
 
-A row is a rounded rectangle from u0 to u1 and v0 to v1 (corner radius r; r equal to half the width is a circle) in
+A row is a rounded rectangle from u0 to u1 and v0 to v1 (corner radius r, or r_corners: one per corner at (+u, +v),
+(-u, +v), (-u, -v), (+u, -v); r equal to half the width is a circle) in
 the plane through origin with normal z_dir and in-plane x_dir (both world vectors). Every wire is four B-spline edges in the same order (a quarter each, from the middle of the +u side round
 counter-clockwise about z_dir), so any list of them lofts without twisting, and a circle is as good a section as
 a rounded square (no side shrinks to nothing). With on=top (the section_stack's top: a plane, cylinder or sphere in its own frame) the rectangle is
@@ -69,7 +70,13 @@ def section_wire(row: dict, on: dict | None = None, lift: float | None = None) -
     need(u1 > u0 and v1 > v0, f"the row is empty (u0 {u0:g}, u1 {u1:g}, v0 {v0:g}, v1 {v1:g})",
          "Each row needs u1 > u0 and v1 > v0.", ["row"])
     hu, hv = (u1 - u0) / 2, (v1 - v0) / 2
-    r = min(max(num(row.get("r", 0.0), "r", lo=0.0), 0.0), min(hu, hv))
+    rc = row.get("r_corners")
+    if rc is not None:
+        need(isinstance(rc, (list, tuple)) and len(rc) == 4, "r_corners must be four radii",
+             "Give the radii at (+u, +v), (-u, +v), (-u, -v), (+u, -v), or leave r_corners out.", ["r_corners"])
+        radii = [min(num(x, "r_corners", lo=0.0), min(hu, hv)) for x in rc]
+    else:
+        radii = [min(num(row.get("r", 0.0), "r", lo=0.0), min(hu, hv))] * 4
     if on is not None:
         o, x, y, z = _frame(on)
         up = num(row.get("lift_mm", 0.0) if lift is None else lift, "lift")
@@ -85,6 +92,7 @@ def section_wire(row: dict, on: dict | None = None, lift: float | None = None) -
     edges = []
     for q in range(4):                                  # quarter q: from the middle of one side to the next
         sx, sy = (1, 1) if q == 0 else (-1, 1) if q == 1 else (-1, -1) if q == 2 else (1, -1)
+        r = radii[q]
         ex, ey = hu - r, hv - r                         # the corner's centre, from the middle
         if q % 2 == 0:                                  # +u side up, corner, then along the v side
             seg1 = [(sx * hu, sy * t) for t in np.linspace(0, ey, 6)] if ey > 1e-9 else []

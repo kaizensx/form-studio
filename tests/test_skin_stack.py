@@ -107,6 +107,29 @@ class Fit(unittest.TestCase):
         self.assertAlmostEqual(f["r"], 3.0, delta=0.3)
         self.assertLess(f["max_mm"], 0.08)              # the bulge's 0.1 mm is shared, not put on one side
 
+    def test_corners_of_their_own(self):
+        from form.remodel import stack
+        rc = [2.4, 2.4, 1.2, 1.2]                       # rounder at the back (+v) than at the front
+        t = np.linspace(0, 2 * math.pi, 600, endpoint=False)
+        pts = []
+        for a in t:
+            d = np.array([math.cos(a), math.sin(a)])
+            lo, hi = 0.0, 30.0
+            for _ in range(60):
+                m = (lo + hi) / 2
+                lo, hi = (m, hi) if stack.rr_sdf((d * m)[None], -8, 8, -7, 7, rc)[0] < 0 else (lo, m)
+            pts.append(d * lo)
+        f = stack.rr_fit(np.array(pts))
+        self.assertIn("r_corners", f)
+        for got, want in zip(f["r_corners"], rc):
+            self.assertAlmostEqual(got, want, delta=0.05)
+        self.assertLess(f["max_mm"], 0.01)
+        from form import craft
+        w = craft.section_wire({"origin": [0, 0, 0], "x_dir": [1, 0, 0], "z_dir": [0, 0, 1], "u0": -8, "u1": 8,
+                                "v0": -7, "v1": 7, "r": 1.8, "r_corners": rc})
+        P = np.array([[p.X, p.Y] for p in (w.position_at(x) for x in np.linspace(0, 1, 400))])
+        self.assertLess(np.abs(stack.rr_sdf(P, -8, 8, -7, 7, rc)).max(), 0.01)
+
     def test_circle_is_r_half_width(self):
         from form.remodel import stack
         t = np.linspace(0, 2 * math.pi, 300, endpoint=False)
