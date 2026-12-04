@@ -141,15 +141,22 @@ def flat_pattern(st, p: dict, options: dict | None = None, rev: int | None = Non
     from . import dxf as dxfmod
     res = unfolded(st, p, options, rev, force)
     d = _dir(st, p)
+    if res.get("entities") and not res.get("ok"):
+        # a flat that did not fold back to the solid, or overlaps itself, is not a cut file: no DXF a shop could cut
+        res["dxf"] = None
+        res["dxf_withheld"] = ("No DXF was written: the flat pattern is not proven (" +
+                               ("; ".join(r.get("why", "") for r in res.get("reasons") or [])[:300] or
+                                f"folded back to {(res.get('verify') or {}).get('max_mm')} mm") + ").")
+        dxf = False
     if res.get("entities") and dxf:
         path = Path(out) if out else d / f"flat-{res['key']}.dxf"
         if out or not path.is_file():
             dxfmod.write(path, res["entities"], res["bends"], res.get("etch"), title=p.get("name", ""))
         res["dxf"] = str(path)
     if res.get("entities") and png:
-        pp = d / f"flat-{res['key']}.png"
+        pp = d / f"flat-{res['key']}{'' if res.get('ok') else '-unproven'}.png"
         if not pp.is_file():
-            render_flat(res, pp, title=f"{p.get('name', '')} · flat pattern")
+            render_flat(res, pp, title=f"{p.get('name', '')} · flat pattern" + ("" if res.get("ok") else " · NOT PROVEN"))
         res["png"] = str(pp)
     return res
 
@@ -217,9 +224,16 @@ def _part_flat(st, p, kind, rev, o) -> dict:
     return res
 
 
+BRAKE_KEYS = OPTION_KEYS + ("punch", "die_v")
+
+
 def bend_order(st, p: dict, options: dict | None = None, rev: int | None = None) -> dict:
+    from ..strict import strict_choice, strict_keys, strict_positive
     from . import brake
-    o = dict(options or {})
+    o = {k: v for k, v in strict_keys(options, BRAKE_KEYS, "bend_order options").items() if v not in (None, "")}
+    o["punch"] = strict_choice(o.get("punch", "gooseneck"), brake.PUNCHES, "bend_order options.punch")
+    if o.get("die_v") is not None:
+        o["die_v"] = strict_positive(o["die_v"], "bend_order options.die_v")
     res = unfolded(st, p, {k: v for k, v in o.items() if k in OPTION_KEYS}, rev)
     if not res.get("entities"):
         raise _err("The part does not unfold, so it has no bends to order.",

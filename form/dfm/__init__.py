@@ -103,6 +103,8 @@ def options_for(st, p: dict, process: str, options: dict | None) -> dict:
     stated, the design's printer bed when printing is set up (named as such)."""
     t = rules.table(process)
     o = {**(t["process"].get("defaults") or {}), **_clean(options)}
+    if o.get("overrides"):                     # refused here, before any cached result is read under them
+        o["overrides"] = rules.check_overrides(process, o["overrides"])
     if process == "fdm" and not o.get("machine") and st is not None and p.get("purpose") == "print":
         try:
             env = st.printer_env(p)

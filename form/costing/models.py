@@ -344,7 +344,7 @@ def sheet_metal(d: dict, R) -> dict:
     L = Ledger("sheet_metal", R.currency)
     area, t, dens = d["flat_mm2"], d["t_mm"], d["density_g_cm3"]
     ut = R.get("sheet.utilisation")
-    pr = d.get("sheet_price") or R.material("sheet.material.", d.get("material_key") or "steel")
+    pr = d.get("sheet_price") or R.material("sheet.material.", d.get("material_key"))
     kg = v(area) * v(t) / 1000 * v(ut) * v(dens) / 1000
     L.add("Sheet", "part", kg * v(pr), f"{_f(v(area))} mm² × {_f(v(t))} mm × {_f(v(ut))} × {_f(v(dens))} g/cm³ = {_f(kg)} kg "
           f"× {_f(v(pr))} {R.currency}/kg", [area, t, ut, dens, pr])

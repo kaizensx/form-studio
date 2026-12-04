@@ -440,20 +440,21 @@ def _assess(levels: list, rz: float, tol: dict, already: list | None = None) -> 
     excluded += [z for z in (already or []) if z not in excluded]
     candidates = [z for z in ("fixture", "load") if z not in excluded]
     while True:
-        peaks, nodes = [], []
+        peaks, nodes, all_out = [], [], False
         for lv in levels:
             ok = np.ones(len(lv["vm"]), bool)
             for z in excluded:
                 ok &= lv["zones"][z] > rz
-            if not ok.any():
+            if not ok.any():                             # every node is in a singular zone: said, never undone quietly
+                all_out = True
                 ok[:] = True
             k = int(np.argmax(np.where(ok, lv["vm"], -1)))
             peaks.append(float(lv["vm"][k]))
             nodes.append(k)
         s = series(peaks)
-        done = len(levels) >= 3 and s["error"] is not None and s["error"] <= tol["tol_stress"]
-        if done or len(levels) < 3 or not candidates:
-            return {"series": s, "excluded": excluded, "node": nodes[-1], "ok": done}
+        done = len(levels) >= 3 and s["error"] is not None and s["error"] <= tol["tol_stress"] and not all_out
+        if all_out or done or len(levels) < 3 or not candidates:
+            return {"series": s, "excluded": excluded, "node": nodes[-1], "ok": done, "all_out": all_out}
         last = levels[-1]
 
         def grows(z):                                    # rising at each of the last two refinements, by GROWTH in all
@@ -461,7 +462,7 @@ def _assess(levels: list, rz: float, tol: dict, already: list | None = None) -> 
             return v[0] < v[1] < v[2] and v[2] - v[0] > GROWTH * v[2]
         near = [z for z in candidates if last["zones"][z][nodes[-1]] <= rz and grows(z)]
         if not near:
-            return {"series": s, "excluded": excluded, "node": nodes[-1], "ok": False}
+            return {"series": s, "excluded": excluded, "node": nodes[-1], "ok": False, "all_out": False}
         excluded.append(near[0])
         candidates.remove(near[0])
 
@@ -610,7 +611,7 @@ def _static_result(geo, spec, opt, rz, levels, stop, seconds, left_out) -> tuple
         "peak_von_mises_MPa": peak["series"]["value"], "peak_at": _where(model, node)["at"],
         "discretisation_error": {"stress": peak["series"]["error"], "displacement": disp["error"],
                                  "energy_norm_indicator": lv["eta_rel"]},
-        "singularities": singular,
+        "singularities": singular, "singular_everywhere": bool(peak.get("all_out")),
         "equilibrium": {"force_residual": sol["force_residual"], "moment_residual": sol["moment_residual"],
                         "balanced": bool(balanced), "applied_N": [float(x) for x in sol["applied"]],
                         "reaction_N": [float(x) for x in sol["reaction"]], "tolerance": opt["balance"] * 1e3},
@@ -641,7 +642,11 @@ def _static_result(geo, spec, opt, rz, levels, stop, seconds, left_out) -> tuple
         out["safety_factor_withheld"] = "No yield strength is sourced for the material, so no safety factor is given."
     if not converged:
         why = []
-        if not peak["ok"]:
+        if peak.get("all_out"):
+            why.append(f"every node lies within {rz:.3g} mm (singular_radius) of a singular zone ("
+                       + ", ".join(_ZONE_TEXT[z][0] for z in peak["excluded"]) + "), so no stress outside them "
+                       "exists to judge: give a smaller mesh.singular_radius or a finer mesh.h0")
+        elif not peak["ok"]:
             e = peak["series"]["error"]
             why.append("the peak stress still changes by " + (f"{100 * e:.1f} %" if e is not None else "an unknown amount")
                        + f" per refinement at {out['peak_at']} (tolerance {100 * opt['tol_stress']:.0f} %)")

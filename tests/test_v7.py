@@ -50,8 +50,16 @@ class V7(unittest.TestCase):
 
     def test_optimizer_lighter_and_feasible(self):
         p = self.st.create("t hook o", "hook")
+        with self.assertRaises(optimize.OptimizeError) as cm:      # no material: no mass at an assumed density
+            optimize.run(self.st, p, [{"key": "arm_t", "min": 4, "max": 20}], {"minimize": "solid_mass_g"}, [], budget=8)
+        self.assertIn("material", str(cm.exception))
+        from form import materials
+        materials.set_appearance(self.st, p["id"], material="AL-6061")
+        p = self.st.load(p["id"])
         r = optimize.run(self.st, p, [{"key": "arm_t", "min": 4, "max": 20}], {"minimize": "solid_mass_g"},
                          ["statics.safety_factor >= 3"], budget=16)
+        self.assertEqual(r["mass"]["material"], "AL-6061")
+        self.assertAlmostEqual(r["mass"]["density_g_cm3"], 2.70, delta=0.02)
         self.assertIsNotNone(r["best"])
         self.assertGreaterEqual(r["best"]["statics.safety_factor"], 3)
         self.assertLess(r["best"]["solid_mass_g"], r["current"]["solid_mass_g"])

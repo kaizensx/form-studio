@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Strength, cost and sheet metal say what they used
+
+- Strength studies read every key they are given, or refuse it by name: a misspelt support type (`"typ": "roller"`) was solved as a fixed support, a `"unit": "bar"` on a pressure was read as MPa, a `"moment"` on a force was dropped, and a material's `"yield"` or `"E"` (not `yield_MPa`, `E_GPa`) left the library's number in place; `yield_MPa = -5` was accepted. Now each is refused with the accepted keys and the closest name. A given `uts_MPa` is the strength when no yield strength is given (a factor against breaking, said so).
+- Changing a saved study's inputs re-runs it: `strength_study(study=id, material="PLA", mesh={...})` returned the old result untouched. The given inputs now change that study (mesh options merged) and it runs again; inputs with no study and no definition are refused. The same for `print_strength(study=..., material=..., mesh=...)`.
+- `materials={part: ...}` names the design's parts: an id it does not have, or materials on a one-solid design, is refused with the part ids (it was ignored and the design's material used).
+- Parts are bonded only where they touch. Several parts were glued whether they touched or not; now the result lists the pairs that touch and the parts with a gap (`bonding`), and a part with a gap and no support of its own is refused, since contact is not modelled.
+- The headline says when stress at singular zones (sharp inside corners, support or load edges) was left out. When every node lies in a singular zone the study is not converged and says why, instead of quietly judging the singular peak.
+- A search with a strength constraint gives each solve the study's own time budget (it was cut to 45 s).
+- `strength_study`'s description no longer offers PETG as ready: PETG, ASA and TPU have no sourced Poisson's ratio and need one given with its source.
+- `optimize` weighs `solid_mass_g` with the design's own material (aluminium 2.70 g/cm³, named in `result.mass`); it was PLA's 1.24 for every design. Without a material it is refused.
+- `estimate_cost` and `cost_compare` refuse a rate id no model reads (it was kept and never used) and options that are not per process or not read (`{"resin": "PC"}` was dropped). Sheet metal is priced by its own metal: stainless, brass or titanium were priced as mild steel; now they need your shop's price or the line is not counted.
+- The gear pair's tooth check uses the Lewis form factor in the module form (Shigley, Table 14-2: 0.322 at 20 teeth). The circular-pitch factor used with the module overstated the tooth stress about three times.
+- `flat_pattern` writes no DXF for a flat pattern that is not proven (does not fold back, overlaps itself) and says why; `kerf` with a bent part is refused (it was ignored); `auto` that falls back to a profile says why the part did not unfold. `bend_order` refuses an unknown punch (it was drawn as a gooseneck) and unknown options.
+- Manufacturability `overrides` must name rules of the process and give a fail or warn limit; an unknown rule id was ignored, and an override no longer turns a rule that could not be checked into a pass beyond the limit it gives.
+
 ### Boards and their enclosures
 
 - The board is on screen. A design made around a circuit board shows the board inside the box: the board in solder-mask green, its parts (KiCad's own bodies when there is a board STEP, otherwise a block per part as tall as its height), connector shells, tracks and pads. It sits on the standoffs, follows the box put together and pulled apart, is in every render the agent looks at, and says what it is under the pointer (size, parts, tracks, "not printed"). It was only a faint blueprint outline, hidden when the design was shown assembled, so the board seemed missing.

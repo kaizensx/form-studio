@@ -2050,7 +2050,8 @@ def build() -> MCPServer:
         options: cnc {tool_d (mm, needed), material: metal|plastic, axes: 3|4|5, flute_l, holder_d, rotary_axis};
         injection {resin: abs|pc|pp|nylon|..., pull: [x,y,z] or "auto", cavities, textured}; printing {up: [x,y,z],
         machine: [x,y,z] mm, alloy for lpbf}; sheet_metal {material, k, method: table|din6935, forming}; any process {overrides: {rule_id: {fail, warn}}} for a shop's limits
-        (recorded as specified). A rule whose input is missing is not checked, and the verdict is then "not proven",
+        (recorded as specified; every rule id one of the process's rows and each override a number for fail and/or
+        warn, else refused naming the rule ids; an override stands in only for the limit it gives). A rule whose input is missing is not checked, and the verdict is then "not proven",
         never a pass. Returns rows (one per rule), findings (where, value, limit), the proposed fixes (apply_fix),
         the overlay file the viewport draws (form-dfm-overlay/1) and, with view (iso, top, ...), a picture."""
         st = studio()
@@ -2097,22 +2098,35 @@ def build() -> MCPServer:
         with the face and why (a louvre, an edge round, two thicknesses). kind "profile" (any flat part for laser,
         waterjet or router): the outline of its largest flat face, with kerf (mm) offsetting the cutter's path half
         the kerf away from the material. "auto": flat when the part has bends, else profile. Returns the summary,
-        the bends, the verification, dxf and png paths. out: write the DXF there too."""
+        the bends, the verification, dxf and png paths. out: write the DXF there too. options keys: k, method,
+        material, forming, label, label_at; any other is refused. kerf is for a profile: with a bent part it is
+        refused (the flat pattern's DXF is the part's true outline; the shop applies its kerf). A flat pattern that is
+        not proven (it does not fold back to the solid, or overlaps itself) writes no DXF (dxf null, dxf_withheld
+        says why). "auto" that falls back to a profile says why the part did not unfold (unfold_reasons)."""
         st = studio()
         def go():
             from . import sheet
+            from .strict import strict_choice, strict_keys
             p = st.load(project)
-            o = dict(options or {})
-            if kind not in ("auto", "flat", "profile"):
-                raise StudioError("kind is auto, flat or profile.")
+            o = strict_keys(options, sheet.OPTION_KEYS, "flat_pattern options")
+            strict_choice(kind, ("auto", "flat", "profile"), "flat_pattern kind")
             if kind in ("auto", "flat"):
                 res = sheet.flat_pattern(st, p, o, rev, out=out or None)
                 if kind == "flat" or res.get("bends") or not res.get("entities"):
                     if kind == "auto" and not res.get("entities"):
                         pr = sheet.profile(st, p, kerf, o.get("label"), rev, out=out or None)
                         if pr.get("entities"):
-                            return {"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")}}
-                    return {"kind": "flat pattern", **sheet.summary(res), "dxf": res.get("dxf"), "png": res.get("png")}
+                            return {"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")},
+                                    "unfold_reasons": [r.get("why") for r in res.get("reasons") or []],
+                                    "why_profile": "The part did not unfold as sheet metal, so its profile was cut "
+                                                   "instead; unfold_reasons says why."}
+                    if kerf:
+                        raise StudioError(f"kerf={kerf:g} is for a profile; this part's result is a flat pattern ("
+                                          f"{len(res.get('bends') or [])} bends), to which no kerf is applied.",
+                                          "Call again with kerf=0: the flat pattern's DXF is the part's true outline, and "
+                                          "the shop applies its own kerf; or kind=\"profile\" for a flat part.")
+                    return {"kind": "flat pattern", **sheet.summary(res), "dxf": res.get("dxf"), "png": res.get("png"),
+                            **({"dxf_withheld": res["dxf_withheld"]} if res.get("dxf_withheld") else {})}
             pr = sheet.profile(st, p, kerf, o.get("label"), rev, out=out or None)
             return {"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")}}
         return await _run(go)
@@ -2147,7 +2161,8 @@ def build() -> MCPServer:
         die and bed, turned end for end when that helps. Returns the sequence (or that none exists with these
         tools, or that the search budget ran out), each bend's collisions alone and after all others, the model with
         its dimensions and evidence, and its limits (2D cross-section, no springback, hems need other tools).
-        options: punch gooseneck|straight, die_v (mm), and the flat_pattern K-factor options."""
+        options: punch gooseneck|straight, die_v (mm, more than zero), and the flat_pattern K-factor options (k,
+        method, material, forming, label, label_at); any other key or punch is refused."""
         st = studio()
         def go():
             from . import sheet
@@ -3172,12 +3187,15 @@ def build() -> MCPServer:
         objective: {"minimize": "solid_mass_g"} or {"maximize": "statics.safety_factor"}.
         constraints: ["statics.safety_factor >= 3", "overhang_mm2 <= 1", "derived.usable_depth >= 30", "fit_yield >= 0.9"].
         Metrics: volume_cm3, solid_mass_g, width, depth, height, overhang_mm2, contact_mm2, min_wall_mm, fit_yield,
-        derived.<key>, statics.<key>. Nothing is saved: preview_change/render the best, then commit_change.
+        derived.<key>, statics.<key>. solid_mass_g is the volume times the density of the design's material
+        (set_appearance; refused without one), named in result.mass. Nothing is saved: preview_change/render the best,
+        then commit_change.
         A strength study as a constraint: "fea.safety_factor >= 2" (also fea.peak_von_mises_MPa, fea.max_displacement_mm)
         reads the design's static strength_study (study="<id>" when it has several). Each value is a full solve, so
         the search runs first and the study is then solved on its candidates, best first, within 8 solves and 300 s:
         "strength" in the result lists every candidate solved with its numbers and evidence, and only those count as
-        feasible. fea.safety_factor is the lower value (stated error applied); not an objective."""
+        feasible. Each solve has the study's own mesh.budget_s (45 s when the study sets none).
+        fea.safety_factor is the lower value (stated error applied); not an objective."""
         st = studio()
         goals = [k for k in (objective or {}) if k in ("minimize", "maximize")]
         if len(objective or {}) != 1 or len(goals) != 1 or not isinstance(objective[goals[0]], str) or not objective[goals[0]]:
@@ -4034,10 +4052,15 @@ def build() -> MCPServer:
         sheet metal the unfold's flat area, cut length and bends; purchased parts the parts list at prices the person
         gave. Rates come from a table where each is sourced (published, cited, dated) or an assumed process parameter;
         money is never assumed. `shop` picks one of the person's shops (their rates, specified); `currency` converts
-        with the ECB reference rate or the shop's own; `rates` overrides rates for this call ({"labour": 45});
-        `options` per process ({"injection": {"resin": "ABS", "cavities": 2}, "cnc": {"tool_d": 6}}). A line without
-        a value has amount null and `needs`: it is left out of the totals (not_counted), never guessed. full=true
-        returns every input with its source."""
+        with the ECB reference rate or the shop's own; `rates` overrides rates for this call ({"labour": 45}): each id
+        one the models read (cost_rates lists them) or a material price (fdm.material.<KEY>, cnc.stock.<KEY>,
+        im.resin.<KEY>, lpbf.powder.<KEY>, sheet.material.<KEY>), each a number >= 0, else refused; `options` per
+        process, the whole list: {"cnc": {"tool_d", "axes", "material"}, "injection": {"resin", "cavities" (whole,
+        >= 1), "pull", "resin_price"}, "sheet_metal": {"sheet": flat_pattern options}}; other processes take none, and
+        a flat option ({"resin": "PC"}) or an unknown key is refused. Sheet metal is priced by the design's own metal
+        (aluminium grades, steel; any other metal only at your shop's sheet.material.<KEY>, else not counted).
+        A line without a value has amount null and `needs`: it is left out of the totals (not_counted), never
+        guessed. full=true returns every input with its source."""
         st = studio()
         def go():
             p = st.load(project)

@@ -26,7 +26,15 @@ PREFIX = "fea."
 METRICS = ("fea.safety_factor", "fea.peak_von_mises_MPa", "fea.max_displacement_mm")
 RUNS = 8                  # solves per search
 SECONDS = 300.0           # and wall time for all of them
-PER_SOLVE_S = 45.0        # refinement budget of one candidate's study
+PER_SOLVE_S = 45.0        # refinement budget of one candidate's study when the study sets no mesh.budget_s
+
+
+def per_solve_s(p: dict, sid: str) -> float:
+    """The refinement budget of one candidate's solve: the study's own mesh.budget_s when it sets one (a study that
+    needs 120 s to converge must not be cut to 45 s and then fail every candidate), else PER_SOLVE_S."""
+    from . import study
+    b = (study.get(p, sid).get("mesh") or {}).get("budget_s")
+    return float(b) if b else PER_SOLVE_S
 
 
 def is_fea(metric: str) -> bool:
@@ -52,7 +60,7 @@ def solve(st, p: dict, sid: str, values: dict, cons: list, ops: dict) -> dict:
     from . import study
     t0 = time.time()
     try:
-        res = study.evaluate(st, p, sid, values, budget_s=PER_SOLVE_S)
+        res = study.evaluate(st, p, sid, values, budget_s=per_solve_s(p, sid))
     except Exception as e:                               # noqa: BLE001 - a candidate that cannot be solved fails, with why
         if getattr(e, "extra", {}).get("kind") in ("unavailable", "cancelled"):
             raise

@@ -1181,7 +1181,8 @@ Default process: the design's own (purpose print: fdm).
 options: cnc {tool_d (mm, needed), material: metal|plastic, axes: 3|4|5, flute_l, holder_d, rotary_axis};
 injection {resin: abs|pc|pp|nylon|..., pull: [x,y,z] or "auto", cavities, textured}; printing {up: [x,y,z],
 machine: [x,y,z] mm, alloy for lpbf}; sheet_metal {material, k, method: table|din6935, forming}; any process {overrides: {rule_id: {fail, warn}}} for a shop's limits
-(recorded as specified). A rule whose input is missing is not checked, and the verdict is then "not proven",
+(recorded as specified; every rule id one of the process's rows and each override a number for fail and/or
+warn, else refused naming the rule ids; an override stands in only for the limit it gives). A rule whose input is missing is not checked, and the verdict is then "not proven",
 never a pass. Returns rows (one per rule), findings (where, value, limit), the proposed fixes (apply_fix),
 the overlay file the viewport draws (form-dfm-overlay/1) and, with view (iso, top, ...), a picture.
 
@@ -1226,7 +1227,11 @@ outlines: options.label) and NOTES (angle, radius, K, allowance per bend). What 
 with the face and why (a louvre, an edge round, two thicknesses). kind "profile" (any flat part for laser,
 waterjet or router): the outline of its largest flat face, with kerf (mm) offsetting the cutter's path half
 the kerf away from the material. "auto": flat when the part has bends, else profile. Returns the summary,
-the bends, the verification, dxf and png paths. out: write the DXF there too.
+the bends, the verification, dxf and png paths. out: write the DXF there too. options keys: k, method,
+material, forming, label, label_at; any other is refused. kerf is for a profile: with a bent part it is
+refused (the flat pattern's DXF is the part's true outline; the shop applies its kerf). A flat pattern that is
+not proven (it does not fold back to the solid, or overlaps itself) writes no DXF (dxf null, dxf_withheld
+says why). "auto" that falls back to a profile says why the part did not unfold (unfold_reasons).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1265,7 +1270,8 @@ the bend's length, the part air-bent and checked at 25, 50, 75 and 100 % of each
 die and bed, turned end for end when that helps. Returns the sequence (or that none exists with these
 tools, or that the search budget ran out), each bend's collisions alone and after all others, the model with
 its dimensions and evidence, and its limits (2D cross-section, no springback, hems need other tools).
-options: punch gooseneck|straight, die_v (mm), and the flat_pattern K-factor options.
+options: punch gooseneck|straight, die_v (mm, more than zero), and the flat_pattern K-factor options (k,
+method, material, forming, label, label_at); any other key or punch is refused.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2110,12 +2116,15 @@ vary: [{"key": "arm_t", "min": 4, "max": 20}] (1-4 parameters).
 objective: {"minimize": "solid_mass_g"} or {"maximize": "statics.safety_factor"}.
 constraints: ["statics.safety_factor >= 3", "overhang_mm2 <= 1", "derived.usable_depth >= 30", "fit_yield >= 0.9"].
 Metrics: volume_cm3, solid_mass_g, width, depth, height, overhang_mm2, contact_mm2, min_wall_mm, fit_yield,
-derived.<key>, statics.<key>. Nothing is saved: preview_change/render the best, then commit_change.
+derived.<key>, statics.<key>. solid_mass_g is the volume times the density of the design's material
+(set_appearance; refused without one), named in result.mass. Nothing is saved: preview_change/render the best,
+then commit_change.
 A strength study as a constraint: "fea.safety_factor >= 2" (also fea.peak_von_mises_MPa, fea.max_displacement_mm)
 reads the design's static strength_study (study="<id>" when it has several). Each value is a full solve, so
 the search runs first and the study is then solved on its candidates, best first, within 8 solves and 300 s:
 "strength" in the result lists every candidate solved with its numbers and evidence, and only those count as
-feasible. fea.safety_factor is the lower value (stated error applied); not an objective.
+feasible. Each solve has the study's own mesh.budget_s (45 s when the study sets none).
+fea.safety_factor is the lower value (stated error applied); not an objective.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2799,10 +2808,15 @@ area, cycle = fill + cooling h²/(π²α)·ln(4/π·(Ti−Tm)/(Tx−Tm)) + reset
 sheet metal the unfold's flat area, cut length and bends; purchased parts the parts list at prices the person
 gave. Rates come from a table where each is sourced (published, cited, dated) or an assumed process parameter;
 money is never assumed. `shop` picks one of the person's shops (their rates, specified); `currency` converts
-with the ECB reference rate or the shop's own; `rates` overrides rates for this call ({"labour": 45});
-`options` per process ({"injection": {"resin": "ABS", "cavities": 2}, "cnc": {"tool_d": 6}}). A line without
-a value has amount null and `needs`: it is left out of the totals (not_counted), never guessed. full=true
-returns every input with its source.
+with the ECB reference rate or the shop's own; `rates` overrides rates for this call ({"labour": 45}): each id
+one the models read (cost_rates lists them) or a material price (fdm.material.<KEY>, cnc.stock.<KEY>,
+im.resin.<KEY>, lpbf.powder.<KEY>, sheet.material.<KEY>), each a number >= 0, else refused; `options` per
+process, the whole list: {"cnc": {"tool_d", "axes", "material"}, "injection": {"resin", "cavities" (whole,
+>= 1), "pull", "resin_price"}, "sheet_metal": {"sheet": flat_pattern options}}; other processes take none, and
+a flat option ({"resin": "PC"}) or an unknown key is refused. Sheet metal is priced by the design's own metal
+(aluminium grades, steel; any other metal only at your shop's sheet.material.<KEY>, else not counted).
+A line without a value has amount null and `needs`: it is left out of the totals (not_counted), never
+guessed. full=true returns every input with its source.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3354,24 +3368,38 @@ thermal: [{"type": "temperature", "faces": [...], "value_C": 80}, {"type": "conv
 ("k_W_mK"), thermal stress also its expansion ("cte_per_K").
 Faces are picked as points on the part, [x, y, z] in design millimetres, each part as printed (as for
 analyze_selection, which shows the face a point lands on).
+Every key below is the whole list a dict accepts: an unknown key (a misspelt "typ", a "unit", a "moment" on a
+force) is refused and named, never dropped; two names of one value ("faces" and "at", "value" and
+"value_MPa") are refused too.
 fixtures: [{"type": "fixed" | "roller" | "pin" | "hold", "faces": [[x, y, z], ...]}]. fixed: no movement. roller: slides
 in the face, cannot leave it (a symmetry plane). pin: a cylindrical face that may turn about its axis. hold:
 no movement along "directions": [[x, y, z], ...], free in the others.
 loads: [{"type": "force", "faces": [...], "vector": [Fx, Fy, Fz]}] newtons, spread over the faces (or
 "magnitude" and "direction"); {"type": "pressure", "faces": [...], "value_MPa": p}; {"type": "preload",
 "faces": [under the head], "faces_b": [under the nut], "force_N": N} a bolt's clamping force as a modelled
-connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}.
-material: a key of the materials library ("AL-6061", "PETG": E, Poisson's ratio, yield and density with their
-sources), or values with where they are from: {"name", "E_GPa", "poisson", "yield_MPa", "density_kg_m3",
-"source"}; left out: the design's material (set_appearance). materials: {part id: material} for several parts,
-which are solved assembled and bonded where they touch. Nothing is assumed: without E or Poisson's ratio the
+connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}. A moment or torque is not a load type: model
+it as a couple (two opposite forces a known distance apart).
+material: a key of the materials library ("AL-6061", "PLA": E, Poisson's ratio, yield and density with their
+sources; PETG, ASA and TPU have no sourced Poisson's ratio, so give "poisson" with its source), or values with
+where they are from: {"key" (a library key the values change), "name", "E_GPa" (or "E_MPa"), "poisson",
+"yield_MPa", "uts_MPa" (the strength when no yield strength is given: a factor against breaking),
+"density_kg_m3", "k_W_mK", "cte_per_K", "source"}; each value a finite number, E, strengths, density, k and
+expansion above zero; left out: the design's material (set_appearance). materials: {part id: material} for
+a design whose assembly() declares several parts (an id it does not have, or materials on a one-solid design,
+is refused naming its parts); they are solved assembled and bonded only where they touch: result.bonding
+lists the pairs that touch and the parts with a gap, which are not bonded (contact is not modelled; a part
+with a gap and no support of its own is refused). Nothing is assumed: without E or Poisson's ratio the
 study is refused; without a yield strength there is no safety factor.
 mesh: optional {"h0" start size mm, "levels_max", "dof_max", "budget_s", "tol_stress" 0.05, "tol_disp" 0.01,
 "singular_radius" mm}. The study is saved in the project and runs in the background: read it with
 get_strength_study(project, study, wait_s). study="<id>" alone runs a saved study again (after a change it is
-stale); with a definition it replaces that study; remove=True deletes it. No arguments but project: the
-design's studies with their states. Evidence class: simulated (FEA, <kind>, converged to N %), or "not
-converged", which gives no safety factor. Stress at a sharp inside corner is named as singular and left out.
+stale); with fixtures, loads or thermal it replaces that study; with other inputs only (material, materials,
+mesh, modes, kind, name, reference_C) it changes those of the saved study (mesh options merged) and runs it
+again; those inputs without study= and without a definition are refused. remove=True deletes it (nothing else
+with it). No arguments but project: the design's studies with their states. Evidence class: simulated (FEA,
+<kind>, converged to N %), or "not converged", which gives no safety factor. Stress at a sharp inside corner
+(and at a support's or load's edge where it keeps growing) is named as singular, left out, and said in the
+headline; when every node is within singular_radius of one, the study is not converged and says so.
 Linear elastic, small strain; a printed part is solved solid and isotropic. Needs the optional strength engine
 (setup_status); without it nothing is computed and the call says so.
 
@@ -3391,7 +3419,7 @@ Linear elastic, small strain; a printed part is solved solid and isotropic. Need
 | `force` | boolean |  |
 | `remove` | boolean |  |
 | `thermal` | array \| null |  |
-| `reference_C` | number |  |
+| `reference_C` | number \| null |  |
 
 ### `get_strength_study`
 
@@ -3640,14 +3668,16 @@ discretisation error), the in-plane one (von Mises against the X-Y strength), th
 verdict, and how they change with the orientation: the same mesh and loads solved for each other build
 direction.
 study: an existing static strength study whose supports, loads and material are reused (strength_study defines
-them); or give fixtures, loads and material as for strength_study. orientation: "setup" (the design's print
+them; material and mesh given with study= replace its own for this layered study, never dropped); or give
+fixtures, loads and material as for strength_study (the same keys, refused when unknown). material or mesh
+without study= or fixtures and loads is refused. orientation: "setup" (the design's print
 setup; the result goes stale when the setup changes) or an orientation id (as_modelled, on_back, ..., or a
 "down:x,y,z" id from print_orient). sweep: "auto" (the six axis orientations), a list of up to eight ids, or
 [] for none.
 The material: in-plane modulus and strength and the Z modulus and strength are the filament datasheet's
 (X-Y and Z specimens, each with its document). Poisson's ratio is in no filament datasheet: a value measured
-on printed specimens of the same polymer is used where a paper gives one, and named; otherwise give it
-(material={"key": "PETG", "poisson": 0.38, "source": "..."}). Two constants no source has are assumed by a
+on printed specimens of the same polymer is used where a paper gives one (PLA, ABS, PC), and named; otherwise
+give it (material={"key": "PETG", "poisson": 0.38, "source": "..."}). Two constants no source has are assumed by a
 stated rule unless you give them in assume: {"poisson_z": ..., "G_z_MPa": ..., "E_z_GPa": ..., "uts_z_MPa":
 ..., "uts_xy_MPa": ..., "shear_strength_MPa": ..., "source": "..."}; every assumed value is listed in
 result.layers.material.assumed, and a study with assumed values says so in its evidence. Without a Z strength

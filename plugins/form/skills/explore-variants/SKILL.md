@@ -15,7 +15,7 @@ FORM tools: `explore_alternatives()`, `optimize()`, `inverse_design()`, `get_inv
    | Question | Call |
    |---|---|
    | a small grid, 1-2 parameters, up to 5 values each | `explore_alternatives(axes=[{"key": ..., "values": [...]}], weights=...)` |
-   | one goal under constraints, 1-4 parameters | `optimize(vary=[{"key", "min", "max"}], objective={"minimize": "solid_mass_g"}, constraints=["statics.safety_factor >= 3"])` |
+   | one goal under constraints, 1-4 parameters | `optimize(vary=[{"key", "min", "max"}], objective={"minimize": "solid_mass_g"}, constraints=["statics.safety_factor >= 3"])` (solid_mass_g uses the design's material: set_appearance first) |
    | a requirement and a trade-off (a Pareto front), each variant built and studied | `inverse_design(minimize=[...], require=["fea.safety_factor >= 3"])`, then `get_inverse_design()` |
    | a family of sizes | `design_table(scales={"S": 0.8, "M": 1.0, "L": 1.25})` or `rows=[{name, values}]`; `save=True` keeps the good rows |
    | keep one candidate by name without committing | `save_variant(project, name, values)`; `list_variants()` |

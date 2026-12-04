@@ -56,7 +56,12 @@ MODEL = {
 }
 
 
+PUNCHES = ("gooseneck", "straight")
+
+
 def punch_polygon(kind: str = "gooseneck") -> np.ndarray:
+    if kind not in PUNCHES:                              # an unknown punch was drawn as a gooseneck (audit 2026-12-04)
+        raise ValueError(f"Unknown punch {kind!r}: {', '.join(PUNCHES)}.")
     h = math.tan(math.radians(44.0))
     if kind == "straight":
         return np.array([(0, 0), (10 * h, 10), (10 * h, 120), (-10 * h, 120), (-10 * h, 10)], float)

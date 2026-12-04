@@ -19,6 +19,29 @@ A = (Align.CENTER, Align.CENTER, Align.MIN)
 GAP = 6.0
 
 
+# Lewis form factor Y for 20° full-depth teeth in the module form, sigma = Ft / (b m Y) (Shigley's Mechanical
+# Engineering Design, Table 14-2). The earlier 0.154 - 0.912 / z is the circular-pitch form y = Y / pi: used with the
+# module it overstated the stress by pi (z = 20: 0.108 where Y is 0.322; audit 2026-12-04).
+LEWIS_Y = ((12, 0.245), (13, 0.261), (14, 0.277), (15, 0.290), (16, 0.296), (17, 0.303), (18, 0.309), (19, 0.314),
+           (20, 0.322), (21, 0.328), (22, 0.331), (24, 0.337), (26, 0.346), (28, 0.353), (30, 0.359), (34, 0.371),
+           (38, 0.384), (43, 0.397), (50, 0.409), (60, 0.422), (75, 0.435), (100, 0.447), (150, 0.460), (300, 0.472),
+           (400, 0.480))
+LEWIS_RACK = 0.485
+
+
+def lewis_Y(z: float) -> float:
+    """Lewis form factor (module form) for z teeth: the table, linear between its rows; under 12 teeth pi (0.154 -
+    0.912 / z), the closed form the table's first row matches; past 400 the rack's."""
+    if z < LEWIS_Y[0][0]:
+        return max(0.05, math.pi * (0.154 - 0.912 / z))
+    if z >= LEWIS_Y[-1][0]:
+        return LEWIS_RACK if z > 1000 else LEWIS_Y[-1][1]
+    for (z0, y0), (z1, y1) in zip(LEWIS_Y, LEWIS_Y[1:]):
+        if z0 <= z <= z1:
+            return y0 + (y1 - y0) * (z - z0) / (z1 - z0)
+    return LEWIS_Y[-1][1]
+
+
 class GearPair(Recipe):
     id = "gear_pair"
     legacy = True          # retired from the library: still opens and builds for designs that use it
@@ -197,7 +220,7 @@ class GearPair(Recipe):
         m, za = g["m"], g["za"]
         d_a = m * za
         Ft = 2 * v["torque"] / d_a                                   # N, tangential load at the pitch circle
-        Y = max(0.05, 0.154 - 0.912 / za)                           # Lewis form factor, 20° full depth (approximation)
+        Y = lewis_Y(za)                                             # Lewis form factor, module form, 20° full depth
         sigma = Ft / (v["thickness"] * m * Y) if Ft > 0 else 0.0
         sf = v["strength_mpa"] / sigma if sigma > 0 else float("inf")
         bl = v["backlash"]
@@ -219,7 +242,8 @@ class GearPair(Recipe):
             {"id": "tooth_strength", "label": "Tooth bending safety factor",
              "value": "no load" if sigma == 0 else f"{sf:.1f}×",
              "status": "PASS" if sf >= 2 else ("WARN" if sf >= 1.2 else "FAIL"),
-             "detail": f"Lewis estimate on the small gear: {Ft:.0f} N at the pitch circle, form factor {Y:.3f}, "
+             "detail": f"Lewis estimate on the small gear: {Ft:.0f} N at the pitch circle, σ = Ft / (b m Y) with "
+                       f"form factor Y = {Y:.3f} (Shigley, Table 14-2, 20° full depth), "
                        f"{sigma:.1f} MPa against {v['strength_mpa']:.0f} MPa (assumed). Ignores dynamic load and wear. Target ≥ 2×.",
              "evidence": "model", "feature": "gear_a"},
         ]
