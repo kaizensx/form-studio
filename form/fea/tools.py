@@ -149,40 +149,32 @@ def register_tools(mcp, studio, run, RO, RW, origin) -> None:
         "h_W_m2K": 10, "ambient_C": 20}, {"type": "heat", "faces": [...], "value_W": 5}, {"type": "heat_flux", "faces":
         [...], "value_W_m2": 2000}]; a face with none is insulated. A heat study needs the material's conductivity
         ("k_W_mK"), thermal stress also its expansion ("cte_per_K").
-        Faces are picked as points on the part, [x, y, z] in design millimetres, each part as printed (as for
-        analyze_selection, which shows the face a point lands on).
-        Every key below is the whole list a dict accepts: an unknown key (a misspelt "typ", a "unit", a "moment" on a
-        force) is refused and named, never dropped; two names of one value ("faces" and "at", "value" and
-        "value_MPa") are refused too.
+        Faces are points on the part, [x, y, z] in design mm, each part as printed (analyze_selection shows the face).
+        The keys below are all a dict accepts: an unknown key, or two names of one value ("faces" and "at"), is
+        refused and named, never dropped.
         fixtures: [{"type": "fixed" | "roller" | "pin" | "hold", "faces": [[x, y, z], ...]}]. fixed: no movement. roller: slides
         in the face, cannot leave it (a symmetry plane). pin: a cylindrical face that may turn about its axis. hold:
         no movement along "directions": [[x, y, z], ...], free in the others.
         loads: [{"type": "force", "faces": [...], "vector": [Fx, Fy, Fz]}] newtons, spread over the faces (or
         "magnitude" and "direction"); {"type": "pressure", "faces": [...], "value_MPa": p}; {"type": "preload",
         "faces": [under the head], "faces_b": [under the nut], "force_N": N} a bolt's clamping force as a modelled
-        connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}. A moment or torque is not a load type: model
-        it as a couple (two opposite forces a known distance apart).
+        connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}. A moment or torque: model it as a couple.
         material: a key of the materials library ("AL-6061", "PLA": E, Poisson's ratio, yield and density with their
         sources; PETG, ASA and TPU have no sourced Poisson's ratio, so give "poisson" with its source), or values with
         where they are from: {"key" (a library key the values change), "name", "E_GPa" (or "E_MPa"), "poisson",
         "yield_MPa", "uts_MPa" (the strength when no yield strength is given: a factor against breaking),
-        "density_kg_m3", "k_W_mK", "cte_per_K", "source"}; each value a finite number, E, strengths, density, k and
-        expansion above zero; left out: the design's material (set_appearance). materials: {part id: material} for
-        a design whose assembly() declares several parts (an id it does not have, or materials on a one-solid design,
-        is refused naming its parts); they are solved assembled and bonded only where they touch: result.bonding
-        lists the pairs that touch and the parts with a gap, which are not bonded (contact is not modelled; a part
-        with a gap and no support of its own is refused). Nothing is assumed: without E or Poisson's ratio the
-        study is refused; without a yield strength there is no safety factor.
+        "density_kg_m3", "k_W_mK", "cte_per_K", "source"}, each finite and (but Poisson) above zero; left out: the
+        design's material. materials: {part id: material} for an assembly() of several parts (unknown ids refused);
+        parts are bonded only where they touch (result.bonding; contact is not modelled, so a part with a gap and no
+        support of its own is refused). Without E or Poisson's ratio the study is refused; without a yield strength
+        there is no safety factor.
         mesh: optional {"h0" start size mm, "levels_max", "dof_max", "budget_s", "tol_stress" 0.05, "tol_disp" 0.01,
         "singular_radius" mm}. The study is saved in the project and runs in the background: read it with
-        get_strength_study(project, study, wait_s). study="<id>" alone runs a saved study again (after a change it is
-        stale); with fixtures, loads or thermal it replaces that study; with other inputs only (material, materials,
-        mesh, modes, kind, name, reference_C) it changes those of the saved study (mesh options merged) and runs it
-        again; those inputs without study= and without a definition are refused. remove=True deletes it (nothing else
-        with it). No arguments but project: the design's studies with their states. Evidence class: simulated (FEA,
-        <kind>, converged to N %), or "not converged", which gives no safety factor. Stress at a sharp inside corner
-        (and at a support's or load's edge where it keeps growing) is named as singular, left out, and said in the
-        headline; when every node is within singular_radius of one, the study is not converged and says so.
+        get_strength_study(project, study, wait_s). study="<id>" alone runs a saved study again; with fixtures, loads
+        or thermal it replaces it; with other inputs only (material, mesh, modes, kind, name, reference_C) it changes
+        those (mesh merged) and runs again. remove=True deletes it. No arguments but project: the studies and states.
+        Evidence: simulated (FEA, <kind>, converged to N %), or "not converged": no safety factor. Stress at singular
+        zones (sharp inside corners, a support's or load's edge) is left out and said in the headline.
         Linear elastic, small strain; a printed part is solved solid and isotropic. Needs the optional strength engine
         (setup_status); without it nothing is computed and the call says so."""
         st = studio()

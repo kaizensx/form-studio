@@ -189,34 +189,45 @@ class ImportsAndParams(unittest.TestCase):
 
 
 class StagedAdvice(unittest.TestCase):
-    """P11: a full specification is built with advice; the staged route stays where it earns its keep."""
+    """The gate reads the source, never the words, and never refuses code: a complex source is built with advice."""
 
     ONE = ("from build123d import Box\nfrom form.featureprog import FeatureDesign, feature\n"
            "from form.recipes.base import Param\n\nclass D(FeatureDesign):\n"
            "    params = [Param('w', 'W', 40, 10, 90, 1, 'mm', 'form', 'leaf')]\n\n"
            "    @feature('Leaf')\n    def leaf(self, v, body):\n        return Box(v['w'], 30, 2.5)\n")
 
-    def test_a_name_with_a_mechanism_word_on_one_solid_is_advice(self):
-        for name in ("Hinge leaf", "Routing clamp base", "Spoked belt pulley", "Ratchet latch lever"):
+    def test_words_never_gate(self):
+        for name in ("Hinge leaf", "Premium desk lamp base", "Ratchet handle", "Modern car body with ribs and parts",
+                     "Lamp " + "word " * 80):
             a = staged.require_plan(None, f"{name}. ", self.ONE, "")
-            self.assertTrue(a["complex"], name)
-            self.assertIn("advice", a, name)
-            self.assertIn("design_brief", a["advice"]["next"])
+            self.assertFalse(a["complex"], name)
+            self.assertNotIn("advice", a, name)
+        self.assertNotIn("advice", staged.require_plan(None, "a knurled knob", "", ""))
 
-    def test_dimensions_in_the_words_are_a_full_specification(self):
-        a = staged.require_plan(None, "Knurled knob. A knurled knob, Ø30 x 18 mm, for a 6 mm D-shaft", "", "")
-        self.assertIn("advice", a)
+    def test_two_solids_are_not_complex(self):
+        a = staged.require_plan(None, "Hinged box", self.ONE.replace("class D(FeatureDesign):",
+                                                                     "class D(FeatureDesign):\n    solids = 2"), "")
+        self.assertFalse(a["complex"])
 
-    def test_vague_or_many_part_requests_stay_staged(self):
-        from form.studio import StudioError
+    def test_a_complex_source_is_built_with_advice(self):
         from form import exemplars
         knob = exemplars.get("knurled_knob")["source"]
-        for brief, src in (("Knurled knob. a knurled knob", knob),             # texture: staged whatever the code
-                           ("a knurled knob", ""),
-                           ("Hinged box. 80 x 60 x 40 mm", self.ONE.replace("class D(FeatureDesign):",
-                                                                            "class D(FeatureDesign):\n    solids = 2"))):
-            with self.assertRaises(StudioError, msg=brief):
-                staged.require_plan(None, brief, src, "")
+        loft = self.ONE.replace("return Box(v['w'], 30, 2.5)", "return safe_loft([a, b])")
+        asm = self.ONE + "\n    def assembly(self, v):\n        return Assembly(parts=[], joints=[hinge('a', 'b')])\n"
+        big = self.ONE + "".join(f"\nX{i} = {i}" for i in range(300))
+        for src, why in ((knob, "texture"), (loft, "lofted"), (asm, "assembly"), (big, "lines")):
+            a = staged.require_plan(None, "x", src, "")
+            self.assertTrue(a["complex"], why)
+            self.assertIn(why, " ".join(a["reasons"]))
+            self.assertIn("advised, not required", a["advice"]["staged"])
+            self.assertIn("verify(project)", a["advice"]["next"])
+
+    def test_source_facts(self):
+        f = staged.source_facts(self.ONE)
+        self.assertEqual((f["lines"] > 5, f["features"], f["parts"], f["uses"], f["complex"]), (True, 1, 1, [], False))
+        f = staged.source_facts("# loft( in a comment\nx = sweep(path)\n")
+        self.assertEqual(f["uses"], ["sweep"])
+        self.assertEqual(f["topics"], ["surfacing"])
 
 
 class ShortStatus(unittest.TestCase):
@@ -319,7 +330,7 @@ class Mcp(unittest.TestCase):
         texts = _call(self.srv, "create_design", {"name": "Hinge leaf", "source": StagedAdvice.ONE, "run": False,
                                                   "purpose": "model", "refine": "off"})
         res = json.loads(texts[0])
-        self.assertIn("staged_advice", res)                     # complex by its name, built as the full spec it is
+        self.assertNotIn("staged_advice", res)                  # a mechanism word in the name is not a gate
         self.assertIsInstance(res["parameters"], int)
         self.assertIn("verbose=True", res["more"])
         self.assertNotIn("recent_revisions", res)

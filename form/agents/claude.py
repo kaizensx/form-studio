@@ -121,6 +121,7 @@ class Claude(Adapter):
     # How Claude Code names FORM's MCP tools (the server is "form" in the run's --mcp-config). The instructions name
     # tools with this prefix for Claude: a bare "design_guide" is not a tool in its list ("No such tool available").
     tool_prefix = "mcp__form__"
+    mcp_instructions = True       # Claude Code puts each MCP server's instructions in the model's context
     install_hint = "Install Claude Code (claude) to chat here. Everything else works without it."
     # With no --model Claude Code takes its own default for the account, which is Sonnet on some plans (a fresh Windows
     # install chatted with claude-sonnet-4-6). Form Studio asks for the "opus" alias instead, which Claude Code

@@ -134,7 +134,10 @@ class Defaults(unittest.TestCase):
         src = inspect.getsource(mcp_server.build)
         self.assertIn('refine: str = "off"', src)
         self.assertNotIn("background refinement lands", mcp_server.INSTRUCTIONS)
-        self.assertIn('refine_design(action="propose")', mcp_server.INSTRUCTIONS)
+        self.assertIn("Nothing refines a design unless asked", mcp_server.INSTRUCTIONS)
+        from form import chat                         # the tool by name where it is found by tool search
+        self.assertIn('refine_design action="propose"', chat.BEAUTY)
+        self.assertIn("refine_design", chat.TOOL_NAMES)
 
 
 class ProposeApply(unittest.TestCase):

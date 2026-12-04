@@ -33,7 +33,7 @@ text as `design_guide(topic="concepts")`.
 7. **Then one design.** The picked project keeps its id, takes the board's name and becomes the conversation's
    design. The others stay behind it as its alternatives: in its family, nothing deleted, never designs of their
    own (the person can put one in front again). Develop the picked one with `edit_design()`, one feature at a
-   time, and look after each change with `render(view="sheet")`.
+   time, and look at the sheet each change returns.
 
 Never
 - Show alternatives any other way: no second `create_design()`, no duplicated project, no saved variant. A

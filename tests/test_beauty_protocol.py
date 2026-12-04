@@ -147,10 +147,11 @@ class AestheticTrigger(unittest.TestCase):
     def test_the_beauty_protocol_is_injected_on_a_hit_only(self):
         hit = chat.system_prompt({}, None, Claude(), "Faz-me um suporte de telemóvel muito bonito")
         for must in ('mcp__form__design_guide(topic="aesthetics")', "mcp__form__render_photo",
-                     "three_quarter_back", "aesthetic={", "At least two critique passes", "Never drop edge rounding",
-                     "design-language statement"):
+                     "three_quarter", "aesthetic={", "One ", "Never drop edge rounding", "design language",
+                     "passes only when the person asks"):
             self.assertIn(must, hit)
-        self.assertNotIn("THIS MESSAGE ASKS FOR SOMETHING THAT LOOKS SPECIAL",
+        self.assertNotIn("At least two critique passes", hit)          # opt-in and capped: one photo, one critique
+        self.assertNotIn("THE PERSON ASKS FOR A FINISHED, PREMIUM LOOK",
                          chat.system_prompt({}, None, Claude(), "make the hole bigger"))
         plain = chat.system_prompt({}, None, None, "make it beautiful")            # other agents: bare names
         self.assertIn('design_guide(topic="aesthetics")', plain)

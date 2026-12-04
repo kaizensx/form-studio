@@ -292,7 +292,7 @@ class Bridges(unittest.TestCase):
         self.assertAlmostEqual(size[2], 20, places=3)
         ex = self.st.read(p, "exports", self.st.keys(p)["exports"])
         self.assertEqual(set(ex["files"]) - {"usdz"}, {"stl", "obj", "glb"})          # no STEP; OBJ and GLB come from the mesh
-        self.assertIn("mesh designs", ex["unavailable"]["step"])
+        self.assertIn("not a CAD solid", ex["unavailable"]["step"])          # said for every mesh design
         ch = {c["id"]: c for c in self.st.read(p, "checks", self.st.keys(p)["checks"])["checks"]}
         self.assertEqual(ch["solid"]["status"], "N/A")
         self.assertEqual(ch["conversion"]["status"], "N/A")

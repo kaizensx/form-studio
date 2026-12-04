@@ -18,7 +18,6 @@ import re
 
 ORDER = ("PASS", "WARN", "FAIL")
 _LINE = re.compile(r"^\s*FAIL\s+(.+?)\s*$")
-_ACK = re.compile(r"\bfail(?:s|ed|ing|ure|ures)?\b|\bFAIL\b|n[ãa]o passa|falha", re.I)
 
 
 def of_checks(checks: list) -> tuple[str, list[str]]:
@@ -130,25 +129,41 @@ def _walk(o, project, out: list, depth: int) -> None:
             _walk(x, pid, out, depth + 1)
 
 
+_FAILWORD = re.compile(r"\bfail(?:s|ed|ing|ure|ures)?\b|\bdoes(?:n't| not) pass\b|\bnot pass(?:ing)?\b|n[ãa]o passa|falha",
+                       re.I)
+_LABEL_STOP = {"check", "checks", "the", "and", "with", "from", "this", "that", "computed", "measured"}
+
+
 def acknowledged(rows: list[str], reply: str) -> bool:
-    """The agent's reply says the failing checks fail: it names each one (its label), or says "fail" plainly."""
+    """The agent's reply states every failing row: it names the row's label, or says a word of the label and that it
+    fails in the same sentence ("the wall check fails at 0.00 mm"). The word "fail" somewhere in the reply is not
+    enough: a reply about a fail-safe, or one FAIL of three, does not report the others."""
     if not rows:
         return True
     text = reply or ""
-    if _ACK.search(text):
-        return True
     low = text.lower()
-    return all(r.split(":")[0].strip().lower() in low for r in rows if r.split(":")[0].strip())
+    sentences = [s for s in re.split(r"(?<=[.!?\n;:])\s+", low) if s.strip()]
+    for r in rows:
+        label = r.split(":")[0].strip().lower()
+        if not label or label in low:
+            continue
+        words = [w for w in re.findall(r"[a-z][a-z\-]{3,}", label) if w not in _LABEL_STOP]
+        if not any(_FAILWORD.search(s) and any(w in s for w in words) for s in sentences):
+            return False
+    return True
 
 
-def continuation(open_fails: dict) -> str:
-    """The one message the gate sends when a reply ended without reporting FAIL rows."""
+def continuation(open_fails: dict, open_items: dict | None = None) -> str:
+    """The one message the gate sends when a reply ended without stating FAIL rows or open items (form/done.py)."""
     lines = []
-    for pid, rows in open_fails.items():
+    for pid in list(dict.fromkeys([*open_fails, *(open_items or {})])):
         lines.append(f"{pid or 'the design'}:")
-        lines += [f"- FAIL {r}" for r in rows]
-    return ("Form Studio check before this reply ends: these checks FAIL, and your reply did not report them.\n"
+        lines += [f"- FAIL {r}" for r in open_fails.get(pid) or []]
+        lines += [f"- {r}" for r in (open_items or {}).get(pid) or []]
+    what = "these checks FAIL" if open_fails and not open_items else (
+        "these items are still open" if not open_fails else "these checks FAIL and these items are still open")
+    return (f"Form Studio check before this reply ends: {what}, and your reply did not state them.\n"
             + "\n".join(lines) + "\n"
-            "Fix them (change the design, then read get_project again) or tell the person plainly which checks fail, "
-            "what that means for the design and what you would change. Do not call the design done while a check "
-            "fails. This reminder is sent once.")
+            "Fix them (change the design, then verify(project) again) or tell the person plainly, one by one, what is "
+            "open and what that means for the design. Do not call the design done while anything is open. This "
+            "reminder is sent once.")

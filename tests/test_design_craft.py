@@ -22,7 +22,8 @@ class Assess(unittest.TestCase):
         self.assertTrue(staged.assess("a helmet with texture")["complex"])
         self.assertTrue(staged.assess("planetary gearbox, 5:1")["complex"])
         self.assertFalse(staged.assess("a 40 mm spacer with a 5 mm hole")["complex"])
-        a = staged.assess("a spacer", "class Design(Recipe):\n    solids = 2\n")
+        self.assertFalse(staged.assess("a spacer", "class Design(Recipe):\n    solids = 2\n")["complex"])  # 2 solids
+        a = staged.assess("a spacer", "class Design(Recipe):\n    def assembly(self, v):\n        return None\n")
         self.assertTrue(a["complex"])
         self.assertEqual(a["evidence"], "heuristic")
         self.assertIn("mechanisms", staged.topics_for(["mechanism"]))
@@ -90,14 +91,13 @@ class OnTheKernel(unittest.TestCase):
         self.assertTrue(b["assessment"]["complex"])
         with self.assertRaises(StudioError):
             staged.save_plan(st, b["id"], [{"id": "grip", "label": "Grip", "how": "craft.knurl"}])      # too thin
-        with self.assertRaises(StudioError):
-            staged.require_plan(st, "a knurled knob", "", "")
+        self.assertNotIn("advice", staged.require_plan(st, "a knurled knob", "", ""))   # words never gate
         with self.assertRaises(StudioError):
             staged.require_plan(st, "a knurled knob", "", b["id"])                                      # no plan yet
         feats = [{"id": f, "label": f, "how": h} for f, h in (("skirt", "revolve"), ("grip", "craft.knurl diamond"),
                  ("cap", "cylinder + dish"), ("bore", "D bore"), ("missing_thing", "never built"))]
         staged.save_plan(st, b["id"], feats, risks=["knurl too fine to print"])
-        self.assertTrue(staged.require_plan(st, "a knurled knob", "", b["id"])["complex"])
+        self.assertEqual(staged.require_plan(st, "a knurled knob", "", b["id"])["brief"]["id"], b["id"])
         src = exemplars.get("knurled_knob")["source"]
         p = st.create_design("Knob", src, "a knurled knob")
         staged.attach_pending(st, p["id"], b["id"])

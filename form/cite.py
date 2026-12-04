@@ -45,6 +45,7 @@ TOOLS = {
     "run_study": ("Study", None),
     "get_study": ("Study", None),
     "get_project": ("Checks and state", None),
+    "verify": ("Verification", None),
     "calculate": ("Calculation", None),
     "standard_part": ("Standard part", None),
     "manufacturability": ("Manufacturability", None),

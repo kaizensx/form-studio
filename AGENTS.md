@@ -9,8 +9,9 @@ Prefer the MCP server (`form-mcp`). Without MCP, the `form` CLI does the same an
 | Step | MCP tool | CLI |
 |---|---|---|
 | See what exists | `form_overview` | `form doctor`, `form list` |
-| Learn a building block's parameters | `describe_recipe` | `form recipe device_stand` |
-| Start a design from a building block | `create_project` | `form new "Desk stand" device_stand device_width=75.6` |
+| Design a part or product: write it as code (the usual case) | `design_guide` (a short quick start) → `create_design` → `edit_design` (ops, not the file) | — |
+| Say it is done only when it is | `verify` (`done` true, or state every `open` item); `get_project` carries the same `done` and `open` | `form state <project>` |
+| A standard part only (gridfinity, pegboard, hose adapter, test coupon) | `describe_recipe` → `create_project` | `form new "Bin" gridfinity_bin` |
 | Start from words, photos, a sketch, files or links | — (Home in the app) | `form start --text "a hook for my desk" --photo desk.jpg` |
 | A blank design to shape | — | `form start --blank --name "Bracket"` |
 | Offer different concepts for a new idea, then let the person pick | `propose_concepts` → `pick_concept`, `list_concepts` | `form concepts`, `form concepts pick <group> <project>` |
@@ -21,8 +22,7 @@ Prefer the MCP server (`form-mcp`). Without MCP, the `form` CLI does the same an
 | Regenerate outputs | `run_pipeline` / `get_job` | `form run <project>` |
 | Every study, route and document with its state (the Bench) | `list_studies` → `run_study`, `get_study` | `form study list <project>`, `form study run <project> map.thickness` |
 | Ask for release | `request_release` (the user approves in the app) | — |
-| Design from your own code (the usual case) | `design_guide` → `create_design` → `edit_design` (ops, not the file) | — |
-| Say what must be true, and read what was measured | `design_brief` (contract and audit) → `get_project` (`proof`) | — |
+| Say what must be true, and read what was measured | `design_brief` (its audit first, then the contract) → `get_project` (`proof`) | — |
 | Read a datasheet or drawing | `read_document` (PDF pages as images) | — |
 | Find the best design under constraints | `optimize` | `form optimize <p> --vary arm_t:4:20 --minimize solid_mass_g --require "statics.safety_factor>=3"` |
 | Say what the part must do and get the variants that do it (a Pareto front; every variant built and studied) | `inverse_design` → `get_inverse_design` | `form optimize pareto <p> --minimize mass_g --minimize fea.max_displacement_mm --require "fea.safety_factor>=3"` |
@@ -92,7 +92,7 @@ For a model, never ask about a printer, slicer, filament or orientation: print c
 
 Rules that keep the record honest:
 
-1. **Units:** mm, degrees, grams. For a design started from a building block, only use parameter keys that `describe_recipe` lists.
+1. **Units:** mm, degrees, grams. For a standard part made from a recipe, only use parameter keys that `describe_recipe` lists.
 2. **Preview, then commit.** Pass `expect_head` so you never overwrite someone else's newer revision.
 3. **Provenance is evidence.** Mark a value `measured` only when the user measured it and gave you the number. Ask how they measured it, for example with calipers. Otherwise it stays `assumed`.
 4. **Never invent physical results.** `record_physical_result` is only for what the user reports after a real print,
@@ -101,12 +101,16 @@ Rules that keep the record honest:
 5. **Name evidence classes correctly.** A slice is a simulation. A CNC program is "simulated, not proven on a machine" until the person records what it did on one. Fit yield is a statistical model. Checks are labelled computed, heuristic or model. Say which one you are reporting.
 6. **You cannot approve a release.** The user approves in the app's Make mode, after reviewing the checks and acknowledging the warnings.
 7. **No printing, no uploads.** Form Studio never sends files to a printer or a service, and you must not either unless the user explicitly asks.
+8. **Done is the server's answer.** Call `verify(project)` before you say a design is done. While `done` is false, fix
+   or state every item of `open` (a FAIL, checks not run, an UNPROVEN or pending proof row, a skipped feature, a craft
+   fallback, stale exports, a timed-out check). Form Studio's own chat holds a reply to the same rule.
 
 ## Recipes (internal building blocks)
 
-Recipes are parametric building blocks inside the engine. Use one on your own when it fits the request, then change
-anything; do not offer recipes, a recipe list or a gallery to the person. Every design starts from what the person
-describes. There is no public recipe library, community gallery or submission form.
+Recipes are parametric building blocks inside the engine, for standard parts only (gridfinity, pegboard, hose
+adapters, test coupons). Design everything else yourself with `create_design`; do not offer recipes, a recipe list or
+a gallery to the person. Every design starts from what the person describes. There is no public recipe library,
+community gallery or submission form.
 
 The makers' generators (`make_*`, `form make`, docs/MAKERS.md) are the exception Home shows: a name tag, a
 lithophane, a jar and the rest, made in one call as editable designs. Use one when the person asks for exactly that.

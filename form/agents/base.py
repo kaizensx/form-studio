@@ -226,6 +226,7 @@ class Adapter:
     inline = False                # True: runs inside Form Studio (an API agent), no CLI process
     kind = "cli"
     sandbox = ""                  # what this agent can and cannot do in a Form Studio run, said in its instructions
+    mcp_instructions = False      # the agent shows the form MCP server's instructions to the model (else the prompt does)
     # the host the agent talks to ("api.example.com" or "host:port"): after a network error Form Studio waits until a
     # TCP connection to it opens before it resumes (form/chat.py _online). "" : no test, the next try is the test.
     network_host = ""

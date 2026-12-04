@@ -1,9 +1,9 @@
 """Toolsets: which of Form Studio's MCP tools an agent is offered up front.
 
 Every tool definition costs context on every request. An agent with its own tool search (Claude Code) gets every
-tool, most of them deferred (form/mcp_server.py ALWAYS_LOAD). An agent without one (the API adapter, Codex, Gemini
-CLI, Cursor, OpenCode, ...) would get all of them on every request: too many for some APIs' function limits and for
-small local models. So the server can start with a core of the tools a design needs, and the agent loads a pack when
+tool, all but the core deferred (form/mcp_server.py ALWAYS_LOAD is CORE without load_tools). An agent without one
+(the API adapter, Codex, Gemini CLI, Cursor, OpenCode, ...) would get all of them on every request: too many for some
+APIs' function limits and for small local models. So the server can start with a core of the tools a design needs, and the agent loads a pack when
 the work needs it: load_tools("strength"), load_tools("all").
 
 FORM_TOOLSET chooses, per server process: "all" (the default for a server added by hand), "core", or "core,<pack>,..."
@@ -16,7 +16,7 @@ import os
 #: what every design needs, offered up front
 CORE = ("form_overview", "triage", "design_brief", "design_guide", "create_design", "edit_design", "update_design",
         "render", "measure", "get_project", "get_job", "get_result", "ask_user", "suggest_replies", "design_examples",
-        "plan_design", "critique", "add_feature", "get_design_source", "run_pipeline", "load_tools")
+        "plan_design", "critique", "add_feature", "get_design_source", "run_pipeline", "verify", "load_tools")
 
 #: the packs, each with a one-line purpose and its tools
 PACKS: dict[str, tuple[str, tuple[str, ...]]] = {

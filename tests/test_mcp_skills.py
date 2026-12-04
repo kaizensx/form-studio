@@ -107,7 +107,7 @@ class DesignGuideIsTheSkillText(unittest.TestCase):
             self.assertEqual(got["skill"], f"skill://{skill}/SKILL.md")
             self.assertEqual(got["skill_file"], f"skill://{skill}/{rel}")
             src = (ROOT / "form" / "guidance" / skill / rel).read_bytes().decode("utf-8")
-            if t == "core":
+            if t == "contract":
                 self.assertEqual(design_guide.topic(t, "model")["guide"], src)
                 self.assertEqual(design_guide.topic(t)["guide"], src)          # no purpose: the model text
                 self.assertNotEqual(got["guide"], src)                         # print swaps rules 5-6
@@ -131,7 +131,7 @@ class DesignGuideIsTheSkillText(unittest.TestCase):
                 m = mcp_server.build()
                 async with Client(m) as c:
                     for t, (skill, rel) in guidance.TOPICS.items():
-                        if t in ("core", "dfm"):
+                        if t in ("contract", "dfm"):
                             continue                                   # purpose-dependent: covered above
                         res = await c.call_tool("design_guide", {"topic": t})
                         sc = res.structured_content

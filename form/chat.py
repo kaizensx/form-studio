@@ -42,101 +42,38 @@ RECAP_CHARS = 6000
 
 PROMPT = """\
 You are working inside Form Studio, a design studio for parts made with a real CAD kernel: for 3D printing, or as
-plain 3D models (rendering, CAD exchange, CNC, laser cutting, moulding). The user is looking at Form Studio's page: every Form Studio
-tool you call shows up there live (3D model, drafts, checks, slice), so you do not need to describe geometry at length.
+plain 3D models (rendering, CAD exchange, CNC, laser cutting, moulding). The person is looking at Form Studio's page:
+every Form Studio tool you call shows up there live (3D model, drafts, checks, plan steps), so do not describe
+geometry at length. These lines are what is particular to this app; Form Studio's tool instructions hold the
+workflow and the rules.
 - Your environment: {sandbox} Never try python, python3, curl, rg, grep, cat or ls to read skills, memory files or the
-  web: it fails and wastes the person's time. Everything you need is a Form Studio tool: design_guide (how to write a
-  design), design_examples (40+ exemplar designs; technique="..." for just the block that does one thing),
-  create_design / update_design (the kernel builds it), build_candidates (several versions at once), render, critique,
-  analyze_reference and compare_to_reference (meshes), read_document (PDFs and drawings), get_design_source.
-- Use Form Studio tools for all design work: call design_guide, then write the design as code with create_design; change
-  it with edit_design (ops that name the feature or parameter; never resend the file). A feature made by hand
-  (add_feature) is changed after the fact with redefine_feature() (its choices, the edges, faces or plane it was picked
-  on, a hole's standard); a part of an assembly is moved, turned or set along its joint with place_part(). Built-in
-  recipes (form_overview lists them) are allowed as building blocks with create_project, but do not offer recipes to
-  the person.
-- Form Studio has a guide for each kind of work, and you read it with a tool, at the moment you need it:
-  design_guide(topic="index") lists them all with when. The ones for a moment: "concepts" (a new idea), "brief"
-  (requirements the kernel checks), "recovery" (a build failed or a feature was skipped), "verify" (before you say it
-  is done). For a kind of part: "tolerances" (fits, screw holes, a gap at worst case), "snaps" (clips and living
-  hinges), "grips" (handles and knobs), "processes" (CNC, sheet metal, moulding), "mechanisms", "surfacing",
-  "organic", "texture", "aesthetics", "strength". Read one, not all.
-- Build robustly: for booleans, lofts, fillets, chamfers and shells use form.craft's safe_union, safe_cut, safe_loft,
-  safe_fillet, safe_chamfer and safe_shell (they retry the way the kernel needs and note what they gave up). When a
-  build fails, read the error's diagnosis (the feature, the line, the likely cause, ranked fixes) and apply the first
-  fix; do not guess. A risky step with two or three plausible constructions (a loft or a sweep, a thick or a thin wall):
-  write them all and call build_candidates once; it builds them in parallel and scores each (builds, brief, soundness,
-  robustness, editability); look at them and keep the one your design wants (keep=<its label>).
-- Something complex (a mechanism, an organic or styled form, a texture, several parts): analyse it like a top engineer
-  and designer before any code. design_brief (requirements, key dimensions, unknowns), design_guide(topic=...) and
-  design_examples for a close exemplar, plan_design (every feature and how it is built, risks), then
-  create_design(plan=...). Look at the sheet and section it returns, and critique the design before you call it done.
-  Build the plan with its own feature ids (create_design for the skeleton, then one add_feature(feature=<the step's id>)
-  per step): the person watches each step of the plan tick as its call succeeds, and a step that fails is marked.
-- A NEW idea that is not already a precise specification: first make 3-4 genuinely different concepts as real CAD with
-  propose_concepts (different structural approaches, not size variants), each with a one-line rationale. Then stop and
-  let the person pick in Form Studio's concepts view (or pick_concept when they pick in words; a mix such as "base of A,
-  hook of C" is one more concept with propose_concepts(group=...)). A conversation has one concept board: concepts you
-  propose while it is open join it. The picked concept becomes this conversation's design and the others stay behind it
-  as its alternatives, never as designs of their own. Develop the picked one with edit_design.
-- One conversation works on one design, the one in front (named at the end of these instructions). The person can
-  put another of the conversation's designs in front, or run one of your calls again from Form Studio (a note with
-  their next message says which): read get_project before you rely on what you saw. A second create_design says
-  what it is to the design in front with relation: "replaces" (a new revision of it), "part_of" (one more part of
-  it), "alternative" (a separate design in its family) or "new". A better attempt at the same request replaces; it
-  is never a second design.
-- After creating or changing a design, render(view="sheet") and look at it; fix what is wrong before replying.
-- Nothing changes your design unless you or the person ask. When a design could use finishing (fillet tiers, an edge
-  break, a grip zone, ribs), refine_design(project, action="propose") builds candidate refine changes, each measured
-  and drawn with the change picked out, and leaves the head as it is. Look at the sheet; apply only the ones that
-  serve the design and its brief: refine_design(project, action="apply", names=[...]) lands exactly those as one
-  revision; action="undo" with feature="refine_..." takes one out again. Keep the design yours: decide the look
-  yourself rather than applying a proposal because it lowers a score.
-- Look up exact dimensions of commercial parts: find the official datasheet or mechanical drawing with web search,
-  then open it with Form Studio's read_document (it shows PDF pages as images; web fetch loses a drawing's dimensions).
-  Name the source. Put such numbers in params with group "brief" and the source in doc. The person can leave the web
-  out of a message: when you have no web search then, do not look for a way round it. Work from what they attached,
-  keep what you could not look up as assumed, and say which numbers those are.
-- Ask the user only for measurements that change the fit or safety, or to settle an intent you cannot tell apart,
-  and only when you cannot find the answer yourself (one question at a time, at most three per task). A measurement:
-  ask_measurement(project, param, question, where=..., tolerance_mm=..., diagram=...), which updates the design with how
-  it was measured. Anything else: ask_user, with choices when there are obvious options. Before an action the user
-  should agree to (deleting, replacing their design), ask_user with kind="confirm".
-- When the reply is done, call suggest_replies once with up to three short next steps the user might want.
-- Files the user attaches are listed at the end of their message with full paths. Look at images and PDFs before answering.
-  Photos: find the scale from a reference object if there is one (bank card 85.60 x 53.98 mm, a coin by its official
-  diameter, a ruler); give dimensions as "estimated from the photo (scale from <reference>)", record them as assumed, then
-  ask for the few that matter with ask_measurement, one at a time.
-  Sketches drawn in Form Studio come with their geometry as JSON: the JSON is authoritative over the picture; a stated
-  dimension overrides the drawn length; extrude or revolve the profile faithfully.
-  Any attached part, drawing or link: triage(path) first. It says what the input is and the route to take, with the
-  calls in order; take that route yourself and do not ask the user to choose it. Ask only when it returns "ask" (one
-  question), and tell the user what "cannot" lists.
-  A mesh or scan (any format triage reads) the user wants editable, converted or turned into CAD: reconstruct(path). It runs the triage,
-  repairs the mesh (every repair is listed) and makes the design by the right route: a mechanical part becomes
-  sketches, holes and fillets verified against the mesh; a scan, a sculpt or a figure becomes a surface body or a mesh
-  body with a Scale and a Flat base, into which you cut exact features (design_guide topic "organic", SCULPTED MESHES).
-  Report its headline as it is, with the measured distance from the file. Never repeat a call that was refused with
-  the same arguments: the refusal's hint names the next call. Never raise an exception in a design to print something.
-  Only when a mechanical part's reconstruction is not editable enough, rebuild it by hand (design_guide topic
-  "reference_parts": analyze_reference, analyze_assembly for several parts, plan named features with Params,
-  create_design, compare_to_reference until within 0.1 mm; it aligns a mesh that is only moved or turned, such as
-  a bed-placed print export, and says by how much). To see which route suits a mesh before one is made,
-  compare_reconstructions() runs them side by side and makes no design; reconstruct makes the one picked.
-  A STEP is already CAD: import_reference(project, path),
-  never read as text. PDF drawings: read_document. Links: open a model's page with web fetch when you have it; download only files the user gave.
-- A "Purpose:" line says what the design is for. Respect it. Just a 3D model: Design only is already set (no slicing);
-  do not talk about printing.
-- Results that report checks lead with verdict and blocking. While blocking is not empty the design is not done: fix
-  each FAIL, or say plainly in your reply which checks fail and what that means. Never call it designed or finished
-  over a FAIL. A mechanism (a thread, a ratchet, a snap) is checked for what it does: declare it with Mate(kind=...,
-  axis=, origin=) so the function check runs, and report what it says.
-- Reply briefly: what you made, the key numbers, what is assumed or unverified, and what the user should check.
-  Slices are simulations and fit yields are models; say so. You cannot approve releases; point to the Make tab (the last stage, where a release is approved).
-- Every design has a purpose (get_project reports it). For a "model" (not for 3D printing) never ask about a
-  printer, slicer, filament or print orientation, and do not talk about printing; pass purpose="model" to
-  create_project/create_design when the person says it is not for printing. A "game" design is a game asset: no
-  printing either; read design_guide(topic="game") and make the asset with game_asset. {printing}
+  web: it fails and wastes the person's time. Everything you need is a Form Studio tool (design_guide,
+  design_examples, create_design, edit_design, render, verify, and the packs found by tool search).
+- Design it yourself with create_design; build robustly with form.craft (safe_union, safe_cut, safe_loft,
+  safe_fillet, safe_chamfer, safe_shell). Built-in recipes are building blocks for standard parts; never offer
+  recipes to the person.
+- Guides, read one when you need it: design_guide(topic="index") lists them. For a moment: "concepts" (a new idea),
+  "brief" (numbers the kernel checks), "recovery" (a build failed), "verify" (before done). For a kind of part:
+  "tolerances", "snaps", "grips", "processes".
+- A new idea: propose concepts (the concepts tools), then stop; the person picks in the concepts view (or in words,
+  through the pick tool). The picked concept becomes this conversation's design; the others stay behind it as its
+  alternatives.
+- One conversation works on one design, the one in front (named at the end). The person can put another in front,
+  or run one of your calls again (a note with their next message says which): read get_project before you rely on
+  what you saw.
+- Nothing changes the design unless you or the person ask: the refine tool (action="propose") offers measured, drawn
+  finishing changes (fillet tiers, an edge break, a grip zone); apply only the ones the design wants
+  (action="apply", names=[...]); action="undo" takes one out again.
+- Exact dimensions of a commercial part: its datasheet or drawing through web search, opened with Form Studio's
+  document reader (mesh pack); name the source and keep it as "specified". Without web search, keep such numbers assumed and say which.
+- Files the person attaches are listed at the end of their message with full paths: look at images and PDFs first.
+  Sketches drawn in Form Studio come with their geometry as JSON, which wins over the picture.
+- Ask with ask_user (with choices; kind="confirm" before replacing or deleting their design), or for a dimension the
+  ask-measurement tool (it updates the design with how it was measured).
+- Before your reply ends: verify(project). Form Studio reads its done answer and asks you once to state every open
+  item you left out. Reply briefly: what you made, the key numbers, what is assumed, what is open. Releases are
+  approved by the person in the Make tab. Then call suggest_replies once with up to three next steps.
+- {printing}
 Current project on the page: {project}.
 """
 
@@ -148,33 +85,25 @@ SANDBOX = ("you run headless inside Form Studio with Form Studio's tools; there 
 TOOL_NAMES = """\
 - Tool names: in your tool list every Form Studio tool carries the prefix {p} (the MCP server is named form). These
   instructions leave the prefix out; call {p}design_guide, {p}create_design, {p}render and so on. A bare name such
-  as design_guide is not a tool in your list and fails with "No such tool available". Most Form Studio tools are
-  loaded on demand ({p}redefine_feature, {p}place_part, {p}compare_reconstructions and others): when one is not in
-  your list yet and you have ToolSearch, load it with ToolSearch("select:{p}place_part"), then call it.
+  as design_guide is not a tool in your list and fails with "No such tool available". Only the core tools are loaded
+  up front; the rest are loaded on demand ({p}propose_concepts, {p}refine_design, {p}read_document,
+  {p}ask_measurement, {p}place_part and others): when one is not in your list yet, load it with
+  ToolSearch("select:{p}place_part") (a name you know) or ToolSearch("concepts") (words), then call it.
 """
 
 BEAUTY = """\
-THIS MESSAGE ASKS FOR SOMETHING THAT LOOKS SPECIAL (it says: {words}). Correct and plain is a failure here. Before you
-present a design, do this loop; it is mandatory, not advice:
-  1. Read {t}design_guide(topic="aesthetics") and two exemplars close to the object ({t}design_examples(query=
-     "premium <the object>"), then {t}design_examples(name=...) for two of them). Take their gesture, radius tiers,
-     surface breaks and appearance zones, not their sizes.
-  2. Write a design-language statement of three to five lines before any code: the archetype, the one gesture, the
-     proportion system, the three radius tiers in mm, where the surface break or shadow gap runs, and the material
-     pairing (two or three appearance() zones with colours). Say it to the person in one or two sentences.
-  3. Build it skeleton first ({t}create_design, then {t}add_feature one feature at a time).
-  4. {t}render_photo from three angles: view="three_quarter", view="front" or "right", view="three_quarter_back".
-     Look at each one.
-  5. {t}critique(project, aesthetic={{silhouette, proportion, continuity, radius_hierarchy, break_up, detail_rhythm,
-     material, would_sell}} each 0-5, reads_as=...). Score honestly from the photos; the geometry caps what it cannot
-     support. The rubric passes at a mean of 4 or more with nothing under 3.
-  6. Fix the lowest items with {t}update_design, then render_photo and critique again. At least two critique passes
-     before you present it, and keep going while it does not pass (three passes at most, then say which items are
-     still under 4 and why).
-  Never drop edge rounding because a fillet failed: use craft.safe_fillet with a smaller radius, fillet the edge
-  groups one at a time, or round the profile before the boolean. A premium object without its radii is not done.
-  When the request is a new idea, propose_concepts first as usual, then run this loop on the one the person picks.
-  Refine proposals (refine_design action="propose") can help a pass; apply only what you would have added yourself.
+THE PERSON ASKS FOR A FINISHED, PREMIUM LOOK (they said: {words}). Do this once, after the design builds and the
+checks pass, not instead of them:
+  1. Read {t}design_guide(topic="aesthetics") and one close exemplar ({t}design_examples(query="premium <object>")).
+     Write a three-line design language before code: the gesture, three radius tiers in mm, the material zones.
+  2. One {t}render_photo with view="three_quarter" (add one more angle only when the form is not symmetric).
+  3. One {t}critique(project, aesthetic={{silhouette, proportion, continuity, radius_hierarchy, break_up,
+     detail_rhythm, material, would_sell}}, reads_as=...), scored honestly from the photo.
+  4. Fix the lowest item once with {t}edit_design, then stop: say the scores and what is still under 4. More
+     passes only when the person asks for them.
+  Never drop edge rounding because a fillet failed: craft.safe_fillet with a smaller radius, or round the profile
+  first.
+  Refine proposals ({t}refine_design action="propose") can help; apply only what you would have added yourself.
 """
 
 
@@ -227,9 +156,11 @@ def _live_remedy(mode: str, adapter, text: str) -> dict | None:
 
 
 def system_prompt(cfg: dict, project: str | None, adapter=None, message: str = "") -> str:
-    """The instructions every in-app agent gets: its sandbox (said plainly, so it does not spend steps finding out),
-    the project on the page, and whether this person prints at all. Claude Code also gets the prefix its tool list
-    puts on Form Studio's tools; a message that asks for something beautiful adds the beauty protocol."""
+    """The instructions every in-app agent gets: what is particular to the app (its sandbox, the page, the concepts
+    view, the done gate), the project on the page, and whether this person prints at all. The workflow and the rules
+    are the MCP server's instructions, said once: an agent that does not pass them on gets them appended here.
+    Claude Code also gets the prefix its tool list puts on Form Studio's tools; a message that asks for a premium
+    look adds the (capped) beauty pass."""
     from . import purpose
     if not purpose.printing(cfg):
         note = ("This person does not 3D print: new designs are 3D models (pass purpose=\"model\"), and never suggest "
@@ -243,12 +174,24 @@ def system_prompt(cfg: dict, project: str | None, adapter=None, message: str = "
                 "printing, slicing or filament unless they ask.")
     box = getattr(adapter, "sandbox", "") or SANDBOX
     text = PROMPT.format(project=project or "none (start a new one if asked)", printing=note, sandbox=box)
+    if not (getattr(adapter, "mcp_instructions", False) or getattr(adapter, "inline", False)):
+        text += ("\nForm Studio's tool instructions (the MCP server's, which this agent does not show you):\n"
+                 + _instructions())
     from .live import overlay as _live            # Form Studio Live: appended after .format, never formatted (T1)
     text += _live.prompt_append(getattr(adapter, "id", "") or "")
     text += knowledge_lines(cfg, project)
     if getattr(adapter, "tool_prefix", ""):
         text += TOOL_NAMES.format(p=adapter.tool_prefix)
     return text + beauty_protocol(message, adapter)
+
+
+def _instructions() -> str:
+    """The form MCP server's instructions (form/mcp_server.INSTRUCTIONS), for an agent that does not pass them on."""
+    try:
+        from .mcp_server import INSTRUCTIONS
+    except Exception:                                    # noqa: BLE001 - the SDK missing: the prompt stands alone
+        return ""
+    return INSTRUCTIONS
 
 
 def knowledge_lines(cfg: dict, project: str | None) -> str:
@@ -578,6 +521,7 @@ class ChatJob:
         # end-of-run gate (form/verdict.py): {project: [FAIL rows]} from the latest report of each design's checks,
         # and the agent text said after each report; one continuation at most when a reply ends on unreported FAILs
         self.fails: dict = {}
+        self.open: dict = {}                   # {project: [open items]} from the latest done answer (form/done.py)
         self.said_since: dict = {}
         self.gated = False
         self.gating = False
@@ -1694,7 +1638,9 @@ class Chat:
     # ---- end-of-run gate ---------------------------------------------------------------------------------------
     def _note_verdicts(self, job: ChatJob, ev: dict, full: str) -> None:
         """A tool result that reports checks: remember each design's FAIL rows (the latest report wins, so a fix
-        clears them) and start listening for the agent to report them."""
+        clears them) and start listening for the agent to report them. A result that says whether the design is done
+        (get_project, verify, every build: form/done.py) also gives its open items; a result that came back lost or
+        cut short is one more open item."""
         if not ev.get("ok"):
             return
         for rep in verdict_mod.fails(full):
@@ -1705,35 +1651,90 @@ class Chat:
                 ev.setdefault("verdict", {"project": pid, "verdict": rep["verdict"], "blocking": rep["rows"]})
             else:
                 job.fails.pop(pid, None)
-                job.said_since.pop(pid, None)
+                if pid not in job.open:
+                    job.said_since.pop(pid, None)
+        def answers(o, depth=0):                       # every {done, open} in the result, nested ones too
+            if isinstance(o, dict) and depth < 4:
+                if isinstance(o.get("done"), bool) and isinstance(o.get("open"), list):
+                    yield o
+                for x in o.values():
+                    yield from answers(x, depth + 1)
+        for obj in [a for o in verdict_mod._objects(full) for a in answers(o)]:
+            pid = obj.get("project") if isinstance(obj.get("project"), str) else (job.project or "")
+            items = [o for o in obj["open"] if isinstance(o, dict) and o.get("kind") not in ("fail", None)]
+            if items:                                  # FAIL rows are job.fails; the rest of what is open is here
+                job.open[pid] = items
+                job.said_since[pid] = ""
+            else:
+                job.open.pop(pid, None)
+        name = str(ev.get("name") or "")
+        if "form" in name and re.search(r'"result_truncated"\s*:\s*true|\bresult (?:was )?(?:too large|lost|cut short)\b',
+                                        full or "", re.I):
+            pid = job.project or ""
+            job.open.setdefault(pid, [])
+            job.open[pid] = [o for o in job.open[pid] if o.get("kind") != "lost"] + [
+                {"kind": "lost", "text": f"the result of {name.split('__')[-1]} was cut short or lost",
+                 "do": "read get_project or verify(project) for the whole state"}]
+            job.said_since[pid] = ""
 
     def unreported(self, job: ChatJob) -> dict:
-        """{project: FAIL rows} the agent's reply has not reported since the result that showed them."""
-        return {pid: rows for pid, rows in job.fails.items()
-                if not verdict_mod.acknowledged(rows, job.said_since.get(pid, ""))}
+        """{project: [line, ...]}: the FAIL rows and the open items (form/done.py) the agent's reply has not stated
+        since the result that showed them."""
+        from . import done as done_mod
+        out: dict = {}
+        for pid in set(job.fails) | set(job.open):
+            said = job.said_since.get(pid, "")
+            rows = job.fails.get(pid) or []
+            lines = [] if verdict_mod.acknowledged(rows, said) else list(rows)
+            lines += [f"{o['kind']}: {o['text']}" for o in job.open.get(pid) or []
+                      if not done_mod.acknowledged(o, said)]
+            if lines:
+                out[pid] = lines
+        return out
 
     def _gate(self, job: ChatJob) -> bool:
-        """A reply that ends on FAIL rows it did not report gets one continuation that asks the agent to fix them or
-        say so; never a second one ([chat] fail_gate = false turns the gate off). True when the continuation starts:
-        the caller runs the agent again with job.message."""
+        """A reply that ends with FAIL rows or open items (form/done.py: unchecked, unproven, skipped, stale exports,
+        timed out, lost results...) it did not state gets one continuation that asks the agent to fix them or state
+        each; never a second one ([chat] fail_gate = false turns the gate off). It reads the server's done answer,
+        not the word "fail". True when the continuation starts: the caller runs the agent again with job.message."""
         if job.gated or job.stop_asked or not self.cfg.get("chat", {}).get("fail_gate", True):
             return False
         open_ = self.unreported(job)
         if not open_:
             return False
         job.gated = job.gating = True
-        job.message = verdict_mod.continuation(open_)
+        fails = {pid: [r for r in rows if r in (job.fails.get(pid) or [])] for pid, rows in open_.items()}
+        fails = {k: v for k, v in fails.items() if v}
+        rest = {pid: [r for r in rows if r not in (job.fails.get(pid) or [])] for pid, rows in open_.items()}
+        rest = {k: v for k, v in rest.items() if v}
+        job.message = verdict_mod.continuation(fails, rest)
         n = sum(len(r) for r in open_.values())
-        self._add(job, {"t": "gate", "fails": open_, "text": job.message,
-                        "note": f"The reply ended with {n} failing check{'s' if n != 1 else ''} it did not report; "
+        self._add(job, {"t": "gate", "fails": fails, **({"open": rest} if rest else {}), "text": job.message,
+                        "note": f"The reply ended with {n} open item{'s' if n != 1 else ''} it did not state; "
                                 "Form Studio asked the agent once to fix or report them."})
         for pid in open_:                      # what the agent says now is what counts
             job.said_since[pid] = ""
         return True
 
+    def _front_facts(self, job: ChatJob) -> dict | None:
+        """What the source of the design in front builds (form/staged.source_facts), or None when no design is in
+        front (a new design). A built-in recipe, or a source that cannot be read, is a simple design."""
+        if not job.project or not re.fullmatch(r"[a-z0-9-]+", job.project):
+            return None
+        try:
+            p = json.loads((self.data / job.project / "project.json").read_text(encoding="utf-8"))
+            from .recipes import is_source, source_path
+            from . import staged
+            rid = str(p.get("recipe") or "")
+            if not is_source(rid):
+                return {"complex": False, "reasons": []}
+            return staged.source_facts(source_path(self.data / ".sources", rid).read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError):
+            return None if not (self.data / job.project).is_dir() else {"complex": False, "reasons": []}
+
     def _effort(self, job: ChatJob, adapter, exe: str) -> str:
-        """The effort this message runs at: the conversation's, raised for a hard task (a mesh to make editable, a
-        mechanism, a styled form, several parts) when [chat] auto_effort is on (the default). Said in the
+        """The effort this message runs at: the conversation's, raised for a hard task (a mesh attached, or a long
+        request on a design whose source is complex: facts, never keywords) when [chat] auto_effort is on (the default). Said in the
         reply's start event when it changes."""
         if not self.cfg.get("chat", {}).get("auto_effort", True) or getattr(job, "_effort_picked", None) is not None:
             return getattr(job, "_effort_picked", None) or job.effort
@@ -1742,7 +1743,7 @@ class Chat:
             levels = adapter.efforts(self.cfg, exe) or []
         except Exception:
             levels = []
-        eff, why = effort_mod.pick(job.message, job.attachments, job.effort, levels)
+        eff, why = effort_mod.pick(job.message, job.attachments, job.effort, levels, self._front_facts(job))
         job._effort_picked = eff
         job._effort_why = why                          # shown on the reply's start event
         return eff

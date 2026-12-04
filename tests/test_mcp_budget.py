@@ -265,11 +265,29 @@ class Toolsets(unittest.TestCase):
         from form import chat
         srv = self.build("all")
         names = [t.name for t in asyncio.run(srv.list_tools())]
-        text = mcp_server.INSTRUCTIONS + chat.PROMPT
-        named = {n for n in names if re.search(r"(?<![A-Za-z0-9])" + n + r"(?![A-Za-z0-9_])", text)}
+        packs = re.search(r"in packs:(.*?)\.\n\n", mcp_server.INSTRUCTIONS, re.S)
+        self.assertTrue(packs, "the instructions list the packs")
+        listed = [p.strip() for p in re.sub(r"\([^)]*\)", "", " ".join(packs.group(1).split())).split(",")]
+        self.assertEqual(sorted(listed), sorted(mcp_toolsets.PACKS))       # every pack, by its name
+        # pack names are not calls: the rest of the text names only tools loaded up front. A tool name with an
+        # underscore is a tool wherever it stands; a one-word name that is also an English word (drawing, texture,
+        # measure) counts when it is called, name(
+        text = mcp_server.INSTRUCTIONS.replace(packs.group(0), "") + chat.PROMPT
+        named = {n for n in names
+                 if re.search(r"(?<![A-Za-z0-9_])" + n + (r"(?![A-Za-z0-9_])" if "_" in n else r"\("), text)}
+        self.assertLessEqual({"design_guide", "create_design", "edit_design", "verify", "triage"}, named)
         self.assertEqual(sorted(named - set(mcp_server.ALWAYS_LOAD)), [])
         always = {t.name for t in asyncio.run(srv.list_tools()) if (t.meta or {}).get("anthropic/alwaysLoad")}
         self.assertEqual(always, set(mcp_server.ALWAYS_LOAD))
+        # Claude Code's first turn is the core: the same tools an agent without tool search starts with, less
+        # load_tools (its own tool search does that); everything else is named by its pack
+        self.assertEqual(always, set(mcp_toolsets.CORE) - {"load_tools"})
+        self.assertLess(self.tokens_of(always), 15_000)
+
+    def tokens_of(self, names) -> int:
+        srv = self.build("all")
+        return sum(len(json.dumps(t.model_dump(mode="json", by_alias=True, exclude_none=True), separators=(",", ":")))
+                   for t in asyncio.run(srv.list_tools()) if t.name in names) // 4
 
     def test_routes_name_their_pack(self):
         with mock.patch.dict(mcp_server.S, {"toolset": set(mcp_toolsets.CORE)}):

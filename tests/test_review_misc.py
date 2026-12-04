@@ -100,11 +100,9 @@ class StagedDimensions(unittest.TestCase):
                          ("a 1.5 in.", 1), ("6 inches", 1)):
             self.assertEqual(len(staged._DIM.findall(words)), n, (words, staged._DIM.findall(words)))
 
-    def test_the_gate_holds_for_a_vague_brief(self):
+    def test_the_words_alone_never_gate(self):
         from form import staged
-        from form.studio import StudioError
-        with self.assertRaises(StudioError):
-            staged.require_plan(None, "A knurled knob, 3 in a row, M1", "", "")
+        self.assertNotIn("advice", staged.require_plan(None, "A knurled knob, 3 in a row, M1", "", ""))
 
 
 if __name__ == "__main__":

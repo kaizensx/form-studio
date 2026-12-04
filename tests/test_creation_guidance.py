@@ -75,7 +75,7 @@ class PlanCheck(unittest.TestCase):
         s = r["plan"]["steps"]
         self.assertEqual([x["id"] for x in s], ["skirt", "grip", "bore"])
         self.assertEqual(s[0]["call"]["tool"], "create_design")
-        self.assertEqual(s[1]["call"]["tool"], "edit_design")
+        self.assertEqual(s[1]["call"]["tool"], "edit_design")        # one way to add a feature: an insert op
         self.assertEqual(s[1]["risk"], "high")
         self.assertEqual(s[1]["call"]["alternative"]["tool"], "build_candidates")
         self.assertIn("craft.MeshTexture", s[1]["fallback"])
@@ -143,10 +143,14 @@ class GuideAndCandidates(unittest.TestCase):
 
     def test_guide_leads_with_skeleton_first(self):
         g = design_guide.topic("core")
-        self.assertTrue(g["guide"].startswith("SKELETON FIRST"))
-        for words in ("FeatureDesign", "add_feature", "2 times", "defer", "build_candidates", "render"):
-            self.assertIn(words, g["guide"][:2600])
+        self.assertTrue(g["guide"].startswith("QUICK START"))
+        self.assertLessEqual(len(g["guide"]), 6500)                       # a quick start, not the whole contract
+        for words in ("FeatureDesign", "skeleton", "edit_design", "insert", "Two retries", "defer",
+                      "build_candidates", "verify(project)"):
+            self.assertIn(words, g["guide"], words)
+        self.assertNotIn('add_feature(project, kind="code"', g["guide"])  # one way to add a feature
         self.assertTrue(featureprog.is_feature_design(g["example_source_features"]))
+        self.assertIn("CONTRACT", design_guide.topic("contract")["guide"])
 
     def test_the_examples_are_read_from_a_checkout_with_windows_line_ends(self):
         from unittest import mock
