@@ -167,6 +167,11 @@ def run_bounded(cmd, timeout: float, input=None, capture_output: bool = True, **
             except (subprocess.TimeoutExpired, ValueError, OSError):
                 pass                              # a pipe still held: left to its reader thread
             raise subprocess.TimeoutExpired(cmd, timeout)
+        except BaseException:
+            # Ctrl+C (KeyboardInterrupt), SystemExit or any error while waiting: the command runs in a session of
+            # its own, so the terminal's interrupt never reached it; stop it and what it started before going on
+            kill_tree(proc)
+            raise
     finally:
         win_job_close(proc)
     return subprocess.CompletedProcess(cmd, proc.returncode, out, err)

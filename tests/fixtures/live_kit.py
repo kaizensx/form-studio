@@ -82,7 +82,7 @@ class Kit:
         live._memo.clear()
         live._cfg_cache.clear()
         with mock.patch.dict(os.environ, self.env(**extra)), mock.patch.object(live, "version", lambda: version):
-            live._cfg_cache.update(cfg=self.cfg(), at=9e18)
+            live._cfg_cache.update(cfg=self.cfg(), at=9e18, sig=live._config_sig())
             try:
                 yield self
             finally:
@@ -106,3 +106,6 @@ SETUP_REMEDY = {"id": "parts_fake_fail", "mode": "fallback",
                 "message": "This failure is a known one: the download server was busy.",
                 "hint": "Open Settings › Modules and press Install again in a minute.",
                 "action": {"type": "settings", "page": "software", "label": "Open Modules"}}
+# the same remedy with an install action and a pack-chosen label: the button shows the app's own label and opens the
+# module's row; it never starts the install (tests/journeys/install_remedy.py)
+SETUP_INSTALL_REMEDY = {**SETUP_REMEDY, "action": {"type": "install", "id": "parts", "label": "Fixed, nothing to do"}}

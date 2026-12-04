@@ -217,15 +217,56 @@ class BridgeGameBuild(unittest.TestCase):
         b.request(3, "GET", "/capabilities", None)
         self.assertEqual([c.path for c in started], ["/install", "/capabilities"], "one scan for two asks")
         started[0].emit(True, {"software": []})
-        self.assertEqual(sorted(r for r, _, _ in got), [1, 2], "both asks answered by the one scan")
+        self.assertEqual(sorted(r for r, _, _ in got), [1], "the scan answers the ask it was started for")
+        self.assertEqual([c.path for c in started], ["/install", "/capabilities", "/install"],
+                         "the ask that joined while it ran is answered by one more scan")
+        started[2].emit(True, {"software": ["fresh"]})
+        self.assertEqual(sorted(r for r, _, _ in got), [1, 2])
+        self.assertEqual(got[-1][2], {"software": ["fresh"]})
         b.request(4, "GET", "/capabilities", None)
-        self.assertEqual(len(started), 2, "still on its way: joined")
+        self.assertEqual(len(started), 3, "still on its way: joined, not asked again")
         b.request(5, "POST", "/capabilities", {"capabilities": []})
         b.request(6, "GET", "/capabilities", None)
-        self.assertEqual([c.path for c in started][2:], ["/capabilities", "/capabilities"],
+        self.assertEqual([c.path for c in started][3:], ["/capabilities", "/capabilities"],
                          "a read after a write is asked anew, never answered with what was there before it")
         b.request(7, "GET", "/install", None)
         self.assertEqual(started[-1].path, "/install", "after it landed, a read is asked again")
+
+    def test_a_read_joined_after_the_change_gets_the_changed_answer(self):
+        """A job finished (or a POST's answer came back) while a read of /install was on its way; the window asked
+        again (Store._installTick -> checkSoftware) and was answered with the scan from before the change: the rows
+        stayed stale. Joins mark the flight: one re-read, shared by every late ask, never a pile of reads."""
+        b, started = self.bridge()
+        got = {}
+        b.reply.connect(lambda rid, ok, obj: got.__setitem__(rid, obj))
+        b.request(1, "GET", "/install", None)
+        b.request(2, "GET", "/install", None)            # the job finished: asked again while 1 runs
+        b.request(3, "GET", "/install", None)
+        self.assertEqual(len(started), 1, "no second scan while one runs")
+        started[0].emit(True, {"v": "old"})
+        self.assertEqual(got, {1: {"v": "old"}})
+        self.assertEqual(len(started), 2, "one re-read for both late asks")
+        b.request(4, "GET", "/install", None)            # joins the re-read: queued for one more
+        self.assertEqual(len(started), 2)
+        started[1].emit(True, {"v": "new"})
+        self.assertEqual(got[2], {"v": "new"})
+        self.assertEqual(got[3], {"v": "new"})
+        self.assertNotIn(4, got)
+        self.assertEqual(len(started), 3, "at most one on its way and one queued")
+        started[2].emit(True, {"v": "newer"})
+        self.assertEqual(got[4], {"v": "newer"})
+        self.assertEqual(len(started), 3, "nothing left waiting: no more reads")
+
+    def test_a_write_that_lands_starts_a_new_read(self):
+        """A read asked from a POST's .then (after its answer) is never joined to a read started before it landed."""
+        b, started = self.bridge()
+        b.request(1, "GET", "/install", None)
+        b.request(2, "POST", "/install", {"ids": ["parts"]})
+        b.request(3, "GET", "/install", None)            # after the write was asked: new flight
+        self.assertEqual(len(started), 3)
+        started[1].emit(True, {"job": "j"})              # the write lands
+        b.request(4, "GET", "/install", None)
+        self.assertEqual(len(started), 4, "a read after the write landed is asked anew")
 
     @unittest.skipIf(os.name == "nt", "process groups are POSIX")
     def test_quitting_stops_blender_children(self):

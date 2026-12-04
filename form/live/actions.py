@@ -5,13 +5,17 @@ content can never add a type, run a command, change a setting, send data or inst
 click: the worst a published action can do is open a page from the allow-list, or open Settings.
 
     settings        page      Store.openSettings(page, anchor?)          page on SETTINGS_PAGES; anchor: a row on it
-    install         id        Store.installModule(id): opens Modules; the person presses Install
+    install         id        Store.openSettings("software", "sw:" + id): opens its row on Modules; the person
+                              presses Install there (the remedy's button never starts an install)
     signin          adapter   the agent's own Sign in flow (Store.connectSignIn)
     retry           -         the surface's own Retry (only where the surface has one)
     check_updates   -         Settings › Updates & network
     switch_agent    -         the chat's "Try another model…" menu (chat only)
     open_url        url       Bridge.openLink(url); https, a host on the allow-list (allowed_url)
     copy            text      Bridge.copy(text): at most 200 characters, shown first, never executed
+
+The button's label is the fixed one in LABELS: a pack may word its own only for settings and retry, whose effect
+does not depend on the words (a pack-chosen "Fix it" on an install or a link would promise what the button does not do).
 
 An action of a type this version does not know, or with a parameter that does not check out, is dropped: the remedy
 still shows its text, with no button (every button acts or is not shown).
@@ -27,13 +31,15 @@ TYPES = ("settings", "install", "signin", "retry", "check_updates", "switch_agen
 SETTINGS_PAGES = ("general", "printer", "chat", "agents", "costs", "apps", "appearance", "backups", "updates",
                   "advanced", "privacy", "software", "about", "engines", "modules", "network", "setup")
 # a row on that page (Store.openSettings(page, anchor) scrolls to it): a studio.toml key, "sw:<id>", "group:<id>"…
-_ANCHOR = re.compile(r"^[a-z][a-z0-9_.:-]{0,79}$")
+_ANCHOR = re.compile(r"^[a-z][a-z0-9_.:-]{0,79}\Z")
 # the surfaces that have a Retry of their own, and those with the agent menu
 RETRY_SURFACES = ("chat", "setup", "connect", "study")
 SWITCH_SURFACES = ("chat",)
-LABELS = {"settings": "Open Settings", "install": "Install", "signin": "Sign in", "retry": "Retry",
+LABELS = {"settings": "Open Settings", "install": "Install…", "signin": "Sign in", "retry": "Retry",
           "check_updates": "Check for updates", "switch_agent": "Use another agent…", "open_url": "Open the page",
           "copy": "Copy"}
+# the only types whose label a pack may word itself; every other type shows its fixed label
+CUSTOM_LABEL = ("settings", "retry")
 MAX_LABEL = 40
 MAX_COPY = 200
 MAX_URL = 500
@@ -41,7 +47,9 @@ MAX_URL = 500
 BASE_HOSTS = (("github.com", "/kaizensx/"), ("kaizensx.github.io", "/"))
 # hosts shared by many owners: allowed only under an owner (the first path segment) the app already links to
 SHARED_HOSTS = ("github.com", "huggingface.co", "raw.githubusercontent.com", "gitlab.com")
-_IDENT = re.compile(r"^[a-z][a-z0-9_.-]{0,47}$")
+# on huggingface.co a kind comes before the owner (/datasets/<owner>/…): the owner is the second segment there
+HF_KINDS = ("datasets", "spaces", "models")
+_IDENT = re.compile(r"^[a-z][a-z0-9_.-]{0,47}\Z")
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f  ‪-‮⁦-⁩]")
 _hosts: list = []
 _hosts_lock = threading.Lock()
@@ -84,7 +92,10 @@ def allow_list() -> list[tuple[str, str]]:
                 host = p.hostname.lower()
                 if host in SHARED_HOSTS:
                     seg = [s for s in p.path.split("/") if s]
-                    if seg:
+                    if host == "huggingface.co" and seg and seg[0] in HF_KINDS:
+                        if len(seg) >= 2:
+                            got.add((host, f"/{seg[0]}/{seg[1]}/"))
+                    elif seg:
                         got.add((host, f"/{seg[0]}/"))
                 else:
                     got.add((host, "/"))
@@ -106,7 +117,9 @@ def https_url(url) -> bool:
 
 
 def allowed_url(url) -> bool:
-    """https, no credentials or port, a host (and for a shared host, an owner) on the allow-list."""
+    """https, no credentials or port, a host (and for a shared host, an owner) on the allow-list. The path is taken
+    as written: an escape (%) or a backslash, which a browser may decode or normalise into another owner's path, is
+    refused, and so is a "." or ".." segment."""
     if not isinstance(url, str) or len(url) > MAX_URL or _CTRL.search(url) or " " in url:
         return False
     try:
@@ -117,7 +130,7 @@ def allowed_url(url) -> bool:
     if p.scheme != "https" or not p.hostname or p.username or p.password or port not in (None, 443):
         return False
     host = p.hostname.lower()
-    if ".." in p.path.split("/"):
+    if "%" in p.path or "\\" in url or any(seg in (".", "..") for seg in p.path.split("/")):
         return False
     path = p.path.rstrip("/") + "/"                     # /kaizensx and /kaizensx/x both sit under /kaizensx/
     return any(host == h and (prefix == "/" or path.startswith(prefix)) for h, prefix in allow_list())
@@ -147,10 +160,12 @@ def validate(action) -> dict | None:
     t = action.get("type")
     if t not in TYPES:
         return None
-    label = action.get("label", LABELS[t])
-    label = plain(label, MAX_LABEL) if label is not None else LABELS[t]
-    if not label:
-        return None
+    if t in CUSTOM_LABEL and action.get("label") is not None:
+        label = plain(action.get("label"), MAX_LABEL)
+        if not label:
+            return None
+    else:
+        label = LABELS[t]                                # fixed: the words cannot promise another effect
     out = {"type": t, "label": label}
     if t == "settings":
         page = action.get("page")

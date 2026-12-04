@@ -203,10 +203,13 @@ def _data() -> dict:
         patch = {}
     if not patch:
         return DATA
-    k = id(patch)
+    # the merged table is kept per pack (its SHA-256 and serial): material_patch() builds a new dict on every call, so
+    # an id() of it was reused by later dicts and answered with an earlier pack's values
+    from . import live
+    pk = live.pack() or {}
+    serial = pk.get("serial")
+    k = (pk.get("sha256"), serial)
     if _patched.get("k") != k:
-        from . import live
-        serial = (live.pack() or {}).get("serial")
         out = dict(DATA)
         for key, props in patch.items():
             if key in out:

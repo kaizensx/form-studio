@@ -358,25 +358,135 @@ def _codex_config() -> Path:
     return Path(os.environ.get("CODEX_HOME", HOME / ".codex")) / "config.toml"
 
 
+_TOML_BARE = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _toml_key(s: str, i: int) -> tuple[list[str], int]:
+    """A dotted TOML key read from s at i: (its parts, the index after it). Bare, "basic" and 'literal' parts."""
+    parts = []
+    while True:
+        while i < len(s) and s[i] in " \t":
+            i += 1
+        if i < len(s) and s[i] in "\"'":
+            q, j, buf = s[i], i + 1, []
+            while j < len(s) and s[j] != q:
+                if q == '"' and s[j] == "\\" and j + 1 < len(s):
+                    buf.append(s[j:j + 2])
+                    j += 2
+                    continue
+                buf.append(s[j])
+                j += 1
+            raw = "".join(buf)
+            parts.append(json.loads('"' + raw + '"') if q == '"' else raw)
+            i = j + 1
+        else:
+            m = _TOML_BARE.match(s, i)
+            if not m:
+                return parts, i
+            parts.append(m.group(0))
+            i = m.end()
+        while i < len(s) and s[i] in " \t":
+            i += 1
+        if i < len(s) and s[i] == ".":
+            i += 1
+            continue
+        return parts, i
+
+
+def _toml_statements(text: str) -> list[tuple[str, str]]:
+    """The file cut into whole statements, each ("header" | "keyval" | "other", its text with its newlines): a value
+    that runs over several lines (a multi-line string, an array, an inline table) stays in its statement, so a line of
+    it that starts with [ is never read as a table header."""
+    out, cur, kind = [], [], None
+    depth, ml = 0, ""                                   # brackets open in a value; the multi-line string we are in
+    for ln in text.splitlines(keepends=True):
+        if not cur:
+            t = ln.lstrip()
+            kind = "header" if t.startswith("[") else "other" if (not t.strip() or t.startswith("#")) else "keyval"
+        cur.append(ln)
+        if kind == "keyval":                            # a header or a comment line holds no value
+            i = 0
+            while i < len(ln):
+                c = ln[i]
+                if ml:
+                    if ln.startswith(ml, i):
+                        i += 3
+                        while i < len(ln) and ln[i] == ml[0]:      # up to two quotes may end the string itself
+                            i += 1
+                        ml = ""
+                        continue
+                    i += 2 if (ml == '"""' and c == "\\") else 1
+                    continue
+                if c == "#":
+                    break
+                if ln.startswith('"""', i) or ln.startswith("'''", i):
+                    ml, i = ln[i:i + 3], i + 3
+                    continue
+                if c in "\"'":
+                    j = i + 1
+                    while j < len(ln) and ln[j] != c:
+                        j += 2 if (c == '"' and ln[j] == "\\") else 1
+                    i = j + 1
+                    continue
+                if c in "[{":
+                    depth += 1
+                elif c in "]}":
+                    depth -= 1
+                i += 1
+        if not (depth > 0 or ml):
+            out.append((kind, "".join(cur)))
+            cur, depth = [], 0
+    if cur:
+        out.append((kind or "other", "".join(cur)))
+    return out
+
+
 def _toml_unregister(path: Path) -> str:
-    """Remove the [mcp_servers.form] table (and its sub-tables) from Codex's config.toml, as text, with a backup:
-    every other line stays as it was."""
+    """Remove Form Studio's server from Codex's config.toml: the [mcp_servers.form] table and its sub-tables, and a
+    `form = {…}` or `form.command = …` line under [mcp_servers] (or a root `mcp_servers.form…` line). The file is
+    edited as text, statement by statement (a multi-line array or string is never cut), so every other line stays as
+    written; the result is read back with tomllib and written (with a backup) only when it is exactly the old
+    settings without that one server."""
+    import copy
+    import tomllib
     try:
-        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        text = path.read_text(encoding="utf-8")
     except OSError:
         return f"Form Studio was not in {path}"
-    head = re.compile(r"^\s*\[\s*mcp_servers\s*\.\s*(\"form\"|form)\s*(\]|\.)")
-    out, skip, hit = [], False, False
-    for ln in lines:
-        if re.match(r"^\s*\[", ln):
-            skip = bool(head.match(ln))
-            hit = hit or skip
-        if not skip:
-            out.append(ln)
-    if not hit:
+    try:
+        before = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise RuntimeError(f"{path} could not be read ({e}); it was left as it is") from None
+    servers = before.get("mcp_servers")
+    if not isinstance(servers, dict) or "form" not in servers:
         return f"Form Studio was not in {path}"
+    out, table, skip = [], [], False
+    for kind, st in _toml_statements(text):
+        if kind == "header":
+            t = st.lstrip()
+            dbl = t.startswith("[[")
+            table, _ = _toml_key(t, 2 if dbl else 1)
+            skip = table[:2] == ["mcp_servers", "form"]
+        elif kind == "keyval" and not skip:
+            key, _ = _toml_key(st, 0)
+            if (table + key)[:2] == ["mcp_servers", "form"]:
+                continue
+        if not skip:
+            out.append(st)
+    new = "".join(out)
+    want = copy.deepcopy(before)
+    del want["mcp_servers"]["form"]
+    try:
+        got = tomllib.loads(new)
+    except tomllib.TOMLDecodeError:
+        got = None
+    if got is not None and not want["mcp_servers"] and "mcp_servers" not in got:
+        del want["mcp_servers"]                         # only [mcp_servers.form] made the table: it goes with it
+    if got != want:
+        raise RuntimeError(f"Form Studio's entry in {path} could not be taken out safely; the file was left as it is. "
+                           "Remove the [mcp_servers.form] table by hand.")
     backup = _backup(path)
-    path.write_text("".join(out), encoding="utf-8")
+    path.write_text(new, encoding="utf-8")
     return f"removed “form” from {path}" + (f" (backup: {backup.name})" if backup else "")
 
 

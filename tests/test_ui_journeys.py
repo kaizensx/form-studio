@@ -778,10 +778,10 @@ class Journeys(unittest.TestCase):
                                                      "FORM_SETUP_PRETEND_MISSING": "parts", "FORM_NO_AUTO_SETUP": ""})
 
     def test_install_remedy(self):          # a Form Studio Live remedy on the failure card: its line, its tag, a button that acts
-        from tests.fixtures.live_kit import SETUP_REMEDY, Kit
+        from tests.fixtures.live_kit import SETUP_INSTALL_REMEDY, Kit
         with tempfile.TemporaryDirectory(prefix="form-live-") as td:
             k = Kit(td)
-            k.index([k.pack(remedies=[SETUP_REMEDY])])         # a file:// channel signed with a key made for this test
+            k.index([k.pack(remedies=[SETUP_INSTALL_REMEDY])])         # a file:// channel signed with a key made for this test
             self.journey("install_remedy.py", env_extra={
                 "FORM_INSTALL_FAKE": "1", "FORM_INSTALL_FAKE_FAIL": "parts", "FORM_SETUP_PRETEND_MISSING": "parts",
                 "FORM_NO_AUTO_SETUP": "", "FORM_LIVE_URL": k.url, "FORM_LIVE_PUBKEY": k.pub, "FORM_LIVE_DEV": "1",

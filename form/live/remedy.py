@@ -52,7 +52,7 @@ def matches(r: dict, surface: str, text: str, adapter: str = "", step: str = "",
         return False
     if m.get("regex"):
         rx = _v.safe_regex(m["regex"])
-        if rx is None or not rx.search((text or "")[-MAX_TEXT:]):
+        if rx is None or not rx.search((text or "")[-_v.MAX_REGEX_TEXT:]):
             return False
     return True
 

@@ -484,7 +484,21 @@ def _truncation(recipe, model, L) -> dict | None:
     return {"n": last + 1, "upto": steps[last], "of": len(steps), "names": names, "left_out": steps[last + 1:]}
 
 
-_SHORT: dict = {}         # a short rebuild's solid (by its hash) -> (face owners, named solids): attributed once
+# a short rebuild's solid (by its hash) -> (that solid, face owners, named solids): attributed once. A hash is the
+# address of the solid's shape: once freed, another solid may get it, so a hit counts only when the solid kept here
+# IsSame the one just built (keeping it also keeps its address from being reused while it is here)
+_SHORT: dict = {}
+
+
+def _short_get(final):
+    hit = _SHORT.get(hash(final))
+    if hit is None:
+        return None
+    try:
+        same = hit[0].wrapped.IsSame(final.wrapped)
+    except Exception:                                    # noqa: BLE001 - not comparable: attribute it again
+        same = False
+    return hit[1] if same else None
 
 
 def _short_rows(recipe_id: str, vals: dict, tr: dict, chain: list) -> tuple:
@@ -498,7 +512,7 @@ def _short_rows(recipe_id: str, vals: dict, tr: dict, chain: list) -> tuple:
     with featureprog.upto(recipe, tr["n"]):
         stages = recipe.build(v)
     final = stages[-1].shape
-    got = _SHORT.get(hash(final))                        # every feature from its checkpoint: the same solid as
+    got = _short_get(final)                              # every feature from its checkpoint: the same solid as
     if got is None:                                      # before, attributed already
         feats, _tess = kernel._attribute(final, stages, kernel.ATTR_TOL)
         faces = list(final.faces())
@@ -506,7 +520,7 @@ def _short_rows(recipe_id: str, vals: dict, tr: dict, chain: list) -> tuple:
                {name: sol for sol, name in (_names(final) or [])})
         if len(_SHORT) >= 8:
             _SHORT.pop(next(iter(_SHORT)))
-        _SHORT[hash(final)] = got
+        _SHORT[hash(final)] = (final, got)
     owner, named = got
     spec = type(recipe).assembly(recipe, v) if hasattr(type(recipe), "assembly") else None   # the class's: a short
     specs = {p.id: p for p in spec.parts} if spec is not None else {}                          # build turns it off

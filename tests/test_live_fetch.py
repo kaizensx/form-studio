@@ -38,6 +38,34 @@ class Fetch(unittest.TestCase):
         self.assertTrue((self.k.data / ".live" / "index.json").is_file())
         self.assertEqual(live.section("remedies")[0]["id"], "gemini_quota")
 
+    def test_a_cached_pack_of_the_right_size_but_wrong_bytes_is_fetched_again(self):
+        """The cache was trusted by its size alone: a damaged file of the same size failed verification on every
+        refresh (hash_mismatch) until the next index. It is checked by its SHA-256 and fetched again."""
+        self.k.publish(remedies=[REMEDY])
+        pf = next((self.k.data / ".live").glob("pack-*.json.gz"))
+        good = pf.read_bytes()
+        pf.write_bytes(bytes(len(good)))                               # same size, other bytes
+        st = live.refresh(self.k.cfg(), force=True)
+        self.assertEqual((st["source"], st["why"]), ("live", "ok"))
+        self.assertEqual(pf.read_bytes(), good)
+
+    def test_switching_off_takes_effect_at_once(self):
+        """Readers without a cfg (the MCP server, the chat) kept the settings for up to 5 minutes: `form live off`
+        left Live in use meanwhile. The settings file's change is seen on the next read."""
+        from form import config
+        self.k.publish(remedies=[REMEDY])
+        toml = Path(self.td.name) / "studio.toml"
+        toml.write_text(f'[data]\ndir = "{self.k.data.as_posix()}"\n[updates]\ncheck = true\nlive = true\n',
+                        encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FORM_CONFIG": str(toml)}):
+            live._cfg_cache.clear()
+            self.assertEqual(config.load()["updates"]["live"], True)
+            self.assertIsNotNone(live.section("remedies"))
+            toml.write_text(f'[data]\ndir = "{self.k.data.as_posix()}"\n[updates]\ncheck = true\nlive = false\n',
+                            encoding="utf-8")
+            self.assertIsNone(live.section("remedies"), "off on the next read, not five minutes later")
+            self.assertEqual(live.why_off(), "off_setting")
+
     def test_nothing_published_is_quiet(self):
         st = live.refresh(self.k.cfg(), force=True)                    # no index.json at all
         self.assertEqual((st["source"], st["why"]), ("bundled", "not_published"))
