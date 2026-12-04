@@ -26,7 +26,11 @@ module level, so the engine imports this module without a kernel). Every one of 
     smaller radii, down to 0.2 mm, then as a chamfer (edge_break);
   * gives up quietly when nothing fits: it returns the body as it was (the candidate then gains nothing and the
     engine does not keep it), and writes why to the craft notes (form.craft.notes());
-  * stops early, keeping what it made, when the feature's time budget is nearly spent (featureprog.time_left()).
+  * gives the body back unchanged when the feature's time budget runs out (featureprog.time_left(), its alarm):
+    what a stopped run made depends on the machine's load, so the same source would build a different solid
+    each time, and the solid the engine measured and gated would not be the one that lands (a full edge break
+    can fold a skin a part-finished one did not). A run is either whole or nothing; MAX_TRIES, a count and not a
+    clock, still ends a long run with what it made.
 Multi-part bodies (craft.parts()) are refined solid by solid and keep their part names.
 
 Evidence class: the operators make geometry (computed); what they are for (the deficits they target) is a heuristic
@@ -54,21 +58,28 @@ def _lit(x) -> str:
 # kernel side (runs in the kernel worker; build123d and OCP are imported inside the functions)
 # =====================================================================================================================
 
-_RUN = {"stop": False, "tries": 0, "frozen": (), "sig": None}
+_RUN = {"stop": False, "tries": 0, "frozen": (), "sig": None, "timed_out": False}
 MAX_TRIES = 160             # fillet or chamfer calls per operator run: past it, keep what is made and stop
 
 
 def _time_low(s: float = 1.0) -> bool:
     """True when the operator must stop: the feature's budget is nearly spent, its alarm already rang, or it has
-    made MAX_TRIES kernel calls."""
-    if _RUN["stop"] or _RUN["tries"] >= MAX_TRIES:
+    made MAX_TRIES kernel calls. A stop by the clock marks the run timed out (_per_solid then gives the body back
+    as it was); a stop by MAX_TRIES does not (a count is the same on every machine)."""
+    if _RUN["stop"]:
+        _RUN["timed_out"] = True
+        return True
+    if _RUN["tries"] >= MAX_TRIES:
         return True
     try:
         from ..featureprog import time_left
         t = time_left()
     except Exception:                                              # noqa: BLE001
         return False
-    return t is not None and t < s
+    if t is not None and t < s:
+        _RUN["timed_out"] = True
+        return True
+    return False
 
 
 def _note(text: str) -> None:
@@ -111,8 +122,10 @@ def _rebuild(body, outs: list):
 
 
 def _per_solid(body, fn, main_only: bool = False):
-    """fn(solid) -> solid applied to each solid (main_only: the largest one). A solid fn breaks stays as it was."""
-    _RUN.update(stop=False, tries=0, frozen=(), sig=None)
+    """fn(solid) -> solid applied to each solid (main_only: the largest one). A solid fn breaks stays as it was.
+    A run the clock stopped (_time_low) gives the whole body back as it was: its partial result would depend on the
+    load, not on the source."""
+    _RUN.update(stop=False, tries=0, frozen=(), sig=None, timed_out=False)
     sols = _solids(body)
     if not sols:
         return body
@@ -130,6 +143,12 @@ def _per_solid(body, fn, main_only: bool = False):
         if r is not None and r is not sols[i] and _ok(r) and len(_solids(r)) == 1:
             outs[i] = _solids(r)[0]
             changed = True
+        if _RUN["timed_out"]:
+            break
+    if _RUN["timed_out"]:
+        _note(f"refine: {getattr(fn, '__name__', 'operator')} ran out of its time budget and left the body as it was "
+              "(a part-finished run would build differently on a busier machine)")
+        return body
     if not changed:
         return body
     if len(sols) == 1 and not getattr(body, "part_names", None):
@@ -358,7 +377,7 @@ def frozen_signature(solid, boxes) -> list:
 
 def _attempt(solid, E, r: float, chamfer: bool):
     """One fillet (or chamfer) call: the new solid, or None (also when it changed a face inside a frozen box). The
-    feature's time alarm (FeatureTimeout) stops the whole operator, keeping what it made."""
+    feature's time alarm (FeatureTimeout) stops the whole operator (and _per_solid then keeps nothing)."""
     import copy
     _RUN["tries"] += 1
     try:
@@ -381,6 +400,7 @@ def _attempt(solid, E, r: float, chamfer: bool):
     except Exception as e:                                         # noqa: BLE001
         if type(e).__name__ == "FeatureTimeout":
             _RUN["stop"] = True
+            _RUN["timed_out"] = True
     return None
 
 

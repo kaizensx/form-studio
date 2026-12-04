@@ -269,7 +269,7 @@ def start(st, pid: str, refine=None, **kw) -> str | None:
             rec.update(finished=time.time(), seconds=r.get("wall_s"), budget_s=r.get("budget_s"),
                        stopped=r.get("stopped"), skipped=r.get("skipped"), style=r.get("style"),
                        base=(r.get("base") or {}).get("total"), final=(r.get("final") or {}).get("total"),
-                       head=r.get("head"), measure=r.get("measure"),
+                       head=r.get("head"), measure=r.get("measure"), verify=r.get("verify_note"),
                        rejected=[{"operator": x["operator"], "why": (x.get("why") or [""])[0]}
                                  for x in r.get("rejected") or []][:12],
                        applied=[{k: a.get(k) for k in ("id", "label", "reason", "kind", "operator", "deltas")}

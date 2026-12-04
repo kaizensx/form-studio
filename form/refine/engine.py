@@ -30,8 +30,14 @@ and operators, so tests drive it with stubs and Studio drives it with StudioEval
     FAIL count does not rise, the lighten._compare rule); the faces of frozen features (roles fit, access,
     mechanism, interface; automatic runs also the features without a role) are identical (per-feature area, face
     count and bounding box); the walls stay above the minimum; for a game asset, the validator and the triangle
-    budgets pass. A candidate that fails a gate is never kept, whatever its score. An operator that fails gates
-    twice is dropped for the rest of the run.
+    budgets pass; the skin does not fold or cross itself more than the base's (integrity(): the B-rep fold count
+    the design bench scores, critique.loft_report, and on the welded view mesh the triangle pairs that cross,
+    form/meshcross.py, and the closed-surface failures, form/mesh_audit.CLOSED_FAILURES); a measure that could
+    not be taken on the candidate while it was on the base fails the gate. A candidate that fails a gate is never
+    kept, whatever its score. An operator that fails gates twice is dropped for the rest of the run.
+  * The source that lands is built and gated once more (verify_landing()): the kept steps' docs are rewritten into
+    it, and a combination, a step taken out by the final or the brief's check, or a proposal applied later is a
+    source no candidate was; steps come out, the last first, until it passes.
   * Stops when no step gains 2 %, the time budget is spent (CAD 20 s, game 300 s; never past featureprog.time_left()
     when called inside a feature), or no operator is left.
   * Game candidates are judged on a quick bake each (form/refine/game_eval.py: the game evidence of 256 px maps);
@@ -74,6 +80,9 @@ WALL_KEEP = 0.8                   # a candidate's thinnest wall stays at least t
 FROZEN_AREA_REL, FROZEN_BREP_MM = 1e-3, 1e-3      # B-rep faces: exact area (relative) and centre (mm)
 FROZEN_TESS_MM = 0.1              # without a B-rep face list (a texture): the view's tessellation tolerance
 BUDGET_TOL = 0.02
+WELD_MM = 1e-5                    # the view mesh is one mesh per face: vertices this close are one (an edge's own
+                                  # discretisation is shared by the faces on both sides)
+SELFX_DEADLINE_S = 10.0           # meshcross on a view mesh takes well under a second; past this it is unmeasured
 
 
 # ---- what an evaluator returns -------------------------------------------------------------------------------------
@@ -170,8 +179,7 @@ def gate(base: Evaluation, cand: Evaluation, purpose: str = "model", budgets: li
     # integrity: a refinement must not fold a skin, thin a shell out, leave an invalid stage or spoil the class outline
     bi, ci = base.extra.get("integrity") or {}, cand.extra.get("integrity") or {}
     if ci and bi:
-        if ci.get("folds", 0) > bi.get("folds", 0):
-            out.append(f"integrity: the skin folds ({ci['folds']} sample pairs, the base {bi.get('folds', 0)})")
+        out += integrity_regressions(bi, ci)
         if ci.get("thin_fraction", 0) > max(0.01, bi.get("thin_fraction", 0) + 0.005):
             out.append(f"integrity: {ci['thin_fraction'] * 100:.1f} % of the walls are thin (the base "
                        f"{bi.get('thin_fraction', 0) * 100:.1f} %)")
@@ -611,7 +619,9 @@ def _delta_text_steps(st: Step) -> str:
 
 
 def _redoc(source: str, fid: str, doc: str) -> str:
-    """The source with the refine feature's decorator doc set (the method body is left as it is)."""
+    """The source with the refine feature's decorator doc set (the method body is left as it is). The candidate's
+    budget= goes: the design builds the feature under the default budget (a refine operator's run is whole or nothing
+    under any budget, form/refine/ops_cad.py, and verify_landing() builds this text before it lands)."""
     from ..featureprog import method_spans, replace_feature
     spans = method_spans(source)
     if fid not in spans:
@@ -625,6 +635,31 @@ def _redoc(source: str, fid: str, doc: str) -> str:
     start = fn.lineno - 1                                        # the def line (decorators above it)
     code = "\n".join(body.splitlines()[start:])
     return replace_feature(source, fid, f"@feature({label!r}, role={REFINE_ROLE!r}, doc={doc!r})\n" + code)
+
+
+def verify_landing(ev: "Evaluator", base: "Evaluation", src: str, applied: list, purpose: str,
+                   base_src: str) -> tuple[str, list, list]:
+    """Build the source that is about to land and gate it against the base (every gate, integrity included); while
+    it fails, take a step out (the last one that changed the geometry, else the last) and build again. The kept
+    steps' docs are rewritten into the source, combinations and steps taken out make sources no candidate was, and a
+    feature is built again whenever its text changes: what was measured is not proof of what lands.
+    Returns (source, applied, [(operator, why), ...] taken out); nothing left: (base_src, [], ...)."""
+    applied, dropped = list(applied), []
+    while applied:
+        e = ev.evaluate([src])[0]
+        why = gate(base, e, purpose, ev.budgets) if e.ok and e.analysis is not None else \
+            [f"build: {e.error or 'not measured'}"]
+        if not why:
+            break
+        k = max((i for i, a in enumerate(applied) if a.get("feature") or a.get("domain") == "cage"),
+                default=len(applied) - 1)
+        a = applied.pop(k)
+        try:
+            src = _undo_applied(src, a)
+        except Exception:                                           # noqa: BLE001 - cannot take it out alone: none
+            applied, src = [], base_src
+        dropped.append((a.get("operator"), why[0]))
+    return (src if applied else base_src), applied, dropped
 
 
 # ---- opt-outs --------------------------------------------------------------------------------------------------------
@@ -741,16 +776,68 @@ def _decode(b64: str, dtype):
     return np.frombuffer(base64.b64decode(b64), dtype=dtype)
 
 
-def integrity(metrics: dict) -> dict:
-    """What gate() compares for integrity, from critique metrics: folded skin sample pairs, the thin-wall share,
-    stages that are not valid solids (craft notes) and the product class's outline score."""
+def mesh_integrity(P, T, deadline_s: float = SELFX_DEADLINE_S) -> dict:
+    """The surface measures of a tessellated build: {"self_x": triangle pairs that cross each other
+    (form/meshcross.py, on the mesh welded at WELD_MM) or None when not measured in time, "closed": the
+    form/mesh_audit.CLOSED_FAILURES the welded mesh has (unexpected_component_count left out: no count is expected
+    here)}. A fold that turns a skin back through itself crosses triangles and leaves slivers; the same test the
+    pipeline's texture audit runs."""
+    import numpy as np
+    from .. import meshcross
+    from ..mesh_audit import CLOSED_FAILURES, topology
+    P = np.asarray(P, float)
+    T = np.asarray(T, np.int64)
+    if not len(T):
+        return {"self_x": 0, "closed": ["empty_mesh"]}
+    q = np.round(P / WELD_MM).astype(np.int64)
+    _u, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
+    V, F = P[first], inv.reshape(-1)[T]
+    keep = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 2] != F[:, 0])   # collapsed by the weld: no area
+    F = F[keep]
+    r = meshcross.crossing(V, F, deadline=time.monotonic() + deadline_s)
+    topo = topology(V, F)
+    return {"self_x": int(len(r["pairs"])) if r["complete"] else None,
+            "closed": [f for f in topo["failures"] if f in CLOSED_FAILURES and f != "unexpected_component_count"]}
+
+
+def integrity(metrics: dict, mesh: dict | None = None) -> dict:
+    """What gate() compares for integrity, from critique metrics: folded skin sample pairs (critique.loft_report,
+    the design bench's own fold measure; None when it could not be taken), the thin-wall share, stages that are not
+    valid solids (craft notes) and the product class's outline score; with mesh (mesh_integrity()), the triangle
+    pairs that cross and the closed-surface failures of the welded view mesh."""
     m = metrics or {}
     fo, wl = m.get("folds") or {}, m.get("walls") or {}
     cl = ((m.get("form") or {}).get("class")) or {}
-    return {"folds": int(fo.get("folds") or 0),
-            "thin_fraction": float(wl.get("thin_fraction") or 0.0) if wl.get("samples") else 0.0,
-            "invalid_stages": sum(1 for n in m.get("craft_notes") or [] if "not a valid solid" in str(n)),
-            "class_score": cl.get("score")}
+    folds = int(fo.get("folds") or 0) if "folds" in fo else (None if fo.get("error") else 0)
+    out = {"folds": folds,
+           "thin_fraction": float(wl.get("thin_fraction") or 0.0) if wl.get("samples") else 0.0,
+           "invalid_stages": sum(1 for n in m.get("craft_notes") or [] if "not a valid solid" in str(n)),
+           "class_score": cl.get("score")}
+    if mesh is not None:
+        out["self_x"], out["closed"] = mesh.get("self_x"), list(mesh.get("closed") or [])
+    return out
+
+
+def integrity_regressions(bi: dict, ci: dict) -> list[str]:
+    """Why a candidate's skin is worse than the base's (integrity() of each): it folds more, its triangles cross
+    more, its mesh has a closed-surface failure the base has not; or one of those was measured on the base and
+    could not be on the candidate (unproven is not kept)."""
+    out = []
+    bf, cf = bi.get("folds", 0), ci.get("folds", 0)
+    if bf is not None and cf is None:
+        out.append("integrity: the skin's folds could not be measured on the candidate")
+    elif cf is not None and cf > (bf or 0):
+        out.append(f"integrity: the skin folds ({cf} sample pairs, the base {bf or 0})")
+    if "self_x" in bi or "self_x" in ci:
+        bx, cx = bi.get("self_x"), ci.get("self_x")
+        if bx is not None and cx is None:
+            out.append("integrity: self-intersection could not be measured on the candidate")
+        elif cx is not None and cx > (bx or 0):
+            out.append(f"integrity: the surface crosses itself ({cx} triangle pairs, the base {bx or 0})")
+        new = [f for f in ci.get("closed") or [] if f not in (bi.get("closed") or [])]
+        if new:
+            out.append("integrity: the mesh is no longer closed (" + ", ".join(new) + ")")
+    return out
 
 
 class StudioEvaluator(Evaluator):
@@ -822,6 +909,10 @@ class StudioEvaluator(Evaluator):
             metrics = st._k("critique_metrics", key=key, recipe_id=rid, values=full, tol=0.1,
                             product_class=self.product_class, p=p, timeout=self.timeout)
             geo = {"P": np.concatenate(Ps), "T": np.concatenate(Ts), "tf": tf, "metrics": metrics}
+            try:
+                geo["mesh"] = mesh_integrity(geo["P"], geo["T"])
+            except Exception:                                   # noqa: BLE001 - unmeasured: gate() says so
+                geo["mesh"] = {"self_x": None, "closed": []}
             self._geo[fp] = geo
             self.stats["measured"] += 1
         else:
@@ -850,11 +941,12 @@ class StudioEvaluator(Evaluator):
                          wall_mm=walls.get("p2_mm"), bbox=tuple(map(tuple, view["bbox"])) if view.get("bbox") else None,
                          seconds=round(time.time() - t0 + float(row.get("seconds") or 0), 2),
                          extra={"signature": sig, "statics_ids": sids, "fingerprint": fp,
-                                "integrity": integrity(geo["metrics"])})
+                                "integrity": integrity(geo["metrics"], geo.get("mesh"))})
         self._memo[h] = out
         return out
 
     final_base = True                     # final_check(base) is the reference for final_check(result)
+    verifies_landing = True               # refine() builds and gates the source that lands (verify_landing)
 
     def final_check(self, source: str) -> Evaluation | None:
         """The checks the pipeline runs on an exported design, on this source: STL export at the pipeline's
@@ -1128,6 +1220,14 @@ def refine(st, pid: str, refine=None, style: str | None = None, budget_s: float 
     if auto and r["changed"] and not (cancel is not None and cancel()):
         emit({"kind": "refine_contract", "text": "Checking the brief's requirements"})
         _contract_trim(st, p, measured, r)
+    if r["changed"] and getattr(ev, "verifies_landing", False) and not (cancel is not None and cancel()):
+        emit({"kind": "refine_verify", "text": "Building the result as it will land"})
+        src, kept, dropped = verify_landing(ev, base, r["source"], r["applied"], d.purpose, d.source)
+        if dropped:
+            r["verify_note"] = "took out " + ", ".join(f"{o} ({w})" for o, w in dropped)
+            r.update(source=src, applied=kept, changed=bool(kept))
+            if not kept:
+                r["stopped"] = "the result as it lands failed a gate: " + dropped[0][1]
     if commit and r["changed"] and before_commit is not None and not (cancel is not None and cancel()):
         if not before_commit():
             r["held"] = True
@@ -1445,7 +1545,7 @@ def public_proposals(rec: dict | None) -> list:
 
 
 def _gate_together(st, p: dict, pid: str, rec: dict, src: str) -> list[str]:
-    """Why several proposals may not land together ([] when every gate holds on their combined source)."""
+    """Why the picked proposals may not land ([] when every gate holds on the source as it lands)."""
     from .. import contract
     from ..studio import StudioError
     from . import adapter
@@ -1518,8 +1618,9 @@ def apply_proposals(st, pid: str, names: list, expect_head: int | None = None, o
         except Exception as x:                                      # noqa: BLE001
             raise StudioError(f"“{by[n]['label']}” cannot be applied together with the others: {x}.",
                               "Apply it alone, or propose again after the first ones land.")
-    # several: built and gated as one (each passed alone when it was proposed; together they must still pass)
-    bad = _gate_together(st, p, pid, rec, src) if len(names) > 1 else []
+    # built and gated as it lands, one or several: the doc is rewritten into each feature (so it is built again)
+    # and several make a source none of them was alone
+    bad = _gate_together(st, p, pid, rec, src)
     if bad:
         raise StudioError("Those proposals do not pass together: " + "; ".join(bad[:3]) + ".",
                           "Apply fewer of them, or one at a time.", gate=bad)

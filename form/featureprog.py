@@ -728,13 +728,14 @@ def made_box(before, after):
                 return None
             from .kernel import _Skin
             skin = _Skin(before)
+        from .kernel import point_on_face
         lo, hi, n = [1e18] * 3, [-1e18] * 3, 0
         for f in faces:
             if skin is not None:
                 if hash(f) in skin.ids:
                     continue
-                c = f.center()
-                if skin.holds(f, (c.X, c.Y, c.Z), Vertex(c.X, c.Y, c.Z), 0.01):
+                c = point_on_face(f)           # on the face: a curved face's centre of area is off its surface
+                if skin.holds(f, c, Vertex(*c), 0.01):
                     continue
             bb = f.bounding_box()
             lo = [min(a, b) for a, b in zip(lo, (bb.min.X, bb.min.Y, bb.min.Z))]
