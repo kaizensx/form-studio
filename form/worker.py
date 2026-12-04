@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import atexit
 import multiprocessing as mp
+import os
 import sys
 import threading
 import time
@@ -77,9 +78,20 @@ def _trace(op: str, what: str, kwargs: dict) -> None:
         pass
     try:
         with open(path, "a", encoding="utf-8") as fh:
-            fh.write(f"{time.strftime('%H:%M:%S')} pid {os.getpid()} {op} {what} {rss} MB "
-                     f"{str(kwargs.get('recipe_id') or '')[:40]} tol={kwargs.get('tol')}\n")
+            fh.write(f"{time.strftime('%H:%M:%S')}.{int(time.time() * 1000) % 1000:03d} pid {os.getpid()} {op} {what} "
+                     f"{rss} MB {str(kwargs.get('recipe_id') or '')[:40]} tol={kwargs.get('tol')} "
+                     f"key={str(kwargs.get('key') or '')[:16]}\n")
     except OSError:
+        pass
+
+
+def _trace_pick(op: str, i: int, queued: float, key, busy, running) -> None:
+    """FORM_KERNEL_TRACE: which worker a call was given, how long it queued and what the others were doing."""
+    try:
+        with open(os.environ["FORM_KERNEL_TRACE"], "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%H:%M:%S')} pool {op} -> worker {i} queued {queued:.1f} s busy={busy} "
+                     f"building={ {k: v[:12] for k, v in running.items()} } key={str(key or '')[:16]}\n")
+    except (OSError, KeyError):
         pass
 
 
@@ -484,6 +496,7 @@ class KernelPool:
         self._keys: list[list[str]] = []
         self._running: dict[int, str] = {}             # worker -> the key it is building now (not one it reads)
         self._closed = False
+        self._want = 0                                 # interactive calls waiting for any free worker now
         self._here = threading.local()                 # per calling thread: what its own last call waited
         _close_at_exit(self)
 
@@ -541,36 +554,66 @@ class KernelPool:
     # only worth it for a build, which ends with the model in that worker's cache.
     LONG_READS = ("prove", "export", "analyse", "mass", "dfm")
 
-    def _pick(self, key: str | None, hold: bool = True) -> int:
-        """Index of the worker for this call, marked busy; waits while every worker is busy."""
+    # What a person waits for on screen: a design's view as it opens (and a preview), a click on the model, a dimension
+    # dragged, the lattice drawn in Check. One of them waiting for a worker goes before the background work (exports,
+    # checks, studies) waiting beside it, and when every worker is busy it takes the interactive lane: one worker
+    # beyond the pool, never given to background work. A gyroid block's view on a Windows runner waited past 155 s
+    # while the pool's workers read models for the checks and the exports (12-04).
+    INTERACTIVE = ("view", "select", "probe", "lattice_view", "drag_face", "drag_handles", "dim_param", "model_pick")
+
+    def _pick(self, key: str | None, hold: bool = True, urgent: bool = False) -> int:
+        """Index of the worker for this call, marked busy; waits while every worker is busy. urgent: an INTERACTIVE
+        call (see there)."""
         with self._cv:
-            while True:
-                idle = [i for i in range(len(self._workers)) if i not in self._busy]
-                if key and key in self._running.values():
-                    # the same model is being built on another worker right now: wait for it and take that worker
-                    # (its cache then has the model), instead of building it a second time beside it. A lattice
-                    # design's view asked for twice as it opened was built on two workers at once, 20 s each on a
-                    # Mac and past the journey's 154 s on a Windows runner
+            wanting = False
+
+            def want(on: bool) -> None:
+                nonlocal wanting
+                if on != wanting:
+                    self._want += 1 if on else -1
+                    wanting = on
+            try:
+                while True:
+                    # the interactive lane (index self.size and beyond) is only an urgent call's
+                    usable = len(self._workers) if urgent else min(len(self._workers), self.size)
+                    idle = [i for i in range(usable) if i not in self._busy]
+                    if not urgent and self._want and len(idle) + max(0, self.size - len(self._workers)) <= self._want:
+                        self._cv.wait()                # a worker that frees goes to the interactive call waiting
+                        continue
+                    if key and key in self._running.values():
+                        # the same model is being built on another worker right now: wait for it and take that worker
+                        # (its cache then has the model), instead of building it a second time beside it. A lattice
+                        # design's view asked for twice as it opened was built on two workers at once, 20 s each on a
+                        # Mac and past the journey's 154 s on a Windows runner
+                        want(False)
+                        self._cv.wait()
+                        continue
+                    own = [i for i, ks in enumerate(self._keys) if key and key in ks and i < usable]
+                    if own and own[-1] in idle:
+                        i = own[-1]
+                        break
+                    if own and not idle and len(self._workers) >= self.size and not urgent:
+                        self._cv.wait()                # the worker that has it is busy, and so is every other
+                        continue
+                    warm = [j for j in idle if self._workers[j].alive()]
+                    if warm:                           # an idle worker that is already running
+                        i = warm[0]
+                        break
+                    if len(self._workers) < self.size:
+                        i = self._add()
+                        break
+                    if idle:
+                        i = idle[0]
+                        break
+                    if urgent and len(self._workers) == self.size:
+                        i = self._add()                # every worker busy: the interactive lane
+                        break
+                    want(urgent)
                     self._cv.wait()
-                    continue
-                own = [i for i, ks in enumerate(self._keys) if key and key in ks]
-                if own and own[-1] in idle:
-                    i = own[-1]
-                    break
-                if own and not idle and len(self._workers) >= self.size:
-                    self._cv.wait()                    # the worker that has it is busy, and so is every other
-                    continue
-                warm = [j for j in idle if self._workers[j].alive()]
-                if warm:                               # an idle worker that is already running
-                    i = warm[0]
-                    break
-                if len(self._workers) < self.size:
-                    i = self._add()
-                    break
-                if idle:
-                    i = idle[0]
-                    break
-                self._cv.wait()
+            finally:
+                if wanting:
+                    self._want -= 1
+                    self._cv.notify_all()
             self._busy.add(i)
             if key:
                 ks = self._keys[i]
@@ -603,12 +646,15 @@ class KernelPool:
         t_q = time.monotonic()
         progress.queued(True)
         try:
-            i = self._pick(key, hold=op not in self.LONG_READS)
+            i = self._pick(key, hold=op not in self.LONG_READS, urgent=op in self.INTERACTIVE)
         finally:
             progress.queued(False)
         queued = time.monotonic() - t_q
         with self._cv:
             busy = len(self._busy)
+            seen = (sorted(self._busy), dict(self._running)) if os.environ.get("FORM_KERNEL_TRACE") else None
+        if seen:
+            _trace_pick(op, i, queued, key, *seen)
         stretch = scaled_timeout(1.0, busy, self.size)
         if stretch > 1.0:
             kwargs["_stretch"] = stretch               # feature budgets in the worker stretch the same way

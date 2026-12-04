@@ -110,11 +110,13 @@ def load(k: str):
     if shape is None:
         return None
     try:
-        if len(shape.faces()) != int(meta.get("n_faces", -1)):
+        faces = list(shape.faces())                      # kept for the model (kernel._finish_base): read once
+        if len(faces) != int(meta.get("n_faces", -1)):
             return None                                  # not the solid the map was made for
         os.utime(f)
     except Exception:
         return None
+    meta["_faces"] = faces
     return shape, meta
 
 
