@@ -89,6 +89,7 @@ def _driver(spec, d: dict, duration: float):
     """(joint id, dof, f(t) -> value, description) for one driver given as a dict."""
     if not isinstance(d, dict) or "joint" not in d:
         raise MotionError('A driver is {"joint": id, ...}: "from"/"to", "keys", "speed" or "sine".')
+    _check_driver(d)
     js = {j.id: j for j in spec.joints}
     jid = str(d["joint"])
     if jid not in js:
@@ -120,6 +121,45 @@ def _driver(spec, d: dict, duration: float):
     lo, hi = _limits(j, dof)
     a, b = float(d.get("from", lo)), float(d.get("to", hi))
     return jid, dof, (lambda t: a + (b - a) * (t / duration if duration > 0 else 0.0)), f"{jid}: {a:g} to {b:g} {u}"
+
+
+DRIVER_KEYS = ("joint", "dof", "from", "to", "keys", "speed", "start", "sine")
+SINE_KEYS = ("amplitude", "center", "period_s", "phase_deg")
+
+
+def _check_driver(d: dict) -> None:
+    """Every key of a driver is one it reads, and one way of driving at a time: a key it would drop (a typo, or
+    "start"/"end" on a ramp) would play another motion than the one asked for."""
+    import difflib
+    bad = [k for k in d if k not in DRIVER_KEYS]
+    if bad:
+        near = {k: difflib.get_close_matches(str(k), DRIVER_KEYS, n=1, cutoff=0.5) for k in bad}
+        raise MotionError(f"Driver of “{d.get('joint')}”: unknown key{'s' if len(bad) > 1 else ''} "
+                          + ", ".join(f"{k!r}" + (f" (did you mean {near[k][0]!r}?)" if near[k] else "") for k in bad)
+                          + ". A ramp is from/to, keyframes are keys, a constant speed is speed with start, a sine is "
+                            "sine; nothing was played.")
+    ways = [w for w in ("keys", "sine", "speed") if w in d] + (["from/to"] if ("from" in d or "to" in d) else [])
+    if len(ways) > 1:
+        raise MotionError(f"Driver of “{d.get('joint')}” gives {' and '.join(ways)}: one way of driving per driver.")
+    if "start" in d and "speed" not in d:
+        raise MotionError(f"Driver of “{d.get('joint')}”: start goes with speed (a ramp starts at from).")
+    if "sine" in d:
+        sn = d["sine"] or {}
+        if not isinstance(sn, dict) or any(k not in SINE_KEYS for k in sn):
+            raise MotionError(f"Driver of “{d.get('joint')}”: sine is {{{', '.join(SINE_KEYS)}}}.")
+
+
+def check_gravity(gravity) -> tuple:
+    """Gravity as a vector in m/s² (default (0, 0, -9.80665)); its magnitude is used as given (the Moon: -1.62)."""
+    if gravity is None:
+        return (0.0, 0.0, -G)
+    try:
+        g = tuple(float(x) for x in gravity)
+    except (TypeError, ValueError):
+        raise MotionError(f"gravity is three numbers in m/s² (got {gravity!r}).") from None
+    if len(g) != 3 or not all(math.isfinite(x) for x in g) or not any(g):
+        raise MotionError(f"gravity is three finite numbers in m/s², not all zero (got {gravity!r}).")
+    return g
 
 
 def default_drivers(spec) -> list:
@@ -664,6 +704,9 @@ def clearance(spec, kin: dict, meshes: dict, tol: float, budget_s: float = 60.0)
         detail += " Not compared (joined by design): " + ", ".join(joined) + "."
     if partial:
         detail += f" PARTIAL: the time budget ({budget_s:g} s) ran out after {len(per)} of {len(frames)} frames."
+        if status != "FAIL":                 # frames never checked prove nothing: not a pass
+            status = "UNPROVEN"
+            value = f"{len(per)} of {len(frames)} frames checked"
     return {"status": status, "value": value, "detail": detail, "evidence": EVIDENCE_CLEAR,
             "tolerance_mm": tol2, "warn_mm": warn, "pairs": [[x, y] for x, y in pairs], "joined": joined,
             "min": ({"clearance_mm": mn["clearance_mm"], "t": mn["t"], "frame": frames.index(next(f for f in frames if f["t"] == mn["t"])),
@@ -673,12 +716,12 @@ def clearance(spec, kin: dict, meshes: dict, tol: float, budget_s: float = 60.0)
             "partial": partial, "seconds": round(time.perf_counter() - t0, 2)}
 
 
-def torque(spec, kin: dict, masses: dict, gravity=(0.0, 0.0, -1.0), drivers: list | None = None) -> dict:
+def torque(spec, kin: dict, masses: dict, gravity=(0.0, 0.0, -G), drivers: list | None = None) -> dict:
     """Holding torque (force for a slide) on each driven joint under gravity, by virtual work: tau = dV/dq with
-    V = -sum(m g . c) over the parts' centres, at q +- h re-solved through the loops and couplings."""
+    V = -sum(m g . c) over the parts' centres, at q +- h re-solved through the loops and couplings. gravity: m/s²,
+    used as given (direction and magnitude)."""
     mech = Mechanism(spec)
-    g = np.asarray(gravity, float)
-    g = g / (np.linalg.norm(g) or 1.0) * G
+    g = np.asarray(check_gravity(gravity), float)
     com0 = {pid: (m["mass_kg"], np.append(np.asarray(m["com_mm"], float), 1.0)) for pid, m in masses.items()}
 
     def V(pose):
@@ -731,12 +774,19 @@ def _masses(st, p, rev, assume):
 
 def run(st, p: dict, drivers: list | None = None, duration_s: float = 2.0, frames: int = 49, hold: dict | None = None,
         traces: list | None = None, clearance_check: bool = True, torque_check: bool = True, video: bool = False,
-        budget_s: float = 60.0, assume: str | None = None, gravity=(0.0, 0.0, -1.0), rev: int | None = None,
+        budget_s: float = 60.0, assume: str | None = None, gravity=None, rev: int | None = None,
         fps: int = 24, size=(960, 720)) -> dict:
     """A motion study of a revision (head by default): kinematics, clearance along the cycle, holding torque and,
     with video=True, an MP4. Stored under artifacts/motion/ by the geometry key and the inputs."""
     from . import fsutil
     from .studio import H, StudioError
+    try:
+        gravity = check_gravity(gravity)
+        for d in drivers or []:
+            if isinstance(d, dict):
+                _check_driver(d)
+    except MotionError as e:
+        raise StudioError(str(e), "Fix the call; motion_study's description lists every key.") from None
     r = st.rev(p, rev)
     gk = st.keys(p, r["n"])["geometry"]
     inputs = {"drivers": drivers, "duration_s": duration_s, "frames": frames, "hold": hold, "traces": traces,

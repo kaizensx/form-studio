@@ -137,7 +137,21 @@ def label(spec: dict, fits: dict) -> str:
     v = spec["value"]
     f = fits.get(spec["id"]) or (fits.get(spec.get("param")) if spec.get("param") else None)
     n = 3 if f else spec.get("_decimals", 3)
-    if spec["kind"] == "diameter":
+    inch = spec.get("_units") == "inch"
+    if inch:                                 # a size in inches: the value converted, three places (ASME Y14.5)
+        v, n = v / 25.4, max(3, n)
+    th = spec.get("_thread")
+    if spec["kind"] == "diameter" and th:
+        # a tapped hole: the thread it is made for, its depth and the drill (ISO 6410-1 simplified), not the
+        # tap-drill diameter alone, which reads as a plain hole
+        t = th["size"] + (f"×{th['pitch']:g}" if th.get("pitch") and th.get("fine") else "")
+        if th.get("depth"):
+            t += f", drill Ø{fmt(v, n)} depth {fmt(th['depth'] / (25.4 if inch else 1), n)}"
+        else:
+            t += f" thru (drill Ø{fmt(v, n)})"
+        if spec.get("count", 1) > 1:
+            t = f"{spec['count']}× {t}"
+    elif spec["kind"] == "diameter":
         t = f"Ø{fmt(v, n)}"
         if spec.get("count", 1) > 1:
             t = f"{spec['count']}× {t}"
@@ -149,6 +163,13 @@ def label(spec: dict, fits: dict) -> str:
         t = fmt(v, n)
     if f:
         t += f" {f['class']} ({_dev(f['upper_um'])}/{_dev(f['lower_um'])})"
+    elif spec.get("_tol"):                   # a tolerance stated for this one size
+        lo, hi = spec["_tol"]
+        k = 25.4 if inch else 1.0
+        if abs(hi + lo) < 1e-9:
+            t += f" ±{fmt(hi / k, max(n, 3))}"
+        else:
+            t += f" ({hi / k:+.{max(n, 3)}f}/{lo / k:+.{max(n, 3)}f})"
     return t
 
 
@@ -726,7 +747,7 @@ MAX_STEPS_DOWN = 1     # below the scale the views alone fit at, at most this ma
 GREEDY_TRIES = 80      # dimensions tried one at a time after the bisection, at one scale
 
 
-def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, keep_share=None):
+def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, keep_share=None, fixed=None):
     """The scale and the dimensions the sheet carries.
 
     The views alone (no dimensions) fix the natural scale: the largest ISO 5455 scale at which they fit. The full
@@ -737,6 +758,8 @@ def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, ke
     At each scale the views' dimension sides are chosen first (FLIPS): the first set of sides under which the full
     plan fits, else under which its views and dimensions fit the sheet at all, else the usual sides; the free area
     on a view's other side is used before any dimension is left out.
+    fixed: an ISO 5455 scale the person states; the views must fit at it (else ValueError), and only dimensions are
+    left out when the sheet crowds.
     Returns (scale, arrangement, plan used, dimensions left out)."""
     flip_of = {}
 
@@ -763,11 +786,19 @@ def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, ke
             return raw_arrange(sc_, pl)
         return raw_arrange(sc_, pl, sides_for(sc_))
 
-    nat = next((i for i, sc_ in enumerate(STD.SCALES) if (r := arrange(sc_, [])) is not None and r["fits"]), None)
-    if nat is None:                       # the views do not fit even bare: the old fallback, the smallest scale
-        sc_ = STD.SCALES[-1]
-        return sc_, arrange(sc_, plan) or arrange(sc_, []), plan, []
-    floor = min(nat + MAX_STEPS_DOWN, len(STD.SCALES) - 1)
+    if fixed is not None:
+        nat = STD.SCALES.index(tuple(fixed))
+        r = arrange(STD.SCALES[nat], [])
+        if r is None or not r["fits"]:
+            raise ValueError(f"the views do not fit this sheet at the stated scale {STD.scale_text(tuple(fixed))}")
+        floor = nat
+    else:
+        nat = next((i for i, sc_ in enumerate(STD.SCALES) if (r := arrange(sc_, [])) is not None and r["fits"]),
+                   None)
+        if nat is None:                   # the views do not fit even bare: the old fallback, the smallest scale
+            sc_ = STD.SCALES[-1]
+            return sc_, arrange(sc_, plan) or arrange(sc_, []), plan, []
+        floor = min(nat + MAX_STEPS_DOWN, len(STD.SCALES) - 1)
     must = sum(importance(x)[0] <= 1 for x in plan)     # size parameters and overall sizes
 
     def thinned(i):
@@ -824,9 +855,10 @@ def choose_scale(raw, plan, fits, projection, frame, block, details, pad=0.0, ke
 
 def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = "A3", projection: str = "first",
             theme: str = "night", details: list | None = None, cands=None, reserve: float = 0.0, pad: float = 0.0,
-            extra: list | None = None, keep_share: float | None = None) -> dict:
+            extra: list | None = None, keep_share: float | None = None, scale=None) -> dict:
     """The sheet scene. reserve: height (mm) kept free above the title block (a parts list goes there); pad: room
-    (mm) kept round each view (item balloons go there); extra: groups drawn on the sheet as they are."""
+    (mm) kept round each view (item balloons go there); extra: groups drawn on the sheet as they are; scale: an
+    ISO 5455 scale (a, b) the person states, else the largest that fits."""
     if sheet not in STD.SHEETS:
         raise ValueError(f"sheet must be one of {', '.join(STD.SHEETS)}")
     if projection not in STD.PROJECTIONS:
@@ -851,7 +883,7 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
     # the notes go above the title block (and the parts list): their lines are kept free of views as well
     block_views = [block[0], block[1], block[2], block[3] + (4.0 + STD.TEXT_H["note"] * 1.8 * n_notes if n_notes else 0.0)]
     sc_, res, plan, dropped = choose_scale(raw, plan, fits, projection, frame, block_views, details, pad,
-                                              keep_share)
+                                              keep_share, fixed=scale)
     views, dims = res["views"], res["dims"]
     title = {**title, "scale": STD.scale_text(sc_), "projection": projection}
     children = [border(size, frame), title_block(frame, title, projection)] + list(extra or [])
@@ -933,6 +965,10 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
                 "text": d.text, "mode": sp.get("mode")}
         if sp["id"] in fits or (sp.get("param") and sp["param"] in fits):
             meta["fit"] = fits.get(sp["id"]) or fits.get(sp["param"])
+        if sp.get("_thread"):
+            meta["thread"] = sp["_thread"]
+        if sp.get("_tol"):
+            meta["tol"] = list(sp["_tol"])
         children.append(S.group("dimension", d.nodes, f"dim_{sp['id']}", meta))
     occupied = [b for d in dims for b in d.text_boxes]
     occupied += [block] + [S.text_box(c, 0.4) for g in children if g.get("role") in ("cutting_plane", "detail_mark")

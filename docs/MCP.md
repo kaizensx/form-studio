@@ -270,7 +270,7 @@ instead.
 | [`remove_text`](#remove_text) | changes | Remove lettering added with add_text (mark_id like "text_1"; get_design_source shows the block). |
 | [`assembly_instructions`](#assembly_instructions) | changes | Write assembly instructions. Assembly instructions as a PDF from the design's assembly declaration: a parts page with computed volumes, then one page per part going on (in the declaration's parent order, at its explode offset, with arrows; after assembly_sequence, in the computed order with each arrow along the proved insertion direction). |
 | [`drawing`](#drawing) | changes | Make the engineering drawing. A shop drawing made from the solid: views by OCCT hidden-line removal (first or third angle, a section through the bores, a detail of small features, an isometric), the largest ISO scale that fits the sheet (A4-A0, ANSI A-E), dimensions measured on the B-rep and placed without overlaps, an ISO 7200 title block. |
-| [`export_pmi`](#export_pmi) | changes | Export STEP AP242 with PMI. The solid as STEP AP242 with semantic PMI attached to its faces: every dimension of the drawing with its tolerance (fits as limits), the datums and the geometric tolerances, written through OCCT's XCAF document. |
+| [`export_pmi`](#export_pmi) | changes | Export STEP AP242 with PMI. The solid as STEP AP242 with semantic PMI attached to its faces: every dimension of the drawing with its tolerance (fits as limits), the datums and the geometric tolerances (each frame's datums in order, with their M/L modifiers), written through OCCT's XCAF document. |
 | [`check_drawing`](#check_drawing) | changes | Check a drawing against the part. |
 | [`drawing_to_cad`](#drawing_to_cad) | changes | Turn a 2D engineering drawing (multi-view, dimensioned; PDF with a text layer, DXF or SVG) into an editable design: the views and the projection (first or third angle) are found, the dimensions read (vector text, no OCR), the features recognised (extrusions, holes, counterbores, slots, fillets, chamfers, revolves) and written as a FeatureDesign with every size a parameter: "specified" when it is a dimension on the drawing, "assumed" when measured off the lines or inferred (each parameter says which). |
 | [`checkout_revision`](#checkout_revision) | changes | Make an earlier revision the head again (nothing is deleted). |
@@ -1084,8 +1084,9 @@ Invalid candidates come back as an error naming the feature, parameters and a fi
 
 Save a change as a new revision (history is never rewritten). Pass expect_head from get_project/preview_change
 so a concurrent edit is refused instead of overwritten.
-provenance: {param: {"source": "measured"|"specified"|"calibrated"|"assumed", "sigma": mm, "instrument": str, "note": str}}.
-Use "measured" only for numbers the user measured and gave you. With run=True outputs are regenerated.
+provenance: {param: {"source": "measured"|"specified"|"calibrated"|"assumed", "sigma": mm, "instrument": str, "note": str,
+"tolerance": ±t | [lower, upper]}} (tolerance_stack uses a recorded tolerance before sigma). A parameter the
+design does not have, or a key not listed here, is refused by name. Use "measured" only for numbers the user measured and gave you. With run=True outputs are regenerated.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1998,10 +1999,20 @@ section through the bores, a detail of small features, an isometric), the larges
 size parameter is bound to the dimension it is (proved by a nudged rebuild when prove=True); the report says
 "N of N size parameters dimensioned, 0 twice", what each unshown parameter drives, and each dimension's param
 (change it with commit_change). spec adds what the person states (stored with the design): {"datums": [{"letter":
-"A", "at": selector}], "gdt": [{"type": "flatness"|"position"|..., "value": mm, "datums": [...], "at": selector}],
-"fits": [{"class": "H7", "at": selector}], "surface": [{"ra": 1.6, "at": selector}], "general": "m",
-"holes": "baseline"|"chain", "notes": [...]}; selector: {"feature": id, "normal": [x,y,z]}, {"feature": id,
-"cylinder": true, "d": mm}, {"param": key} or {"face": i}. GD&T is drawn only where declared. Returns the PDF,
+"A", "at": selector}], "gdt": [{"type": "flatness"|"position"|..., "value": mm, "datums": [...] (in frame order; "AM", "AL" carry
+a material modifier), "diameter": true (a cylindrical zone), "modifier": "M"|"L", "at": selector}],
+"fits": [{"class": "H7", "at": selector}], "surface": [{"ra": 1.6, "process": "removal"|"no_removal"|"any",
+"lay": "=", "at": selector}], "tolerances": [{"param": key | "dim": dimension id, "tol": ±t | [lower,
+upper]}] (one size's own tolerance, mm), "general": "f"|"m"|"c"|"v" (ISO 2768; written only when stated),
+"geometric": "H"|"K"|"L", "holes": "baseline"|"chain", "notes": [...], "sheet", "projection", "scale": "1:2"
+(an ISO 5455 scale, else the largest that fits), "units": "mm"|"inch", "standard": "iso"|"asme" (asme: third
+angle and ANSI B unless stated, the Y14.5 note), "section": false (no section), "placement"}; each entry may
+carry "id". A declaration of the same thing (a datum letter; a frame of the same type, a fit, a surface or a
+tolerance on the same face or size; the same id) replaces the earlier one. Unknown keys are refused by name.
+selector: {"feature": id, "normal": [x,y,z]}, {"feature": id,
+"cylinder": true, "d": mm}, {"param": key} or {"face": i}. sheet and projection: an argument wins; left
+out, the spec's, then A3 and first angle. A tapped hole (a hole feature with standard tapped) is written
+as its thread with the drill and depth ("M3, drill Ø2.5 depth 6"), not as a bare Ø. GD&T is drawn only where declared. Returns the PDF,
 SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and the report; report.dropped lists
 the dimensions left out when the sheet crowds (the scale never goes more than one ISO step below the one the
 views fit at). kind="assembly" (a design with several parts): sheet 1 with views, a section (shafts, pins,
@@ -2010,7 +2021,8 @@ the parts list (ISO 7573: item, qty, the assembly()'s part name, material, bough
 6201-2Z ISO 15 or ISO 8734 5×20) and only overall and interface sizes; sheet 1 goes up to two sheet sizes
 when the parts list would push the views below the scale that suits the assembly (report.sheet_note); then
 one dimensioned sheet per made item (its parameters bound by the faces their features made), none for bought
-parts; kind="assembly_only": sheet 1 alone. Freeform parts are projected on their mesh (seconds, not
+parts; kind="assembly_only": sheet 1 alone; for these, spec takes only sheet and projection (other keys are
+refused: an assembly sheet carries no GD&T). Freeform parts are projected on their mesh (seconds, not
 minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
 sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
 it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
@@ -2019,8 +2031,8 @@ written: false, why and what to install, and the DXF stands. A DXF is never rena
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
-| `sheet` | string |  |
-| `projection` | string |  |
+| `sheet` | string \| null |  |
+| `projection` | string \| null |  |
 | `rev` | integer \| null |  |
 | `spec` | object \| null |  |
 | `prove` | boolean |  |
@@ -2030,8 +2042,10 @@ written: false, why and what to install, and the DXF stands. A DXF is never rena
 ### `export_pmi`
 
 Export STEP AP242 with PMI. The solid as STEP AP242 with semantic PMI attached to its faces: every dimension of the drawing with its
-tolerance (fits as limits), the datums and the geometric tolerances, written through OCCT's XCAF document. The
-file is read back and each annotation compared with what was written (PASS/FAIL per row, on the same faces).
+tolerance (fits as limits), the datums and the geometric tolerances (each frame's datums in order, with their
+M/L modifiers), written through OCCT's XCAF document. The file is read back and each annotation compared
+with what was written (PASS/FAIL per row, on the same faces). omitted lists the drawing's sizes the file does
+not carry (overall extents, hole pitches) and why; drawing_dimensions is how many the drawing has.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2642,6 +2656,9 @@ computed (closed mesh) for a mesh design; a printed part is taken solid (100 % i
 Play a mechanism over time and check it along the whole motion. drivers: [{"joint": id, "from": deg|mm,
 "to": ...}] (a ramp over duration_s), or {"joint", "keys": [[t_s, value], ...]}, {"joint", "speed", "start"},
 {"joint", "sine": {"amplitude", "center", "period_s", "phase_deg"}}; "dof": 1 drives a cylindrical joint's slide.
+One way of driving per driver; any other key is refused by name. gravity: [x, y, z] in m/s², used as given
+(default [0, 0, -9.80665]; the Moon [0, 0, -1.62]). When budget_s runs out before every frame is checked,
+clearance is UNPROVEN (never PASS).
 Default: the first joint no coupling drives, over its range. The design's couplings (gears, rack, lead screw,
 belt, cam) drive their joints, and closed loops (Loop: a four-bar's coupler pinned to its rocker) are solved per
 frame by Newton's method on the loop-closure equations; a frame the linkage cannot reach is reported as not
@@ -2678,7 +2695,10 @@ declared joints with their limits (hinge revolute or continuous, slide prismatic
 URDF, native in MJCF), couplings as mimic and equality joints, loops as MJCF equality connects (URDF is a tree:
 listed), inertia per link from the B-rep mass properties (mass, centre of mass and tensor in the link frame,
 the part's sourced density), visual STL per link and collision as CoACD convex pieces when installed, else a
-convex hull (collision="hull" | "box" | "coacd"). limits: {joint: {"effort", "velocity"}} (else 0, flagged).
+convex hull (collision="hull" | "box" | "coacd"). limits: {joint: {"effort" (N·m or N), "velocity" (rad/s or
+m/s), "damping", "friction"}} for moving joints (effort and velocity left out are written as 0 and flagged
+WARN; damping and friction go to URDF <dynamics> and MJCF damping/frictionloss); an unknown joint or key is
+refused by name.
 SRDF disables Adjacent, Default (joined by design or touching at rest) and Never pairs (no contact at `samples`
 random poses within limits: sampled, not proven). Health checks: positive-definite inertia, triangle
 inequality, mesh paths, unit joint axes, one tree, no self-collision at the zero pose. The files are then loaded
@@ -3905,10 +3925,13 @@ finds the loop itself: the chain of parts from A's part to B's through the decla
 along the direction (seats: opposite faces; radial fits: a pin square to it, whose clearance is a float), each
 part's link between the faces it is entered and left by, and d(link)/d(parameter) per part by finite
 differences on the rebuilt CAD (so angles count). Tolerances, first that applies: tolerances= ({param: ±t |
-[lower, upper]}, or "part:param"), the drawing's ISO 286 fits, the parameter's provenance sigma, the drawing's
-ISO 2768 class, the process (printed: printer calibration, else FDM ±0.2 mm assumed), else ISO 2768-m assumed;
+[lower, upper] | {"lower", "upper"}}, or "part:param"), the drawing's ISO 286 fits, the parameter's provenance
+tolerance, then its sigma (±3 sigma), the drawing's ISO 2768 class, the process (printed: printer calibration,
+else FDM ±0.2 mm assumed), else ISO 2768-m assumed (a size outside the ISO 2768 table is refused: give it its
+own); a tolerances= or dist= key that names no parameter, or a part not in the design, is refused before
+anything is built, and one whose parameter does not move this gap is listed in tolerances_unused;
 declared position and profile tolerances on faces of the loop are converted (±zone/2 along the gap). dist:
-{id: normal | uniform} (default normal at ±3 sigma = tolerance; assumed ones uniform). spec: [LSL, USL] of
+{param | "part:param" | "float:a/b": normal | uniform} (default normal at ±3 sigma = tolerance; assumed ones uniform). spec: [LSL, USL] of
 the gap (default LSL 0, assumed). t_min, t_max (°C): the gap over a temperature span from each part's sourced
 expansion (alpha={part: 1/K} for a part without one; never assumed). Returns the gap and its loop (closure),
 contributors with evidence and rule, worst case, RSS, Monte Carlo (seeded) with histogram, Cpk and share out
@@ -4023,7 +4046,7 @@ the lattice the design carries. remove=True takes it out. Pass expect_head.
 ### `linkage_synthesis`
 
 Find a four-bar linkage from what it must do, check it and play it. mode "motion": three poses of the
-coupler, poses=[{"at": [x, y], "angle": deg}, ...] (Burmester's three-position synthesis in dyad form; the
+coupler, poses=[{"at": [x, y], "angle": deg}, ...] ("deg" is accepted for "angle"; any other key is refused) (Burmester's three-position synthesis in dyad form; the
 free choices are searched on a grid of `steps` per turn, links up to max_size times the poses' spread;
 require_crank=True keeps only linkages whose crank turns fully). mode "function": three pairs of input and
 output angles, pairs=[[phi, psi], ...] in degrees from the ground line, ground= its length (Freudenstein's
@@ -4176,9 +4199,12 @@ STEP keeps the smooth body; the STL, OBJ, GLB and the stage carry the texture (a
 a release adds one, and out= writes one now); remove=True takes it out; pass expect_head; out= (.stl or .3mf)
 also writes the textured export mesh, audited. With file= (STL, OBJ, PLY, 3MF): textured and written to out=.
 A texture too fine for the triangle budget is refused with the scale that fits; a place where the texture
-would cross itself is damped until it does not ("unfolded" says where); progress is reported as it goes. Projection is triplanar or solid noise (no UV seam); masks: features= (the design's feature ids), pick=
+would cross itself is damped until it does not ("unfolded" says where); progress is reported as it goes.
+On a design, features= ids that are not the design's features, masks that cover nothing, or a texture too fine
+for the export's budget are refused before any revision is made. Projection is triplanar or solid noise (no UV seam); masks: features= (the design's feature ids), pick=
 [[x, y, z]] (a bare mesh's regions under those points, split at creases), region=[[lo], [hi]], exclude=
-[box, ...], skip_up_deg / skip_down_deg (leave faces near flat smooth), with edge_falloff mm at every border.
+[box, ...], skip_up_deg / skip_down_deg (leave faces near flat smooth), with edge_falloff mm at every border;
+max_edge: the triangle edge (mm) the surface is split to (default a quarter of the scale).
 A file result carries an audit computed on the triangles: closed, oriented, shells, self-intersections
 (exact test), min angle; "printable" only when all hold. No kind: the catalogue.
 

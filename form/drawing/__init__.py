@@ -27,8 +27,45 @@ import json
 import time
 from pathlib import Path
 
-VERSION = 4          # what a drawing is made of (layout rules included); part of its cache key
+VERSION = 5          # what a drawing is made of (layout rules included); part of its cache key
 SPEC_FILE = "drawing.json"
+
+# what a drawing spec may say: lists of declarations, and single choices. Every other key is refused by name.
+SPEC_LISTS = ("datums", "gdt", "fits", "surface", "notes", "tolerances")
+SPEC_SCALARS = ("general", "geometric", "holes", "sheet", "projection", "section", "placement", "scale", "units",
+                "standard")
+SPEC_KEYS = SPEC_LISTS + SPEC_SCALARS
+ITEM_KEYS = {"datums": ("letter", "at", "id"), "fits": ("class", "at", "id"),
+             "gdt": ("type", "value", "datums", "diameter", "modifier", "at", "id"),
+             "surface": ("ra", "process", "lay", "at", "id"), "tolerances": ("param", "dim", "tol", "id")}
+ASSEMBLY_SPEC_KEYS = ("sheet", "projection")
+
+
+def _item_key(kind: str, item):
+    """What makes two declarations the same one, so a correction replaces the first instead of adding a second:
+    a datum by its letter, the rest by their id or the face they are on (and a frame by its characteristic)."""
+    if not isinstance(item, dict):
+        return (kind, json.dumps(item, sort_keys=True, default=str))
+    if kind == "datums":
+        return (kind, item.get("letter"))
+    if item.get("id"):
+        return (kind, "id", item["id"])
+    at = json.dumps(item.get("at") if kind != "tolerances" else [item.get("param"), item.get("dim")], sort_keys=True,
+                    default=str)
+    return (kind, item.get("type") if kind == "gdt" else "", at)
+
+
+def _upsert(kind: str, base: list, new: list) -> list:
+    """base with each of new added, a declaration of the same thing (_item_key) replacing the earlier one in place."""
+    out = list(base)
+    for it in new:
+        k = _item_key(kind, it)
+        i = next((j for j, x in enumerate(out) if _item_key(kind, x) == k), None)
+        if i is None:
+            out.append(it)
+        else:
+            out[i] = it
+    return out
 
 
 class DrawingError(ValueError):
@@ -65,9 +102,9 @@ def merged_spec(st, p: dict, n: int | None = None) -> dict:
     d = design_spec(st.recipe(p, r["n"]), r["values"])
     s = stored_spec(st, p["id"])
     out = {"from_design": bool(d), "from_person": bool(s)}
-    for k in ("datums", "gdt", "fits", "surface", "notes"):
-        out[k] = list(d.get(k) or []) + list(s.get(k) or [])
-    for k in ("general", "geometric", "holes", "sheet", "projection", "section"):
+    for k in SPEC_LISTS:                     # what the person states replaces the design's declaration of the same
+        out[k] = _upsert(k, list(d.get(k) or []), list(s.get(k) or []))
+    for k in SPEC_SCALARS:
         out[k] = s.get(k, d.get(k))
     if d.get("_error"):
         out["design_error"] = d["_error"]
@@ -76,8 +113,48 @@ def merged_spec(st, p: dict, n: int | None = None) -> dict:
 
 def validate_spec(spec: dict) -> list[str]:
     from . import gdt as G
+    from . import standards as STD
     from .. import iso286
     out = []
+    for k, items in spec.items():
+        if k in ITEM_KEYS:
+            for i, it in enumerate(items or []):
+                if not isinstance(it, dict):
+                    out.append(f"{k}[{i}] must be an object")
+                    continue
+                bad = [x for x in it if x not in ITEM_KEYS[k]]
+                if bad:
+                    out.append(f"{k}[{i}]: unknown key{'s' if len(bad) > 1 else ''} {', '.join(map(repr, bad))} "
+                               f"(accepted: {', '.join(ITEM_KEYS[k])})")
+    for i, t in enumerate(spec.get("tolerances") or []):
+        if not isinstance(t, dict):
+            continue
+        if bool(t.get("param")) == bool(t.get("dim")):
+            out.append(f"tolerances[{i}]: name the size by param (a parameter key) or dim (a dimension id), one of them")
+        tv = t.get("tol")
+        ok = (isinstance(tv, (int, float)) and not isinstance(tv, bool) and tv > 0) or (
+            isinstance(tv, (list, tuple)) and len(tv) == 2 and all(isinstance(x, (int, float)) for x in tv)
+            and float(tv[0]) < float(tv[1]))
+        if not ok:
+            out.append(f"tolerances[{i}]: tol is ±t (a number > 0, mm) or [lower, upper] in mm (got {tv!r})")
+    if spec.get("scale") is not None:
+        try:
+            a, b = (int(x) for x in str(spec["scale"]).split(":"))
+            if (a, b) not in STD.SCALES:
+                raise ValueError
+        except ValueError:
+            out.append(f"scale {spec['scale']!r} is not an ISO 5455 scale; use one of "
+                       + ", ".join(STD.scale_text(x) for x in STD.SCALES))
+    if spec.get("geometric") not in (None, "H", "K", "L"):
+        out.append("geometric must be H, K or L (ISO 2768-2)")
+    if spec.get("units") not in (None, "mm", "inch"):
+        out.append("units must be mm or inch")
+    if spec.get("standard") not in (None, "iso", "asme"):
+        out.append("standard must be iso or asme")
+    if spec.get("sheet") is not None and spec["sheet"] not in STD.SHEETS:
+        out.append(f"sheet must be one of {', '.join(STD.SHEETS)}")
+    if spec.get("projection") is not None and spec["projection"] not in STD.PROJECTIONS:
+        out.append("projection must be first or third")
     for g in spec.get("gdt") or []:
         out += [f"gdt {g.get('type')}: {x}" for x in G.validate(g)]
         if "at" not in g:
@@ -108,16 +185,21 @@ def validate_spec(spec: dict) -> list[str]:
 
 def set_spec(st, pid: str, spec: dict, replace: bool = False) -> dict:
     """Store what the person declares for the drawing (datums, GD&T, fits, surface, notes, general tolerance)."""
+    import difflib
     with st.lock(pid):
         cur = {} if replace else stored_spec(st, pid)
         for k, v in (spec or {}).items():
-            if k in ("datums", "gdt", "fits", "surface", "notes"):
-                cur[k] = list(v or []) if replace else list(cur.get(k) or []) + list(v or [])
-            elif k in ("general", "geometric", "holes", "sheet", "projection", "section", "placement"):
+            if k in SPEC_LISTS:
+                # a declaration of the same thing (a datum letter, a frame's characteristic on the same face, a fit
+                # or a surface on the same face, or the same id) replaces the earlier one: a corrected flatness
+                # leaves one frame, not both
+                cur[k] = _upsert(k, [] if replace else list(cur.get(k) or []), list(v or []))
+            elif k in SPEC_SCALARS:
                 cur[k] = v
             else:
-                raise DrawingError(f"unknown drawing spec key {k!r}",
-                                   "Use datums, gdt, fits, surface, notes, general, geometric, holes, sheet, projection.")
+                near = difflib.get_close_matches(str(k), SPEC_KEYS, n=1, cutoff=0.5)
+                raise DrawingError(f"unknown drawing spec key {k!r}" + (f" (did you mean {near[0]!r}?)" if near else "")
+                                   + "; nothing was stored.", "Accepted keys: " + ", ".join(SPEC_KEYS) + ".")
         problems = validate_spec(cur)
         if problems:
             raise DrawingError("The drawing spec cannot be used: " + "; ".join(problems))
@@ -179,8 +261,9 @@ def resolve(sel: dict, m: dict, binding: dict | None = None, cands=None) -> list
 # ── the drawing from what the kernel measured ──────────────────────────────
 
 def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: str = "A3", projection: str = "first",
-         theme: str = "night") -> dict:
-    """Compose the sheet and its report from the kernel's views and measurements (pure Python)."""
+         theme: str = "night", threads: dict | None = None) -> dict:
+    """Compose the sheet and its report from the kernel's views and measurements (pure Python). threads: {feature
+    id: {"size": "M3", "pitch", "depth"}} for tapped holes, so their diameter is written as the thread."""
     from . import dims as D
     from .. import iso286
     from . import sheet as SH
@@ -190,8 +273,10 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
     rows = D.bind(params, values, cands, raw.get("perturbed"))
     binding = {r["param"]: r for r in rows}
     plan = D.choose(cands, rows, spec.get("holes") or "baseline")
+    stated = bool(spec.get("general"))
     gen = spec.get("general") or "m"
     geo = spec.get("geometric") or "K"
+    units = spec.get("units") or "mm"
     problems = validate_spec(spec)
     if problems:
         raise DrawingError("The drawing spec cannot be used: " + "; ".join(problems))
@@ -209,6 +294,30 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
                             "candidate": c["id"], "source": lim["source"]})
         if not any(p["id"] == c["id"] for p in plan):
             plan.append({**c, "param": None, "binding": "model"})
+    given_tol, tol_report = {}, []
+    for t in spec.get("tolerances") or []:
+        cid = (binding.get(t["param"]) or {}).get("candidate") if t.get("param") else str(t["dim"]).removeprefix("dim_")
+        c = next((c for c in cands if c["id"] == cid), None) if cid else None
+        if c is None:
+            raise DrawingError(f"tolerance on {t.get('param') or t.get('dim')}: no size on the drawing is "
+                               + ("bound to that parameter" if t.get("param") else "that dimension"),
+                               "Use a param the report binds, or a dimension id from the report.")
+        tv = t["tol"]
+        lo, hi = (-abs(float(tv)), abs(float(tv))) if isinstance(tv, (int, float)) else (float(tv[0]), float(tv[1]))
+        given_tol[c["id"]] = (lo, hi)
+        tol_report.append({"candidate": c["id"], "param": t.get("param"), "lower": lo, "upper": hi})
+        if not any(q["id"] == c["id"] for q in plan):
+            plan.append({**c, "param": None, "binding": "model"})
+    for q in plan:
+        if q["id"] in given_tol and q["id"] not in fits_by_dim:
+            q["_tol"] = given_tol[q["id"]]
+        q["_units"] = units
+        if q.get("kind") == "diameter" and q.get("inner") and threads:
+            th = [threads.get(f) for f in q.get("features") or []]
+            if th and all(th) and len({x["size"] for x in th}) == 1 and all(
+                    abs(float(x.get("drill") or q["value"]) - q["value"]) < 0.02 for x in th):
+                depths = {x.get("depth") or 0 for x in th}
+                q["_thread"] = {**th[0], "depth": depths.pop() if len(depths) == 1 else None}
     ann = {"fits_by_dim": fits_by_dim, "datum": [], "gdt": [], "surface": []}
     for d in spec.get("datums") or []:
         geo_f = resolve(d["at"], m, binding, cands)
@@ -221,13 +330,20 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
         geo_f = resolve(s["at"], m, binding, cands)
         ann["surface"].append({**{k: v for k, v in s.items() if k != "at"}, "id": s.get("id") or f"s{i + 1}",
                                "faces": [x["face"] for x in geo_f], "_faces_geo": geo_f})
-    notes = [f"General tolerances ISO 2768-{gen}{geo}"] + [str(n) for n in spec.get("notes") or []]
+    # the general tolerance is written only when it is stated: an unstated class is not a requirement of the part
+    notes = ([f"General tolerances ISO 2768-{gen}{geo}"] if stated else []) \
+        + (["Dimensioning and tolerancing per ASME Y14.5-2018"] if spec.get("standard") == "asme" else []) \
+        + (["Dimensions in inches"] if units == "inch" else []) + [str(n) for n in spec.get("notes") or []]
     ann["notes"] = notes
-    title = {**title, "tolerance": STD.tolerance_note(gen, geo)}
+    title = {**title, "tolerance": STD.tolerance_note(gen, geo) if stated else ""}
     places = SH.decimals_for(gen)                 # the drawing's precision rule: sizes written to 0.01 mm (2768-f/m)
     for d in plan:
         d["_decimals"] = places
-    sc = SH.compose(raw, plan, ann, title, sheet, projection, theme, cands=cands)
+    fixed = tuple(int(x) for x in str(spec["scale"]).split(":")) if spec.get("scale") else None
+    try:
+        sc = SH.compose(raw, plan, ann, title, sheet, projection, theme, cands=cands, scale=fixed)
+    except ValueError as e:
+        raise DrawingError(str(e), "Give a smaller scale, a larger sheet, or leave scale out.") from None
     sc["title"] = title.get("title", "Drawing")
     comp = D.completeness(rows)
     placed = [g["meta"] for g in _groups(sc, "dimension")]
@@ -236,22 +352,32 @@ def make(raw: dict, params: list, values: dict, spec: dict, title: dict, sheet: 
         mt = g["meta"]
         dims_report.append({"id": g["id"], "text": mt["text"], "value": mt["value"], "kind": mt["kind"], "view": mt["view"],
                             "param": mt["param"], "binding": mt["binding"], "feature": mt["feature"],
-                            "tolerance": _tol_of(mt, gen), "decimals": 3 if mt.get("fit") else places})
+                            "tolerance": _tol_of(mt, gen, stated, given_tol.get(g["id"][4:])),
+                            "decimals": 3 if mt.get("fit") else places,
+                            **({"thread": mt["thread"]} if mt.get("thread") else {})})
         # "value" is the size measured on the B-rep, "text" what the sheet writes (rounded to "decimals")
     report = {"completeness": comp, "bindings": rows, "dimensions": dims_report, "fits": fits_report,
               "overlaps": SH.overlaps(sc), "unplaced": sc["unplaced"], "scale": sc["scale"], "sheet": sheet,
-              "projection": projection, "general_tolerance": {"class": f"{gen}{geo}", "stated": bool(spec.get("general")),
-                                                              "standard": "ISO 2768-1/-2"},
+              "projection": projection, "general_tolerance": {"class": f"{gen}{geo}" if stated else None,
+                                                              "stated": stated, "standard": "ISO 2768-1/-2",
+                                                              **({} if stated else {"note": "not stated: no general "
+                                                                  "tolerance is written on the sheet or in PMI"})},
+              "units": units, "standard": spec.get("standard") or "iso", "tolerances": tol_report,
+              "scale_stated": bool(fixed),
               "annotations": {"datums": len(ann["datum"]), "gdt": len(ann["gdt"]), "surface": len(ann["surface"])},
               "fits_sheet": sc["fits_sheet"], "placed": len(placed), "dropped": sc["dropped"]}
     return {"sheet": sc, "report": report, "annotations": ann, "plan": plan, "cands": cands}
 
 
-def _tol_of(meta: dict, gen: str) -> dict:
+def _tol_of(meta: dict, gen: str, stated: bool = True, given=None) -> dict:
     from . import standards as STD
     if meta.get("fit"):
         f = meta["fit"]
         return {"kind": "fit", "class": f["class"], "upper": f["upper_um"] / 1000, "lower": f["lower_um"] / 1000}
+    if given:
+        return {"kind": "given", "upper": given[1], "lower": given[0]}
+    if not stated:
+        return {"kind": "none", "why": "no general tolerance stated (spec general=f|m|c|v states one)"}
     try:
         if meta["kind"] == "radius":
             t = STD.general_break(meta["value"], gen)
@@ -288,7 +414,7 @@ def pmi_annotations(made: dict) -> list:
             row.update(type="linear", faces=[a["face"]], faces2=[b["face"]])
         else:
             continue
-        if tol.get("kind") in ("fit", "general"):
+        if tol.get("kind") in ("fit", "general", "given"):
             row.update(upper=round(tol["upper"], 6), lower=round(tol["lower"], 6))
         if tol.get("kind") == "fit":
             row["fit"] = tol["class"]
@@ -297,6 +423,31 @@ def pmi_annotations(made: dict) -> list:
         out.append({"kind": "datum", "letter": a["letter"], "faces": a["faces"]})
     for a in made["annotations"]["gdt"]:
         out.append({"kind": "gdt", **{k: v for k, v in a.items() if not k.startswith("_")}})
+    return out
+
+
+def pmi_omitted(made: dict) -> list:
+    """The drawing's dimensions that PMI does not carry, each with why: an overall extent (it has no faces of its
+    own to attach to) and a hole pitch (between axes, not faces), and a thread written only as its drill."""
+    by = {c["id"]: c for c in made["cands"]}
+    out = []
+    for d in made["report"]["dimensions"]:
+        c = by.get(d["id"][4:])
+        if c is None:
+            why = "not a measured size"
+        elif not c.get("faces"):
+            why = "an overall extent: no face of its own to attach PMI to"
+        elif c["kind"] == "pitch":
+            why = "a pitch between hole axes: AP242 PMI here attaches to faces, not axes"
+        elif c["kind"] == "linear" and not c.get("planes"):
+            why = "a location with no pair of planes to attach to"
+        elif c["kind"] not in ("diameter", "radius", "linear"):
+            why = f"a {c['kind']} size has no PMI type here"
+        else:
+            if d.get("thread"):
+                out.append({"id": d["id"], "text": d["text"], "why": "the thread travels as its drill diameter only"})
+            continue
+        out.append({"id": d["id"], "text": d["text"], "why": why})
     return out
 
 
@@ -404,8 +555,9 @@ def _resolve(st, p: dict, n, sheet, projection):
     from . import standards as STD
     r = st.rev(p, n)
     spec = merged_spec(st, p, r["n"])
-    sheet = sheet or spec.get("sheet") or "A3"
-    projection = projection or spec.get("projection") or "first"
+    sheet = sheet or spec.get("sheet") or ("ANSI B" if spec.get("standard") == "asme" and "ANSI B" in STD.SHEETS
+                                           else "A3")
+    projection = projection or spec.get("projection") or ("third" if spec.get("standard") == "asme" else "first")
     if sheet not in STD.SHEETS:
         raise DrawingError(f"sheet must be one of {', '.join(STD.SHEETS)}")
     if projection not in STD.PROJECTIONS:
@@ -455,7 +607,7 @@ def build(st, p: dict, n: int | None = None, sheet: str | None = None, projectio
     recipe = st.recipe(p, r["n"])
     title = _title(st, p, r, raw["measure"].get("volume"))
     made = make(raw, _params(recipe), r["values"], spec, {k: v for k, v in title.items() if not k.startswith("_")},
-                sheet, projection, theme)
+                sheet, projection, theme, threads=tapped_holes(st, p, r))
     out_dir.mkdir(parents=True, exist_ok=True)
     base = f"{p['id']}_r{r['n']:02d}_{sheet.replace(' ', '')}"
     files = {}
@@ -487,6 +639,7 @@ def build(st, p: dict, n: int | None = None, sheet: str | None = None, projectio
         res["not_written"] = {f: "drawn by Qt, which this install does not have (pip install 'form-studio[app]')"
                               for f in without_qt}
     (out_dir / "pmi_annotations.json").write_text(json.dumps(pmi_annotations(made)), encoding="utf-8")
+    (out_dir / "pmi_omitted.json").write_text(json.dumps(pmi_omitted(made)), encoding="utf-8")
     meta.write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
 
@@ -545,13 +698,43 @@ def export_pmi(st, p: dict, n: int | None = None, sheet: str | None = None) -> d
                 path=str(path), annotations=ann)
     written = _sig_written(st, p, r, gk, ann, out)
     rows = pmi.compare(written, out["read_back"])
+    om = Path(d["dir"]) / "pmi_omitted.json"
+    omitted = json.loads(om.read_text(encoding="utf-8")) if om.is_file() else []
     res = {"path": str(path), "schema": out["read_back"]["schema"], "rows": rows,
            "written": len(ann), "passed": sum(x["status"] == "PASS" for x in rows),
+           "drawing_dimensions": len(d["report"]["dimensions"]), "omitted": omitted,
            "read_back": {k: len(v) for k, v in out["read_back"].items() if isinstance(v, list)},
            "note": "Fit classes travel as their limits (a size range); OCCT's AP242 writer does not keep the class "
-                   "name, so it is listed in the drawing, not read from the file."}
+                   "name, so it is listed in the drawing, not read from the file. Each frame's datums are compared in "
+                   "order (primary, secondary, tertiary) with their material modifiers. omitted lists the drawing's "
+                   "sizes the file does not carry, and why."}
     (Path(d["dir"]) / "pmi_check.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
+
+
+def tapped_holes(st, p: dict, r: dict) -> dict:
+    """{feature id: {"size", "pitch", "drill", "depth"}} for the tapped holes of a feature design (a hole whose
+    standard is tapped). Empty for a design written another way: the drawing then says only what it measures."""
+    try:
+        from .. import featureprog, feature_repick, parts
+        src = st.source_text(p, r["n"]) or ""
+        if not featureprog.is_feature_design(src):
+            return {}
+        out = {}
+        for fid in featureprog.feature_ids(src):
+            try:
+                o = feature_repick.options(src, fid, r["values"])
+            except Exception:  # noqa: BLE001  (a feature the reader does not follow: not a tapped hole it knows)
+                continue
+            if not o or o.get("kind") != "hole" or o.get("standard") != "tapped":
+                continue
+            size = parts._size(str(o.get("size") or ""))
+            drill = r["values"].get(f"{fid}_d") or (parts.TAP_DRILL.get(size) or [None])[0]
+            out[fid] = {"size": size, "pitch": parts.PITCH.get(size), "drill": drill,
+                        "depth": float(r["values"].get(f"{fid}_depth") or 0.0)}
+        return out
+    except Exception:  # noqa: BLE001  (no source to read: no thread is claimed)
+        return {}
 
 
 def _sig_written(st, p, r, gk, ann, out):

@@ -26,6 +26,19 @@
 - One way to add or change a feature in code: edit_design with an insert or replace op. add_feature(kind="code") and update_design(feature=, code=) run that same op, with the same checks and the same build, and the guides use edit_design.
 - A design's solids count follows its features' parts= even when the first feature does not say parts= (it counts as one body). Suppressing, restoring or moving a feature no longer needs a hand edit of `solids = N`, and preflight's parts check no longer refuses such a design.
 - The advice that a feature label joins several operations is given once, when it first appears, not with every later edit. preflight="warn" over errors is written to a local review log, so false positives get fixed, and the refusal says a correct design never needs it.
+### Nothing given is dropped, nothing unfinished passes
+
+- tolerance_stack refuses a tolerances= or dist= key that names no parameter of the design (a typo used to leave that size on an assumed ISO 2768-m tolerance while a Cpk was still reported), and a "part:param" whose part is not in the design. A key whose parameter does not move the gap is listed in tolerances_unused. A size outside the ISO 2768 table is refused instead of taking a zero tolerance.
+- commit_change refuses provenance for a parameter the design does not have and any key it does not read, and keeps a provenance "tolerance" (±t or [lower, upper]), which tolerance_stack uses before sigma.
+- drawing: spec sheet and projection now win over the defaults (an argument still wins over both); a corrected frame, fit, surface or datum replaces the earlier one instead of standing beside it; unknown spec keys are refused by name; kind="assembly" takes sheet and projection from spec and refuses the rest. A tapped hole is written as its thread ("M3, drill Ø2.5 depth 6"), not a bare Ø2.5. New: a size's own tolerance, a stated scale, inch units, and standard "asme" (third angle, ANSI B, the Y14.5 note). The ISO 2768 note and title-block tolerance are written only when a class is stated.
+- export_pmi keeps each frame's datums in order with their M/L modifiers and compares them in order, and returns omitted (overall extents, hole pitches) with the drawing's dimension count. A file holding geometric tolerances but no dimension had them written in metres (0.05 read back as 50); its units are mm now.
+- ISO 286: c (H11/c11, C11/h11) and j5-j7 (H7/j6) from the published tables.
+- STEP exports name each part (the assembly's labels, or the design's name) and carry each part's colour when its faces share one look.
+- motion_study uses gravity as given in m/s² (the Moon's -1.62 ran at 9.81), refuses driver keys it would drop ("start"/"end" on a ramp, typos, two ways of driving at once), and a clearance check cut short by budget_s is UNPROVEN, never PASS.
+- texture on a design refuses features= ids the design does not have, masks that cover nothing, and a texture too fine for the export's triangle budget (with the scale that fits), before any revision is made.
+- set_part_print refuses a part id the design does not have.
+- robot_files: limits= names real moving joints and known keys, takes damping and friction (URDF dynamics, MJCF damping and frictionloss), and flags a missing velocity as well as a missing effort.
+- linkage_synthesis reads a pose's "deg" as its angle (it was solved at 0) and refuses other keys.
 
 ### Boards and their enclosures
 

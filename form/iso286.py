@@ -16,14 +16,18 @@ How each number is made (ISO 286-1:2010, Annex A):
 - Fundamental deviations by the Annex formulas: d = -16 D^0.44, e = -11 D^0.41, f = -5.5 D^0.41, g = -2.5 D^0.34,
   h = 0; k = +0.6 cbrt(D) (IT4 to IT7, else 0), m = IT7 - IT6, n = +5 D^0.34, p = IT7 + 0 to 5, r = sqrt(p * s),
   s = IT8 + 1 to 4 (up to 50 mm) or IT7 + 0.4 D, t = IT7 + 0.63 D, u = IT7 + D.
-- Holes: EI = -es for D to H; ES = -ei for K to U, plus delta = ITn - IT(n-1) for K, M, N up to IT8 and P to U up to
+- c (es) and j (ei, grades 5 to 7) are taken from the ISO 286-2 tables outright (C_ES, J_EI below): the c formula
+  does not reproduce the table, and j has no formula. C holes: EI = -es (H11/C11 with c11 and C11/h11 are the loose
+  running fits). J holes are not tabulated here: use JS.
+- Holes: EI = -es for C to H; ES = -ei for K to U, plus delta = ITn - IT(n-1) for K, M, N up to IT8 and P to U up to
   IT7 (the delta rule); JS and js are +-IT/2.
 
 ISO 286-1 says its tables govern, and in a few cells the table is not the bare formula rounded (the 1 to 3 mm step
 is tabulated outright, and some cells keep the older ISA rounding). Those cells are listed below in PUBLISHED with
 their table value, and every value says how it was obtained ("formula" or "table"). tests/test_drawing.py
 checks every cell against the published ISO 286-2 values: formula where the list is silent, table where it speaks.
-Sizes: 1 to 500 mm (r, s, t, u: up to 180 mm, the range the tests verify against the published table).
+Sizes: 1 to 500 mm (r, s, t, u: up to 180 mm, the range the tests verify against the published table). Grades IT5
+to IT11; shaft letters c, d, e, f, g, h, js, j, k, m, n, p, r, s, t, u and the matching holes (no J: use JS).
 
 The published values themselves, as printed for one size step each, are kept at the end (IT, SHAFT_ES, SHAFT_EI,
 from wave A's tables): the tests compare the formulas with them, and they are never what a limit is computed from.
@@ -75,9 +79,28 @@ PUBLISHED: dict[tuple, int] = {
     ("dev", "u", 6): 23, ("dev", "u", 10): 28, ("dev", "u", 14): 33, ("dev", "u", 18): 33, ("dev", "u", 120): 144,
 }
 
-SHAFT_UPPER = ("d", "e", "f", "g", "h")           # these letters give es (upper deviation, <= 0)
+SHAFT_UPPER = ("c", "d", "e", "f", "g", "h")      # these letters give es (upper deviation, <= 0)
 SHAFT_LOWER = ("k", "m", "n", "p", "r", "s", "t", "u")
-LETTERS = SHAFT_UPPER + ("js",) + SHAFT_LOWER
+LETTERS = SHAFT_UPPER + ("js", "j") + SHAFT_LOWER
+
+# ISO 286-2 tables, as printed (µm). c: es per size step (upper bound mm; above 30 mm the finer steps). j: ei per
+# grade and main step (j is defined only by the table, for grades 5, 6 and 7).
+C_ES = ((3, -60), (6, -70), (10, -80), (18, -95), (30, -110), (40, -120), (50, -130), (65, -140), (80, -150),
+        (100, -170), (120, -180), (140, -200), (160, -210), (180, -230), (200, -240), (225, -260), (250, -280),
+        (280, -300), (315, -330), (355, -360), (400, -400), (450, -440), (500, -480))
+J_EI = {5: (-2, -2, -2, -3, -4, -5, -7, -9, -11, -13, -16, -18, -20),
+        6: (-2, -2, -2, -3, -4, -5, -7, -9, -11, -13, -16, -18, -20),
+        7: (-4, -4, -5, -6, -8, -10, -12, -15, -18, -21, -26, -28, -32)}
+
+
+def _table_dev(letter: str, d: float, grade: int) -> int:
+    """c and j: the printed table's deviation for nominal size d."""
+    _step(d)
+    if letter == "c":
+        return next(v for hi, v in C_ES if d <= hi)
+    if grade not in J_EI:
+        raise FitError(f"j{grade} is not tabulated (ISO 286-2 gives j5, j6 and j7)", "Use j5-j7, or js.", ["fit"])
+    return J_EI[grade][next(i for i, hi in enumerate(MAIN[1:]) if d <= hi)]
 INTER_LETTERS = ("r", "s", "t", "u")
 STARTS = {"t": 24}                                 # t is defined from 24 mm
 
@@ -212,9 +235,12 @@ def dev_round(letter: str, raw: float) -> int:
 
 
 def deviation(letter: str, d: float, grade: int = 7) -> dict:
-    """The fundamental deviation of a shaft letter (µm): es for d..h, ei for k..u, with how it was obtained."""
+    """The fundamental deviation of a shaft letter (µm): es for c..h, ei for j and k..u, with how it was obtained."""
     if letter not in LETTERS or letter == "js":
         raise FitError(f"shaft deviation {letter!r} is not computed here (use one of {', '.join(LETTERS)})")
+    if letter in ("c", "j"):
+        return {"um": _table_dev(letter, d, grade), "formula_um": None, "how": "table",
+                "which": "es" if letter == "c" else "ei"}
     lo, hi = _step(d, INTER if letter in INTER_LETTERS else MAIN)
     um = _dev_um(letter, d, grade)
     how = "table" if ("dev", letter, hi) in PUBLISHED else "formula"
@@ -249,6 +275,8 @@ def limits(cls: str, d: float) -> dict:
     hows = [t["how"]]
     if low == "js":
         up, lo_ = T / 2, -T / 2
+    elif low == "j" and hole:
+        raise FitError(f"{letter}{grade} holes are not tabulated here", "Use JS (symmetric) or K.", ["fit"])
     elif not hole:
         dv = deviation(low, d, grade)
         hows.append(dv["how"])
@@ -257,7 +285,7 @@ def limits(cls: str, d: float) -> dict:
         else:
             up, lo_ = dv["um"] + T, dv["um"]
     else:
-        if low in SHAFT_UPPER:                       # D..H: EI = -es
+        if low in SHAFT_UPPER:                       # C..H: EI = -es
             dv = deviation(low, d, grade)
             hows.append(dv["how"])
             lo_ = -dv["um"]

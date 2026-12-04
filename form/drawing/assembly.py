@@ -621,7 +621,8 @@ def assembly_sheet(raw: dict, its: list, title: dict, sheet="A3", projection="fi
     for d in plan:                                   # the drawing's precision rule (sheet.decimals_for)
         d["_decimals"] = SH.decimals_for(str(title.get("_general", "mK"))[:1].lower())
     ann = {"fits_by_dim": {}, "datum": [], "gdt": [], "surface": [],
-           "notes": [f"General tolerances ISO 2768-{title.get('_general', 'mK')}", "Item references ISO 6433"]}
+           "notes": ([f"General tolerances ISO 2768-{title['_general']}"] if title.get("_general") else [])
+           + ["Item references ISO 6433"]}       # an unstated general class is not written as a requirement
     reserve = ROW_H * (len(its) + 1)
     sc = SH.compose(a, plan, ann, title, sheet, projection, theme, details=[], cands=cands, reserve=reserve, pad=PAD,
                     keep_share=0.0)   # an assembly keeps its scale: the interface sizes are the first to go
@@ -697,7 +698,7 @@ def make_sheets(raw: dict, title: dict, sheet: str = "A3", projection: str = "fi
     n_sheets = 1 + (sum(1 for it in its if raw["parts"][it["_index"]].get("raw")) if details else 0)
     number = title.get("number") or ""
     t1 = {**title, "type": "Assembly drawing", "sheet": f"1/{n_sheets}"}
-    t1["tolerance"] = t1.get("tolerance") or "ISO 2768-mK"
+    t1["tolerance"] = t1.get("tolerance") or ""
     t1c = {k: v for k, v in t1.items() if not k.startswith("_")}
     asm = assembly_sheet(raw, its, t1c, sheet, projection, theme, params, values)
     # the parts list and the balloons take room beside the views: when the assembly comes out below the scale that

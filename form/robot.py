@@ -164,7 +164,7 @@ def urdf(spec, mdl, inertial: dict, meshes: dict, name: str, limits: dict | None
             ET.SubElement(g, "mesh", filename=c, scale="0.001 0.001 0.001")
     jd = {j.id: j for j in spec.joints}
 
-    def add_joint(jname, kind, parent_link, child_link, xyz, axis=None, lim=None, mimic=None):
+    def add_joint(jname, kind, parent_link, child_link, xyz, axis=None, lim=None, mimic=None, dyn=None):
         el = ET.SubElement(rob, "joint", name=jname, type=kind)
         ET.SubElement(el, "parent", link=parent_link)
         ET.SubElement(el, "child", link=child_link)
@@ -175,6 +175,8 @@ def urdf(spec, mdl, inertial: dict, meshes: dict, name: str, limits: dict | None
             ET.SubElement(el, "limit", **{k: _f(v) for k, v in lim.items()})
         if mimic is not None:
             ET.SubElement(el, "mimic", **mimic)
+        if dyn:
+            ET.SubElement(el, "dynamics", **{k: _f(v) for k, v in dyn.items()})
         return el
 
     for pid in mdl["order"]:
@@ -190,6 +192,7 @@ def urdf(spec, mdl, inertial: dict, meshes: dict, name: str, limits: dict | None
             continue
         lm = limits.get(j.id) or {}
         eff, vel = float(lm.get("effort", 0.0)), float(lm.get("velocity", 0.0))
+        dyn = {k: float(lm[k]) for k in ("damping", "friction") if lm.get(k) is not None}
         lo, hi = j.range
         mim = None
         c = _mimic(spec, j.id)
@@ -202,13 +205,14 @@ def urdf(spec, mdl, inertial: dict, meshes: dict, name: str, limits: dict | None
         if j.kind == "hinge":
             if hi - lo >= 360 - 1e-9:
                 add_joint(_name(j.id), "continuous", pl, _name(pid), xyz, j.axis,
-                          {"effort": eff, "velocity": vel}, mim)
+                          {"effort": eff, "velocity": vel}, mim, dyn)
             else:
                 add_joint(_name(j.id), "revolute", pl, _name(pid), xyz, j.axis,
-                          {"lower": math.radians(lo), "upper": math.radians(hi), "effort": eff, "velocity": vel}, mim)
+                          {"lower": math.radians(lo), "upper": math.radians(hi), "effort": eff, "velocity": vel}, mim,
+                          dyn)
         elif j.kind == "slide":
             add_joint(_name(j.id), "prismatic", pl, _name(pid), xyz, j.axis,
-                      {"lower": lo / 1000, "upper": hi / 1000, "effort": eff, "velocity": vel}, mim)
+                      {"lower": lo / 1000, "upper": hi / 1000, "effort": eff, "velocity": vel}, mim, dyn)
         elif j.kind == "cylindrical":
             mid = f"{_name(pid)}__cyl"
             ET.SubElement(rob, "link", name=mid)
@@ -317,18 +321,23 @@ def mjcf(spec, mdl, inertial: dict, meshes: dict, name: str, limits: dict | None
         if j is not None and j.kind != "fixed":
             lo, hi = j.range
             ax = _v(_unit(j.axis))
+            lm = limits.get(j.id) or {}
+            dkw = {**({"damping": _f(lm["damping"])} if lm.get("damping") is not None else {}),
+                   **({"frictionloss": _f(lm["friction"])} if lm.get("friction") is not None else {})}
             if j.kind == "hinge":
                 kw = {"range": _v([math.radians(lo), math.radians(hi)])} if hi - lo < 360 - 1e-9 else {"limited": "false"}
-                ET.SubElement(b, "joint", name=_name(j.id), type="hinge", axis=ax, pos="0 0 0", **kw)
+                ET.SubElement(b, "joint", name=_name(j.id), type="hinge", axis=ax, pos="0 0 0", **kw, **dkw)
             elif j.kind == "slide":
-                ET.SubElement(b, "joint", name=_name(j.id), type="slide", axis=ax, pos="0 0 0", range=_v([lo / 1000, hi / 1000]))
+                ET.SubElement(b, "joint", name=_name(j.id), type="slide", axis=ax, pos="0 0 0",
+                              range=_v([lo / 1000, hi / 1000]), **dkw)
             elif j.kind == "cylindrical":
-                ET.SubElement(b, "joint", name=_name(j.id), type="hinge", axis=ax, pos="0 0 0", range=_v([math.radians(lo), math.radians(hi)]))
+                ET.SubElement(b, "joint", name=_name(j.id), type="hinge", axis=ax, pos="0 0 0",
+                              range=_v([math.radians(lo), math.radians(hi)]), **dkw)
                 ET.SubElement(b, "joint", name=f"{_name(j.id)}__slide", type="slide", axis=ax, pos="0 0 0",
-                              range=_v([j.range2[0] / 1000, j.range2[1] / 1000]))
+                              range=_v([j.range2[0] / 1000, j.range2[1] / 1000]), **dkw)
             elif j.kind == "ball":
                 ET.SubElement(b, "joint", name=_name(j.id), type="ball", pos="0 0 0",
-                              range=_v([0, math.radians(max(abs(lo), abs(hi)))]))
+                              range=_v([0, math.radians(max(abs(lo), abs(hi)))]), **dkw)
         ms = meshes.get(pid) or {}
         if ms.get("visual"):
             ET.SubElement(b, "geom", name=f"{_name(pid)}_visual", type="mesh", mesh=f"{_name(pid)}_visual",
@@ -441,12 +450,46 @@ def _limit_rows(spec, limits: dict) -> list:
     bad = [j.id for j in spec.joints if j.kind != "fixed" and not j.range[0] < j.range[1]]
     rows = [_row("robot_limits", "Joint limits are ordered", "FAIL" if bad else "PASS",
                  ("lower >= upper: " + ", ".join(bad)) if bad else "lower < upper on every moving joint.")]
-    unset = [j.id for j in spec.joints if j.kind != "fixed" and not (limits.get(j.id) or {}).get("effort")]
+    unset = []
+    for j in spec.joints:
+        if j.kind == "fixed":
+            continue
+        miss = [k for k in ("effort", "velocity") if not (limits.get(j.id) or {}).get(k)]
+        if miss:
+            unset.append(f"{j.id} ({' and '.join(miss)})")
     if unset:
         rows.append(_row("robot_effort", "Effort and velocity limits are stated", "WARN",
                          "Not known from the design, written as 0 (a placeholder a controller must not use): "
                          + ", ".join(unset) + ". Pass limits={joint: {\"effort\": N·m or N, \"velocity\": rad/s or m/s}}."))
     return rows
+
+
+LIMIT_KEYS = ("effort", "velocity", "damping", "friction")
+
+
+def check_limits(spec, limits) -> dict:
+    """limits={joint: {"effort", "velocity", "damping", "friction"}}: every joint a moving joint of the design, every
+    key one the files carry, every value a number >= 0 (effort and velocity > 0). Anything else is refused by name:
+    a limit that names no joint would leave that joint at 0 while the files read as complete."""
+    from .strict import strict_keys, strict_positive
+    from .studio import StudioError
+    if limits is None:
+        return {}
+    if not isinstance(limits, dict):
+        raise StudioError("limits is {joint id: {effort, velocity, damping, friction}}.")
+    moving = [j.id for j in spec.joints if j.kind != "fixed"]
+    out = {}
+    for jid, lm in limits.items():
+        if jid not in moving:
+            import difflib
+            near = difflib.get_close_matches(str(jid), moving, n=1, cutoff=0.5)
+            raise StudioError(f"limits: “{jid}” is not a moving joint of this design"
+                              + (f" (did you mean “{near[0]}”?)" if near else "") + "; nothing was written.",
+                              "Moving joints: " + (", ".join(moving) or "none") + ".")
+        lm = strict_keys(lm, LIMIT_KEYS, f"limits[{jid!r}]")
+        out[jid] = {k: strict_positive(v, f"limits[{jid!r}].{k}", allow_zero=k in ("damping", "friction"))
+                    for k, v in lm.items()}
+    return out
 
 
 # ── validation by parsers ────────────────────────────────────────────────────────────────────────────────────────
@@ -632,6 +675,11 @@ def write(st, p: dict, collision: str = "auto", assume_material: str | None = No
     from .studio import H, StudioError
     if collision not in ("auto", "coacd", "hull", "box"):
         raise StudioError("collision is auto, coacd, hull or box.")
+    if limits:
+        try:
+            limits = check_limits(motion._spec(st.view(p, rev)), limits)
+        except motion.MotionError as e:
+            raise StudioError(str(e)) from None
     r = st.rev(p, rev)
     gk = st.keys(p, r["n"])["geometry"]
     mats = sorted(((k, (v or {}).get("material")) for k, v in (p.get("parts") or {}).items() if isinstance(v, dict)), key=str)
@@ -730,7 +778,8 @@ def write(st, p: dict, collision: str = "auto", assume_material: str | None = No
                                     "density_source": inertial[pid]["density_source"], "why": inertial[pid]["why"]}
                                    if pid in inertial else None)} for pid in mdl["order"]],
            "checks": checks, "validation": val, "srdf_never": {"pairs": [list(x) for x in never], "poses_sampled": done},
-           "notes": unotes + mnotes + (["Effort and velocity are not known from the design."] if not limits else []),
+           "notes": unotes + mnotes + (["Effort and velocity are not known from the design: written as 0 (pass "
+                                         "limits=)."] if not limits else []),
            "seconds": round(time.perf_counter() - t0, 2)}
     res["text"] = text(res)
     tmpm = meta.with_name("robot.json.tmp")

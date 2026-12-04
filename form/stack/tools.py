@@ -69,10 +69,13 @@ def register_tools(mcp, studio, run_async, RO, RW, origin, progress_reporter=Non
         along the direction (seats: opposite faces; radial fits: a pin square to it, whose clearance is a float), each
         part's link between the faces it is entered and left by, and d(link)/d(parameter) per part by finite
         differences on the rebuilt CAD (so angles count). Tolerances, first that applies: tolerances= ({param: ±t |
-        [lower, upper]}, or "part:param"), the drawing's ISO 286 fits, the parameter's provenance sigma, the drawing's
-        ISO 2768 class, the process (printed: printer calibration, else FDM ±0.2 mm assumed), else ISO 2768-m assumed;
+        [lower, upper] | {"lower", "upper"}}, or "part:param"), the drawing's ISO 286 fits, the parameter's provenance
+        tolerance, then its sigma (±3 sigma), the drawing's ISO 2768 class, the process (printed: printer calibration,
+        else FDM ±0.2 mm assumed), else ISO 2768-m assumed (a size outside the ISO 2768 table is refused: give it its
+        own); a tolerances= or dist= key that names no parameter, or a part not in the design, is refused before
+        anything is built, and one whose parameter does not move this gap is listed in tolerances_unused;
         declared position and profile tolerances on faces of the loop are converted (±zone/2 along the gap). dist:
-        {id: normal | uniform} (default normal at ±3 sigma = tolerance; assumed ones uniform). spec: [LSL, USL] of
+        {param | "part:param" | "float:a/b": normal | uniform} (default normal at ±3 sigma = tolerance; assumed ones uniform). spec: [LSL, USL] of
         the gap (default LSL 0, assumed). t_min, t_max (°C): the gap over a temperature span from each part's sourced
         expansion (alpha={part: 1/K} for a part without one; never assumed). Returns the gap and its loop (closure),
         contributors with evidence and rule, worst case, RSS, Monte Carlo (seeded) with histogram, Cpk and share out

@@ -16,6 +16,16 @@ from __future__ import annotations
 
 import math
 
+DATUM_MODS = {"M": "MaximumMaterialRequirement", "L": "LeastMaterialRequirement"}
+
+
+def datum_ref(d) -> tuple[str, str]:
+    """("A", "M") from "AM": a frame's datum reference, its letter and material modifier (M or L; "" for none)."""
+    d = str(d)
+    letter = d.rstrip("MLP")
+    return letter, d[len(letter):]
+
+
 DIM_TYPES = {"diameter": "Size_Diameter", "radius": "Size_Radius", "thickness": "Size_Thickness",
              "linear": "Location_LinearDistance", "angle": "Size_Angular"}
 
@@ -69,24 +79,34 @@ def write(shape, path: str, annotations: list) -> list:
             sub[i] = st.AddSubShape(root, faces[i].wrapped)
         return sub[i]
 
+    from OCP.XCAFDimTolObjects import XCAFDimTolObjects_DatumSingleModif
     out, datums = [], {}
-    order = []
-    for a in annotations:
-        for d in a.get("datums") or ():
-            letter = str(d).rstrip("MLP")
-            if letter not in order:
-                order.append(letter)
     for a in annotations:
         if a["kind"] != "datum":
             continue
         dl = dt.AddDatum()
         o = XCAFDimTolObjects_DatumObject()
         o.SetName(TCollection_HAsciiString(a["letter"]))
-        o.SetPosition(order.index(a["letter"]) + 1 if a["letter"] in order else 1)
+        o.SetPosition(1)
         XCAFDoc_Datum.Set_s(dl).SetObject(o)
         dt.SetDatum(_seq([lab(i) for i in a["faces"]]), dl)
-        datums[a["letter"]] = dl
+        datums[a["letter"]] = a["faces"]
         out.append({**a, "face_sig": [_face_sig(faces[i]) for i in a["faces"]]})
+
+    def frame_datum(letter: str, position: int, mods: str):
+        """One datum reference of one frame: its own label, so its place in the frame (primary, secondary,
+        tertiary) and its material modifier travel with that frame and no other."""
+        dl = dt.AddDatum()
+        o = XCAFDimTolObjects_DatumObject()
+        o.SetName(TCollection_HAsciiString(letter))
+        o.SetPosition(position)
+        for m in mods:
+            if m in DATUM_MODS:
+                o.AddModifier(getattr(XCAFDimTolObjects_DatumSingleModif,
+                                      "XCAFDimTolObjects_DatumSingleModif_" + DATUM_MODS[m]))
+        XCAFDoc_Datum.Set_s(dl).SetObject(o)
+        dt.SetDatum(_seq([lab(i) for i in datums[letter]]), dl)
+        return dl
     for a in annotations:
         if a["kind"] == "dimension":
             dl = dt.AddDimension()
@@ -128,11 +148,11 @@ def write(shape, path: str, annotations: list) -> list:
                 dt.SetGeomTolerance(_seq([lab(i) for i in a["faces"]]), gl)
             else:
                 dt.SetGeomTolerance(lab(a["faces"][0]), gl)
-            for d in a.get("datums") or ():
-                letter = str(d).rstrip("MLP")
+            for k, d in enumerate(a.get("datums") or ()):
+                letter, mods = datum_ref(d)
                 if letter not in datums:
                     raise ValueError(f"{a['type']} refers to datum {letter}, which is not declared on a face")
-                dt.SetDatumToGeomTol(datums[letter], gl)
+                dt.SetDatumToGeomTol(frame_datum(letter, k + 1, mods), gl)
             out.append({**a, "face_sig": [_face_sig(faces[i]) for i in a["faces"]]})
     w = STEPCAFControl_Writer()
     Interface_Static.SetCVal_s("write.step.schema", "AP242DIS")    # set after the writer exists: it resets statics
@@ -140,7 +160,22 @@ def write(shape, path: str, annotations: list) -> list:
     w.SetNameMode(True)
     if not w.Transfer(doc, STEPControl_AsIs) or w.Write(str(path)) != IFSelect_RetDone:
         raise RuntimeError("OCCT could not write the AP242 file")
+    _mm_units(path)
     return out
+
+
+_METRE = "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT($,.METRE.) )"
+_MM = "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) )"
+
+
+def _mm_units(path) -> None:
+    """Every length in this file is in mm. OCCT's writer gives a geometric tolerance a metre unit when the file holds
+    no dimension (0.05 mm read back as 50 mm); such a unit is made mm again, so the value means what was written."""
+    from pathlib import Path as _P
+    f = _P(path)
+    t = f.read_text(encoding="utf-8", errors="surrogateescape")
+    if _METRE in t:
+        f.write_text(t.replace(_METRE, _MM), encoding="utf-8", errors="surrogateescape")
 
 
 def read(path: str) -> dict:
@@ -211,9 +246,13 @@ def read(path: str) -> dict:
         o = XCAFDoc_GeomTolerance.Set_s(L).GetObject()
         ds = Seq()
         dt.GetDatumOfTolerLabels_s(L, ds)
-        names = []
+        refs = []
         for j in range(1, ds.Length() + 1):
-            names.append(XCAFDoc_Datum.Set_s(ds.Value(j)).GetObject().GetName().ToCString())
+            do = XCAFDoc_Datum.Set_s(ds.Value(j)).GetObject()
+            mods = "".join(k for k, v in DATUM_MODS.items()
+                           if any(m.name.endswith("_" + v) for m in _modifiers(do)))
+            refs.append((do.GetPosition(), do.GetName().ToCString() + mods))
+        names = [n for _pos, n in sorted(refs, key=lambda x: x[0])]
         tv = o.GetTypeOfValue().name.endswith("_Diameter")
         mr = o.GetMaterialRequirementModifier().name.rsplit("_", 1)[-1]
         out["gdt"].append({"type": rev_gt.get(o.GetType().name, o.GetType().name), "value": round(o.GetValue(), 6),
@@ -221,11 +260,27 @@ def read(path: str) -> dict:
                            "face_sig": shapes(L)})
     s = Seq()
     dt.GetDatumLabels(s)
+    seen = set()
     for i in range(1, s.Length() + 1):
         L = s.Value(i)
         o = XCAFDoc_Datum.Set_s(L).GetObject()
-        out["datums"].append({"letter": o.GetName().ToCString(), "face_sig": shapes(L)})
+        row = {"letter": o.GetName().ToCString(), "face_sig": shapes(L)}
+        k = (row["letter"], repr(row["face_sig"]))
+        if k not in seen:                    # each frame's reference has its own label: one datum feature each
+            seen.add(k)
+            out["datums"].append(row)
     return out
+
+
+def _modifiers(datum_obj) -> list:
+    try:
+        seq = datum_obj.GetModifiers()
+        return [seq.Value(i) for i in range(1, seq.Length() + 1)]
+    except Exception:  # noqa: BLE001  (an OCCT build whose sequence binding differs: no modifiers read)
+        try:
+            return list(datum_obj.GetModifiers())
+        except Exception:  # noqa: BLE001
+            return []
 
 
 def _same_face(a: dict, b: dict, tol: float = 1e-2) -> bool:
@@ -255,7 +310,7 @@ def compare(written: list, back: dict) -> list:
                     ok = False
             else:
                 ok = c["type"] == a["type"] and abs(c["value"] - float(a["value"])) < 1e-6 and \
-                    sorted(c["datums"]) == sorted(str(d).rstrip("MLP") for d in a.get("datums") or ()) and \
+                    list(c["datums"]) == [str(d) for d in a.get("datums") or ()] and \
                     bool(c["diameter"]) == bool(a.get("diameter")) and (c["modifier"] or None) == (a.get("modifier") or None)
             if not ok:
                 continue

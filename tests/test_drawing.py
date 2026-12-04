@@ -252,7 +252,7 @@ class Placement(unittest.TestCase):
         made = self.check(Box(30, 20, 10), [], {}, sheets=(("A4", "first"),))
         tb = scene.groups(made["sheet"], "title")[0]
         self.assertEqual(tb["meta"]["fields"].get("material", ""), "")
-        self.assertIn("ISO 2768-mK", tb["meta"]["fields"]["tolerance"])
+        self.assertNotIn("2768", tb["meta"]["fields"].get("tolerance", ""))      # no class stated: none written
 
 
 class PMIRoundTrip(unittest.TestCase):

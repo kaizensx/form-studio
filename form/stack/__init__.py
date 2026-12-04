@@ -116,6 +116,11 @@ def tolerance_of(param: str, part: str, value: float, unit: str, spec_obj, ctx: 
                 "dist": dist_req or "normal", "evidence": "specified", "source": lim["source"],
                 "rule": f"ISO 286 {lim['class']} at Ø{d:g} stated on the drawing" + (" (half: the parameter is a radius)" if scale != 1 else "")}
     prov = (ctx.get("provenance") or {}).get(param) or {}
+    if prov.get("tolerance") is not None:
+        lo, hi = _given(prov["tolerance"], unit)
+        return {"lower": lo, "upper": hi, "dist": dist_req or "normal", "evidence": prov.get("source", "specified"),
+                "source": "the parameter's provenance" + (f" ({prov['instrument']})" if prov.get("instrument") else ""),
+                "rule": "the tolerance recorded with the parameter's provenance"}
     if isinstance(prov.get("sigma"), (int, float)) and prov["sigma"] > 0:
         s = float(prov["sigma"])
         return {"lower": -3 * s, "upper": 3 * s, "dist": dist_req or "normal", "evidence": prov.get("source", "specified"),
@@ -148,8 +153,10 @@ def _iso2768(value: float, unit: str, cls: str, dist_req, stated: bool) -> dict:
             t = STD.general_linear(abs(value), cls)
             how = f"ISO 2768-{cls} linear, {abs(value):g} mm"
     except STD.StandardError as e:
-        return {"lower": 0.0, "upper": 0.0, "dist": "normal", "evidence": "assumed", "source": "ISO 2768-1",
-                "rule": f"no general tolerance: {e}; give this size its own tolerance"}
+        # a size outside ISO 2768's table has no general tolerance: a zero band would read as a perfect part
+        raise StackError(f"{abs(value):g} {unit} is outside the ISO 2768-{cls} table ({e}), so it has no general "
+                         "tolerance and none was assumed.",
+                         "Give this size its own tolerance: tolerances={param: ±t} (or \"part:param\").") from None
     return {"lower": -t, "upper": t, "dist": dist_req or ("normal" if stated else "uniform"),
             "evidence": "specified" if stated else "assumed", "source": "ISO 2768-1:1989 general tolerances",
             "rule": how + (" (stated on the drawing)" if stated else " (the drawing states no class: m assumed)")}
@@ -256,6 +263,7 @@ def compute(st, p: dict, a: dict, b: dict, direction=None, tolerances: dict | No
     values = r["values"]
     specs = {s.key: s for s in recipe.params}
     d = {"tolerances": tolerances, "dist": dist}
+    _check_keys(tolerances, dist, specs)
     for k, v in (dist or {}).items():
         if v not in AN.DISTS:
             raise StackError(f"dist[{k}] is normal or uniform (got {v!r}).")
@@ -308,6 +316,7 @@ def compute(st, p: dict, a: dict, b: dict, direction=None, tolerances: dict | No
                                      "per side, uniform (where it sits is not known); the radii's own tolerances are not added"})
     gdt_rows = _gdt(ctx["drawing"], raw, loop_params)
     contributors += [g for g in gdt_rows if g.get("sensitivity")]
+    unused = _unused_keys(tolerances, contributors, raw)
     # the stack --------------------------------------------------------------------------------------------------
     lsl, usl, spec_ev = _spec(spec, nominal)
     wc = AN.worst_case(nominal, contributors)
@@ -336,6 +345,56 @@ def compute(st, p: dict, a: dict, b: dict, direction=None, tolerances: dict | No
     out["draw"] = _draw(raw, meshes)
     out["headline"] = headline(out)
     out["caveats"] = _caveats(out, ctx)
+    if unused:
+        out["tolerances_unused"] = unused
+        out["caveats"].append("Given but not in the loop (they do not move this gap, so they were not used): "
+                              + ", ".join(unused) + ".")
+    return out
+
+
+def _check_keys(tolerances, dist, specs: dict) -> None:
+    """Every tolerances= and dist= key names a parameter of the design ("param" or "part:param"; dist also takes a
+    fit's float id "float:a/b"), and every tolerance has a readable shape. A key that names nothing would leave the
+    size on an assumed tolerance while the stack still reports a capability: refused before anything is built."""
+    from ..strict import _closest
+    for where, given in (("tolerances", tolerances), ("dist", dist)):
+        if given is None:
+            continue
+        if not isinstance(given, dict):
+            raise StackError(f"{where} must be an object {{param: value}}, not {type(given).__name__}.")
+        for k in given:
+            if where == "dist" and str(k).startswith("float:"):
+                continue
+            param = str(k).split(":", 1)[-1]
+            if param not in specs:
+                near = _closest(param, specs)[:3]
+                raise StackError(f"{where}: {k!r} names no parameter of this design; nothing was computed.",
+                                 "Keys are \"param\" or \"part:param\" with param one of: " + ", ".join(near)
+                                 + (" …" if len(specs) > 3 else "") + ".")
+            if where == "tolerances":
+                _given(given[k], "mm")
+
+
+def _unused_keys(tolerances, contributors: list, raw: dict) -> list:
+    """tolerances= keys no contributor took. A "part:param" whose part is not in the design is refused (a typo in a
+    part name would quietly fall back to an assumed tolerance)."""
+    if not tolerances:
+        return []
+    parts = {str(x.get("id") if isinstance(x, dict) else x) for x in (raw.get("parts") or [])}
+    parts |= {c["part"] for c in contributors if c.get("part")}
+    took = {c["param"] for c in contributors if c.get("param")}
+    took_pp = {f"{c['part']}:{c['param']}" for c in contributors if c.get("param")}
+    out = []
+    for k in tolerances:
+        if ":" in str(k):
+            part = str(k).split(":", 1)[0]
+            if parts and part not in parts:
+                raise StackError(f"tolerances: {k!r} names a part {part!r} that is not in this design.",
+                                 f"Parts here: {', '.join(sorted(parts))}.")
+            if k not in took_pp:
+                out.append(str(k))
+        elif k not in took:
+            out.append(str(k))
     return out
 
 
