@@ -51,10 +51,10 @@ call = {"server_name": "form", "tool_name": "render", "arguments": {"project": "
 step(2, "ACTIVE", "tool", tool_name="call_mcp_tool", tool_info={"name": "call_mcp_tool", "parameters": call})
 step(2, "DONE", "tool", tool_name="call_mcp_tool",
      tool_info={"name": "call_mcp_tool", "parameters": call, "output": "Rendered box (iso)."})
-step(3, "ACTIVE", "agent_response", text_delta="Done.")
+step(3, "ACTIVE", "agent_response", text_delta='Done: the box is rendered from the iso view, 40 x 30 x 20 mm at r01, and nothing is left open.')
 step(3, "DONE", "agent_response")
 if mode == "hang":
     time.sleep(600)
-out({"event": "result", "result": {"conversation_id": cid, "status": "SUCCESS", "response": "Done.", "duration_seconds": 1.2,
+out({"event": "result", "result": {"conversation_id": cid, "status": "SUCCESS", "response": 'Done: the box is rendered from the iso view, 40 x 30 x 20 mm at r01, and nothing is left open.', "duration_seconds": 1.2,
                                    "num_turns": 1, "usage": {"input_tokens": 120, "output_tokens": 30, "thinking_tokens": 5,
                                                              "cache_read_tokens": 0, "total_tokens": 155}}})

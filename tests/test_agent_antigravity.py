@@ -25,6 +25,8 @@ from form.agents.base import ARG_TEXT_MAX, Run, check_command_line, command_line
 
 FIX = Path(__file__).resolve().parent / "fixtures"
 FAKE = FIX / "fake_agy.py"
+# the fake ends with a real answer: a bare "Done." after work is a stub reply, and Form Studio asks for the answer
+DONE = 'Done: the box is rendered from the iso view, 40 x 30 x 20 mm at r01, and nothing is left open.'
 SYSTEM = "Standing instructions for Form Studio. " * 540          # about 20,500 characters
 MESSAGE = 'make a box "50 x 30" & a lid\nwith 2 mm walls'
 
@@ -273,7 +275,8 @@ class SignIn(unittest.TestCase):
         self.home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.home, True)
         for p in (mock.patch.object(Path, "home", return_value=self.home),
-                  mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)})):
+                  mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home),
+                                               "FORM_HOST_HOME": str(self.home)})):   # a test run is isolated
             p.start()
             self.addCleanup(p.stop)
         self.dir = self.home / ".gemini" / "antigravity-cli"
@@ -362,7 +365,7 @@ class ChatSpawn(unittest.TestCase):
         self.assertIn("Form Studio", content.split(long)[0], "Form Studio's instructions open the first message")
         self.assertTrue(all(len(a) < 1000 for a in rec["argv"]))
         items = self.items(c, job)
-        self.assertEqual([e["text"] for e in items if e["t"] == "text"], [f"Got {len(content)} characters.", "Done."])
+        self.assertEqual([e["text"] for e in items if e["t"] == "text"], [f"Got {len(content)} characters.", DONE])
         tools = [e for e in items if e["t"] == "tool"]
         self.assertEqual([t["name"] for t in tools], ["render"])
         self.assertTrue(any(e["t"] == "result" and e.get("ok") for e in items))
@@ -392,7 +395,7 @@ class ChatSpawn(unittest.TestCase):
         self.assertIn("Antigravity CLI (Google) sent nothing for 1.5 seconds", errs[0]["text"])
         self.assertIn("Send the message again", errs[0]["hint"])
         texts = [e["text"] for e in self.items(c, job) if e["t"] == "text"]
-        self.assertEqual(texts[-1], "Done.", "what it said before the hang is kept")
+        self.assertEqual(texts[-1], DONE, "what it said before the hang is kept")
 
     def test_the_account_error_is_a_card(self):
         c = self.chat_with("apierror")
