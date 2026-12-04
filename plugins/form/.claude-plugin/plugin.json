@@ -1,10 +1,18 @@
 {
   "name": "form",
-  "version": "1.0.0",
-  "description": "Design 3D-printable parts with FORM: real CAD, real slicing and an honest evidence record. Skills for intake, CAD, fit, print engineering, design review and release, plus the form-mcp server.",
-  "author": { "name": "FORM contributors" },
+  "version": "1.0.3",
+  "description": "Form Studio: design parts, products and mechanisms as real, editable CAD with an honest evidence record; 3D printing is optional. Skills for intake, CAD, assemblies, strength, sheet metal, game assets, design review and release, plus the form-mcp server.",
+  "author": {
+    "name": "Form Studio contributors"
+  },
   "homepage": "https://github.com/kaizensx/form-studio",
   "repository": "https://github.com/kaizensx/form-studio",
   "license": "AGPL-3.0-or-later",
-  "keywords": ["3d-printing", "cad", "build123d", "slicer", "fdm"]
+  "keywords": [
+    "cad",
+    "build123d",
+    "mcp",
+    "mechanical-design",
+    "3d-printing"
+  ]
 }

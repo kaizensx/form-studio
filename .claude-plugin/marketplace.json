@@ -1,12 +1,12 @@
 {
   "name": "form-studio",
-  "description": "Form Studio: design 3D-printable parts with an AI agent.",
+  "description": "Form Studio: parts, products and mechanisms as editable CAD with an AI agent; 3D printing optional.",
   "owner": { "name": "Form Studio contributors" },
   "plugins": [
     {
       "name": "form",
       "source": "./plugins/form",
-      "description": "Form Studio skills for designing printable parts, and the form-mcp server."
+      "description": "Form Studio skills for designing parts as editable CAD, and the form-mcp server."
     }
   ]
 }

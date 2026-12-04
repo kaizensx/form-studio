@@ -169,11 +169,13 @@ def all_rerun_keys(journey_shards: int) -> list[str]:
 # ---- release bookkeeping ----------------------------------------------------------------------------------------------
 # What may differ between a commit that has a nightly record and the commit a release is cut from (release_gate.py), or
 # that a partial run carries a shard to (carry_from), without a run of its own: the changelog and the ledger, the
-# version line of the two files that carry the version (nothing else in them), and the release tooling, each file by
+# version line of the files that carry the version (nothing else in them; the plugin manifest's is written from
+# form/__init__.py by scripts/gen_skills.py), and the release tooling, each file by
 # its exact name. The tooling is not in the app and no journey runs it; CI on the commit tests it.
 BOOKKEEPING = ("CHANGELOG.md", "docs/STATUS.md")
 VERSION_LINES = {"form/__init__.py": re.compile(r'__version__ = "[^"]*"'),
-                 "pyproject.toml": re.compile(r'version = "[^"]*"')}
+                 "pyproject.toml": re.compile(r'version = "[^"]*"'),
+                 "plugins/form/.claude-plugin/plugin.json": re.compile(r'\s*"version": "[^"]*",?')}
 RELEASE_TOOLING = ("scripts/ci/release_gate.py", "scripts/ci/status_data.py", "scripts/ci/release_notes.py",
                    "scripts/ci/next_version.py", "scripts/ci/pyver.py", "scripts/ci/common.py",
                    "scripts/compat/watch.py", "tests/test_release_system.py", "tests/test_release_line.py",
