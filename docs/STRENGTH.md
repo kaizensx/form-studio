@@ -343,7 +343,7 @@ tolerance it must meet. `tests/test_fea_verification.py` runs the suite; this ta
 | Brittle shaft in torsion: max-principal beside von Mises | static | 3 | 29,700 | 0.2 % | yes | 1.61 s |
 | Two load cases: the lower safety factor governs | static | 3 | 3,612 | 0.1 % | yes | 0.38 s |
 
-61 quantities in 26 cases, all within tolerance; 34.73 s in total. Run on 2026-12-04 with Netgen 6.2.2608, scikit-fem 12.0.2, SciPy 1.18.1, PyAMG 5.4.1 and NumPy 2.5.5.
+61 quantities in 26 cases, all within tolerance; 34.73 s in total. Run on 2026-12-04 with the Strength module's pinned libraries.
 <!-- verification:end -->
 
 The cases:
