@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Manufacturability reviews as documents
+
+- Every manufacturability check writes a review beside the design (`artifacts/dfm/<process>-review-rNN.md`, the latest as `<process>-review.md`, in the result's `report_file`): the verdict, the pull, one row per rule with the measured value, the limits and the source, each failing place with its fix, and the fixes that can be applied. The head-to-head moulding review existed only as JSON in the conversation.
+
 ### Printer comparison in the design's material, and a test piece for every design
 
 - `compare_printers` slices a design that states a material in each printer's preset for that material (a PETG clip in each printer's PETG, not in whatever filament the printer had selected, which was PLA in the head-to-head run), with the design's own layer, wall and infill settings; each row names its material, and a printer with no preset for it says so.

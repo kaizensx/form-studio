@@ -130,6 +130,18 @@ that turns every targeted rule to pass and makes no other rule worse; a trade is
 a fresh measurement. It says **fixed** only when that second check passes the rule, with before and after pictures.
 A plain Recipe is lifted into features first (`edit_design`'s canonical form), so the fix is a feature there too.
 
+## The written review
+
+Every check is also written beside the design as a document: `artifacts/dfm/<process>-review-rNN.md` (and the
+latest as `<process>-review.md`, named in the result's `report_file`): the verdict, the pull direction, one row
+per rule (status, the measured value, the fail and warn limits, how many places, the source), each place that
+fails or warns with its fix, and the fixes `apply_fix` can make. A fix's proof is a fresh check of the new head,
+so the review before and the review after stand side by side.
+
+The measured thickest wall (moulding's `wall_max_mm`) is the thickest section: the wall rays look a few
+millimetres, and where the part is thicker than that (a solid block) it is the diameter of the largest ball that
+fits inside the solid, from a voxel distance transform, within about one voxel.
+
 ## The overlay
 
 `artifacts/dfm/overlay-<key>.json`, format `form-dfm-overlay/1`: the same fields as an analysis map (`positions`,

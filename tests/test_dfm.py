@@ -376,6 +376,13 @@ class Design(FeatureDesign):
         self.assertEqual(after["rev"], 2)
         self.assertNotEqual(after["key"], before["key"])
         self.assertTrue(all(Path(x).is_file() for x in out["pictures"].values()))
+        # each check is also a written review beside the design, before and after the fix
+        text = Path(after["report_file"]).read_text(encoding="utf-8")
+        self.assertIn("Manufacturability review: Cup (r02)", text)
+        self.assertIn("| Draft on faces along the pull | pass |", text)
+        old = Path(before["report_file"]).with_name("injection-review-r01.md").read_text(encoding="utf-8")
+        self.assertIn("Verdict: **fail**", old)
+        self.assertIn("## Places to change", old)
 
     def test_corners_of_a_plain_recipe_for_a_cutter(self):
         st = self.st
