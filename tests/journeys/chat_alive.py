@@ -181,16 +181,19 @@ def journey_streaming_and_latest(ui):
     f = feed(ui)
     send(ui, "stream the changes you would make")
     live = ui.wait_until(lambda: ui.find(name="liveText"), 15, "the reply being written")
-    # the words arrive a few at a time, and the caret is the last thing after them
+    # the words arrive a few at a time, and the caret is the last thing after them. The steps are counted on the
+    # words shown so far (the Markdown the reply is given), not on its rich text: the rich text gets shorter where a
+    # fence opens, as the literal ``` leaves the prose and the code block takes it (Linux 12-04, 1100 -> 1035).
     lens, t0 = [], time.time()
     while time.time() - t0 < 2.2:
-        t = live.property("text") or ""
-        if t and (not lens or len(t) != lens[-1]):
-            lens.append(len(t))
-            ui.check(CARET in t, "the caret stands after the last word while the reply is written")
+        s = live.property("source") or ""
+        if s and (not lens or len(s) != lens[-1]):
+            lens.append(len(s))
+            ui.check(CARET in (live.property("text") or ""), "the caret stands after the last word while the reply is written")
         ui._pump(30)
-    print(f"ALIVE streaming: the live text grew in {len(lens)} steps over 2.2 s", flush=True)
-    ui.check(len(lens) >= 8 and lens == sorted(lens), f"the reply is written a few words at a time ({len(lens)} steps: {lens[:12]})")
+    print(f"ALIVE streaming: the live text grew in {len(lens)} steps over 2.2 s: {lens}", flush=True)
+    grew = [b - a for a, b in zip(lens, lens[1:])]
+    ui.check(len(lens) >= 8 and min(grew, default=0) > 0, f"the reply is written a few words at a time ({len(lens)} steps: {lens})")
     ui.check(f.property("stick") is True and f.property("fromEnd") < 80, f"the view follows the reply while the reader is at its end ({f.property('fromEnd')} px behind)")
     ui.check(len(ui.find_all(name="agentTag")) >= 1 and ui.find_all(name="agentTagName")[-1].property("text") == "Test agent", "the agent's tag stands over what it is writing")
     ui.shot("alive-streaming")
