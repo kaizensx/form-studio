@@ -1,88 +1,147 @@
 import QtQuick
-import FormNative
 
-// One agent in Settings › Agents & models: an agent app (CLI), a model provider's API, or a local model server.
-// `a` is its entry from GET /chat (form/agents); `k` the state of its API key from GET /secrets (never the key).
-Item {
+// One agent on Settings › Agents (and in the launcher, Welcome.qml): an agent app (CLI), a model provider's API, or a
+// local model server, in the row grammar of StateRow. `a` is its entry from GET /chat (form/agents); `k` the state of
+// its API key from GET /secrets (never the key).
+//
+//   an agent app        Not installed → Install, here, with the log under the row
+//                       Sign in needed → Sign in (a terminal window with the agent's own sign-in)
+//                       Ready → Test (one short message);  Test failed → Test again, with the real error
+//   a provider's API    Needs a key → Add key;  Ready, the key stored privately or read from the environment
+//   a local server      Running, with its models;  Not running
+// Behind the chevron: Make default, its command and models, Sign in again, Remove key, and how to remove the app
+// (Form Studio never uninstalls another installer's program itself).
+StateRow {
     id: ag
     property var a: ({})
     property var k: null
-    property bool first: false
-    signal install()
+    property var sheet: null                 // Settings: the Claude Code command row edits studio.toml through its Save bar
     signal saveKey(string value)
     signal clearKey()
     readonly property var si: a.signin || null
     readonly property bool api: a.kind === "api"
+    readonly property bool local: api && !!a.local
     readonly property int count: (a.models || []).filter(function (m) { return m.id !== "default" }).length
-    readonly property bool needsKey: !!k && !k.set && !k.from_env
-    readonly property var t: Store.connectTest[a.id] || null          // the last Test connection, when there was one
+    readonly property bool needsKey: api && !local && !!k && !k.set && !k.from_env
+    readonly property bool keyBad: api && !local && !!k && (k.set || k.from_env) && !a.available
+    readonly property var t: Store.connectTest[a.id] || null          // the last Test, when there was one
+    readonly property bool testing: !!t && t.state === "running"
+    readonly property bool testFailed: !!t && t.state === "done" && !t.ok
     // installed (a.cli), not only available: an agent whose last run said "not signed in" is not available, and that
     // is exactly when Sign in is needed
     readonly property bool installed: !api && !!a.cli
+    readonly property bool signedOut: installed && !!si && si.signed_in === false
     readonly property bool canSignIn: installed && ["claude", "codex", "gemini", "antigravity", "qwen", "opencode", "copilot", "cursor"].indexOf(a.id) >= 0
-                                      && !(ag.si && ag.si.signed_in === true)
     readonly property bool untested: a.available && String(a.verified).indexOf("not run") === 0
-    function status() {
-        if (!a.available) {
-            if (k && k.set) return "Stored privately on this computer. " + (a.why || "")
-            return a.why || "Not installed."
+    readonly property bool isDefault: Store.chatDefault.agent === a.id && !!a.available
+    // installing it here: its row in the installer registry (form/installer.py), the same id
+    readonly property var sw: !api ? Store.softwareItem(a.id) : null
+    readonly property var step: Store.installStep(a.id)
+    readonly property bool starting: Store.installStarting !== "" && Store.installStarting === a.id
+    readonly property bool queued: starting || (Store.installing && !!step && ["running", "waiting", "downloading", "needs_user"].indexOf(step.state) >= 0)
+    readonly property bool failed: !queued && !!step && step.state === "failed"
+    readonly property bool hosts: Store.installFrom === a.id && !!Store.installJob
+    property bool keying: false
+    onKChanged: if (k && k.set) keying = false
+    sid: a.id || ""
+    anchor: "agent:" + (a.id || "")
+    moreName: "agentMore"
+    name: a.label || ""
+    meta: isDefault ? "default" : ""
+    busy: queued || testing
+    tag: !api ? (starting ? "Starting" : queued ? "Installing" : failed ? "Did not install" : !installed ? "Not installed"
+                 : signedOut ? "Sign in needed" : testing ? "Testing" : testFailed ? "Test failed" : a.available ? "Ready" : "Not ready")
+         : local ? (a.available ? "Running" : "Not running")
+         : needsKey ? "Needs a key" : keyBad ? "Check the key" : a.available ? "Ready" : "Not set up"
+    tagTint: queued || testing ? Theme.datum : failed || testFailed ? Theme.signal : signedOut || keyBad || (installed && !a.available) ? Theme.amber
+           : a.available ? Theme.pass : Theme.ink2
+    dot: queued || testing ? Theme.datum : failed || testFailed ? Theme.signal : signedOut || keyBad || (installed && !a.available) ? Theme.amber
+       : a.available ? Theme.pass : "transparent"
+    ring: !(a.available || installed || queued || failed || keyBad)
+    line: {
+        if (!api) {
+            if (!installed) return a.why || "Not installed."
+            if (si && si.how) return si.how
+            return a.available ? (a.cli || "Installed") : (a.why || "Installed")
         }
-        if (!api) return si ? si.how : "Installed"
-        var n = ag.count + (ag.count === 1 ? " model" : " models")
-        if (a.local) return n + " · " + (a.cli || "")
+        var n = count + (count === 1 ? " model" : " models")
+        if (local) return a.available ? n + " · " + (a.cli || "") : (a.why || "Not running on this computer.")
+        if (needsKey) return (k && k.help) || a.why || "Add your key to use it."
+        if (keyBad) return a.why || "The key did not work."
         if (k && k.from_env) return n + " · key from " + (k.env_name || k.env)
         if (k && k.set) return n + " · Stored privately on this computer. It is not shown again."
-        return n
+        return a.why || n
     }
-    width: parent ? parent.width : 400
-    height: Math.max(left.implicitHeight, right.implicitHeight, 28) + 22
-    Rectangle { x: 16; y: left.y + 6.5; width: 7; height: 7; radius: 3.5          // on the middle of the name's line
-        color: !ag.a.available ? (ag.k && ag.k.set ? Theme.amber : Theme.ink4) : ag.si && ag.si.signed_in === false ? Theme.amber : Theme.pass }
-    Column { id: left; x: 32; width: parent.width - 32 - right.width - 28; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-        Row { spacing: 8
-            Txt { text: ag.a.label || ""; font.weight: Theme.wMedium }
-            Tag { visible: ag.untested; text: "not yet verified"; kind: "assumed"; anchors.verticalCenter: parent.verticalCenter }
-            Txt { visible: Store.chatDefault.agent === ag.a.id && ag.a.available; kind: "fine"; text: "default for new conversations"
-                anchors.verticalCenter: parent.verticalCenter } }
-        Txt { kind: "fine"; width: parent.width; maximumLineCount: 2; elide: Text.ElideRight
-            color: ag.a.available && ag.k && (ag.k.set || ag.k.from_env) ? Theme.pass : Theme.ink3; text: ag.status() }
-        Txt { kind: "fine"; tone: 4; mono: true; font.pixelSize: 11; width: parent.width; elide: Text.ElideMiddle; wrapMode: Text.NoWrap
-            visible: ag.a.available && !ag.api
-            text: (ag.a.cli || "") + (ag.count ? "  ·  " + ag.count + " listed models" : "") }
-        Txt { objectName: "agentTest"; kind: "fine"; width: parent.width; wrapMode: Text.Wrap; visible: !!ag.t && ag.t.state === "done"
+    lineColor: signedOut || keyBad ? Theme.amber : Theme.ink2
+
+    function howToRemove() {
+        var u = a.uninstall
+        if (!u) return
+        // Windows PowerShell 5 has no &&: its commands are joined with ;
+        if (u.commands && u.commands.length) { var cmd = u.commands.join(u.shell === "PowerShell" ? "; " : " && ")
+            Bridge.copy(cmd)
+            Store.toast("Copied: " + cmd, "Run it in " + (u.shell || "a terminal") + " to remove " + a.label + ".") }
+        else if (u.url) Bridge.openLink(u.url) }
+
+    action: [
+        Btn { objectName: "agentInstall"; readonly property string sid: ag.a.id || ""; small: true; text: "Install"
+            visible: !ag.api && !ag.installed && !ag.queued && !ag.failed && !!ag.sw && ag.sw.installable; enabled: !Store.installing
+            tip: "Installs it here; the log shows each step. You sign in afterwards."; onClicked: Store.installRow(ag.a.id, ag) },
+        Btn { small: true; kind: "quiet"; icon: "external_link"; text: "Download page"
+            visible: !ag.api && !ag.installed && !ag.queued && !ag.failed && !!ag.sw && !ag.sw.installable && !!ag.sw.manual
+            onClicked: Bridge.openLink(ag.sw.manual) },
+        Btn { small: true; kind: "quiet"; text: "Cancel"; visible: ag.queued && ag.hosts; onClicked: Store.cancelInstall() },
+        Btn { objectName: "agentRetry"; small: true; icon: "refresh_cw"; text: "Retry"; visible: ag.failed && !!ag.sw && ag.sw.installable
+            enabled: !Store.installing; onClicked: Store.installRow(ag.a.id, ag) },
+        Btn { objectName: "agentSignIn"; readonly property string sid: ag.a.id || ""; visible: ag.signedOut && ag.canSignIn; small: true; kind: "primary"
+            text: "Sign in"; tip: "Opens a terminal window with " + (ag.a.label || "the agent") + "'s own sign-in; Form Studio checks again when you come back"
+            onClicked: Store.connectSignIn(ag.a.id) },
+        Btn { objectName: "agentTestBtn"; readonly property string sid: ag.a.id || ""; visible: ag.installed && !ag.signedOut && !ag.queued; small: true
+            kind: ag.testFailed ? "default" : "quiet"; text: ag.testFailed ? "Test again" : "Test"; busy: ag.testing
+            tip: "Sends one short message and shows the reply or the real error"; onClicked: Store.testAgent(ag.a.id) },
+        Btn { objectName: "agentAddKey"; readonly property string sid: ag.a.id || ""; visible: ag.needsKey && !ag.keying; small: true; text: "Add key"
+            onClicked: ag.keying = true }
+    ]
+    below: [
+        Row { objectName: "secretEdit"; visible: ag.keying; spacing: 8
+            Field { id: kf; objectName: "secretField"; width: 240; placeholder: "Paste the key"; mono: true
+                input.echoMode: TextInput.Password; onAccepted: function (t) { if (t.trim()) ag.saveKey(t.trim()) } }
+            Btn { objectName: "secretSave"; small: true; kind: "primary"; text: "Save key"; enabled: kf.text.trim().length > 0
+                anchors.verticalCenter: parent.verticalCenter; onClicked: ag.saveKey(kf.text.trim()) }
+            Btn { visible: !!ag.k && !!ag.k.url; small: true; kind: "quiet"; icon: "external_link"; text: "Get a key"; anchors.verticalCenter: parent.verticalCenter
+                onClicked: Bridge.openLink(ag.k.url) }
+            Btn { small: true; kind: "quiet"; text: "Cancel"; anchors.verticalCenter: parent.verticalCenter; onClicked: { kf.text = ""; ag.keying = false } } },
+        Txt { objectName: "agentTest"; width: parent ? parent.width : 0; kind: "fine"; wrapMode: Text.Wrap; visible: !!ag.t && ag.t.state === "done"
             color: ag.t && ag.t.ok ? Theme.pass : Theme.signal
-            text: !ag.t ? "" : ag.t.ok ? "Connected: it replied “" + ag.t.reply + "”" : "Test failed: " + ((ag.t.hint ? ag.t.hint + " " : "") + (ag.t.error || "no reply")) }
-        Txt { kind: "fine"; tone: 4; width: parent.width; visible: ag.untested
-            text: ag.api ? "Follows the provider's documented API; not yet verified with a live reply."
-                         : "Follows the CLI's documented options and output; not yet verified with a live reply." } }
-    Row { id: right; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-        Btn { visible: !ag.a.available && !ag.api; small: true; icon: "download"; text: "Install…"; onClicked: ag.install() }
-        Field { id: kf; objectName: "secretField"; visible: ag.needsKey; width: 200; placeholder: "Paste the key"; mono: true
-            input.echoMode: TextInput.Password
-            onAccepted: function (t) { if (t.trim()) ag.saveKey(t) } }
-        Btn { visible: ag.needsKey; small: true; kind: "quiet"; icon: "external_link"; tip: "Get a key"; anchors.verticalCenter: parent.verticalCenter
-            onClicked: Bridge.openLink(ag.k.url) }
-        Btn { visible: ag.needsKey; small: true; kind: "primary"; text: "Save key"; enabled: kf.text.trim().length > 0
-            anchors.verticalCenter: parent.verticalCenter; onClicked: ag.saveKey(kf.text) }
-        Btn { visible: !!ag.k && ag.k.set; small: true; kind: "quiet"; icon: "trash_2"; text: "Remove"
-            anchors.verticalCenter: parent.verticalCenter; onClicked: { kf.text = ""; ag.clearKey() } }
-        Btn { objectName: "agentSignIn"; visible: ag.canSignIn; small: true; kind: ag.si && ag.si.signed_in === false ? "primary" : "quiet"
-            text: "Sign in"; anchors.verticalCenter: parent.verticalCenter
-            tip: "Opens a terminal window with " + (ag.a.label || "the agent") + "'s own sign-in; Form Studio checks again when you come back"
-            onClicked: Store.connectSignIn(ag.a.id) }
-        Btn { objectName: "agentTestBtn"; visible: ag.installed; small: true; kind: "quiet"
-            text: "Test"; busy: !!ag.t && ag.t.state === "running"; anchors.verticalCenter: parent.verticalCenter
-            tip: "Sends one short message and shows the reply or the real error"; onClicked: Store.testAgent(ag.a.id) }
-        Btn { objectName: "agentRemove"; visible: ag.installed && !!ag.a.uninstall; small: true; kind: "quiet"; icon: "trash_2"
-            tip: "How to remove " + (ag.a.label || "it") + ": Form Studio never uninstalls another installer's program itself"
-            anchors.verticalCenter: parent.verticalCenter
-            onClicked: { var u = ag.a.uninstall
-                // Windows PowerShell 5 has no &&: its commands are joined with ;
-                if (u.commands && u.commands.length) { var line = u.commands.join(u.shell === "PowerShell" ? "; " : " && ")
-                    Bridge.copy(line)
-                    Store.toast("Copied: " + line, "Run it in " + (u.shell || "a terminal") + " to remove " + ag.a.label + ".") }
-                else if (u.url) Bridge.openLink(u.url) } }
-        Btn { visible: ag.a.available && Store.chatDefault.agent !== ag.a.id; small: true; kind: "quiet"; text: "Make default"
-            anchors.verticalCenter: parent.verticalCenter
-            onClicked: Store.post("/chat/defaults", { agent: ag.a.id, model: ag.a.last_model || "default", effort: "" }).then(function () { Store.reloadStudio() }, Store.fail) } }
+            text: !ag.t ? "" : ag.t.ok ? "Connected: it replied “" + ag.t.reply + "”" : "Test failed: " + ((ag.t.hint ? ag.t.hint + " " : "") + (ag.t.error || "no reply")) },
+        Txt { width: parent ? parent.width : 0; kind: "fine"; color: Theme.signal; visible: ag.failed && !ag.hosts
+            text: ag.failed ? "Did not install: " + (ag.step.message || "it did not finish") + ". Nothing was changed." : "" },
+        Loader { objectName: "rowInstallLog"; readonly property string sid: ag.a.id || ""; width: parent ? parent.width : 0
+            active: ag.hosts; visible: active; sourceComponent: InstallLog { place: ag.a.id } }
+    ]
+
+    // ── the detail ──
+    Txt { width: parent ? parent.width : 0; kind: "fine"; tone: 3; mono: true; font.pixelSize: 11; elide: Text.ElideMiddle; wrapMode: Text.NoWrap
+        visible: text !== ""; text: (ag.a.cli || "") + (ag.count ? "  ·  " + ag.count + " listed models" : "") }
+    Txt { width: parent ? parent.width : 0; kind: "fine"; tone: 3; visible: ag.untested
+        text: ag.api ? "Follows the provider's documented API; not yet verified with a live reply."
+                     : "Follows the agent's documented options and output; not yet verified with a live reply." }
+    // Claude Code's own command, when it is not on the PATH (studio.toml chat.cli)
+    SettingsRows { visible: ag.a.id === "claude" && !!ag.sheet && rows.length > 0; sheet: ag.sheet
+        rows: ag.a.id === "claude" && ag.sheet ? ag.sheet.rowsOf("chat", function (x) { return x.key === "chat.cli" }) : [] }
+    Txt { width: parent ? parent.width : 0; kind: "fine"; tone: 2; visible: ag.installed && !!ag.a.uninstall
+        text: "Installed by you or its own installer. Form Studio does not remove it." }
+    Row { spacing: 8
+        Txt { visible: ag.isDefault; kind: "fine"; tone: 2; text: "New conversations use it."; anchors.verticalCenter: parent.verticalCenter }
+        Btn { objectName: "agentMakeDefault"; readonly property string sid: ag.a.id || ""; visible: !!ag.a.available && !ag.isDefault; small: true; kind: "quiet"
+            icon: "pin"; text: "Make default"
+            onClicked: Store.post("/chat/defaults", { agent: ag.a.id, model: ag.a.last_model || "default", effort: "" }).then(function () { Store.reloadStudio() }, Store.fail) }
+        Btn { visible: ag.canSignIn && !ag.signedOut; small: true; kind: "quiet"; icon: "user"; text: "Sign in again"
+            tip: "Opens a terminal window with " + (ag.a.label || "the agent") + "'s own sign-in"; onClicked: Store.connectSignIn(ag.a.id) }
+        Btn { objectName: "secretRemove"; visible: !!ag.k && ag.k.set; small: true; kind: "quiet"; icon: "trash_2"; text: "Remove key"
+            tip: "Deletes the key Form Studio kept for it"; onClicked: { kf.text = ""; ag.clearKey() } }
+        Btn { visible: !!ag.k && ag.k.set; small: true; kind: "quiet"; text: "Replace key"; onClicked: ag.keying = true }
+        Btn { objectName: "agentRemove"; readonly property string sid: ag.a.id || ""; visible: ag.installed && !!ag.a.uninstall; small: true; kind: "quiet"; icon: "info"
+            text: "How to remove"; tip: "Copies the command that removes " + (ag.a.label || "it") + "; Form Studio never uninstalls another installer's program itself"
+            onClicked: ag.howToRemove() } }
 }

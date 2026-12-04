@@ -15,9 +15,9 @@ There are two ways to connect an agent. Both use the same tools, the full set.
   OpenCode, GitHub Copilot CLI, Cursor CLI), a model provider's API key, or a local model (Ollama, LM Studio,
   llama.cpp). The CLI must be installed and signed in. When no agent works yet, the chat shows a **Connect an agent**
   card: it recommends one agent and its one button installs it, opens its sign-in in a terminal window, checks
-  again and sends a test message. Settings › Agents & models has **Sign in** and **Test** for each agent.
+  again and sends a test message. Settings › Agents has **Sign in** and **Test** for each agent.
 - **Use Form Studio from your app.** Form Studio's tools inside Cursor, Claude Desktop, VS Code, Antigravity,
-  Windsurf, or an agent in your terminal, over MCP. You chat in that app. Settings › Agents & models lists the apps
+  Windsurf, or an agent in your terminal, over MCP. You chat in that app. Settings › Agents lists the apps
   found on this computer, each with **Add** (and **Add to all**); `form setup` does the same from a terminal. Add
   merges one entry into the app's config, keeps a backup, leaves its other servers as they are, and repairs an entry
   that points at a Form Studio that is gone.
@@ -70,7 +70,7 @@ config opens from the agent panel: **…** › MCP Servers › Manage MCP Server
 ([antigravity.google/docs/mcp](https://antigravity.google/docs/mcp)). Antigravity's own CLI, `agy`, is also a chat agent
 here (Antigravity CLI, under **Chat here**).
 
-Cursor and VS Code also take an install link, which opens their own review screen (Settings › Agents & models has
+Cursor and VS Code also take an install link, which opens their own review screen (Settings › Agents has
 it next to Add):
 
 ```text
@@ -3586,7 +3586,7 @@ face, bore1, bore2, backlash, pressure_angle, x1, x2, torque (calculate lists th
 
 List the mesh generators (TRELLIS.2 on this computer; Meshy and Tripo on the person's own key; Hunyuan,
 listed but not wired) with whether each is ready and what it needs. There is no default: when none is ready,
-say so and point to Settings › General › Engines; never set one up yourself.
+say so and point to Settings › Modules › Mesh generators; never set one up yourself.
 
 ### `generate_mesh`
 

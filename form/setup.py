@@ -20,7 +20,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-HOME = Path.home()
+# where the apps that can use Form Studio's tools keep their settings (~/.cursor/mcp.json, ~/.claude.json, …).
+# FORM_APPS_HOME stands in for the home folder here only: the interface journeys point it at their own folder, so a
+# test never reads, or writes into, the MCP settings of the person whose computer runs it.
+HOME = Path(os.environ.get("FORM_APPS_HOME") or Path.home())
 BAMBU_URL = "https://bambulab.com/en/download/studio"
 
 
@@ -640,7 +643,7 @@ def check(cfg: dict | None = None, studio=None) -> list[Item]:
         m = installer.plan(installer.get("claude"))
         items.append(Item("chat.claude", "Claude Code (chat)", "missing",
                           "Not found. Chat in the app can run Claude Code on your account, or any other agent you choose "
-                          "(Settings › Agents & models); everything else works without one.",
+                          "(Settings › Agents); everything else works without one.",
                           Fix("Install Claude Code", list(m.commands) if m else [], recommended=False,
                               note="Then sign in: the app does it under Settings, Modules; in a terminal run `claude auth login`. "
                                    f"Other ways to install: {installer.CLAUDE_DOCS}")))

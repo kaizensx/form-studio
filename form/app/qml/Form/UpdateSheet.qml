@@ -2,7 +2,7 @@ import QtQuick
 import FormNative
 
 // A newer FORM release exists. Shows its notes and gets it: the packaged app downloads it in the app and opens
-// Settings › Setup & Updates, where Restart to update puts it in place (never a browser download); a pip / uv / source
+// Settings › Updates & network, where Restart to update puts it in place (never a browser download); a pip / uv / source
 // install runs its upgrade command here ("Update now") with the output shown, then asks for a restart. Nothing is
 // upgraded until the button is pressed, and the command that runs is the one shown.
 Column {
@@ -44,9 +44,9 @@ Column {
         width: parent.width; height: Math.min(notes.implicitHeight, 320) + 24; radius: 14; color: Theme.glass; clip: true
         Md { id: notes; x: 14; y: 12; width: parent.width - 28; color: Theme.ink2; lineHeight: 1.25; source: us.rel ? us.rel.notes : "" } }
 
-    // packaged app: the download runs here; Restart to update in Settings › Setup & Updates puts it in place
+    // packaged app: the download runs here; Restart to update in Settings › Updates & network puts it in place
     Txt { visible: us.packaged; width: parent.width; tone: 2
-        text: "Download the update here; then Restart to update in Settings › Setup & Updates puts it in place. Your projects are not touched." }
+        text: "Download the update here; then Restart to update in Settings › Updates & network puts it in place. Your projects are not touched." }
 
     // pip / uv / source: FORM runs the upgrade itself
     Column { visible: !!us.u && !us.packaged; width: parent.width; spacing: 10

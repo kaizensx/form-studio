@@ -8,7 +8,7 @@ https request fails with CERTIFICATE_VERIFY_FAILED unless something else is trus
        Windows certificate store, the Linux system bundle. A company CA that IT installed on the computer is trusted
        this way, so a network that inspects HTTPS ("TLS interception") works without anything to set;
     2. certifi's CA bundle, shipped with the app, in addition (never instead);
-    3. a CA file the person names: [network] ca_file in studio.toml (Settings › Setup & Updates › Network), or the
+    3. a CA file the person names: [network] ca_file in studio.toml (Settings › Updates & network), or the
        environment variables FORM_CA_FILE, SSL_CERT_FILE or REQUESTS_CA_BUNDLE.
 
     Without truststore (a source install that lacks it) the fallback is OpenSSL's default paths plus certifi plus the
@@ -34,7 +34,7 @@ _CTX: ssl.SSLContext | None = None
 _CTX_KEY: tuple | None = None
 CA_ENV = ("FORM_CA_FILE", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
 TLS_HINT = ("Your network replaces HTTPS certificates (common on company networks). Add your company's CA certificate "
-            "in Settings › Setup & Updates › Network, then try again.")
+            "in Settings › Updates & network, then try again.")
 
 
 def _cfg() -> dict:
@@ -212,7 +212,7 @@ def plain_error(e: BaseException, host: str) -> str:
     if isinstance(r, ssl.SSLError) or "CERTIFICATE" in str(r).upper():
         return f"The secure connection to {host} could not be checked."
     if "407" in str(r) or "Proxy Authentication" in str(r):
-        return f"The proxy asked for a sign-in to reach {host}. Put the user name in the proxy address (Settings › Setup & Updates › Network)."
+        return f"The proxy asked for a sign-in to reach {host}. Put the user name in the proxy address (Settings › Updates & network)."
     if isinstance(r, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
         return f"The connection to {host} was cut off."
     return f"Could not reach {host}."

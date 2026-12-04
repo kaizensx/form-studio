@@ -95,11 +95,15 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
         data = Path(tmp) / "data"
         data.mkdir()
         (Path(tmp) / "tmp").mkdir()
+        (Path(tmp) / "home").mkdir()
         if mode != "empty":          # setup already seen: the journey starts on Home, not on the first-run screen
             (data / ".form-setup.json").write_text(json.dumps({"ts": 1, "version": "test", "how": "done"}), encoding="utf-8")
         env = dict(os.environ, FORM_DATA=str(data), FORM_CONFIG=str(Path(tmp) / "studio.toml"), FORM_NO_UPDATE_CHECK="1",
                    FORM_UITEST_AGENT=str(HERE / "fixtures" / "fake_agent.py"), FORM_UITEST_TMP=tmp,
                    FORM_SECRETS=str(Path(tmp) / "secrets.json"),          # never the user's own agent keys
+                   # never the MCP settings of the apps on this computer (Cursor, Claude Desktop, Claude Code…): the
+                   # Agents page lists them as Connected apps, and a test must not show or change the person's own
+                   FORM_APPS_HOME=str(Path(tmp) / "home"),
                    FORM_NO_AUTO_SETUP="1",                                 # first start never installs for real in a test
                    FORM_PROVIDERS_OFFLINE="1",                             # a test key is never sent to a real model provider
                    # never the statistics service: no daily count, batch, tuning fetch or delete request from a test
@@ -772,6 +776,12 @@ class Journeys(unittest.TestCase):
 
     def test_settings_tour_light(self):     # the same in the light appearance
         self.journey("settings_tour.py", env_extra={"FORM_APPEARANCE": "light"})
+
+    def test_settings_search(self):         # the search over rows, modules, agents, groups and actions; links to a row
+        self.journey("settings_search.py", env_extra={"FORM_APPEARANCE": "dark"})
+
+    def test_settings_search_light(self):   # the same in the light appearance
+        self.journey("settings_search.py", env_extra={"FORM_APPEARANCE": "light"})
 
     SETUP_ENV = {"FORM_INSTALL_FAKE": "8", "FORM_INSTALL_FAKE_PROGRESS": "1", "FORM_NO_DOCTOR": "1", "FORM_NO_COMPAT_CHECK": "1",
                  "FORM_SETUP_PRETEND_MISSING": "slicer.bambu,slicer.orca,slicer.prusa,slicer.superslicer,slicer.qidi,"

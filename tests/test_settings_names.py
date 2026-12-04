@@ -35,8 +35,8 @@ def references():
 class SettingsNames(unittest.TestCase):
     def test_the_table_has_every_page(self):
         names = [p["text"] for p in pages()]
-        self.assertEqual(names, ["General", "Agents & models", "Modules", "Printing", "Costs", "Other apps", "Appearance",
-                                 "Backups", "Setup & Updates", "Privacy", "Advanced", "About"])
+        self.assertEqual(names, ["General", "Agents", "Modules", "Printing", "Costs", "Appearance", "Backups",
+                                 "Updates & network", "Privacy", "About"])
 
     def test_every_settings_tab_is_a_page(self):
         values = {p["value"] for p in pages()}

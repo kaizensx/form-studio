@@ -610,7 +610,7 @@ def gemini_signed_in(cfg: dict | None = None) -> tuple[bool, str]:
     except (OSError, ValueError, AttributeError):
         pass
     return False, ("Not signed in. Press Sign in: a terminal window opens Gemini CLI, where you sign in with a Google Cloud "
-                   "or Workspace account. Or add a Gemini API key in Settings › Agents & models. A personal Google account "
+                   "or Workspace account. Or add a Gemini API key in Settings › Agents. A personal Google account "
                    "or a Google AI Pro plan: use Antigravity CLI instead (Gemini CLI no longer serves personal accounts).")
 
 
@@ -623,7 +623,7 @@ def _d_gemini_signin(cfg, ctx) -> Found:
 
 def _m_gemini_signin(platform, ctx) -> list[Method]:
     return [_m_terminal_signin("gemini"), Method("key", "Create an API key", kind="open", url="https://aistudio.google.com/apikey",
-                   note="Create a key on Google's page, then paste it in Settings › Agents & models. Form Studio keeps it in a private "
+                   note="Create a key on Google's page, then paste it in Settings › Agents. Form Studio keeps it in a private "
                         "file on this computer and gives it only to Gemini CLI.")]
 
 
@@ -1075,7 +1075,77 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
         # recommended` and every client of /api/install read this
         r["default"] = r["installable"] and r["level"] in ("required", "recommended") and r["status"] == "missing" \
             and r["group"] not in ("ai", "agents")
+        r.update(row_state(r))
     return rows
+
+
+#: the states a row of Settings › Modules (and an agent app's row under Agents) can be in, one word each on the row
+ROW_STATES = ("in_app", "installed", "update", "own", "missing", "unavailable", "attention", "not_needed")
+
+
+def row_state(r: dict) -> dict:
+    """One state for a surveyed row, the reason behind it in one line, and who put it on this computer.
+
+    The window used to work this out three ways (the engine list, the module rows and the app cards each read status,
+    module.state and program.state with their own words); this is the one reading every row of Settings uses.
+        state         in_app | installed | update | own | missing | unavailable | attention | not_needed
+        reason        "" or one sentence: why it cannot be installed here, what is wrong with it, what "own" means
+        installed_by  app (ships inside Form Studio) | form (Form Studio downloaded it: Remove deletes it) |
+                      you (the person's own installation: Form Studio never removes it) | "" (not installed)
+    """
+    m = r.get("module") or {}
+    prog = r.get("program") or {}
+    status = r.get("status", "")
+    ms = m.get("state") or prog.get("state") or ""
+    if ms == "ready":
+        state = "in_app" if m.get("kind") == "builtin" else "installed"
+    elif ms in ("update", "own", "unavailable", "missing"):
+        state = ms
+    elif status == "ok":
+        state = "installed"
+    elif status == "warn":
+        state = "attention"
+    elif status == "missing":
+        state = "missing"
+    else:
+        state = "not_needed"
+    if state == "missing" and status == "ok":            # a module whose files are not Form Studio's: the program runs
+        state = "installed"
+    reason = ""
+    if state == "missing":
+        if r.get("blocked_by"):
+            reason = "Needs " + ", ".join(r["blocked_by"]) + " first."
+        elif not r.get("installable"):
+            why = [x.get("reason", "") for x in r.get("methods", []) if not x.get("available") and x.get("reason")]
+            reason = (f"Form Studio cannot install it here: {why[0]}." if why else
+                      "Form Studio cannot install it here; its download page can.") if r.get("manual") or why else ""
+    elif state == "attention":
+        reason = r.get("detail", "")
+    elif state == "update":
+        reason = "Installed, but not the version this Form Studio was tested with."
+    elif state == "unavailable":
+        reason = ((prog.get("pinned") or {}).get("why") or r.get("detail") or
+                  "There is no build of it for this computer.")
+    elif state == "own":
+        own = prog.get("own") or {}
+        reason = ("Your own copy" + (f" ({own['version']})" if own.get("version") else "") +
+                  (f" in {own['where']}" if own.get("where") else "") +
+                  ". Form Studio's tested copy is not installed.")
+    elif state == "not_needed":
+        reason = r.get("detail", "")
+    if state == "in_app":
+        by = "app"
+    elif state in ("installed", "update", "attention", "own"):
+        pinned = (prog.get("pinned") or {}).get("installed") and not (prog.get("own") or {}).get("on")
+        if r.get("removable") or pinned:
+            by = "form"
+        elif m.get("kind") in ("env", "download") and state != "own":
+            by = "app"                                   # carried by this installation (a source checkout's libraries)
+        else:
+            by = "you"
+    else:
+        by = ""
+    return {"state": state, "reason": reason, "installed_by": by}
 
 
 def _pinned_offer(sw: "Software", cfg: dict, platform: str | None = None) -> bool:

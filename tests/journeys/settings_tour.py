@@ -1,12 +1,16 @@
-"""Settings, page by page: the nav opens every page (the sheet names the page in front: pageTitle), each page has its
-groups, General has its tiles and its list of engines, the search finds rows on every page, and Modules shows “Use in Form Studio” for what is installed. A picture of each page is kept
-(settings-<page>-<dark|light>.png).
+"""Settings, page by page (docs/plans/2026-12-04-settings-redesign.md): the rail opens every page (the sheet names the
+page in front: pageTitle), each thing has one home (no engine list on General, no agent on Modules, no Advanced), the
+rows that have a state share one grammar (a Tag, one action, the rest behind the chevron), a mesh generator takes its
+key on its own row and turns on there, "Use in Form Studio" sits in an installed module's detail, older page ids open
+the page that now holds what they meant, and the rail keeps its place while a long page scrolls. Every page is
+pictured top to bottom (settings-<page>-<nn>-<dark|light>.png).
 
 Environment (tests/test_ui_journeys.py test_settings_tour): FORM_APPEARANCE picks the appearance for the run."""
 from _lib import open_sheet_wait
 
-PAGES = (("general", "General"), ("chat", "Agents & models"), ("software", "Modules"), ("costs", "Costs"),
-         ("apps", "Other apps"), ("appearance", "Appearance"), ("backups", "Backups"), ("updates", "Setup & Updates"), ("privacy", "Privacy"), ("advanced", "Advanced"))
+PAGES = (("general", "General"), ("chat", "Agents"), ("software", "Modules"), ("costs", "Costs"),
+         ("appearance", "Appearance"), ("backups", "Backups"), ("updates", "Updates & network"), ("privacy", "Privacy"),
+         ("about", "About"))
 
 
 def _row(ui, name, sid):
@@ -14,6 +18,30 @@ def _row(ui, name, sid):
         if it.property("sid") == sid:
             return it
     return None
+
+
+def title(ui):
+    return ui.item("settingsSheet").property("pageTitle")
+
+
+def pictures(ui, value, theme, most=8):
+    """The page from its top to its end, one view at a time."""
+    pane = ui.item("settingsScroll")
+    pane.setProperty("contentY", 0)
+    ui.settle(500)
+    n, y = 0, 0.0
+    while True:
+        ui.shot(f"settings-{value}-{n:02d}-{theme}")
+        n += 1
+        end = max(0.0, float(pane.property("contentHeight")) - float(pane.property("height")))
+        if y >= end - 1 or n >= most:
+            break
+        y = min(end, y + float(pane.property("height")) - 80)
+        pane.setProperty("contentY", y)
+        ui.settle(350)
+    pane.setProperty("contentY", 0)
+    ui.settle(200)
+    return n
 
 
 def run(ui):
@@ -24,46 +52,20 @@ def run(ui):
     ui.wait_until(lambda: ui.store.get("config") is not None and ui.store.get("software") is not None, 90, "the settings and the software list")
     card = ui.item("sheetCard")
     # the sheet draws its own head: the word over a bare nav, no title bar and no action bar while nothing is unsaved
-    ui.eq(ui.item("settingsSheet").property("pageTitle"), "General", "General is in front")
+    ui.eq(title(ui), "General", "General is in front")
     ui.check(not ui.exists("settingsSaveBar"), "no Save bar while nothing is changed")
-    # General: what it is set up for as tiles with a switch, then every engine with its licence, size and state
-    ui.wait_until(lambda: ui.exists("capCard_core") and len(ui.find_all(name="engineRow")) > 0, 30, "the tiles and the engines")
-    engines = {r.property("sid") for r in ui.find_all(name="engineRow", shown=False)}
-    ui.check("kernel" in engines and "data" not in engines, f"the kernel is an engine, the project folder is not: {sorted(engines)[:6]}")
-    group = {i: g["id"] for g in ui.js("Store.software.groups") for i in g["items"]}
-    ui.check(not any(group.get(e) in ("ai", "agents") for e in engines), "agents are not listed with the engines")
-    ui.check({"fea", "robot.mujoco", "kicad", "freerouting"} <= engines, f"FEA, MuJoCo, KiCad and Freerouting are engines: {sorted(engines)}")
-    # a row says it in a few words: the module's name, its size as a number, a program as your copy; licences are
-    # under Settings › About › Licences, never on a row
-    meta = {r.property("sid"): " ".join(ui.texts(r)) for r in ui.find_all(name="engineRow", shown=False)}
-    size = ui.js("Store.softwareItem('fea').module.size")
-    ui.check(meta["fea"].startswith("Strength module") and size and size in meta["fea"], f"the FEA row: {meta['fea']}")
-    ui.check("LGPL" not in meta["fea"].split("Size:")[0], f"no licence on the row: {meta['fea']}")
-    # a program installs its tested version from the mirror: its row shows that download's size (the lock's number)
-    ksize = ui.js("Store.softwareItem('kicad').module.size")
-    from form.modules import lock
-    if lock.app_available("kicad"):                 # macOS and Windows: KiCad's own release, pinned in the lock
-        ui.check(bool(ksize) and ksize in meta["kicad"], f"the Board module's row shows its pinned size: {meta['kicad']}")
-    else:                                           # Linux: upstream publishes no file to pin; no size is claimed
-        ui.check(not ksize and " MB" not in meta["kicad"], f"no pinned copy, no size on the Board module's row: {meta['kicad']}")
-    # the mesh generators stand in the same list with their switch (off until turned on; a switch sends nothing)
-    gens = ui.wait_until(lambda: ui.find_all(name="generatorUse", shown=False), 10, "the mesh generators' switches")
-    ui.check("trellis2" in {g.property("sid") for g in gens}, f"TRELLIS is listed: {[g.property('sid') for g in gens]}")
-    ui.check(all(g.property("checked") is False for g in gens), "every mesh generator is off to begin with")
+    # the rail: ten pages at most, in the order of the plan; no Advanced, no Other apps, no Setup & Updates
+    names = [t for t in ui.texts(ui.item("settingsNav")) if t and not t.isdigit()]
+    for gone in ("Advanced", "Other apps", "Setup & Updates", "Agents & models"):
+        ui.check(gone not in names, f"no page called {gone}: {names}")
+    want = [t for _, t in PAGES]
+    ui.eq([n for n in names if n in want + ["Printing"]][:3], ["General", "Agents", "Modules"], "General, Agents, Modules lead the rail")
+    # General: the tiles, refinement and the designs; the engines are on Modules only
+    ui.wait_until(lambda: ui.exists("capCard_core"), 30, "the tiles")
+    ui.check(ui.find(name="engineRow") is None and ui.find(name="moduleRow") is None, "General lists no engine and no module")
+    ui.check(ui.find(name="capToggle_core") is None or not ui.find(name="capToggle_core").isVisible(), "Parametric CAD has no switch: it is always on")
+    ui.check(ui.sees("Always on", ui.item("capCard_core")), "it says Always on")
 
-    def on():
-        return next(p["enabled"] for p in ui.api("/generate/providers")["providers"] if p["id"] == "trellis2")
-    ui.scroll_to(next(g for g in gens if g.property("sid") == "trellis2"))
-    ui.click(next(g for g in ui.find_all(name="generatorUse") if g.property("sid") == "trellis2"))
-    ui.wait_until(lambda: on() is True, 5, "the switch to turn TRELLIS on")
-    ui.settle(300)
-    ui.shot(f"settings-general-engines-{theme}")
-    ui.click(next(g for g in ui.find_all(name="generatorUse") if g.property("sid") == "trellis2"))
-    ui.wait_until(lambda: on() is False, 5, "and off again")
-    pane = ui.item("settingsScroll")
-    pane.setProperty("contentY", 0)
-    ui.settle(400)
-    ui.shot(f"settings-general-top-{theme}")
     # Reduce Motion (Appearance): the person's own switch; it takes effect at once and movement is dropped (Theme.move returns 0)
     ui.click("settingsNav_appearance")
     ui.wait_until(lambda: ui.exists("reduceMotionToggle"), 5, "the Appearance page")
@@ -71,74 +73,123 @@ def run(ui):
     ui.scroll_to("reduceMotionToggle")
     ui.click("reduceMotionToggle")
     ui.wait_until(lambda: ui.js("Theme.reduced") is True and ui.js("Theme.move(200)") == 0, 5, "Reduce Motion to be on")
-    ui.shot(f"settings-reduce-motion-{theme}")
     ui.click("reduceMotionToggle")
     ui.wait_until(lambda: ui.js("Theme.reduced") is False and ui.js("Theme.move(200)") == 200, 5, "Reduce Motion to be off again")
+
+    # every page from the rail, pictured top to bottom
     printing = ui.js("Store.printOn") is True
     for value, text in PAGES + ((("printer", "Printing"),) if printing else ()):
         ui.click("settingsNav_" + value)
-        ui.wait_until(lambda: ui.item("settingsSheet").property("pageTitle") == text, 5, f"the {text} page")
-        ui.settle(500)
-        ui.shot(f"settings-{value}-{theme}")
+        ui.wait_until(lambda: title(ui) == text, 5, f"the {text} page")
+        if value == "software":
+            ui.wait_until(lambda: _row(ui, "moduleRow", "kernel") is not None, 30, "the module rows")
+        ui.settle(700)
+        pictures(ui, value, theme)
     ui.eq("Printing" in ui.texts(card), printing, "the Printing page is there only with 3D printing on")
 
-    # the rail keeps its place while a long page scrolls
+    # older page ids open the page that holds what they meant: links written before keep working
+    for old, now in (("apps", "Modules"), ("engines", "Modules"), ("advanced", "About"), ("agents", "Agents")):
+        ui.run_js(f"Store.openSettings('{old}')")
+        ui.wait_until(lambda: title(ui) == now, 5, f"Store.openSettings('{old}') to open {now}")
+
+    # Modules: one home for everything installable that is not an agent
     ui.click("settingsNav_software")
-    # Modules is made over several frames (an asynchronous Loader): its rows exist before the page is placed, so wait
-    # for the page itself, on screen and longer than the view, before turning the wheel over it
     scroll = ui.item("settingsScroll")
     ui.wait_until(lambda: (lambda r: r is not None and r.isVisible())(_row(ui, "moduleRow", "kernel"))
                   and scroll.property("contentHeight") > scroll.property("height") + 400, 30, "the module rows")
+    rows = ui.js("Store.software.software")
+    group = {r["id"]: r["group"] for r in rows}
+    shown = {r.property("sid") for r in ui.find_all(name="moduleRow", shown=False)}
+    ui.check(not any(group.get(s) in ("ai", "agents") for s in shown), f"no agent on Modules: {sorted(shown)}")
+    ui.check({"fea", "kicad", "freerouting"} <= shown, f"FEA, the Board and Routing modules are rows: {sorted(shown)}")
+    ui.check("data" not in shown, "the project folder is not a module")
+    ui.eq(ui.find(name="softwareRow") is None, True, "the old cards are gone from Settings")
+    # one grammar: a row's state is a Tag in its own column; Install only where something can be installed
+    for r in rows:
+        if r["id"] not in shown:
+            continue
+        tag = _row(ui, "rowState", r["id"])
+        ui.check(tag is not None and tag.property("text"), f"{r['id']} says where it stands")
+        inst = _row(ui, "moduleInstall", r["id"])
+        ui.check(bool(inst and inst.isVisible()) == (bool(r["installable"]) and r["state"] in ("missing", "update")),
+                 f"{r['id']}: Install shows exactly when it can be installed ({r['state']})")
+    # the rail keeps its place while a long page scrolls
     y0 = ui.item("settingsNav_general").mapToScene(ui.item("settingsNav_general").position()).y()
     ui.wheel(scroll, -720)
     ui.wait_until(lambda: scroll.property("contentY") > 100, 5, "the page to scroll")     # a wheel turn glides
     ui.settle(300)
     ui.eq(ui.item("settingsNav_general").mapToScene(ui.item("settingsNav_general").position()).y(), y0, "the rail did not move")
 
-    # installed and used are two things: the kernel has no switch, an optional engine that is installed has one
-    ui.check(_row(ui, "moduleUse", "kernel") is None or not _row(ui, "moduleUse", "kernel").isVisible(), "the kernel has no switch")
-    rows = ui.js("Store.software.software")
-    printing = ui.js("Store.printOn")
-
-    def use_of(r):                       # a module's switch is on its Modules row; an app's on its card below
-        return _row(ui, "moduleUse" if r.get("module") else "softwareUse", r["id"])
-    shown = [r for r in rows if r.get("use") and not (r.get("module") and r["module"]["group"] == "slicing" and not printing
-                                                     and r["status"] != "ok")]
-    switched = [r for r in shown if r["status"] == "ok" and r.get("module")]
-    for r in shown:
-        sw = use_of(r)
-        if r["status"] == "ok":
-            ui.check(sw is not None and sw.isVisible(), f"{r['id']} has a Use switch on its row")
-        elif r.get("module"):            # a module row keeps its switch, hidden until the module is installed
-            ui.check(sw is not None and not sw.isVisible(), f"{r['id']}: the switch shows only once it is installed")
-        else:                            # an app's card makes its Use panel only once the app is found (SetupList.hasUse)
-            ui.check(sw is None or not sw.isVisible(), f"{r['id']}: the switch shows only once it is installed")
+    # installed and used are two things: an installed module's switch is in its detail, labelled
+    switched = [r for r in rows if r["id"] in shown and r.get("use") and r["state"] in ("installed", "own")]
     if switched:
         r = switched[0]
-        sw = use_of(r)
-        ui.scroll_to(sw)
+        more = _row(ui, "moduleMore", r["id"])
+        ui.scroll_to(more)
+        ui.click(more)
+        sw = ui.wait_until(lambda: (lambda s: s if s is not None and s.isVisible() else None)(_row(ui, "moduleUse", r["id"])), 5, "the Use switch in the detail")
+        ui.check(ui.sees("Use in Form Studio", _row(ui, "moduleUsePanel", r["id"])), "the switch is labelled")
         ui.settle(300)
         ui.shot(f"settings-use-on-{theme}")
         ui.click(sw)
-        sec, key = r["use"]["key"].split(".", 1)
-        ui.wait_until(lambda: ui.api("/config") and [x for x in ui.api("/config")["settings"] if x["key"] == r["use"]["key"]][0]["value"] is (not r["use"]["on"]),
-                      15, "the switch to be written")
         ui.wait_until(lambda: ui.js(f"Store.softwareItem({r['id']!r}).use.on") is (not r["use"]["on"]), 60, "the software list to follow")
         ui.eq(ui.js(f"Store.softwareItem({r['id']!r}).status"), "ok", "it is still installed")
+        ui.wait_until(lambda: _row(ui, "rowState", r["id"]).property("text") == ("Switched off" if r["use"]["on"] else "Installed" if r["state"] == "installed" else "Your copy"),
+                      10, "the row's Tag to follow")
         ui.settle(400)
         ui.shot(f"settings-use-off-{theme}")
-        ui.click(use_of(r))
+        ui.click(_row(ui, "moduleUse", r["id"]))
         ui.wait_until(lambda: ui.js(f"Store.softwareItem({r['id']!r}).use.on") is r["use"]["on"], 60, "the switch back")
-    ui.settle(300)
+        ui.click(_row(ui, "moduleMore", r["id"]))
 
-    # search finds rows on every page
-    ui.click("settingsSearch")
-    ui.type("spending cap")
-    ui.wait_until(lambda: ui.sees("Spending cap per message"), 5, "the search to find a row of another page")
-    ui.eq(ui.item("settingsSheet").property("pageTitle"), "Search", "the page says it is a search")
-    ui.expect("Search", within=ui.item("settingsScroll"))
+    # a mesh generator: its key on its own row, then its switch, then the key removed again
+    gen = ui.wait_until(lambda: _row(ui, "generatorRow", "meshy"), 10, "the Meshy row")
+    ui.eq(_row(ui, "rowState", "meshy").property("text"), "Needs a key", "Meshy needs a key first")
+    add = _row(ui, "generatorAddKey", "meshy")
+    ui.scroll_to(add)
+    ui.click(add)
+    ui.click(_row(ui, "generatorKeyField", "meshy") or next(f for f in ui.find_all(name="generatorKeyField") if f.isVisible()))
+    ui.type("msy-test-key")
+    ui.click(next(b for b in ui.find_all(name="generatorSaveKey") if b.isVisible()))
+    ui.wait_until(lambda: (lambda t: t is not None and t.property("text") == "Off")(_row(ui, "rowState", "meshy")), 10, "Meshy to have its key")
+    ui.check(not any("msy-test-key" in t for t in ui.texts()), "the key is never shown")
+    ui.click(_row(ui, "generatorMore", "meshy"))
+
+    def on():
+        return next(p["enabled"] for p in ui.api("/generate/providers")["providers"] if p["id"] == "meshy")
+    use = ui.wait_until(lambda: (lambda s: s if s is not None and s.isVisible() else None)(_row(ui, "generatorUse", "meshy")), 5, "its switch")
+    ui.scroll_to(use)
+    ui.click(use)
+    ui.wait_until(lambda: on() is True, 5, "the switch to turn Meshy on")
+    ui.wait_until(lambda: _row(ui, "rowState", "meshy").property("text") in ("On", "Cannot run here"), 10, "the Tag to say so")
     ui.settle(300)
-    ui.shot(f"settings-search-{theme}")
-    ui.click("settingsNav_updates")
-    ui.wait_until(lambda: ui.item("settingsSheet").property("pageTitle") == "Setup & Updates", 5, "a page to end the search")
+    ui.shot(f"settings-generator-{theme}")
+    ui.click(_row(ui, "generatorUse", "meshy"))
+    ui.wait_until(lambda: on() is False, 5, "and off again")
+    ui.click(_row(ui, "generatorClearKey", "meshy"))
+    ui.wait_until(lambda: _row(ui, "rowState", "meshy").property("text") == "Needs a key", 10, "the key removed")
+    del gen
+
+    # the filter: Updates shows only what has an update, and says so when there is none
+    ui.settle(1500)                                   # the rows read again after the key went
+    ui.eq(len(ui.find_all(name="modulesPanel", shown=False)), 1, "one Modules page, however often it was opened")
+    seg = ui.item("modulesShow")
+    pane = ui.item("settingsScroll")
+
+    def at_top():
+        if float(pane.property("contentY")) > 0.5:
+            pane.setProperty("contentY", 0)
+            return False
+        y = seg.mapToItem(pane, seg.boundingRect().topLeft()).y()
+        return 0 <= y <= pane.height() - 40
+    ui.wait_until(at_top, 5, "the filter in view")
+    ui.settle(300)
+    ui.click(next(t for t in ui.find_all(text="Updates", within=seg, shown=False)))
+    ui.wait_until(lambda: ui.item("modulesPanel").property("showing") == "updates", 5, "the Updates filter")
+    ups = [r["id"] for r in rows if r["state"] == "update" and r["id"] in shown]
+    ui.eq(sorted(r.property("sid") for r in ui.find_all(name="moduleRow")), sorted(ups), "only rows with an update")
+    if not ups:
+        ui.check(ui.find(name="modulesNone").isVisible(), "an empty filter says so in one line")
+    ui.click(next(t for t in ui.find_all(text="All", within=seg, shown=False)))
+    ui.settle(300)
     ui.key("Escape")

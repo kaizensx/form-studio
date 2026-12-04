@@ -3,6 +3,7 @@ import QtQuick
 import QtCore
 import FormNative
 import "F.js" as F
+import "SettingsPages.js" as Pages
 
 // One store for the app. Screens bind to these properties; actions keep the engine,
 // the 3D viewport and the panels in step. Objects are replaced, never mutated, so bindings update.
@@ -278,7 +279,9 @@ QtObject {
     property int _toastId: 0
     function toast(msg, hint, bad) {
         _toastAt = Date.now()
-        var t = toasts.slice(); t.push({ id: ++_toastId, msg: msg, hint: hint || "", bad: !!bad, ts: Date.now() }); toasts = t
+        // a toast that names a place in Settings ("… in Settings › Agents › Spending cap per message") opens it
+        var link = settingsLink(String(msg) + " " + String(hint || ""))
+        var t = toasts.slice(); t.push({ id: ++_toastId, msg: msg, hint: hint || "", bad: !!bad, ts: Date.now(), link: link }); toasts = t
         if (toasts.length > 4) toasts = toasts.slice(-4)          // a burst must not cover the screen
     }
     function dropToast(id) { toasts = toasts.filter(function (t) { return t.id !== id }) }
@@ -1832,7 +1835,7 @@ QtObject {
     }
     // "Fix with <agent>": open this design's conversation (or a new one) and send the failure, word for word
     function fixWith(subject, details) {
-        if (!chat.available || !chatReady) return toast("No agent is connected", "Choose one in Settings › Agents & models.", true)
+        if (!chat.available || !chatReady) return toast("No agent is connected", "Choose one in Settings › Agents.", true)
         if (chatBusy) return toast("The conversation is still answering", "Wait for it, or stop it, then press Fix again.", true)
         var text = fixPrompt(subject, details), here = pid
         talkOpen = true
@@ -2251,7 +2254,7 @@ QtObject {
         if (installing || !ids || !ids.length) return
         startInstallJob(from || "caps", post("/install/auto", { ids: ids }), true)
     }
-    function openSetup() { openSettings("software"); checkSetup() }
+    function openSetup() { openSettings(moduleIssues.length || !agentIssues.filter(function (i) { return i.id !== "none" }).length ? "software" : "chat"); checkSetup() }
 
     // ── installer, sign-in, settings (setup workstream) ─────────────
     // The registry is form/installer.py. An install runs only for ids the user ticked (or pressed Install on), and the
@@ -2268,7 +2271,7 @@ QtObject {
     // Where the current (or last) job was started, so its log is drawn there and only there: a registry id when one
     // row's Install started it (the log opens under that row), else the place of the button ("panel": Install
     // selected and Set up automatically, "caps": Settings › General › Set up for, "welcome": the first-run setup,
-    // "plan" and "health": Settings › Setup & Updates). installStarting holds that place while the request is on its
+    // "plan" and "health": Settings › Updates & network). installStarting holds that place while the request is on its
     // way, so the pressed button shows it at once and a second press does not ask again.
     property string installFrom: ""
     property string installStarting: ""
@@ -2409,14 +2412,92 @@ QtObject {
         var v = onboardStep, send = function () { return post("/setup/step", { step: v }).then(function () {}, function () {}) }
         _stepSave = _stepSave ? _stepSave.then(send) : send()
     }
-    // tab: general | printer | chat | costs | apps | appearance | backups | updates | advanced | privacy | software. "agents" (what the tab reads) means chat;
-    // a tab that does not exist, or Printing while printing is off, opens General instead of an empty sheet.
-    function openSettings(tab) {
-        var t = tab === "agents" ? "chat" : tab
-        if (t === "engines") t = "software"
-        if (["general", "printer", "chat", "costs", "apps", "appearance", "backups", "updates", "advanced", "privacy", "software", "about"].indexOf(t) < 0 || (t === "printer" && !printOn)) t = "general"
-        openSheet("settings", { tab: t }); loadConfig(); checkSoftware(); loadCaps()
+    // page: an id of SettingsPages.js, or one an older Form Studio used ("agents", "engines", "apps", "advanced" open the
+    // page that now holds what they meant); a page that does not exist, or Printing while printing is off, opens General.
+    // anchor: the row to scroll to and light (a studio.toml key, "sw:<id>", "agent:<id>", "gen:<id>", "app:<id>",
+    // "group:<id>", "act:<id>"), so every place in the app that names a page of Settings can open exactly that row.
+    function openSettings(tab, anchor) {
+        openSheet("settings", { tab: Pages.resolve(tab || "general", printOn), anchor: anchor || "" }); loadConfig(); checkSoftware(); loadCaps()
     }
+    // Where a sentence such as "Turn it on in Settings › Printing › Slice designs made for printing" points: the page and
+    // the row, for a button that opens them (a toast's Open). Page names of earlier versions are read too. null when
+    // the text names no page.
+    function settingsLink(text) {
+        var t = String(text || ""), i = t.indexOf("Settings ›")
+        if (i < 0) return null
+        var parts = t.slice(i + 10).split("›").map(function (p) { return p.replace(/^\s+/, "") })
+        var cut = function (p) { var m = /^(.*?)(?:[.,;:()"“”]|\s(?:or|then|and|to|for|press|while|until|instead|again)\s|$)/.exec(p); return (m ? m[1] : p).trim() }
+        var tab = "", anchor = "", names = Pages.names
+        var name0 = cut(parts[0]).toLowerCase()
+        for (var k in names) if (names[k].toLowerCase() === name0) tab = k
+        if (!tab) { tab = Pages.resolve(name0, printOn); if (tab === "general" && name0 !== "general") return null }
+        for (var j = 1; j < Math.min(parts.length, 3) && !anchor; j++) {
+            var what = cut(parts[j]).toLowerCase()
+            if (!what) break
+            var rows = config ? config.settings : []
+            for (var r = 0; r < rows.length && !anchor; r++) if (rows[r].label.toLowerCase() === what || (what.length > 6 && rows[r].label.toLowerCase().indexOf(what) === 0)) anchor = rows[r].key
+            for (var g = 0; g < Pages.groups.length && !anchor; g++) if (Pages.groups[g].tab === tab && Pages.groups[g].text.toLowerCase() === what) anchor = Pages.groups[g].anchor
+            var sw = software ? software.software : []
+            for (var q = 0; q < sw.length && !anchor; q++) if ((sw[q].module ? sw[q].module.label : sw[q].label).toLowerCase() === what) anchor = "sw:" + sw[q].id
+            for (var a = 0; a < chatAgents.length && !anchor; a++) if (chatAgents[a].label.toLowerCase() === what) anchor = "agent:" + chatAgents[a].id
+        }
+        return { tab: tab, anchor: anchor, text: "Settings › " + names[tab] }
+    }
+    // ── what needs the person on Settings › Modules and Settings › Agents: each page's status strip, and the badge
+    //    beside its name on the rail, read these (the same lines, the same number) ──
+    function _issue(id, text, sub, label, act, anchor) { return { id: id, text: text, sub: sub || "", label: label, act: act, anchor: anchor || "" } }
+    readonly property var moduleIssues: _moduleIssues(software, setup, installJob, printOn)
+    function _moduleIssues(sw, st, job, print) {
+        var out = [], seen = ({}), rows = sw ? sw.software : []
+        var add = function (x) { if (!seen[x.id]) { seen[x.id] = true; out.push(x) } }
+        // an install of the last job that did not finish
+        if (job && job.state !== "running") (job.steps || []).forEach(function (stp) {
+            var it = softwareItem(stp.id)
+            if (stp.state !== "failed" || !it || it.group === "ai" || it.group === "agents" || it.status === "ok") return
+            add(_issue(stp.id, (it.module ? it.module.label : it.label) + " did not install", stp.message, "Retry", "install", "sw:" + stp.id)) })
+        // what the setup check says this computer needs (form/setup_app.py attention, the Modules part)
+        var page = st && st.attention_page ? st.attention_page : ({})
+        ;(st ? st.attention : []).forEach(function (sid) {
+            if (page[sid] === "chat") return
+            var map = { "cad.openscad": "openscad", "cad.freecad": "freecad" }, rid = map[sid] || sid
+            var it = softwareItem(rid), si = setupItem(sid)
+            if (sid === "slicer") { if (print) add(_issue("slicer", "No slicer for your printer", si ? si.detail : "", "Show", "show", "group:slicers")); return }
+            if (it) add(_issue(rid, (it.module ? it.module.label : it.label) + (it.status === "missing" ? " is not installed" : " needs attention"),
+                               it.reason || it.why, it.installable && it.status === "missing" ? "Install" : "Show", it.installable && it.status === "missing" ? "install" : "show", "sw:" + rid))
+            else if (si) add(_issue(sid, si.label, si.detail, "Show", "show", "")) })
+        // an update this version allows, and anything that reports a problem
+        rows.forEach(function (r) {
+            if (r.group === "ai" || r.group === "agents" || (r.group === "slicer" && !print)) return
+            var name = r.module ? r.module.label : r.label
+            if (r.state === "update" && r.installable) add(_issue(r.id, name + ": an update is ready", r.reason, "Update", "install", "sw:" + r.id))
+            else if (r.state === "attention") add(_issue(r.id, name + " needs attention", r.reason, "Show", "show", "sw:" + r.id)) })
+        return out
+    }
+    readonly property var agentIssues: _agentIssues(chatAgents, setup, connectInfo, chat)
+    function _agentIssues(agents, st, ci, ch) {
+        var out = [], seen = ({})
+        var add = function (x) { if (!seen[x.id]) { seen[x.id] = true; out.push(x) } }
+        if ((agents || []).length && !agents.some(function (a) { return a.available }))
+            add(_issue("none", "No agent can chat yet", "Install an agent app and sign in, add a provider's key, or start a model on this computer.", "Show agents", "show", "group:agents"))
+        ;(agents || []).forEach(function (a) {
+            if (a.kind !== "api" && a.cli && a.signin && a.signin.signed_in === false)
+                add(_issue(a.id, a.label + " needs you to sign in", a.signin.how || "", "Sign in", "signin", "agent:" + a.id)) })
+        var page = st && st.attention_page ? st.attention_page : ({})
+        var notAdded = []
+        ;(st ? st.attention : []).forEach(function (sid) {
+            if (page[sid] !== "chat") return
+            var app = ci ? ci.apps.filter(function (x) { return x.id === sid })[0] : null
+            if (app && app.state === "repair") add(_issue(sid, "Form Studio's tools in " + app.label + " need repair", app.detail, "Repair", "addapp", "app:" + sid))
+            else if (app && app.action) notAdded.push(app)
+            else if (!app) { var si = setupItem(sid); if (si) add(_issue(sid, si.label, si.detail, "Show", "show", "agent:" + sid)) } })
+        // apps that could use Form Studio's tools but do not yet: one line, one Add for all of them
+        if (notAdded.length === 1) add(_issue(notAdded[0].id, "Form Studio's tools are not in " + notAdded[0].label + " yet", notAdded[0].restart ? "Add, then " + notAdded[0].restart + "." : "", "Add", "addapp", "app:" + notAdded[0].id))
+        else if (notAdded.length > 1) add(_issue("apps", "Form Studio's tools are not in " + notAdded.length + " apps yet",
+                                                 notAdded.map(function (a) { return a.label }).join(", ") + ". Each gets one entry in its settings, with a backup.", "Add to all", "addall", "group:apps"))
+        return out
+    }
+    // the top bar's "Setup: N to check": the lines on Modules and Agents, the page with the most first
+    readonly property int setupNeeds: moduleIssues.length + agentIssues.filter(function (i) { return i.id !== "none" }).length
     // "Update now" (pip / uv / source installs): the upgrade command runs as an install job with a streamed log.
     // The running app keeps its code until it is restarted; the sheet says so.
     property var updateJob: null       // { id, state, steps, log, seconds, fake }
@@ -2450,14 +2531,14 @@ QtObject {
     // update checks are off: where to turn them on, in the app's words (never a config key)
     function updatesOff(u) {
         toast("Update checks are off", u && u.off_by === "env" ? "They are turned off for this run by FORM_NO_UPDATE_CHECK."
-                                                             : "Turn them on in Settings › Setup & Updates.")
+                                                             : "Turn them on in Settings › Updates & network.")
     }
     function checkUpdates(force) {
         return get("/updates" + (force ? "?force=1" : "")).then(function (u) {
             update = u
             // the first start after an update was put in place, or could not be (its helper's log says why; once)
             var o = u ? u.apply_outcome : null
-            if (o && o.state === "failed") toast(o.text, "Settings › Setup & Updates has Retry and the installer.", true)
+            if (o && o.state === "failed") toast(o.text, "Settings › Updates & network has Retry and the installer.", true)
             else if (o && o.state === "ok") toast(o.text, "")
             return u
         }, function () {})
@@ -3210,8 +3291,8 @@ QtObject {
     function installModule(mid, label) {
         return checkSoftware().then(function (r) {
             var it = softwareItem(mid)
-            openSettings("software")
-            if (it && it.installable && it.status !== "ok") { installSoftware([mid]); toast(label || "Installing", "Its progress is in Settings › Modules.") }
+            openSettings("software", "sw:" + mid)
+            if (it && it.installable && it.status !== "ok") { installSoftware([mid]); toast(label || "Installing", "Its progress is on its row in Settings › Modules.") }
             else if (it && it.status === "ok") toast((it.label || mid) + " is installed", "Run the study again.")
             else toast(label || "Install the module", "Settings › Modules says what it needs.")
         })

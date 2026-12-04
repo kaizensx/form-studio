@@ -7,7 +7,7 @@ Row {
     spacing: 6
     property bool compact: Store.screen === "work"
     readonly property var st: Store.setup
-    readonly property int need: st ? st.attention.length : 0
+    readonly property int need: Store.setupNeeds              // the lines of the Modules and Agents status strips
     readonly property bool setupShown: !!st && (need > 0 || !st.required_ok) && !Store.welcome
     readonly property bool updateShown: !!Store.update && Store.update.available && !Store.updateHidden
     Rectangle { visible: sc.setupShown; height: 24; width: sc.compact ? 24 : sl.implicitWidth + 34; radius: height / 2; anchors.verticalCenter: parent.verticalCenter

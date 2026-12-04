@@ -382,7 +382,7 @@ class Antigravity(Adapter):
         low = s.lower()
         if "not logged into antigravity" in low or "authentication required" in low or "not signed in" in low:
             return {"kind": "signin", "message": "Antigravity CLI is not signed in, so it cannot answer.",
-                    "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window starts Antigravity "
+                    "hint": "Press Sign in (here, or in Settings › Agents): a terminal window starts Antigravity "
                             "CLI, where you sign in with your Google account (Google AI Pro or Ultra). Then send the "
                             "message again."}
         if ("has not been used in project" in low or "it is disabled" in low or "service_disabled" in low) and "api" in low:

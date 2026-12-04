@@ -1185,12 +1185,12 @@ and what to do.
 
 ## Any model, any provider
 
-![Settings › Agents & models: agent apps, provider keys and local models in one place](images/settings-agents.webp)
+![Settings › Agents: agent apps, provider keys and local models in one place](images/settings-agents.webp)
 
 - **Model APIs:** Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek and Groq, found from your keys. No
   agent app is needed; Form Studio runs the conversation and gives the model its tools.
 - **Local models:** Ollama, LM Studio and llama.cpp, found from their running servers.
-- **Add any provider by its address.** Settings › Agents & models › Add a provider… (or `form providers add URL`) takes a base
+- **Add any provider by its address.** Settings › Agents › Add a provider… (or `form providers add URL`) takes a base
   URL and an optional key, finds the format (OpenAI-, Anthropic- or Gemini-compatible, with or without `/v1`, or
   Ollama), reads the models and which of them call tools, and shows what it found, for example "Connected:
   OpenAI-compatible, 374 models, tools supported by 323 of 374", before you save. The key is kept in Form Studio's private secrets file and never shown again. Saved

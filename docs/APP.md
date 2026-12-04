@@ -246,7 +246,7 @@ An Install button starts on the first press; its log opens directly under that r
 | Advanced | The slice time limit, how long the agent waits for your answers, the Claude Code command, and the printer name used when none is chosen |
 | Modules | Everything Form Studio uses: installed or not, its size and licence, an Install button, and for each optional module or app that is installed a **Use in Form Studio** switch with one line on what it changes. Installed and used are separate: switched off, a module stays on the computer and is never called. The switch applies at once |
 
-![Settings › Agents & models](images/settings-agents.webp)
+![Settings › Agents](images/settings-agents.webp)
 
 ![Settings › Printing: the default printer from your slicers, and how designs are sliced](images/settings-printing.webp)
 

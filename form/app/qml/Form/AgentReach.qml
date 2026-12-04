@@ -4,7 +4,7 @@ import QtQuick
 // web, your attached files. Each chip is on or off, and an off chip says why on hover. The state comes from the agent
 // adapter's own report (Store.chatAgentInfo.reach, form/agents) and the chat settings, never a fixed list. Where the
 // web can be used, its chip turns it off and on for the next messages (Store.chatWebOff; the message carries it and
-// the transcript records it). Where it cannot, the chip says why and opens Settings › Agents & models.
+// the transcript records it). Where it cannot, the chip says why and opens Settings › Agents.
 Row {
     id: ar
     spacing: 6
@@ -15,7 +15,7 @@ Row {
         { id: "kernel", icon: "cuboid", text: "Kernel", on: !!reach.kernel, why: "Form Studio's CAD kernel and tools: designs, checks, renders" },
         { id: "web", icon: "globe", text: "Web", on: !!reach.web && webSetting && !Store.chatWebOff, toggles: !!reach.web && webSetting,
           why: !reach.web ? "Web: " + (a.kind === "api" ? (a.local ? "off for local models" : "this model API is called without web tools") : a.label + " is not given web tools here")
-             : !webSetting ? "Web: off in Settings › Agents & models"
+             : !webSetting ? "Web: off in Settings › Agents"
              : Store.chatWebOff ? "Web: off for your next messages. Click to allow it again" : "Web search and pages, for datasheets and standards. Click to leave it out of your next messages" },
         { id: "files", icon: "paperclip", text: "Your files", on: !!reach.files, why: "Only the files you attach to a message" }
     ]

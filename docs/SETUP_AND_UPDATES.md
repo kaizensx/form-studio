@@ -1,6 +1,6 @@
 # Setup and updates
 
-Settings › Setup & Updates is one page for what this computer has, what you need, the health of what is installed,
+Settings › Updates & network is one page for what this computer has, what you need, the health of what is installed,
 updates of the app and of its modules, offline installs and company networks. The same is on the command line:
 `form modules …` and `form doctor` (docs/CLI.md).
 
@@ -69,8 +69,7 @@ says why it was broken. Your own copies are never touched.
   a CA file. Without truststore (a source install that lacks it) the fallback is OpenSSL's paths and Form Studio's CA
   bundle; a CA installed only in the Windows certificate store is then not seen, and the page says to name its file.
 - **When a certificate cannot be checked** the message says what it usually is: "Your network replaces HTTPS
-  certificates (common on company networks). Add your company's CA certificate in Settings › Setup & Updates ›
-  Network, then try again."
+  certificates (common on company networks). Add your company's CA certificate in Settings › Updates & network, then try again."
 - **Offline**: `form modules bundle --for plan --out modules.zip` (or `--for all`, or a platform such as
   `windows-x86_64`) on a computer that can reach the mirror writes a zip with every file those modules need and the
   lock subset they come from. On the offline computer, Import… (a folder or a USB drive) or `form modules import`
@@ -114,7 +113,7 @@ says why it was broken. Your own copies are never touched.
     reaches it intact.
   - Every step goes to `<data>/.updates/apply-update.log` (the run before is kept as `apply-update.log.1`). When a step
     fails, the old copy goes back and starts again. On that start the app says why: "The update to X could not be put
-    in place: … Your version is unchanged." Settings › Setup & Updates shows the same, with **Retry** and **Download
+    in place: … Your version is unchanged." Settings › Updates & network shows the same, with **Retry** and **Download
     the installer** (Windows) or the release page.
   - Nothing is recorded as done before the helper says so. `pending.json` stays until the new version runs, so a
     failed update can be retried without downloading it again. `previous.json` is written by the new version on its

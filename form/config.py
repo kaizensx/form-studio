@@ -60,7 +60,7 @@ DEFAULTS = {
     "cad": {"openscad": "", "freecad": "", "kicad_cli": "", "kicad_symbols": "", "kicad_footprints": "",
             "freerouting": "", "timeout_s": 120},
     # Chat runs the agent you choose with Form Studio's tools: an agent CLI headless on your account, or a model
-    # provider's API (key in Settings › Agents & models), or a local model server. agent / model / effort are what a new
+    # provider's API (key in Settings › Agents), or a local model server. agent / model / effort are what a new
     # conversation starts with (the app's model picker writes them here); agent "" = the first one available.
     # model: an alias or id that agent accepts, or "default" (the agent chooses for your account). Unset (""): the
     # agent's best (Claude Code: "opus", the newest Opus your account offers; Claude Code's own default is Sonnet on

@@ -16,6 +16,7 @@ Item {
     readonly property int n: Store.toasts.length
     readonly property bool fanned: n <= 2 || hov.hovered || focusedIx >= 0
     property int focusedIx: -1
+    property bool linkHover: false                   // the pointer is on a toast's Open: it stays solid to be read and pressed
     property var heights: ({})                       // toast id → its card's height
     height: n ? stackH : 0
     // the height of the column when fanned, and where each toast sits (from the bottom): newest at the bottom
@@ -57,7 +58,7 @@ Item {
             z: -level
             scale: tc.fanned ? 1 : Theme.from(Math.pow(0.96, Math.min(level, 2)))
             transformOrigin: Item.Bottom
-            opacity: (tc.fanned || level <= 2 ? 1 : 0) * (hov.hovered ? (tc.n > 2 ? 0.62 : 0.18) : 1) * (!tc.fanned && level > 0 ? 1 - 0.25 * level : 1)
+            opacity: (tc.fanned || level <= 2 ? 1 : 0) * (hov.hovered && !tc.linkHover ? (tc.n > 2 ? 0.62 : 0.18) : 1) * (!tc.fanned && level > 0 ? 1 - 0.25 * level : 1)
             Behavior on y { enabled: t.age0 > 250; Glide { duration: Theme.move(Theme.base) } }
             Behavior on scale { Glide { duration: Theme.base } }
             Behavior on opacity { NumberAnimation { duration: Theme.fast } }
@@ -85,7 +86,13 @@ Item {
                     Rectangle { anchors.centerIn: parent; width: 14; height: 14; radius: 7; color: Theme.alpha(parent.color, 0.18) } }
                 Column { id: tcol; x: 32; y: 13; width: parent.width - 32 - 16; spacing: 2
                     Txt { text: t.modelData.msg; width: parent.width; font.weight: Theme.wSemi }
-                    Txt { kind: "fine"; visible: t.modelData.hint !== ""; text: t.modelData.hint; width: parent.width; color: Theme.ink2 } }
+                    Txt { kind: "fine"; visible: t.modelData.hint !== ""; text: t.modelData.hint; width: parent.width; color: Theme.ink2 }
+                    // it names a place in Settings: one press opens that page at that row (Store.settingsLink)
+                    Item { visible: !!t.modelData.link; width: parent.width; height: visible ? 30 : 0
+                        Btn { objectName: "toastOpen"; y: 6; small: true; kind: "quiet"; icon: "arrow_right"; x: -10
+                            text: t.modelData.link ? "Open " + t.modelData.link.text : ""
+                            onHoveredChanged: tc.linkHover = hovered
+                            onClicked: { var l = t.modelData.link; tc.linkHover = false; Store.openSettings(l.tab, l.anchor); t.leave() } } } }
                 // the time it has left: a hairline along the foot, inside the rounded corners. Information, so it
                 // runs with reduced motion too.
                 Item { x: card.radius; y: card.height - 3; width: card.width - 2 * card.radius; height: 1

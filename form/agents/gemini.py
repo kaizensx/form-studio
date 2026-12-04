@@ -136,23 +136,23 @@ class Gemini(Adapter):
                             "~/.gemini/settings.json."}
         if "api key not valid" in s or "api_key_invalid" in s:
             return {"kind": "signin", "message": "The Gemini API key is not valid.",
-                    "hint": "Replace the key in Settings › Agents & models, or press Sign in there to sign in another way."}
+                    "hint": "Replace the key in Settings › Agents, or press Sign in there to sign in another way."}
         if any(k in s for k in ("resource_exhausted", "quota exceeded", "exceeded your current quota", "quota_exceeded")) \
                 or ("429" in s and "quota" in s):
             # seen live: an AI Studio key made by a Google AI Pro user hit its quota before the first reply
             return {"kind": "account", "message": "Gemini's quota for this key is used up, so it cannot answer.",
                     "hint": "A Gemini API key from Google AI Studio has its own small free quota: a Google AI Pro plan does "
                             "not add to it. Add billing to the key's Google Cloud project for more, or use Antigravity "
-                            "CLI with your Google account (AI Pro included): Settings › Agents & models › Chat here: agent "
-                            "apps on this computer › Antigravity CLI › Install, then Sign in."}
+                            "CLI with your Google account (AI Pro included): Settings › Agents › Antigravity CLI › "
+                            "Install, then Sign in."}
         if any(k in s for k in ("not eligible", "not supported for personal", "no longer supported", "personal account")):
             return {"kind": "signin", "message": "Gemini CLI does not serve this Google account.",
                     "hint": "Gemini CLI now needs a Google Cloud or Workspace account, or an API key. With a personal "
-                            "Google account or a Google AI Pro plan, use Antigravity CLI: Settings › Agents & models › "
-                            "Chat here: agent apps on this computer › Antigravity CLI › Install, then Sign in."}
+                            "Google account or a Google AI Pro plan, use Antigravity CLI: Settings › Agents › "
+                            "Antigravity CLI › Install, then Sign in."}
         if all(k in s for k in NOT_SIGNED_IN[:1]) or ("auth method" in s and "gemini" in s):
             return {"kind": "signin", "message": "Gemini CLI is not signed in, so it cannot answer.",
-                    "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window opens "
+                    "hint": "Press Sign in (here, or in Settings › Agents): a terminal window opens "
                             "Gemini CLI, where you sign in with a Google Cloud or Workspace account. Or add a Gemini "
                             "API key there (Gemini CLI no longer serves personal Google accounts: with one, or with a "
                             "Google AI Pro plan, use Antigravity CLI); Form Studio keeps it in a private file on this computer and gives it only to Gemini CLI."}

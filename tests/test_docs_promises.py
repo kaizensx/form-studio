@@ -28,10 +28,10 @@ def _user_facing():
 
 class SettingsPlaces(unittest.TestCase):
     def test_tab_names_match_the_settings_sheet(self):
-        qml = (QML / "SettingsSheet.qml").read_text(encoding="utf-8")
-        m = re.search(r"readonly property var tabNames: \(\{(.+?)\}\)", qml)
-        self.assertTrue(m)
-        sheet = dict(re.findall(r'(\w+): "([^"]+)"', m.group(1)))
+        # the sheet reads its page names from SettingsPages.js (tabNames: Pages.names)
+        self.assertIn("readonly property var tabNames: Pages.names", (QML / "SettingsSheet.qml").read_text(encoding="utf-8"))
+        js = (QML / "SettingsPages.js").read_text(encoding="utf-8")
+        sheet = dict(re.findall(r'\{ value: "(\w+)", text: "([^"]+)"', js))
         self.assertEqual(sheet, config_edit.TAB_NAMES)
         for key, row in config_edit.SCHEMA.items():
             self.assertIn(row["tab"], config_edit.TAB_NAMES, key)
@@ -39,7 +39,7 @@ class SettingsPlaces(unittest.TestCase):
     def test_hints_name_the_page_the_setting_is_on(self):
         from form import chat
         self.assertEqual(config_edit.where("chat.budget_usd_per_message"),
-                         "Settings › Agents & models › Spending cap per message")
+                         "Settings › Agents › Spending cap per message")
         self.assertEqual(chat.BUDGET_SETTING, config_edit.where("chat.budget_usd_per_message"))
         self.assertEqual(config_edit.where("slicer.enabled"), "Settings › Printing › Slice designs made for printing")
 

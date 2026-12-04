@@ -193,7 +193,7 @@ class Claude(Adapter):
                 or "oauth token has expired" in s or "authentication_error" in s:
             self._AUTH.clear()
             return {"kind": "signin", "message": "Claude Code is not signed in, so it cannot answer.",
-                    "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window runs "
+                    "hint": "Press Sign in (here, or in Settings › Agents): a terminal window runs "
                             "`claude auth login`. Then send the message again."}
         return None
 

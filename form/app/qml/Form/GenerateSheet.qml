@@ -4,7 +4,7 @@ import QtQuick.Dialogs
 // Generate: words or a picture to a mesh, then the mesh to an editable design (form/generate, wave Q).
 //   Store.openSheet("generate")
 // The generators the person set up are listed with what each needs; there is no default. A generator is turned
-// on in Settings › General › Engines (a hosted one's key is stored under Settings › Agents & models). Before every run the sheet shows what is sent, to
+// on in Settings › Modules › Mesh generators (a hosted one's key is stored under Settings › Agents). Before every run the sheet shows what is sent, to
 // which host and that it is billed to their account; Send posts the consent token of exactly that statement.
 Column {
     id: gs
@@ -38,7 +38,7 @@ Column {
         onAccepted: { gs.image = decodeURIComponent(String(selectedFile).replace(/^file:\/\/\/([A-Za-z]:)/, "$1").replace(/^file:\/\//, "")); gs.disclosure = null } }
 
     Note { visible: !!gs.info && gs.info.ready.length === 0; width: parent.width; kind: "amber"; title: "No mesh generator is set up"
-        text: "There is no default. Turn one on in Settings › General › Engines: TRELLIS.2 runs on this computer (Linux, an NVIDIA GPU with 24 GB); Meshy and Tripo run on your own API key, stored under Settings › Agents & models." }
+        text: "There is no default. Turn one on in Settings › Modules › Mesh generators: TRELLIS.2 runs on this computer (Linux, an NVIDIA GPU with 24 GB); Meshy and Tripo run on your own API key, stored under Settings › Agents." }
     // the generators as one list on glass (direction I's row: a state, a name, one line, the facts in mono, one
     // action). A generator that is ready is picked by a click on its row.
     Rectangle { objectName: "generateList"; visible: gs.rows.length > 0; width: gs.width; height: gl.implicitHeight + 8; radius: 16; color: Theme.glass
@@ -67,7 +67,7 @@ Column {
                         Txt { visible: !gr.g.implemented; kind: "fine"; tone: 3; text: "Not available"; anchors.verticalCenter: parent.verticalCenter }
                         Btn { objectName: "generateSetUp"; small: true; kind: "quiet"; visible: gr.g.implemented && !gr.g.ready; icon: "sliders_horizontal"
                             text: gr.g.enabled ? "Finish setting up…" : "Turn on…"; anchors.verticalCenter: parent.verticalCenter
-                            tip: "Its switch is in Settings › General › Engines"; onClicked: Store.openSettings("general") }
+                            tip: "Its switch is in Settings › Modules › Mesh generators"; onClicked: Store.openSettings("general") }
                         Btn { small: true; kind: gr.on ? "primary" : "quiet"; visible: gr.g.ready; icon: gr.on ? "check" : ""; text: gr.on ? "Selected" : "Use this"
                             anchors.verticalCenter: parent.verticalCenter; onClicked: { gs.provider = gr.g.id; gs.disclosure = null } } } } } } }
     Column { width: parent.width; spacing: 8; visible: gs.provider !== ""

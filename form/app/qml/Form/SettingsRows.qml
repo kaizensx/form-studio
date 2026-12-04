@@ -20,6 +20,7 @@ Rectangle {
                 required property var modelData
                 required property int index
                 readonly property var r: modelData
+                readonly property string settingsAnchor: r.key           // a search result or a link scrolls here
                 readonly property var v: rc.sheet.current(r)
                 readonly property bool changed: rc.sheet.edits[r.key] !== undefined
                 readonly property bool wide: r.type === "path" || r.type === "str" || r.type === "agent" || r.type === "model" || r.type === "effort" || r.type === "vec3"
@@ -28,12 +29,12 @@ Rectangle {
                 readonly property bool hasPath: typeof row.r.detected === "string"
                 readonly property string found: row.hasPath ? row.r.detected : ""
                 Column { id: left; x: 18; width: parent.width - 36 - ctl.width - 20; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                    Txt { text: (rc.sheet.searching ? (rc.sheet.tabNames[row.r.tab] || "") + "  ›  " : "") + row.r.label; width: parent.width; font.weight: Theme.wMedium }
+                    Txt { text: row.r.label; width: parent.width; font.weight: Theme.wMedium }
                     Txt { kind: "fine"; visible: !!row.r.unlocks; text: "Unlocks: " + (row.r.unlocks || ""); width: parent.width; color: Theme.ink2 }
                     Txt { kind: "fine"; visible: !!row.r.help; text: row.r.help || ""; width: parent.width }
                     Txt { kind: "fine"; visible: row.hasPath; width: parent.width; elide: Text.ElideMiddle; wrapMode: Text.NoWrap
                         color: row.found ? Theme.pass : Theme.ink3; text: row.found ? "Found: " + row.found : "Not found on this computer" }
-                    Txt { visible: row.r.tab === "advanced"; kind: "fine"; tone: 4; mono: true; font.pixelSize: 11; text: row.r.key } }   // the file key only where people edit the file itself
+                }
                 Row { id: ctl; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                     // reset to the default
                     Btn { visible: !rc.sheet.isDefault(row.r) && row.r["default"] !== undefined && row.r["default"] !== null && row.r.key !== "data.dir"
