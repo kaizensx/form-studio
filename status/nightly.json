@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-04T00:53:48Z",
+ "updated": "2026-12-04T03:52:55Z",
  "runs": [
   {
    "date": "2026-12-01T04:19:48Z",
@@ -879,6 +879,76 @@
     "unit:linux": "missing",
     "unit:macos": "missing",
     "unit:windows": "missing"
+   }
+  },
+  {
+   "date": "2026-12-04T03:52:55Z",
+   "commit": "9c881f3642b9fe96bcf6f455dfd05d376fd49f08",
+   "version": "1.0.3",
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/47248194898",
+   "result": "failed",
+   "release": "failed",
+   "release_parts": [
+    "unit",
+    "essentials"
+   ],
+   "systems": {
+    "linux": {
+     "unit": "failed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    },
+    "macos": {
+     "unit": "failed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    },
+    "windows": {
+     "unit": "failed",
+     "essentials": "passed",
+     "journeys": "failed",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    }
+   },
+   "shards": {
+    "unit:linux": "failed",
+    "unit:macos": "failed",
+    "unit:windows": "failed",
+    "journeys:Linux x64:1/6": "failed",
+    "essentials:macOS arm64": "passed",
+    "journeys:Linux x64:2/6": "passed",
+    "journeys:Linux x64:6/6": "passed",
+    "essentials:Linux x64": "passed",
+    "journeys:Linux x64:3/6": "passed",
+    "essentials:Windows x64": "passed",
+    "journeys:Linux x64:5/6": "passed",
+    "journeys:Windows x64:4/6": "failed",
+    "journeys:macOS arm64:4/6": "passed",
+    "journeys:macOS arm64:3/6": "passed",
+    "journeys:macOS arm64:1/6": "passed",
+    "journeys:Windows x64:2/6": "failed",
+    "journeys:macOS arm64:2/6": "failed",
+    "journeys:macOS arm64:6/6": "passed",
+    "journeys:Linux x64:4/6": "passed",
+    "journeys:Windows x64:5/6": "passed",
+    "journeys:Windows x64:6/6": "failed",
+    "journeys:macOS arm64:5/6": "passed",
+    "journeys:Windows x64:3/6": "passed",
+    "journeys:Windows x64:1/6": "failed"
    }
   }
  ]
