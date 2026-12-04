@@ -15,8 +15,17 @@ Item {
     readonly property var g: board && listed && board.id === listed.id && board.members.length >= listed.members.length ? board : listed
     function loadBoard() { if (listed) Store.get("/concepts/" + listed.id).then(function (r) { cs.board = r }, function () {}) }
     onListedChanged: loadBoard()
-    Component.onCompleted: loadBoard()
+    Component.onCompleted: { _syncIds(); loadBoard() }
     readonly property var members: g ? g.members.filter(function (m) { return !m.error && !m.trashed }) : []
+    // the cards are keyed by project: a reload of the groups or the board (each "concepts" event, the numbers coming
+    // in) is a new array every time, and a Repeater on it built every card and its turning view again, so a click on
+    // "Continue with" could land on a card that was being replaced (start journey, Linux, 12-04). The cards are made
+    // again only when the concepts themselves change; their text follows byId.
+    property var ids: []
+    property int built: 0                    // cards made, for the journeys: stays at one per concept across reloads
+    readonly property var byId: { var o = {}; for (var i = 0; i < members.length; i++) o[members[i].project] = members[i]; return o }
+    function _syncIds() { var n = members.map(function (m) { return m.project }); if (JSON.stringify(n) !== JSON.stringify(ids)) ids = n }
+    onMembersChanged: _syncIds()
     readonly property var failed: g ? g.members.filter(function (m) { return !!m.error }) : []
     // one picker per group: concepts the agent is still building arrive in this same sheet (Store.concepts reloads on
     // each "concepts" event), with a card saying more are on the way while the conversation that asked for them runs
@@ -50,40 +59,41 @@ Item {
             id: cards; spacing: 14; width: parent.width
             readonly property int slots: cs.members.length + (cs.building ? 1 : 0)
             readonly property real cw: Math.floor((width - (slots - 1) * spacing) / Math.max(1, slots))
-            Repeater { model: cs.members
+            Repeater { model: cs.ids
                 Rectangle {
-                    id: c; objectName: "conceptCard"; required property var modelData; required property int index
-                    readonly property bool on: cs.hot === modelData.project
+                    id: c; objectName: "conceptCard"; required property string modelData; required property int index
+                    readonly property var m: cs.byId[modelData] || ({})
+                    readonly property bool on: cs.hot === modelData
                     width: cards.cw; height: 440; radius: Theme.rLg + 2
                     color: on || ch.hovered ? Theme.glass2 : Theme.glass; border.color: on ? Theme.alpha(Theme.datum, 0.7) : "transparent"
                     Behavior on border.color { Tint {} }
-                    opacity: 0; Component.onCompleted: cIn.start()
+                    opacity: 0; Component.onCompleted: { cs.built++; cIn.start() }
                     SequentialAnimation { id: cIn; PauseAnimation { duration: 60 + c.index * 90 }
                         ParallelAnimation { Glide { target: c; property: "opacity"; to: 1; duration: Theme.slow } Glide { target: ctr; property: "y"; from: Theme.shift(16); to: 0; duration: 420 } } }
                     transform: Translate { id: ctr }
-                    HoverHandler { id: ch; onHoveredChanged: if (hovered) cs.hot = c.modelData.project }
+                    HoverHandler { id: ch; onHoveredChanged: if (hovered) cs.hot = c.modelData }
                     RoundClip { x: 1; y: 1; width: parent.width - 2; height: 240; topRadius: Theme.rLg + 1; bottomRadius: 0
-                        MiniView { anchors.fill: parent; projectId: c.modelData.project; turning: true } }
+                        MiniView { anchors.fill: parent; projectId: c.modelData; turning: true } }
                     Rectangle { x: 14; y: 14; width: 30; height: 30; radius: 15; color: c.on ? Theme.datum : Theme.alpha(Theme.plate, 0.9); border.color: c.on ? Theme.datum : Theme.rule2
-                        Txt { anchors.centerIn: parent; text: c.modelData.letter; font.weight: Theme.wBold; color: c.on ? Theme.datumInk : Theme.ink } }
+                        Txt { anchors.centerIn: parent; text: c.m.letter; font.weight: Theme.wBold; color: c.on ? Theme.datumInk : Theme.ink } }
                     Rectangle { y: 241; x: 1; width: parent.width - 2; height: 1; color: Theme.rule }
                     Column { x: 16; y: 256; width: parent.width - 32; spacing: 6
-                        Txt { text: c.modelData.title; font.weight: Theme.wSemi; font.pixelSize: Theme.tLead; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-                        Txt { kind: "fine"; tone: 2; width: parent.width; text: c.modelData.rationale; maximumLineCount: 3; elide: Text.ElideRight; lineHeight: 1.35 }
+                        Txt { text: c.m.title; font.weight: Theme.wSemi; font.pixelSize: Theme.tLead; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                        Txt { kind: "fine"; tone: 2; width: parent.width; text: c.m.rationale; maximumLineCount: 3; elide: Text.ElideRight; lineHeight: 1.35 }
                         Item { width: 1; height: 2 }
-                        Row { spacing: 14; visible: !!c.modelData.numbers
+                        Row { spacing: 14; visible: !!c.m.numbers
                             Column { spacing: 1
                                 Txt { kind: "cap"; text: "Size" }
-                                Txt { mono: true; font.pixelSize: 12; text: c.modelData.numbers && c.modelData.numbers.size_mm ? c.modelData.numbers.size_mm.map(function (v) { return F.fmt(v, 0) }).join(" × ") + " mm" : "—" } }
+                                Txt { mono: true; font.pixelSize: 12; text: c.m.numbers && c.m.numbers.size_mm ? c.m.numbers.size_mm.map(function (v) { return F.fmt(v, 0) }).join(" × ") + " mm" : "—" } }
                             Column { spacing: 1
                                 Txt { kind: "cap"; text: "Volume" }
-                                Txt { mono: true; font.pixelSize: 12; text: c.modelData.numbers && c.modelData.numbers.volume_cm3 !== undefined ? F.fmt(c.modelData.numbers.volume_cm3, 1) + " cm³" : "—" } }
+                                Txt { mono: true; font.pixelSize: 12; text: c.m.numbers && c.m.numbers.volume_cm3 !== undefined ? F.fmt(c.m.numbers.volume_cm3, 1) + " cm³" : "—" } }
                             Column { spacing: 1; objectName: "conceptMass"
                                 Txt { kind: "cap"; text: "Mass" }
-                                Txt { mono: true; font.pixelSize: 12; text: c.modelData.numbers && c.modelData.numbers.mass_g !== undefined ? F.fmt(c.modelData.numbers.mass_g, c.modelData.numbers.mass_g < 100 ? 1 : 0) + " g" : "—" } } }
+                                Txt { mono: true; font.pixelSize: 12; text: c.m.numbers && c.m.numbers.mass_g !== undefined ? F.fmt(c.m.numbers.mass_g, c.m.numbers.mass_g < 100 ? 1 : 0) + " g" : "—" } } }
                         // the material the mass is for, and how it is known: chosen, or assumed when the concept has none
-                        Row { spacing: 8; visible: !!c.modelData.numbers; width: parent.width
-                            readonly property var mat: c.modelData.numbers ? c.modelData.numbers.material : null
+                        Row { spacing: 8; visible: !!c.m.numbers; width: parent.width
+                            readonly property var mat: c.m.numbers ? c.m.numbers.material : null
                             readonly property bool assumed: !!mat && String(mat.why || "").indexOf("assumed") === 0
                             Tag { id: ctag; text: "computed"; kind: "x"; tint: Theme.datum; anchors.verticalCenter: parent.verticalCenter }
                             Tag { visible: parent.assumed; text: "assumed"; kind: "x"; tint: Theme.amber; anchors.verticalCenter: parent.verticalCenter }
@@ -92,9 +102,9 @@ Item {
                                 text: parent.mat ? "in " + parent.mat.label + (parent.mat.density_kg_m3 ? " · " + F.fmt(parent.mat.density_kg_m3, 0) + " kg/m³" : "") + (parent.mat.kind === "filament" ? ", solid" : "")
                                     : "no material: no mass" } } }
                     Btn { objectName: "conceptPick"; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 14
-                        kind: c.on ? "primary" : "default"; icon: "check"; text: "Continue with " + c.modelData.letter; wave: true; busyText: "Opening " + c.modelData.letter
-                        onClicked: run(function () { return Store.pickConcept(cs.g.id, c.modelData.project, cs.keep) }) }
-                    MouseArea { anchors.fill: parent; z: -1; onDoubleClicked: Store.pickConcept(cs.g.id, c.modelData.project, cs.keep) }
+                        kind: c.on ? "primary" : "default"; icon: "check"; text: "Continue with " + c.m.letter; wave: true; busyText: "Opening " + c.m.letter
+                        onClicked: run(function () { return Store.pickConcept(cs.g.id, c.modelData, cs.keep) }) }
+                    MouseArea { anchors.fill: parent; z: -1; onDoubleClicked: Store.pickConcept(cs.g.id, c.modelData, cs.keep) }
                 } }
             // the agent is still building concepts for this group: they land here, beside the ones already built
             Rectangle {

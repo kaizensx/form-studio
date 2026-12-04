@@ -187,6 +187,12 @@ def journey_concepts_pick(ui):
     ui.eq([m["letter"] for m in board["members"]], ["A", "B", "C"])
     ui.check(all(m.get("numbers", {}).get("size_mm") for m in board["members"]), "each concept has computed sizes")
     pick = board["members"][1]["project"]
+    # the groups and the board load again on every "concepts" event and when the numbers come in: the cards stay the
+    # same cards (a reload once rebuilt all three under the click, Linux 12-04)
+    ui.run_js("Store.loadConcepts()")
+    ui.settle(800)
+    ui.eq(cards[1].objectName(), "conceptCard", "the card found before the reload is still on screen")
+    ui.eq(ui.find("conceptsSheet").property("built"), 3, "the cards are made once, not again on a reload")
     ui.click(ui.find_all(name="conceptPick", within=cards[1])[0])
     ui.wait_until(lambda: ui.store.get("screen") == "work" and ui.store.get("pid") == pick, 60, "the picked concept to open in the workspace")
     after = ui.api("/concepts/" + gid)

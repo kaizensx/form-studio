@@ -25,6 +25,7 @@
 - The view of the design you open, a click on the model and a dimension you drag no longer wait behind exports and checks. They go before background work waiting for a geometry worker, and when every worker is busy they get one of their own.
 - The Bench sheet opened while a design is still loading stays open. When the Bench arrived a moment later, the tab that was in front the last time (the Report, say) was put back, which changed the mode and shut the sheet under your click. A tab is put back now only when you have not opened anything or changed the mode meanwhile, and going back to the model is remembered, so a tab you left is not brought to the front next time.
 - A Bench job the engine no longer knows (cleared, or replaced by a newer run) never leaves its row on Running…: the Bench is read again and shows the row's real state. run_study answers with the stored entry when its job is cleared while it waits, instead of failing.
+- The concepts side by side keep their cards while the concepts reload (each time the agent says something about them, and when their sizes come in). Every card and its turning view were made again, so the views restarted and a click on Continue with could land on a card being replaced.
 
 ### Statistics
 
