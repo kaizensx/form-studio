@@ -1050,7 +1050,8 @@ def build() -> MCPServer:
         [{"kind": "bolt_circle", "count": 4, "hole_d": 5.2, "circle_d": 60}] with kind bbox (size [x, y, z]),
         volume (mm3, op), part_count (count), face_count (count, of), hole_count (count, d), cylinder (d, of
         any|boss|bore), bolt_circle, pattern (count, pitch, hole_d), min_wall (t), thread (major, pitch); each may
-        carry tol (mm; 0.1 when not given, said to be assumed), axis and feature (the feature that must meet it).
+        carry feature (the feature that must meet it) and, but for the counts, tol (mm; 0.1 when not given, said to be
+        assumed); extent, hole_count and cylinder take axis. A key the kind does not read is refused by name.
         Returns contract.assertions and contract.audit: what is missing, conflicting or impossible in the numbers
         themselves (arithmetic, nothing measured). When audit.ask is there, put it to the person once with ask_user
         before any code; a brief with conflicting or impossible numbers cannot be planned or built from.
@@ -2232,6 +2233,10 @@ def build() -> MCPServer:
                 title = f"{p['name']} - r{p['head']:02d} up to {lab} (rollback, not saved)"
                 key = "upto-" + H(st.rid(p), upto)
             elif values:
+                unknown = [k for k in values if k not in st.rev(p)["values"]]
+                if unknown:                              # a draft value the design does not read: refused, not drawn
+                    from .studio import unknown_params
+                    raise unknown_params(unknown, st.rev(p)["values"])
                 draft = {**st.rev(p)["values"], **{k: float(x) for k, x in values.items()}}
                 title, key = f"{p['name']} - r{p['head']:02d} + DRAFT (not saved)", "pv-" + H(st.rid(p), draft)
             else:
@@ -2289,6 +2294,10 @@ def build() -> MCPServer:
                 info = anim.turntable(st, p, out, frames=max(12, min(frames, 72)))
             elif kind == "morph":
                 a = st.rev(p, from_rev)["values"]
+                unknown = [k for k in (to_values or {}) if k not in a]
+                if unknown:                              # a value the design does not read: refused, never dropped
+                    from .studio import unknown_params
+                    raise unknown_params(unknown, a)
                 if to_values:
                     b = {**a, **{k: float(v) for k, v in to_values.items()}}
                 elif to_rev:

@@ -42,6 +42,9 @@ def axis_rot(axis, deg: float) -> np.ndarray:
     return np.eye(3) + math.sin(t) * K + (1 - math.cos(t)) * (K @ K)
 
 
+ROTATE_KEYS = ("axis", "deg", "about")      # place_part rotate: {axis: [x, y, z], deg, about: [x, y, z]}
+
+
 def delta_matrix(move=None, rotate=None) -> np.ndarray:
     """The person's change as a 4x4 in the assembled frame: a translation (mm), or rotate = {axis, deg, about}."""
     D = np.eye(4)

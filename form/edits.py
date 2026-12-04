@@ -48,6 +48,33 @@ from . import canon, featureprog
 OPS = ("replace", "insert", "delete", "set_param", "suppress", "restore", "move", "rename", "split", "lift", "unlift")
 VERIFIED_OPS = ("split", "lift", "unlift")   # accepted only when the design builds the same solid (computed)
 PARAM_FIELDS = ("key", "label", "default", "min", "max", "step", "unit", "group", "feature", "doc", "provenance")
+#: the keys each op reads besides "op", by kind and (replace, insert, delete) by target; anything else is refused by
+#: name at the MCP entry (form/argcheck/design.py), never dropped
+OP_KEYS = {
+    ("replace", "feature"): ("feature", "code"), ("replace", "def"): ("def", "code"),
+    ("replace", "find"): ("find", "with", "all"),
+    ("insert", "feature"): ("feature", "code", "after", "label", "role"), ("insert", "def"): ("def", "code", "after"),
+    ("insert", "param"): ("param",),
+    ("delete", "feature"): ("feature",), ("delete", "def"): ("def",), ("delete", "param"): ("param",),
+    "set_param": ("param", "value") + PARAM_FIELDS[1:],
+    "suppress": ("feature",), "restore": ("feature",), "move": ("feature", "after", "before"),
+    "rename": ("feature", "label", "id"), "split": ("feature",), "lift": ("feature",), "unlift": ("params",),
+    "eject": (),
+}
+TARGETS = ("feature", "def", "find", "param")
+
+
+def op_keys(op: dict) -> tuple:
+    """The keys op may hold (with "op"), from its kind and, for replace, insert and delete, its target. An op whose
+    kind or target is not known: every key any op of that kind reads (its own refusal names the kind or target)."""
+    kind = op.get("op")
+    if kind in ("replace", "insert", "delete"):
+        t = [k for k in TARGETS if k in op]
+        if len(t) == 1 and (kind, t[0]) in OP_KEYS:
+            return ("op",) + OP_KEYS[(kind, t[0])]
+        return ("op",) + tuple(dict.fromkeys(x for k, ks in OP_KEYS.items() if isinstance(k, tuple) and k[0] == kind
+                                             for x in ks))
+    return ("op",) + OP_KEYS.get(kind, ())
 VERIFY_VERSION = 1
 BUILTIN = "a built-in building block (eject it to edit its code)"
 
@@ -865,6 +892,13 @@ def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "",
     if expect_head is not None and p["head"] != expect_head:
         from .studio import moved_on
         raise moved_on(p, expect_head)
+    if values:                    # a value for a parameter the design neither has nor gets in these ops: refused first
+        made = {o["param"].get("key") for o in ops or [] if isinstance(o, dict) and o.get("op") == "insert"
+                and isinstance(o.get("param"), dict)}
+        unknown = [k for k in values if k not in st.rev(p)["values"] and k not in made]
+        if unknown:
+            from .studio import unknown_params
+            raise unknown_params(unknown, sorted(set(st.rev(p)["values"]) | made))
     needs_src = any(isinstance(o, dict) and (o.get("op") != "set_param" or any(f in o for f in PARAM_FIELDS[1:]))
                     for o in (ops or []))
     c = canonical(st, p, verify=needs_src)

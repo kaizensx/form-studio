@@ -45,6 +45,19 @@ def _fixture() -> str:
     return _FIXTURE["id"]
 
 
+PROBE_SOURCE = """from build123d import Box
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+
+class Design(FeatureDesign):
+    title = "Probe plate"
+    params = [Param("w", "Width", 60, 20, 200, 1, "mm", "form", "plate")]
+
+    @feature("Plate")
+    def plate(self, v, body):
+        return Box(v["w"], 40, 6)
+"""
 BOARD = str(synth.header_to_ic(Path(TMP) / "probe.kicad_pcb").path)     # a board file: nets are read from it
 # the context an argument needs before its keys are read: {tool.arg: extra arguments}
 PROBES = {
@@ -54,6 +67,21 @@ PROBES = {
     "catalogue_parts.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "standard_part.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "load_tools.args": {"pack": "project", "call": "brief_presets", "args": {BOGUS: 1}},
+    # design tools (package E): names that are free (a dimension's, a scale's) are probed by what they hold; names
+    # only the design knows (parameter values) are probed on the fixture, or with a source or recipe that has params
+    "design_brief.dimensions": {"dimensions": {"width": {"value": 40, BOGUS: 1}}},
+    "plan_design.key_dimensions": {"key_dimensions": {"wall": {"value": 2, BOGUS: 1}}},
+    "design_table.scales": {"scales": {"S": {BOGUS: 1}}},
+    "create_project.values": {"recipe": "hook", "values": {BOGUS: 1}},
+    "create_design.values": {"source": PROBE_SOURCE, "values": {BOGUS: 1}},
+    "update_design.values": {"project": FIXTURE, "source": PROBE_SOURCE, "values": {BOGUS: 1}},
+    "edit_design.values": {"project": FIXTURE, "ops": [], "values": {BOGUS: 1}},
+    "preview_change.values": {"project": FIXTURE, "values": {BOGUS: 1}},
+    "commit_change.values": {"project": FIXTURE, "values": {BOGUS: 1}},
+    "render.values": {"project": FIXTURE, "values": {BOGUS: 1}},
+    "animate.to_values": {"project": FIXTURE, "kind": "morph", "to_values": {BOGUS: 1}},
+    "save_variant.values": {"project": FIXTURE, "name": "probe", "values": {BOGUS: 1}},
+    "redefine_feature.values": {"project": FIXTURE, "feature": "x", "change": {}, "values": {BOGUS: 1}},
 }
 
 B = "B (strict FEA, cost, sheet)"
@@ -72,13 +100,9 @@ MARKS = {
     # the board enclosure package
     "board_import": ENCLOSURE,
     # not in any package yet
-    "design_brief": OPEN, "plan_design": OPEN, "critique": OPEN, "design_table": OPEN, "create_design": OPEN,
-    "update_design": OPEN, "edit_design": OPEN, "build_candidates": OPEN, "create_project": OPEN,
-    "preview_change": OPEN, "commit_change.values": OPEN, "render": OPEN, "animate": OPEN, "add_feature.picks": OPEN,
-    "add_feature.sketch": OPEN, "edit_sketch": OPEN, "place_part": OPEN, "redefine_feature": OPEN,
-    "constrain_sketch": OPEN, "repair_sketch": OPEN, "apply_lighter": OPEN, "explore_alternatives": OPEN,
+    "apply_lighter": OPEN,
     "record_physical_result": OPEN, "analyze_reference": OPEN, "freecad_partdesign": OPEN, "mass_properties": OPEN,
-    "analyze_selection": OPEN, "annotate": OPEN, "save_variant": OPEN, "ask_measurement": OPEN,
+    "analyze_selection": OPEN, "annotate": OPEN, "ask_measurement": OPEN,
     "propose_concepts": OPEN, "model_mesh": OPEN, "game_asset.budgets": OPEN, "calculate": OPEN,
     "project_knowledge": OPEN, "make_lithophane": OPEN, "lattice_properties": OPEN, "lattice_fill": OPEN,
     "photo_profile": OPEN, "photos_to_cad": OPEN, "scan_check": OPEN,

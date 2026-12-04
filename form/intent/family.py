@@ -23,6 +23,9 @@ def _row_checks(source: str, values: dict, ctx) -> dict:
     return {"constraints": errs, "rules": bad, "ok": not errs}
 
 
+ROW_KEYS = ("name", "values")          # a design table row: {name, values: {param: value}}
+
+
 def table(source: str, values: dict, rows: list | None = None, scales: dict | None = None, ctx=None) -> dict:
     from . import edits
     from . import graph as graph_mod
@@ -40,10 +43,12 @@ def table(source: str, values: dict, rows: list | None = None, scales: dict | No
                                                                    if c["to"] != c["from"]}, "how": f"scale {f:g}"})
     for r in rows or []:
         unknown = [k for k in (r.get("values") or {}) if k not in base]
-        vals = {**base, **{k: x for k, x in (r.get("values") or {}).items() if k in base}}
+        if unknown:                         # a value for a parameter the design does not have is refused, not dropped
+            from ..studio import unknown_params
+            raise unknown_params(unknown, base)
+        vals = {**base, **(r.get("values") or {})}
         out.append({"name": str(r.get("name") or f"Variant {len(out) + 1}"), "values": vals,
-                    "changes": {k: x for k, x in vals.items() if x != base.get(k)}, "how": "given",
-                    **({"unknown": unknown} if unknown else {})})
+                    "changes": {k: x for k, x in vals.items() if x != base.get(k)}, "how": "given"})
     for row in out:
         params = g["params"]
         for k, x in row["changes"].items():

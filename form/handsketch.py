@@ -64,6 +64,13 @@ _ENTITY_KINDS = {"line": "line", "segment": "line", "circle": "circle", "arc": "
 _ENTITY_KEEP = ("construction",)
 _CONSTRAINT_KIND_KEYS = ("k", "type", "kind")
 _TOP_KEYS = ("plane", "points", "fixed", "entities", "constraints")
+TOP_KEYS = _TOP_KEYS
+#: a plane: a datum (datum, offset), a picked face (face, and origin and x for the sketch's own axes) or a datum
+#: plane's definition (ref; base, offset, angle, about; or through three points): resolve_plane reads these
+PLANE_KEYS = ("datum", "offset", "face", "origin", "x", "ref", "base", "angle", "about", "through")
+#: an entity and a constraint in the canonical form (the other spellings are read by _entity and _constraint)
+ENTITY_KEYS = ("k", "p", "r", "construction")
+CONSTRAINT_KEYS = ("k", "e", "p", "value", "name", "label", "lo", "hi")
 
 
 def _point_value(p, i: int):
@@ -418,6 +425,14 @@ def literal(data: dict, indent: str = "        ") -> str:
 
 SKETCH_OPS = ("add_point", "add_line", "add_polyline", "add_rect", "add_circle", "add_arc", "constrain", "dimension",
               "set", "move", "delete", "construction", "plane")
+#: the fields apply_ops reads of each op (besides "op"); any other is refused by name at the MCP entry
+SKETCH_OP_KEYS = {"add_point": ("at",), "add_line": ("from", "to", "points", "close", "auto"),
+                  "add_polyline": ("points", "from", "to", "close", "auto"), "add_rect": ("at", "size"),
+                  "add_circle": ("center", "r"), "add_arc": ("center", "start", "end"),
+                  "constrain": ("kind", "entities", "points"),
+                  "dimension": ("kind", "entities", "points", "value", "name", "label"), "set": ("name", "value"),
+                  "move": ("point", "to"), "delete": ("constraint", "entity"), "construction": ("entity", "on"),
+                  "plane": ("plane",)}
 
 
 def _pt_index(d, ref, made: list) -> int:
