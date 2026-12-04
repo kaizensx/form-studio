@@ -3,12 +3,14 @@ the entities of form/sheet/geom2d.py with each layer's intent.
 
 Layers written:
 
-    CUT        the outline and every hole, as closed contours (lines, arcs, circles; polylines only where an
-               edge is neither, such as a hole crossing a bend)
+    CUT        the outline and every hole, each one closed LWPOLYLINE (arcs as bulges) or a CIRCLE, so a shop's
+               CAM reads closed contours without joining loose segments; edges that do not chain into a loop
+               stay as they are (and the cut-file check reports them)
     BEND_UP    bend centre lines that bend toward the viewer (the flat seen from its top, the side its +Z faces)
     BEND_DOWN  bend centre lines that bend away
     ETCH       marks to etch, never cut: the part label as outlines, the footprints of formed features
-    NOTES      one note per bend (direction, angle, inside radius, K-factor, allowance) as TEXT: notes are for
+    NOTES      one note per bend (its number, direction, angle, inside radius, K-factor, allowance) as TEXT, and
+               a block under the blank (thickness, material, K-factor and its source, the bend order): notes are for
                people and are not cut. A shop that cuts every layer must drop NOTES first; the cut-file check
                flags text on any cut or etch layer.
 
@@ -47,8 +49,11 @@ def intent(layer: str) -> tuple[str, bool]:
     return "cut", False
 
 
-def write(path, entities: list, bends: list | None = None, etch: list | None = None, title: str = "") -> str:
-    """Write cut entities (geom2d form), bend lines and etch marks to a DXF in mm."""
+def write(path, entities: list, bends: list | None = None, etch: list | None = None, title: str = "",
+          notes: list | None = None, order: list | None = None) -> str:
+    """Write cut entities (geom2d form), bend lines and etch marks to a DXF in mm. The cut entities are chained
+    into closed contours (one LWPOLYLINE per loop); `notes` are extra lines for the block under the blank, `order`
+    the bend sequence as bend numbers (1-based, as the bend notes are numbered)."""
     import ezdxf
     from ezdxf import units
     doc = ezdxf.new("R2010", setup=True)
@@ -60,14 +65,13 @@ def write(path, entities: list, bends: list | None = None, etch: list | None = N
             if name.startswith("BEND") and "DASHED" in doc.linetypes:
                 lay.dxf.linetype = "DASHED"
     msp = doc.modelspace()
-    for e in entities:
-        _add(msp, e, "CUT")
+    _add_contours(msp, entities, "CUT")
     placed: list = []
-    for b in bends or []:
+    for i, b in enumerate(bends or []):
         lay = "BEND_UP" if b.get("direction") == "up" else "BEND_DOWN"
         (x0, y0), (x1, y1) = b["line"]
         msp.add_line((x0, y0), (x1, y1), dxfattribs={"layer": lay})
-        note = bend_note(b)
+        note = f"B{i + 1} " + bend_note(b)
         ang = math.degrees(math.atan2(y1 - y0, x1 - x0))
         if ang > 90 or ang < -90:
             ang += 180
@@ -78,11 +82,73 @@ def write(path, entities: list, bends: list | None = None, etch: list | None = N
         txt.set_placement(mid, align=ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER)
     for e in etch or []:
         _add(msp, e, "ETCH")
+    block = notes_block(bends or [], notes, order)
+    if block and entities:
+        lo, hi = geom2d.bbox(entities)
+        h = max(1.5, min(3.5, float(hi[0] - lo[0]) / 40))
+        for k, line in enumerate(block):
+            msp.add_text(line, dxfattribs={"layer": "NOTES", "height": h}).set_placement(
+                (float(lo[0]), float(lo[1]) - (k + 2) * 1.6 * h), align=ezdxf.enums.TextEntityAlignment.LEFT)
     if title:
         doc.header["$PROJECTNAME"] = title[:200]
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     doc.saveas(str(path))
     return str(path)
+
+
+def notes_block(bends: list, notes: list | None = None, order: list | None = None) -> list[str]:
+    """The lines of the note block under the blank: what the shop needs that the geometry does not say."""
+    out = [str(n)[:240] for n in notes or [] if n]
+    if bends:
+        out.append("BEND_UP: the flange turns toward the viewer (this side up on the brake); BEND_DOWN: away.")
+        if order:
+            out.append("Bend order: " + " > ".join(f"B{int(i)}" for i in order))
+    return out
+
+
+def _add_contours(msp, entities: list, layer: str) -> None:
+    """Every closed chain of entities as one closed LWPOLYLINE (arcs as bulges), circles as CIRCLE, and whatever
+    does not close as it is."""
+    loops, _opens = geom2d.chain(entities, 1e-3)
+    used: set = set()
+    for lp in loops:
+        items = lp["items"]
+        if len(items) == 1 and entities[items[0][0]]["t"] in ("circle", "poly"):
+            continue
+        layers = {entities[k].get("layer") or layer for k, _r in items}
+        pts = _bulge_points(entities, items)
+        if pts is None or len(pts) < 2 or len(layers) != 1:
+            continue
+        msp.add_lwpolyline(pts, format="xyb", close=True, dxfattribs={"layer": layers.pop()})
+        used.update(k for k, _r in items)
+    for i, e in enumerate(entities):
+        if i not in used:
+            _add(msp, e, layer)
+
+
+def _bulge_points(entities: list, items: list):
+    """(x, y, bulge) vertices of a closed chain: each entity gives its start point in the direction it is walked
+    and, for an arc, the bulge tan(sweep / 4), negative when the arc is walked clockwise."""
+    out = []
+    for k, rev in items:
+        e = entities[k]
+        t = e["t"]
+        if t == "line":
+            a = e["b"] if rev else e["a"]
+            out.append((float(a[0]), float(a[1]), 0.0))
+        elif t == "arc":
+            A, B = geom2d.ends(e)
+            bulge = math.tan(math.radians(geom2d.sweep(e)) / 4)
+            p = B if rev else A
+            out.append((float(p[0]), float(p[1]), -bulge if rev else bulge))
+        elif t == "poly":
+            P = np.asarray(e["pts"], float)
+            if rev:
+                P = P[::-1]
+            out += [(float(x), float(y), 0.0) for x, y in P[:-1]]
+        else:
+            return None
+    return out
 
 
 def place_along(line, w: float, h: float, placed: list) -> float:

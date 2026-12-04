@@ -60,7 +60,8 @@ On the exact B-rep, in the kernel worker:
    every bend a coaxial cylinder at its radius ± t, every other face must meet the sheet square, and the volume must
    equal the skin's area × t (bends at their mid radius) to 1e-4.
 3. Each skin cylinder is a bend: angle from its angular extent, up when the skin is its inside, inside radius from
-   the skin or its partner.
+   the skin or its partner. When most bends come out down, the unfold starts again from the base's other face, so
+   a part bent up is drawn with its bends UP, as the blank lies on the brake.
 4. Breadth-first from the base, each flat face gets a rigid motion into the base's plane; a bend's points land at
    angle × (r + K t) from its start line.
 5. Cut edges are mapped (lines stay lines, circles on flat faces stay arcs, circles round a bend's axis become
@@ -80,9 +81,11 @@ neither on the sheet nor square to it, two thicknesses, a flat that overlaps its
 
 ## The DXF
 
-Millimetres (`$INSUNITS` 4). Layers: `CUT` (closed contours of lines, arcs and circles; polylines only for edges
-that are neither), `BEND_UP` and `BEND_DOWN` (bend centre lines, seen from the flat's +Z), `ETCH` (the label as
-outlines, never TEXT), `NOTES` (per bend: direction, angle, inside radius, K, allowance; TEXT for people, not cut).
+Millimetres (`$INSUNITS` 4). Layers: `CUT` (each contour one closed LWPOLYLINE with its arcs as bulges, holes as
+CIRCLE: nothing for the shop's CAM to join), `BEND_UP` and `BEND_DOWN` (bend centre lines, seen from the flat's +Z),
+`ETCH` (the label as outlines, never TEXT, sized so every point of it lies on the blank and clear of the bends),
+`NOTES` (per bend: B1, B2 …, direction, angle, inside radius, K, allowance; under the blank: thickness, material,
+blank size, K with its source, what UP means and the bend order from the brake model; TEXT for people, not cut).
 Read back with ezdxf, the outline's area equals the unfold's to 1e-6 mm².
 
 ## The cut-file check

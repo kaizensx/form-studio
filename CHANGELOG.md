@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Flat-pattern DXF a shop can cut as sent
+
+- Every cut contour of a flat pattern or cut profile is one closed LWPOLYLINE (arcs as bulges) and every hole a CIRCLE; the outline was a dozen loose LINE segments the shop's CAM had to join.
+- A part bent up reads BEND_UP: when most bends of an unfold come out down (the base's outside face was the larger by a rounding error), the unfold starts again from the base's other face. The U-bracket of the head-to-head test read BEND_DOWN for flanges bent up.
+- The etched label is sized from the font's real width and kept only when every point of it lies on the blank, out of the holes and clear of the bend zones; it ran 25 mm off the blank before.
+- The DXF carries a note block under the blank: thickness, material, blank size, the K-factor with its source, what UP means, and the bend order from the press-brake model. Each bend note is numbered (B1, B2 …) to match it.
+
 ### Windows gives back the heap pages a closed design used
 
 - Leaving a design for Home now also asks Windows to decommit the pages the low-fragmentation heaps keep free (HeapOptimizeResources). On the Windows runners the heaps' bytes in use stayed level over ten trips into a design and back while what they kept committed grew 1.4 to 1.8 MB a trip, most of the private bytes that grew (2.25 and 2.57 MB a trip, over the 2.0 allowed). The memory journey also writes what the heaps that are not compacted keep, and how many of these calls took.
