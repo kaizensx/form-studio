@@ -64,7 +64,7 @@ body:
     id: doctor
     attributes:
       label: "`form setup --check` output"
-      description: Optional, but it tells us what Form Studio found on your computer. Home folder paths can be removed.
+      description: Optional, but it tells us what Form Studio found on your computer. In the downloaded app run `FORM cli setup --check` (the full path is in docs/community/troubleshooting.md). Home folder paths can be removed.
       render: json
   - type: textarea
     id: logs

@@ -2,8 +2,6 @@
 
 Form Studio builds, checks and exports CAD with nothing but its own CAD kernel. Everything on this page is optional: a module or a program that adds one capability, installed only when you ask for it. This guide says what each one does, when it is worth it, how big it is and under which licence it comes.
 
-Optional modules installed in one click are new in version 1.1.
-
 ## How installing works
 
 - **Settings › Modules** lists everything Form Studio uses, what is installed, and an **Install** button for the rest. Each entry says what it does, what it gives you, its size and its licence before anything is downloaded.

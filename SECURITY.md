@@ -24,7 +24,6 @@ Please give us a reasonable time to ship a fix before you disclose the issue pub
 | Version | Security fixes |
 |---|---|
 | Latest stable release | Yes, as a patch release |
-| Latest preview | Yes, in the next preview |
 | Older releases | No; please update |
 
 ## Verifying a download

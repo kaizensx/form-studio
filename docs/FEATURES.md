@@ -1308,7 +1308,7 @@ Measurements from a printed coupon calibrate the printer profile and are reused 
 
 ![Several plates in Check, each sliced on its own](images/plates.webp)
 
-- **Open in your slicer, ready to print.** Review › **Open in slicer** (the slicer you chose
+- **Open in your slicer, ready to print.** Check › **Open in slicer** (the slicer you chose
   for your printer) chooses the settings for this part on this printer and says why, one line each, labelled computed or
   heuristic: the orientation finder's first choice, layer height from the nozzle and the part's slopes and size, walls
   and top and bottom layers from its load and thinnest wall, infill and pattern, supports only where overhangs need
@@ -1317,7 +1317,7 @@ Measurements from a printed coupon calibrate the printer profile and are reused 
   those keys, slices for real so time and grams show first, writes a project 3MF with the plate, the oriented part,
   the settings and the filament, reads the settings back from it and opens it in the slicer. `form slicer-open`;
   MCP `open_in_slicer`.
-- **Every printer you have, compared.** Review › Every printer slices the design for real on each printer set up in
+- **Every printer you have, compared.** Check › Every printer slices the design for real on each printer set up in
   each installed slicer, with its own process and filament, and shows time, filament and cost side by side with the
   fastest, least filament and cheapest marked. `form compare-printers`; MCP `compare_printers`.
 

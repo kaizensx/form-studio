@@ -30,7 +30,7 @@ class SpendingCap(unittest.TestCase):
         self.assertIn("$3.12", c["message"])
         self.assertIn("sofa-clip", c["message"])
         self.assertIn("revision 4", c["message"])
-        self.assertIn("Settings › Chat › Spending cap per message", c["hint"])
+        self.assertIn("Settings › Agents & models › Spending cap per message", c["hint"])
         self.assertNotIn("error_max_budget_usd", c["message"] + c["hint"])
         bare = chat.budget_card(3.0)
         self.assertIn("kept", bare["message"])

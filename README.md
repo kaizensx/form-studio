@@ -1062,9 +1062,9 @@ Also in Form Studio: makers' generators for name tags, lithophanes, Gridfinity b
 
 Download the app for your platform and open it. The first start installs what is missing (the standard-parts libraries, an agent and its sign-in, and a slicer only if you print), one click of consent each, in its own window.
 
-The first start asks what you want to make and installs only that: mechanical parts, an agent, photoreal renders, CAD exchange, mesh to CAD, or 3D printing. Turn any of them on later in Settings › Set up for.
+The first start asks what you want to make and installs only that: mechanical parts, an agent, photoreal renders, CAD exchange, mesh to CAD, or 3D printing. Turn any of them on later in Settings › General › Set up for.
 
-**Modules come from Form Studio's own mirror, at the version it was tested with.** Every file a module or program uses is listed in a lock that ships with the app, with its size and SHA-256, and installs from the mirror into Form Studio's own folder, never a system folder and without administrator rights; a copy you installed yourself can run instead. A daily compatibility watch runs every new release of each program through Form Studio's adapters on macOS, Windows and Linux, and Settings › Modules says on each row whether the version that runs is known to work ([Compatibility](https://kaizensx.github.io/form-studio/compat/)). Settings › Setup & Updates measures this computer, lists what you have and what you need for what you make, sets it all up in one click, checks the health of what is installed with Repair, and takes app updates from one release line, applied on restart with one-click rollback ([docs/SETUP_AND_UPDATES.md](docs/SETUP_AND_UPDATES.md)).
+**Modules come from Form Studio's own mirror, at the version it was tested with.** Every file a module or program uses is listed in a lock that ships with the app, with its size and SHA-256, and installs from the mirror into Form Studio's own folder, never a system folder and without administrator rights; a copy you installed yourself can run instead. A daily compatibility watch runs every new release of each program through Form Studio's adapters on macOS, Windows and Linux, and Settings › Modules says on each row whether the version that runs is known to work ([Compatibility](https://kaizensx.github.io/form-studio/compat/)). Settings › Setup & Updates measures this computer, lists what you have and what you need for what you make, sets it all up in one click, checks the health of what is installed with Repair, and takes app updates from one release line, applied on restart; a portable, macOS or Linux copy keeps the previous version for one-click rollback, a copy installed with the Windows setup does not ([docs/SETUP_AND_UPDATES.md](docs/SETUP_AND_UPDATES.md)).
 
 <details>
 <summary><b>macOS</b> &nbsp;·&nbsp; Apple silicon and Intel</summary>
@@ -1121,6 +1121,8 @@ There are two ways to connect an agent, with the same tools, the full set:
 
 - **Chat here.** The app's own chat runs an agent on your account. When none is set up, the chat offers one: a single button installs it, opens its sign-in in a terminal window and sends a test message.
 - **Use Form Studio from your app.** Form Studio is an MCP server. Add it once to Cursor, Claude Desktop, VS Code, Google Antigravity, Windsurf or an agent in your terminal, and it can design, check, review and prepare a release from its own window while the open app follows along. Settings › Agents & models adds it to the apps it finds with one click; `form setup` does the same from a terminal.
+
+The entries below use `form-mcp`, which a terminal install (pip, uv or a source checkout) puts on your PATH. The downloaded app is its own server: use the full path to its program as the command and `-m form.mcp_server` as the arguments (`/Applications/Form Studio.app/Contents/MacOS/FORM` on macOS, `%LOCALAPPDATA%\Programs\Form Studio\FORM.exe` on Windows, `FORM/FORM` on Linux), or let **Add** in Settings write it.
 
 <details>
 <summary><b>Claude Code</b></summary>

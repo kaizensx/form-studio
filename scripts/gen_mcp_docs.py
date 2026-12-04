@@ -27,7 +27,7 @@ This page is generated from the server's own tool definitions by `scripts/gen_mc
 
 There are two ways to connect an agent. Both use the same tools, the full set.
 
-- **Chat here.** The app's own chat runs an agent CLI on your account (Claude Code, Codex, Gemini CLI, Qwen Code,
+- **Chat here.** The app's own chat runs an agent CLI on your account (Claude Code, Codex, Antigravity CLI, Gemini CLI, Qwen Code,
   OpenCode, GitHub Copilot CLI, Cursor CLI), a model provider's API key, or a local model (Ollama, LM Studio,
   llama.cpp). The CLI must be installed and signed in. When no agent works yet, the chat shows a **Connect an agent**
   card: it recommends one agent and its one button installs it, opens its sign-in in a terminal window, checks
@@ -47,7 +47,8 @@ the sign-in needs you), then checks again when the window closes or when you com
 |---|---|---|
 | Claude Code | `claude auth login` | `claude auth status`, or `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN` |
 | Codex | `codex login` | `~/.codex/auth.json` (`$CODEX_HOME`), or `OPENAI_API_KEY` |
-| Gemini CLI | `gemini`, then **Sign in with Google** (a Google AI Pro plan works), then `/quit` | `~/.gemini/oauth_creds.json`, an auth type in `~/.gemini/settings.json`, or `GEMINI_API_KEY` |
+| Antigravity CLI | `agy`, then sign in with your Google account (a personal account, Google AI Pro or Ultra) | agy's onboarding state in `~/.gemini/antigravity-cli/cache/onboarding.json`, or `GEMINI_API_KEY` when agy is set to use a key (its credentials stay in the system keychain, unread) |
+| Gemini CLI | `gemini`, then sign in with a Google Cloud or Workspace account, then `/quit`. A personal Google account or a Google AI Pro plan: use Antigravity CLI | `~/.gemini/oauth_creds.json`, an auth type in `~/.gemini/settings.json`, or `GEMINI_API_KEY` |
 | Qwen Code | `qwen`, then `/auth` | an auth type in `~/.qwen/settings.json`, or an API key |
 | OpenCode | `opencode auth login` | the providers it has connected |
 | GitHub Copilot CLI | `copilot login` | `~/.copilot/config.json`, or `COPILOT_GITHUB_TOKEN` (the keychain cannot be read: **Test** tells) |
@@ -82,8 +83,8 @@ Clients configured with a JSON file use:
 
 Antigravity reads the same `mcpServers` shape (`command`, `args`, `env`; a remote server uses `serverUrl`); its
 config opens from the agent panel: **…** › MCP Servers › Manage MCP Servers › View raw config
-([antigravity.google/docs/mcp](https://antigravity.google/docs/mcp)). Antigravity also has a headless CLI, `agy -p`,
-which a later release may offer as a chat agent.
+([antigravity.google/docs/mcp](https://antigravity.google/docs/mcp)). Antigravity's own CLI, `agy`, is also a chat agent
+here (Antigravity CLI, under **Chat here**).
 
 Cursor and VS Code also take an install link, which opens their own review screen (Settings › Agents & models has
 it next to Add):

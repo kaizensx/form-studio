@@ -68,7 +68,7 @@ The first start is a launcher that asks three things:
 2. **Your agent.** An agent app, a model API key or a local model.
 3. **Set up.** Only what you chose is installed, one item after another, with every command in the log.
 
-To change or add an agent later, open **Settings › Agents & models › Connect an agent**. **Chat here** finds the agent apps installed on your computer, installs one with a click, opens its sign-in and sends a test message. **Use Form Studio from your app** adds Form Studio to Cursor, Claude Desktop, VS Code, Google Antigravity or Windsurf.
+To change or add an agent later, open **Settings › Agents & models**. **Chat here: agent apps on this computer** lists the agent apps, installs one with a click, opens its sign-in and sends a test message. **Use Form Studio from your app** adds Form Studio to Cursor, Claude Desktop, VS Code, Google Antigravity or Windsurf.
 
 You can change all of it later in **Settings › General › Set up for**. Turning a card on installs only what it needs. Turning one off hides it and never uninstalls anything. From a terminal, `form capabilities` shows the same list and `form capabilities on <id>` or `off <id>` changes it.
 
@@ -80,15 +80,17 @@ You can change all of it later in **Settings › General › Set up for**. Turni
 4. **Watch it build.** The workspace opens at once and the design grows into the viewport feature by feature, each one named as it arrives.
 5. **Answer the measurement cards.** When a number decides the fit, the agent shows where to measure, the unit and the tolerance that matters. The number you enter becomes a new revision with how you measured it.
 6. **Change it.** In **Design**, select a feature on the model or in the list and drag a slider: the part rebuilds in place and the draft shows its computed impact before you commit. Or just ask the agent in the conversation.
-7. **Review it.** **Review** lists every check with its evidence. Each result says how it is known: computed, heuristic, simulated or measured.
+7. **Check it.** **Check** lists every check with its evidence. Each result says how it is known: computed, heuristic, simulated or measured.
 8. **Release it.** In **Make**, one approval by you freezes STEP, STL, OBJ, GLB and 3MF with their SHA-256 hashes and a report of every check. No agent can approve a release.
 
 ## The window in one minute
 
 - **Conversation** (left): your messages, the agent's steps and the views it looked at. Ctrl/⌘ J hides it.
-- **Viewport** (centre): the kernel's geometry, one mesh per feature. The tool rail holds Select, Measure, Annotate, Section, Analyze, Assembly, History and Photo render.
-- **Stages** (right): Describe, Design, Fit, Review and Make. Fit appears only for a design made for 3D printing.
-- **Pipeline** (bottom): Parameters › Solid › Exports › Checks › Slice › Release. A step is current only when it describes the revision on screen.
+- **Modes** (top centre): Design, Check, Make and Document. Ctrl/⌘ 1 to 4 switch between them. Click the design's name (or Ctrl/⌘ I) for the **Overview**: what the part is for, its purpose, the dimensions you measured, reference photos and parts, and the revisions.
+- **Tool ribbon** (under the top row): Select, Measure, Section and Annotate at its left end, then the tools of the mode you are in, in named groups (for example Create, Modify, Reference and Insert in Design; Inspect, Studies and Review in Check).
+- **Viewport** (the whole window): the kernel's geometry, one mesh per feature.
+- **Pane** (right): the mode's panel. In Design, the features in build order; in Check, the checks and the studies (for a design made for 3D printing, **Fit** is one of them); in Make, the release.
+- **Pipeline** (the foot of the pane): Parameters › Solid › Exports › Checks › Slice › Release. A step is current only when it describes the revision on screen.
 - **Command palette**: Ctrl/⌘ K finds every action and every design. **Settings**: Ctrl/⌘ ,.
 
 ## Where your work is kept
@@ -99,7 +101,7 @@ You can change all of it later in **Settings › General › Set up for**. Turni
 
 ## Updates
 
-Form Studio checks for a newer version once a day: the releases published on GitHub, one release line for everyone. **Settings › Setup & Updates** shows the version you have and downloads a newer one when you ask; **Restart to update** installs it. If an update cannot be installed, the old version stays and the app says why. `form update --check` shows the same from a terminal.
+Form Studio checks for a newer version once a day: the releases published on GitHub, one release line for everyone. **Settings › Setup & Updates** shows the version you have and downloads a newer one when you ask; **Restart to update** installs it. If an update cannot be installed, the old version stays and the app says why. `form update --check` shows the same from a terminal (in the downloaded app, `FORM cli update --check`: see **Troubleshooting** for the full path).
 
 ## Next
 
