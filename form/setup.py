@@ -412,6 +412,24 @@ def remove_all(mcp: str | None = None) -> list[str]:
     return out or ["No app starts this installation of Form Studio."]
 
 
+def registered_here(mcp: str | None = None) -> list[str]:
+    """The apps whose “form” entry starts this installation: what remove_all() would take Form Studio out of. Reads
+    only; Settings › Modules › Remove everything names them before anything is changed."""
+    mcp = mcp or mcp_command()
+
+    def ours(cmd) -> bool:
+        return bool(cmd) and _same(str(cmd).strip("'\""), mcp)
+    out = []
+    if ours(_claude_command()):
+        out.append("Claude Code")
+    if ours(_codex_command()):
+        out.append("Codex")
+    for c in json_clients():
+        if any(p.exists() and ours(_json_command(p, c.key)) for p in c.paths):
+            out.append(c.label)
+    return out
+
+
 def remove_modules(cfg: dict | None = None) -> list[str]:
     """Delete everything Form Studio downloaded for its modules (each module's own Remove, Settings › Modules): engine
     environments, models, example sets, the study library it installed and its own copies of programs. Designs,

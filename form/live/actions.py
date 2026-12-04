@@ -4,11 +4,11 @@ A remedy names one action by type; the app decides what that type does (RemedyBt
 content can never add a type, run a command, change a setting, send data or install anything without the person's own
 click: the worst a published action can do is open a page from the allow-list, or open Settings.
 
-    settings        page      Store.openSettings(page)                   page on SETTINGS_PAGES
+    settings        page      Store.openSettings(page, anchor?)          page on SETTINGS_PAGES; anchor: a row on it
     install         id        Store.installModule(id): opens Modules; the person presses Install
     signin          adapter   the agent's own Sign in flow (Store.connectSignIn)
     retry           -         the surface's own Retry (only where the surface has one)
-    check_updates   -         Settings › Setup & Updates
+    check_updates   -         Settings › Updates & network
     switch_agent    -         the chat's "Try another model…" menu (chat only)
     open_url        url       Bridge.openLink(url); https, a host on the allow-list (allowed_url)
     copy            text      Bridge.copy(text): at most 200 characters, shown first, never executed
@@ -25,7 +25,9 @@ from urllib.parse import urlsplit
 TYPES = ("settings", "install", "signin", "retry", "check_updates", "switch_agent", "open_url", "copy")
 # Settings pages Store.openSettings knows (Store.qml); "agents" is read as "chat" there
 SETTINGS_PAGES = ("general", "printer", "chat", "agents", "costs", "apps", "appearance", "backups", "updates",
-                  "advanced", "privacy", "software", "about")
+                  "advanced", "privacy", "software", "about", "engines", "modules", "network", "setup")
+# a row on that page (Store.openSettings(page, anchor) scrolls to it): a studio.toml key, "sw:<id>", "group:<id>"…
+_ANCHOR = re.compile(r"^[a-z][a-z0-9_.:-]{0,79}$")
 # the surfaces that have a Retry of their own, and those with the agent menu
 RETRY_SURFACES = ("chat", "setup", "connect", "study")
 SWITCH_SURFACES = ("chat",)
@@ -155,6 +157,9 @@ def validate(action) -> dict | None:
         if page not in SETTINGS_PAGES:
             return None
         out["page"] = "chat" if page == "agents" else page
+        anchor = action.get("anchor")
+        if isinstance(anchor, str) and _ANCHOR.match(anchor):
+            out["anchor"] = anchor
     elif t == "install":
         sid = action.get("id")
         if not isinstance(sid, str) or not _IDENT.match(sid) or sid not in _install_ids():

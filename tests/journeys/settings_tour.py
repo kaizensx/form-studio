@@ -62,7 +62,7 @@ def run(ui):
     ui.eq([n for n in names if n in want + ["Printing"]][:3], ["General", "Agents", "Modules"], "General, Agents, Modules lead the rail")
     # General: the tiles, refinement and the designs; the engines are on Modules only
     ui.wait_until(lambda: ui.exists("capCard_core"), 30, "the tiles")
-    ui.check(ui.find(name="engineRow") is None and ui.find(name="moduleRow") is None, "General lists no engine and no module")
+    ui.check(ui.find(name="moduleRow") is None and ui.find(name="generatorRow") is None, "General lists no engine, module or generator")
     ui.check(ui.find(name="capToggle_core") is None or not ui.find(name="capToggle_core").isVisible(), "Parametric CAD has no switch: it is always on")
     ui.check(ui.sees("Always on", ui.item("capCard_core")), "it says Always on")
 

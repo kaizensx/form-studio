@@ -124,6 +124,7 @@ class JourneyHooks(unittest.TestCase):
         qml = "\n".join(p.read_text(encoding="utf-8") for p in [*QML.glob("*.qml"), QML.parent / "Main.qml"])
         declared = set(re.findall(r'objectName: "([A-Za-z-]+)"', qml)) | {m + "-" for m in re.findall(r'objectName: "([a-z]+-)" \+', qml)}
         declared |= set(re.findall(r'\{ name: "([A-Za-z-]+)"', qml))      # a named entry of a menu (PopMenu gives it as the row's objectName)
+        declared |= set(re.findall(r'moreName: "([A-Za-z-]+)"', qml))    # a StateRow's chevron (StateRow.qml gives it as its objectName)
         for expr in re.findall(r'objectName: ([^;\n]*\?[^;\n]*)', qml):     # one name or another: a ? "a" : "b"
             declared |= set(re.findall(r'"([A-Za-z-]+)"', expr))
         used = set()

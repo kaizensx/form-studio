@@ -68,5 +68,5 @@ Item {
             ScrollBar.vertical: ScrollBar { width: 6 }
             TalkModelPicker { id: mp; visible: Store.chatReady; width: parent.width; onDone: mpop.close() }
             ConnectCard { id: cc; objectName: "chipConnect"; visible: !Store.chatReady; x: 12; y: 12; width: parent.width - 24; compact: true
-                onUseFromApp: { mpop.close(); Store.openSettings("chat") } } } }
+                onUseFromApp: { mpop.close(); Store.openSettings("chat", "group:apps") } } } }
 }

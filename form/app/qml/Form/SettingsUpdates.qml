@@ -33,11 +33,14 @@ Column {
     }
     Timer { id: quitSoon; interval: 900; onTriggered: Qt.quit() }
     function size(n) { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : n >= 1e6 ? Math.round(n / 1e6) + " MB" : n > 0 ? Math.max(1, Math.round(n / 1e3)) + " kB" : "" }
+    // Form Studio Live (form/live): one line, what is in use and when it was checked
+    property var live: null
+    function loadLive() { return Store.get("/live").then(function (r) { sp.live = r }, function () {}) }
     function loadApp() { return Store.get("/updates/app").then(function (r) { sp.app = r }, function () {}) }
     function loadMods(force) { return Store.get("/updates/modules" + (force ? "?force=1" : "")).then(function (r) { sp.mods = r }, function () {}) }
     function loadNet() { return Store.get("/network").then(function (r) { sp.netInfo = r }, function () {}) }
     function loadBundle() { return Store.get("/setup/bundle").then(function (r) { sp.bundle = r }, function () {}) }
-    Component.onCompleted: { loadApp(); loadMods(false); loadNet(); loadBundle(); if (!Store.update) Store.checkUpdates(false) }
+    Component.onCompleted: { loadApp(); loadLive(); loadMods(false); loadNet(); loadBundle(); if (!Store.update) Store.checkUpdates(false) }
     Timer { interval: 1200; repeat: true; running: (!!sp.bundle && sp.bundle.running) || (!!sp.app && !!sp.app.job && sp.app.job.state === "running")
         onTriggered: { if (sp.bundle && sp.bundle.running) sp.loadBundle(); if (sp.app && sp.app.job && sp.app.job.state === "running") sp.loadApp() } }
 
@@ -97,6 +100,12 @@ Column {
                 Btn { objectName: "setupRollback"; small: true; kind: "quiet"; icon: "rotate_ccw"; text: "Roll back"
                     enabled: sp.closing === ""
                     onClicked: run(function () { return sp.restartFor("/updates/rollback") }) } } }
+        Plate { objectName: "setupLive"; readonly property string settingsAnchor: "act:live"; visible: !!sp.live
+            Line { title: "Form Studio Live"; dot: sp.live && sp.live.source === "live" ? Theme.datum : Theme.ink3
+                line: !sp.live ? "" : (sp.live.line || "Bundled guidance is in use.") + " Signed guidance and fixes for known errors, checked once a day; nothing about you is sent."
+                Btn { objectName: "setupLiveCheck"; small: true; kind: "quiet"; icon: "refresh_cw"; text: "Check now"; visible: !!sp.live && sp.live.enabled
+                    onClicked: run(function () { return Store.post("/live/refresh", {}).then(function (r) { sp.live = r; liveAgain.restart() }, Store.fail) }) }
+                Timer { id: liveAgain; interval: 4000; onTriggered: sp.loadLive() } } }
     }
     SettingsGroup { title: "Module updates"; anchor: "group:module-updates"
         sub: "The app and its modules update separately. A module changes only when the lock for this version allows it and the compatibility list says it works; an older Form Studio keeps its own."

@@ -12,6 +12,9 @@ The installer registry (form/installer.py), sign-in, settings and capabilities, 
     GET  /api/install/job/<id>?from=N   state, steps, new log lines
     POST /api/install/job/<id>/cancel
     POST /api/install/remove {id}   delete what Form Studio downloaded for one optional engine (installer.REMOVABLE)
+    GET  /api/install/remove-all    what removing everything Form Studio installed would take: modules, sizes, apps
+    POST /api/install/remove-all    remove it all, as a job (kind "remove"): each module, then Form Studio's entry in
+                                    the apps it was added to; designs, settings and the person's programs stay
     POST /api/install/auto {ids?}   hands-free: install what is needed, pause only where the person must act (sign in,
                                     a download page), detect that and continue; same job API, steps may be "needs_user"
     POST /api/install/job/<id>/skip {id}    leave one item of a hands-free setup
@@ -356,6 +359,8 @@ def route_get(st, path: str, q: dict):
         return got
     if path == "/api/install":
         return software(st.cfg)
+    if path == "/api/install/remove-all":         # what "Remove everything Form Studio installed" takes, and its size
+        return installer.removal_plan(st.cfg)
     if path == "/api/connect":                    # the two ways to connect an agent (form/connect.py)
         return connect_view(st)
     m = re.fullmatch(r"/api/connect/test/([0-9a-f]{10})", path)
@@ -444,6 +449,10 @@ def route_post(st, path: str, body):
         done = _wrap(lambda: installer.remove(str(body.get("id") or ""), st.cfg))
         st.activity(None, "setup", done["message"], by="you")
         return done
+    if path == "/api/install/remove-all":         # Settings › Modules: remove everything Form Studio installed, as a job
+        job = _wrap(lambda: sa.installer.remove_all())
+        st.activity(None, "setup", "Removing everything Form Studio installed", by="you")
+        return job.public()
     if path == "/api/updates/install":            # upgrade FORM itself: the command that was shown, as an install job
         job = _wrap(lambda: sa.installer.update(body.get("shown") if isinstance(body.get("shown"), str) else None))
         st.activity(None, "setup", "Upgrading Form Studio", by="you")

@@ -1,6 +1,7 @@
 import QtQuick
 
-// "Connect an agent", where it is needed: the chat when no agent works, and the top of Settings › Agents.
+// "Connect an agent", where it is needed: the chat when no agent works and the model menu (Settings › Agents has
+// the same rows, with its status strip).
 // Lists what is on this computer (GET /connect, form/connect.py) and recommends ONE: an installed, signed-in agent >
 // an installed one to sign in > one to install > a model on this computer (no account). One button runs the whole
 // chain in sight: install, sign in in a terminal window, check again, a tiny real test message (Store.connectAgent).

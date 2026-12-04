@@ -103,4 +103,29 @@ Column {
         Plate { Repeater { model: pg.slicerIds
             ModuleRow { required property string modelData; required property int index
                 r: pg.byId[modelData] || pg.blank; sheet: pg.sheet; first: index === 0 } } } }
+
+    // ── at the foot: everything Form Studio installed, in one go (GET/POST /api/install/remove-all) ──
+    property var removal: null               // what it would take, read when the question opens
+    property bool removeAsk: false
+    function askRemoveAll() { pg.removeAsk = true; pg.removal = null
+        return Store.get("/install/remove-all").then(function (r) { pg.removal = r }, Store.fail) }
+    function sizeText(n) { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : n >= 1e6 ? Math.round(n / 1e6) + " MB" : n > 0 ? Math.max(1, Math.round(n / 1e3)) + " kB" : "nothing" }
+    SettingsGroup { title: "Remove everything Form Studio installed"; anchor: "act:remove-all"; visible: pg.showing === "all" && pg.filter.trim() === ""
+        sub: "Every module, data set and program copy Form Studio downloaded, and its entry in the apps it was added to. Your designs, settings and the programs you installed yourself stay."
+        Plate { objectName: "removeAllPlate"
+            Line { title: pg.removeAsk && pg.removal ? (pg.removal.items.length ? "Removes " + pg.removal.items.length + (pg.removal.items.length === 1 ? " item" : " items") + ", " + pg.sizeText(pg.removal.bytes) : "Nothing to remove")
+                                                     : "Free the space Form Studio's modules take"
+                line: pg.removeAsk && pg.removal ? (pg.removal.items.length ? pg.removal.items.map(function (i) { return i.label + " (" + pg.sizeText(i.bytes) + ")" }).join(", ") + "."
+                                                                            : "Form Studio has installed nothing here that it can remove.")
+                                                   + (pg.removal.apps.length ? " Takes Form Studio's tools out of " + pg.removal.apps.join(", ") + "." : "")
+                    : pg.removeAsk ? "Working out what Form Studio installed…" : "Each module can be installed again later, one by one or with Set up everything I need."
+                Btn { objectName: "removeAll"; visible: !pg.removeAsk; small: true; kind: "quiet"; icon: "trash_2"; text: "Remove everything…"; enabled: !Store.installing
+                    onClicked: run(function () { return pg.askRemoveAll() }) }
+                Btn { objectName: "removeAllAccept"; visible: pg.removeAsk && !!pg.removal && (pg.removal.items.length > 0 || pg.removal.apps.length > 0); small: true; kind: "danger"; icon: "trash_2"
+                    text: "Remove everything"; enabled: !Store.installing
+                    onClicked: { pg.removeAsk = false; Store.startInstallJob("removeall", Store.post("/install/remove-all", {}), false, function () { Store.checkSoftware() }) } }
+                Btn { visible: pg.removeAsk; small: true; kind: "quiet"; text: "Cancel"; onClicked: pg.removeAsk = false } }
+            Txt { visible: pg.removeAsk && !!pg.removal; x: 18; width: parent.width - 36; bottomPadding: 12; kind: "fine"; tone: 2
+                text: pg.removal ? "Kept: " + pg.removal.kept : "" } }
+        InstallLog { width: parent.width; place: "removeall" } }
 }

@@ -139,7 +139,7 @@ Column {
               + (Store.gameErrorHint || "Nothing was changed. Build again; if it stops in the same place, check Blender under Settings › Modules.") : ""
         Row { spacing: Theme.s2; topPadding: Theme.s1
             Btn { objectName: "gameRetry"; visible: !!gs.a; small: true; icon: "refresh_cw"; text: "Build again"; enabled: gs.canBuild && !Store.gameBusy; onClicked: gs.build() }
-            Btn { small: true; kind: "quiet"; icon: "settings"; text: "Settings › Modules"; onClicked: Store.openSettings("software") } } }
+            Btn { small: true; kind: "quiet"; icon: "settings"; text: "Settings › Modules"; onClicked: Store.openSettings("software", "sw:blender") } } }
     Txt { objectName: "gameStatus"; width: parent.width; visible: !!gs.a && !Store.gameError
         color: gs.a && gs.a.validation.ok ? Theme.pass : Theme.amber
         text: gs.a ? (gs.a.validation.ok ? "Every check passed" : gs.a.validation.failed.length + " check(s) failed: " + gs.a.validation.failed.map(function (c) { return c.label + " (" + c.value + ")" }).join("; "))

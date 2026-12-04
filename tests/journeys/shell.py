@@ -62,7 +62,7 @@ def journey_every_sheet_opens_and_closes(ui):
         ("alternatives", lambda: palette(ui, "compare alternatives", "Compare alternatives"), None),
         ("render", lambda: dock(ui, "Photo render"), None),
         ("about", lambda: palette(ui, "about form", "About Form Studio"), "About Form Studio"),
-        ("settings", lambda: palette(ui, "software install", "Software: install or check"), "Settings"),
+        ("settings", lambda: palette(ui, "modules install", "Modules: install or check"), "Settings"),
         ("update", lambda: palette(ui, "check for updates", "Check for updates"), None),
         ("sketch", lambda: palette(ui, "sketch a new design", "Sketch a new design"), "Sketch it"),     # goes to Home: last
     ]
@@ -132,7 +132,7 @@ def journey_settings_saves_to_the_file(ui):
     ui.wait_until(lambda: tomllib.loads(cfg.read_text(encoding="utf-8"))[sec][key] == row["value"], 10, "the setting to be restored by Enter")
     ui.check(any(p.name.startswith(cfg.name) and p != cfg for p in cfg.parent.iterdir()), "a backup was made next to studio.toml")
     # the other pages render
-    for tab in ("Printing", "Agents & models", "Other apps", "Advanced", "Modules"):
+    for tab in ("Printing", "Agents", "Updates & network", "About", "Modules"):
         ui.click_text(tab, within=card)
         ui.settle(300)
     ui.shot("sheet-settings-software")
@@ -147,6 +147,7 @@ def journey_agent_key_saved_and_removed(ui):
     ui.scroll_to(ui.item("secretRow"))
     ui.settle(300)
     row = ui.item("secretRow")
+    ui.click(ui.item("agentAddKey", within=row))                 # the row's one action opens the field
     ui.click(ui.item("secretField", within=row))
     ui.type("AIzaJourneyKeyNotReal42")
     ui.click(ui.item(text="Save key", within=row))
@@ -157,7 +158,8 @@ def journey_agent_key_saved_and_removed(ui):
     ui.check(ui.find(name="secretField", within=ui.item("secretRow")) is None or
              not ui.item("secretField", within=ui.item("secretRow")).property("visible"), "the field is gone once stored")
     ui.shot("settings-key-stored")
-    ui.click(ui.item(text="Remove", within=ui.item("secretRow")))
+    ui.click(ui.item("agentMore", within=ui.item("secretRow")))   # Remove key is behind the chevron
+    ui.click(ui.item("secretRemove", within=ui.item("secretRow")))
     ui.wait_until(lambda: ui.api("/secrets")["keys"][0]["set"] is False, 10, "the key to be removed")
     close_sheet_esc(ui)
     toasts_gone(ui)

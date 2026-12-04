@@ -42,8 +42,8 @@ def run(ui):
     ui.settle(500)
     for sid in BUILTIN:
         row = _row(ui, "moduleRow", sid)
-        st = (ui.find_all(name="moduleState", within=row, shown=False) or [None])[0]
-        ui.check(st is not None and st.property("text") in ("Ready", "In the app"), f"{sid} reads {st.property('text') if st else None}")
+        st = (ui.find_all(name="rowState", within=row, shown=False) or [None])[0]
+        ui.check(st is not None and st.property("text") in ("Installed", "In the app"), f"{sid} reads {st.property('text') if st else None}")
         get = _row(ui, "moduleGet", sid)
         ui.check(get is None or not get.isVisible(), f"{sid} offers no Get it")
         txt = " ".join(ui.texts(row))

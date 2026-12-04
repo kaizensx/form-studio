@@ -2,7 +2,7 @@
 (https://osv.dev), the open vulnerability database.
 
     check(cfg, force=False)    at most once a day (cached in <modules>/advisories.json), and only when asked: the
-                               Setup & Updates page, or the daily update check. Offline: the last answer, or none.
+                               Updates & network page, or the daily update check. Offline: the last answer, or none.
 
 What is sent: one POST to api.osv.dev/v1/querybatch with package names and versions (the pins every copy of this
 Form Studio version carries, the same for everyone), then one GET per advisory found. Nothing about this computer,

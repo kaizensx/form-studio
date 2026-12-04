@@ -312,7 +312,7 @@ def section(name: str, cfg=None):
         return None
 
 
-WHY = {"off_env": "Off: FORM_NO_LIVE is set.", "off_setting": "Off in Settings › Setup & Updates.",
+WHY = {"off_env": "Off: FORM_NO_LIVE is set.", "off_setting": "Off in Settings › Updates & network.",
        "updates_off": "Off, because the update check is off.", "dev_build": "Off in a development build.",
        "no_key": "Not active in this version.", "not_fetched": "Not checked yet.",
        "bad_signature": "The last update did not verify; bundled guidance is in use.",
@@ -326,7 +326,7 @@ WHY = {"off_env": "Off: FORM_NO_LIVE is set.", "off_setting": "Off in Settings �
 
 
 def status(cfg=None) -> dict:
-    """What Settings › Setup & Updates shows in one line, and `form live status` prints."""
+    """What Settings › Updates & network shows in one line, and `form live status` prints."""
     try:
         cfg = _cfg(cfg)
         off = why_off(cfg)

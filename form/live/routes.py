@@ -1,6 +1,6 @@
 """Live over the engine API (form/setup_app.py hands these over).
 
-    GET  /api/live                 status(): the one line in Settings › Setup & Updates
+    GET  /api/live                 status(): the one line in Settings › Updates & network
     POST /api/live/refresh         "Check now": fetch the index (and its pack) now, in the background
     POST /api/live/hit {id, event} a remedy was shown or its button pressed: one line in the local usage log
 """

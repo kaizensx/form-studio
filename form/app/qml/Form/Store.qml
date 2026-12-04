@@ -3431,7 +3431,7 @@ QtObject {
     // how the interface is used (form/usage_app.py): fixed ids only, kept on this computer, sent only with a yes.
     // Sent quietly: no button waits on it and nothing is named in the activity bar.
     // Form Studio Live (form/live): a remedy shown (once per id in this session) or its button pressed, in the local
-    // usage log; and the one status line of Settings › Setup & Updates
+    // usage log; and the one status line of Settings › Updates & network
     property var _liveShown: ({})
     function liveHit(id, ev) {
         if (!id || (ev === "shown" && _liveShown[id])) return

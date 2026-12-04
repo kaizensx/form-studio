@@ -550,7 +550,7 @@ class ClosingForAnUpdate(unittest.TestCase):
 
 class UpdateSheetStaysInTheApp(unittest.TestCase):
     """The update chip, the palette and About open the update sheet. For the packaged app its button downloads the update
-    in the app and opens Settings › Setup & Updates (Restart to update); it never sends you to a browser download."""
+    in the app and opens Settings › Updates & network (Restart to update); it never sends you to a browser download."""
 
     def test_packaged_button_downloads_in_the_app(self):
         qml = (Path(__file__).resolve().parent.parent / "form" / "app" / "qml" / "Form" / "UpdateSheet.qml").read_text(encoding="utf-8")

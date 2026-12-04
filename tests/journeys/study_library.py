@@ -69,7 +69,10 @@ def run(ui):
 
     # Remove asks once, then deletes the folder Form Studio installed
     ui.wait_until(lambda: ui.js("(Store.softwareItem('exemplars.library') || {}).removable") is True, 20, "removable")
-    rm = _row(ui, "moduleRemove", "exemplars.library")
+    more = _row(ui, "moduleMore", "exemplars.library")          # Remove… is behind the row's chevron
+    ui.scroll_to(more)
+    ui.click(more)
+    rm = ui.wait_until(lambda: (lambda b: b if b is not None and b.isVisible() else None)(_row(ui, "moduleRemove", "exemplars.library")), 5, "Remove…")
     ui.scroll_to(rm)
     ui.click(rm)
     conf = ui.wait_until(lambda: (lambda c: c if c is not None and c.isVisible() else None)(

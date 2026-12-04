@@ -39,6 +39,8 @@ Column {
         if (s && s.state === "failed") return "Did not install"
         if (s && s.state === "done") return "Installed"
         return it.state === "broken" ? "Broken" : it.state === "update" ? "Update available" : it.status === "have" ? "Installed" : "Not installed" }
+    // a failed step's reason, with the Form Studio Live remedy for it when there is one (form/live)
+    function failLine(s) { return s.message + (s.remedy ? " " + s.remedy.message + (s.remedy.hint ? " " + s.remedy.hint : "") : "") }
     readonly property bool needs: !!plan && plan.need.length > 0
     readonly property var last: sp.health ? sp.health.last : null
 
@@ -59,7 +61,7 @@ Column {
         Plate { objectName: "setupNeed"; visible: !!sp.plan && sp.plan.need.length > 0
             Repeater { model: sp.plan ? sp.plan.need : []
                 Line { required property var modelData; objectName: "setupNeedRow"; readonly property string sid: modelData.id
-                    title: modelData.label; line: sp.stepOf(modelData.id) && sp.stepOf(modelData.id).state === "failed" ? sp.stepOf(modelData.id).message : modelData.why
+                    title: modelData.label; line: sp.stepOf(modelData.id) && sp.stepOf(modelData.id).state === "failed" ? sp.failLine(sp.stepOf(modelData.id)) : modelData.why
                     lineColor: sp.stepOf(modelData.id) && sp.stepOf(modelData.id).state === "failed" ? Theme.amber : Theme.ink3
                     dot: sp.stepOf(modelData.id) && sp.stepOf(modelData.id).state === "done" ? Theme.pass : modelData.state === "broken" ? Theme.amber : Theme.datum
                     value: (modelData.size_bytes ? sp.size(modelData.size_bytes) + "  ·  " + sp.time(modelData.seconds) + "  ·  " : "") + sp.rowState(modelData)

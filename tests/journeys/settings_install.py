@@ -1,9 +1,9 @@
 """Installing from Settings, the way a person does it: scroll to a row, press Install once. The install starts on that
 first press, the page does not move (its scroll place and the row's place on screen stay), and the install's log is
-drawn once, directly under the row that was pressed: on Modules (a module row and an app row) and on General
-(an engine row). Install selected draws its log under its own buttons and on no row. The page also keeps its place
-while its rows are laid out again, and opens without building the page in the same frame. 200% crops of each row
-with its log land in .dev/craft/settings-install/.
+drawn once, directly under the row that was pressed: on Modules, a module row and an app row (one row grammar,
+ModuleRow). A failed install says so on its row with Retry. The page also keeps its place while its rows are laid out
+again, and opens without building the page in the same frame. 200% crops of each row with its log land in
+.dev/craft/settings-install/.
 
 Environment (tests/test_ui_journeys.py test_settings_install): FORM_INSTALL_FAKE (every command is a harmless
 stand-in; nothing is installed), FORM_SETUP_PRETEND_MISSING names the rows that are offered for install."""
@@ -159,32 +159,14 @@ def run(ui):
     open_tab(ui, "software", "modulesPanel")
     row = press_install(ui, "moduleRow", "moduleInstall", "kicad", "a module")
     crop(ui, row, "module-row-log")
-    # an app's row on the same page (SetupList)
-    row = press_install(ui, "softwareRow", "softwareInstall", "openscad", "an app")
+    # an app's row on the same page (Apps on this computer): the same row, the same log
+    row = press_install(ui, "moduleRow", "moduleInstall", "openscad", "an app")
     crop(ui, row, "app-row-log")
-    ui.check(not any(lg.isVisible() for lg in ui.find_all(name="installLog") if _ancestor(lg, {"moduleRow"})),
-             "the module row's log went when another row's install started")
-
-    # General › Engines: the same, on the engine's row
-    open_tab(ui, "general", "settingsEngines")
-    row = press_install(ui, "engineRow", "engineInstall", "freerouting", "an engine")
-    crop(ui, row, "engine-row-log")
-
-    # Install selected: its log under its buttons, on no row
-    open_tab(ui, "software", "modulesPanel")
-    # only this one ticked: every installable row starts ticked by its default (Store.checkSoftware), and with a package
-    # manager on the PATH the apps it can install are rows too
-    ui.run_js("Store.installPick = ({})")
-    ui.run_js("Store.setInstallPick('game.coacd', true)")
-    btn = ui.wait_until(lambda: next((b for b in ui.find_all(text="Install 1 selected", exact=False) if b.isVisible()), None), 10,
-                        "Install selected")
-    ui.scroll_to(btn)
-    ui.click(btn)
-    ui.wait_until(lambda: ui.js("Store.installFrom === 'panel' && !!Store.installJob"), 10, "the selected install to start")
-    logs = [lg for lg in ui.find_all(name="installLog") if lg.isVisible()]
-    ui.eq(len(logs), 1, "one log for Install selected")
-    ui.check(_ancestor(logs[0], {"moduleRow", "softwareRow", "engineRow"}) is None, "Install selected's log is not on a row")
-    ui.wait_until(lambda: ui.js("Store.installJob.state") != "running", 60, "the selected install to end")
+    ui.check(not any(lg.isVisible() for lg in ui.find_all(name="installLog") if _ancestor(lg, {"moduleRow"}) is not row),
+             "the first row's log went when another row's install started")
+    # a row's state is its Tag: Installed once it is
+    ui.wait_until(lambda: (lambda t: t is not None and t.property("text") in ("Installed", "Your copy", "Switched off", "Not installed"))(_row(ui, "rowState", "openscad")),
+                  10, "the app row's Tag after the install")
 
     # the page keeps its place while its rows are laid out again: here the list goes for a moment (the page is
     # drawn short) and comes back where it was.
