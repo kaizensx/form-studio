@@ -679,7 +679,7 @@ def _explained(fn):
                 raise ToolError(f"Form Studio hit an internal error in {name} ({type(e).__name__}: {text}). This is "
                                 "not your input: the same input may work once the bug is fixed.\nHint: Retry once; if "
                                 "it fails the same way, tell the person it is a Form Studio problem (it is recorded "
-                                "in Settings › Problem reports) and take another route.") from e
+                                "in Settings › Privacy › Recent problems) and take another route.") from e
             raise ToolError(f"{name} could not use this input: {type(e).__name__}: {text}\nHint: Read "
                             f"{INPUT_GUIDES.get(name, 'its description')}, change the input and call again; the same "
                             "input fails the same way.") from e

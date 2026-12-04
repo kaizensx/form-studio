@@ -140,7 +140,8 @@ class ViewFirst(unittest.TestCase):
         bg.join(5)
         for t in ts:
             t.join(5)
-        self.assertEqual([n for op, n, _t in _Fake.log if op == "analyse"], [0])      # on worker 0, once it freed
+        # once, on a pool worker that freed (both exports end together: which one frees first is the scheduler's)
+        self.assertIn([n for op, n, _t in _Fake.log if op == "analyse"], ([0], [1]))
         self.assertTrue(all(n < 2 for op, n, _t in _Fake.log if op != "view"))
         self.assertEqual(pool._want, 0)
 

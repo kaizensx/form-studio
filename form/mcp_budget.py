@@ -148,8 +148,13 @@ def _path(base: str, k) -> str:
     return f"{base}.{k}" if base else str(k)
 
 
+#: what names an item of a list: kept in every summarised item, so a summary can still be searched by id
+_IDENT = ("id", "ref", "name", "key", "kind", "label", "state", "status", "verdict")
+
+
 def _order(d: dict) -> list:
-    first = [k for k in _FIRST if k in d]
+    first = [k for k in _IDENT if k in d and not isinstance(d[k], (dict, list))]
+    first += [k for k in _FIRST if k in d and k not in first]
     small = [k for k in d if k not in first and not isinstance(d[k], (dict, list))]
     rest = [k for k in d if k not in first and k not in small]
     return first + small + rest
@@ -175,7 +180,9 @@ def _shrink(x: Any, lv: dict, rid: str, path: str, depth: int) -> Any:
         return x[:lv["str"]] + f"… (+{len(x) - lv['str']:,} chars: {more()})"
     if isinstance(x, dict):
         if depth >= lv["depth"]:
-            return f"{{{len(x)} keys: {more()}}}"
+            ident = {k: x[k] if not isinstance(x[k], str) else x[k][:80] for k in _IDENT
+                     if k in x and not isinstance(x[k], (dict, list))}
+            return {**ident, "…": f"{len(x)} keys: {more()}"} if ident else f"{{{len(x)} keys: {more()}}}"
         out = {}
         for i, k in enumerate(_order(x)):
             if i >= lv["keys"]:
@@ -249,8 +256,31 @@ def _plan_design(out: Any) -> Any:
     return out
 
 
+_STUDY_KEYS = ("id", "label", "group", "stage", "state", "headline", "evidence", "rev", "head", "why", "tool", "heavy")
+
+
+def _list_studies(out: Any) -> Any:
+    """list_studies over the cap: every entry stays, by its id, state and headline (what an agent picks a study by
+    and checks); each entry's card, documentation and inputs are what get_result reads."""
+    if not isinstance(out, dict) or not isinstance(out.get("entries"), list):
+        return out
+    out = dict(out)
+    rows = []
+    for e in out["entries"]:
+        if not isinstance(e, dict):
+            rows.append(e)
+            continue
+        r = {k: e[k] for k in _STUDY_KEYS if k in e}
+        nx = e.get("next")
+        if isinstance(nx, dict):
+            r["next"] = {k: nx[k] for k in ("kind", "label") if k in nx}
+        rows.append(r)
+    out["entries"] = rows
+    return out
+
+
 #: a tool's own lighter form, tried before the generic summary: what its result is for stays whole
-LIGHTER = {"plan_design": _plan_design}
+LIGHTER = {"plan_design": _plan_design, "list_studies": _list_studies}
 
 
 def over(obj: Any, cap: int = CAP, name: str = "") -> Any:

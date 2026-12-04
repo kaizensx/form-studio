@@ -3,6 +3,7 @@ feature of the code), the design sliced on every printer and compared in Prove, 
 for it, and a turntable made from the real mesh. Every number checked here is read back from the engine."""
 from pathlib import Path
 
+from form.hardware_tables import INSERTS
 from _lib import fold, open_project, open_sheet_wait, sheet, toasts_gone, wait_job, printing_on, mode_key
 
 DATA = "fresh"
@@ -72,7 +73,8 @@ def journey_boss_on_a_face(ui):
     ui.click_text("M4")
     ui.click_text("Heat-set insert")
     ui.wait_until(lambda: ui.sees("Boss wall"), 10, "the boss wall computed")
-    ui.wait_until(lambda: ui.sees("Hole Ø 5.60 mm"), 10, "the M4 insert hole")
+    m4_hole = INSERTS["M4"][2]                  # the insert's published hole (form/hardware_tables.py), not a literal
+    ui.wait_until(lambda: ui.sees(f"Hole Ø {m4_hole:.2f} mm"), 10, "the M4 insert hole")
     ui.settle(500)
     ui.shot("tools-feature-sheet")
     ui.click(ui.item("featureAdd"))
@@ -80,7 +82,7 @@ def journey_boss_on_a_face(ui):
     p = ui.api("/projects/" + S["pid"])["project"]
     ui.eq(p["head"], head0 + 1, "a new revision")
     fs = ui.api("/projects/" + S["pid"] + "/features")["features"]
-    ui.eq([(f["id"], f["size"], f["hole"], f["hole_d"]) for f in fs], [("boss_1", "M4", "insert", 5.6)], "the boss is in the design's source")
+    ui.eq([(f["id"], f["size"], f["hole"], f["hole_d"]) for f in fs], [("boss_1", "M4", "insert", m4_hole)], "the boss is in the design's source")
     wait_job(ui, S["pid"])
     ui.wait_until(lambda: ui.js("!!Store.view && Store.view.rev === %d" % p["head"]), 60, "the new model in the viewport")
     ui.check("boss_1" in {m["feature"] for m in ui.js("Store.view.mesh")}, "the boss is a feature in the viewport")

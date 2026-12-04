@@ -8,6 +8,10 @@ testing; none is a real product, and none is read from KiCad's libraries.
     channel(path, n)       n nets through a channel that holds exactly n tracks
     symbol_library(path)   a small .kicad_sym (R, C, a regulator, a connector, power symbols) in KiCad 8's format
     footprint_library(dir) the matching .pretty folder
+
+A synthetic board's parts are footprints of its own library, FormSynth, placed the way KiCad places a library
+footprint. A board saved to a path gets FormSynth.pretty and a project fp-lib-table beside it, so KiCad's DRC on it
+finds every footprint and finds each one equal to its library copy (no lib_footprint_issues or _mismatch rows).
 """
 from __future__ import annotations
 
@@ -16,17 +20,83 @@ from pathlib import Path
 from . import pcb
 
 O = 100.0          # where the outline's corner is in the file
+LIB = "FormSynth"  # the synthetic boards' own footprint library (footprint_library's is "Form")
+
+
+def _fmt(v: float) -> str:
+    return f"{float(v):g}"
+
+
+def _fp_text(name: str, pads: list, court: tuple, height: float | None) -> str:
+    """A .kicad_mod for one footprint: Reference, Value and Height fields, a courtyard rectangle, the pads."""
+    lines = [f'(footprint "{name}" (version 20240108) (generator "form_studio_fixture") (layer "F.Cu")',
+             '\t(property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))',
+             f'\t(property "Value" "{name}" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))']
+    if height is not None:
+        lines.append(f'\t(property "Height" "{height:g}" (at 0 0 0) (layer "F.Fab") (effects (font (size 1 1)) (hide yes)))')
+    lines.append(f'\t(fp_rect (start {_fmt(court[0])} {_fmt(court[1])}) (end {_fmt(court[2])} {_fmt(court[3])}) '
+                 '(stroke (width 0.05) (type solid)) (layer "F.CrtYd"))')
+    for p in pads:
+        kind, shape = p.get("kind", "smd"), p.get("shape", "rect")
+        lay = '"*.Cu" "*.Mask"' if kind == "thru_hole" else '"F.Cu" "F.Paste" "F.Mask"'
+        dr = f" (drill {_fmt(p.get('drill', 0.8))})" if kind == "thru_hole" else ""
+        rr = " (roundrect_rratio 0.25)" if shape == "roundrect" else ""
+        lines.append(f'\t(pad "{p["num"]}" {kind} {shape} (at {_fmt(p["at"][0])} {_fmt(p["at"][1])}) '
+                     f'(size {_fmt(p["size"][0])} {_fmt(p["size"][1])}){dr} (layers {lay}){rr})')
+    return "\n".join(lines + [")"]) + "\n"
+
+
+def _part(doc, ref: str, at, pads: list, name: str, height: float | None = None) -> None:
+    """A part placed from the board's own library footprint `name` (kept on doc for write_library)."""
+    xs = [p["at"][0] + sx * p["size"][0] / 2 for p in pads for sx in (-1, 1)]
+    ys = [p["at"][1] + sy * p["size"][1] / 2 for p in pads for sy in (-1, 1)]
+    court = (min(xs) - 0.25, min(ys) - 0.25, max(xs) + 0.25, max(ys) + 0.25)
+    text = _fp_text(name, pads, court, height)
+    lib = doc.__dict__.setdefault("synth_library", {})
+    if lib.get(name, text) != text:
+        raise ValueError(f"two different footprints named {name} on one synthetic board")
+    lib[name] = text
+    doc.add_footprint_tree(pcb.parse(text), ref, ref, at, 0.0, {str(p["num"]): p["net"] for p in pads if p.get("net")},
+                           f"{LIB}:{name}")
 
 
 def _smd(doc, ref, x, y, net, size=(1.0, 1.0)):
-    pcb.add_part(doc, ref, (O + x, O + y), [{"num": "1", "at": (0, 0), "size": size, "net": net}])
+    _part(doc, ref, (O + x, O + y), [{"num": "1", "at": (0, 0), "size": size, "net": net}],
+          f"SMD_{_fmt(size[0])}x{_fmt(size[1])}")
+
+
+def write_library(doc, folder) -> Path:
+    """FormSynth.pretty with the board's own footprints, and a project fp-lib-table in `folder` that names it (and
+    Form.pretty when footprint_library wrote one there). Returns the table."""
+    folder = Path(folder)
+    d = folder / f"{LIB}.pretty"
+    d.mkdir(parents=True, exist_ok=True)
+    for name, text in (getattr(doc, "synth_library", None) or {}).items():
+        (d / f"{name}.kicad_mod").write_text(text, encoding="utf-8")
+    return _lib_table(folder)
+
+
+def _lib_table(folder: Path) -> Path:
+    libs = [n for n in ("Form", LIB) if (folder / f"{n}.pretty").is_dir()]
+    rows = "".join(f'  (lib (name "{n}")(type "KiCad")(uri "${{KIPRJMOD}}/{n}.pretty")(options "")(descr ""))\n'
+                   for n in libs)
+    f = folder / "fp-lib-table"
+    f.write_text(f"(fp_lib_table\n  (version 7)\n{rows})\n", encoding="utf-8")
+    return f
+
+
+def _save(doc, path) -> None:
+    if path:
+        doc.save(path)
+        doc.path = Path(path)
+        write_library(doc, Path(path).parent)
 
 
 def header_to_ic(path=None, unrouted_extra: bool = False) -> pcb.Pcb:
     doc = pcb.blank(40.0, 30.0)
     hdr = [{"num": str(i + 1), "at": (0, i * 2.54), "size": (1.7, 1.7), "shape": "circle", "kind": "thru_hole", "drill": 1.0,
             "net": ("GND" if i == 0 else "VCC" if i == 1 else f"D{i - 2}")} for i in range(8)]
-    pcb.add_part(doc, "J1", (O + 4.0, O + 6.0), hdr, lib="Form:PinHeader_1x08", height=8.5)
+    _part(doc, "J1", (O + 4.0, O + 6.0), hdr, "PinHeader_1x08", height=8.5)
     # SOIC-16: pins 1-8 down the left, 9-16 up the right; the data nets are wired in a shuffled order
     order = [3, 0, 5, 1, 4, 2]
     pads = []
@@ -35,23 +105,21 @@ def header_to_ic(path=None, unrouted_extra: bool = False) -> pcb.Pcb:
         pads.append({"num": str(i + 1), "at": (-2.7, -4.445 + i * 1.27), "size": (1.5, 0.6), "net": net})
     for i in range(8):
         pads.append({"num": str(9 + i), "at": (2.7, 4.445 - i * 1.27), "size": (1.5, 0.6), "net": f"Q{i}"})
-    pcb.add_part(doc, "U1", (O + 18.0, O + 15.0), pads, lib="Form:SOIC-16", height=1.75)
+    _part(doc, "U1", (O + 18.0, O + 15.0), pads, "SOIC-16", height=1.75)
     for i in range(8):
         y = 4.0 + i * 3.0
-        pcb.add_part(doc, f"R{i + 1}", (O + 30.0, O + y),
-                     [{"num": "1", "at": (-0.8, 0), "size": (0.8, 0.95), "net": f"Q{7 - i}"},
-                      {"num": "2", "at": (0.8, 0), "size": (0.8, 0.95), "net": "GND" if i % 2 else "VCC"}],
-                     lib="Form:R_0603", height=0.55)
-    pcb.add_part(doc, "C1", (O + 18.0, O + 4.0),
-                 [{"num": "1", "at": (-0.8, 0), "size": (0.8, 0.95), "net": "VCC"},
-                  {"num": "2", "at": (0.8, 0), "size": (0.8, 0.95), "net": "GND"}], lib="Form:C_0603", height=0.9)
+        _part(doc, f"R{i + 1}", (O + 30.0, O + y),
+              [{"num": "1", "at": (-0.8, 0), "size": (0.8, 0.95), "net": f"Q{7 - i}"},
+               {"num": "2", "at": (0.8, 0), "size": (0.8, 0.95), "net": "GND" if i % 2 else "VCC"}],
+              "R_0603", height=0.55)
+    _part(doc, "C1", (O + 18.0, O + 4.0),
+          [{"num": "1", "at": (-0.8, 0), "size": (0.8, 0.95), "net": "VCC"},
+           {"num": "2", "at": (0.8, 0), "size": (0.8, 0.95), "net": "GND"}], "C_0603", height=0.9)
     if unrouted_extra:                      # a pad walled in by a keep-out: it cannot be reached, and must be reported
         _smd(doc, "TP1", 36.0, 27.0, "D0")
         pcb.add_keepout(doc, [(O + 34, O + 25), (O + 38, O + 25), (O + 38, O + 29), (O + 34, O + 29)], tracks=False,
                         vias=False, name="walled")
-    if path:
-        doc.save(path)
-        doc.path = Path(path)
+    _save(doc, path)
     return doc
 
 
@@ -74,9 +142,7 @@ def rooms(path=None) -> pcb.Pcb:
     _smd(doc, "A2", 17.5, 15.0, "A")
     _smd(doc, "B1", 25.0, 3.0, "B")
     _smd(doc, "B2", 3.0, 17.0, "B")
-    if path:
-        doc.save(path)
-        doc.path = Path(path)
+    _save(doc, path)
     return doc
 
 
@@ -91,9 +157,7 @@ def channel(path=None, n: int = 5, slack: float = 0.12) -> pcb.Pcb:
         y = 12.0 + (i - (n - 1) / 2) * 3.0
         _smd(doc, f"L{i + 1}", 4.0, y, f"N{i + 1}")
         _smd(doc, f"R{i + 1}", 26.0, y, f"N{i + 1}")
-    if path:
-        doc.save(path)
-        doc.path = Path(path)
+    _save(doc, path)
     return doc
 
 
@@ -172,4 +236,5 @@ def footprint_library(folder) -> Path:
        (-1.8, -1.8, 1.8, 4.35), 8.5)
     fp("MCU_6", [(str(i + 1), "smd", "rect", (-1.9 if i < 3 else 1.9), ((i % 3) - 1) * 1.27 * (1 if i < 3 else -1), 1.2, 0.6, None)
                  for i in range(6)], (-2.8, -2.2, 2.8, 2.2), 1.1)
+    _lib_table(Path(folder))                 # a board saved beside it: KiCad finds "Form" through the project table
     return d

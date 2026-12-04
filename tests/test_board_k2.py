@@ -921,14 +921,16 @@ class Honest(unittest.TestCase):
 
     @unittest.skipUnless(kicad_cli.find(), "KiCad's kicad-cli is not installed")
     def test_kicads_own_drc_on_a_routed_board(self):
-        doc = synth.header_to_ic(tmp("kdrc.kicad_pcb"))
+        doc = synth.header_to_ic(tmp("kdrc.kicad_pcb"))         # FormSynth.pretty and fp-lib-table beside it
+        self.assertTrue(tmp("fp-lib-table").is_file())
         route.route(doc)
+        place.place_references(doc)                                # as board_route does: references off the pads
         f = doc.save(tmp("kdrc-routed.kicad_pcb"))
         r = kicad_cli.drc(kicad_cli.find(), f, tmp("kdrc"))
         self.assertTrue(r["ran"], r)
         self.assertEqual(r["by"], "KiCad DRC")
-        bad = [x for x in r["rows"] if x["type"] in ("clearance", "shorting_items", "tracks_crossing", "unconnected_items")]
-        self.assertEqual(bad, [])
+        # truly clean: every footprint found in its library and equal to it, no copper, edge or silkscreen finding
+        self.assertEqual([(x["type"], x["description"]) for x in r["rows"]], [])
 
 
 if __name__ == "__main__":

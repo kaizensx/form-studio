@@ -56,6 +56,9 @@ class BoardLoopWithKiCad(unittest.TestCase):
         self.assertEqual(theirs["by"], "KiCad DRC")
         bad = [x for x in theirs["rows"] if x["type"] in ERRORS]
         self.assertEqual(bad, [], "KiCad's DRC disagrees with Form Studio's check on the routed board")
+        # footprint_library wrote fp-lib-table beside the board: KiCad finds every footprint, each equal to its copy
+        libs = [x for x in theirs["rows"] if x["type"].startswith("lib_footprint")]
+        self.assertEqual(libs, [], libs[:3])
         type(self).routed = f
 
     def test_3_kicad_makes_the_fab_files_of_the_routed_board(self):

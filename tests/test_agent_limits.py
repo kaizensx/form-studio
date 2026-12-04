@@ -22,7 +22,7 @@ class Prompt(unittest.TestCase):
         codex = chat.system_prompt(cfg, None, ADAPTERS["codex"])
         self.assertIn("read-only sandbox", codex)
         self.assertIn("Never try python", codex)
-        self.assertIn("build_candidates", codex)
+        self.assertIn("edit_design", codex)                # the Form Studio tools to use instead of a shell
         self.assertIn("safe_union", codex)
         generic = chat.system_prompt(cfg, None)
         self.assertIn("no shell you can use", generic)

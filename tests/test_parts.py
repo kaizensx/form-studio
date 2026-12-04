@@ -75,12 +75,21 @@ class Dimensions(unittest.TestCase):
     @unittest.skipUnless(HAVE_BD, "bd_warehouse not installed")
     def test_tables_match_bd_warehouse(self):
         from bd_warehouse import bearing, fastener
+        # ISO 273 (close, medium, coarse): bd_warehouse agrees up to M10 and at M20; at M12..M16 it lists 14/16/18
+        # medium and 15/17/19 coarse, where ISO 273 has 13.5/15.5/17.5 and 14.5/16.5/18.5; it has no M18
+        iso_273 = {"M12": (13.0, 13.5, 14.5), "M14": (15.0, 15.5, 16.5), "M16": (17.0, 17.5, 18.5),
+                   "M18": (19.0, 20.0, 21.0)}
         for s in parts.CLEARANCE:
+            if s in iso_273:
+                self.assertEqual(parts.CLEARANCE[s], iso_273[s], s)
+                continue
             bd = fastener.SocketHeadCapScrew(parts._bd_size(s), 10)
             self.assertAlmostEqual(bd.clearance_hole_diameters["Normal"], parts.CLEARANCE[s][1], msg=s)
-            self.assertAlmostEqual(bd.head_diameter, parts.HEADS["socket"][1][s][0], places=2, msg=s)
+        for s, (dk, _k) in parts.HEADS["socket"][1].items():      # the head and nut tables hold M2..M6
+            self.assertAlmostEqual(fastener.SocketHeadCapScrew(parts._bd_size(s), 10).head_diameter, dk, places=2, msg=s)
+        for s, sm in parts.NUTS["hex"][1].items():
             nut = fastener.HexNut(parts._bd_size(s))
-            self.assertEqual((nut.nut_data["s"], nut.nut_data["m"]), parts.NUTS["hex"][1][s], msg=s)
+            self.assertEqual((nut.nut_data["s"], nut.nut_data["m"]), sm, msg=s)
         for k, name in parts._BEARING_BD.items():
             d = bearing.SingleRowDeepGrooveBallBearing(name).bearing_dict
             self.assertEqual(tuple(float(x) for x in parts.BEARINGS[k]),

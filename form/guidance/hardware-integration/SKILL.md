@@ -61,18 +61,18 @@ Never type a screw, insert, bearing or thread dimension. Read it from the table,
    `board_import(file)` makes no design and no shell. It returns the board's `facts` (mounting holes with screw,
    insert pocket and clearance hole; each plug's envelope and the wall it mates through; keep-outs; courtyards and
    heights), its `faces` (every button, LED, IR emitter and receiver, sensor, display, knob, terminal, vent, radio
-   antenna and battery, with where it looks), the fit `contract`, and a `skeleton`: `BOARD`, `FIT`, `openings()`,
-   `extent()`, `board_layout()`, `std_parts()` (inserts from the tables), and no geometry.
+   antenna and battery, with where it looks), the fit `contract`, and a `skeleton`: `BOARD`, `FIT` and the functions
+   `openings`, `extent`, `board_layout` and `std_parts` (inserts from the tables), and no geometry.
    - Design for the request first: where and how it is mounted (handheld, wall, DIN rail, windshield or dash,
      desk), what the person does with it, how it opens and closes, its style. A windshield IR sender faces the
      glass and the garage; a DIN-rail case has the 35 mm rail clip and a front that fits the cut-out; a handheld
      fits the hand with its buttons under the thumb. Two requests should never get the same box.
    - Write it as features on the skeleton: `create_design(source=skeleton + your features)`; one feature per
-     operation; cut every opening from `openings()` (data: centre, direction, size with clearance) in the shape
-     your design needs. Keep `BOARD`, `board_layout()` (where the board sits, which assembly part holds it) and
+     operation; cut every opening from the skeleton's `openings` (data: centre, direction, size with clearance) in the shape
+     your design needs. Keep `BOARD`, `board_layout` (where the board sits, which assembly part holds it) and
      `FIT` (change its words when your design reaches a face another way: `"press"` with a post, `"pipe"` for a
      light pipe, `"covered"` on purpose, `support: "slots"` for a card guide). A box and a lid: declare
-     `assembly()`; the board rides with the part `board_layout()["board_part"]` names and is drawn in it.
+     an `assembly` method; the board rides with the part `board_layout`'s `"board_part"` names and is drawn in it.
    - The board comes into the design by the `BOARD` in its code. `board_check(project, what="fit")` is the gate:
      it puts your parts together and measures the board clear, its support, each plug envelope swept through its
      wall, each face reached (a column over an LED, a window in line with an IR LED, a post within 2 mm of a
