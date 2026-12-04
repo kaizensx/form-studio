@@ -35,6 +35,21 @@ def parse_constraints(items: list) -> list[tuple]:
     return out
 
 
+def mass_density(p: dict) -> dict:
+    """The density solid_mass_g is computed with: the design's material (set_appearance), with its source. A design
+    without one is refused: a mass at an assumed density (it was PLA's 1.24 g/cm3 for every design, so an aluminium
+    part weighed less than half its mass) is not the design's mass."""
+    from . import material_library as ml
+    from . import materials
+    key = materials.resolved(p).get("material")
+    if not key:
+        raise OptimizeError("solid_mass_g needs the design's material, and none is set: a mass at an assumed density "
+                            "is not this design's mass. Set it with set_appearance(material=...), or minimize "
+                            "volume_cm3.")
+    d = ml.density(key)
+    return {"material": key, "g_cm3": float(d["value"]) / 1000.0, "source": d.get("source"), "evidence": d.get("evidence")}
+
+
 def run(studio, p: dict, vary: list, objective: dict, constraints: list, budget: int = 40, seed: int = 7,
         study: str = "") -> dict:
     """study: the static strength study that fea.* constraints are read from (form/fea/constraint.py); left out,
@@ -68,6 +83,7 @@ def run(studio, p: dict, vary: list, objective: dict, constraints: list, budget:
             raise OptimizeError(f"{ax['key']}: min is above max.")
         axes.append({"key": sp.key, "lo": lo, "hi": hi, "step": sp.step or 0.1, "integer": sp.step >= 1 and sp.unit in ("", "u")})
     need_wall = target == "min_wall_mm" or any(m == "min_wall_mm" for m, _, _ in cons)
+    mass = mass_density(p) if target == "solid_mass_g" or any(m == "solid_mass_g" for m, _, _ in cons) else None
     budget = max(8, min(int(budget), 120))
     rng = random.Random(seed)
 
@@ -93,6 +109,9 @@ def run(studio, p: dict, vary: list, objective: dict, constraints: list, budget:
             k = tuple(r["changes"][a["key"]] for a in axes)
             if r["ok"]:
                 met = r["metrics"]
+                met.pop("solid_mass_g", None)            # the kernel's is at a fixed 1.24 g/cm3: the design's own here
+                if mass is not None:
+                    met["solid_mass_g"] = met["volume_cm3"] * mass["g_cm3"]
                 if any(m.startswith("fit") for m, _, _ in cons) or target.startswith("fit"):
                     f = studio.fit(p, {**base, **r["changes"]})
                     met["fit_yield"] = f["yield"] if f else None
@@ -186,6 +205,10 @@ def run(studio, p: dict, vary: list, objective: dict, constraints: list, budget:
         if win is None:
             extra["strength"]["none_why"] = ("No candidate that was solved met the strength constraint."
                                              + (f" Stopped because {fea['stopped']}." if fea["stopped"] else ""))
+    if mass is not None:
+        extra["mass"] = {"material": mass["material"], "density_g_cm3": mass["g_cm3"], "source": mass["source"],
+                         "evidence": mass["evidence"], "note": "solid_mass_g is the B-rep volume times this density "
+                                                               "(solid, 100 % infill)."}
     return {
         **extra,
         "objective": f"{sense} {target}", "constraints": [f"{m} {op} {v:g}" for m, op, v in cons],

@@ -37,7 +37,9 @@ reach its tolerance reads `simulated (FEA, linear static, not converged)`, says 
 The solid is the design's B-rep. The Strength module meshes it into tetrahedra, with more elements on fillets and around holes.
 The elements are quadratic (10-node) and isoparametric: the mid-side node of every edge lies on the geometry, so a
 fillet or a bore is a curved surface in the model, not a row of flat facets. A design that declares an assembly is solved assembled, with its parts
-bonded where they touch and a material for each part.
+bonded where they touch and a material for each part. Only where they touch: `bonding` in the result lists the pairs
+that touch and the parts with a gap, which are not bonded (contact is not modelled), and a part with a gap and no
+support of its own is refused.
 
 ## Supports and loads
 

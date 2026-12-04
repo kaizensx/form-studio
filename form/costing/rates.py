@@ -202,6 +202,39 @@ def update_shop(cfg: dict, shop: str = "", label: str | None = None, currency: s
 
 # ---- resolving a rate ---------------------------------------------------------------------------------------------
 
+# the rate ids the cost models read (form/costing/models.py, __init__.py), besides the table's own, and the prefixes
+# of material prices read by material key
+MODEL_IDS = ("cnc.machine_per_h", "cnc.margin_mm", "cnc.mrr_cm3_min", "cnc.tool_wear", "electricity", "fdm.life_h",
+             "fdm.power_w", "fdm.printer_price", "fdm.rate_g_h", "fdm.solid_fraction", "im.appearance",
+             "im.cavity_exponent", "im.mould_maker_per_h", "im.multicavity_m", "im.operator_share", "im.runner_fraction",
+             "labour", "lpbf.machine_per_h", "mjf.machine_per_h", "sheet.bend_s", "sheet.brake_per_h", "sheet.cut_mm_min",
+             "sheet.laser_per_h", "sheet.pierce_s", "sheet.utilisation", "sla.rate_cm3_h", "sla.resin_per_l",
+             "sla.support_factor")
+MATERIAL_PREFIXES = ("fdm.material.", "cnc.stock.", "im.resin.", "lpbf.powder.", "sheet.material.")
+
+
+def check_overrides(overrides, ids) -> dict:
+    """Rates given for one call: every id one a model reads and every value a number >= 0, else refused naming it.
+    An unknown id was kept and never read, so the estimate silently used the table's rate (audit 2026-12-04)."""
+    from ..strict import _closest
+    if overrides is None:
+        return {}
+    if not isinstance(overrides, dict):
+        raise _err("rates is {rate id: value}, e.g. {\"labour\": 45}.")
+    known = set(ids) | set(MODEL_IDS)
+    out = {}
+    for k, v in overrides.items():
+        k = str(k)
+        if k not in known and not (any(k.startswith(p) and len(k) > len(p) for p in MATERIAL_PREFIXES)):
+            raise _err(f"rates: unknown rate id {k!r}; nothing was used.",
+                       "Rate ids: " + ", ".join(_closest(k, sorted(known))[:12]) + ", ... (cost_rates lists them), or a "
+                       "material price " + " / ".join(p + "<MATERIAL>" for p in MATERIAL_PREFIXES) + ".")
+        if _num(v) is None:
+            raise _err(f"rates.{k} = {v!r} is not a number of zero or more.", "Give the rate in its unit (cost_rates).")
+        out[k] = v
+    return out
+
+
 class Rates:
     """The rates of one shop in its currency. r = Rates(cfg); r.get("labour") -> a resolved rate (dict)."""
 
@@ -217,7 +250,7 @@ class Rates:
         if self.currency not in CURRENCIES:
             raise _err(f"Unknown currency “{currency}”.")
         self.part_prices = sh["part_prices"]
-        self.call = {str(k): v for k, v in (overrides or {}).items() if _num(v) is not None}
+        self.call = check_overrides(overrides, self.t["rates_by_id"])
         self.used: dict = {}
 
     # exchange: units of currency per 1 EUR

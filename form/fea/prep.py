@@ -15,6 +15,39 @@ import numpy as np
 
 SAMPLES = 7
 OFF_SURFACE_MM = 1.0
+TOUCH_MM = 1e-3                 # two parts closer than this touch: the mesher glues them there (a shared mesh)
+
+
+def bonding(ids: list, solids: list) -> dict:
+    """Which parts touch, as placed. Parts are glued (bonded) only where they touch; a part with a gap to every other
+    is not bonded to anything, and no contact is modelled across a gap. {"pairs": [[a, b], ...], "groups": [[ids]],
+    "apart": [ids that touch no other part], "gaps_mm": {"a|b": distance}}."""
+    n = len(solids)
+    pairs, gaps = [], {}
+    parent = list(range(n))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i in range(n):
+        for j in range(i + 1, n):
+            try:
+                dist = float(solids[i].distance_to(solids[j]))
+            except Exception:                            # noqa: BLE001 - unknown distance: not claimed as touching
+                dist = float("inf")
+            if dist <= TOUCH_MM:
+                pairs.append([ids[i], ids[j]])
+                parent[root(i)] = root(j)
+            else:
+                gaps[f"{ids[i]}|{ids[j]}"] = round(dist, 4) if dist != float("inf") else None
+    groups: dict = {}
+    for i in range(n):
+        groups.setdefault(root(i), []).append(ids[i])
+    touching = {x for pr in pairs for x in pr}
+    return {"pairs": pairs, "groups": list(groups.values()), "apart": [x for x in ids if x not in touching],
+            "gaps_mm": gaps, "touch_mm": TOUCH_MM}
 
 
 def _matrix(loc) -> np.ndarray:
@@ -103,7 +136,8 @@ def _prepare(key, recipe_id, values, out_step, picks, tol):
         out_picks.append(info)
     export_step(shape, str(out_step))
     bb = shape.bounding_box()
-    return {"step": str(out_step), "assembled": several, "parts": parts, "picks": out_picks,
+    out_bond = bonding([pt["id"] for pt in parts], solids) if several else None
+    return {"step": str(out_step), "assembled": several, "parts": parts, "picks": out_picks, "bonding": out_bond,
             "bbox": [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]],
             "volume_mm3": float(sum(pt["volume_mm3"] for pt in parts))}
 

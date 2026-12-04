@@ -39,9 +39,10 @@ def orient_call(st, project: str, cosmetic=None, study: str = "", load_direction
 
 def strength_call(st, project: str, study: str = "", definition: dict | None = None, orientation: str = "setup",
                   sweep="auto", assume: dict | None = None, name: str = "", run: bool = True, force: bool = False,
-                  by: str = "agent") -> dict:
+                  by: str = "agent", changes: dict | None = None) -> dict:
     _printing(st, st.load(project))
-    return layers_mod.study_call(st, project, study, definition, orientation, sweep, assume, name, run, force, by)
+    return layers_mod.study_call(st, project, study, definition, orientation, sweep, assume, name, run, force, by,
+                                 changes)
 
 
 def warp_call(st, project: str, orientation=None, material=None, chamber_C=None, alpha_per_K=None, tg_C=None,
@@ -99,14 +100,16 @@ def register_tools(mcp, studio, run, RO, RW, origin) -> None:
         verdict, and how they change with the orientation: the same mesh and loads solved for each other build
         direction.
         study: an existing static strength study whose supports, loads and material are reused (strength_study defines
-        them); or give fixtures, loads and material as for strength_study. orientation: "setup" (the design's print
+        them; material and mesh given with study= replace its own for this layered study, never dropped); or give
+        fixtures, loads and material as for strength_study (the same keys, refused when unknown). material or mesh
+        without study= or fixtures and loads is refused. orientation: "setup" (the design's print
         setup; the result goes stale when the setup changes) or an orientation id (as_modelled, on_back, ..., or a
         "down:x,y,z" id from print_orient). sweep: "auto" (the six axis orientations), a list of up to eight ids, or
         [] for none.
         The material: in-plane modulus and strength and the Z modulus and strength are the filament datasheet's
         (X-Y and Z specimens, each with its document). Poisson's ratio is in no filament datasheet: a value measured
-        on printed specimens of the same polymer is used where a paper gives one, and named; otherwise give it
-        (material={"key": "PETG", "poisson": 0.38, "source": "..."}). Two constants no source has are assumed by a
+        on printed specimens of the same polymer is used where a paper gives one (PLA, ABS, PC), and named; otherwise
+        give it (material={"key": "PETG", "poisson": 0.38, "source": "..."}). Two constants no source has are assumed by a
         stated rule unless you give them in assume: {"poisson_z": ..., "G_z_MPa": ..., "E_z_GPa": ..., "uts_z_MPa":
         ..., "uts_xy_MPa": ..., "shear_strength_MPa": ..., "source": "..."}; every assumed value is listed in
         result.layers.material.assumed, and a study with assumed values says so in its evidence. Without a Z strength
@@ -115,11 +118,13 @@ def register_tools(mcp, studio, run, RO, RW, origin) -> None:
         the layered part is result.layers. Infill, walls, raster direction and voids are not modelled: the part is a
         homogeneous solid with the datasheet's 100 % infill values. Needs the optional strength engine."""
         st = studio()
-        body = None
+        body, changes = None, {"material": material, "mesh": mesh}
         if fixtures is not None or loads is not None:
             body = {"fixtures": fixtures or [], "loads": loads or [], "material": material, "mesh": mesh or {}, "name": name}
+            changes = {}
         by = origin(ctx).replace("agent:", "") or "agent"
-        return await run(strength_call, st, project, study, body, orientation, sweep, assume, name, run_now, force, by)
+        return await run(strength_call, st, project, study, body, orientation, sweep, assume, name, run_now, force, by,
+                         changes)
 
     @mcp.tool(annotations=RO)
     async def print_warp(project: str, orientation: str | None = None, material: str | None = None,

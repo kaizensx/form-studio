@@ -413,7 +413,7 @@ def run(st, pid: str, body: dict | None = None, on_progress=None, cancelled=None
         if need_modal:
             used_b["solves"] += 1
             try:
-                mr = fea_study.evaluate(st, p, msid, changes, budget_s=fea_con.PER_SOLVE_S, cancelled=cancelled)
+                mr = fea_study.evaluate(st, p, msid, changes, budget_s=fea_con.per_solve_s(p, msid), cancelled=cancelled)
                 fz = [f for f in (mr.get("frequencies_Hz") or []) if f and f > 1e-6]
                 met["modal.frequency_Hz"] = fz[0] if (mr.get("converged") and fz) else None
                 pt["modal"] = {"evidence": mr.get("evidence"), "converged": bool(mr.get("converged"))}

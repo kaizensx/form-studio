@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import tomllib
 from functools import lru_cache
 from pathlib import Path
@@ -185,11 +186,42 @@ def verdict(rows: list) -> str:
     return "pass"
 
 
+def _err(msg: str, hint: str = ""):
+    from ..studio import StudioError
+    return StudioError(msg, hint)
+
+
+def check_overrides(process: str, overrides) -> dict:
+    """overrides={rule id: {"fail": x, "warn": y}}: every id a rule of this process, every limit a number. An unknown
+    id was ignored, and the check ran on the table's limit while the agent believed its own (audit 2026-12-04)."""
+    from ..strict import strict_keys
+    if not overrides:
+        return {}
+    t = table(process)
+    ids = [r["id"] for r in t["rules"]]
+    ov = strict_keys(overrides, ids, f"manufacturability overrides ({process} rules)")
+    out = {}
+    for rid, o in ov.items():
+        o = strict_keys(o, ("fail", "warn"), f"overrides.{rid}")
+        if o.get("fail") is None and o.get("warn") is None:
+            raise _err(f"overrides.{rid} gives no limit.", "Give {\"fail\": x} and/or {\"warn\": y} in the rule's unit.")
+        for k in ("fail", "warn"):
+            if o.get(k) is not None:
+                try:
+                    x = float(o[k])
+                except (TypeError, ValueError):
+                    raise _err(f"overrides.{rid}.{k} is a number, not {o[k]!r}.") from None
+                if not math.isfinite(x):
+                    raise _err(f"overrides.{rid}.{k} is not a finite number.")
+        out[rid] = o
+    return out
+
+
 def evaluate(process: str, measured: dict, options: dict) -> dict:
     """Rows (one per rule, with its verdict, worst value, limit and source) and findings (one per place that warns
     or fails), from the measures of form/dfm/measure.py."""
     t = table(process)
-    overrides = options.get("overrides") or {}
+    overrides = check_overrides(process, options.get("overrides"))
     rows, findings = [], []
     meas = measured.get("measures") or {}
     for r in t["rules"]:
@@ -210,7 +242,8 @@ def evaluate(process: str, measured: dict, options: dict) -> dict:
         if ov:
             f = float(ov["fail"]) if ov.get("fail") is not None else f
             w = float(ov["warn"]) if ov.get("warn") is not None else w
-            why = None
+            if why:     # the table's limit could not be set; the override's stands in only for what it gives
+                why = None if (f is not None or w is not None) else why
         row.update({"fail": f, "warn": w, "evidence": evidence_of(r, t["sources"], bool(ov))})
         if ov:
             row["replaced"] = evidence_of(r, t["sources"])

@@ -54,6 +54,18 @@ NEED = {"thermal": ("k",), "thermal_stress": ("E", "poisson", "k", "cte")}      
 MESH_OPTIONS = {"h0": (0.01, 1e4), "levels_max": (3, 10), "dof_max": (2e4, 4e6), "budget_s": (5, 3600),
                 "tol_disp": (1e-4, 0.2), "tol_stress": (1e-3, 0.3), "tol_freq": (1e-4, 0.2), "tol_buckling": (1e-4, 0.2),
                 "singular_radius": (0.01, 100.0)}
+BODY_KEYS = ("kind", "name", "fixtures", "loads", "material", "materials", "modes", "mesh", "thermal", "reference_C",
+             "layers")
+FIXTURE_KEYS = {"fixed": {"type", "faces", "at"}, "roller": {"type", "faces", "at"}, "pin": {"type", "faces", "at"},
+                "hold": {"type", "faces", "at", "directions", "direction"}}
+LOAD_KEYS = {"force": {"type", "faces", "at", "vector", "magnitude", "direction"},
+             "pressure": {"type", "faces", "at", "value_MPa", "value"},
+             "preload": {"type", "faces", "faces_b", "force_N", "force", "axis"},
+             "gravity": {"type", "g", "direction"}}
+THERMAL_KEYS = {"temperature": {"type", "faces", "at", "value_C", "value"},
+                "heat_flux": {"type", "faces", "at", "value_W_m2", "value"},
+                "heat": {"type", "faces", "at", "value_W", "value"},
+                "convection": {"type", "faces", "at", "h_W_m2K", "h", "ambient_C", "ambient"}}
 G0 = 9806.65                    # mm/s2
 MAX_STUDIES = 40
 TIMEOUT_S = 3600
@@ -95,10 +107,62 @@ def _faces(v, what: str) -> list:
     return [{"at": _vec(f["at"] if isinstance(f, dict) else f, f"A face of {what}")} for f in v]
 
 
+def _one(d: dict, names: tuple, what: str):
+    """The value under one of `names` (aliases of one value), refusing two of them given."""
+    hit = [n for n in names if d.get(n) is not None]
+    if len(hit) > 1:
+        raise _err(f"{what}: {' and '.join(repr(n) for n in hit)} name the same value; give one.")
+    return d.get(hit[0]) if hit else None
+
+
+def _num(v, what: str, positive: bool = False) -> float:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        raise _err(f"{what} is a number, not {v!r}.") from None
+    if not math.isfinite(x):
+        raise _err(f"{what} is not a finite number.")
+    if positive and not x > 0:
+        raise _err(f"{what} = {x:g} must be more than zero.")
+    return x
+
+
+def _strict(d, allowed, where: str) -> dict:
+    from ..strict import strict_keys
+    return strict_keys(d, allowed, where)
+
+
+def as_body(d: dict) -> dict:
+    """A stored definition as a body clean() takes again (to change one input of a saved study)."""
+    loads = []
+    for ld in d.get("loads") or []:
+        if ld["type"] == "gravity":
+            v, g = ld["vector"], float(ld.get("g", 1.0))
+            n = math.sqrt(sum(x * x for x in v)) or 1.0
+            s = -1.0 if g < 0 else 1.0                  # the vector carries g's sign; the direction must not twice
+            loads.append({"type": "gravity", "g": g, "direction": [s * x / n for x in v] if any(v) else [0, 0, -1]})
+        else:
+            loads.append({k: v for k, v in ld.items()})
+    out = {"kind": d["kind"], "name": d.get("name") or "", "fixtures": [dict(f) for f in d.get("fixtures") or []],
+           "loads": loads, "material": d.get("material"), "materials": dict(d.get("materials") or {}),
+           "mesh": dict(d.get("mesh") or {})}
+    for k in ("modes", "reference_C"):
+        if d.get(k) is not None:
+            out[k] = d[k]
+    if d.get("thermal"):
+        out["thermal"] = [dict(c) for c in d["thermal"]]
+    if d.get("layers"):
+        out["layers"] = {k: v for k, v in d["layers"].items() if k in ("orientation", "sweep", "assume")}
+    return out
+
+
 def clean(body: dict) -> dict:
-    """Check and normalise a study definition. Raises StudioError with a sentence that says what is wrong."""
+    """Check and normalise a study definition. Raises StudioError with a sentence that says what is wrong. Every key
+    of the body, a support, a load and a thermal condition must be one this reads: an unknown one is refused, named,
+    never dropped."""
     if not isinstance(body, dict):
         raise _err("A study is an object: kind, material, fixtures, loads.")
+    body = _strict(body, BODY_KEYS, "strength_study")
     kind = str(body.get("kind") or "static").lower()
     if kind not in KINDS:
         raise _err(f"Unknown study kind “{kind}”.", "Kinds: static, modal, buckling, thermal, thermal_stress.")
@@ -108,8 +172,11 @@ def clean(body: dict) -> dict:
         t = str((f or {}).get("type") or "fixed").lower()
         if t not in FIXTURES:
             raise _err(f"Support {i + 1}: unknown type “{t}”.", "Types: fixed, roller, pin, hold.")
-        item = {"type": t, "faces": _faces(f.get("faces") or f.get("at"), f"support {i + 1}")}
+        f = _strict(f, FIXTURE_KEYS[t], f"fixtures[{i}] ({t})")
+        item = {"type": t, "faces": _faces(_one(f, ("faces", "at"), f"fixtures[{i}]"), f"support {i + 1}")}
         if t == "hold":
+            if f.get("directions") is not None and f.get("direction") is not None:
+                raise _err(f"fixtures[{i}]: give directions or direction, not both.")
             dirs = f.get("directions") or ([f["direction"]] if f.get("direction") else [])
             if dirs and isinstance(dirs[0], (int, float)):
                 dirs = [dirs]
@@ -129,7 +196,16 @@ def clean(body: dict) -> dict:
         what = f"load {i + 1}"
         if t not in LOADS:
             raise _err(f"{what.capitalize()}: unknown type “{t}”.", "Types: force, pressure, preload, gravity.")
+        try:
+            ld = _strict(ld, LOAD_KEYS[t], f"loads[{i}] ({t})")
+        except Exception as e:
+            if t == "force" and any(k in (ld or {}) for k in ("moment", "torque", "moment_Nmm")):
+                e.hint = ("A moment is not a force: it is not supported as a load yet. Model it as two opposite forces "
+                          "on faces a known distance apart (a couple), or as a force at its lever arm. " + (e.hint or ""))
+            raise
         if t == "force":
+            if ld.get("vector") is not None and (ld.get("magnitude") is not None or ld.get("direction") is not None):
+                raise _err(f"{what.capitalize()}: give vector, or magnitude and direction, not both.")
             if ld.get("vector") is not None:
                 vec = _vec(ld["vector"], f"The vector of {what}")
             elif ld.get("magnitude") is not None and ld.get("direction") is not None:
@@ -137,21 +213,21 @@ def clean(body: dict) -> dict:
                 n = math.sqrt(sum(x * x for x in d))
                 if n == 0:
                     raise _err(f"The direction of {what} is zero.")
-                vec = [float(ld["magnitude"]) * x / n for x in d]
+                vec = [_num(ld["magnitude"], f"The magnitude of {what}") * x / n for x in d]
             else:
                 raise _err(f"{what.capitalize()} (a force) needs vector=[Fx, Fy, Fz] in newtons, or magnitude and direction.")
-            loads.append({"type": t, "faces": _faces(ld.get("faces") or ld.get("at"), what), "vector": vec})
+            loads.append({"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what), "vector": vec})
         elif t == "pressure":
-            try:
-                val = float(ld.get("value_MPa", ld.get("value")))
-            except (TypeError, ValueError):
-                raise _err(f"{what.capitalize()} (a pressure) needs value_MPa (1 MPa = 10 bar = 1 N/mm2).") from None
-            loads.append({"type": t, "faces": _faces(ld.get("faces") or ld.get("at"), what), "value": val})
+            v = _one(ld, ("value_MPa", "value"), what)
+            if v is None:
+                raise _err(f"{what.capitalize()} (a pressure) needs value_MPa (1 MPa = 10 bar = 1 N/mm2).")
+            val = _num(v, f"The pressure of {what} (value_MPa)")
+            loads.append({"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what), "value": val})
         elif t == "preload":
-            try:
-                force = float(ld.get("force_N", ld.get("force")))
-            except (TypeError, ValueError):
-                raise _err(f"{what.capitalize()} (a preload) needs force_N, the bolt's clamping force.") from None
+            v = _one(ld, ("force_N", "force"), what)
+            if v is None:
+                raise _err(f"{what.capitalize()} (a preload) needs force_N, the bolt's clamping force.")
+            force = _num(v, f"The clamping force of {what} (force_N)", positive=True)
             item = {"type": t, "faces": _faces(ld.get("faces"), f"{what} (under the head)"),
                     "faces_b": _faces(ld.get("faces_b"), f"{what} (under the nut, or the thread)"), "force": force}
             if ld.get("axis") is not None:
@@ -162,7 +238,9 @@ def clean(body: dict) -> dict:
             n = math.sqrt(sum(x * x for x in d))
             if n == 0:
                 raise _err(f"The direction of {what} is zero.")
-            g = float(ld.get("g", 1.0))
+            g = _num(ld.get("g", 1.0), f"The g of {what}")
+            if g == 0:
+                raise _err(f"{what.capitalize()} (gravity) has g = 0: no load.", "Give g in multiples of 9.81 m/s2, e.g. 1.")
             loads.append({"type": t, "vector": [g * G0 * x / n for x in d], "g": g})
     thermal = []
     for i, c in enumerate(body.get("thermal") or []):
@@ -170,17 +248,20 @@ def clean(body: dict) -> dict:
         what = f"thermal condition {i + 1}"
         if t not in THERMAL:
             raise _err(f"{what.capitalize()}: unknown type “{t}”.", "Types: temperature, heat_flux, heat, convection.")
-        item = {"type": t, "faces": _faces(c.get("faces") or c.get("at"), what)}
+        c = _strict(c, THERMAL_KEYS[t], f"thermal[{i}] ({t})")
+        item = {"type": t, "faces": _faces(_one(c, ("faces", "at"), what), what)}
         try:
             if t == "temperature":
-                item["value"] = float(c.get("value_C", c.get("value")))
+                item["value"] = float(_one(c, ("value_C", "value"), what))
             elif t == "heat_flux":
-                item["value"] = float(c.get("value_W_m2", c.get("value")))
+                item["value"] = float(_one(c, ("value_W_m2", "value"), what))
             elif t == "heat":
-                item["value"] = float(c.get("value_W", c.get("value")))
+                item["value"] = float(_one(c, ("value_W", "value"), what))
             else:
-                item["h"] = float(c.get("h_W_m2K", c.get("h")))
-                item["ambient"] = float(c.get("ambient_C", c.get("ambient")))
+                item["h"] = float(_one(c, ("h_W_m2K", "h"), what))
+                item["ambient"] = float(_one(c, ("ambient_C", "ambient"), what))
+            if not all(math.isfinite(x) for x in (item.get("value", 0.0), item.get("h", 1.0), item.get("ambient", 0.0))):
+                raise ValueError
                 if item["h"] <= 0:
                     raise _err(f"The convection coefficient of {what} must be positive.")
         except (TypeError, ValueError):
@@ -216,11 +297,20 @@ def clean(body: dict) -> dict:
     if kind == "thermal" and (loads or fixtures):
         out["ignored"] = "Supports and loads are ignored in a steady heat study; use thermal_stress for the stress."
     mat = body.get("material")
+    if mat is not None and mat != "" and not isinstance(mat, (str, dict)):
+        raise _err("material is a key of the materials library (\"AL-6061\") or an object of values with their source.")
+    if isinstance(mat, dict):
+        material_mod.check_given(mat, "material")
     out["material"] = mat if isinstance(mat, (str, dict)) and mat else None
     mats = body.get("materials") or {}
     if not isinstance(mats, dict):
         raise _err("materials is {part id: material} for a design of several parts.")
-    out["materials"] = {str(k): v for k, v in mats.items() if v}
+    for k, v in mats.items():
+        if not v or not isinstance(v, (str, dict)):
+            raise _err(f"materials[{k!r}] is empty or not a material: give a library key or an object of values.")
+        if isinstance(v, dict):
+            material_mod.check_given(v, f"materials[{k!r}]")
+    out["materials"] = {str(k): v for k, v in mats.items()}
     if kind in ("modal", "buckling"):
         try:
             out["modes"] = max(1, min(int(body.get("modes") or (6 if kind == "modal" else 3)), 20))
@@ -230,6 +320,7 @@ def clean(body: dict) -> dict:
         ly = body["layers"]
         if not isinstance(ly, dict):
             raise _err("layers is an object: {\"orientation\": \"setup\" | an orientation id, \"sweep\": [...], \"assume\": {...}}.")
+        ly = _strict(ly, ("orientation", "sweep", "assume"), "layers")
         if kind != "static":
             raise _err(f"A layered (printed) material is for a static study, not a {KIND_LABEL[kind]} one.")
         from .. import analysis
@@ -296,9 +387,14 @@ def get(p: dict, sid: str) -> dict:
 def define(st, p: dict, body: dict, by: str = "agent", sid: str | None = None) -> dict:
     """Add a study to the project, or replace the definition of study `sid`. Saves the project (under its lock)."""
     d = clean(body)
+    if d.get("materials"):
+        check_part_materials(d["materials"], _part_ids(st, p))
     with st.lock(p["id"]):
         cur = st.load(p["id"])
         store = _store(cur)
+        old_of = ((store.get(sid) or {}).get("layers") or {}).get("of") if sid else None
+        if old_of and d.get("layers"):
+            d["layers"]["of"] = old_of                   # a layered twin stays the twin of its static study
         if sid is None:
             if len(store) >= MAX_STUDIES:
                 raise _err(f"A design holds at most {MAX_STUDIES} studies.", "Remove one first.")
@@ -341,12 +437,32 @@ def _part_ids(st, p: dict, rev: int | None = None) -> list:
     return []
 
 
+def check_part_materials(materials: dict, parts: list) -> None:
+    """materials={part id: material} names parts the design has; a part id it does not have would be ignored and the
+    study run with another material (audit 2026-12-04), so it is refused, naming the parts there are."""
+    ids = [pid_ for pid_, _ in parts]
+    if not ids:
+        raise _err(f"materials names part{'s' if len(materials) > 1 else ''} {', '.join(repr(k) for k in materials)}, "
+                   "but this design is one solid (it declares no assembly of several parts).",
+                   "Give material=... for a design of one solid; materials={part id: ...} is for a design whose "
+                   "assembly() declares several parts.")
+    unknown = [k for k in materials if k not in ids]
+    if unknown:
+        import difflib
+        near = {k: difflib.get_close_matches(k, ids, n=1, cutoff=0.5) for k in unknown}
+        raise _err("materials names part" + ("s " if len(unknown) > 1 else " ") +
+                   ", ".join(f"{k!r}" + (f" (did you mean {near[k][0]!r}?)" if near[k] else "") for k in unknown) +
+                   " that the design does not have; nothing was used.", "The design's parts: " + ", ".join(ids) + ".")
+
+
 def materials_for(st, p: dict, d: dict, rev: int | None = None) -> dict:
     """{part id ("" for a design of one solid): resolved material}. A part's material is, in order: the study's own
     for that part, the study's material, the part's material in the design (set_appearance, or Part(material=)), the
     design's material."""
     from .. import materials as app
     parts = _part_ids(st, p, rev)
+    if d.get("materials"):
+        check_part_materials(d["materials"], parts)
     out = {}
     for pid_, declared in (parts or [("", "")]):
         choice = (d.get("materials") or {}).get(pid_) or d.get("material") \
@@ -529,7 +645,23 @@ def field_path(st, p: dict, sid: str) -> Path | None:
 
 # ---- running ---------------------------------------------------------------------------------------------------
 
+def singular_tail(r: dict) -> str:
+    """The singular zones whose stress the verdict leaves out, said in the headline (not only in the record): a
+    reader of the headline alone must know the peak excludes them."""
+    zones = r.get("singularities") or []
+    if not zones:
+        return ""
+    labels = sorted({z.get("label") or z.get("kind") for z in zones})
+    rz = max(float(z.get("left_out_within_mm") or 0) for z in zones)
+    return (f"; stress within {rz:.3g} mm of {len(zones)} singular zone{'s' if len(zones) > 1 else ''} ("
+            + ", ".join(labels) + ") left out")
+
+
 def headline(d: dict, r: dict) -> str:
+    return _headline(d, r) + (singular_tail(r) if r.get("kind") == "static" else "")
+
+
+def _headline(d: dict, r: dict) -> str:
     if r["kind"] == "thermal":
         tail = "" if r.get("converged") else " (not converged)"
         return (f"{r['t_min_C']:.4g} to {r['t_max_C']:.4g} °C; {r['heat_through_W']:.4g} W through the part{tail}")
@@ -613,6 +745,35 @@ def _engine_spec(d: dict, prep: dict, mats: dict) -> dict:
         ly = next(iter(mats.values()))["layers"]
         spec["layers"] = {"id": ly["orientation"], "sweep": d.get("_sweep") or []}
     return spec
+
+
+def check_bonding(d: dict, prep: dict) -> dict | None:
+    """Parts are bonded only where they touch. A group of parts with a gap to the rest is not bonded to it, and
+    contact across a gap is not modelled: a study that needs supports refuses when a group has none (it would float),
+    and every result names which parts are bonded and which are not."""
+    b = prep.get("bonding")
+    if not b:
+        return None
+    fixed_parts = set()
+    picks = iter(prep["picks"])
+    for f in d.get("fixtures") or []:
+        for _ in f["faces"]:
+            fixed_parts.add(next(picks)["part"])
+    out = {**b, "note": ("Parts are bonded where they touch (glued, a shared mesh), and only there: "
+                         + ("; ".join(f"{a} with {c}" for a, c in b["pairs"]) if b["pairs"] else "no two parts touch")
+                         + ". Contact (sliding, opening, closing a gap) is not modelled.")}
+    if len(b["groups"]) > 1:
+        out["note"] += (" Not bonded to each other, with a gap between them: " +
+                        " | ".join(", ".join(g) for g in b["groups"]) + ".")
+        if d["kind"] in ("static", "buckling", "thermal_stress"):
+            loose = [g for g in b["groups"] if not fixed_parts & set(g)]
+            if loose:
+                raise _err("Part" + ("s " if sum(len(g) for g in loose) > 1 else " ") +
+                           ", ".join(x for g in loose for x in g) + " touch no part that is held, so nothing holds "
+                           "them: they are not bonded across a gap, and contact is not modelled. Nothing was solved.",
+                           "Close the gap in the design (parts are bonded where they touch), hold those parts with a "
+                           "support of their own, or study them apart.", kind="not_bonded")
+    return out
 
 
 def _picks(d: dict) -> list:
@@ -739,6 +900,7 @@ def _run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelle
                      out_step=str(work / "solid.step"), picks=_picks(d), p=p)
         if prep.get("error"):
             raise _err(prep["error"])
+        bond = check_bonding(d, prep)
         spec = _engine_spec({**d, "_sweep": layer_sweep(p, d)} if d.get("layers") else d, prep, mats)
         if spec["kind"] == "static":                  # a second solver on the same mesh, when one is installed (ccx.py)
             from . import ccx
@@ -777,6 +939,12 @@ def _run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelle
         "faces": [{x: pk.get(x) for x in ("at", "part", "feature", "type", "area", "radius")} for pk in prep["picks"]],
         "frame": "assembled" if prep["assembled"] else "as built",
     })
+    if bond is not None:
+        out["bonding"] = bond
+        if isinstance(out.get("mesh"), dict):
+            out["mesh"]["bonded"] = bool(bond["pairs"])
+            out["mesh"]["bonded_pairs"] = bond["pairs"]
+        out["assumptions"] = [a for a in out.get("assumptions") or [] if "bonded where they touch" not in a] + [bond["note"]]
     notes = [n for m in mats.values() for n in m.get("notes") or []]
     if notes:
         out["material_notes"] = sorted(set(notes))
@@ -863,6 +1031,7 @@ def evaluate(st, p: dict, sid: str, values: dict, budget_s: float = 45.0, rid: s
                      out_step=str(work / "solid.step"), picks=_picks(d), p=p)
         if prep.get("error"):
             raise _err(prep["error"])
+        check_bonding(d, prep)
         spec = _engine_spec({**d, "_sweep": []} if d.get("layers") else d, prep, mats)
         spec["mesh"] = {**spec.get("mesh", {}), "budget_s": min(float(spec.get("mesh", {}).get("budget_s", budget_s)), budget_s),
                         **(mesh or {})}

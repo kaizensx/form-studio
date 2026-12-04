@@ -49,10 +49,16 @@ verification table: `references/strength.md`.
      cross-checked. Agreement is two solvers on one mesh and one set of assumptions, not a test of the part.
    - `hand_estimate`. Where the part reads as a bar fixed at one end, the beam-theory value is beside the result. A
      simulated peak far above it means a stress concentration; far below it, check the loads.
-   - `equilibrium`, `material_notes` and `assumptions`: linear elastic, small displacement, bonded parts, a printed
-     part solved solid and isotropic.
+   - `equilibrium`, `material_notes` and `assumptions`: linear elastic, small displacement, a printed part solved
+     solid and isotropic. Several parts are bonded only where they touch: `bonding` names the pairs and any part with
+     a gap (not bonded, no contact modelled). Say so when a part the person expects to bear on another has a gap.
 7. **After any change to the design the study is stale.** `get_strength_study` says which revision the stored result
-   describes. Run it again before repeating its numbers.
+   describes. Run it again before repeating its numbers. To change one input of a saved study (another material, a
+   finer mesh), pass it with `study="<id>"`: the study is changed and runs again.
+
+Every key of a support, a load, a thermal condition and a material is read or refused by name: when a call is refused,
+fix the key it names (`yield_MPa`, not `yield`), never drop it. A moment is not a load type: model it as two opposite
+forces a known distance apart.
 
 Other kinds: `modal` (natural frequencies; no supports means a free body), `buckling` (the factor on the loads at
 which a slender part buckles; a real part buckles earlier), `thermal` (steady temperatures and heat flow from

@@ -71,6 +71,51 @@ def clean_quantities(q) -> list:
 CANDIDATE_PROCESSES = ("fdm", "sla", "sls", "mjf", "lpbf", "cnc")
 
 
+OPTIONS = {"cnc": {"axes": "choice", "tool_d": "positive", "material": "choice"},
+           "injection": {"resin": "text", "cavities": "count", "pull": "vector", "resin_price": "positive"},
+           "sheet_metal": {"sheet": "object"}}
+
+
+def clean_options(options) -> dict:
+    """options={process: {key: value}}: every process and key one a cost model reads. A flat {"resin": "PC"} or a key a
+    model does not read was dropped and the estimate made with the default (audit 2026-12-04): refused, named."""
+    from ..strict import strict_keys
+    if not options:
+        return {}
+    if not isinstance(options, dict):
+        raise _err("options is {process: {option: value}}, e.g. {\"injection\": {\"resin\": \"PC\", \"cavities\": 2}}.")
+    out = {}
+    for proc, o in options.items():
+        try:
+            if not isinstance(o, dict) and o is not None:
+                raise ValueError(proc)                   # {"resin": "PC"}: a flat option, not a process
+            pid = process_id(proc)
+        except Exception:
+            flat = next((pp for pp, ks in OPTIONS.items() if proc in ks), None)
+            raise _err(f"options: {proc!r} is not a process; options are given per process, nothing was used.",
+                       (f"options={{\"{flat}\": {{\"{proc}\": ...}}}}. " if flat else "") +
+                       "Options by process: " + "; ".join(f"{pp}: {', '.join(ks)}" for pp, ks in OPTIONS.items())
+                       + ". Other processes take none.") from None
+        allowed = OPTIONS.get(pid, {})
+        o = strict_keys(o, allowed, f"options.{pid}")
+        for k, kind in allowed.items():
+            if k not in o or o[k] is None:
+                continue
+            x = o[k]
+            if kind in ("positive", "count"):
+                try:
+                    f = float(x)
+                except (TypeError, ValueError):
+                    raise _err(f"options.{pid}.{k} is a number, not {x!r}.") from None
+                if not (math.isfinite(f) and f > 0) or (kind == "count" and f != int(f)):
+                    raise _err(f"options.{pid}.{k} = {x!r} must be " + ("a whole number of 1 or more." if kind == "count"
+                                                                         else "more than zero."))
+            elif kind == "object" and not isinstance(x, dict):
+                raise _err(f"options.{pid}.{k} is an object.")
+        out[pid] = o
+    return out
+
+
 class Design:
     """What the cost models read from one revision, measured once and shared by every process.
 
@@ -81,7 +126,7 @@ class Design:
     def __init__(self, st, p: dict, options: dict | None = None, candidate: dict | None = None,
                  dfm_cache: dict | None = None):
         from .. import materials
-        self.st, self.p, self.o = st, p, dict(options or {})
+        self.st, self.p, self.o = st, p, clean_options(options)
         self.candidate = dict(candidate) if candidate else None
         if self.candidate:
             size = [float(x) for x in self.candidate["size"]]
@@ -275,8 +320,12 @@ def drivers(D: Design, process: str, R) -> dict:
     elif process == "sheet_metal":
         from .. import sheet
         from ..sheet import geom2d
-        k = "aluminium" if (D.mat or "").startswith("AL-") else "steel"
+        k = sheet_material_key(D.mat)
         d["material_key"] = k
+        if k is None or k not in ("aluminium", "steel"):
+            D.notes.append("Sheet metal: " + (f"no published sheet price for {D.mat}; set sheet.material.{k} for your "
+                                              "shop (the line is left out, never priced as another metal)."
+                                              if k else "no material is set, so the sheet is not priced (set_appearance)."))
         d["density_g_cm3"], _k = D.density("AL-6061" if k == "aluminium" else "STEEL", "no sheet material is set",
                                            lambda m: m in METALS)
         try:
@@ -298,6 +347,19 @@ def drivers(D: Design, process: str, R) -> dict:
 
 
 # ---- one process, every process ---------------------------------------------------------------------------------
+
+def sheet_material_key(mat: str | None) -> str | None:
+    """The sheet price a material is read under: aluminium grades and plain or alloy steel by the table's indices;
+    any other metal by its own key (sheet.material.STAINLESS, ...: missing unless the shop sets it); None without a
+    material. Never one metal priced as another (every non-aluminium was mild steel: audit 2026-12-04)."""
+    if not mat:
+        return None
+    if mat.startswith("AL-"):
+        return "aluminium"
+    if mat in ("STEEL", "STEEL-4140"):
+        return "steel"
+    return mat
+
 
 def _run(D: Design, process: str, R) -> dict:
     t = rates_mod.table()

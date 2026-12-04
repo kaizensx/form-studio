@@ -19,7 +19,7 @@ def digest(r: dict, full: bool = False) -> dict:
     if full:
         return r
     keep = ("id", "name", "kind", "rev", "headline", "evidence", "how_known", "converged", "not_converged_because",
-            "stopped_because", "stale", "model", "assumptions", "frame", "seconds",
+            "stopped_because", "stale", "model", "assumptions", "bonding", "frame", "seconds",
             "max_displacement_mm", "max_displacement_at", "peak_von_mises_MPa", "peak_at", "safety_factor",
             "safety_factor_withheld", "discretisation_error", "singularities", "equilibrium", "loads", "hand_estimate", "cross_check",
             "frequencies_Hz", "modes", "free_body", "mass_g", "load_factor", "load_factor_extrapolated", "load_factors",
@@ -36,12 +36,46 @@ def digest(r: dict, full: bool = False) -> dict:
     return out
 
 
+def body_of(fixtures=None, loads=None, thermal=None, kind="", material=None, materials=None, modes=None, mesh=None,
+            name="", reference_C=None) -> tuple[dict | None, dict]:
+    """The tool's arguments as (a whole definition | None, the inputs given without one). A definition is given by
+    fixtures, loads or thermal conditions; the other arguments alone change a saved study (study=...)."""
+    given = {k: v for k, v in {"kind": kind or None, "material": material, "materials": materials, "modes": modes,
+                               "mesh": mesh, "name": name or None, "reference_C": reference_C}.items() if v is not None}
+    if fixtures is None and loads is None and thermal is None:
+        return None, given
+    body = {"kind": kind or "static", "fixtures": fixtures or [], "loads": loads or [], "material": material,
+            "materials": materials or {}, "modes": modes, "mesh": mesh or {}, "name": name, "thermal": thermal or []}
+    if reference_C is not None:
+        body["reference_C"] = reference_C
+    return body, {}
+
+
+def merged(p: dict, study: str, changes: dict) -> dict:
+    """A saved study's definition with some of its inputs changed: mesh options are merged, the rest replaced."""
+    body = study_mod.as_body(study_mod.get(p, study))
+    for k, v in changes.items():
+        body[k] = {**(body.get(k) or {}), **v} if k == "mesh" and isinstance(v, dict) else v
+    return body
+
+
 def study_call(st, project: str, definition: dict | None, study: str = "", run: bool = True, force: bool = False,
-               remove: bool = False, by: str = "agent") -> dict:
-    """Define and/or start; returns {"study", "state", "job"?} or the listing."""
+               remove: bool = False, by: str = "agent", changes: dict | None = None) -> dict:
+    """Define and/or start; returns {"study", "state", "job"?} or the listing. changes: inputs given without a whole
+    definition (material, mesh, ...): applied to saved study `study`, which then runs again; never dropped."""
     p = st.load(project)
     if remove:
+        if definition is not None or changes:
+            raise study_mod._err("remove=True deletes a study; it takes no definition or inputs.",
+                                 "Call remove=True with project and study only.")
         return study_mod.remove(st, p, study)
+    if changes:
+        if not study:
+            raise study_mod._err(f"{', '.join(sorted(changes))} without fixtures, loads or thermal conditions defines no "
+                                 "study, and changes no saved one: nothing was used.",
+                                 "Give the whole definition (fixtures and loads), or study=\"<id>\" to change that "
+                                 "study's " + ", ".join(sorted(changes)) + " and run it again.")
+        definition = merged(p, study, changes)
     if definition is None and not study:
         return {"studies": study_mod.listing(st, p), "engine_installed": study_mod.python(st.cfg) is not None,
                 "next": "Give fixtures and loads to define a study; study=\"<id>\" runs one again."}
@@ -99,11 +133,11 @@ def read_call(st, project: str, study: str, wait_s: float = 0, field: bool = Fal
 def register_tools(mcp, studio, run, RO, RW, origin) -> None:
     """Add strength_study and get_strength_study to the MCP server."""
     @mcp.tool(annotations=RW)
-    async def strength_study(project: str, kind: str = "static", fixtures: list[dict] | None = None,
+    async def strength_study(project: str, kind: str = "", fixtures: list[dict] | None = None,
                              loads: list[dict] | None = None, material: str | dict | None = None,
                              materials: dict | None = None, modes: int | None = None, mesh: dict | None = None,
                              name: str = "", study: str = "", run_now: bool = True, force: bool = False,
-                             remove: bool = False, thermal: list[dict] | None = None, reference_C: float = 20.0,
+                             remove: bool = False, thermal: list[dict] | None = None, reference_C: float | None = None,
                              ctx: Context = None) -> dict:
         """Run a strength study on the design: will it hold? Finite elements on the B-rep (quadratic tetrahedra, Netgen
         mesh), refined until the answer stops changing, with the discretisation error stated. kind: "static" (stress,
@@ -117,34 +151,44 @@ def register_tools(mcp, studio, run, RO, RW, origin) -> None:
         ("k_W_mK"), thermal stress also its expansion ("cte_per_K").
         Faces are picked as points on the part, [x, y, z] in design millimetres, each part as printed (as for
         analyze_selection, which shows the face a point lands on).
+        Every key below is the whole list a dict accepts: an unknown key (a misspelt "typ", a "unit", a "moment" on a
+        force) is refused and named, never dropped; two names of one value ("faces" and "at", "value" and
+        "value_MPa") are refused too.
         fixtures: [{"type": "fixed" | "roller" | "pin" | "hold", "faces": [[x, y, z], ...]}]. fixed: no movement. roller: slides
         in the face, cannot leave it (a symmetry plane). pin: a cylindrical face that may turn about its axis. hold:
         no movement along "directions": [[x, y, z], ...], free in the others.
         loads: [{"type": "force", "faces": [...], "vector": [Fx, Fy, Fz]}] newtons, spread over the faces (or
         "magnitude" and "direction"); {"type": "pressure", "faces": [...], "value_MPa": p}; {"type": "preload",
         "faces": [under the head], "faces_b": [under the nut], "force_N": N} a bolt's clamping force as a modelled
-        connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}.
-        material: a key of the materials library ("AL-6061", "PETG": E, Poisson's ratio, yield and density with their
-        sources), or values with where they are from: {"name", "E_GPa", "poisson", "yield_MPa", "density_kg_m3",
-        "source"}; left out: the design's material (set_appearance). materials: {part id: material} for several parts,
-        which are solved assembled and bonded where they touch. Nothing is assumed: without E or Poisson's ratio the
+        connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}. A moment or torque is not a load type: model
+        it as a couple (two opposite forces a known distance apart).
+        material: a key of the materials library ("AL-6061", "PLA": E, Poisson's ratio, yield and density with their
+        sources; PETG, ASA and TPU have no sourced Poisson's ratio, so give "poisson" with its source), or values with
+        where they are from: {"key" (a library key the values change), "name", "E_GPa" (or "E_MPa"), "poisson",
+        "yield_MPa", "uts_MPa" (the strength when no yield strength is given: a factor against breaking),
+        "density_kg_m3", "k_W_mK", "cte_per_K", "source"}; each value a finite number, E, strengths, density, k and
+        expansion above zero; left out: the design's material (set_appearance). materials: {part id: material} for
+        a design whose assembly() declares several parts (an id it does not have, or materials on a one-solid design,
+        is refused naming its parts); they are solved assembled and bonded only where they touch: result.bonding
+        lists the pairs that touch and the parts with a gap, which are not bonded (contact is not modelled; a part
+        with a gap and no support of its own is refused). Nothing is assumed: without E or Poisson's ratio the
         study is refused; without a yield strength there is no safety factor.
         mesh: optional {"h0" start size mm, "levels_max", "dof_max", "budget_s", "tol_stress" 0.05, "tol_disp" 0.01,
         "singular_radius" mm}. The study is saved in the project and runs in the background: read it with
         get_strength_study(project, study, wait_s). study="<id>" alone runs a saved study again (after a change it is
-        stale); with a definition it replaces that study; remove=True deletes it. No arguments but project: the
-        design's studies with their states. Evidence class: simulated (FEA, <kind>, converged to N %), or "not
-        converged", which gives no safety factor. Stress at a sharp inside corner is named as singular and left out.
+        stale); with fixtures, loads or thermal it replaces that study; with other inputs only (material, materials,
+        mesh, modes, kind, name, reference_C) it changes those of the saved study (mesh options merged) and runs it
+        again; those inputs without study= and without a definition are refused. remove=True deletes it (nothing else
+        with it). No arguments but project: the design's studies with their states. Evidence class: simulated (FEA,
+        <kind>, converged to N %), or "not converged", which gives no safety factor. Stress at a sharp inside corner
+        (and at a support's or load's edge where it keeps growing) is named as singular, left out, and said in the
+        headline; when every node is within singular_radius of one, the study is not converged and says so.
         Linear elastic, small strain; a printed part is solved solid and isotropic. Needs the optional strength engine
         (setup_status); without it nothing is computed and the call says so."""
         st = studio()
-        body = None
-        if fixtures is not None or loads is not None or thermal is not None:
-            body = {"kind": kind, "fixtures": fixtures or [], "loads": loads or [], "material": material,
-                    "materials": materials or {}, "modes": modes, "mesh": mesh or {}, "name": name,
-                    "thermal": thermal or [], "reference_C": reference_C}
+        body, changes = body_of(fixtures, loads, thermal, kind, material, materials, modes, mesh, name, reference_C)
         by = origin(ctx).replace("agent:", "") or "agent"
-        return await run(study_call, st, project, body, study, run_now, force, remove, by)
+        return await run(study_call, st, project, body, study, run_now, force, remove, by, changes)
 
     @mcp.tool(annotations=RO)
     async def get_strength_study(project: str, study: str, wait_s: float = 30, full: bool = False, field: bool = False,

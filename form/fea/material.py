@@ -21,7 +21,11 @@ from __future__ import annotations
 SPECIFIED = "specified (given with the study)"
 ASSUMED = "assumed (given with the study, no source named)"
 _GIVEN = {"E_GPa": ("E", 1000.0), "E_MPa": ("E", 1.0), "poisson": ("nu", 1.0), "nu": ("nu", 1.0),
-          "yield_MPa": ("yield", 1.0), "density_kg_m3": ("density", 1.0), "k_W_mK": ("k", 1.0), "cte_per_K": ("cte", 1.0)}
+          "yield_MPa": ("yield", 1.0), "uts_MPa": ("uts", 1.0), "density_kg_m3": ("density", 1.0), "k_W_mK": ("k", 1.0),
+          "cte_per_K": ("cte", 1.0)}
+GIVEN_KEYS = frozenset(_GIVEN) | {"key", "material", "name", "source"}
+_ALIASES = (("key", "material"), ("E_GPa", "E_MPa"), ("poisson", "nu"))
+_POSITIVE = ("E_GPa", "E_MPa", "yield_MPa", "uts_MPa", "density_kg_m3", "k_W_mK", "cte_per_K")
 _WORDS = {"E": "Young's modulus (E)", "poisson": "Poisson's ratio", "k": "the thermal conductivity (k)",
           "cte": "the thermal expansion coefficient"}
 _KEY_OF = {"E": "E_GPa", "poisson": "poisson", "k": "k_W_mK", "cte": "cte_per_K"}
@@ -105,6 +109,33 @@ def _from_library(key: str) -> dict:
     return out
 
 
+def check_given(material, where: str = "material") -> dict:
+    """A material given as values: every key known, one name per value, each a finite number in its range. Returns
+    the dict without None values; raises StudioError naming the key. A value under a key the study does not read
+    would be dropped and the study run on another number (audit 2026-12-04)."""
+    from ..strict import strict_keys
+    given = strict_keys(material, GIVEN_KEYS, where)
+    given = {k: v for k, v in given.items() if v is not None}
+    for a, b in _ALIASES:
+        if a in given and b in given:
+            raise _err(f"{where}: {a!r} and {b!r} name the same value; give one.")
+    for k in _GIVEN:
+        if k not in given:
+            continue
+        try:
+            v = float(given[k])
+        except (TypeError, ValueError):
+            raise _err(f"{where}.{k} is a number, not {given[k]!r}.") from None
+        if v != v or v in (float("inf"), float("-inf")):
+            raise _err(f"{where}.{k} is not a finite number.")
+        if k in _POSITIVE and not v > 0:
+            raise _err(f"{where}.{k} = {v:g} must be more than zero.")
+        if k in ("poisson", "nu") and not -1.0 < v < 0.5:
+            raise _err(f"{where}.{k} = {v:g} is outside (-1, 0.5).",
+                       "Rubber-like materials (0.5) need a different formulation and are not supported.")
+    return given
+
+
 def resolve(material, need: tuple = MECHANICAL) -> dict:
     """{"name", "key", "E" (MPa), "nu", "density" (kg/m3) | None, "yield" (MPa) | None, "k" (W/(m K)) | None, "cte"
     (1/K) | None, "strength_basis", "sources": {value name: {value, unit, source, url, evidence}}, "notes": [...],
@@ -115,7 +146,7 @@ def resolve(material, need: tuple = MECHANICAL) -> dict:
                    "Give material=\"AL-6061\" (a key of the materials library) or the values with their source.")
     given = {}
     if isinstance(material, dict):
-        given = {k: v for k, v in material.items() if v is not None}
+        given = check_given(material)
         key = given.get("key") or given.get("material")
     else:
         key = str(material)
@@ -132,6 +163,7 @@ def resolve(material, need: tuple = MECHANICAL) -> dict:
             raise _err(f"{k} is a number.") from None
         out[dst] = v
         out["sources"][dst] = {"value": float(given[k]), "unit": {"E_GPa": "GPa", "E_MPa": "MPa", "yield_MPa": "MPa",
+                                                                   "uts_MPa": "MPa",
                                                                    "density_kg_m3": "kg/m3", "k_W_mK": "W/(m K)",
                                                                    "cte_per_K": "1/K"}.get(k, ""),
                                "source": src or None, "evidence": SPECIFIED if src else ASSUMED}
@@ -140,6 +172,21 @@ def resolve(material, need: tuple = MECHANICAL) -> dict:
         miss = {"E": "E", "nu": "poisson", "yield": "yield", "k": "k", "cte": "cte"}.get(dst)
         if miss in out["missing"]:
             out["missing"].remove(miss)
+    if out.get("uts") is not None:
+        if "yield_MPa" not in given and out.get("strength_basis") != "yield strength":
+            # the given ultimate strength is the strength: none given or sourced, or the library's was an ultimate too
+            out["yield"] = out["uts"]
+            out["sources"]["yield"] = {**out["sources"]["uts"], "what": "ultimate tensile strength, given"}
+            out["strength_basis"] = "ultimate tensile strength (given; no yield strength given)"
+            out["notes"] = [n for n in out["notes"] if not n.startswith("No yield strength is sourced")]
+            out["notes"].append("The safety factor is against the ultimate strength given, so it is a factor against "
+                                "breaking, not against yielding.")
+            out.pop("knockdown", None)
+            if "yield" in out["missing"]:
+                out["missing"].remove("yield")
+        else:
+            out["notes"].append(f"The ultimate strength given ({out['uts']:g} MPa) is recorded; the safety factor is "
+                                "against the yield strength.")
     if given.get("name"):
         out["name"] = str(given["name"])
     lack = [m for m in out["missing"] if m in need]
@@ -156,7 +203,7 @@ def resolve(material, need: tuple = MECHANICAL) -> dict:
     if "poisson" in need and not -1.0 < out.get("nu", 0) < 0.5:
         raise _err(f"Poisson's ratio {out.get('nu')} is outside (-1, 0.5): the study's formulation needs a compressible "
                    "material.", "Rubber-like materials (0.5) need a different formulation and are not supported.")
-    for dst in ("density", "yield", "k", "cte", "E", "nu"):
+    for dst in ("density", "yield", "uts", "k", "cte", "E", "nu"):
         out.setdefault(dst, None)
     if out["yield"] is None and "E" in need:
         out["notes"].append("No yield strength is sourced or given: the study reports stress and displacement, and no "

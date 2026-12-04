@@ -64,28 +64,29 @@ def _with_poisson(st, p: dict, material):
 
 def _copy(d: dict) -> dict:
     """A stored static definition as a body clean() takes again."""
-    loads = []
-    for ld in d.get("loads") or []:
-        if ld["type"] == "gravity":
-            v = ld["vector"]
-            n = math.sqrt(sum(x * x for x in v)) or 1.0
-            loads.append({"type": "gravity", "g": ld.get("g", 1.0), "direction": [x / n for x in v]})
-        else:
-            loads.append(dict(ld))
-    return {"kind": "static", "fixtures": [dict(f) for f in d.get("fixtures") or []], "loads": loads,
-            "material": d.get("material"), "materials": {}, "mesh": dict(d.get("mesh") or {})}
+    from ..fea import study as fstudy
+    b = fstudy.as_body(d)
+    return {"kind": "static", "fixtures": b["fixtures"], "loads": b["loads"], "material": b["material"], "materials": {},
+            "mesh": b["mesh"]}
 
 
 def study_call(st, project: str, study: str = "", definition: dict | None = None, orientation: str = "setup",
                sweep="auto", assume: dict | None = None, name: str = "", run: bool = True, force: bool = False,
-               by: str = "agent") -> dict:
-    """Define a layered study (from a definition, or from the loads of static study `study`) and start it."""
+               by: str = "agent", changes: dict | None = None) -> dict:
+    """Define a layered study (from a definition, or from the loads of static study `study`) and start it.
+    changes: material and mesh given without a definition, applied to study `study`'s inputs (never dropped)."""
     from ..fea import study as fstudy
     from ..fea import tools as ftools
     p = st.load(project)
     sid = None
+    changes = {k: v for k, v in (changes or {}).items() if v is not None}
     if definition is None:
         if not study:
+            if changes:
+                raise _err(f"{', '.join(sorted(changes))} without fixtures and loads defines no study and changes no "
+                           "saved one: nothing was used.",
+                           "Give fixtures and loads, or study=\"<id>\" to solve that study with this "
+                           + ", ".join(sorted(changes)) + ".")
             layered = [d for d in fstudy.definitions(p) if d.get("layers")]
             return {"studies": [fstudy.state(st, p, d["id"]) for d in layered],
                     "engine_installed": fstudy.python(st.cfg) is not None,
@@ -95,6 +96,8 @@ def study_call(st, project: str, study: str = "", definition: dict | None = None
         if src["kind"] != "static":
             raise _err(f"Study “{study}” is a {src['kind']} study; a layered study is static.")
         body = _copy(src)
+        for k, v in changes.items():
+            body[k] = {**(body.get(k) or {}), **v} if k == "mesh" and isinstance(v, dict) else v
         if src.get("layers"):                           # already layered: this call replaces its layers block
             sid = src["id"]
             body["name"] = src["name"]
