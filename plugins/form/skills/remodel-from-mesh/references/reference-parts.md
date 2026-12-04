@@ -21,10 +21,23 @@ STAGES
      them), vector outlines, and features with sizes: holes, bosses, openings (pockets, slots, cutouts), walls, ribs,
      rails and grooves, plates, steps (levels), ramps with angles, draft, fillets and chamfers with radii and widths,
      detail areas (text, embossing, knurls), symmetry and wall thicknesses. Ask for sections where you need them
-     (levels={"z": [3.2, 6.5]}). A tapered or sculpted body (a keycap, a knob, a handle): section_stack gives a
-     rounded rectangle per level (low and high side on each axis, corner radius, fit residual) up to where the
-     section stops being one ("breaks_at": a dish or a slope starts); loft through those rows rather than a box with
-     rounds, and model what is above breaks_at as its own feature.
+     (levels={"z": [3.2, 6.5]}).
+     A tapered, drafted or sculpted body (a keycap, a knob, a bottle shoulder, a housing with a sloped top):
+     section_stack is its outer skin as loft data. rows: a rounded rectangle per section (u0, u1, v0, v1, r; r =
+     half the width is a circle) in planes that turn from square to the up axis to parallel to a tilted top, so the
+     rows reach the rim all round; dense where the shape changes fast. top: the top face fitted as a plane, a
+     cylinder or a sphere (concave or convex) in its own frame. rim.edge says how the side meets the top:
+       crease   wires = rows + section_wire(rim, on=top) + section_wire(cap); loft; cut top_cutter(top)
+       round    wires = rows + section_wire(cap); loft; cut top_cutter(top); fillet the cut edge, rim.round_mm
+       land     (a dish cut into a flat end face) loft the rows; cut top_cutter(top)
+       flat end loft the rows; the last one is the top face
+     from form import craft; skin = craft.loft_wires([craft.section_wire(r) for r in ROWS] + [...],
+     breaks=BREAKS); skin = craft.cut(skin, craft.top_cutter(TOP)). breaks: where the loft is cut into stretches
+     lofted on their own (a curve running into a straight stretch, and the rim with its cap). Keep ROWS, TOP, RIM and CAP as data tables in the design and
+     the top's radius, tilt and depth as Params. Use every row and loft_wires (cubic, in its stretches): never a
+     ruled loft, never Solid.make_loft (its default high-degree surface overshoots between rows), never a far-off
+     extra section, and never a fillet guessed at the rim to make up for missing rows: on these
+     bodies the roll-over is in the rows. Then cut the cavity, stem and other features as usual.
   3. Several parts: analyze_assembly(project, references=[fixed part first, ...]) gives mating surfaces and clearances,
      each part's travel (slide axes with their range, hinge axes with their range, bumps on the way: detents, snaps or
      flexing arms) and couplings (a slide meshing with a part that turns: rack and gear or cam, with the ratio; a slide

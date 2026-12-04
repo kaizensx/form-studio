@@ -15,15 +15,16 @@ AXES = "xyz"
 PLANE_UV = {0: (1, 2), 1: (0, 2), 2: (0, 1)}          # the in-plane coordinates of a section across X, Y, Z
 
 
-def cut(V: np.ndarray, F: np.ndarray, axis: int, level: float) -> list[np.ndarray]:
-    """Closed loops (each (n, 2), in the plane's u, v coordinates) where the plane `axis` = level cuts the mesh."""
+def cut(V: np.ndarray, F: np.ndarray, axis: int, level: float, topo=None) -> list[np.ndarray]:
+    """Closed loops (each (n, 2), in the plane's u, v coordinates) where the plane `axis` = level cuts the mesh.
+    topo: recon.mesh.edges(F), passed in when cutting the same mesh many times."""
     from ..recon.mesh import edges
     span = float(np.ptp(V[:, axis])) or 1.0
     d = V[:, axis] - level
     if np.any(np.abs(d) < 1e-9 * span):                 # a vertex exactly on the plane: move the plane off it
         level += 1e-6 * span
         d = V[:, axis] - level
-    E, tri, eo, _ = edges(F)
+    E, tri, eo, _ = topo if topo is not None else edges(F)
     cross = (d[E[:, 0]] > 0) != (d[E[:, 1]] > 0)
     if not cross.any():
         return []

@@ -2504,7 +2504,10 @@ planes at several levels (look at them), and JSON: principal axes, levels of the
 loops with sizes and vector outlines, and features with sizes: holes, bosses, openings (pockets, slots,
 cutouts, with count and pitch when repeated), plates, walls, ribs, rails and grooves, ramps with angles,
 draft, fillets and chamfers with radii and widths, round edges, detail areas (text, embossing, knurls),
-symmetry and wall thicknesses. reference: the mesh's file name in the project (import_reference first).
+symmetry and wall thicknesses. A tapered or sculpted body (keycap, knob, bottle shoulder, housing with a
+sloped or dished top) also gets section_stack: its outer skin as loft rows, the top surface fitted (plane,
+cylinder, sphere), the rim and how the side meets the top, with how to build it (craft.section_wire,
+loft_wires, top_cutter). reference: the mesh's file name in the project (import_reference first).
 tolerance (mm): how far a surface may be from the mesh to count as a plane, cylinder... levels: extra section
 levels per axis, e.g. {"z": [3.2, 6.5], "y": [-40]}. Evidence: computed on the mesh as given. Never embed
 the mesh as the design: plan features from this, write build123d with Params, then compare_to_reference.

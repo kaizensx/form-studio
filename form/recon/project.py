@@ -92,6 +92,7 @@ def summary(rep: dict) -> dict:
            "recipe_verified": res.get("recipe_verified"), "repairs": rep.get("repairs", []), "seconds": rep.get("seconds"),
            "budget_s": rep.get("budget_s"), "brep_pct": res.get("brep_pct"),
            **({"cut_short": res["cut_short"], "note": res.get("note")} if res.get("cut_short") else {}),
+           **({"remodel_hint": res["remodel_hint"]} if res.get("remodel_hint") else {}),
            "evidence": "computed"}
     if "1" in L:
         out["layer1"] = {k: L["1"].get(k) for k in ("parametric_area_pct", "freeform_area_pct", "hausdorff_mm", "by_kind", "error",
