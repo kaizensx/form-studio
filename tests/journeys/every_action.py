@@ -42,6 +42,13 @@ companions:!!Store.companions,view:Store.viewName,cam:v?[Math.round(v.az),Math.r
 seed:Store.startSeed,welcome:Store.welcome,firstRun:Store.firstRunOn,rail:Frame.railOpen,ctx:!!Store.ctxMenu,
 compose:(Store.chatRecall||'').length+':'+(cmp?cmp.text.length:0),scrub:!!Store.scrub,slicing:Store.slicerOpenBusy,asked:(Store.chatItems||[]).filter(function(t){return t.t==='user'}).length,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false})})()"""
 
+# what stands between the Bench sheet and the window when its foot does not show (for the failure)
+FOOT_STATE = r"""(function(){var wl=null,ws=null,bs=null;(function f(x){if(!x)return;if(x.objectName==='workLoader')wl=x;if(x.objectName==='workspace'&&!ws)ws=x;
+if(x.objectName==='benchSheet')bs=x;var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);
+return JSON.stringify({screen:Store.screen,pid:Store.pid,opening:Store.opening,workHeld:Store.workHeld,alive:Store.workspacesAlive,bench:Store.benchOpen,
+data:!!Store.data,viewer:!!Store.viewer,loader:wl?{active:wl.active,status:wl.status,visible:wl.visible,item:!!wl.item,kids:wl.children.length}:null,
+workspace:ws?{visible:ws.visible,opacity:ws.opacity,isItem:wl?ws===wl.item:null}:null,sheet:bs?{on:bs.on,visible:bs.visible,opacity:bs.opacity}:null})})()"""
+
 # two points on the part, on two different faces, as fractions of the viewport (for a click). Two faces are different
 # when they face different ways or belong to different parts: a print layout lays every part flat, so its tops all face
 # up and the walls between are a few pixels wide; a grid of 15 x 15 looks found a wall on a Mac and none on Linux (the
@@ -190,7 +197,10 @@ def do_bench(ui, name, pid):
             rec(f"{name} · Bench", e["label"], ["still running from an earlier press"], None)
             continue
         ui.run_js("Store.benchOpen = true; Store.benchSheetSel = %r" % eid)
-        ui.wait_until(lambda: ui.exists("benchFoot"), 5, "the sheet's foot")
+        try:
+            ui.wait_until(lambda: ui.exists("benchFoot"), 5, "the sheet's foot")
+        except UIError as err:
+            raise UIError(f"{err}; the window: {ui.js(FOOT_STATE)}") from None
         ui.settle(250)
         where = f"{name} · Bench {e['state']}"
         if nxt["kind"] == "install":
