@@ -23,10 +23,14 @@ def journey_a_design_is_refined_in_the_background(ui):
     ui.wait_until(lambda: ui.js("Store.screen === 'work' && !!Store.pid && !!Store.view"), 240, "the design to open")
     ui.wait_until(lambda: ui.store.get("chatBusy") is False, 60, "the reply to end")
     pid = S["pid"] = ui.store.get("pid")
-    first = ui.api("/projects/" + pid)["project"]["head"]
     # the job: running (the panel says what it tries), then done with the refined head as one more revision
     ui.wait_until(lambda: ui.api("/projects/" + pid + "/refine").get("state") in ("running", "done"), 60,
                   "the refinement job to start in the app's engine")
+    # the revision it refines is the job's own from_rev, never the head read when the reply ends: on a slow runner
+    # create_design's reply (its digest and views) can outlast the refinement's 20 s budget, and r02 has then already
+    # landed (Windows CI, 12-04: "2 != 3" with r02 Refined on screen)
+    first = ui.api("/projects/" + pid + "/refine").get("from_rev")
+    ui.check(isinstance(first, int) and first >= 1, f"the job names the revision it refines: {first}")
     if ui.api("/projects/" + pid + "/refine").get("state") == "running":
         ui.wait_until(lambda: ui.exists("refinePanel") and ui.item("refinePanel").property("opacity") > 0.9, 20,
                       "the Refinement panel while it runs")

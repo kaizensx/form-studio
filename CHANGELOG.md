@@ -39,6 +39,7 @@
 
 - Interface journeys record a slicer, CAD app or viewer the app opens instead of opening it, and close any they open for real when they end (every_action left four PrusaSlicers running on Windows).
 - Interface journeys on Linux and Windows runners: the strength setup looks for two faces as two parts or two directions, on a finer grid when needed, waits for the part to settle and for the setup to take each click, and says what it saw when it cannot (every action); the sign-in error is read once its card has arrived (chat sign-in); the item count on Home no longer depends on a tooltip made under the runner's pointer, and memory growth is measured on Windows (it read 0 MB there before) (workspace freed).
+- The refinement journey reads the revision being refined from the refinement job, not from the head when the reply ends: on a slow runner the reply can outlast the 20 s refinement, which had then already landed (refine, Windows).
 
 ## 1.1.0 (2026-12-04)
 
