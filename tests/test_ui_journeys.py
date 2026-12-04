@@ -100,6 +100,12 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
             (data / ".form-setup.json").write_text(json.dumps({"ts": 1, "version": "test", "how": "done"}), encoding="utf-8")
         env = dict(os.environ, FORM_DATA=str(data), FORM_CONFIG=str(Path(tmp) / "studio.toml"), FORM_NO_UPDATE_CHECK="1",
                    FORM_UITEST_AGENT=str(HERE / "fixtures" / "fake_agent.py"), FORM_UITEST_TMP=tmp,
+                   # a slicer, CAD app or viewer the app opens for the person is recorded, never opened (no window of
+                   # another program on the screen, none left running on a runner: every_action opened PrusaSlicer four
+                   # times on Windows, 12-04). A journey that sets FORM_FAKE_LAUNCH="" opens them for real; their pids
+                   # are said here (form/procs.launch_detached) and they are closed when it ends (_close_launched)
+                   FORM_FAKE_LAUNCH=str(Path(tmp) / "launch.jsonl"),
+                   FORM_LAUNCHED_LOG=str(Path(tmp) / "launched.txt"),
                    FORM_SECRETS=str(Path(tmp) / "secrets.json"),          # never the user's own agent keys
                    # never the MCP settings of the apps on this computer (Cursor, Claude Desktop, Claude Code…): the
                    # Agents page lists them as Connected apps, and a test must not show or change the person's own
@@ -132,6 +138,7 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
             def text(x):
                 return x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
             rc, out = -1, text(e.stdout) + text(e.stderr) + f"\nThe journey did not end in {timeout} s and was stopped."
+        _close_launched(Path(tmp) / "launched.txt")
         if keep:
             out += f"\nKept the journey's folder: {tmp}"
         else:
@@ -149,6 +156,31 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
                 out = (_compact(out)[-4000:] + "\nThe journey's folder was still in use 20 s after the app ended:\n  "
                        + "\n  ".join(held) + _holders(tmp))
         return rc, _compact(out)[-6000:]
+
+
+def _close_launched(log: Path) -> None:
+    """Close the programs the journey's app opened for the person (FORM_LAUNCHED_LOG: a slicer opened with "Open in
+    slicer" stays open after the app, as it should for a person; on a runner four of them were left running)."""
+    try:
+        pids = {int(x) for x in log.read_text(encoding="utf-8").split() if x.strip().isdigit()}
+    except OSError:
+        return
+    sys.path.insert(0, str(ROOT))
+    from form.procs import pid_alive
+    for pid in pids:
+        if not pid_alive(pid):
+            continue
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
+            else:
+                import signal
+                try:
+                    os.killpg(pid, signal.SIGTERM)       # launch_detached: a session of its own, the pid is the group
+                except (ProcessLookupError, PermissionError):
+                    os.kill(pid, signal.SIGTERM)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 def _holders(folder) -> str:

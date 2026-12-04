@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+### Fixes
+
+- Show me around (the palette, Help, the window menu) shows the tour at once. It waited for the engine to answer first, and with the engine busy the command showed nothing for seconds.
+- A slicer, CAD app or viewer opened from Form Studio runs from your home folder, on its own. It ran from the temporary folder, and on Windows a program left open kept that folder in use, so it could not be deleted or moved.
+- The 3MF of a lattice made as a mesh body is written from its own triangles, as its STL is, in seconds. It was tessellated face by face: 2 minutes for an octet block, and a gyroid block's 3MF ran past its 5-minute limit and failed, holding a geometry worker all that time, so the next design opened waited for its view.
+- The STL, OBJ and GLB of a mesh body with sealed voids (a sheet gyroid with a skin) wind the voids inward. They were wound like the outside, so the file held about three times the part's volume.
+- A design without a STEP because it is a mesh no longer says OpenSCAD made it when a lattice or an imported mesh did.
+
 ### Tests
 
+- Interface journeys record a slicer, CAD app or viewer the app opens instead of opening it, and close any they open for real when they end (every_action left four PrusaSlicers running on Windows).
 - Interface journeys on Linux and Windows runners: the strength setup looks for two faces as two parts or two directions, on a finer grid when needed, waits for the part to settle and for the setup to take each click, and says what it saw when it cannot (every action); the sign-in error is read once its card has arrived (chat sign-in); the item count on Home no longer depends on a tooltip made under the runner's pointer, and memory growth is measured on Windows (it read 0 MB there before) (workspace freed).
 
 ## 1.1.0 (2026-12-04)

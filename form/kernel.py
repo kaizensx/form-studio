@@ -1232,7 +1232,7 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
         glb.write_bytes(appearance.glb_zones(P @ M[:, :3].T + M[:, 3], T, tags, zones, name))
         out["glb"] = str(glb)
     if mesh:
-        out["unavailable"] = {"step": "Not available for mesh designs: OpenSCAD produces triangles, not a CAD solid."}
+        out["unavailable"] = {"step": "Not available for a mesh design (OpenSCAD, a mesh lattice, an imported mesh): it is triangles, not a CAD solid."}
     return out
 
 

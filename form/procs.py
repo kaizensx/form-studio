@@ -83,6 +83,42 @@ def win_job_close(proc: subprocess.Popen) -> None:
     proc._form_job = None
 
 
+def neutral_cwd() -> str:
+    """The working folder for a program Form Studio starts for the person (a slicer, a CAD app, a file manager):
+    their home folder, never a folder of Form Studio's own. A running program keeps its working folder in use, and
+    on Windows a folder in use cannot be deleted or moved: a slicer started in the projects or temporary folder kept
+    it busy for as long as it stayed open (deleting a design, moving the data folder, an uninstall)."""
+    home = os.path.expanduser("~")
+    if home and os.path.isdir(home):
+        return home
+    import tempfile
+    return tempfile.gettempdir()
+
+
+def launch_detached(cmd) -> subprocess.Popen:
+    """Start a program the person goes on using (a slicer, CAD, a viewer) and leave it: its own session or process
+    group, no console, no pipes, nothing inherited of ours, the home folder as its working folder (neutral_cwd).
+    It outlives the app and holds none of its folders.
+
+    FORM_LAUNCHED_LOG=<file> (interface journeys): its pid is appended there, so the journey closes what it opened."""
+    kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
+          "cwd": neutral_cwd(), "close_fds": True}
+    if _windows():
+        kw["creationflags"] = (getattr(subprocess, "DETACHED_PROCESS", 0x8)
+                               | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200))
+    else:
+        kw["start_new_session"] = True
+    proc = subprocess.Popen(cmd, **kw)
+    log = os.environ.get("FORM_LAUNCHED_LOG")
+    if log:
+        try:
+            with open(log, "a", encoding="utf-8") as fh:
+                fh.write(f"{proc.pid}\n")
+        except OSError:
+            pass
+    return proc
+
+
 def popen_tree(cmd, **kw) -> subprocess.Popen:
     """subprocess.Popen in a group of its own (POSIX: a new session, so the group id is the pid; Windows: a new
     process group and a Job object), so kill_tree reaches everything it starts."""

@@ -2195,14 +2195,28 @@ QtObject {
     property var firstRun: null        // GET /firstrun: { show, step, sample, samples, done }
     readonly property bool firstRunOn: !!firstRun && firstRun.show && !welcome
     // asked again (Help › Show Me Around, the window menu, the palette): the tour over a design, else from the start
+    // Asked again, it shows at once: the step is set here and the engine is told after. Waiting for the engine's
+    // answer first left "Show me around" with nothing on screen for seconds when the engine was busy (every_action,
+    // palette › tour, Windows and macOS 12-04). An answer that lands after the tour was ended or moved on is not
+    // taken back over it (_frSeq).
+    property int _frSeq: 0
     function startFirstRun(again) {
-        return post("/firstrun/start", { again: !!again }).then(function (r) { firstRun = r; if (again) firstRunStep(screen === "work" ? "tour" : "welcome") }, function () {})
+        var seq = ++_frSeq
+        var to = screen === "work" ? "tour" : "welcome"
+        if (again && (firstRun || to === "tour"))       // the tour needs nothing from the engine; the welcome its parts
+            firstRun = Object.assign({ samples: [] }, firstRun || {}, { show: true, pending: true, done: false, step: to })
+        return post("/firstrun/start", { again: !!again }).then(function (r) {
+            if (seq !== _frSeq) return
+            if (again && firstRun) { var at = firstRun.step; firstRun = r; firstRunStep(at) }
+            else { firstRun = r; if (again) firstRunStep(to) }
+        }, function () {})
     }
     function firstRunStep(name, extra) {
         if (firstRun) firstRun = Object.assign({}, firstRun, { step: name }, extra || {})
         return post("/firstrun/step", Object.assign({ step: name }, extra || {})).then(function (r) { firstRun = r; return r }, function () {})
     }
     function finishFirstRun(how) {
+        _frSeq++                                       // a "start" still on its way does not show it again
         if (firstRun) firstRun = Object.assign({}, firstRun, { show: false, done: true })
         post("/firstrun/finish", { how: how || "done" }).then(function (r) { firstRun = r }, function () {})
     }

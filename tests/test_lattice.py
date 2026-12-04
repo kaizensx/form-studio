@@ -322,6 +322,29 @@ class Geometry(unittest.TestCase):
         few = geom.plan(Box(18, 18, 18), LT.normalise("octet", 8.0, strut_d=0.8, skin=1.0))
         self.assertEqual(few["output"], "brep")
 
+    def test_a_lattice_mesh_body_is_its_own_3mf_mesh(self):
+        """The 3MF of a 3D model (materials.op_parts_mesh) takes a mesh body's own triangles, as the STL does: face
+        by face tessellation took 135 s for an octet block and ran past its 300 s limit for a gyroid one (12-04)."""
+        import time
+        from unittest import mock
+        from build123d import Box
+        from form import kernel, materials
+        out, _rep, _ = self.fill(Box(18, 18, 18), kind="gyroid", cell=8, form="sheet", density=0.3, skin=1.0, output="mesh")
+        faces = len(out.faces())
+        with mock.patch.object(kernel, "_get_near", return_value={"shape": out}):
+            t0 = time.time()
+            r = materials.op_parts_mesh("k", "r", {})
+            took = time.time() - t0
+        self.assertEqual(len(r["bodies"]), 1)
+        b = r["bodies"][0]
+        self.assertEqual(len(b["T"]), faces, "one triangle per face: the body's own")
+        P = np.asarray(b["P"])
+        T = np.asarray(b["T"])
+        a, c, d = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
+        vol = float(np.einsum("ij,ij->i", a, np.cross(c, d)).sum()) / 6.0
+        self.assertAlmostEqual(vol, out.volume, delta=0.01 * out.volume)
+        self.assertLess(took, 30)
+
     @unittest.skipUnless(HAS_M3, "manifold3d is not installed")
     def test_graded_lattice_is_denser_where_asked(self):
         from build123d import Box, Pos

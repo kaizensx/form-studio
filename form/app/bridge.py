@@ -551,10 +551,11 @@ class Bridge(QObject):
         p = file.toLocalFile()
         if self._outside("reveal", p):
             return
+        from ..procs import launch_detached       # from the home folder, never one of ours (procs.neutral_cwd)
         if sys.platform == "darwin":
-            subprocess.Popen(["open", "-R", p])
+            launch_detached(["open", "-R", p])
         elif sys.platform.startswith("win"):
-            subprocess.Popen(["explorer", "/select,", str(Path(p))])
+            launch_detached(["explorer", "/select,", str(Path(p))])
         else:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(p).parent)))
 

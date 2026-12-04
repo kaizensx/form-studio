@@ -444,10 +444,14 @@ def open_file(target: str, app: str = "", new_instance: bool = False) -> dict:
         with open(fake, "a", encoding="utf-8") as f:
             f.write(json.dumps({"opened": target, "with": app, **({"new_instance": True} if new_instance else {})}) + "\n")
         return {"opened": target, "with": app or "system default", "fake": True}
+    # every program opened here runs from the person's home folder (procs.neutral_cwd), never from a folder of
+    # ours: on Windows a running program keeps its working folder in use, and a slicer left open kept the temporary
+    # or projects folder from being deleted or moved (CI 12-04: four PrusaSlicers held a journey's folder)
+    from .procs import launch_detached, neutral_cwd
     if sys.platform == "darwin":
         cmd = ["open"] + (["-n"] if new_instance and app else []) + (["-a", app] if app else []) + [target]
     elif sys.platform.startswith("win") and not app:
-        os.startfile(target)                      # type: ignore[attr-defined]
+        os.startfile(target, cwd=neutral_cwd())   # type: ignore[attr-defined,call-arg]
         return {"opened": target, "with": "system default"}
     elif app:
         cmd = [app, target]
@@ -456,12 +460,11 @@ def open_file(target: str, app: str = "", new_instance: bool = False) -> dict:
     else:
         raise RuntimeError("No way to open files on this system. Set [apps] in studio.toml.")
     if sys.platform == "darwin" or not app:
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20, stdin=subprocess.DEVNULL, cwd=tempfile.gettempdir())
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20, stdin=subprocess.DEVNULL, cwd=neutral_cwd())
         if r.returncode != 0:
             raise RuntimeError(f"Could not open {Path(target).name}: {(r.stderr or r.stdout).strip()[:300]}")
-    else:                                         # a GUI program: start it, do not wait for it to quit
-        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         cwd=tempfile.gettempdir())
+    else:                                         # a GUI program: start it on its own, do not wait for it to quit
+        launch_detached(cmd)
     return {"opened": target, "with": app or "system default"}
 
 

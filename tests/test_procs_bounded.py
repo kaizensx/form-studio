@@ -69,3 +69,34 @@ class RunBounded(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LaunchDetached(unittest.TestCase):
+    """A program opened for the person (a slicer, CAD) runs from their home folder, on its own, and holds no folder
+    of Form Studio's (CI 12-04: PrusaSlicer kept a journey's folder in use on Windows after the app ended)."""
+
+    def test_runs_from_home_and_says_its_pid(self):
+        import os
+        from unittest import mock
+        work = Path(tempfile.mkdtemp(prefix="form-launch-"))
+        log, where = work / "launched.txt", work / "cwd.txt"
+        prog = f"import os; open(r'{where}','w').write(os.getcwd())"
+        old = os.getcwd()
+        os.chdir(work)                                  # the app's own folder is not the program's
+        try:
+            with mock.patch.dict(os.environ, {"FORM_LAUNCHED_LOG": str(log)}):
+                p = procs.launch_detached([sys.executable, "-c", prog])
+        finally:
+            os.chdir(old)
+        p.wait(timeout=30)
+        self.assertEqual(Path(where.read_text()).resolve(), Path(os.path.expanduser("~")).resolve())
+        self.assertEqual(log.read_text().split(), [str(p.pid)])
+
+    def test_open_file_starts_a_program_detached(self):
+        from unittest import mock
+        from form import cad_bridges
+        with mock.patch.object(cad_bridges.sys, "platform", "linux"), \
+             mock.patch("form.procs.launch_detached") as ld, mock.patch.dict("os.environ", {"FORM_FAKE_LAUNCH": ""}):
+            r = cad_bridges.open_file("/x/part.3mf", "/opt/slicer")
+        ld.assert_called_once_with(["/opt/slicer", "/x/part.3mf"])
+        self.assertEqual(r["with"], "/opt/slicer")

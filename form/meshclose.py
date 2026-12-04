@@ -725,6 +725,15 @@ def _occ() -> dict:
             "line": GeomAbs_Line, "pnt": BRep_Tool.Pnt_s, "reversed": TopAbs_REVERSED}
 
 
+def _outer_shell(solid):
+    """The outer shell of a solid with voids (OCCT's classifier), or None when it cannot tell."""
+    try:
+        from OCP.BRepClass3d import BRepClass3d
+        return BRepClass3d.OuterShell_s(solid.wrapped)
+    except Exception:                          # noqa: BLE001 - then every shell is wound outward, as before
+        return None
+
+
 def _mesh_body(shape, tol: float, t0: float):
     """A mesh body (form/recipes/meshsolid.py: every face one planar triangle, as a lithophane or an imported mesh)
     is its own STL: the triangles are taken as they are, exact, with no mesher (BRepMesh on tens of thousands of
@@ -737,21 +746,30 @@ def _mesh_body(shape, tol: float, t0: float):
         occ = _occ()
         out, rows = [], []
         for k, solid in enumerate(pieces):
-            tris = []
-            for f in solid.faces():
-                t = _face_triangle(f, occ)
-                if t is None:
-                    return None
-                tris.append(t)
-            V = np.asarray(tris, dtype=np.float64).reshape(-1, 3, 3)
+            # shell by shell: the outer one wound outward (a positive signed volume), each void's shell wound inward
+            # (negative), whatever the faces' own flags say. Wound as one, a sheet gyroid's two sealed channel systems
+            # came out wound outward like the skin: the STL held 8,696 mm3 for a 2,968 mm3 part (12-04)
+            shells = solid.shells() if hasattr(solid, "shells") else []
+            outer = _outer_shell(solid) if len(shells) > 1 else None
+            parts = []
+            for sh in (shells or [solid]):
+                tris = []
+                for f in sh.faces():
+                    t = _face_triangle(f, occ)
+                    if t is None:
+                        return None
+                    tris.append(t)
+                S = np.asarray(tris, dtype=np.float64).reshape(-1, 3, 3)
+                a, b, c = S[:, 0], S[:, 1], S[:, 2]
+                inward = outer is not None and not sh.wrapped.IsSame(outer)
+                if (float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) < 0) != inward:
+                    S = S[:, ::-1]
+                parts.append(S)
+            V = np.concatenate(parts)
             P, F = weld(V.astype(np.float32).astype(np.float64))
             top = topology(P, F)
             if not closed(top):
                 return None
-            # outward: a closed mesh's signed volume is positive (a void's shell inside a solid is not one piece here)
-            a, b, c = V[:, 0], V[:, 1], V[:, 2]
-            if float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) < 0:
-                V = V[:, ::-1]
             out.append(V)
             rows.append({"solid": k, "closed": True, "rung": "mesh", "deviation_mm": 0.0, "triangles": int(len(V)),
                          "tries": [{"rung": "mesh", "open_edges": 0, "at_s": round(time.time() - t0, 2),

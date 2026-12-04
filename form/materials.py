@@ -375,8 +375,19 @@ def op_parts_mesh(key, recipe_id, values, orientation="as_modelled", tol=0.01, a
     solids = assembly._ordered_solids(model["shape"])
     # one compound in that order, oriented and placed as the whole is (the compound keeps its children's order)
     whole = kernel._oriented(Compound(solids), orientation) if len(solids) > 1 else kernel._oriented(model["shape"], orientation)
+    import time
+    from .meshclose import _mesh_body, weld
     out = []
     for s in (whole.solids() if len(solids) > 1 else [whole]):
+        # a mesh body (a lattice's level set, an imported mesh: every face one planar triangle) is its own mesh, as
+        # the STL export takes it (meshclose._mesh_body). Tessellated face by face it took 135 s for an octet block
+        # and over the 300 s limit for a gyroid one on a Mac, so their 3MF failed and held a kernel worker meanwhile
+        # (a Windows runner's next design waited past 155 s for its view: lattice journey, 12-04)
+        exact = _mesh_body(s, tol, time.time())
+        if exact is not None:
+            P, F = weld(np.concatenate(exact[0]).astype(np.float64))
+            out.append({"P": P.round(5).tolist(), "T": F.astype(int).tolist()})
+            continue
         verts, tris = s.tessellate(tol, ang)
         P = np.array([(v.X, v.Y, v.Z) for v in verts], dtype=np.float64)
         out.append({"P": P.round(5).tolist(), "T": [list(t) for t in tris]})
