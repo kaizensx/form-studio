@@ -195,7 +195,7 @@ instead.
 
 ## Tools at a glance
 
-185 tools. Read-only tools never change a project.
+186 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -231,6 +231,7 @@ instead.
 | [`preview_change`](#preview_change) | read-only | Build a candidate change for real and report what it would touch, without saving anything: changed features, interface dimensions, stability, fit yield, which outputs it would invalidate. |
 | [`commit_change`](#commit_change) | changes | Save a change as a new revision (history is never rewritten). |
 | [`run_pipeline`](#run_pipeline) | changes | Regenerate whatever is not current: solid -> exports -> checks -> slice. |
+| [`export_part`](#export_part) | changes | Export one part of an assembly: its STEP and STL (as built, in the design's frame), in seconds, without the whole design's pipeline. |
 | [`get_job`](#get_job) | read-only | Get a job's status: a pipeline job started by run_pipeline/commit_change; waits up to wait_s for it to finish. |
 | [`render`](#render) | read-only | Render the part as an image. Look at the part. |
 | [`animate`](#animate) | read-only | Animate a design. Make motion from real geometry. |
@@ -1086,6 +1087,19 @@ are reused unless force=True. Returns when done or after wait_s; then poll get_j
 | `project` | string | yes |
 | `force` | boolean |  |
 | `wait_s` | number |  |
+
+### `export_part`
+
+Export one part of an assembly: its STEP and STL (as built, in the design's frame), in seconds, without
+the whole design's pipeline. part: a part id, its label or its number (1 = first); empty: the list of parts
+(with how many identical copies each has), nothing written. For a large assembly whose full export or checks
+did not finish, or to hand over a single part. The paths are in the result.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `part` | string |  |
+| `rev` | integer \| null |  |
 
 ### `get_job`
 
@@ -2522,6 +2536,8 @@ curvature (mean, Gaussian and largest principal curvature from the B-rep surface
 draft (draft angle against the pull direction `pull` (+z, -z, +x, -x, +y, -y) with the pass/fail threshold
 `min_draft` in degrees; normals only, so it does not find hidden undercuts).
 Every result is `computed` on the stated tessellation and says what it does not tell you; repeat that caveat.
+A map this design's size says cannot finish in its limit is refused at once with cheaper calls; after a
+timeout the same call is refused for a while: force=True runs it anyway.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2531,6 +2547,7 @@ Every result is `computed` on the stated tessellation and says what it does not 
 | `rev` | integer \| null |  |
 | `pull` | string |  |
 | `min_draft` | number |  |
+| `force` | boolean |  |
 
 ### `measure`
 
@@ -3906,7 +3923,8 @@ expansion (alpha={part: 1/K} for a part without one; never assumed). Returns the
 contributors with evidence and rule, worst case, RSS, Monte Carlo (seeded) with histogram, Cpk and share out
 of spec, the contribution chart (percent of variance), suggestions (what to tighten, cost hints labelled
 assumed), thermal, and draw (the loop's faces and segments for the viewport). save=True keeps it with the
-design (the Bench entry 'stack'); stack= alone runs a kept one for the head.
+design (the Bench entry 'stack'); stack= alone runs a kept one for the head. After a timeout the identical
+call is refused for a while with cheaper calls (fewer params, fewer samples); force=True runs it anyway.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3927,6 +3945,7 @@ design (the Bench entry 'stack'); stack= alone runs a kept one for the head.
 | `name` | string |  |
 | `save` | boolean |  |
 | `stack` | string |  |
+| `force` | boolean |  |
 
 ### `get_tolerance_stack`
 

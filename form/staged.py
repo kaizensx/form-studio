@@ -158,8 +158,17 @@ def topics_for(families, text: str = "") -> list[str]:
         out.append("hybrid")
     if text:
         from . import guidance
-        out += [t for t in guidance.topics_for_words(_words(_NOT.sub(" ", text))) if t not in out]
+        clean = _NOT.sub(" ", text)
+        out += [t for t in guidance.topics_for_words(_words(clean)) if t not in out]
+        if "large" not in out and any(int(n) >= guidance.LARGE_PARTS for n in _COUNTED.findall(clean)):
+            out.append("large")                     # "48 valves", "257 solids": a large assembly
     return out
+
+
+#: a count of parts in a brief: "48 valves", "24 x M8 bolts", "257 solids" (the number is what is read)
+_COUNTED = re.compile(r"\b(\d{2,4})\s*(?:x\s*|×\s*)?(?:[a-z0-9-]+\s+){0,2}?(?:parts?|pieces?|solids?|bodies|components?|"
+                      r"bolts?|screws?|nuts?|pistons?|valves?|springs?|rods?|gears?|links?|blades?|rollers?|pins?|"
+                      r"cylinders?|modules?|cells?)\b", re.I)
 
 
 # ---- storage -----------------------------------------------------------------------------------------------------

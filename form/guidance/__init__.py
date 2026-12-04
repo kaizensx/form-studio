@@ -21,6 +21,7 @@ TOPICS = {
     "sketch": ("cad-core", "references/sketch.md"),
     "hardware": ("cad-core", "references/hardware.md"),
     "assemblies": ("cad-core", "references/assemblies.md"),
+    "large": ("cad-core", "references/large.md"),
     "marks": ("cad-core", "references/marks.md"),
     "robust": ("cad-core", "references/robust.md"),
     "openscad": ("cad-core", "references/openscad.md"),
@@ -65,7 +66,10 @@ TOPIC_WORDS = {
     "tolerances": ("tolerance", "press-fit", "interference", "clearance", "bearing", "shaft", "reamed", "sliding"),
     "processes": ("cnc", "milled", "machined", "machining", "laser", "waterjet", "bent", "moulded", "molded",
                   "moulding", "molding", "injection"),
+    "large": ("engine", "v6", "v8", "v10", "v12", "v16", "w12", "transmission", "drivetrain", "gearbox", "conveyor",
+              "machine", "excavator", "locomotive"),
 }
+LARGE_PARTS = 20         # a brief that counts this many parts (or bolts, pistons...) reads the large-assemblies guide
 
 # cad-core's worked examples: Python sources in a fenced block, so they read as Markdown
 EXAMPLES = {"recipe": ("cad-core", "references/example-recipe.md"),

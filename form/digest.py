@@ -60,6 +60,12 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
         out["slicer_unavailable"] = s["status"]["slice"]["unavailable"]
     if s["checks"]:
         out["checks"] = [f"{c['status']}  {c['label']}: {c['value']}  [{c['evidence']}]" for c in s["checks"]["checks"]]
+    else:                                            # the full checks did not fit: the light verdict, said as such
+        lv = st.light_verdict(p) if hasattr(st, "light_verdict") else None
+        if lv:
+            out["checks"] = [f"{c['status']}  {c['label']}: {c['value']}  [{c['evidence']}]" for c in lv["checks"]]
+            out["light_verdict"] = (f"The full {lv['deferred']} did not finish; this verdict is the light check "
+                                    "(per-part validity, an interference sample).")
     if s["fit"]:
         f = s["fit"]
         out["fit_model"] = {
@@ -134,6 +140,7 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
 
 #: what a build tool's short status keeps of the digest, as it is (everything else: verbose=True or get_project)
 SHORT_KEEP = ("verdict", "blocking", "project", "name", "head", "partial", "proof", "craft_fallbacks", "export_mesh",
+             "light_verdict",
               "fit_model", "slice_simulated", "mass", "mesh_design", "reference_parts", "slicer_unavailable",
               "recovered")
 
@@ -189,6 +196,15 @@ def job_digest(job: dict) -> dict:
                      for s in job.get("steps", [])]}
     if job.get("error"):
         out["error"] = job["error"]
+    for s in job.get("steps", []):                    # a step that ran out of time: the cheaper next calls
+        e = s.get("error") or {}
+        if e.get("kind") == "timeout":
+            from . import recovery
+            out["next"] = recovery.next_calls("run_pipeline", {"project": job.get("project")}, e, e.get("size"))
+            if e.get("competing"):
+                out["competing"] = e["competing"]
+        if s.get("light_verdict"):
+            out["light_verdict"] = s["light_verdict"]
     if job.get("quiet_until") and job["state"] == "running":
         left = max(0.0, float(job["quiet_until"]) - now)
         out["waiting_on"] = {"kind": "quiet", "text": f"Starts once commits stop for a moment (in {left:.0f} s, or now "

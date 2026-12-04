@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import time
 from pathlib import Path
 
@@ -1296,9 +1297,14 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
     step, stl = out / f"{name}.step", out / f"{name}.stl"
     t = time.perf_counter()
     mesh = getattr(model["recipe"], "mesh", False)
-    if not mesh:
-        export_step(model["shape"], str(step))
     tex = None if mesh else _textured(model, meshtex.EXPORT_BUDGET)
+    groups = None if (mesh or tex is not None) else _instance_groups(model)
+    if not mesh:
+        if groups:                                     # each shape once, every copy a placed instance (form/instances.py)
+            from . import instances
+            instances.write_step(step, groups, name)
+        else:
+            export_step(model["shape"], str(step))
     zones = [] if mesh else _zones(model)
     glb = out / f"{name}.glb"
     if tex is not None:
@@ -1330,12 +1336,16 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
             out["glb"] = str(glb)
         return out
     oriented = _oriented(model["shape"], orientation)
-    used = write_stl(oriented, stl, tol, ang)
+    used = _write_stl_instanced(model, oriented, groups, orientation, stl, tol, ang) if groups else \
+        write_stl(oriented, stl, tol, ang)
     bb = oriented.bounding_box()
     out = {"step": None if mesh else str(step), "stl": str(stl), "orientation": orientation,
            "stl_tolerance_mm": used["tolerance"], "print_bbox": [bb.size.X, bb.size.Y, bb.size.Z],
            "brep_volume_mm3": model["volume"], "seconds": round(time.perf_counter() - t, 3),
            "closure": used["closure"]}                     # closed or why not, the rung and the stated deviation
+    if groups:
+        from . import instances
+        out["instances"] = instances.summary(groups, sum(g.count for g in groups))
     if zones:                                          # the GLB carries the design's looks: the view tessellation, laid
         from . import appearance                       # as the STL is (rotated, centred, standing on z = 0)
         P, T = _mesh_arrays(model)
@@ -1346,6 +1356,97 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
     if mesh:
         out["unavailable"] = {"step": "Not available for a mesh design (OpenSCAD, a mesh lattice, an imported mesh): it is triangles, not a CAD solid."}
     return out
+
+
+def _instance_groups(model):
+    """The design's solids as groups of identical parts (form/instances.py), cached on the model; None when there are
+    no copies to share (one solid, or every solid different): the export then writes the shape as it is."""
+    if "_instances" not in model:
+        from . import instances
+        groups = None
+        try:
+            solids = list(model["shape"].solids())
+            if len(solids) >= instances.MIN_SOLIDS and instances.enabled():
+                g = instances.find(solids)
+                groups = g if instances.saves(g) else None
+        except Exception:                              # noqa: BLE001 - not found: the export writes every solid
+            groups = None
+        model["_instances"] = groups
+    return model["_instances"]
+
+
+def _write_stl_instanced(model, oriented, groups, orientation, path, tol=0.01, ang=0.1, budget_s=35.0) -> dict:
+    """write_stl for a design with identical parts: each group's shape meshed once (the same export ladder) and its
+    triangles moved to every copy, laid as the print orientation lays the whole design."""
+    from . import instances, meshclose
+    tol = size_tol(oriented, tol)
+    M = np.vstack([np.asarray(_flat_matrix(model["shape"], orientation), dtype=np.float64), [0.0, 0.0, 0.0, 1.0]])
+    pieces, closure = instances.mesh(groups, sum(g.count for g in groups), tol, ang, budget_s, M)
+    meshclose.write(path, pieces)
+    rows = closure.get("per_solid") or []
+    first = next((r["tries"][0]["open_edges"] for r in rows if r and r.get("tries")), 0)
+    open_ = sum(sum((r.get("open") or {}).values()) for r in rows if r)
+    used = [r.get("tolerance") or tol for r in rows if r]
+    return {"tolerance": min(used) if used else tol, "angular_tolerance": ang, "remeshed": closure["rung"] != "mesh",
+            "open_edges": open_, "open_edges_first": first, "closure": closure}
+
+
+def _part_rows(model) -> list:
+    """[(id, label, solid)] of the design's parts: its assembly's parts (declared, or one per solid), or the one body."""
+    from . import assembly as asm
+    a = asm.get(model)
+    if a is not None and not a.get("error"):
+        return [(p.id, p.label, s) for p, s in zip(a["spec"].parts, a["printed"])]
+    solids = list(model["shape"].solids())
+    if len(solids) <= 1:
+        return [("body", "Design", model["shape"])]
+    return [(f"solid{i + 1}", str(getattr(s, "label", "") or f"Solid {i + 1}"), s) for i, s in enumerate(solids)]
+
+
+def op_export_part(key, recipe_id, values, out_dir, name, part="", tol=0.01, ang=0.1):
+    """One part's STEP and STL (as built, design frame), for a design too large to export whole in one go; part="":
+    the parts to choose from, nothing written. A part is named by its id, its label, or its number (1 = first)."""
+    from build123d import export_step
+    model = _get_near(key, recipe_id, values, 0.05)
+    rows = _part_rows(model)
+    groups = _instance_groups(model) or []
+    copies = {}
+    solids = list(model["shape"].solids())
+    for g in groups:
+        for i, _M in g.members:
+            copies[i] = g.count
+
+    def n_copies(sol):
+        for i, s in enumerate(solids):
+            if s.wrapped.IsSame(sol.wrapped):
+                return copies.get(i, 1)
+        return 1
+    listing = [{"id": pid, "label": label, **({"copies": n_copies(s)} if n_copies(s) > 1 else {})}
+               for pid, label, s in rows[:400]]
+    if not part:
+        return {"parts": listing, "count": len(rows)}
+    want = str(part).strip().lower()
+    hit = next((r for r in rows if r[0].lower() == want or r[1].lower() == want), None)
+    if hit is None and want.isdigit() and 1 <= int(want) <= len(rows):
+        hit = rows[int(want) - 1]
+    if hit is None:
+        raise RecipeError(f"Unknown part “{part}”.", "", "Parts: " + ", ".join(r[0] for r in rows[:40]) +
+                          (f" and {len(rows) - 40} more" if len(rows) > 40 else "") +
+                          ". Call export_part(project) for the list.")
+    pid, label, sol = hit
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", pid)[:60] or "part"
+    step, stl = out / f"{name}_{safe}.step", out / f"{name}_{safe}.stl"
+    t = time.perf_counter()
+    export_step(sol, str(step))
+    used = write_stl(sol, stl, tol, ang)
+    bb = sol.bounding_box()
+    return {"part": pid, "label": label, "step": str(step), "stl": str(stl), "copies": n_copies(sol),
+            "volume_mm3": float(sol.volume), "valid": bool(sol.is_valid),
+            "bbox": [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]],
+            "closure": {k: used["closure"].get(k) for k in ("closed", "rung", "deviation_mm")},
+            "seconds": round(time.perf_counter() - t, 3), "count": len(rows)}
 
 
 def _printed_parts(model, orientation="as_modelled", orient=None, envelope=(180, 180, 180), margin=2.0):
@@ -1437,7 +1538,18 @@ def _thickness(model, max_rays=1500, floor=0.8, key=None):
     The thinnest is {"t": inf} when no opposing wall is found. `max_rays` is kept for callers of the sampled
     measurement this replaced; the field measures every vertex."""
     from . import thickness
-    res = thickness.regions(key if key is not None else model, floor, model=model)
+    one = _one_of_each(model)
+    if one is not None:                                 # identical parts measured once (form/instances.py)
+        sub, copies, boxes, summ = one
+        res = thickness.regions(f"{key}-one-of-each" if key is not None else sub, floor, model=sub)
+        res = {**res, "instanced": summ}
+        for r in res.get("regions") or []:
+            n = next((c for c, (lo, hi) in zip(copies, boxes)
+                      if all(lo[k] - 1e-3 <= r["at"][k] <= hi[k] + 1e-3 for k in range(3))), 1)
+            if n > 1:
+                r["copies"] = n
+    else:
+        res = thickness.regions(key if key is not None else model, floor, model=model)
     best = dict(res["thinnest"]) if res["thinnest"] else {"t": float("inf")}
     # a wall of a structural feature (role "structure", the load path) is held to a stricter minimum by the
     # Thinnest-wall check than a decorative ridge: the thinnest region a structural feature carries
@@ -1452,6 +1564,92 @@ def _thickness(model, max_rays=1500, floor=0.8, key=None):
                                   "cut_by": [labels.get(x, x) for x in sides if roles.get(x) != "structure"]}
             break
     return best, res
+
+
+def _one_of_each(model):
+    """The model with one solid of each group of identical parts (form/instances.py), for measurements that stay
+    inside a part (wall thickness: a ray never crosses into another part). None when there are no copies.
+    (sub-model, copies per kept solid, each kept solid's box, summary). A copy's walls are its base's walls."""
+    groups = _instance_groups(model)
+    if not groups:
+        return None
+    from build123d import Compound
+    from . import instances
+    from .thickness import _solid_of_face
+    solids = list(model["shape"].solids())
+    keep = [g.members[0][0] for g in groups]
+    owner = _solid_of_face(model)
+    want = set(keep)
+    faces = [f for i, f in enumerate(model["faces"]) if int(owner[i]) in want]
+    kept = [solids[i] for i in keep]
+    boxes = []
+    for sol in kept:
+        bb = sol.bounding_box()
+        boxes.append(([bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]))
+    sub = {**model, "faces": faces, "shape": Compound(kept)}
+    return sub, [g.count for g in groups], boxes, instances.summary(groups, len(solids))
+
+
+LIGHT_PAIRS = 400          # part pairs whose boxes overlap that the light check intersects at most
+LIGHT_BUDGET_S = 60.0
+
+
+def op_lightcheck(key, recipe_id, values, budget_s=LIGHT_BUDGET_S, max_pairs=LIGHT_PAIRS):
+    """A light verdict for a design whose full export or checks did not finish (form/studio.py light_verdict): each
+    part's B-rep validity (one of each group of identical parts: form/instances.py) and an interference sample, the
+    part pairs whose boxes overlap most first, each intersected on the B-rep, within budget_s. Computed, and says
+    how much of it was checked."""
+    t0 = time.perf_counter()
+    model = _get_near(key, recipe_id, values, 0.05)
+    solids = list(model["shape"].solids())
+    n = len(solids)
+    groups = _instance_groups(model) or None
+    reps = [(g.members[0][0], g.count) for g in groups] if groups else [(i, 1) for i in range(n)]
+    invalid, checked = [], 0
+    for i, count in reps:
+        if time.perf_counter() - t0 > budget_s / 2:
+            break
+        s = solids[i]
+        checked += count
+        try:
+            ok = bool(s.is_valid) and float(s.volume) > 0
+        except Exception:                              # noqa: BLE001 - a solid that cannot be measured is not valid
+            ok = False
+        if not ok:
+            invalid.append({"solid": i, "copies": count})
+    out = {"solids": n, "parts_checked": checked, "invalid": invalid, "evidence": "computed"}
+    if n > 1:
+        lo = np.array([[b.min.X, b.min.Y, b.min.Z] for b in (s.bounding_box() for s in solids)])
+        hi = np.array([[b.max.X, b.max.Y, b.max.Z] for b in (s.bounding_box() for s in solids)])
+        ov = np.clip(np.minimum(hi[:, None, :], hi[None, :, :]) - np.maximum(lo[:, None, :], lo[None, :, :]), 0, None)
+        vol = ov.prod(axis=2)
+        iu = np.triu_indices(n, 1)
+        cand = [(float(vol[a, b]), int(a), int(b)) for a, b in zip(*iu) if vol[a, b] > 1e-6]
+        cand.sort(reverse=True)
+        hits, tried = [], 0
+        for v, a, b in cand[:max_pairs]:
+            if time.perf_counter() - t0 > budget_s:
+                break
+            tried += 1
+            try:
+                from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+                from OCP.BRepGProp import BRepGProp
+                from OCP.GProp import GProp_GProps
+                op = BRepAlgoAPI_Common(solids[a].wrapped, solids[b].wrapped)
+                if not op.IsDone():
+                    continue
+                g = GProp_GProps()
+                BRepGProp.VolumeProperties_s(op.Shape(), g)
+                cv = abs(float(g.Mass()))
+            except Exception:                          # noqa: BLE001 - a boolean that fails is not an overlap found
+                continue
+            if cv > 1e-3:
+                hits.append({"a": a, "b": b, "volume_mm3": round(cv, 3)})
+        out["interference"] = {"pairs_with_overlapping_boxes": len(cand), "pairs_checked": tried,
+                               "interfering": hits[:20], "count": len(hits),
+                               "complete": tried >= len(cand)}
+    out["seconds"] = round(time.perf_counter() - t0, 2)
+    return out
 
 
 def op_analyse(key, recipe_id, values, stl_path=None, nozzle=0.4, envelope=(180, 180, 180), orientation="as_modelled",

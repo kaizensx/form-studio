@@ -1448,7 +1448,7 @@ MAP_LIMIT_S = 300.0      # a map's own work on a quiet machine; more when the so
 
 
 def run_map(st, p: dict, map: str = "thickness", rev: int | None = None, pull="+z", min_draft=1.0,
-            on_progress=None) -> dict:
+            on_progress=None, force: bool = False) -> dict:
     """One analysis map of a revision (head by default), cached by geometry like every other artifact.
     A draft map also takes its pull direction (+z, -z, +x, -x, +y, -y) and its threshold in degrees.
     on_progress({"text", "fraction"}): where the kernel is, about once a second, while a map is computed."""
@@ -1472,6 +1472,7 @@ def run_map(st, p: dict, map: str = "thickness", rev: int | None = None, pull="+
     why = f"{MAP_LIMIT_S:.0f} s for the map" if limit <= MAP_LIMIT_S else "sized from the build time: it may build the solid first"
     out = _cached(st, p, map, key, lambda: st._k("analysis", timeout=limit, key=gk, recipe_id=rid, values=r["values"],
                                                   map=map, nozzle=nozzle, orientation=orientation, p=p, _why=why,
+                                                  _force=force,
                                                   on_progress=on_progress or _quiet, _progress="events", **extra))
     out.update({"rev": r["n"], "project": p["id"], "nozzle_assumed": assumed})
     if assumed:
