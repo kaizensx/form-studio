@@ -66,7 +66,7 @@ app. `commit_change` takes `expect_head`; a stale head is refused with the curre
 newer human edit. Revisions record their origin (`agent:<client>`, `cli`, `user`).
 
 **Agents can see.** `render` rasterises the kernel's tessellation in the server process (z-buffer, flat shading,
-visible edges, colour by feature, scale bar) and returns a PNG, with no GPU or browser.
+visible edges, the design's looks or colour by feature, scale bar) and returns a PNG, with no GPU or browser.
 
 **Concurrency.** The app, any number of MCP servers and the CLI can share one project folder. `Studio.lock(pid)` is an
 in-process lock plus a file lock on `<data>/.locks/<pid>.lock`, and every mutation reloads the project under the lock.

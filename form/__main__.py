@@ -500,6 +500,8 @@ def main(argv=None):
             c.add_argument("--upto", metavar="FEATURE", help="the head as it stood after this feature (never saved)")
             c.add_argument("--style", choices=("shaded", "hatched"), default="shaded",
                            help="hatched: ink on paper, hatching that follows the light (instructions, manuals)")
+            c.add_argument("--colour", choices=("appearance", "features"), default="appearance",
+                           help="appearance: the design's looks, as the app shows them; features: one colour per feature")
     o = sub.add_parser("optimize", help="goal seek over parameters")
     o.add_argument("project")
     o.add_argument("--vary", action="append", required=True, help="key:min:max (repeat)")
@@ -1118,6 +1120,8 @@ def main(argv=None):
             else:
                 v = st.view(p)
             feats = [{"id": f.id, "label": f.label} for f in st.recipe(p).features]
+            if a.colour == "appearance":
+                v = render.with_looks(v, p, a.highlight)
             views = ["iso", "front", "top", "right"] if a.view == "sheet" else [a.view]
             size = (640, 460) if a.view == "sheet" else (960, 680)
             title = f"{p['name']} - r{p['head']:02d}" + (f" up to {a.upto} (not saved)" if a.upto else "")

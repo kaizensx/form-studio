@@ -77,6 +77,21 @@ class MCPEndToEnd(unittest.TestCase):
                 img = await c.call_tool("render", {"project": pid, "view": "iso", "highlight": "pocket"})
                 kinds = [c_.type for c_ in img.content]
                 self.assertIn("image", kinds, text(img))
+                # drawn in the design's looks by default (form/materials.py LOOK_RULE); colour="features" keeps the
+                # feature palette; a colour on the design names a new picture
+                await c.call_tool("set_appearance", {"project": pid, "color": "#3d6fb6"})
+                looks = await c.call_tool("render", {"project": pid, "view": "front"})
+                feats = await c.call_tool("render", {"project": pid, "view": "front", "colour": "features"})
+                fl, ff = (text(x).split("File: ")[-1].strip() for x in (looks, feats))
+                self.assertNotEqual(fl, ff)
+                self.assertIn("-features-", ff)
+                from PIL import Image
+                blue = lambda f: sum(1 for r, g, b in Image.open(f).convert("RGB").getdata() if b > r + 40 and b > g + 10)  # noqa: E731
+                self.assertGreater(blue(fl), 5 * max(1, blue(ff)), "the design's blue is drawn; the palette is not blue")
+                await c.call_tool("set_appearance", {"project": pid, "clear": True})
+                bad_mode = await c.call_tool("render", {"project": pid, "colour": "rainbow"})
+                self.assertTrue(bad_mode.is_error)
+                self.assertIn("features", text(bad_mode))
 
                 cm = data(await c.call_tool("commit_change", {"project": pid, "values": {"clearance": 0.35},
                                                               "expect_head": head, "note": "loosen", "run": True,

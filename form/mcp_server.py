@@ -2227,15 +2227,21 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RO, structured_output=False)
     async def render(project: str, view: str = "iso", highlight: str | None = None, rev: int | None = None,
-                     values: dict[str, float] | None = None, upto: str = "", ctx: Context = None) -> list:
-        """Render the part as an image. Look at the part. Returns a PNG rendered from the real kernel geometry, coloured by feature.
+                     values: dict[str, float] | None = None, upto: str = "", colour: str = "appearance",
+                     ctx: Context = None) -> list:
+        """Render the part as an image. Look at the part. Returns a PNG rendered from the real kernel geometry, in the design's looks.
         view: iso, iso_back, front, back, left, right, top, bottom, "sheet" (four views at once), or for a design with
         several parts "assembled" (put together) and "exploded" (pulled apart along its explode offsets).
         highlight: a feature id to pick out. values: render an uncommitted candidate (same as preview_change).
         upto: a feature id: the head as it stood after that feature (the rollback bar; the features up to it load from
-        their checkpoints, nothing is saved)."""
+        their checkpoints, nothing is saved).
+        colour: "appearance" (default) draws the colours as the viewport shows them: a part's own colour, then the
+        appearance() zones on their faces, then the design's colour, then the material's (set_appearance); a design
+        with none is coloured by feature. "features": one colour per feature, for telling features apart."""
         st = studio()
         def go():
+            if colour not in rendering.COLOURS:
+                raise StudioError(f"Unknown colour mode “{colour}”.", "colour: appearance (the design's looks) or features.")
             p = st.load(project)
             recipe = st.recipe(p, rev)
             feats = [{"id": f.id, "label": f.label} for f in recipe.features]
@@ -2258,8 +2264,7 @@ def build() -> MCPServer:
             else:
                 n = rev or p["head"]
                 title, key = f"{p['name']} - r{n:02d}", st.keys(p, n)["geometry"]
-            if (p.get("board") or {}).get("key"):        # the board it holds is drawn: a changed board, a new picture
-                key += "-b" + str(p["board"]["key"])[:8]
+            key = rendering.picture_key(p, key, colour)  # the board it holds and the looks it is drawn in
             cache = st.dir(p["id"]) / "artifacts" / "renders"
             cache.mkdir(parents=True, exist_ok=True)
             f = cache / f"{key}-{view}-{highlight or 'all'}-v{rendering.VERSION}.png"
@@ -2267,6 +2272,8 @@ def build() -> MCPServer:
             if f.exists() and said.is_file():
                 return f, said.read_text(encoding="utf-8")
             v = uv if upto else st.preview(p, values) if values else st.view(p, n)
+            if colour == "appearance":                   # the person's colours and the zones, as the viewport shows them
+                v = rendering.with_looks(v, p, highlight)
             v = rendering.with_board(v)                  # a board it holds is drawn in it, in its own colours
             if view in rendering.POSES:
                 try:
@@ -4341,7 +4348,8 @@ def build() -> MCPServer:
         Engineering materials (a model design: CNC, casting, rendering): AL-6061, AL-7075, STEEL, STAINLESS, BRASS, COPPER, TITANIUM,
         STEEL-4140, OAK, OAK-WHITE, WALNUT, MAPLE, PINE, POM, PTFE, PEEK, PMMA, NYLON-PA6 ("aluminium 7075", "delrin" also work), with
         their datasheet density (bd_materials' typical one where none is sourced) and look; mass_properties then gives mass, centre
-        of mass and inertia. The colour is drawn and written into the 3MF;
+        of mass and inertia. The colour is drawn (render, the viewport, photos) and written into the 3MF. Where the design declares
+        appearance() zones, a part's colour covers its zones, and the zones lie over the whole design's colour;
         stored in the project's material fields (parts.<id>.material). Leave an argument out to keep it; clear=True removes both."""
         st = studio()
         from . import materials
@@ -4567,19 +4575,20 @@ def build() -> MCPServer:
     # ---- Blender (optional): illustrative renders ---------------------------------------------
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
                                           open_world_hint=False), structured_output=False)
-    async def render_photo(project: str, preset: str = "studio", material: str = "matte", color: str = "#eeece6",
+    async def render_photo(project: str, preset: str = "studio", material: str = "matte", color: str | None = None,
                            fast: bool = False, layer_lines: bool = True, view: str = "iso",
                            azimuth: float | None = None, elevation: float | None = None, zones: bool = True,
                            ctx: Context = None) -> list:
         """Render a photo-real image. A realistic-looking render of the current revision's exported STL, made by Blender headless (if installed).
         preset: studio (soft box, light backdrop) | desk (wooden desk) | dark (graphite, rim light).
         material: matte (PLA) | petg (gloss) | silk (silk PLA) | gloss (paint, clear coat) | carbon (carbon twill,
-        clear coat) | smoke (smoked polycarbonate) | rubber | metal. color: hex, e.g. "#3d6fb6".
+        clear coat) | smoke (smoked polycarbonate) | rubber | metal. color: hex, e.g. "#3d6fb6"; by default the design's
+        colour (set_appearance, else its material's), else #eeece6.
         view: iso | front | back | left | right | top | three_quarter | three_quarter_back, or azimuth/elevation in
         degrees (azimuth from +X toward +Y, as in render: "front" looks from -Y, so a product facing +X shows its face
         at azimuth 0). Render a styled product from at least three angles before you judge it.
         zones: when the design declares appearance() (material zones: a smoked visor, rubber trim, a carbon shell),
-        each zone gets its own material; the rest takes material/color.
+        each zone gets its own material and colour, over the design's colour; the rest takes material/color.
         layer_lines draws faint lines at the slicer's layer height when a process preset is selected.
         fast=True uses EEVEE instead of Cycles. Without a GPU (a VM, a software display adapter) it renders with
         Cycles on the CPU, and a crash on the GPU renders again on the CPU; the result's device says which.

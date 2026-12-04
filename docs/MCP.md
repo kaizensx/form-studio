@@ -1191,12 +1191,15 @@ Get a job's status: a pipeline job started by run_pipeline/commit_change; waits 
 
 *Read-only.*
 
-Render the part as an image. Look at the part. Returns a PNG rendered from the real kernel geometry, coloured by feature.
+Render the part as an image. Look at the part. Returns a PNG rendered from the real kernel geometry, in the design's looks.
 view: iso, iso_back, front, back, left, right, top, bottom, "sheet" (four views at once), or for a design with
 several parts "assembled" (put together) and "exploded" (pulled apart along its explode offsets).
 highlight: a feature id to pick out. values: render an uncommitted candidate (same as preview_change).
 upto: a feature id: the head as it stood after that feature (the rollback bar; the features up to it load from
 their checkpoints, nothing is saved).
+colour: "appearance" (default) draws the colours as the viewport shows them: a part's own colour, then the
+appearance() zones on their faces, then the design's colour, then the material's (set_appearance); a design
+with none is coloured by feature. "features": one colour per feature, for telling features apart.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1206,6 +1209,7 @@ their checkpoints, nothing is saved).
 | `rev` | integer \| null |  |
 | `values` | object \| null |  |
 | `upto` | string |  |
+| `colour` | string |  |
 
 ### `animate`
 
@@ -2889,7 +2893,8 @@ adds their notes to the checks (heat, sunlight, warping, flexible, fibre-filled)
 Engineering materials (a model design: CNC, casting, rendering): AL-6061, AL-7075, STEEL, STAINLESS, BRASS, COPPER, TITANIUM,
 STEEL-4140, OAK, OAK-WHITE, WALNUT, MAPLE, PINE, POM, PTFE, PEEK, PMMA, NYLON-PA6 ("aluminium 7075", "delrin" also work), with
 their datasheet density (bd_materials' typical one where none is sourced) and look; mass_properties then gives mass, centre
-of mass and inertia. The colour is drawn and written into the 3MF;
+of mass and inertia. The colour is drawn (render, the viewport, photos) and written into the 3MF. Where the design declares
+appearance() zones, a part's colour covers its zones, and the zones lie over the whole design's colour;
 stored in the project's material fields (parts.<id>.material). Leave an argument out to keep it; clear=True removes both.
 
 | Argument | Type | Required |
@@ -3073,12 +3078,13 @@ copies=N) writes them as a 3MF and open_in_slicer(copies=N) slices every plate.
 Render a photo-real image. A realistic-looking render of the current revision's exported STL, made by Blender headless (if installed).
 preset: studio (soft box, light backdrop) | desk (wooden desk) | dark (graphite, rim light).
 material: matte (PLA) | petg (gloss) | silk (silk PLA) | gloss (paint, clear coat) | carbon (carbon twill,
-clear coat) | smoke (smoked polycarbonate) | rubber | metal. color: hex, e.g. "#3d6fb6".
+clear coat) | smoke (smoked polycarbonate) | rubber | metal. color: hex, e.g. "#3d6fb6"; by default the design's
+colour (set_appearance, else its material's), else #eeece6.
 view: iso | front | back | left | right | top | three_quarter | three_quarter_back, or azimuth/elevation in
 degrees (azimuth from +X toward +Y, as in render: "front" looks from -Y, so a product facing +X shows its face
 at azimuth 0). Render a styled product from at least three angles before you judge it.
 zones: when the design declares appearance() (material zones: a smoked visor, rubber trim, a carbon shell),
-each zone gets its own material; the rest takes material/color.
+each zone gets its own material and colour, over the design's colour; the rest takes material/color.
 layer_lines draws faint lines at the slicer's layer height when a process preset is selected.
 fast=True uses EEVEE instead of Cycles. Without a GPU (a VM, a software display adapter) it renders with
 Cycles on the CPU, and a crash on the GPU renders again on the CPU; the result's device says which.
@@ -3090,7 +3096,7 @@ invented light and material, not a photo of a print: never present it as evidenc
 | `project` | string | yes |
 | `preset` | string |  |
 | `material` | string |  |
-| `color` | string |  |
+| `color` | string \| null |  |
 | `fast` | boolean |  |
 | `layer_lines` | boolean |  |
 | `view` | string |  |
