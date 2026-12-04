@@ -19,6 +19,9 @@ class OptimizeError(ValueError):
     pass
 
 
+VARY_KEYS = ("key", "min", "max")      # what a vary entry says; any other key is refused (form/argcheck/analysis.py)
+
+
 def parse_constraints(items: list) -> list[tuple]:
     out = []
     for c in items or []:
@@ -75,7 +78,9 @@ def run(studio, p: dict, vary: list, objective: dict, constraints: list, budget:
         fea_con.check_names(fea_cons)
         fea_sid = fea_study.pick_static(p, study)
     axes = []
-    for ax in vary:
+    from .strict import strict_keys
+    for i, ax in enumerate(vary):
+        ax = strict_keys(ax, VARY_KEYS, f"optimize vary[{i}]", required=("key",))
         sp = recipe.spec(ax["key"])
         lo = max(sp.min, float(ax.get("min", sp.min)))
         hi = min(sp.max, float(ax.get("max", sp.max)))

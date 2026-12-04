@@ -125,6 +125,7 @@ def _driver(spec, d: dict, duration: float):
 
 DRIVER_KEYS = ("joint", "dof", "from", "to", "keys", "speed", "start", "sine")
 SINE_KEYS = ("amplitude", "center", "period_s", "phase_deg")
+TRACE_KEYS = ("part", "at", "label")     # a trace: a point of a part followed along the motion, and its name
 
 
 def _check_driver(d: dict) -> None:
@@ -145,8 +146,28 @@ def _check_driver(d: dict) -> None:
         raise MotionError(f"Driver of “{d.get('joint')}”: start goes with speed (a ramp starts at from).")
     if "sine" in d:
         sn = d["sine"] or {}
-        if not isinstance(sn, dict) or any(k not in SINE_KEYS for k in sn):
-            raise MotionError(f"Driver of “{d.get('joint')}”: sine is {{{', '.join(SINE_KEYS)}}}.")
+        bad = [k for k in sn if k not in SINE_KEYS] if isinstance(sn, dict) else []
+        if not isinstance(sn, dict) or bad:
+            raise MotionError(f"Driver of “{d.get('joint')}”: sine is {{{', '.join(SINE_KEYS)}}}"
+                              + (f"; unknown key{'s' if len(bad) > 1 else ''} {', '.join(map(repr, bad))}" if bad else "")
+                              + "; nothing was played.")
+
+
+def check_hold(hold, view: dict) -> None:
+    """hold={joint id: value}: every key a moving joint of the design (read from the view, before any kinematics). A
+    joint it does not have would be held at 0 instead (audit 2026-12-04): refused, naming the joints there are."""
+    from .studio import StudioError
+    if not hold:
+        return
+    if not isinstance(hold, dict):
+        raise StudioError("hold is {joint id: value} for joints nobody drives.")
+    moving = [j.get("id") for j in (view.get("assembly") or {}).get("joints") or [] if j.get("kind") != "fixed"]
+    bad = [k for k in hold if k not in moving]
+    if bad:
+        raise StudioError(f"hold: {', '.join(map(repr, bad))} {'is not a moving joint' if len(bad) == 1 else 'are not '
+                          'moving joints'} of this design; nothing was played.",
+                          "Moving joints: " + (", ".join(map(str, moving)) or "none (this design has no joint that "
+                                                                              "moves)") + ".")
 
 
 def check_gravity(gravity) -> tuple:
@@ -435,6 +456,10 @@ def study(spec, drivers: list | None = None, duration_s: float = 2.0, frames: in
     # traces
     tr_out = []
     for k, tr in enumerate(traces or []):
+        bad = [x for x in tr if x not in TRACE_KEYS] if isinstance(tr, dict) else ["(not an object)"]
+        if bad:
+            raise MotionError(f"Trace {k + 1}: unknown key{'s' if len(bad) > 1 else ''} {', '.join(map(repr, bad))}; "
+                              "a trace is {\"part\": id, \"at\": [x, y, z], \"label\": text}.")
         pid = tr.get("part")
         if pid not in {p.id for p in spec.parts}:
             raise MotionError(f"Trace {k + 1}: unknown part “{pid}”.")
@@ -804,6 +829,7 @@ def run(st, p: dict, drivers: list | None = None, duration_s: float = 2.0, frame
             res = None
     if res is None:
         view = st.view(p, r["n"])
+        check_hold(hold, view)
         try:
             spec = _spec(view)
             if not traces:

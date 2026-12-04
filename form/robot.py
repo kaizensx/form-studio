@@ -465,6 +465,7 @@ def _limit_rows(spec, limits: dict) -> list:
 
 
 LIMIT_KEYS = ("effort", "velocity", "damping", "friction")
+COLLISION = ("auto", "coacd", "hull", "box")
 
 
 def check_limits(spec, limits) -> dict:
@@ -673,7 +674,7 @@ def write(st, p: dict, collision: str = "auto", assume_material: str | None = No
     artifacts/robot/<key>/. Cached by geometry, materials and inputs."""
     from . import collide, fsutil, massprops, motion
     from .studio import H, StudioError
-    if collision not in ("auto", "coacd", "hull", "box"):
+    if collision not in COLLISION:
         raise StudioError("collision is auto, coacd, hull or box.")
     if limits:
         try:

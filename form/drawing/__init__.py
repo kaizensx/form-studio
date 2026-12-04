@@ -39,6 +39,11 @@ ITEM_KEYS = {"datums": ("letter", "at", "id"), "fits": ("class", "at", "id"),
              "gdt": ("type", "value", "datums", "diameter", "modifier", "at", "id"),
              "surface": ("ra", "process", "lay", "at", "id"), "tolerances": ("param", "dim", "tol", "id")}
 ASSEMBLY_SPEC_KEYS = ("sheet", "projection")
+# a face selector ("at") as resolve() reads it
+SELECTOR_KEYS = ("feature", "normal", "cylinder", "d", "param", "face", "largest")
+# the single choices of a spec (validate_spec holds the same values); scale and the sheet sizes are checked there
+SPEC_CHOICES = {"general": ("f", "m", "c", "v"), "geometric": ("H", "K", "L"), "holes": ("baseline", "chain"),
+                "units": ("mm", "inch"), "standard": ("iso", "asme")}
 
 
 def _item_key(kind: str, item):
@@ -145,12 +150,9 @@ def validate_spec(spec: dict) -> list[str]:
         except ValueError:
             out.append(f"scale {spec['scale']!r} is not an ISO 5455 scale; use one of "
                        + ", ".join(STD.scale_text(x) for x in STD.SCALES))
-    if spec.get("geometric") not in (None, "H", "K", "L"):
-        out.append("geometric must be H, K or L (ISO 2768-2)")
-    if spec.get("units") not in (None, "mm", "inch"):
-        out.append("units must be mm or inch")
-    if spec.get("standard") not in (None, "iso", "asme"):
-        out.append("standard must be iso or asme")
+    for k in ("geometric", "units", "standard"):
+        if spec.get(k) not in (None, *SPEC_CHOICES[k]):
+            out.append(f"{k} must be {' or '.join(SPEC_CHOICES[k])}" + (" (ISO 2768-2)" if k == "geometric" else ""))
     if spec.get("sheet") is not None and spec["sheet"] not in STD.SHEETS:
         out.append(f"sheet must be one of {', '.join(STD.SHEETS)}")
     if spec.get("projection") is not None and spec["projection"] not in STD.PROJECTIONS:
@@ -176,9 +178,9 @@ def validate_spec(spec: dict) -> list[str]:
             out.append(str(e))
     for s in spec.get("surface") or []:
         out += [f"surface: {x}" for x in G.surface_problems(s)]
-    if spec.get("general") and spec["general"] not in ("f", "m", "c", "v"):
+    if spec.get("general") and spec["general"] not in SPEC_CHOICES["general"]:
         out.append("general tolerance class must be f, m, c or v (ISO 2768-1)")
-    if spec.get("holes") and spec["holes"] not in ("baseline", "chain"):
+    if spec.get("holes") and spec["holes"] not in SPEC_CHOICES["holes"]:
         out.append("holes must be baseline or chain (ISO 129-1)")
     return out
 
