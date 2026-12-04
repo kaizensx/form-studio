@@ -91,6 +91,16 @@ class BriefFixtures(unittest.TestCase):
         au = contract.compile_brief({"goal": "A housing on two 625 bearings (5 x 16 x 5 mm), 4 mm walls"})["audit"]
         self.assertTrue(au["ok"], au)                                   # was: two 4 mm walls thicker than 5 mm
 
+    def test_an_inside_size_is_not_the_outside(self):
+        """"internal space 80 x 60 x 30 mm" is the room the box leaves: never its bounding box (a head-to-head run
+        failed a correct box on 84 x 166 x 34 mm against it)."""
+        for t in ("A snap-fit lidded box for a PCB: internal space 80 x 60 x 30 mm, 2 mm walls",
+                  "an enclosure with 80 x 60 x 30 mm of clear space inside", "a box 80 x 60 x 30 mm inside"):
+            found, _ = contract.parse_text(t)
+            self.assertFalse([a for a in found if a["kind"] == "bbox"], t)
+        found, _ = contract.parse_text("A bracket 80 x 60 x 30 mm overall")
+        self.assertEqual([a["size"] for a in found if a["kind"] == "bbox"], [[80.0, 60.0, 30.0]])
+
     def test_screw_length_is_not_a_pitch(self):
         self.assertEqual(contract._pitch(3.0, "12", None), None)
         self.assertEqual(contract._pitch(3.0, "0.5", "12"), 0.5)

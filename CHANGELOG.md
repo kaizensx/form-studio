@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Requirements: an inside size ("internal space 80 x 60 x 30 mm") is no longer checked as the outside of the design, and a design whose parts are laid apart is measured by its largest part; a size the parts' layout cannot settle is said to be not proven instead of failed.
+- Chat: the open items of the new self-check are read like the others, and an open item of an unknown kind can no longer stop a reply.
+- Sheet metal: the flat pattern's DXF and picture are delivered in the design's outputs folder.
+
 ### A sculpted body from a mesh is rebuilt as well as by hand
 
 - analyze_reference's section_stack now carries everything a loft of a tapered, drafted or sculpted body needs (keycaps, knobs, bottle shoulders, housings with a sloped or dished top). Sections are fitted by least squares along the outline instead of taking the outline's extremes as the sides, with a radius per corner when the corners differ (a keycap's back corners are rounder than its front ones), in planes that turn from square to the up axis to parallel to a tilted top, so the rows reach the rim all the way round; before, horizontal sections stopped where the low side of a tilted top began and the top 3 mm of a keycap had no rows at all. The top face is fitted as a plane, a cylinder or a sphere (concave or convex) with its radius, axis and tilt; the rim is found where the mesh leaves that surface, and it says whether the side meets the top at an edge, rolls over into it (with the radius) or ends in a flat land with the dish cut into it. Rows are spaced evenly within each stretch, further apart when the fitted rows are noisy, and the stack names where a curved stretch runs into a straight one.

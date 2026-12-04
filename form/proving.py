@@ -385,10 +385,34 @@ def check(a: dict, facts: Facts, model: dict | None = None) -> dict:
         if k == "bbox":
             got = list(facts.size)
             want = list(a["size"])
-            if a.get("any_order"):
-                ok = all(abs(g - w) <= tol for g, w in zip(sorted(got), sorted(want)))
-            else:
-                ok = all(abs(g - w) <= tol for g, w in zip(got, want))
+
+            def fits(g):
+                if a.get("any_order"):
+                    return all(abs(x - w) <= tol for x, w in zip(sorted(g), sorted(want)))
+                return all(abs(x - w) <= tol for x, w in zip(g, want))
+            ok = fits(got)
+            if not ok and facts.solids > 1:
+                # several parts: the box round all of them is not the product's size when they are laid apart (a box
+                # beside its lid). The largest part alone: inside the size, the product can still be it (not proven);
+                # larger than it, the product is too
+                try:
+                    big = max(facts.shape.solids(), key=lambda x: x.volume)
+                    bb = big.bounding_box()
+                    one = [bb.max.X - bb.min.X, bb.max.Y - bb.min.Y, bb.max.Z - bb.min.Z]
+                except Exception:                    # noqa: BLE001 - measured on the whole as before
+                    one = None
+                if one is not None:
+                    text = " x ".join(_fmt(g) for g in one) + " mm (the largest part; the parts are apart, " + \
+                        " x ".join(_fmt(g) for g in got) + " mm round all)"
+                    if fits(one):
+                        return _row(True, [round(g, 4) for g in one], text)
+                    if all(x <= w + tol for x, w in zip(sorted(one), sorted(want))):
+                        r = _unproven(f"the parts are laid apart ({' x '.join(_fmt(g) for g in got)} mm round all) "
+                                      f"and the largest is {' x '.join(_fmt(g) for g in one)} mm: the size as "
+                                      "assembled is not measured")
+                        return r
+                    return _row(False, [round(g, 4) for g in one], text,
+                                why="wanted " + " x ".join(_fmt(w) for w in want) + " mm; the largest part alone is larger")
             return _row(ok, [round(g, 4) for g in got], " x ".join(_fmt(g) for g in got) + " mm",
                         why="wanted " + " x ".join(_fmt(w) for w in want) + " mm")
         if k == "extent":

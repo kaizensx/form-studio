@@ -108,5 +108,33 @@ class Brief(unittest.TestCase):
             self.assertIsNone(contract.gate_reason(None, {"head": 3}))
 
 
+class PartsApart(unittest.TestCase):
+    """A design of several parts laid apart (a box beside its lid): the size is not the box round all of them."""
+
+    def setUp(self):
+        from build123d import Compound
+        self.f = proving.Facts(Compound([Box(84, 64, 34), Pos(0, 120, 0) * Box(84, 64, 3)]))
+
+    def size(self, *w):
+        return proving.check(contract.bbox(*w, tol=0.5, any_order=True), self.f)
+
+    def test_the_largest_part_is_measured(self):
+        r = self.size(84, 64, 34)
+        self.assertEqual(r["status"], "PASS", r)
+        self.assertIn("largest part", r["measured_text"])
+
+    def test_a_largest_part_over_the_size_fails(self):
+        r = self.size(80, 60, 30)
+        self.assertEqual(r["status"], "FAIL", r)
+        self.assertEqual(sorted(r["measured"]), [34, 64, 84])
+
+    def test_a_largest_part_under_the_size_is_not_proven(self):
+        self.assertEqual(self.size(90, 70, 40)["status"], "UNPROVEN")
+
+    def test_one_solid_is_measured_as_before(self):
+        f = proving.Facts(Box(84, 64, 34))
+        self.assertEqual(proving.check(contract.bbox(80, 60, 30, tol=0.5, any_order=True), f)["status"], "FAIL")
+
+
 if __name__ == "__main__":
     unittest.main()

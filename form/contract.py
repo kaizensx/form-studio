@@ -242,6 +242,17 @@ _STOP = {"a", "an", "the", "of", "with", "in", "for", "on", "to", "by", "at", "a
          "about", "approx", "approximately", "roughly", "size", "sized", "measuring", "nominal"}
 
 
+_INSIDE = re.compile(r"\b(?:internal|inside|interior|inner|cavity|usable|clear)\b", re.I)
+
+
+def _inside(t: str, start: int, end: int) -> bool:
+    """t[start:end] is an inside size ("internal space 80 x 60 x 30 mm", "80 x 60 x 30 mm inside"): the room the design
+    leaves, not its outside, so never its bounding box."""
+    lo = max(t.rfind(";", 0, start), t.rfind(". ", 0, start), t.rfind(",", 0, start), start - 40)
+    after = t[end:end + 25]
+    return bool(_INSIDE.search(t[lo + 1:start]) or re.match(r"[\s)]*(?:mm\b)?\s*(?:of\s+)?(?:internal|inside|interior|clear|free|usable)\b", after, re.I))
+
+
 def _owner(t: str, start: int, end: int) -> str:
     """Whose size is t[start:end]: "component" when it belongs to a part the design holds or uses (COMPONENT_NOUNS),
     "design" otherwise. The noun right after the size decides ("a 5 x 16 x 5 mm bearing", "a 40 x 40 x 10 mm
@@ -324,11 +335,15 @@ def parse_all(text: str) -> tuple[list, list, list]:
                 aside(m, "size of a part the design holds or uses")
                 continue
             take(m, bbox(_f(m.group(1)), _f(m.group(2)), _f(m.group(3)), any_order=True))
-    # 80 x 60 x 20 mm (the design's, unless the nearest noun is a part it holds: "a 5 x 16 x 5 mm bearing")
+    # 80 x 60 x 20 mm (the design's, unless the nearest noun is a part it holds: "a 5 x 16 x 5 mm bearing", or it is
+    # the room inside: "internal space 80 x 60 x 30 mm")
     for m in re.finditer(_N + r"\s*(?:mm)?\s*x\s*" + _N + r"\s*(?:mm)?\s*x\s*" + _N + r"\s*mm", t, re.I):
         if free(m):
             if _owner(t, m.start(), m.end()) == "component":
                 aside(m, "size of a part the design holds or uses")
+                continue
+            if _inside(t, m.start(), m.end()):
+                aside(m, "inside size: the room the design leaves (its outside is larger, by the walls)")
                 continue
             take(m, bbox(_f(m.group(1)), _f(m.group(2)), _f(m.group(3)), any_order=True))
     # 60 x 40 mm board, 5x16x5 bearing without mm: never the design's box; kept as context
