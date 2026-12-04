@@ -380,7 +380,11 @@ def _insert_param(source: str, spec) -> str:
         raise _Bad("the design has no literal `params = [...]` list to add a parameter to",
                    "Add it with a text replace on the params line.")
     if spec["key"] in calls:
-        raise _Bad(f"parameter “{spec['key']}” already exists", "Use set_param to change it.")
+        if param_read(source, spec["key"]):
+            raise _Bad(f"parameter “{spec['key']}” already exists", "Use set_param to change it.")
+        # left behind by a feature that was deleted (nothing reads it): the new declaration takes its place
+        source = _delete_param(source, spec["key"])
+        lst, calls = _param_calls(ast.parse(source))
     text = _param_text(f)
     if not lst.elts:
         return _cut(source, lst, "[" + text + "]")
@@ -390,6 +394,42 @@ def _insert_param(source: str, spec) -> str:
     one_line = lst.lineno == lst.end_lineno
     sep = ", " if one_line else ",\n" + ind
     return _cut(source, last, ast.get_source_segment(source, last) + sep + text)
+
+
+def param_read(source: str, key: str) -> bool:
+    """Whether anything but the params list names this parameter (v["key"], v.get("key"), a string in a helper)."""
+    tree = ast.parse(source)
+    lst, _calls = _param_calls(tree)
+    skip = {id(n) for n in ast.walk(lst)} if lst is not None else set()
+    return any(isinstance(n, ast.Constant) and n.value == key and id(n) not in skip for n in ast.walk(tree))
+
+
+def orphan_params(source: str, fid: str) -> list:
+    """The parameters that belonged to feature fid (its group or feature field, or lifted from it) and that nothing
+    reads now."""
+    tree = ast.parse(source)
+    _lst, calls = _param_calls(tree)
+    out = []
+    for key, call in calls.items():
+        fl = _param_fields(call)
+
+        def text(name):
+            v = fl.get(name)
+            return v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else ""
+        mine = fid in (text("group"), text("feature")) or text("doc").startswith(f"Lifted from the code: {fid} wrote") \
+            or key.startswith(fid + "_")
+        if mine and not param_read(source, key):
+            out.append(key)
+    return out
+
+
+def prune_orphans(source: str, fid: str) -> tuple:
+    """(source, removed keys): the parameters a deleted feature leaves unread go with it, so the feature can be
+    added again under the same name (its parameters would otherwise "already exist")."""
+    removed = orphan_params(source, fid)
+    for k in removed:
+        source = _delete_param(source, k)
+    return source, removed
 
 
 def _delete_param(source: str, key) -> str:
@@ -419,7 +459,7 @@ def _targets(op: dict) -> list:
     return [k for k in ("feature", "def", "find", "param") if k in op]
 
 
-def _apply_one(source: str, op: dict, values: dict, notes: list | None = None) -> str:
+def _apply_one(source: str, op: dict, values: dict, notes: list | None = None, pruned: set | None = None) -> str:
     if not isinstance(op, dict):
         raise _Bad("an op is an object: {op, target, ...}")
     kind = op.get("op")
@@ -465,7 +505,10 @@ def _apply_one(source: str, op: dict, values: dict, notes: list | None = None) -
             if kind == "insert":
                 return featureprog.insert_feature(source, fid, op.get("code", ""), op.get("label", ""),
                                                   op.get("role", "structure"), op.get("after", ""))
-            return featureprog.delete_feature(source, fid)
+            out, gone = prune_orphans(featureprog.delete_feature(source, fid), fid)
+            if pruned is not None:
+                pruned.update(gone)
+            return out
         if t == "def":
             if kind == "replace":
                 return _replace_def(source, op["def"], op.get("code", ""))
@@ -476,6 +519,8 @@ def _apply_one(source: str, op: dict, values: dict, notes: list | None = None) -
             if kind == "insert":
                 return _insert_param(source, op["param"])
             if kind == "delete":
+                if pruned and op["param"] in pruned and op["param"] not in _param_calls(ast.parse(source))[1]:
+                    return source                    # it went with its feature, earlier in this list
                 return _delete_param(source, op["param"])
             raise _Bad("replace does not take a param", "Use set_param to change a parameter.")
         if kind != "replace":
@@ -718,10 +763,11 @@ def apply(source: str, ops: list, partial: bool = False) -> tuple[str, dict]:
     cur = source
     problems = []
     found = []
+    pruned: set = set()
     for i, op in enumerate(ops, 1):
         notes: list = []
         try:
-            cur = _apply_one(cur, op, values, notes)
+            cur = _apply_one(cur, op, values, notes, pruned)
         except _Bad as e:
             problems.append({"op": i, "message": str(e), **({"hint": e.hint} if e.hint else {})})
         found += [{"op": i, **x} for x in notes]

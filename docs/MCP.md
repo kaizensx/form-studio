@@ -1126,7 +1126,9 @@ source first); "parameters_more" names the get_result call that reads them all. 
 Verify a design before you say it is done: one call. Waits up to wait_s for the head revision's exports,
 checks and proof sheet (starting them when nothing has run), then returns done (true or false) and every open
 item with what to do: a FAIL, checks that have not run, a proof row UNPROVEN or still being measured, a
-skipped feature, a craft fallback, missing or stale exports, a check that timed out, a missing critique.
+skipped feature, a craft fallback, missing or stale exports, a check that timed out, a missing critique, and
+what a complete product needs (completeness: parts that rest on each other with no joint, a fit sized to its
+mating part with no clearance, a knob or handle with no grip).
 While done is false, say each open item in your reply (or fix it) and do not call the design done.
 
 | Argument | Type | Required |

@@ -57,6 +57,11 @@ BUILD ROBUSTLY (form.craft)
   note what they gave up. Fillets and finishes last, on walls with margin; never shrink an interface to make a
   boolean work. A hollow wall is an offset of the outer surface (craft.shell), not a second shape placed by eye.
 
+A COMPLETE PRODUCT (verify lists what is missing as open: completeness)
+  Parts that rest on each other: a joint (craft.lip_joint, craft.shell_lip) and what holds it (screws in bosses,
+  craft.cantilever_snap, magnets). A part that goes over or onto something: its size plus craft.clearance("slide",
+  process, material), and what keeps it there. A knob or handle: a grip (flutes, knurl, wings). Hand edges rounded.
+
 WHAT THE PERSON SAID IS A CONTRACT
   Numbers in the request: design_brief first. It reads them ("4 x Ø5.2 on a 60 mm bolt circle", "2.4 mm wall",
   "80 x 60 x 20 mm"; a bearing's or a board's size stays context) and returns its audit at the top: settle

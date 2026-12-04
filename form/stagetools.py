@@ -517,10 +517,11 @@ def _helper(p) -> bool:
 
 def dim_rank(c: dict) -> tuple:
     """The order a dimension's candidates are chosen in: the one that changes only this size first; among those a
-    direct parameter (one mm of it is one mm of the size) named for it, then any direct one, helpers (lifted
-    literals, offsets) after the person's own values, then by how far the rate is from 1 mm/mm."""
+    direct parameter (one mm of it is one mm of the size) named for it, then the person's own values before helpers
+    (lifted literals, offsets: a lifted gap that happens to move the size one for one is not what drives it), then
+    any direct one, then by how far the rate is from 1 mm/mm."""
     direct = abs(abs(c["rate"]) - 1.0) <= 0.05
-    return (round(c["others"], 1), not (direct and c.get("named")), not direct, bool(c.get("helper")),
+    return (round(c["others"], 1), not (direct and c.get("named")), bool(c.get("helper")), not direct,
             not c.get("named"), abs(math.log(abs(c["rate"]))))
 
 

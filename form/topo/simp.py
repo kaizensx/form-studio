@@ -14,7 +14,8 @@ Lazarov and Sigmund's 88 lines (2011):
 * the update is the optimality criteria method with a move limit, the multiplier of the volume found by bisection.
 
 `problem` is anything with: `n` elements, `vol` (n,) element volumes, `centres` (n, dim) and
-`solve(E) -> (compliance, ce)`, where E (n,) is each element's stiffness relative to solid and ce (n,) its strain
+`solve(E) -> (compliance, ce)` (and, optionally, `filter_operator(rmin)`: the volume-weighted filter H diag(vol) as
+a matrix or linear operator, for a problem that filters its own way), where E (n,) is each element's stiffness relative to solid and ce (n,) its strain
 energy at unit stiffness, so that compliance = sum(E * ce). Two are here and in form/topo/mesh3d.py: `Grid2D`, the
 structured plane-stress grid of the published benchmarks (the MBB beam and the cantilever), and the tetrahedral
 mesh of a design's strength study. Both run through this one loop, so the benchmark verifies the loop the product
@@ -66,9 +67,12 @@ def optimise(problem, volfrac: float, rmin: float, penal: float = 3.0, ft: str =
     if need >= volfrac - 1e-9:
         raise ValueError(f"The parts that must stay solid are {need * 100:.0f} % of the volume, which is not below the "
                          f"{volfrac * 100:.0f} % asked for.")
-    H = filter_matrix(np.asarray(problem.centres, float), float(rmin))
-    Hv = H @ sp_.diags(v)                                # volume-weighted, for elements of different sizes
-    Hs = np.asarray(Hv.sum(axis=1)).ravel()
+    if hasattr(problem, "filter_operator"):              # a problem that filters its own way (2.5D: by columns)
+        Hv = problem.filter_operator(float(rmin))
+    else:
+        Hv = filter_matrix(np.asarray(problem.centres, float), float(rmin)) @ sp_.diags(v)
+    # Hv = H diag(v): volume-weighted, for elements of different sizes; Hv.T y = v * (H.T y)
+    Hs = np.asarray(Hv @ np.ones(n)).ravel()
 
     def physical(x):
         return np.asarray(Hv @ x).ravel() / Hs if ft == "density" else x
@@ -88,8 +92,8 @@ def optimise(problem, volfrac: float, rmin: float, penal: float = 3.0, ft: str =
         dc = -penal * (1.0 - emin) * xp ** (penal - 1) * ce
         dv = v.copy()
         if ft == "density":
-            dc = v * np.asarray(H.T @ (dc / Hs)).ravel()
-            dv = v * np.asarray(H.T @ (dv / Hs)).ravel()
+            dc = np.asarray(Hv.T @ (dc / Hs)).ravel()
+            dv = np.asarray(Hv.T @ (dv / Hs)).ravel()
         else:
             dc = np.asarray(Hv @ (x * dc / v)).ravel() / Hs / np.maximum(1e-3, x) * 1.0
         dc = np.minimum(dc, 0.0)

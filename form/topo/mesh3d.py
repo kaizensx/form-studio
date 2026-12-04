@@ -12,9 +12,13 @@ refining solver, which is the number that counts.
 Non-design regions: `keep()` marks the elements at the faces that carry supports and loads (and, when a pull
 direction is given, a rim along the side walls) as solid; they are never removed.
 
-A pull direction makes the layout 2.5D: `centres` are flattened along it, so the filter averages each element with
-everything above and below it and the density cannot change along the pull. That is what lets the result be
-written as pockets cut along that direction (form/topo/recon.py).
+A pull direction makes the layout 2.5D: the filter works on columns along it. The elements are binned into square
+cells across the pull (a fraction of the element size); each cell carries the volume-weighted density of its whole
+column, the cone filter runs between cells, and every element reads its cell's filtered density, so the density
+cannot change along the pull. That is what lets the result be written as pockets cut along that direction
+(form/topo/recon.py). Filtering cells, not element pairs, keeps the filter's size independent of how deep the part
+is along the pull: element pairs grew with the column (a 74 mm deep flange pulled through its depth asked for 166
+million pairs and was refused whatever h and rmin were).
 
 `Sampler` reads a density field as a picture across the pull direction, on the same grid for every iteration.
 """
@@ -135,12 +139,43 @@ class TetProblem:
         dist, _ = cKDTree(pts).query(self.real_centres, distance_upper_bound=d + self.h)
         return dist <= d + 0.35 * self.h
 
+    def _cells(self, rmin: float):
+        """(cell of each element, cell centres in the plane across the pull, cell size) for the 2.5D filter."""
+        e1, e2, _a = frame(self.pull)
+        uv = self.real_centres @ np.column_stack([e1, e2])
+        g = max(1e-6, min(0.5 * self.h, rmin / 3.0))
+        ij = np.floor((uv - uv.min(axis=0)) / g).astype(np.int64)
+        keys, cell = np.unique(ij, axis=0, return_inverse=True)
+        return np.asarray(cell).ravel(), (keys + 0.5) * g, g
+
+    def filter_operator(self, rmin: float):
+        """The volume-weighted density filter H diag(vol) (form/topo/simp.py). Without a pull direction: element to
+        element, by centre distance. With one: by columns (see the module's note), as B H2 C with C the column
+        volumes per cell, H2 the cone filter between cells and B each element's cell."""
+        from scipy.sparse.linalg import aslinearoperator
+        from . import simp
+        if self.pull is None:
+            return simp.filter_matrix(self.centres, rmin) @ sp_.diags(self.vol)
+        cell, cc, _g = self._cells(rmin)
+        m, n = len(cc), self.n
+        C = sp_.csr_matrix((self.vol, (cell, np.arange(n))), shape=(m, n))
+        B = sp_.csr_matrix((np.ones(n), (np.arange(n), cell)), shape=(n, m))
+        H2 = simp.filter_matrix(cc, rmin)
+        return aslinearoperator(B) @ aslinearoperator(H2) @ aslinearoperator(C)
+
     def check_filter(self, rmin: float) -> None:
-        n = cKDTree(self.centres).count_neighbors(cKDTree(self.centres), rmin)
+        if self.pull is not None:
+            _cell, cc, g = self._cells(rmin)
+            pts = cc
+            what = "cells across the pull direction"
+        else:
+            pts = self.centres
+            what = "elements"
+        n = cKDTree(pts).count_neighbors(cKDTree(pts), rmin)
         if n > PAIRS_MAX:
-            raise TopologyError(f"The filter would join {n:,} pairs of elements: the mesh is too fine for the part's "
-                                "thickness along the pull direction.", "Use a larger element size (h) or a smaller "
-                                "member size (rmin).")
+            raise TopologyError(f"The filter would join {n:,} pairs of {what}: the member size (rmin {rmin:.3g} mm) "
+                                f"is large against the element size (h {self.h:.3g} mm).",
+                                f"Set rmin to at most {max(1.0, 3 * self.h):.3g} mm, or a larger h.")
 
     # ---- what a viewer draws ----------------------------------------------------------------------------------------
     def surface(self) -> dict:

@@ -36,12 +36,22 @@ THE EQUATIONS IT USES (rectangular cantilever, constant section; Bayer's snap-fi
   force    P = (b * t^2 / 6) * E * e / L  b width; force goes with t squared
   mating   W = P * (mu + tan a) / (1 - mu * tan a)
   Rules of thumb while sketching (check with calculate): L at least 5 x t, undercut 0.5 to 1.5 mm for a hand-sized
-  cover, root fillet at least half of t, width 4 to 10 mm. craft.cantilever_snap checks e against allow_strain
-  (2 % by default, a rule of thumb for printed PLA and PETG along the layers, and labelled heuristic).
+  cover, root fillet at least half of t, width 4 to 10 mm. craft.cantilever_snap checks e against the material's
+  permissible strain when you pass material= (the same rule as calculate: half the elongation at break, 60 % of it
+  for a joint opened often), else allow_strain, else 2 % (labelled heuristic). Leave length out and it sizes the
+  beam to that strain.
 
 THE HELPERS (each returns a Mech: ["name"] is a solid or a dimension, .dims, .checks, .derived(feature))
-  craft.cantilever_snap(length=12, thickness=1.6, width=6, undercut=0.8, lead_angle=30, return_angle=90,
-                        allow_strain=0.02)        ["hook"]: beam along +Z from z = 0, lip toward +X, centred on Y
+  craft.cantilever_snap(length=None, thickness=1.6, width=6, undercut=0.8, lead_angle=30, return_angle=90,
+                        material="PETG", use="frequent", clearance=None, process="fdm", root_r=None)
+                                                  ["hook"]: beam along +Z from z = 0, lip toward +X, centred on Y,
+                                                  root fillets (half t) on both faces at z = 0. dims: strain,
+                                                  allowed_strain (with its source), length_for_strain, engagement
+                                                  (undercut less the catch clearance; WARN under 0.5 mm)
+  craft.lip_joint(width, length, wall, corner_r=, clearance=None)   a box and its lid, two case halves: the lip
+                                                  for the lower rim, the rebate cutter for the upper; locates the
+                                                  lid so the snaps only hold it
+  craft.clearance("snap" | "lip" | "slide" | "pin", process, material)   the gap per side every helper defaults to
   craft.annular_snap(d=20, undercut=0.4, height=8, wall=1.6, lead_angle=30, clearance=0.1, allow_strain=0.03)
                                                   ["male"] bead and ["groove_cutter"]; the female ring must stretch
   craft.detent(ball_d=3, depth=0.8, clearance=0.1)   the bump for one part, the dimple cutter for the other

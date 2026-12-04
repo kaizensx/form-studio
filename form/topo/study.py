@@ -29,6 +29,7 @@ iteration (frames.json) for the window to play.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import threading
 import time
@@ -267,19 +268,39 @@ def _reconstruct(st, p: dict, sid: str, res: dict, cancelled) -> dict:
     # a generous corner radius: a sharp or tight pocket corner raises the stress there and takes the strength study
     # many refinements (measured: at a fifth of this radius it did not converge inside its limits)
     fillet = round(max(0.5, min(0.4 * s["rmin_mm"], 4.0)), 2)
-    ops, summary = emit.ops_for(layout, layout["grid"], fillet, s["rmin_mm"])
-    out.update({"ops": ops, "summary": summary, "features": [o["feature"] for o in ops if "feature" in o],
-                "parameters": {o["param"]["key"]: o["param"]["default"] for o in ops if "param" in o},
-                "canonical": c["mode"]})
-    try:
-        pv = modelling.preview(st, p, ops)
-    except Exception as e:                               # noqa: BLE001 - a fit that does not build is a failed fit
-        out["why"] = f"The pockets could not be built: {e}"
-        return out
-    if not pv.get("ok"):
-        out["why"] = f"The pockets could not be built: {pv.get('refused')}"
-        out["build_log"] = pv.get("build_log")
-        return out
+    # a pocket that cuts a member through (on a thin part a pocket's outline can cross a whole web) leaves the part
+    # in pieces and the build refuses it: that pocket is left out, said in the record, and the rest are built
+    # again, so one pocket does not cost the whole layout (measured: a 5 mm braced bracket lost all four pockets
+    # to one that split the arm)
+    pockets = list(layout["pockets"])
+    dropped = []
+    for _attempt in range(len(pockets)):
+        lay = {**layout, "pockets": pockets}
+        ops, summary = emit.ops_for(lay, layout["grid"], fillet, s["rmin_mm"])
+        out.update({"ops": ops, "summary": summary, "features": [o["feature"] for o in ops if "feature" in o],
+                    "parameters": {o["param"]["key"]: o["param"]["default"] for o in ops if "param" in o},
+                    "canonical": c["mode"]})
+        try:
+            pv = modelling.preview(st, p, ops)
+        except Exception as e:                           # noqa: BLE001 - a fit that does not build is a failed fit
+            pv = {"ok": False, "refused": str(e)}
+        if pv.get("ok"):
+            break
+        why = str(pv.get("refused") or "")
+        bad = re.search(re.escape(emit.PREFIX) + r"(\d+)", why)
+        k = int(bad.group(1)) - 1 if bad else -1
+        if not 0 <= k < len(pockets) or len(pockets) == 1:
+            out["why"] = f"The pockets could not be built: {why}"
+            out["build_log"] = pv.get("build_log")
+            if dropped:
+                out["pockets_left_out"] = dropped
+            return out
+        dropped.append({"outline_points": len(pockets[k].get("outline") or []),
+                        "area_mm2": pockets[k].get("area_mm2"), "why": why[:300]})
+        pockets = pockets[:k] + pockets[k + 1:]
+    if dropped:
+        out["pockets_left_out"] = dropped
+        out["summary"] = summary + f"; {len(dropped)} pocket{'s' if len(dropped) > 1 else ''} left out (it cut a member through)"
     vol0, vol1 = pv["volume_mm3"]["before"], pv["volume_mm3"]["after"]
     out["built"] = {"volume_mm3": vol1, "volume_fraction": round(vol1 / vol0, 4), "volume_before_mm3": vol0,
                     "faces": pv.get("faces"), "evidence": "computed (B-rep)"}

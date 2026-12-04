@@ -2144,7 +2144,9 @@ def build() -> MCPServer:
         """Verify a design before you say it is done: one call. Waits up to wait_s for the head revision's exports,
         checks and proof sheet (starting them when nothing has run), then returns done (true or false) and every open
         item with what to do: a FAIL, checks that have not run, a proof row UNPROVEN or still being measured, a
-        skipped feature, a craft fallback, missing or stale exports, a check that timed out, a missing critique.
+        skipped feature, a craft fallback, missing or stale exports, a check that timed out, a missing critique, and
+        what a complete product needs (completeness: parts that rest on each other with no joint, a fit sized to its
+        mating part with no clearance, a knob or handle with no grip).
         While done is false, say each open item in your reply (or fix it) and do not call the design done."""
         st = studio()
         t0 = time.time()
@@ -2166,6 +2168,16 @@ def build() -> MCPServer:
         d = await _run(digest, st, project)
         checks = [c for c in d.get("checks") or [] if not str(c).startswith("PASS")]
         proof = d.get("proof") or {}
+        # a complete product (form/selfcheck.py): parts that touch with no joint, a fit with no clearance, a knob
+        # with no grip. Open until fixed or said
+        from . import selfcheck
+        try:
+            more = await _run(selfcheck.for_project, st, await _run(st.load, project))
+        except Exception:                                # noqa: BLE001 - the self-check never blocks verify
+            more = []
+        if more:
+            d = {**d, "done": False, "open": list(d["open"]) + [{"kind": "completeness", "text": f"{x['text']} {x['fix']}"}
+                                                              for x in more]}
         out = {"done": d["done"], "open": d["open"], "project": project, "verdict": d.get("verdict"), "head": d.get("head"),
                "checks_not_passing": checks,
                **({"proof": {"summary": proof.get("summary"),

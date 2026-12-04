@@ -4088,9 +4088,11 @@
 "wall",
 "lead_angle",
 "clearance",
-"allow_strain"
+"allow_strain",
+"process",
+"material"
 ],
-"pos": 7
+"pos": 9
 }
 },
 "assemble": {
@@ -4217,9 +4219,14 @@
 "undercut",
 "lead_angle",
 "return_angle",
-"allow_strain"
+"allow_strain",
+"material",
+"use",
+"clearance",
+"process",
+"root_r"
 ],
-"pos": 7
+"pos": 12
 }
 },
 "check_sections": {
@@ -4244,6 +4251,18 @@
 "label"
 ],
 "pos": 4
+}
+},
+"clearance": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"kind",
+"process",
+"material"
+],
+"pos": 3
 }
 },
 "coaxial_error": {
@@ -4340,9 +4359,11 @@
 "width",
 "height",
 "angle",
-"clearance"
+"clearance",
+"process",
+"material"
 ],
-"pos": 5
+"pos": 7
 }
 },
 "emboss_cells": {
@@ -4782,6 +4803,23 @@
 "pos": 6
 }
 },
+"lip_joint": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"width",
+"length",
+"wall",
+"height",
+"corner_r",
+"clearance",
+"process",
+"material"
+],
+"pos": 8
+}
+},
 "living_hinge": {
 "kind": "function",
 "sig": {
@@ -5059,9 +5097,12 @@
 "clearance",
 "leaf_w",
 "leaf_t",
-"gap"
+"gap",
+"process",
+"material",
+"root_r"
 ],
-"pos": 8
+"pos": 11
 }
 },
 "plane_on_path": {
@@ -5448,6 +5489,22 @@
 "inward"
 ],
 "pos": 4
+}
+},
+"shell_lip": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"inset",
+"wall",
+"parting_z",
+"height",
+"clearance",
+"process",
+"material"
+],
+"pos": 7
 }
 },
 "skin_from_sections": {

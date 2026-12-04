@@ -1275,6 +1275,10 @@ def run(st, pid: str, notes: str = "", reads_as: str = "", product_class_id: str
         f.write_bytes(png)
     purpose = purpose_mod.of(p)
     items = checklist(metrics, plan, purpose, reads_as)
+    from . import selfcheck                            # a complete product: joints, clearances, a grip
+    for fd in selfcheck.for_project(st, p, parts=int(metrics.get("solids") or 1)):
+        items.append({"question": f"Is it a complete product ({fd['id']})?", "attention": True,
+                      "why": fd["text"] + " " + fd["fix"]})
     try:
         from . import appearance
         zones = appearance.declared(st.recipe(p), st.rev(p)["values"])

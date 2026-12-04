@@ -9,7 +9,8 @@ Modules (each also importable on its own, e.g. `from form.craft import mechanism
   surfaces    superellipse / spline profiles, loft_sections, sweep_spline, revolve_profile, shell, safe_fillet,
               variable_fillet, thicken, faces_at, made_by (what the last operation made, instead of edges()[3]), cut
               and fuse (booleans with fuzzy fallbacks)
-  mechanisms  pin_hinge, living_hinge, cantilever_snap, annular_snap, bayonet, dovetail, detent, ratchet, cam,
+  mechanisms  clearance (by process and material), pin_hinge, living_hinge, cantilever_snap, lip_joint and shell_lip
+              (the joint between two shells), annular_snap, bayonet, dovetail, detent, ratchet, cam,
               four_bar, four_bar_pose, link, link_between, gear_train, planetary (gears via form.parts)
   fits        ISO 286 iso_fit("H7/g6", d), shaft_limits, hole_limits, bearing_fit
   structure   rib, rib_grid, gusset, boss_array, lattice
@@ -58,7 +59,8 @@ _LAZY = {
     "surfaces": ("superellipse", "spline_profile", "polygon_profile", "superellipse_face", "section_at", "plane_on_path",
                  "loft_sections", "sweep_spline", "revolve_profile", "faces_at", "made_by", "shell", "safe_fillet",
                  "variable_fillet", "thicken", "cut", "fuse"),
-    "mechanisms": ("Mech", "overlap", "pin_hinge", "living_hinge", "cantilever_snap", "annular_snap", "bayonet",
+    "mechanisms": ("Mech", "overlap", "clearance", "pin_hinge", "living_hinge", "cantilever_snap", "lip_joint", "shell_lip",
+                   "annular_snap", "bayonet",
                    "dovetail", "detent", "ratchet", "cam", "link", "link_between", "four_bar", "four_bar_pose",
                    "gear_train", "planetary"),
     "fits": ("iso_fit", "shaft_limits", "hole_limits", "bearing_fit"),

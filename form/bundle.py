@@ -42,6 +42,16 @@ MAX_FILES = 20_000
 SOURCE_RE = re.compile(r"[0-9a-f]{16}\.(py|scad)")
 CID_RE = re.compile(r"[0-9a-f]{12}")
 SKIP_SUFFIX = (".tmp", ".bak")
+CONV_TOP = ("meta.json", "events.jsonl", "now.json")   # a conversation's own files
+CONV_DIRS = ("files", "calls")                         # attachments; the stored tool calls a reply can retry
+
+
+def conv_file_ok(rest: tuple) -> bool:
+    """A file of a conversation folder that an archive carries: export writes only these and import accepts them,
+    so an archive Form Studio wrote is always one it reads."""
+    if len(rest) == 1:
+        return rest[0] in CONV_TOP
+    return len(rest) == 2 and rest[0] in CONV_DIRS and not rest[1].startswith(".") and not rest[1].endswith(SKIP_SUFFIX)
 
 
 class BundleError(ValueError):
@@ -93,7 +103,7 @@ def export_project(st, pid: str, out: Path | None = None, conversations: bool = 
             for c in convs:
                 cd = Conversations(st.root).dir(c["id"])
                 for f in sorted(cd.rglob("*")):
-                    if f.is_file() and not f.is_symlink() and not f.name.endswith(SKIP_SUFFIX):
+                    if f.is_file() and not f.is_symlink() and conv_file_ok(f.relative_to(cd).parts):
                         z.write(f, f"conversations/{c['id']}/" + f.relative_to(cd).as_posix())
     tmp.replace(out)
     return out
@@ -206,7 +216,7 @@ def import_bytes(st, data: bytes) -> dict:
             if len(pp.parts) < 3 or not CID_RE.fullmatch(pp.parts[1]):
                 raise BundleError("The archive has a conversation with an unexpected name.", i.filename[:120])
             rest = pp.parts[2:]
-            if not (rest in (("meta.json",), ("events.jsonl",)) or (rest[0] == "files" and len(rest) == 2)):
+            if not conv_file_ok(rest):
                 raise BundleError("The archive has an unexpected file in a conversation.", i.filename[:120])
             convs.setdefault(pp.parts[1], {})["/".join(rest)] = i
     for cid, files in convs.items():
