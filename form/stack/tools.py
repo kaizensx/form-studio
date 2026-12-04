@@ -12,11 +12,11 @@ from mcp.server.mcpserver import Context
 from . import AN, FIELDS, StackError, _serr, compute, define, definitions, listing, run, stored
 
 
-def call(st, project: str, a=None, b=None, save: bool = False, stack: str = "", **opts) -> dict:
+def call(st, project: str, a=None, b=None, save: bool = False, stack: str = "", on_progress=None, **opts) -> dict:
     try:
         p = st.load(project)
         if stack and a is None and b is None:
-            return run(st, project, stack)
+            return run(st, project, stack, on_progress=on_progress)
         if a is None or b is None:
             raise StackError("Pick the two faces of the gap: a and b.",
                              'a={"at": [x, y, z]} (a point on the face, as built; add "part" and "frame": "assembled" '
@@ -24,8 +24,8 @@ def call(st, project: str, a=None, b=None, save: bool = False, stack: str = "", 
         d = {k: v for k, v in {"a": a, "b": b, **opts}.items() if v is not None and k in FIELDS}
         if save:
             sd = define(st, project, d, sid=stack)
-            return {**run(st, project, sd["id"]), "saved": sd["id"]}
-        return compute(st, p, **{k: v for k, v in d.items()})
+            return {**run(st, project, sd["id"], on_progress=on_progress), "saved": sd["id"]}
+        return compute(st, p, **{k: v for k, v in d.items()}, on_progress=on_progress)
     except StackError as e:
         raise _serr(e) from None
 
@@ -53,7 +53,7 @@ def read(st, project: str, stack: str = "") -> dict:
         raise _serr(e) from None
 
 
-def register_tools(mcp, studio, run_async, RO, RW, origin) -> None:
+def register_tools(mcp, studio, run_async, RO, RW, origin, progress_reporter=None) -> None:
     @mcp.tool(annotations=RW)
     async def tolerance_stack(project: str, a: dict | None = None, b: dict | None = None,
                               direction: list[float] | None = None, tolerances: dict | None = None,
@@ -80,9 +80,10 @@ def register_tools(mcp, studio, run_async, RO, RW, origin) -> None:
         assumed), thermal, and draw (the loop's faces and segments for the viewport). save=True keeps it with the
         design (the Bench entry 'stack'); stack= alone runs a kept one for the head."""
         st = studio()
+        prog = progress_reporter(st, project, ctx) if progress_reporter else None
         return lean(await run_async(call, st, project, a, b, save, stack, direction=direction, tolerances=tolerances,
                                dist=dist, spec=spec, t_min=t_min, t_max=t_max, alpha=alpha, samples=samples, seed=seed,
-                               params=params, exclude=exclude, name=name))
+                               params=params, exclude=exclude, name=name, on_progress=prog))
 
     @mcp.tool(annotations=RO)
     async def get_tolerance_stack(project: str, stack: str = "") -> dict:

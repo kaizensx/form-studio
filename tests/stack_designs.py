@@ -123,3 +123,53 @@ class Design(Recipe):
                                Part("cover", "Cover", (25, 135, v["cover_t"] / 2), move=(0, -120, t + ph))],
                         mates=[Mate("ramp", "base", "contact"), Mate("cover", "base", "contact")])
 '''
+
+
+# Features, as an agent writes a mechanism: a plate with a bearing seat, a shaft that sits in it, and a gear after them
+# that is slow to build (a real involute gear pair) and on no loop. The gap from the shaft's tip down to the plate's top
+# face, along z: gap = plate_t - (plate_t - seat_depth + shaft_l) = seat_depth - shaft_l.
+SHAFT_GEAR = '''from build123d import Align, Box, Cylinder, Pos
+from form import craft, parts
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Assembly, Mate, Param, Part
+
+MIN_Z = (Align.CENTER, Align.CENTER, Align.MIN)
+
+
+class Design(FeatureDesign):
+    title = "Plate, shaft and gear"
+    summary = "A seat, a shaft in it and a slow gear on no loop, for the stack-up tests."
+    params = [
+        Param("plate_t", "Plate thickness", 8, 4, 12, 0.1, "mm", "form", "plate"),
+        Param("seat_depth", "Seat depth", 3, 1, 5, 0.1, "mm", "interface", "seat"),
+        Param("shaft_l", "Shaft length", 20, 10, 40, 0.1, "mm", "form", "shaft"),
+        Param("gear_t", "Gear thickness", 6, 3, 10, 0.1, "mm", "form", "gear"),
+    ]
+
+    @feature("Plate", parts=1)
+    def plate(self, v, body):
+        return craft.parts(plate=Box(40, 30, v["plate_t"], align=MIN_Z))
+
+    @feature("Seat", role="interface")
+    def seat(self, v, body):
+        P = craft.named_parts(body)
+        P["plate"] = P["plate"] - Pos(0, 0, v["plate_t"] - v["seat_depth"]) * Cylinder(3, 10, align=MIN_Z)
+        return craft.parts(**P)
+
+    @feature("Shaft", parts=1)
+    def shaft(self, v, body):
+        return craft.parts(**craft.named_parts(body), shaft=Pos(60, 0, 0) * Cylinder(2.9, v["shaft_l"], align=MIN_Z))
+
+    @feature("Gears", parts=2)
+    def gears(self, v, body):
+        gp = parts.gear_pair(1.0, 24, 40, thickness=v["gear_t"], bore_a=5.0, bore_b=5.0)
+        return craft.parts(**craft.named_parts(body), gear_a=Pos(120, 0, 0) * gp.a.shape,
+                           gear_b=Pos(200, 0, 0) * gp.b.shape)
+
+    def assembly(self, v):
+        z = v["plate_t"] - v["seat_depth"]
+        return Assembly(parts=[Part("plate", "Plate", (0, 10, 0.5)),
+                               Part("shaft", "Shaft", (60, 0, 1), move=(-60, 0, z)),
+                               Part("gear_a", "Gear A", (120, 0, 0.5)), Part("gear_b", "Gear B", (200, 0, 0.5))],
+                        mates=[Mate("shaft", "plate", "contact")])
+'''

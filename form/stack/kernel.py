@@ -23,11 +23,19 @@ them, with the sensitivity of every link to every parameter:
    axis, nearest to where it was in its part. ``d link / d parameter`` per part: a parameter that sizes two parts is
    two contributors, because each part is made on its own. Angles and any other geometry are handled the same way,
    because the derivative is taken on the real rebuild, not on a formula.
+5. **Only what the loop needs is rebuilt.** A design written as features (a FeatureDesign whose parts are named,
+   craft.parts) is rebuilt up to the last feature that makes a face of a part on the loop: the gears and screws after
+   the shafts are not built again for every nudge (each of them a minute on a gearbox). The parts' placement still
+   comes from the whole design's assembly() at the nudged values. This is proven first: the short rebuild at the
+   design's own values must give the loop's links exactly, else every nudge rebuilds the whole design as before.
+   Nudges stop when the next rebuild would not finish inside the time budget (each is timed), and the op reports
+   where it is (form/kernel.py report).
 """
 from __future__ import annotations
 
 import heapq
 import math
+import re
 import time
 
 import numpy as np
@@ -428,13 +436,136 @@ def _face_mesh(face, tol: float = 0.05) -> dict | None:
     return m
 
 
+# ---- rebuilding only what the loop needs ---------------------------------------------------------------------------
+TRUNC_EXACT = 1e-7       # mm: a short rebuild at the design's own values must give every link to this
+
+
+def _names(shape) -> list | None:
+    """[(solid, name)] of a craft.parts() result (its part names, else its solids' labels), or None."""
+    try:
+        own = list(shape.solids())
+    except Exception:                                    # noqa: BLE001
+        return None
+    names = list(getattr(shape, "part_names", None) or [])
+    if len(names) != len(own):
+        names = [getattr(x, "label", "") or "" for x in own]
+    if not all(names) or len(set(names)) != len(names):
+        return None
+    return list(zip(own, names))
+
+
+def _truncation(recipe, model, L) -> dict | None:
+    """How a nudge can rebuild less: {"n": features to build, "upto": the last one, "names": {part: solid name}}, or
+    None when the whole design must be rebuilt (not a FeatureDesign, unnamed parts, or the loop's parts are made by
+    the last feature anyway)."""
+    steps = list(getattr(type(recipe), "_form_steps", None) or [])
+    if len(steps) < 2 or L["spec"] is None:
+        return None
+    named = _names(model["shape"])
+    if named is None:
+        return None
+    by_hash = {hash(sol): name for sol, name in named}
+    names, last = {}, -1
+    for pid in L["chain"]:
+        part = next((p for p in L["parts"] if p["id"] == pid), None)
+        name = by_hash.get(hash(part["printed"])) if part is not None else None
+        if name is None:
+            return None
+        names[pid] = name
+        for fp in part["pfaces"]:
+            feat = L["owner"].get(hash(fp), (-1, None))[1]
+            if feat is None:                             # a face too small to mesh: no feature, never on the loop
+                continue
+            if feat not in steps:
+                return None                              # made by something that is not a feature: rebuild all
+            last = max(last, steps.index(feat))
+    if last < 0 or last >= len(steps) - 1:
+        return None
+    return {"n": last + 1, "upto": steps[last], "of": len(steps), "names": names, "left_out": steps[last + 1:]}
+
+
+_SHORT: dict = {}         # a short rebuild's solid (by its hash) -> (face owners, named solids): attributed once
+
+
+def _short_rows(recipe_id: str, vals: dict, tr: dict, chain: list) -> tuple:
+    """(parts, owner) of the loop's parts from the design built up to tr["upto"] at vals, placed by the whole design's
+    assembly() at vals: what _parts gives for the full rebuild, for those parts only."""
+    from .. import assembly as asm, featureprog, kernel
+    from ..recipes import resolve
+    recipe = resolve(recipe_id)
+    v = recipe.validate(vals)
+    featureprog.begin()
+    with featureprog.upto(recipe, tr["n"]):
+        stages = recipe.build(v)
+    final = stages[-1].shape
+    got = _SHORT.get(hash(final))                        # every feature from its checkpoint: the same solid as
+    if got is None:                                      # before, attributed already
+        feats, _tess = kernel._attribute(final, stages, kernel.ATTR_TOL)
+        faces = list(final.faces())
+        got = ({hash(f): (i, feats[i]) for i, f in enumerate(faces) if feats[i] is not None},
+               {name: sol for sol, name in (_names(final) or [])})
+        if len(_SHORT) >= 8:
+            _SHORT.pop(next(iter(_SHORT)))
+        _SHORT[hash(final)] = got
+    owner, named = got
+    spec = type(recipe).assembly(recipe, v) if hasattr(type(recipe), "assembly") else None   # the class's: a short
+    specs = {p.id: p for p in spec.parts} if spec is not None else {}                          # build turns it off
+    rows = []
+    for pid in chain:
+        sol = named.get(tr["names"][pid])
+        if sol is None or (spec is not None and pid not in specs):
+            raise LoopError(f"the short rebuild has no part {tr['names'][pid]}")
+        pt = specs.get(pid)
+        placed = asm._loc_part(pt) * sol if pt is not None else sol    # no assembly(): parts sit where they are made
+        bb = sol.bounding_box()
+        rows.append({"id": pid, "label": pt.label if pt else pid, "printed": sol, "placed": placed,
+                     "material": pt.material if pt else "",
+                     "pfaces": list(sol.faces()), "faces": list(placed.faces()),
+                     "lo": np.array([bb.min.X, bb.min.Y, bb.min.Z])})
+    return rows, owner
+
+
+_READ = re.compile(r"""\bv\s*(?:\[\s*|\.get\(\s*)["']([A-Za-z_]\w*)["']""")
+
+
+def _order(recipe, L, keys: list) -> list:
+    """The parameters in the order to nudge them while the budget lasts: first the ones the code of the features that
+    made the loop's faces reads (v["shaft_d"] in the shafts feature), then the ones any feature up to the last loop
+    part or setup() reads, then the rest. Only the order: every parameter is still nudged if there is time."""
+    from .. import featureprog
+    try:
+        codes = featureprog.feature_codes(type(recipe))
+        setup = featureprog.setup_code(type(recipe))
+    except Exception:                                    # noqa: BLE001 - a Recipe class: as given
+        return list(keys)
+    steps = list(getattr(type(recipe), "_form_steps", None) or [])
+    own = {r.get("feature") for pair in L["faces_of"].values() for r in pair} | {L["A"].get("feature"), L["B"].get("feature")}
+    first = set().union(*[_READ.findall(codes.get(f) or "") for f in own if f])
+    last = max([steps.index(f) for f in own if f in steps] or [len(steps) - 1])
+    second = set().union(*[_READ.findall(codes.get(f) or "") for f in steps[:last + 1]], _READ.findall(setup or ""))
+    rank = {k: (0 if k in first else 1 if k in second else 2, i) for i, k in enumerate(keys)}
+    return sorted(keys, key=lambda k: rank[k])
+
+
+def _relinks(rows, owner, queries, chain, n) -> list:
+    fo = {}
+    for pid, (qe, qx) in queries.items():
+        e, x = _refind(rows, owner, qe), _refind(rows, owner, qx)
+        if e is None or x is None:
+            raise LoopError(f"a face of {pid} on the loop was not found again")
+        fo[pid] = (e, x)
+    return _links(chain, fo, n)
+
+
 def op_stack_loop(key, recipe_id, values, a, b, direction=None, params=None, budget_s: float = 90.0, tol: float = 0.1):
     """The loop of the gap between faces a and b, and d(link)/d(parameter) for every part on it.
 
     params: {key: step}: the parameters to nudge (central differences, ± step). Returns plain data (no OCCT)."""
     from .. import kernel
     from ..recipes import resolve
+    kernel.report("Loading the assembly", 0.0, force=True)
     model = kernel._get_near(key, recipe_id, values, tol)
+    kernel.report("Finding the loop", 0.0, force=True)
     try:
         L = _loop(model, a, b, direction)
     except LoopError as e:
@@ -460,9 +591,38 @@ def op_stack_loop(key, recipe_id, values, a, b, direction=None, params=None, bud
     v0 = recipe.validate(values)
     specs = {s.key: s for s in recipe.params}
     t0 = time.perf_counter()
-    for k, h in (params or {}).items():
-        if time.perf_counter() - t0 > budget_s:
-            out["skipped"][k] = "time budget reached"
+    todo = {k: (params or {})[k] for k in _order(recipe, L, list(params or {}))}
+    # the short rebuild, proven at the design's own values before any nudge trusts it
+    tr = _truncation(recipe, model, L) if todo else None
+    if tr is not None:
+        kernel.report(f"Checking a rebuild up to {tr['upto']} against the loop", 0.0, force=True)
+        try:
+            rows, ow = _short_rows(recipe_id, v0, tr, L["chain"])
+            same = _relinks(rows, ow, queries, L["chain"], n)
+            bad = max(abs(p - q) for p, q in zip(same, L["links"]))
+            if bad > TRUNC_EXACT:
+                raise LoopError(f"its links differ by {bad:.3g} mm")
+            out["rebuild"] = {"upto": tr["upto"], "features": tr["n"], "of": tr["of"], "left_out": tr["left_out"],
+                              "proven": f"the links at the design's own values agree within {TRUNC_EXACT:g} mm"}
+        except Exception as e:  # noqa: BLE001 - not proven: every nudge rebuilds the whole design
+            out["rebuild"] = {"upto": None, "why": f"the short rebuild was not used: {type(e).__name__}: {e}"[:200]}
+            tr = None
+
+    def nudged(vals):
+        if tr is not None:
+            rows_, ow_ = _short_rows(recipe_id, vals, tr, L["chain"])
+        else:
+            m = kernel._build(recipe_id, vals, 0.5)
+            rows_, _, ow_ = _parts(m)
+        return _relinks(rows_, ow_, queries, L["chain"], n)
+
+    builds = sum(2 for _ in todo)
+    done, each = 0, 0.0                                   # rebuilds made, the slowest one's seconds
+    for k, h in todo.items():
+        used = time.perf_counter() - t0
+        if used > budget_s or (each and used + 2 * each > budget_s):
+            out["skipped"][k] = (f"time budget reached ({budget_s:g} s; each rebuild takes about {each:.0f} s)"
+                                 if each else "time budget reached")
             continue
         if k not in v0 or not isinstance(v0[k], (int, float)):
             out["skipped"][k] = "not a numeric parameter"
@@ -478,18 +638,15 @@ def op_stack_loop(key, recipe_id, values, a, b, direction=None, params=None, bud
         for s in steps:
             vals = dict(v0)
             vals[k] = base + s
+            kernel.report(f"Rebuilding with {k} {'+' if s > 0 else '−'}{abs(s):g}: rebuild {done + 1} of {builds}",
+                          done / max(builds, 1), force=True)
+            tb = time.perf_counter()
             try:
-                m = kernel._build(recipe_id, vals, 0.5)
-                ps, _, ow = _parts(m)
-                fo = {}
-                for pid, (qe, qx) in queries.items():
-                    e, x = _refind(ps, ow, qe), _refind(ps, ow, qx)
-                    if e is None or x is None:
-                        raise LoopError(f"a face of {pid} on the loop was not found again")
-                    fo[pid] = (e, x)
-                got[s] = _links(L["chain"], fo, n)
+                got[s] = nudged(vals)
             except Exception as e:  # noqa: BLE001 - a nudge that fails proves nothing; say why
                 got[s] = f"{type(e).__name__}: {e}"[:200]
+            done += 1
+            each = max(each, time.perf_counter() - tb)
         bad = [g for g in got.values() if isinstance(g, str)]
         if bad:
             out["skipped"][k] = "the rebuild with it nudged failed: " + bad[0]

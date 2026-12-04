@@ -232,6 +232,28 @@ async def _run(fn, *a, **kw):
     return await anyio.to_thread.run_sync(call)
 
 
+def _progress_reporter(st, project: str | None, ctx, kind: str = "look", every_s: float = 3.0):
+    """on_progress for a long kernel op ({"text", "fraction"}, form/kernel.py report): the MCP client's progress
+    notification for each, and a line in the activity log at most every every_s (what the app and agents read)."""
+    said = [0.0]
+
+    def progress(d):
+        if not isinstance(d, dict) or d.get("kind") not in (None, "op_progress") or not d.get("text"):
+            return
+        if time.time() - said[0] >= every_s:
+            said[0] = time.time()
+            try:
+                st.activity(project, kind, str(d["text"])[:300], by="engine", fraction=d.get("fraction"))
+            except Exception:                         # noqa: BLE001 - a log line never breaks the work
+                pass
+        if ctx is not None:
+            try:
+                anyio.from_thread.run(ctx.report_progress, float(d.get("fraction") or 0.0), 1.0, str(d["text"]))
+            except Exception:                         # noqa: BLE001
+                pass
+    return progress
+
+
 def _file_arg(arg: str) -> Path | None:
     """project_or_file: the file it names (quotes and file:// taken off), None for a project id. A path that is not
     there is refused as a missing file, never looked up as a project ("Unknown project." would hide the typo)."""
@@ -3602,9 +3624,11 @@ def build() -> MCPServer:
         Every result is `computed` on the stated tessellation and says what it does not tell you; repeat that caveat."""
         st = studio()
         from . import analysis
+        prog = _progress_reporter(st, project, ctx)
+
         def go():
             p = st.load(project)
-            r = analysis.run_map(st, p, map, rev, pull=pull, min_draft=min_draft)
+            r = analysis.run_map(st, p, map, rev, pull=pull, min_draft=min_draft, on_progress=prog)
             cache = st.dir(p["id"]) / "artifacts" / "analysis"
             dk = f"-{r['draft']['pull']}-{r['draft']['min_deg']:g}" if map == "draft" else ""
             f = cache / f"{map}{dk}-{st.keys(p, r['rev'])['geometry']}-{p['orientation'].replace(':', '_').replace(',', '_')}-{view}-v{analysis.ANALYSIS_VERSION}.png"
@@ -4477,7 +4501,7 @@ def build() -> MCPServer:
     from .topo import tools as topo_tools     # topology optimisation as features: topology_optimise, get_topology,
     topo_tools.register_tools(mcp, studio, _run, RO, RW, _origin)      # apply_topology (form/topo)
     from .stack import tools as stack_tools   # tolerance stack-up from the assembly: tolerance_stack, get_tolerance_stack
-    stack_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
+    stack_tools.register_tools(mcp, studio, _run, RO, RW, _origin, progress_reporter=_progress_reporter)
     from .lattice import tools as lattice_tools   # lattices and TPMS infill: lattice_properties, lattice_fill (form/lattice)
     lattice_tools.register_tools(mcp, studio, _run, RO, RW, _origin)
     from .linkage import tools as linkage_tools   # four-bar synthesis: linkage_synthesis (form/linkage)

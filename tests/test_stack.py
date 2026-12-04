@@ -21,7 +21,7 @@ from form import config, materials, stack  # noqa: E402
 from form import material_library as ml  # noqa: E402
 from form.stack import analysis as AN  # noqa: E402
 from form.studio import Studio, StudioError  # noqa: E402
-from stack_designs import BOX_LID_SCREW, PIN, RAMP  # noqa: E402
+from stack_designs import BOX_LID_SCREW, PIN, RAMP, SHAFT_GEAR  # noqa: E402
 
 # the screw's tip, as built (the screw stands on its tip at x = 100), and the floor of the pilot hole (z = 20 - 12)
 TIP, FLOOR = {"at": [100, 0, 0], "part": "screw"}, {"at": [0, 0, 8]}
@@ -266,6 +266,103 @@ class Assembled(unittest.TestCase):
 
 
 StackErrorOrStudio = (stack.StackError, StudioError)
+
+
+class ShortRebuilds(unittest.TestCase):
+    """A stack's nudges rebuild the design only up to the last feature that makes a part on the loop. A real session
+    timed out twice on a gearbox (shaft, bearing, housing: every nudge rebuilt three gears and four screws, a minute
+    each). Here a slow gear pair comes after the shaft: the short rebuilds give exactly the full rebuilds' answer, in a
+    fraction of their time (measured against each other in this process, so any machine)."""
+    A, B = {"at": [60, 0, 20], "part": "shaft"}, {"at": [0, 10, 8], "part": "plate"}
+    STEPS = {"plate_t": 0.1, "seat_depth": 0.1, "shaft_l": 0.1, "gear_t": 0.1}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.st = Studio(config.load())
+        p = cls.st.load(cls.st.create_design("Shaft and gear", SHAFT_GEAR, purpose="model")["id"])
+        cls.p, cls.r = p, cls.st.rev(p)
+        cls.gk, cls.rid = cls.st.keys(p)["geometry"], cls.st.rid(p)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.st.kernel.stop()
+
+    def loop(self, budget_s=1e9, full=False, params=None):
+        import time
+        from form.stack import kernel as sk
+        keep = sk._truncation
+        if full:
+            sk._truncation = lambda *a, **k: None
+        try:
+            t = time.perf_counter()
+            out = sk.op_stack_loop(self.gk, self.rid, self.r["values"], self.A, self.B, [0, 0, 1],
+                                   params or self.STEPS, budget_s=budget_s)
+            return out, time.perf_counter() - t
+        finally:
+            sk._truncation = keep
+
+    def test_short_rebuilds_give_the_full_answer_faster(self):
+        full, t_full = self.loop(full=True)
+        short, t_short = self.loop()
+        self.assertEqual(short["rebuild"]["upto"], "shaft")
+        self.assertEqual(short["rebuild"]["left_out"], ["gears"])
+        self.assertIn("proven", short["rebuild"])
+        self.assertNotIn("rebuild", full)
+        self.assertEqual(short["chain"], ["shaft", "plate"])
+        self.assertAlmostEqual(short["gap"], 3 - 20, places=9)
+        self.assertEqual(set(short["sensitivity"]), set(full["sensitivity"]))
+        for k, row in full["sensitivity"].items():
+            for part, s in row["by_part"].items():
+                self.assertAlmostEqual(short["sensitivity"][k]["by_part"][part], s, places=9)
+        self.assertAlmostEqual(short["sensitivity"]["shaft_l"]["by_part"]["shaft"], -1, places=6)
+        self.assertAlmostEqual(short["sensitivity"]["seat_depth"]["by_part"]["plate"], 1, places=6)
+        self.assertLess(t_short, 0.5 * t_full, f"short {t_short:.1f} s, full {t_full:.1f} s")
+
+    def test_a_budget_stops_before_a_rebuild_that_would_not_fit(self):
+        out, _took = self.loop(budget_s=0.5, full=True)
+        done = set(out["sensitivity"])
+        self.assertEqual(len(done), 1)                      # the first parameter, before any rebuild was timed
+        for k in set(self.STEPS) - done:
+            self.assertIn("time budget reached", out["skipped"][k])
+            self.assertIn("each rebuild takes about", out["skipped"][k])
+
+    def test_it_says_where_it_is(self):
+        from form import kernel
+        seen = []
+        old, every = kernel.PROGRESS, kernel.REPORT_EVERY_S
+        kernel.PROGRESS, kernel.REPORT_EVERY_S = seen.append, 0.0
+        try:
+            self.loop(params={"shaft_l": 0.1})
+        finally:
+            kernel.PROGRESS, kernel.REPORT_EVERY_S = old, every
+        texts = [e["text"] for e in seen if e.get("kind") == "op_progress"]
+        self.assertIn("Finding the loop", texts)
+        self.assertTrue(any(t.startswith("Rebuilding with shaft_l +0.1: rebuild 1 of 2") for t in texts), texts)
+
+    def test_through_the_worker(self):
+        r = stack.compute(self.st, self.p, a=self.A, b=self.B, direction=[0, 0, 1], samples=20000)
+        self.assertEqual(r["rebuild"]["upto"], "shaft")
+        sens = {c["id"]: c["sensitivity"] for c in r["contributors"]}
+        self.assertAlmostEqual(sens["shaft:shaft_l"], -1, places=6)
+        self.assertAlmostEqual(sens["plate:seat_depth"], 1, places=6)
+        self.assertIn("gear_t", r["not_moving"])
+
+    def test_the_limit_is_sized_from_the_build_and_says_so(self):
+        t, why = stack.stack_limit(66.0, 120.0)
+        self.assertAlmostEqual(t, 66 + 132 + 90)            # a build, then two 66 s rebuilds overrun a 120 s budget
+        self.assertIn("66 s to build", why)
+        t2, _ = stack.stack_limit(5.0, 120.0)
+        self.assertAlmostEqual(t2, 5 + 120 + 90)
+        seen = {}
+        real = self.st.kernel.call
+        self.st.kernel.call = lambda op, timeout=60, **kw: seen.update(kw, timeout=timeout) or {}
+        try:
+            self.st._k("ping", timeout=42.0, p=self.p)
+            self.assertEqual(seen["_why"], "the fixed limit of this operation")    # not "sized from the build time"
+            self.st._k("ping", p=self.p)
+            self.assertNotEqual(seen["_why"], "the fixed limit of this operation")
+        finally:
+            self.st.kernel.call = real
 
 
 if __name__ == "__main__":
