@@ -8,7 +8,7 @@ The surface is a mesh body: a closed height field with one planar triangle betwe
 every sample, so what prints is the picture as sampled. Being a mesh, it is exported as STL and 3MF and never as
 STEP. (A bicubic B-spline through the same grid rings between the samples of a sharp-edged picture, by several per
 cent of the volume, and tessellates slowly; a picture is better served by its samples.)"""
-from build123d import Align, Solid
+from build123d import Align
 
 from form import makers
 from form.recipes.base import Feature, Param, Recipe, RecipeError, Stage
@@ -35,6 +35,7 @@ MAKE = {
 class Design(Recipe):
     title, summary = "Lithophane", "A picture as a height field on a framed plate: a lithophane or a relief."
     category, tags = "Makers", ("lithophane", "relief", "picture")
+    mesh = True                     # a mesh body: STL and 3MF, no STEP, no B-rep validity check (meaningless for it)
     params = [
         Param("width", "Width", 100, 20, 170, 1, "mm", "brief", "surface", "The picture's width; its height follows "
               "the picture's proportions."),
@@ -92,8 +93,7 @@ class Design(Recipe):
         ring = np.array(list(idx[0, :]) + list(idx[1:, -1]) + list(idx[-1, -2::-1]) + list(idx[-2:0:-1, 0]))
         q = np.roll(ring, -1)
         F += [np.stack([ring, q, q + n], 1), np.stack([ring, q + n, ring + n], 1)]
-        s = solid_from_mesh(V, np.vstack(F))
-        return s if s.volume > 0 else Solid(s.wrapped.Reversed())
+        return solid_from_mesh(V, np.vstack(F))          # oriented outward from its own signed volume
 
     def _body(self, v, framed: bool):
         import numpy as np
