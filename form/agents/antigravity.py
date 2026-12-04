@@ -289,7 +289,7 @@ class Antigravity(Adapter):
     id, label, cli = "antigravity", "Antigravity CLI (Google)", "agy"
     network_host = "cloudcode-pa.googleapis.com"
     install_hint = ("Install Antigravity CLI (agy), Google's agent for your Google account (AI Pro and Ultra plans), "
-                    "then run `agy` once in a terminal to sign in.")
+                    "then press Sign in.")
     verified = ("follows `agy --help` (1.5.23) and the Antigravity headless documentation; live runs checked the "
                 "stream up to the account's own error, not yet a full reply")
     images, cost = False, False
@@ -374,15 +374,17 @@ class Antigravity(Adapter):
             # the runs went to the account's own project), so none is named here
             return {"signed_in": True, "how": "Signed in to Antigravity CLI with a Google Cloud project."}
         return {"signed_in": False,
-                "how": "Not signed in. Run `agy` once in a terminal and sign in with your Google account."}
+                "how": "Not signed in. Press Sign in: a terminal window starts Antigravity CLI, where you sign in with "
+                       "your Google account."}
 
     def explain(self, error: str) -> dict | None:
         s = error or ""
         low = s.lower()
         if "not logged into antigravity" in low or "authentication required" in low or "not signed in" in low:
             return {"kind": "signin", "message": "Antigravity CLI is not signed in, so it cannot answer.",
-                    "hint": "Run `agy` once in a terminal and sign in with your Google account (Google AI Pro or Ultra), "
-                            "then send the message again."}
+                    "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window starts Antigravity "
+                            "CLI, where you sign in with your Google account (Google AI Pro or Ultra). Then send the "
+                            "message again."}
         if ("has not been used in project" in low or "it is disabled" in low or "service_disabled" in low) and "api" in low:
             link = re.search(r"https://console\.(?:developers|cloud)\.google\.com/\S+", s)
             proj = re.search(r"in project ([\w.:-]+)", s)

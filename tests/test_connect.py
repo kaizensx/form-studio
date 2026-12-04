@@ -226,7 +226,7 @@ class TestRun(unittest.TestCase):
         class P:
             returncode = 0
 
-            def communicate(self, timeout=None):
+            def communicate(self, input=None, timeout=None):
                 return out, ""
 
         with mock.patch.object(ad, "executable", return_value="/bin/gemini"):
@@ -238,7 +238,7 @@ class TestRun(unittest.TestCase):
         class Bad(P):
             returncode = 41
 
-            def communicate(self, timeout=None):
+            def communicate(self, input=None, timeout=None):
                 return "", "Please set an Auth method in your settings.json"
 
         with mock.patch.object(ad, "executable", return_value="/bin/gemini"):

@@ -185,6 +185,18 @@ class Claude(Adapter):
         self._AUTH[exe] = (time.time(), ans)
         return ans
 
+    def explain(self, error: str) -> dict | None:
+        # seen with Claude Code 2.1.312, never signed in: the stream's result says "Not logged in · Please run /login"
+        # (a command of its interactive mode, not of Form Studio)
+        s = (error or "").lower()
+        if "not logged in" in s or "please run /login" in s or "invalid api key" in s \
+                or "oauth token has expired" in s or "authentication_error" in s:
+            self._AUTH.clear()
+            return {"kind": "signin", "message": "Claude Code is not signed in, so it cannot answer.",
+                    "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window runs "
+                            "`claude auth login`. Then send the message again."}
+        return None
+
     def efforts(self, cfg, exe):
         m = re.search(r"--effort <level>.*?\(([a-z, \n]+)\)", help_text(exe), re.S)
         return [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []

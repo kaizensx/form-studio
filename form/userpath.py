@@ -261,7 +261,10 @@ def widen_process_path(force: bool = False) -> list[str]:
     were "not installed" in the chat although they work in a terminal. Adds, after the entries already there: the
     login shell's PATH (macOS, Linux), the user and machine PATH from the registry (Windows: a CLI installed after
     Form Studio started), npm's global folder and the known install folders. Nothing is removed or reordered; asked
-    once per process. Returns the folders added."""
+    once per process. Returns the folders added. FORM_NO_PATH_WIDEN=1 turns it off (tests that need a bare PATH, so
+    what is installed on the test machine is not found)."""
+    if os.environ.get("FORM_NO_PATH_WIDEN") == "1":
+        return []
     with _LOCK:
         if _WIDE.get("done") and not force:
             return []

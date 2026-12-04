@@ -586,6 +586,9 @@ class Journeys(unittest.TestCase):
     def test_chat_alive_light(self):         # the same on paper, in a 1280 x 800 window
         self.journey("chat_alive.py", size="1280x800", env_extra={"FORM_APPEARANCE": "light"})
 
+    def test_chat_signin(self):              # an agent that is not signed in: the error in plain words, Sign in on the card
+        self.journey("chat_signin.py")
+
     def test_ground(self):                   # the studio floor; the plate and the printer only where printing matters
         self.journey("ground.py")
 

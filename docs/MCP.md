@@ -30,7 +30,7 @@ the sign-in needs you), then checks again when the window closes or when you com
 | Agent | Sign-in command | How Form Studio tells it is signed in |
 |---|---|---|
 | Claude Code | `claude auth login` | `claude auth status`, or `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN` |
-| Codex | `codex login` | `~/.codex/auth.json` (`$CODEX_HOME`), or `OPENAI_API_KEY` |
+| Codex | `codex login` | `~/.codex/auth.json` (`$CODEX_HOME`), or `CODEX_API_KEY` (`codex exec` does not read `OPENAI_API_KEY`) |
 | Gemini CLI | `gemini`, then **Sign in with Google** (a Google AI Pro plan works), then `/quit` | `~/.gemini/oauth_creds.json`, an auth type in `~/.gemini/settings.json`, or `GEMINI_API_KEY` |
 | Qwen Code | `qwen`, then `/auth` | an auth type in `~/.qwen/settings.json`, or an API key |
 | OpenCode | `opencode auth login` | the providers it has connected |
@@ -38,6 +38,9 @@ the sign-in needs you), then checks again when the window closes or when you com
 | Cursor CLI | `cursor-agent login` | `CURSOR_API_KEY` (otherwise not readable: **Test** tells) |
 
 **Test** sends one short message with Form Studio's tools attached and shows the reply, or the agent's own error.
+When a message fails because the agent is not signed in, or its key was refused, the error card in the conversation
+has a **Sign in** button too. Gemini CLI runs in the conversation's own folder with that folder trusted for the run
+(`GEMINI_CLI_TRUST_WORKSPACE=true`), since a headless run cannot answer its trust prompt.
 
 ### By hand
 

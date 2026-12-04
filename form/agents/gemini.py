@@ -121,8 +121,22 @@ class Gemini(Adapter):
         ok, how = gemini_signed_in(cfg)
         return {"signed_in": ok, "how": how}
 
+    def run_env(self, run: Run) -> dict:
+        # Gemini CLI (0.68.0) refuses a headless run in a folder that was never trusted in its interactive mode (exit
+        # code 55): a conversation's folder is Form Studio's own, so the run trusts it for this session only. An older
+        # Gemini CLI ignores the variable (the --skip-trust flag would make it exit on an unknown option).
+        return {"GEMINI_CLI_TRUST_WORKSPACE": "true"}
+
     def explain(self, error: str) -> dict | None:
         s = (error or "").lower()
+        if "not running in a trusted directory" in s or ("trusted folder" in s and "headless" in s):
+            return {"message": "Gemini CLI refused to run in this conversation's folder because the folder is not trusted.",
+                    "hint": "Form Studio trusts the folder for each run (GEMINI_CLI_TRUST_WORKSPACE). If this still shows, "
+                            "update Gemini CLI, or turn off its folder trust: security.folderTrust.enabled = false in "
+                            "~/.gemini/settings.json."}
+        if "api key not valid" in s or "api_key_invalid" in s:
+            return {"kind": "signin", "message": "The Gemini API key is not valid.",
+                    "hint": "Replace the key in Settings › Agents & models, or press Sign in there to sign in another way."}
         if any(k in s for k in ("resource_exhausted", "quota exceeded", "exceeded your current quota", "quota_exceeded")) \
                 or ("429" in s and "quota" in s):
             # seen live: an AI Studio key made by a Google AI Pro user hit its quota before the first reply
@@ -138,7 +152,7 @@ class Gemini(Adapter):
                             "Connect an agent › Antigravity CLI › Install, then Sign in."}
         if all(k in s for k in NOT_SIGNED_IN[:1]) or ("auth method" in s and "gemini" in s):
             return {"kind": "signin", "message": "Gemini CLI is not signed in, so it cannot answer.",
-                    "hint": "Press Sign in (Settings › Agents & models, or the Connect card in chat): a terminal window opens "
+                    "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window opens "
                             "Gemini CLI, where you sign in with a Google Cloud or Workspace account. Or add a Gemini "
                             "API key there (Gemini CLI no longer serves personal Google accounts: with one, or with a "
                             "Google AI Pro plan, use Antigravity CLI); Form Studio keeps it in a private file on this computer and gives it only to Gemini CLI."}

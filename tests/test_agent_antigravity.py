@@ -289,7 +289,7 @@ class SignIn(unittest.TestCase):
     def test_never_run(self):
         s = self.signin()
         self.assertIs(s["signed_in"], False)
-        self.assertIn("agy", s["how"])
+        self.assertIn("Press Sign in", s["how"])          # Form Studio's own button, not a terminal command
 
     def test_google_account(self):
         self.write("cache/onboarding.json", {"consumerOnboardingComplete": True, "onboardingComplete": True,

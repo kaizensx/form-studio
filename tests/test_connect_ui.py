@@ -31,6 +31,7 @@ def _tree(tmp: Path, js: str) -> dict:
     env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "FORM_DATA": str(data), "FORM_CONFIG": str(tmp / "studio.toml"),
            "FORM_NO_UPDATE_CHECK": "1", "FORM_NO_AUTO_SETUP": "1", "FORM_PROVIDERS_OFFLINE": "1",
            "FORM_SECRETS": str(tmp / "secrets.json"), "FORM_STATS_ENDPOINT": "off", "FORM_NO_STATS_THREAD": "1",
+           "FORM_NO_PATH_WIDEN": "1",                            # a bare PATH stays bare (no Homebrew, no ~/.local/bin)
            "PYTHONPATH": str(ROOT), "QT_QPA_PLATFORM": "offscreen"}
     out = tmp / "tree.json"
     r = subprocess.run([sys.executable, "-m", "form.app", "--tree", str(out), "--wait", "5000", "--eval", js, "--after", "3500"],

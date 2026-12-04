@@ -86,14 +86,67 @@ def mcp_entry(extra: dict | None = None) -> dict:
     return {**(extra or {}), "command": mcp_command(), **({"args": mcp_args()} if mcp_args() else {})}
 
 
-def _json_load(path: Path) -> dict:
-    """The JSON object in an MCP config file ({} when there is none). Raises ValueError on a file that is not JSON."""
+def _read_config_text(path: Path) -> str:
+    """A config file's text whatever the editor saved it as: UTF-8 with or without a byte order mark (Notepad and
+    other Windows editors add one), or UTF-16 with its mark."""
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    return raw.decode("utf-8-sig")
+
+
+def _strip_jsonc(text: str) -> str:
+    """JSON with comments (VS Code's mcp.json, Zed's settings) as plain JSON: // and /* */ comments outside strings
+    and commas before a closing bracket are dropped."""
+    out, i, n, in_str = [], 0, len(text), False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+        else:
+            out.append(ch)
+            i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+def _json_read(path: Path) -> tuple[dict, bool]:
+    """(the JSON object in an MCP config file, whether the file has comments or trailing commas). {} when the file
+    is missing, empty or only whitespace. Raises ValueError when it is neither JSON nor JSON with comments."""
     if not path.exists():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8") or "{}")
+        return {}, False
+    text = _read_config_text(path)
+    if not text.strip():
+        return {}, False
+    try:
+        data, jsonc = json.loads(text), False
+    except ValueError:
+        data, jsonc = json.loads(_strip_jsonc(text)), True
     if not isinstance(data, dict):
         raise ValueError(f"{path} does not hold a JSON object")
-    return data
+    return data, jsonc
+
+
+def _json_load(path: Path) -> dict:
+    """The JSON object in an MCP config file ({} when there is none). Raises ValueError on a file that is not JSON."""
+    return _json_read(path)[0]
 
 
 def _backup(path: Path) -> Path | None:
@@ -109,10 +162,13 @@ def _json_register(path: Path, key: str = "mcpServers", extra: dict | None = Non
     every other key, stays as it was. Refuses to touch unreadable files."""
     def act() -> str:
         try:
-            data = _json_load(path)
-        except ValueError:
-            raise RuntimeError(f"{path} is not valid JSON (comments?). Add Form Studio by hand: "
+            data, jsonc = _json_read(path)
+        except (ValueError, UnicodeDecodeError):
+            raise RuntimeError(f"{path} is not valid JSON. Add Form Studio by hand: "
                                f'"{key}": {{"form": {json.dumps(mcp_entry(extra))}}}')
+        if jsonc:                                   # rewriting it would drop the person's comments
+            raise RuntimeError(f"{path} has comments, which Form Studio would lose by rewriting it. Add Form Studio "
+                               f'by hand: "{key}": {{"form": {json.dumps(mcp_entry(extra))}}}')
         backup = _backup(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         servers = data.get(key)
@@ -127,12 +183,15 @@ def _json_register(path: Path, key: str = "mcpServers", extra: dict | None = Non
 def _json_unregister(path: Path, key: str = "mcpServers") -> str:
     """Remove Form Studio's entry from a JSON MCP config (backup first); other servers stay."""
     try:
-        data = _json_load(path)
-    except ValueError:
+        data, jsonc = _json_read(path)
+    except (ValueError, UnicodeDecodeError):
         raise RuntimeError(f"{path} is not valid JSON; remove the “form” entry by hand.")
     servers = data.get(key)
     if not isinstance(servers, dict) or "form" not in servers:
         return f"Form Studio was not in {path}"
+    if jsonc:                                       # rewriting it would drop the person's comments
+        raise RuntimeError(f"{path} has comments, which Form Studio would lose by rewriting it; remove the “form” "
+                           "entry by hand.")
     backup = _backup(path)
     del servers["form"]
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -146,8 +205,8 @@ def _json_has(path: Path, key: str = "mcpServers") -> bool:
 def _json_command(path: Path, key: str = "mcpServers") -> str | None:
     """The command Form Studio's entry in a JSON config starts ("" for an entry without one), None: no entry."""
     try:
-        srv = (json.loads(path.read_text(encoding="utf-8")).get(key) or {}).get("form")
-    except (OSError, ValueError, AttributeError):
+        srv = (_json_read(path)[0].get(key) or {}).get("form")
+    except (OSError, ValueError, AttributeError):          # UnicodeDecodeError is a ValueError
         return None
     if srv is None:
         return None
@@ -261,6 +320,8 @@ def _json_item(c: JsonClient, mcp: str) -> Item:
     if not current:
         return Item(c.id, c.label, "warn", f"The “form” entry in {where} has no command",
                     Fix(f"Point {c.label} at this installation", action=act, recommended=c.recommended))
+    if re.match(r"(?i)^https?://", current):        # a server reached by URL (Form Studio's HTTP server): registered
+        return Item(c.id, c.label, "ok", f"Form Studio is registered (by URL: {current})")
     if not Path(current).exists():
         return Item(c.id, c.label, "warn", f"Registered, but {current} no longer exists",
                     Fix(f"Point {c.label} at this installation{after}", action=act))
@@ -279,9 +340,12 @@ def unregister(iid: str) -> str:
             "agent.codex": ["codex", "mcp", "remove", "form"]}.get(iid)
     if not cmds:
         raise ValueError(f"Unknown app “{iid}”.")
-    if not shutil.which(cmds[0]):
+    exe = shutil.which(cmds[0])
+    if not exe:
         raise RuntimeError(f"{cmds[0]} is not installed.")
-    code, out = _run(cmds)
+    # the full path: on Windows an npm-installed CLI is claude.cmd / codex.cmd, which CreateProcess does not find
+    # from the bare name (shutil.which does, through PATHEXT)
+    code, out = _run([exe] + cmds[1:])
     if code != 0:
         raise RuntimeError(out or f"{' '.join(cmds)} exited with {code}")
     return f"removed “form” ({' '.join(cmds)})"
