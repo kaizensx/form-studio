@@ -380,7 +380,7 @@ Window {
         if (Store.lightbox) Store.lightbox = null
         else if (Store.paletteOpen) Store.paletteOpen = false
         else if (Store.ctxMenu) Store.ctxMenu = null
-        else if (Store.sheet) Store.openSheet(null)
+        else if (Store.sheet) Store.closeSheet()
         else if (Store.sketchHost && Store.sketchHost.busyHere) Store.sketchHost.leave()     // a sketch on the part: the line being drawn, the selection, then an empty sketch
         else if (Store.benchOpen) { if (Store.benchFind) Store.benchFind = ""; else Store.benchOpen = false }
         else if (Store.compare) Store.endCompare()
@@ -395,30 +395,32 @@ Window {
     }
     function stageKey(id) { if (Store.data) Store.setStage(id) }
     function commitKey() { if (Store.hasDraft && !Store.draftError) Store.commit() }
-    Shortcut { sequences: ["Ctrl+K"]; onActivated: Store.paletteOpen = !Store.paletteOpen; onActivatedAmbiguously: Store.paletteOpen = !Store.paletteOpen }
+    // While the first-run launcher covers the window, only Esc and Settings answer: the rest would change the screen
+    // under it (a palette command, a new design) with nothing to see until the launcher closes.
+    Shortcut { sequences: ["Ctrl+K"]; enabled: !Store.welcome; onActivated: Store.paletteOpen = !Store.paletteOpen; onActivatedAmbiguously: Store.paletteOpen = !Store.paletteOpen }
     Shortcut { sequence: "Escape"; onActivated: win.esc() }
-    Shortcut { sequence: Theme.modeMod + "+1"; onActivated: win.stageKey("shape"); onActivatedAmbiguously: win.stageKey("shape") }
-    Shortcut { sequence: Theme.modeMod + "+2"; onActivated: win.stageKey("prove"); onActivatedAmbiguously: win.stageKey("prove") }
-    Shortcut { sequence: Theme.modeMod + "+3"; onActivated: win.stageKey("release"); onActivatedAmbiguously: win.stageKey("release") }
-    Shortcut { sequence: Theme.modeMod + "+4"; onActivated: win.stageKey("document"); onActivatedAmbiguously: win.stageKey("document") }
+    Shortcut { sequence: Theme.modeMod + "+1"; enabled: !Store.welcome; onActivated: win.stageKey("shape"); onActivatedAmbiguously: win.stageKey("shape") }
+    Shortcut { sequence: Theme.modeMod + "+2"; enabled: !Store.welcome; onActivated: win.stageKey("prove"); onActivatedAmbiguously: win.stageKey("prove") }
+    Shortcut { sequence: Theme.modeMod + "+3"; enabled: !Store.welcome; onActivated: win.stageKey("release"); onActivatedAmbiguously: win.stageKey("release") }
+    Shortcut { sequence: Theme.modeMod + "+4"; enabled: !Store.welcome; onActivated: win.stageKey("document"); onActivatedAmbiguously: win.stageKey("document") }
     // the document tabs: 1 is the model, 2..8 the tabs after it, 9 the last (as in a browser)
     function tabKey(n) { if (Store.screen === "work" && !Store.sheet && !Store.paletteOpen) Frame.activateIndex(n === 9 ? Frame.all.length - 1 : n - 1) }
     Repeater { model: 9
         Item { required property int index
-            Shortcut { sequence: Theme.tabMod + "+" + (index + 1); onActivated: win.tabKey(index + 1); onActivatedAmbiguously: win.tabKey(index + 1) } } }
-    Shortcut { sequence: "Ctrl+I"; enabled: Store.screen === "work" && !!Store.data; onActivated: Store.toggleOverview(); onActivatedAmbiguously: Store.toggleOverview() }
-    Shortcut { sequence: "Ctrl+B"; enabled: Store.screen === "work" && !!Store.data; onActivated: Store.toggleBench(); onActivatedAmbiguously: Store.toggleBench() }
-    Shortcut { sequence: "Ctrl+Return"; onActivated: win.commitKey(); onActivatedAmbiguously: win.commitKey() }
+            Shortcut { sequence: Theme.tabMod + "+" + (index + 1); enabled: !Store.welcome; onActivated: win.tabKey(index + 1); onActivatedAmbiguously: win.tabKey(index + 1) } } }
+    Shortcut { sequence: "Ctrl+I"; enabled: !Store.welcome && Store.screen === "work" && !!Store.data; onActivated: Store.toggleOverview(); onActivatedAmbiguously: Store.toggleOverview() }
+    Shortcut { sequence: "Ctrl+B"; enabled: !Store.welcome && Store.screen === "work" && !!Store.data; onActivated: Store.toggleBench(); onActivatedAmbiguously: Store.toggleBench() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: !Store.welcome; onActivated: win.commitKey(); onActivatedAmbiguously: win.commitKey() }
     function newDesign() { Store.startNew() }
-    Shortcut { sequences: [StandardKey.New]; onActivated: win.newDesign(); onActivatedAmbiguously: win.newDesign() }
-    Shortcut { sequence: "Ctrl+J"; onActivated: Store.toggleTalk(); onActivatedAmbiguously: Store.toggleTalk() }
+    Shortcut { sequences: [StandardKey.New]; enabled: !Store.welcome; onActivated: win.newDesign(); onActivatedAmbiguously: win.newDesign() }
+    Shortcut { sequence: "Ctrl+J"; enabled: !Store.welcome; onActivated: Store.toggleTalk(); onActivatedAmbiguously: Store.toggleTalk() }
     // Focus: both side columns step away and the part has the window; again to bring them back
     function focusKey() { if (Store.screen === "work" && !Store.sheet) Store.focusView = !Store.focusView }
-    Shortcut { sequence: "Ctrl+."; onActivated: win.focusKey(); onActivatedAmbiguously: win.focusKey() }
+    Shortcut { sequence: "Ctrl+."; enabled: !Store.welcome; onActivated: win.focusKey(); onActivatedAmbiguously: win.focusKey() }
     Shortcut { sequences: ["Ctrl+,"]; onActivated: Store.openSettings("general"); onActivatedAmbiguously: Store.openSettings("general") }      // Settings (⌘, on macOS)
-    Shortcut { sequence: "Ctrl+Shift+O"; onActivated: { Store.newChat(); Store.talkOpen = true } onActivatedAmbiguously: { Store.newChat(); Store.talkOpen = true } }
-    Shortcut { sequence: "Ctrl+Shift+H"; onActivated: Store.home(); onActivatedAmbiguously: Store.home() }
+    Shortcut { sequence: "Ctrl+Shift+O"; enabled: !Store.welcome; onActivated: { Store.newChat(); Store.talkOpen = true } onActivatedAmbiguously: { Store.newChat(); Store.talkOpen = true } }
+    Shortcut { sequence: "Ctrl+Shift+H"; enabled: !Store.welcome; onActivated: Store.home(); onActivatedAmbiguously: Store.home() }
     // back: out of a design to all designs, as in a browser or the Finder (the title capsule's ‹ does the same)
     function back() { if (Store.sheet || Store.paletteOpen) return; if (Store.screen === "work" || Store.screen === "designing") Store.home() }
-    Shortcut { sequence: "Ctrl+["; onActivated: win.back(); onActivatedAmbiguously: win.back() }
+    Shortcut { sequence: "Ctrl+["; enabled: !Store.welcome; onActivated: win.back(); onActivatedAmbiguously: win.back() }
 }

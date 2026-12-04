@@ -26,7 +26,9 @@ Item {
     readonly property var ready: Store.chatAgents.filter(function (a) { return a.available })
     function go(name) { Store.firstRunStep(name) }
     function next() { go(cardSteps[Math.min(cardSteps.length - 1, at + 1)]) }
-    function skip() { Store.finishFirstRun("skipped"); Store.toast("Skipped", "Help › Show Me Around brings the tour back.") }
+    // where the tour comes back from: the Help menu on macOS, the window's menu (☰) elsewhere; the palette everywhere
+    readonly property string againWhere: Theme.mac ? "Help › Show Me Around" : "The menu (☰) › Show me around"
+    function skip() { Store.finishFirstRun("skipped"); Store.toast("Skipped", fr.againWhere + " brings the tour back.") }
 
     // ── the cards over Home ──────────────────────────────────
     // the veil reaches over the top bar too (the bar's capsules stand below its strip), so no capsule is half dimmed;
@@ -161,7 +163,7 @@ Item {
             Rectangle { x: 32; width: parent.width - 64; height: 1; color: Theme.rule }
             Row { x: 24; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                 Btn { kind: "quiet"; icon: "arrow_left"; text: "Back"; visible: fr.at > 0 && !fr.building; onClicked: fr.go(fr.cardSteps[fr.at - 1]) }
-                Btn { objectName: "firstRunSkip"; kind: "quiet"; text: "Skip"; visible: !fr.building; tip: "Help › Show Me Around brings it back"; onClicked: fr.skip() } }
+                Btn { objectName: "firstRunSkip"; kind: "quiet"; text: "Skip"; visible: !fr.building; tip: fr.againWhere + " brings it back"; onClicked: fr.skip() } }
             Btn { objectName: "firstRunNext"; anchors.right: parent.right; anchors.rightMargin: 32; anchors.verticalCenter: parent.verticalCenter
                 visible: fr.step !== "try"; kind: "primary"; large: true; icon: "arrow_right"; autoBusy: false
                 text: fr.step === "welcome" ? "Show me" : "Continue"

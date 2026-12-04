@@ -712,8 +712,18 @@ class Journeys(unittest.TestCase):
     def test_custom_providers(self):          # a provider added by address, and a model menu with hundreds of models
         self.journey("providers.py", env_extra={"FORM_UITEST_API_AGENTS": "1"})
 
+    def test_click_paths(self):             # click paths that ended nowhere: Settings by name, Esc with a change, update checks off, the launcher over Home
+        tmp = Path(tempfile.mkdtemp(prefix="form-ui-clicks-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        toml = tmp / "studio.toml"
+        toml.write_text("[updates]\ncheck = false\n", encoding="utf-8")
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"FORM_UI_STUDIO_TOML": str(toml)}):     # run_journey copies it into the run's folder
+            self.journey("click_paths.py", env_extra={"FORM_NO_UPDATE_CHECK": ""})
+        self.journey("click_paths.py::update_waits", env_extra={"FORM_FAKE_LATEST": "99.0.0", "FORM_INSTALL_FAKE": "0.5"})
+
     def test_install_flow(self):
-        self.journey("install.py", env_extra={"FORM_INSTALL_FAKE": "3", "FORM_SETUP_PRETEND_MISSING": "parts,claude.signin",
+        self.journey("install.py", env_extra={"FORM_INSTALL_FAKE": "3", "FORM_SETUP_PRETEND_MISSING": "parts,claude.signin,codex",
                                               "FORM_NO_AUTO_SETUP": ""})
 
     def test_strength_poisson(self):        # a material with no sourced Poisson's ratio: the setup asks for it

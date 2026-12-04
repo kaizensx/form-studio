@@ -54,6 +54,19 @@
 - **No Run button on rows with nothing to work on.** Tolerance stack-up, Lattice infill, Scan check, Texture, Inverse design and Topology offered Run with nothing defined, and the run changed nothing. They now say what they need in place; Inverse design and Topology open the strength setup.
 - **A thermal stress result is not scaled with the loads.** The verdict offered the load-scale slider and "linear: exact" numbers for stress that comes from the temperature field.
 - **Warp risk without a usable material says so.** With no material, or TPU and the carbon-filled filaments, it failed with tool arguments. It now says what is missing and its button opens the material.
+- **The launcher installs what you add after a setup run.** After one run, going back and ticking another capability or agent app listed it on the last step, but the only button closed the launcher without installing it. The last step now offers Install again for anything the run did not cover.
+- **The launcher never waits forever on "Checking…".** Opened because a required item was missing (or from the palette), it never read what is installed, so its button stayed on "Checking…". It now reads that when it opens, and offers Try again if the read fails.
+- **Settings asks before dropping a change.** Esc, the X or a click beside Settings closed it and threw away changes that wait for Save, without a word. The save bar now asks Save and close or Discard and close; closing again discards and says so.
+- **Hints name Settings pages that exist.** Several hints pointed to pages that are not there ("Settings › Chat", "Settings › Printer and slicer", "Settings › Set up", "Settings, Software"). They now name the real page and row, and one table of pages is shared by Settings and the palette.
+- **Every Settings page can be found in the palette.** Searching for privacy, modules, backups, appearance, costs, other apps or advanced found nothing. Each page now has its "Settings: …" command.
+- **Skip says where the tour comes back.** Skipping the first run pointed to "Help › Show Me Around", which was in the Window menu on macOS and nowhere on Windows and Linux. It is now in the Help menu on macOS and in the window menu elsewhere, and the hint says which.
+- **The update sheet describes what its button does.** For the packaged app it said to download in the browser and replace the app, while the button downloads in the app. It now says that Restart to update in Settings › Setup & Updates puts the download in place.
+- **No print tools on a 3D model.** The palette offered "Find a print orientation", "Simulate the print" and "Show the sliced layers" with printing off, where they showed nothing or advice that could not work. They now appear only for a design made for printing, as in the menu bar.
+- **Keys wait while the first-run launcher is open.** Ctrl+K, Ctrl+N and the other shortcuts, and the window menu, changed the screen hidden under the launcher. Only Esc and Settings answer now.
+- **Update now says why it waits.** While a module install ran, Update now did nothing and said nothing. It is held with a line saying an install is running, and runs once it ends.
+- **Turning on a capability during an install says so.** From the palette or the first run, turning on 3D printing (or another capability) while an install ran saved it on and installed nothing. It now says an install is running and leaves it off; when it does start an install, it says where the log is.
+- **Dictation on Linux.** The microphone button told Linux users to press Windows+H. It is shown only on macOS and Windows, where the system's dictation exists.
+- **"Update checks are off" says where to turn them on.** The hint was a config key and an environment variable. It now points to Settings › Setup & Updates and opens it.
 
 ## 1.0.3 (2026-12-03)
 

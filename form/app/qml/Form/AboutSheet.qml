@@ -14,11 +14,7 @@ Column {
         Btn { kind: "quiet"; icon: "sparkle"; text: "What’s new"; onClicked: Store.showWhatsNew() }
         Btn { kind: "quiet"; icon: "circle_alert"; text: "Report a problem"; objectName: "aboutReport"; tip: "A new GitHub issue with your version, system and the latest problem signature; you write the rest"; onClicked: Store.reportProblem() } }
     property Component footer: Row { spacing: 8
-        Btn { text: "Check for updates"; icon: "refresh_cw"; onClicked: { Store.openSheet(null); Store.checkUpdates(true).then(function (u) {
-            if (u && u.available) { Store.updateHidden = false; Store.openSheet("update") }
-            else if (u && !u.enabled) Store.toast("Update checks are off", "[updates] check = false or FORM_NO_UPDATE_CHECK=1")
-            else if (u && u.latest) Store.toast("Form Studio " + u.current + " is up to date")
-            else Store.toast("Could not reach GitHub", "Nothing changed. Try again later.") }) } } }
+        Btn { text: "Check for updates"; icon: "refresh_cw"; onClicked: { Store.openSheet(null); Store.checkForUpdates() } } }
 
     Row { spacing: 16
         Rectangle { width: 56; height: 56; radius: Theme.rLg; color: Theme.glass2

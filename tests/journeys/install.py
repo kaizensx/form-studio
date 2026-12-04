@@ -2,7 +2,8 @@
 in the log, it stops only for what the person must do (here: sign in), and Skip lets it go on.
 
 Environment the test suite sets (test_install_flow): FORM_INSTALL_FAKE (every command is a stand-in; sign-in ends by
-itself after that many seconds), FORM_SETUP_PRETEND_MISSING=parts,claude.signin and setup runs allowed."""
+itself after that many seconds), FORM_SETUP_PRETEND_MISSING=parts,claude.signin,codex and setup runs allowed. After the run an agent
+app (codex) is ticked on step 2: step 3 installs it again."""
 DATA = "empty"
 
 
@@ -35,6 +36,7 @@ def run(ui):
         ui.eq({s["id"]: s["state"] for s in ui.js("Store.installJob.steps")}.get("parts"), "done", "the libraries were (simulated) installed")
         ui.settle(400)
         ui.shot("install-done")
+        added_after_run(ui)
         return
     ui.check(all(i in ids or i in ticked for i in steps), "nothing that was not listed")
     # it stops for the sign-in and says so
@@ -53,3 +55,29 @@ def run(ui):
     ui.check("FORM_INSTALL_FAKE" in log, "the log says the commands were stand-ins")
     ui.settle(400)
     ui.shot("install-done")
+    added_after_run(ui)
+
+
+def added_after_run(ui):
+    """After the run, Back to the agent and tick an agent app: step 3 lists it and installs it again, instead of a
+    button that closes the launcher with the item still listed (the run earlier covered only what it listed)."""
+    ui.click_text("Back")
+    ui.expect("Step 2 of 3")
+    ui.settle(400)
+    apps = ui.js("(function(){var r=[];['claude','codex','gemini'].forEach(function(id){var it=Store.softwareItem(id);"
+                 "if(it&&it.status!=='ok'&&it.installable)r.push(id)});return r})()")
+    ui.check(apps, f"an agent app to tick (FORM_SETUP_PRETEND_MISSING has codex): {apps}")
+    sid = apps[0]
+    box = ui.wait_until(lambda: [c for c in ui.find_all(name="softwareCheck") if c.property("sid") == sid], 10, f"the {sid} tick")[0]
+    ui.click(box)
+    ui.wait_until(lambda: ui.js("Store.installChosen").count(sid) == 1, 5, f"{sid} ticked")
+    ui.click_text("Continue")
+    ui.expect("Step 3 of 3")
+    ui.settle(400)
+    b = ui.item("welcomePrimary")
+    ui.check(str(b.property("text")).startswith("Install "), f"the new item is installed, not skipped: {b.property('text')!r}")
+    ui.check(ui.find(name="welcomeOpenWithout") is not None, "Open without installing is offered again")
+    ui.shot("install-added-after-run")
+    ui.click("welcomeOpenWithout")
+    ui.wait_until(lambda: ui.store.get("welcome") is False, 5, "the launcher to close")
+

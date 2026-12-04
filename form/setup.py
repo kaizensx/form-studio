@@ -640,7 +640,7 @@ def check(cfg: dict | None = None, studio=None) -> list[Item]:
         m = installer.plan(installer.get("claude"))
         items.append(Item("chat.claude", "Claude Code (chat)", "missing",
                           "Not found. Chat in the app can run Claude Code on your account, or any other agent you choose "
-                          "(Settings, Agents); everything else works without one.",
+                          "(Settings › Agents & models); everything else works without one.",
                           Fix("Install Claude Code", list(m.commands) if m else [], recommended=False,
                               note="Then sign in: the app does it under Settings, Modules; in a terminal run `claude auth login`. "
                                    f"Other ways to install: {installer.CLAUDE_DOCS}")))

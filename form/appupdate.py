@@ -561,7 +561,7 @@ def outcome(cfg: dict) -> dict | None:
 
 def announce(cfg: dict) -> dict | None:
     """The outcome of the last update, once: the first call after it was settled returns it, later calls None (the
-    app says it at start; Settings › Updates keeps showing a failure until it is dismissed or retried)."""
+    app says it at start; Settings › Setup & Updates keeps showing a failure until it is dismissed or retried)."""
     reconcile(cfg)
     p = root(cfg) / OUTCOME
     o = _read(p)

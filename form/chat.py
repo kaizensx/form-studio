@@ -369,7 +369,7 @@ _UNAVAILABLE = re.compile(r"model_not_found|model[^.]{0,80}\b(is not supported|d
 _BUDGET = re.compile(r"error_max_budget_usd|max[_ -]?budget|budget[_ ]exceeded|exceeded (?:the )?(?:usd |spending )?budget", re.I)
 
 #: where the cap lives in the app (form/config_edit.py SCHEMA "chat.budget_usd_per_message")
-BUDGET_SETTING = "Settings › Chat › Spending cap per message"
+BUDGET_SETTING = "Settings › Agents & models › Spending cap per message"
 
 
 def is_budget_stop(err: str) -> bool:

@@ -21,7 +21,7 @@ def register_tools(mcp, studio, run_async, RO, RW, made=None) -> None:
     async def mesh_generators() -> dict:
         """List the mesh generators (TRELLIS.2 on this computer; Meshy and Tripo on the person's own key; Hunyuan,
         listed but not wired) with whether each is ready and what it needs. There is no default: when none is ready,
-        say so and point to Settings > Engines; never set one up yourself."""
+        say so and point to Settings › General › Engines; never set one up yourself."""
         st = studio()
         return await run_async(providers, st.cfg)
 

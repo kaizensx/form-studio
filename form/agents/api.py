@@ -306,7 +306,7 @@ class ApiAdapter(Adapter):
                 if cost is not None and run.budget_usd and cost >= run.budget_usd:
                     err = {"message": f"This reply stopped at the spending cap of ${run.budget_usd:.2f} per message "
                                       f"(it cost ${cost:.2f}). Everything it saved before that point is kept in the project.",
-                           "hint": "Send “continue” to carry on from there, or raise the cap in Settings › Chat › "
+                           "hint": "Send “continue” to carry on from there, or raise the cap in Settings › Agents & models › "
                                    "Spending cap per message."}
                     break
             else:

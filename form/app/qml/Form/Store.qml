@@ -942,6 +942,14 @@ QtObject {
         if (_leave.running) _leaveNow()
         sheet = kind ? { kind: kind, props: props || ({}) } : null
     }
+    // The person closes the sheet (Esc, the X, a click beside it). A sheet with something not yet saved sets
+    // sheetGuard: it returns false to stay open and say so (Settings asks Save or Discard), so nothing typed is lost
+    // without a word.
+    property var sheetGuard: null
+    function closeSheet() {
+        if (sheet && typeof sheetGuard === "function" && sheetGuard() === false) return
+        openSheet(null)
+    }
 
     // ── the game asset of the open design (form/game/app.py; GameSheet) ──
     // game: GET /game (engines, budgets, software, the last asset built); gameLod: the LOD drawn; gameLods: their meshes
@@ -1824,7 +1832,7 @@ QtObject {
     }
     // "Fix with <agent>": open this design's conversation (or a new one) and send the failure, word for word
     function fixWith(subject, details) {
-        if (!chat.available || !chatReady) return toast("No agent is connected", "Choose one under Settings, Agents.", true)
+        if (!chat.available || !chatReady) return toast("No agent is connected", "Choose one under Settings › Agents & models.", true)
         if (chatBusy) return toast("The conversation is still answering", "Wait for it, or stop it, then press Fix again.", true)
         var text = fixPrompt(subject, details), here = pid
         talkOpen = true
@@ -2143,6 +2151,8 @@ QtObject {
             // the launcher asks what to set up; nothing is installed before its last step (Welcome.qml)
             if (r.first_run && (!headless || empty)) { welcome = true; checkSoftware(); loadCaps() }
             get("/firstrun").then(function (fr) { s.firstRun = fr }, function () {})
+            // a required item missing (the kernel, the project folder) opens the launcher too; it reads what is
+            // installed itself when it opens (Welcome.recheck), so it never waits on a check nobody started
             checkSetup().then(function (st) { if (st && !st.required_ok && (!headless || empty)) welcome = true })
         }, function () {})
         if (!headless) checkUpdates(false)
@@ -2181,7 +2191,7 @@ QtObject {
     // ── first run (wave T, FirstRun.qml): welcome, the agent, what it is for, a part to try, a first edit, a tour ──
     property var firstRun: null        // GET /firstrun: { show, step, sample, samples, done }
     readonly property bool firstRunOn: !!firstRun && firstRun.show && !welcome
-    // asked again (Help › Show Me Around): the tour over a design, else from the start
+    // asked again (Help › Show Me Around, the window menu, the palette): the tour over a design, else from the start
     function startFirstRun(again) {
         return post("/firstrun/start", { again: !!again }).then(function (r) { firstRun = r; if (again) firstRunStep(screen === "work" ? "tour" : "welcome") }, function () {})
     }
@@ -2193,7 +2203,7 @@ QtObject {
         if (firstRun) firstRun = Object.assign({}, firstRun, { show: false, done: true })
         post("/firstrun/finish", { how: how || "done" }).then(function (r) { firstRun = r }, function () {})
     }
-    // ── what Form Studio is set up for (form/capabilities.py): the launcher's cards and Settings › Set up for ──
+    // ── what Form Studio is set up for (form/capabilities.py): the launcher's cards and Settings › General › Set up for ──
     // Printing is the capability "print" and is off unless the person turns it on. printOn: printing is on;
     // printUi: printing is on and a design made for printing is open. With no design open (Home, a design being made)
     // there is nothing to print, so nothing about printing shows. Every print surface follows printUi.
@@ -2215,12 +2225,24 @@ QtObject {
     }
     // Settings: on installs only what that capability needs; off hides it and never uninstalls anything
     function setCap(id, on) {
+        // turning one on that installs something waits for the install that is running (Settings' tiles are off
+        // then; the palette and the first run said nothing and installed nothing)
+        var was = caps ? caps.capabilities.filter(function (x) { return x.id === id })[0] : null
+        if (on && installing && (!was || was.install.length)) {
+            toast("An install is running", "Turn " + (was ? was.title : id) + " on when it ends; it installs what it needs then.")
+            return Promise.resolve(null)
+        }
         return post("/capabilities", { id: id, on: !!on }).then(function (r) {
             caps = r
             reloadStudio().then(function () { if (pid) refresh() })
             checkSoftware(); checkSetup()
             var c = r.capabilities.filter(function (x) { return x.id === id })[0]
-            if (on && c && c.install.length) runSetup(c.install)
+            if (on && c && c.install.length) {
+                runSetup(c.install)
+                // the log is drawn under Set up for (InstallLog place "caps"): said where it was turned on elsewhere
+                if (!(sheet && sheet.kind === "settings"))
+                    toast(c.title + " is on", "Installing what it needs. Settings › General › Set up for shows the log.")
+            }
             else toast((c ? c.title : id) + (on ? " is on" : " is off"), on ? (c && c.manual.length ? "Some of it is downloaded from its own page: Settings › Modules." : "Nothing to download.") : "Hidden in Form Studio. Nothing was uninstalled.")
             return r }, function (e) { fail(e); return null })
     }
@@ -2402,7 +2424,8 @@ QtObject {
     readonly property bool updating: !!updateJob && updateJob.state === "running"
     property var _updatePoll: Timer { interval: 400; onTriggered: s._updateTick() }
     function installUpdate() {
-        if (!update || updating || installing) return
+        if (!update || updating) return
+        if (installing) { toast("An install is running", "Update now waits until it ends."); return }
         updateLog = []
         post("/updates/install", { shown: update.command }).then(function (j) { updateLog = j.log; updateJob = j; _updatePoll.restart() }, fail)
     }
@@ -2414,6 +2437,20 @@ QtObject {
             updateJob = j
             if (j.state === "running") _updatePoll.restart()
         }, function () { _updatePoll.restart() })
+    }
+    // "Check for updates" from the palette, the menu bar or About: the update sheet when there is one, else one line
+    function checkForUpdates() {
+        return checkUpdates(true).then(function (u) {
+            if (u && u.available) { updateHidden = false; openSheet("update") }
+            else if (u && !u.enabled) { updatesOff(u); if (u.off_by !== "env") openSettings("updates") }
+            else if (u && u.latest) toast("Form Studio " + u.current + " is up to date")
+            else toast("Could not reach GitHub", "Nothing changed. Try again later.")
+            return u })
+    }
+    // update checks are off: where to turn them on, in the app's words (never a config key)
+    function updatesOff(u) {
+        toast("Update checks are off", u && u.off_by === "env" ? "They are turned off for this run by FORM_NO_UPDATE_CHECK."
+                                                             : "Turn them on in Settings › Setup & Updates.")
     }
     function checkUpdates(force) {
         return get("/updates" + (force ? "?force=1" : "")).then(function (u) {

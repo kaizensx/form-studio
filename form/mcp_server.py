@@ -1649,7 +1649,7 @@ def build() -> MCPServer:
         seconds for a running job), "rerun" (refine the head again now), "undo" (feature="refine_..." takes one change
         out, no feature takes all of them out, as a new revision; expect_head guards it), "off" (no automatic
         refinement for this design from now on; "on" turns it back on). Game assets (Beta) are not refined unless
-        asked: "on" or "rerun" for this design, or Settings › Refine game assets for all. Measures are computed
+        asked: "on" or "rerun" for this design, or Settings › General › Refine game assets for all. Measures are computed
         heuristics (form/refine/analyze.py); the checks are the kernel's."""
         st = studio()
         from .refine import engine, jobs

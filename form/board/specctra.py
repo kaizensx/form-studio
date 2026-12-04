@@ -1,8 +1,8 @@
 """Specctra: write a board as a .dsn design, read a .ses session back, and run Freerouting between the two.
 
 Freerouting (https://github.com/freerouting/freerouting, GPL-3.0) is a separate program. Form Studio contains none
-of its code and never downloads it: when the person has installed it and switched it on (Settings > Engines &
-software > Freerouting, off by default), `run` starts it as its own process on a .dsn Form Studio wrote and reads the
+of its code and never downloads it: when the person has installed it and switched it on (Settings › Modules ›
+Freerouting, off by default), `run` starts it as its own process on a .dsn Form Studio wrote and reads the
 .ses it writes. The copper it routed is then checked like any other: by Form Studio's own geometric check, and by
 KiCad's DRC when kicad-cli is installed.
 

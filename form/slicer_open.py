@@ -445,7 +445,7 @@ def _printer(st, p, printer: str | None) -> dict:
         return {"kind": kind, "machine": machine, "filament": fil, "filament_source": src, "default_process": c["process"]}
     s = st.slicer_info(p=p)
     if not s.get("available"):
-        raise _err(s.get("reason") or "No slicer is set up.", "Install a slicer and choose a printer (Settings › Printer).")
+        raise _err(s.get("reason") or "No slicer is set up.", "Install a slicer (Settings › Modules) and choose a printer (Settings › Printing).")
     pr = s["presets"]
     src = (s.get("source") or {}).get("filament") or "the slicer's selection"
     if (s.get("material") or {}).get("changed"):
