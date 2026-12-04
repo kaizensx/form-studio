@@ -46,7 +46,11 @@ FORM tools: `form_overview()`, `triage()`, `get_project()`, `search_projects()`,
    source; never as measured.
 
 Photos, drawings and files: a photo with a card, a coin or a ruler gives a scaled outline (`photo_profile()`; several
-square-on photos: `photos_to_cad()`); every dimension from a photo stays assumed, with its ±. A dimensioned drawing
+square-on photos: `photos_to_cad()`); every dimension from a photo stays assumed, with its ±. No object of known
+size: `reference={"kind": "length", "length_mm": L}` with the overall length the person gave (or one you assume and
+say). A part photographed at an angle shows its side wall in the outline, so it reads wide: pass `thickness_mm`
+(given or assumed) and the wall is taken out (`side_wall`); if `square_on` gives bounds rather than a correction,
+say the range and design from `widths_mm` (the shape along the part), never from the raw outline's widths. A dimensioned drawing
 (PDF, DXF, SVG): `drawing_to_cad()`. A drawing as a picture or a scan: `drawing_views()` for the views and a
 readable tile of each, `read_document(source, region=[x0, y0, x1, y1], scale=3)` for every number you cannot read
 for certain (never read dimensions off the whole sheet), then `create_design()` and `compare_drawing(source,

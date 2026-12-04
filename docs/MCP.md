@@ -4274,25 +4274,33 @@ played again on the real parts (motion_study). full=True adds the simulated path
 ### `photo_profile`
 
 A flat part's outline from a photo with a reference object, as a dimensioned sketch in millimetres. photo:
-the path of a picture the person gave (taken square on, the part beside the reference on a plain background).
-reference: {"kind": "card"} (default: a bank card, ISO/IEC 7810 ID-1, 85.60 x 53.98 mm; its four corners
-give a homography, so perspective in its plane is removed), {"kind": "coin", "coin": "eur_1"} (eur_0.01 to
-eur_2, usd_0.01 to usd_0.25) or {"kind": "coin", "diameter_mm": d}, or {"kind": "scale", "points": [[x, y],
-[x, y]], "length_mm": L} (two pixel points a known distance apart, such as two ruler marks); add "at": [x, y]
-(pixels) to point at the reference, and part_at=[x, y] to point at the part (default: the largest other
-object). The outline is found at sub-pixel positions (threshold between background and object, marching
-squares), simplified, and fitted with lines, arcs and circles within tolerance_mm (default 1.5 pixels).
-Returns scale (mm per pixel, its relative uncertainty and where the reference's size is from), dimensions
-(every length, radius, diameter and the overall size, each with ± uncertainty at k = 2 from the pixel size
-and the reference's accuracy, each marked "estimated from the photo"), sketch (form.sketch2d data: points,
-lines, arcs, circles, horizontal / vertical / tangent, the driving dimensions) and what the uncertainty
-leaves out (parallax, lens distortion, tilt without a card). build=True writes a design: the profile
-extruded by depth (assumed: a photo does not show it); its parameters are assumed, never measured.
-A photo taken at an angle: square_on says whether what should be round reads as an ellipse (see-through holes,
-the outline's round ends) and by how much. See-through holes correct it on their own (rectified); for round
-ends say so with rectify="round_ends", or give rectify={"circle": [[x, y], ...]} (five or more pixel points on
-an edge that is round on the part) or {"tilt_deg": t, "axis_deg": a}; "off" turns it off. Never build from
-an uncorrected oblique photo without saying so: square_on.warning is in the caveats.
+the path of a picture the person gave (best taken square on, the part beside the reference on a plain
+background). reference: {"kind": "card"} (default: a bank card, ISO/IEC 7810 ID-1, 85.60 x 53.98 mm; its
+four corners give a homography, also seen at an angle, and the camera: so perspective in the table's plane is
+removed), {"kind": "coin", "coin": "eur_1"} (eur_0.01 to eur_2, usd_0.01 to usd_0.25) or {"kind": "coin",
+"diameter_mm": d}, {"kind": "scale", "points": [[x, y], [x, y]], "length_mm": L} (two pixel points a known
+distance apart, such as two ruler marks), or {"kind": "length", "length_mm": L} (no object of known size:
+the part's overall length, given or assumed, sets the scale; say which); add "at": [x, y] (pixels) to point
+at the reference, and part_at=[x, y] to point at the part (default: the largest other object). The outline
+is found at sub-pixel positions, simplified, and fitted with lines, arcs and circles within tolerance_mm
+(default 1.5 pixels). Returns scale, dimensions (each with ± at k = 2, each "estimated from the photo"),
+widths_mm (the width at stations along the part's long axis: its shape in numbers), sketch (form.sketch2d
+data) and what the uncertainty leaves out. build=True writes a design: the profile extruded by
+thickness_mm (else depth; assumed: a photo does not show it); its parameters are assumed, never measured.
+thickness_mm: the part's thickness, given or assumed (say which). A thick part seen at an angle shows its side
+wall in the outline, which makes it read wide (twice too large on a handle at 50 degrees); with the
+thickness the wall is taken out through the camera (side_wall: the top rim moved back onto the face, the
+vertical edges dropped, and per edge whether the wall was inside the outline or read as background).
+Without it side_wall.note says how much the outline may be too large. A photo taken at an angle: square_on
+says whether what should be round reads as an ellipse (see-through holes, the outline's round ends). With a
+card the camera comes from the card. Otherwise see-through holes correct it on their own (rectified: the
+camera turned square on where the round things come out round, top and bottom rims fitted apart); for round
+ends say so with rectify="round_ends" (with thickness_mm), or give rectify={"circles": [[[x, y], ...],
+...]} (five or more pixel points on each of two or more edges that are round on the part), {"circle": [[x,
+y], ...]} or {"tilt_deg": t, "axis_deg": a}; "off" turns it off. When no turn makes them round the photo is
+not corrected (never stretched into a larger part) and square_on.bounds gives the widths across the tilt as
+a range: state it, or ask for a square-on photo or a measured width. Never build from an uncorrected oblique
+photo without saying so: square_on.warning is in the caveats.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -4306,6 +4314,7 @@ an uncorrected oblique photo without saying so: square_on.warning is in the cave
 | `purpose` | string |  |
 | `full` | boolean |  |
 | `rectify` | string \| object \| null |  |
+| `thickness_mm` | number \| null |  |
 
 ### `photos_to_cad`
 

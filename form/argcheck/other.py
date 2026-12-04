@@ -177,9 +177,13 @@ def _photo_profile(a: dict) -> None:
         check_reference(a["reference"], "photo_profile reference")
     r = a.get("rectify")
     if isinstance(r, dict):                       # a circle's points, or a given tilt: nothing else is read
-        strict_keys(r, ("circle", "tilt_deg", "axis_deg"), "photo_profile rectify")
+        strict_keys(r, ("circle", "circles", "tilt_deg", "axis_deg"), "photo_profile rectify")
     elif r is not None:
         strict_choice(r, ("round_ends", "off"), "photo_profile rectify")
+    t = a.get("thickness_mm")
+    if t is not None and (not isinstance(t, (int, float)) or t <= 0):
+        raise _err(f"photo_profile thickness_mm {t!r} must be a number of millimetres above 0.",
+                   "Give the part's thickness (measured, given or assumed), or leave it out.")
 
 
 @check("photos_to_cad")
