@@ -49,6 +49,28 @@ def inside(test, pl, bed=BED, margin=2.0):
 
 
 class Packing(unittest.TestCase):
+    def test_a_part_with_its_own_layer_height_gets_its_own_plate_and_carries_it(self):
+        # the head-to-head pill box: the lid at 0.12 mm went to the whole design and was in no plate file
+        ps = parts((60, 40, 15), (60, 40, 2.4))
+        ps[1]["layer"] = 0.12
+        self.assertTrue(plates.needed(ps, [60, 90, 15], BED, 2))
+        pl = plates.plan(ps, BED, 6, 2)
+        self.assertEqual(pl["count"], 2)
+        self.assertEqual(sorted((x.get("layer") or 0) for x in pl["plates"]), [0, 0.12])
+        lid = next(x for x in pl["plates"] if x.get("layer"))
+        self.assertEqual([q["id"] for q in lid["parts"]], ["p1"])
+        self.assertEqual(lid["parts"][0]["layer"], 0.12)
+        tri = [[(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 0, 0), (0, 1, 0), (0, 0, 1)]]
+        meshes = {x["id"]: plate3mf.mesh_of(np.asarray(tri, float)) for x in ps}
+        tmp = Path(tempfile.mkdtemp(prefix="form-layer-"))
+        try:
+            for dial in ("bbl", "prusa"):
+                f = plate3mf.write(tmp / f"{dial}.3mf", pl["plates"], meshes, dial, BED)["path"]
+                got = plate3mf.read(Path(f), BED)
+                self.assertEqual(got["layer_heights"], {"Part 1": 0.12}, dial)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_fits_on_one_plate(self):
         pl = plates.plan(parts((60, 50, 10), (60, 50, 10), (40, 40, 5)), BED, 6, 2)
         self.assertEqual(pl["count"], 1)

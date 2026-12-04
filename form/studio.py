@@ -533,13 +533,14 @@ class Studio:
         return {"on": True, "why": "", "text": "", "how": ""}
 
     def set_part(self, pid: str, part: str, by: str = "you", **fields) -> dict:
-        """Per-part print settings: orientation (named, "down:x,y,z" or "auto"), material, color. "" clears one."""
+        """Per-part print settings: orientation (named, "down:x,y,z" or "auto"), material, color, layer (mm). "" (0 for
+        layer) clears one."""
         from . import analysis
         part = str(part or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9_.\-]{1,60}", part):
             raise StudioError("Name the part by its id.", "plate_plan(project) lists the part ids (MCP); `form plates <project>` (CLI).")
         known = self.part_ids(self.load(pid))
-        clearing = all(v in ("", None) for k, v in fields.items() if k in ("orientation", "material", "color"))
+        clearing = all(v in ("", None, 0) for k, v in fields.items() if k in ("orientation", "material", "color", "layer"))
         if part not in known and not (clearing and part in (self.load(pid).get("parts") or {})):
             # a setting stored for a part the design does not have would be kept and never used
             import difflib
@@ -555,7 +556,20 @@ class Studio:
             cur = dict(parts.get(part) or {})
             said = []
             for k, v in fields.items():
-                if k not in ("orientation", "material", "color") or v is None:
+                if k not in ("orientation", "material", "color", "layer") or v is None:
+                    continue
+                if k == "layer":
+                    try:
+                        lv = float(v) if v not in ("",) else 0.0
+                    except (TypeError, ValueError):
+                        raise StudioError("A layer height is in mm, 0.04 to 0.4 (0 clears it).") from None
+                    if lv and not 0.04 <= lv <= 0.4:
+                        raise StudioError(f"Layer height {lv:g} mm is out of range.", "0.04 to 0.4 mm; 0 clears it.")
+                    if lv:
+                        cur["layer"] = lv
+                    else:
+                        cur.pop("layer", None)
+                    said.append(f"layer height {lv:g} mm" if lv else "layer height cleared")
                     continue
                 v = str(v).strip()
                 if k == "orientation" and v and v != "auto" and not analysis.valid_orientation(v):
@@ -2558,8 +2572,11 @@ class Studio:
                                         "stl_sha256": ex["files"]["stl"]["sha256"]}, indent=1), encoding="utf-8")
             return
         mats = materials_mod.of_project(p, a.get("parts") or [])
+        own = p.get("parts") or {}
         parts = [dict(x, material=mats["parts"].get(x["id"], {}).get("material") or "",
-                      color=mats["parts"].get(x["id"], {}).get("color") or "") for x in a.get("parts") or []]
+                      color=mats["parts"].get(x["id"], {}).get("color") or "",
+                      **({"layer": float(own[x["id"]]["layer"])} if (own.get(x["id"]) or {}).get("layer") else {}))
+                 for x in a.get("parts") or []]
         if parts:                                      # several printed parts: how they go onto plates (form/plates.py)
             ctx["parts"] = parts
             ctx["plates"] = self.plate_plan(p, parts, pe["envelope"], pe["margin"])
@@ -2659,8 +2676,11 @@ class Studio:
                     orientation=p["orientation"], orient=plates_mod.part_orientations(p),
                     envelope=list(pe["envelope"]), margin=pe["margin"], p=p, timeout=300)
         mats = materials_mod.of_project(p, r["parts"])
+        own = p.get("parts") or {}
         return [dict(x, material=mats["parts"].get(x["id"], {}).get("material") or "",
-                     color=mats["parts"].get(x["id"], {}).get("color") or "") for x in r["parts"]]
+                     color=mats["parts"].get(x["id"], {}).get("color") or "",
+                     **({"layer": float(own[x["id"]]["layer"])} if (own.get(x["id"]) or {}).get("layer") else {}))
+                for x in r["parts"]]
 
     def _slice_plates(self, p, rev, keys, out, parts, bed, margin, s, ex):
         """Pack the parts onto plates, slice each plate on its own, and add up the slicer's estimates."""
@@ -2683,6 +2703,8 @@ class Studio:
             res = s
             if plate["material"] and plate["material"] != (s.get("material") or {}).get("material"):
                 res = self.slicer_info(p=p, material=plate["material"])       # this plate's filament
+            if plate.get("layer"):                                              # this plate's own layer height
+                res = self._with_print_overrides(res, {"print_overrides": {"layer": plate["layer"]}})
             try:
                 info = slicer.slice_stl(res, model, work / "sliced", timeout=self.cfg["slicer"]["timeout_s"])
             except (slicer.SlicerFailed, slicer.SlicerBlocked) as e:
@@ -2711,7 +2733,8 @@ class Studio:
                                                   "slicer_version", "presets", "warnings", "plate_warnings", "seconds")}
                         | {"n": n, "gcode": files.get(info.get("gcode")), "threemf": files.get(info.get("threemf")),
                            "images": imgs, "thumbnail": imgs[0] if imgs else None, "stl": f"plate_{n}.stl",
-                           "material": plate["material"], "filament": (info.get("presets") or {}).get("filament", {}).get("name"),
+                           "material": plate["material"], "layer": plate.get("layer"),
+                           "filament": (info.get("presets") or {}).get("filament", {}).get("name"),
                            "filament_note": mat.get("text") if mat.get("changed") or not mat.get("matched", True) else "",
                            "plate_note": res.get("plate_note") or "",
                            "parts": plate["parts"], "used_mm": plate["used_mm"], "triangles": geo["triangles"]})
@@ -2967,7 +2990,7 @@ class Studio:
                 "orientation": p["orientation"],
                 "slicer": ({k: sl.get(k) for k in ("slicer_version", "presets", "time_s", "filament_g", "layers", "support_used")}
                            | {k: sl[k] for k in ("slicer_kind", "slicer_name") if k in sl}
-                           | ({"plates": [{k: x.get(k) for k in ("n", "time_s", "filament_g", "layers", "material", "filament")}
+                           | ({"plates": [{k: x.get(k) for k in ("n", "time_s", "filament_g", "layers", "material", "filament", "layer")}
                                           | {"parts": [q["label"] for q in x.get("parts", [])]} for x in sl["plates"]]}
                               if sl.get("plates") else {})
                            | ({"material": sl["material"]} if sl.get("material") else {}))

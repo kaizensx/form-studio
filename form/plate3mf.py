@@ -129,7 +129,7 @@ def write(path: Path, plates: list, meshes: dict, dial: str, bed, title: str = "
             mats.append(f'<base name="{escape((q.get("material") or "Unassigned") + " · " + name)}" displaycolor="{col}"/>')
             vs = "".join(f'<vertex x="{x:.5f}" y="{y:.5f}" z="{z:.5f}"/>' for x, y, z in V)
             ts = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in np.asarray(T, dtype=np.int64))
-            objs.append((oid, name, len(mats) - 1, vs, ts, len(T)))
+            objs.append((oid, name, len(mats) - 1, vs, ts, len(T), q.get("layer")))
             items.append(f'<item objectid="{oid}" transform="1 0 0 0 1 0 0 0 1 {t[0] + ox:.4f} {t[1] + oy:.4f} {t[2]:.4f}" '
                          'printable="1"/>')
             ids.append((oid, name))
@@ -146,7 +146,7 @@ def write(path: Path, plates: list, meshes: dict, dial: str, bed, title: str = "
     if dial == "bbl":
         head.append('<metadata name="BambuStudio:3mfVersion">1</metadata>')
     model = head + ['<resources>', '<basematerials id="1000000">' + "".join(mats) + '</basematerials>']
-    for o, name, k, vs, ts, _ in objs:
+    for o, name, k, vs, ts, _n, _lay in objs:
         model.append(f'<object id="{o}" type="model" name="{escape(name)}" pid="1000000" pindex="{k}"><mesh>'
                      f'<vertices>{vs}</vertices><triangles>{ts}</triangles></mesh></object>')
     model.append('</resources><build>' + "".join(items) + '</build></model>')
@@ -171,9 +171,10 @@ def write(path: Path, plates: list, meshes: dict, dial: str, bed, title: str = "
 
 def _bbl_config(objs, plate_rows) -> str:
     out = ['<?xml version="1.0" encoding="UTF-8"?>', "<config>"]
-    for o, name, _, _, _, nt in objs:
+    for o, name, _, _, _, nt, layer in objs:
+        lay = f'    <metadata key="layer_height" value="{float(layer):g}"/>\n' if layer else ""
         out.append(f'  <object id="{o}">\n    <metadata key="name" value="{escape(name)}"/>\n'
-                   f'    <metadata key="extruder" value="1"/>\n    <part id="1" subtype="normal_part">\n'
+                   f'    <metadata key="extruder" value="1"/>\n{lay}    <part id="1" subtype="normal_part">\n'
                    f'      <metadata key="name" value="{escape(name)}"/>\n    </part>\n  </object>')
     for n, ids, material in plate_rows:
         out.append(f'  <plate>\n    <metadata key="plater_id" value="{n}"/>\n'
@@ -189,9 +190,10 @@ def _bbl_config(objs, plate_rows) -> str:
 
 def _prusa_config(objs) -> str:
     out = ['<?xml version="1.0" encoding="UTF-8"?>', "<config>"]
-    for o, name, _, _, _, nt in objs:
+    for o, name, _, _, _, nt, layer in objs:
+        lay = f'  <metadata type="object" key="layer_height" value="{float(layer):g}"/>\n' if layer else ""
         out.append(f' <object id="{o}" instances_count="1">\n  <metadata type="object" key="name" value="{escape(name)}"/>\n'
-                   f'  <volume firstid="0" lastid="{max(0, nt - 1)}">\n'
+                   f'{lay}  <volume firstid="0" lastid="{max(0, nt - 1)}">\n'
                    f'   <metadata type="volume" key="name" value="{escape(name)}"/>\n  </volume>\n </object>')
     out.append("</config>")
     return "\n".join(out) + "\n"
@@ -218,7 +220,8 @@ def write_all(folder: Path, stem: str, plates: list, meshes: dict, dial: str, be
 def read(path: Path, bed=None) -> dict:
     """The plates a 3MF holds, read the way its dialect is read: bbl from Metadata/model_settings.config, prusa
     (or a plain 3MF) from where each build item sits in PrusaSlicer's bed grid. bed: the bed size (else the file's
-    FormStudio:Bed). {"dialect", "bed_mm", "plates": [{"n", "objects": [names]}], "outside": [names]}."""
+    FormStudio:Bed). {"dialect", "bed_mm", "plates": [{"n", "objects": [names]}], "outside": [names],
+    "layer_heights": {name: mm} for objects with their own layer height}."""
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
         root = ElementTree.fromstring(z.read("3D/3dmodel.model"))
@@ -228,6 +231,16 @@ def read(path: Path, bed=None) -> dict:
     objects = {o.get("id"): o.get("name") or f"object {o.get('id')}" for o in root.iter(f"{{{NS_CORE}}}object")}
     if bed is None and meta.get("FormStudio:Bed"):
         bed = [float(v) for v in meta["FormStudio:Bed"].split()]
+    layers = {}
+    with zipfile.ZipFile(path) as z:
+        pcfg = z.read("Metadata/Slic3r_PE_model.config") if "Metadata/Slic3r_PE_model.config" in z.namelist() else None
+    for raw in (cfg, pcfg):
+        if raw is None:
+            continue
+        for o in ElementTree.fromstring(raw).findall("object"):
+            lay = next((m.get("value") for m in o.findall("metadata") if m.get("key") == "layer_height"), None)
+            if lay:
+                layers[o.get("id")] = float(lay)
     if cfg is not None:
         c = ElementTree.fromstring(cfg)
         for o in c.findall("object"):                       # the program's own names win
@@ -242,7 +255,8 @@ def read(path: Path, bed=None) -> dict:
                 mm = {x.get("key"): x.get("value") for x in mi.findall("metadata")}
                 objs.append(objects.get(mm.get("object_id"), mm.get("object_id")))
             plates.append({"n": int(m.get("plater_id") or len(plates) + 1), "objects": objs})
-        return {"dialect": "bbl", "bed_mm": bed, "plates": sorted(plates, key=lambda r: r["n"]), "outside": []}
+        return {"dialect": "bbl", "bed_mm": bed, "plates": sorted(plates, key=lambda r: r["n"]), "outside": [],
+                "layer_heights": {objects.get(k, k): v for k, v in layers.items()}}
     if not bed:
         raise ValueError("The bed size is needed to read a PrusaSlicer-style 3MF's beds.")
     items = []
@@ -257,4 +271,4 @@ def read(path: Path, bed=None) -> dict:
         else:
             by.setdefault(i, []).append(name)
     return {"dialect": "prusa", "bed_mm": bed, "plates": [{"n": i + 1, "objects": by[i]} for i in sorted(by)],
-            "outside": outside}
+            "outside": outside, "layer_heights": {objects.get(k, k): v for k, v in layers.items()}}

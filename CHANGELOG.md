@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### A layer height per part
+
+- `set_part_print(layer_mm=)` gives one part of a multi-part design its own layer height (0.04 to 0.4 mm; 0 clears it). Parts that differ in layer height go on separate plates like parts that differ in material, each plate is sliced with its own layer height, and the plates 3MF carries it on the object (`layer_height` in Bambu Studio and Orca's model settings, and in PrusaSlicer's object config), read back by `plate3mf.read`. The head-to-head pill box could only set 0.12 mm for the whole design, and no plate file carried it.
+
 ### Tolerance stacks from the numbers the person gives
 
 - `tolerance_stack(rows=[...], spec=[LSL, USL])` stacks dimensions given as rows (name, nominal, tolerance as ±t, [lower, upper] or "+0/-0.12", sign, distribution), with no design: worst case, RSS, Monte Carlo (seeded), Cpk, each row's share, whether the gap can go negative, and what keeps it in specification (the nominal change that centres it, row by row, or the tolerance to remove, one row alone or all alike). It writes report.md, stack.csv, histogram.png and input.json, beside the design when a project is given. The head-to-head housing pocket was worked by hand with no file because the tool only took faces of a design.

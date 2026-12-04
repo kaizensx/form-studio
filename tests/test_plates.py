@@ -357,6 +357,15 @@ class SeveralPlatesWithAStandIn(unittest.TestCase):
             self.st.set_part(p["id"], "lid", material="unobtainium")
         self.st.set_part(p["id"], "lid", orientation="", material="", color="")
         self.assertEqual(self.st.keys(self.st.load(p["id"])), before)          # cleared: the earlier outputs are current again
+        # a part's own layer height (the lid at 0.12 mm, the box at the process's): into the keys, refused out of range
+        self.st.set_part(p["id"], "lid", layer=0.12)
+        p = self.st.load(p["id"])
+        self.assertEqual(p["parts"]["lid"], {"layer": 0.12})
+        self.assertNotEqual(self.st.keys(p)["slice"], before["slice"])
+        with self.assertRaises(StudioError):
+            self.st.set_part(p["id"], "lid", layer=0.8)
+        self.st.set_part(p["id"], "lid", layer=0)
+        self.assertEqual(self.st.keys(self.st.load(p["id"])), before)
 
 
 def _real_slicer():

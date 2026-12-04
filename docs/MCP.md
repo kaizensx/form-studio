@@ -3064,8 +3064,10 @@ export.files.
 
 Set one part's print settings. Print settings for one printed part of a multi-part design (part ids from plate_plan): orientation (a named
 one, a "down:x,y,z" id, or "auto" for the best-ranked way for that part alone), material (PLA, PETG, TPU, ...;
-parts in different materials go on different plates, each sliced with its own filament), color ("#rrggbb").
-"" clears a setting. Checks and slice go stale; the pipeline runs again.
+parts in different materials go on different plates, each sliced with its own filament), color ("#rrggbb"),
+layer_mm (this part's layer height, 0.04 to 0.4 mm; 0 clears it: a part with its own layer height goes on its
+own plate, sliced with it, and the plates 3MF carries it on the object). "" clears a setting. Checks and slice
+go stale; the pipeline runs again.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3074,6 +3076,7 @@ parts in different materials go on different plates, each sliced with its own fi
 | `orientation` | string \| null |  |
 | `material` | string \| null |  |
 | `color` | string \| null |  |
+| `layer_mm` | number \| null |  |
 
 ### `pack_plate`
 

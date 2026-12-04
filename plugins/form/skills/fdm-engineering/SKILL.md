@@ -24,6 +24,10 @@ coupons and the selected slicer profile win.
    `open_in_slicer()` keeps it. Print settings you decide go in as given: `set_print_setup(print_overrides=
    {infill, walls, layer})` for every slice, or `open_in_slicer(settings={layer, walls, infill, pattern, support,
    brim, seam, load_bearing})`; a part is load-bearing there only when you say so or a strength study loads it.
+   One part of several: `set_part_print(project, part, orientation=, material=, layer_mm=)` (part ids from
+   `plate_plan`); a part with its own material or layer height gets its own plate, sliced with it, and the plates
+   3MF (`plate_plan(write_3mf=true)`) carries the layer height on that part. Never set one part's layer height
+   for the whole design.
 4. Walls: with a 0.4 mm nozzle start at 1.2–1.6 mm for low load and check the slice gives continuous perimeters
    (`min_wall_mm` in checks; `analyze(map="thickness")` shows where). Overhangs: 45° from vertical is a heuristic,
    not a limit; prefer chamfers and 45° ceilings. No sealed cavities that need support. Keep fit-critical features

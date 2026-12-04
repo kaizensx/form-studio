@@ -1317,6 +1317,9 @@ Measurements from a printed coupon calibrate the printer profile and are reused 
   parts about Z and keeps the gap, the brim's room and the bed's excluded zones clear. The 3D view shows every plate.
   The 3MF carries every plate the way the slicer reads plates (plate entries for the slicers for Bambu printers and
   most printers, a bed grid for the slicer for Prusa printers), and Open in slicer opens them all. A part too big for any plate is named, with what would fit it.
+  Each part can have its own orientation, material and layer height (`set_part_print`): parts that differ in
+  material or layer height go on separate plates, each sliced with its own filament and layer height, and the 3MF
+  carries the layer height on the object.
   Review and the print simulation switch between plates. `form plates`, `form pack --3mf DIR`; MCP `plate_plan`,
   `set_part_print`, `open_in_slicer(copies=N)`.
 - **Watch it print.** The G-code is read back and played in 3D with a nozzle marker, line-type filters, a per-layer time

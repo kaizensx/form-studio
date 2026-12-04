@@ -101,14 +101,15 @@ def plan(parts: list, bed: list, spacing_mm: float = DEFAULT_SPACING_MM, margin:
     groups: dict = {}
     for x in parts:
         if x["id"] not in big_ids:
-            groups.setdefault(x.get("material") or "", []).append(x)
+            # one filament and one layer height per plate: a slicer slices a plate with one process
+            groups.setdefault((x.get("material") or "", float(x.get("layer") or 0)), []).append(x)
     room = {}
     for x in parts:                                           # a brim's room, only where the part still fits with it
         c = max(0.0, float(clearance))
         room[x["id"]] = c if c and fits_alone(x["size"][0] + 2 * c, x["size"][1] + 2 * c, x["size"][2], bed, margin,
                                                exclude, spacing_mm) else 0.0
     plates = []
-    for material, todo in groups.items():
+    for (material, layer), todo in groups.items():
         left = sorted(todo, key=lambda x: -(x["size"][0] * x["size"][1]))
         while left:
             r = packing.pack([{"id": x["id"], "w": x["size"][0] + 2 * room[x["id"]], "h": x["size"][1] + 2 * room[x["id"]]}
@@ -124,11 +125,12 @@ def plan(parts: list, bed: list, spacing_mm: float = DEFAULT_SPACING_MM, margin:
                        "y": round(q["y"] + c, 2), "w": round(q["w"] - 2 * c, 2), "h": round(q["h"] - 2 * c, 2),
                        "rotated": q["rotated"], "z": round(float(src["size"][2]), 2),
                        "material": src.get("material") or "", "color": src.get("color") or "",
-                       "orientation": src.get("orientation") or ""}
+                       "orientation": src.get("orientation") or "", **({"layer": layer} if layer else {})}
                 if src.get("matrix"):
                     row["matrix"] = on_plate(src["matrix"], row)
                 placed.append(row)
-            plates.append({"n": len(plates) + 1, "material": material, "parts": placed, "used_mm": r["used_mm"]})
+            plates.append({"n": len(plates) + 1, "material": material, "parts": placed, "used_mm": r["used_mm"],
+                           **({"layer": layer} if layer else {})})
             done = {q["id"] for q in r["placed"]}
             left = [x for x in left if x["id"] not in done]
     big, cursor = [], 0.0
@@ -142,8 +144,8 @@ def plan(parts: list, bed: list, spacing_mm: float = DEFAULT_SPACING_MM, margin:
     return {"plates": plates, "too_big": big,
             "count": len(plates), "bed_mm": bed[:3], "spacing_mm": spacing_mm, "margin_mm": margin,
             "clearance_mm": round(float(clearance), 2), "exclude_mm": exclude, "evidence": "computed",
-            "note": "Bounding boxes packed by Form Studio, one filament per plate, nothing off the plate. The slicer "
-                    "slices each plate on its own."}
+            "note": "Bounding boxes packed by Form Studio, one filament and one layer height per plate, nothing off "
+                    "the plate. The slicer slices each plate on its own."}
 
 
 def on_plate(m: list, q: dict) -> list:
@@ -225,10 +227,11 @@ def clearance(resolved: dict) -> tuple[float, str]:
 
 
 def needed(parts: list, whole: list, bed: list, margin: float) -> bool:
-    """Whether the design needs the plate plan: it does not fit one plate as modelled, or its parts differ in material."""
+    """Whether the design needs the plate plan: it does not fit one plate as modelled, or its parts differ in material
+    or in layer height."""
     if len(parts) < 2:
         return False
-    if len({x.get("material") or "" for x in parts}) > 1:
+    if len({x.get("material") or "" for x in parts}) > 1 or len({float(x.get("layer") or 0) for x in parts}) > 1:
         return True
     return not (whole[0] <= bed[0] - 2 * margin + 1e-6 and whole[1] <= bed[1] - 2 * margin + 1e-6
                 and (len(bed) < 3 or whole[2] <= bed[2] + 1e-6))
@@ -369,7 +372,7 @@ def for_project(st, p: dict) -> dict:
     out["summary"] = summary(pl) if pl else "1 plate"
     sl = st.read(p, "slice", keys["slice"])
     if sl:
-        out["sliced"] = {"plates": [{k: x.get(k) for k in ("n", "material", "filament", "time_s", "filament_g", "layers",
+        out["sliced"] = {"plates": [{k: x.get(k) for k in ("n", "material", "layer", "filament", "time_s", "filament_g", "layers",
                                                             "parts", "gcode", "threemf", "thumbnail")} for x in sl.get("plates", [])]
                          or [{"n": 1, "time_s": sl.get("time_s"), "filament_g": sl.get("filament_g"), "layers": sl.get("layers"),
                               "gcode": sl.get("gcode"), "threemf": sl.get("threemf")}],
