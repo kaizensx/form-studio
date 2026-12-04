@@ -656,6 +656,25 @@ class Operations(unittest.TestCase):
         self.assertTrue(any(m["kind"] == "leftover" for m in e["marks"]))
         json.dumps(v)
 
+    def test_a_stock_size_bigger_than_the_part_plans_to_plain_json(self):
+        # the end-to-end input of a real session (t06, an aluminium mounting plate): a stock given by its size, wider
+        # than the part, made `cutout` a numpy bool and cam_plan failed with "Object of type bool is not JSON
+        # serializable". Every value of the plan, its summary and its simulation must be plain JSON.
+        body = Box(60, 40, 6)
+        for x, y, d in ((-22, -12, 3.3), (22, -12, 3.3), (-22, 12, 5.5), (22, 12, 5.5)):
+            body = body - Pos(x, y, 0) * Cylinder(d / 2, 6)
+        opts = {"tools": ["6mm-flat", "3.3mm-drill", "5.5mm-drill", "6mm-chamfer-90"], "material": "aluminum",
+                "stock": {"size": [66, 46, 7]}, "setups": ["+Z"], "origin": "center", "zero": "top", "chamfer": 0.5}
+        plan, s, g, r = run(body, opts)
+        self.assertIs(s["stock"]["cutout"], True)
+        self.assertEqual(s["stock"]["size"], [66.0, 46.0, 7.0])
+        json.dumps(plan)                                                      # no default=: a numpy value would raise
+        json.dumps(cam.plan_summary(plan))
+        json.dumps(r)
+        json.dumps(cam.view(plan, [cam.simulate_setup(plan, s, tris_of(body)[0], g, "grbl", keep_arrays=True)]))
+        self.assertEqual(cam.plain({"a": np.bool_(True), "b": (np.float64(1.5), np.arange(2)), np.int64(3): None}),
+                         {"a": True, "b": [1.5, [0, 1]], "3": None})
+
     def test_setups_and_frames(self):
         R = cam.frame_for((0, 0, -1))
         np.testing.assert_allclose(R @ np.array([0, 0, -1.0]), [0, 0, 1])     # the tool axis becomes +Z
@@ -841,6 +860,27 @@ class Project(unittest.TestCase):
         corner = 9 * (1 - math.pi / 4)
         want = 40 * 30 * 1 + (20 * 14 - 4 * corner) * 5
         self.assertAlmostEqual(out["simulation"]["summary"]["removed_mm3"], want, delta=0.01 * want)
+
+    def test_7_cam_tools_over_mcp_with_a_sized_stock(self):
+        # cam_plan, cam_post and cam_simulate through the MCP layer with the t06 options: a stock wider than the part
+        from form import mcp_server
+        opts = {"stock": {"size": [46, 36, 11]}, "setups": ["+Z"], "origin": "center", "zero": "top"}
+
+        def out(r):
+            o = r.structuredContent if getattr(r, "structuredContent", None) else json.loads(r.content[0].text)
+            return o.get("result", o)
+
+        async def go():
+            srv = mcp_server.build()
+            pl = out(await srv.call_tool("cam_plan", {"project": self.p["id"], "tools": ["6mm-flat"], "material": "aluminum",
+                                                      "options": opts}))
+            self.assertIs(pl["setups"][0]["stock"]["cutout"], True)
+            po = out(await srv.call_tool("cam_post", {"project": self.p["id"], "machine": "grbl"}))
+            self.assertEqual(po["simulation"]["evidence"], "simulated")
+            sm = out(await srv.call_tool("cam_simulate", {"project": self.p["id"]}))
+            self.assertEqual(sm["status"]["state"], "current")
+        os.environ["FORM_DATA"] = str(self.st.root)
+        asyncio.run(go())
 
     def test_6_cli_and_mcp(self):
         # the Studio's own data folder: another test module may have set FORM_DATA before this one was imported

@@ -37,7 +37,7 @@ def _write(path: Path, data) -> None:
     if isinstance(data, (bytes, str)):
         tmp.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
     else:
-        tmp.write_text(json.dumps(data), encoding="utf-8")
+        tmp.write_text(json.dumps(_cam().plain(data)), encoding="utf-8")
     fsutil.replace(tmp, path)
 
 
@@ -132,7 +132,7 @@ def plan(st, p: dict, options: dict | None = None, rev: int | None = None, force
             got["notes"].append(note + (f"; nothing to cut from {', '.join(dropped)}" if dropped else ""))
             if len(got["setups"]) < 2:
                 got["notes"] = [n for n in got["notes"] if "earlier setup removed" not in n]
-        got["options"] = o
+        got["options"] = cam.plain(o)
         got.update({"project": p["id"], "rev": r["n"], "geometry_key": gk, "key": pk, "planned_at": time.time()})
         _write(path, got)
     with st.lock(p["id"]):
@@ -254,6 +254,7 @@ def simulate(st, p: dict, sim_cell: float | None = None, force: bool = False, fu
                "summary": cam.summary_sim(sims), "setups": sims, "assumed": pl.get("assumed", []),
                "notes": pl.get("notes", []) + [n for s in pl["setups"] for n in s.get("notes", [])],
                "view_file": str(vpath), "programs": c["programs"], "simulated_at": time.time()}
+        got = cam.plain(got)
         _write(path, got)
     else:
         got["cached"] = True
