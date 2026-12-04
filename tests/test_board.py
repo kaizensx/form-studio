@@ -296,7 +296,7 @@ class OnTheKernel(unittest.TestCase):
         from form import config
         from form.studio import Studio
         cls.st = Studio(config.load())
-        cls.imp = api.import_board(cls.st, str(fixture()), name="Board box")
+        cls.imp = api.import_board(cls.st, str(fixture()), name="Board box", starting_point=True)
         cls.pid = cls.imp["project"]
 
     @classmethod
@@ -339,7 +339,7 @@ class OnTheKernel(unittest.TestCase):
         self.assertEqual(got.get("Heat-set insert M3×5.7 (CNC Kitchen), brass"), 4)
         self.assertEqual(sum(q for d, q in got.items() if d.startswith("ISO 10642")), 4)
 
-    def test_4_a_moved_connector_fails_until_the_enclosure_is_made_again(self):
+    def test_4_a_moved_connector_fails_until_the_design_follows_it(self):
         st = self.st
         imp = api.import_board(st, str(fixture("moved.kicad_pcb", usb_x=55.0)), project=self.pid)
         self.assertIn("J1 moved +15.00, +0.00 mm.", [c["text"] for c in imp["changes"]])
@@ -348,7 +348,9 @@ class OnTheKernel(unittest.TestCase):
         self.assertEqual(row["status"], "FAIL")
         self.assertFalse(r["ok"])
         self.assertTrue(r.get("made_for_other_board"))
-        api.import_board(st, str(fixture("moved.kicad_pcb", usb_x=55.0)), project=self.pid, regenerate=True)
+        self.assertEqual(row["moved"], [{"x": 15.0}])                  # which opening, by how much
+        self.assertIn("board.connector.J1", [m["id"] for m in r["misfits"]])
+        api.import_board(st, str(fixture("moved.kicad_pcb", usb_x=55.0)), project=self.pid, starting_point=True)
         r = api.fit(st, st.load(self.pid))
         self.assertTrue(r["ok"], [x for x in r["rows"] if x["status"] == "FAIL"])
 
@@ -371,22 +373,19 @@ class OnTheKernel(unittest.TestCase):
         png = render.render_png(render.posed(r, "assembled"), [], "iso", size=(320, 240))
         self.assertTrue(png.startswith(b"\x89PNG"))
 
-    def test_3c_placing_the_parts_makes_the_enclosure_again(self):
+    def test_3c_placing_the_parts_never_rewrites_the_enclosure(self):
         from form.board import k2
         st = self.st
-        head = st.load(self.pid)["head"]
+        p0 = st.load(self.pid)
+        head, src = p0["head"], st.source_text(p0)
         res = k2.place(st, project=self.pid)
         if not res["moved"]:
             self.skipTest("the placer moved nothing on this board")
-        self.assertTrue(res["enclosure"]["regenerated"], res["enclosure"])
         p = st.load(self.pid)
-        self.assertEqual(p["head"], head + 1)
-        self.assertTrue(api.fit(st, p)["ok"])
-        st.update_design(p, st.source_text(p) + "\n# edited by hand\n", note="a hand edit")
-        res = k2.place(st, project=self.pid, fixed={"J1": "stays"}, only=["C1"])
-        if res.get("enclosure"):
-            self.assertFalse(res["enclosure"]["regenerated"])
-            self.assertIn("kept", res["enclosure"]["why"])
+        self.assertEqual((p["head"], st.source_text(p)), (head, src))    # the code is the design's own
+        self.assertFalse(res["enclosure"]["rewritten"])
+        self.assertIn("fit", res["enclosure"])                           # measured again on the solids
+        self.assertIsInstance(res["enclosure"].get("moved", []), list)
 
     def test_5_a_part_without_a_height_is_not_checked(self):
         st = self.st

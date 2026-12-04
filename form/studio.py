@@ -937,7 +937,7 @@ class Studio:
                 self.save(p)
         for key, path in refs.items():
             self.import_reference(p, Path(path), name=key)
-        return self.load(p["id"])
+        return self._board_follow(self.load(p["id"]))
 
     def _try_design(self, rid: str, vals: dict, partial: bool = False, refs: dict | None = None, p: dict | None = None,
                     draft: str | None = None, name: str = "", prev_skipped: set | None = None,
@@ -1217,7 +1217,20 @@ class Studio:
             self.save(p)
             from . import usage_signal                 # design outcomes for the local log (form/usage_signal.py)
             usage_signal.on_revision(self, p, rev)
+        return self._board_follow(p)
+
+    def _board_follow(self, p: dict) -> dict:
+        """A design whose code holds a board that board_import read without a project gets that board (its model,
+        files and drawing): the agent's own enclosure, written from the skeleton, is checked against it from here."""
+        if p.get("board"):
             return p
+        try:
+            from .board import api as board_api
+            if board_api.attach_staged(self, p):
+                return self.load(p["id"])
+        except Exception:                                # noqa: BLE001 - the design is saved; board_import can attach it
+            pass
+        return p
 
     # ---- live activity: what agents are doing, for the bench to follow ------------------------------
     def activity(self, pid: str | None, kind: str, text: str, by: str = "agent", **extra) -> dict:

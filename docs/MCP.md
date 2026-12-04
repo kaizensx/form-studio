@@ -296,7 +296,7 @@ of asking the agent to change its input.
 | [`repair_sketch`](#repair_sketch) | changes | Repair a sketch (a feature's, a sketch object, or a DXF profile at path): closes gaps up to tol (mm), removes zero-length and duplicate edges, merges collinear segments (within angle_tol degrees) and reports self-intersections. |
 | [`standard_part`](#standard_part) | changes | Standard parts to buy (screws, nuts, washers, inserts, bearings, dowels, collars, shafts, LM bushings, GT2 pulleys and belts, NEMA motors, V-Slot extrusion and T-nuts, magnets, O-rings), generated from published tables: every dimension names its standard and table, or the maker's datasheet. |
 | [`bom`](#bom) | changes | The parts list a buyer orders from: purchased items grouped by standard designation (e.g. "ISO 4762 M5×12 A2-70") with quantity, material and mass (the maker's catalogue value, else the modelled volume on the B-rep times the sourced density, else none), the made parts with their mass (mass_properties), and supplier numbers. |
-| [`board_import`](#board_import) | changes | Bring a circuit board in and get an enclosure that is checked against it, with the board drawn inside it. |
+| [`board_import`](#board_import) | changes | Bring a circuit board in and get what an enclosure for it must respect; you design the enclosure. |
 | [`board_check`](#board_check) | read-only | Check a design's board and its enclosure. |
 | [`board_fab`](#board_fab) | changes | Fab files for a design's board through the person's KiCad (kicad-cli): kinds from gerbers, drill, pos (pick-and-place), bom (from the board's schematic) and step (the board STEP); default all. |
 | [`board_schematic`](#board_schematic) | changes | A KiCad schematic (.kicad_sch), read and written by Form Studio's own code. |
@@ -1730,20 +1730,27 @@ only with confirm=True after the person agreed. No provider ships, so the state 
 
 ### `board_import`
 
-Bring a circuit board in and get an enclosure that is checked against it, with the board drawn inside it.
+Bring a circuit board in and get what an enclosure for it must respect; you design the enclosure.
 file: a KiCad .kicad_pcb (read by Form Studio's own parser; its .kicad_pro and .kicad_sch are copied with it)
-or an IDF 3.0 .emn (with its .emp). Read: outline and holes, thickness, each part's courtyard and height,
-connectors and the board edge they mate through, the parts the person sees or presses (buttons, LEDs, IR
-receivers, light sensors, displays), mounting holes (with the screw that fits), keep-outs.
-Without project: a new design is made around the board, as editable features: a box with rounded corners,
-standoffs with heat-set inserts under the mounting holes (a ledge when there are none), an opening sized from
-each plug's envelope at its connector, a press tab with a post over each button, a hole over each LED, a
-window for each IR receiver or sensor at an edge, and a flush lid with a lip, screwed down through the board's
-own holes with countersunk screws (lid_fix=1) or snapped on (lid_fix=0, and always for a board without holes).
-The board itself is shown in the design (coloured: board, parts, tracks, pads) and follows the box assembled
-and exploded; it is not printed. With project: the board replaces that design's board and the enclosure is
-kept (regenerate=True makes it again), so board_check says what no longer fits; "changes" lists what moved.
-board_place on the design makes the enclosure again by itself while its code is still the one made here.
+or an IDF 3.0 .emn (with its .emp). Returns, in the board frame (mm, origin at the outline's centre, z up from
+the board's underside): the board model; "facts" (mounting holes with their screw, insert pocket and
+clearance hole, plug envelopes per connector and the wall it mates through, keep-outs, courtyards and
+heights); "faces" (every part the person sees, presses or plugs in: buttons, LEDs, IR emitters and
+receivers, light sensors, displays, knobs, terminals and connectors from above, sound and air vents, radio
+antennas to keep metal away from, batteries reached with the lid off), each with where it looks; "contract"
+(what board_check measures on your solids: the board clear, the support under each hole, each plug envelope
+clear, each face reached); and "skeleton": a design source with BOARD, FIT (the contract's words, yours to
+change), openings() and extent() (data for your own cuts), board_layout() and std_parts() (inserts from the
+tables), and no geometry. No design and no shell are made: design the enclosure for the request yourself
+(where and how it is mounted: handheld, wall, DIN rail, windshield, desk; how it opens; its style) with
+create_design(source=skeleton + your features); the board comes into that design by the BOARD in its code,
+is drawn inside it (following the part board_layout() names, assembled and exploded) and is not printed.
+Then board_check(project, what="fit") is the gate: fix every FAIL.
+With project: the board replaces that design's board; the design's code is never changed; "changes" and
+"moved" say what moved (which opening, standoff or face, by how much) and board_constant_edit is the
+edit_design op that puts the new board into its BOARD. starting_point=True (regenerate=True is the same):
+Form Studio's generic enclosure (a rounded box and lid, labelled generic) as a new design, or written over
+the project's code; never for a real request unless the person asks for it.
 Heights are never guessed: step= a board STEP KiCad exported, or KiCad's own export when it is installed
 (use_kicad_step: default on when KiCad is installed; False skips it), or heights={"C1": 10.5} from the
 person; parts without one are "not checked". connectors={"J2": {"side": "+x", "plug": [w, h]}} overrides a
@@ -1759,6 +1766,7 @@ person sees looks out ("up", a side, or "none"); {"U4": {"kind": "led"}} marks a
 | `heights` | object \| null |  |
 | `connectors` | object \| null |  |
 | `faces` | object \| null |  |
+| `starting_point` | boolean |  |
 | `regenerate` | boolean |  |
 | `use_kicad_step` | boolean \| null |  |
 | `lid_screw` | number |  |
@@ -1770,9 +1778,12 @@ person sees looks out ("up", a side, or "none"); {"U4": {"kind": "led"}} marks a
 *Read-only.*
 
 Check a design's board and its enclosure. what="fit": the board as it is now against the head revision's
-enclosure, measured on the solids (computed): board to wall gap, a standoff under each mounting hole, each
-connector's plug envelope swept out through its wall, every part of known height against the box and the
-lid as assembled, a screwdriver's way to each board screw. what="board": KiCad's own DRC and ERC through the
+enclosure, whoever wrote it, measured on the solids put together by its assembly() (computed) and held to its
+fit contract (FIT in the skeleton): board to wall gap, what holds the board (a standoff under each mounting
+hole, pins, slots or a ledge), each connector's plug envelope swept out through its wall, every part the
+person uses reached (an opening over it or a window in line with it; a button through a hole or a post within
+reach), every part of known height against the enclosure, a screwdriver's way to each board screw.
+"misfits" lists what fails with, when the board moved since the design's BOARD, which and by how much. what="board": KiCad's own DRC and ERC through the
 person's kicad-cli (KiCad's report, read as it is; when KiCad is not installed this says so and gives the
 install route, and nothing is run in its place), and the board's track width, spacing, drills, annular
 rings, size and thickness against the published limits of fabs (jlcpcb, pcbway, oshpark; each limit quoted
@@ -1863,8 +1874,9 @@ in mm (default 0.25, assumed: KiCad's courtyards carry the assembly margin). A r
 board does not have is refused and named.
 check_only=True measures the placement as it is and changes nothing. Returns what moved, the wire length
 before and after (half-perimeter estimate), the constraints with where each came from, and the check of the
-result: computed on courtyard rectangles in the plane, not a 3D fit (board_check what="fit" measures that on
-the solids). A part with no legal position stays where it was and is listed; a part without a height is "not
+result: computed on courtyard rectangles in the plane, not a 3D fit. On a design the enclosure's code is never
+rewritten: "enclosure" has the fit measured again on the solids, "misfits" and "moved" (which opening,
+standoff or face moved by how much) and board_constant_edit (the edit_design op for its BOARD). A part with no legal position stays where it was and is listed; a part without a height is "not
 checked" against the lid. Tracks of nets whose parts moved are removed (they no longer reach) and counted.
 
 | Argument | Type | Required |

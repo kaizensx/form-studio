@@ -839,7 +839,7 @@ def main(argv=None):
     cm.add_argument("--force", action="store_true")
     # -- circuit boards and their enclosures (form/board) --
     bd = sub.add_parser("board", help="circuit boards: board read FILE | import FILE [--project P] [--step S] "
-                                      "[--heights JSON] [--regenerate] | check <project> [--fit|--board] [--fab F] | "
+                                      "[--heights JSON] [--starting-point] | check <project> [--fit|--board] [--fab F] | "
                                       "fab <project> [--kinds gerbers,drill,pos,bom,step] | kicad | "
                                       "schematic read|netlist|erc|edit|symbols|to_board <project or .kicad_sch> [--ops JSON] | "
                                       "place <project or .kicad_pcb> | route <project or .kicad_pcb> [--engine form|freerouting] | "
@@ -878,7 +878,10 @@ def main(argv=None):
     bd.add_argument("--kicad-step", action="store_true", help="import: have your KiCad export the board STEP for heights")
     bd.add_argument("--heights", default="", help='import: part heights as JSON, e.g. {"C1": 10.5}')
     bd.add_argument("--connectors", default="", help='import: overrides as JSON, e.g. {"J2": {"side": "+x"}}')
-    bd.add_argument("--regenerate", action="store_true", help="import into a project: make the enclosure again")
+    bd.add_argument("--starting-point", action="store_true",
+                    help="import: Form Studio's generic enclosure (a new design, or over the project's code); "
+                         "without it import gives the board's facts and a skeleton to design the enclosure from")
+    bd.add_argument("--regenerate", action="store_true", help="import into a project: same as --starting-point")
     bd.add_argument("--lid-screw", type=float, default=3.0)
     bd.add_argument("--fit", action="store_true", help="check: only the board against the enclosure")
     bd.add_argument("--board", action="store_true", help="check: only KiCad's DRC/ERC and the fab limits")
@@ -1525,7 +1528,8 @@ def main(argv=None):
                 _print(board_api.import_board(st, args[0], project=a.project or None, name=a.name, step=a.step or None,
                                               heights=json.loads(a.heights) if a.heights else None,
                                               connectors=json.loads(a.connectors) if a.connectors else None,
-                                              regenerate=a.regenerate, expect_head=a.expect_head, lid_screw=a.lid_screw,
+                                              starting_point=a.starting_point, regenerate=a.regenerate,
+                                              expect_head=a.expect_head, lid_screw=a.lid_screw,
                                               use_kicad_step=a.kicad_step))
             elif a.action == "check":
                 p = st.load(args[0])

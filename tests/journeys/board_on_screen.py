@@ -1,6 +1,6 @@
 """A design made around a circuit board shows the board: in the window, inside the box, in its own colours.
 
-board_import makes the enclosure around a synthetic KiCad board (form/board/kicad.py write_fixture: an 80 x 50 mm
+board_import(starting_point=True) makes the generic enclosure around a synthetic KiCad board (form/board/kicad.py write_fixture: an 80 x 50 mm
 board, four M3 holes, a USB-C receptacle, a 10 mm capacitor, a pin header). The viewport draws the board as a solid
 part (solder mask, component bodies, connector shells, tracks and pads) where it sits on the standoffs; it stays on
 screen put together and pulled apart, it is under the pointer where the engine says it is, and hovering it says what
@@ -18,7 +18,7 @@ def journey_setup(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
     from form.board import api, kicad
     f = kicad.write_fixture(Path(tempfile.mkdtemp(prefix="form-board-j-")) / "b.kicad_pcb")
-    imp = api.import_board(ui.studio, str(f), name="Board box", use_kicad_step=False)
+    imp = api.import_board(ui.studio, str(f), name="Board box", use_kicad_step=False, starting_point=True)
     S["pid"] = imp["project"]
     ui.check(not (imp["companion"] or {}).get("error"), f"the board is drawn: {imp['companion']}")
     ui.api("/projects/" + S["pid"] + "/run", {"nodes": [], "force": False})

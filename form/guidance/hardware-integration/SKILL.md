@@ -52,16 +52,40 @@ Never type a screw, insert, bearing or thread dimension. Read it from the table,
    how to get them. Without KiCad, say so in the first line of the reply and offer to install it
    (`install_software("kicad")`); never make an enclosure around an imagined board without saying that the board
    is assumed and that no board exists yet.
-   Order: schematic → `to_board` (add mounting holes: `MountingHole:MountingHole_3.2mm_M3` near the corners, so
-   the lid screws through them) → `board_import` (the enclosure and the board drawn inside it) → `board_place`
-   and `board_route` with project= (the enclosure follows a placement by itself while its code is the generated
-   one; the result's "enclosure" says what happened) → `board_check` → `board_fab`. Route with net classes:
-   `board_route(net_classes={"Power": {"track_width": 0.8, "nets": [...]}}, fab="jlcpcb")`. Read board_import's
-   "faces": every button, LED, IR emitter or receiver, sensor, display, knob and connector gets its opening from
-   it; a part named oddly is marked with `faces={"U4": {"kind": "led"}}`, a direction with `{"looks": "+y"}`.
-   Render the assembled and exploded views and look: the board must be in the box. After `board_place` or
-   `board_route` changes the board, run `board_check` and `board_fab` again: each fab export starts from an empty
-   folder and lists what it wrote; the BOM needs the schematic (`board_fab(schematic=...)` when it was not beside
-   the board).
+   Order: schematic → `to_board` (add mounting holes: `MountingHole:MountingHole_3.2mm_M3` near the corners) →
+   `board_import` → your enclosure → `board_check` → `board_place` and `board_route` with project= → `board_check`
+   → `board_fab`. Route with net classes: `board_route(net_classes={"Power": {"track_width": 0.8, "nets": [...]}},
+   fab="jlcpcb")`.
+
+10. The enclosure is yours to design; Form Studio gives the facts and the gate, never a template.
+   `board_import(file)` makes no design and no shell. It returns the board's `facts` (mounting holes with screw,
+   insert pocket and clearance hole; each plug's envelope and the wall it mates through; keep-outs; courtyards and
+   heights), its `faces` (every button, LED, IR emitter and receiver, sensor, display, knob, terminal, vent, radio
+   antenna and battery, with where it looks), the fit `contract`, and a `skeleton`: `BOARD`, `FIT`, `openings()`,
+   `extent()`, `board_layout()`, `std_parts()` (inserts from the tables), and no geometry.
+   - Design for the request first: where and how it is mounted (handheld, wall, DIN rail, windshield or dash,
+     desk), what the person does with it, how it opens and closes, its style. A windshield IR sender faces the
+     glass and the garage; a DIN-rail case has the 35 mm rail clip and a front that fits the cut-out; a handheld
+     fits the hand with its buttons under the thumb. Two requests should never get the same box.
+   - Write it as features on the skeleton: `create_design(source=skeleton + your features)`; one feature per
+     operation; cut every opening from `openings()` (data: centre, direction, size with clearance) in the shape
+     your design needs. Keep `BOARD`, `board_layout()` (where the board sits, which assembly part holds it) and
+     `FIT` (change its words when your design reaches a face another way: `"press"` with a post, `"pipe"` for a
+     light pipe, `"covered"` on purpose, `support: "slots"` for a card guide). A box and a lid: declare
+     `assembly()`; the board rides with the part `board_layout()["board_part"]` names and is drawn in it.
+   - The board comes into the design by the `BOARD` in its code. `board_check(project, what="fit")` is the gate:
+     it puts your parts together and measures the board clear, its support, each plug envelope swept through its
+     wall, each face reached (a column over an LED, a window in line with an IR LED, a post within 2 mm of a
+     button), parts under the lid. Fix every FAIL before you say it is done; render assembled and exploded and look.
+   - Rounded openings: a plug's corners clip a stadium; keep a corner radius under about 3.4 × the clearance.
+   - `board_place` and `board_route` never rewrite your code: their `"enclosure"` has the fit measured again,
+     `misfits`, and `moved` (which opening, standoff or face moved, by how much); `board_constant_edit` is the
+     `edit_design` op that puts the new board into `BOARD`. Apply it, follow what moved, check again.
+   - `board_import(..., starting_point=True)` is Form Studio's generic rounded box, labelled generic: only when the
+     person asks for a quick generic box.
+   Read `faces`: a part named oddly is marked with `faces={"U4": {"kind": "led"}}`, a direction with
+   `{"looks": "+y"}`. After the board changes, run `board_check` and `board_fab` again: each fab export starts from
+   an empty folder and lists what it wrote; the BOM needs the schematic (`board_fab(schematic=...)` when it was not
+   beside the board).
 
 After placing hardware, read the proof sheet and the thinnest wall: a new hole can thin its neighbour.

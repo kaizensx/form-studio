@@ -769,7 +769,7 @@ class InADesign(unittest.TestCase):
         d.mkdir(exist_ok=True)
         cls.src = kicad.write_fixture(d / "prod.kicad_pcb")
         cls.src_bytes = cls.src.read_bytes()
-        cls.imp = api.import_board(cls.st, str(cls.src), name="K2 box")
+        cls.imp = api.import_board(cls.st, str(cls.src), name="K2 box", starting_point=True)
         cls.pid = cls.imp["project"]
 
     @classmethod

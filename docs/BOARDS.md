@@ -1,10 +1,12 @@
 # Boards and enclosures
 
-Bring a circuit board and get an enclosure that is checked against it, on the solids, at every revision. When the
-board changes, the checks say what no longer lines up.
+Bring a circuit board and the agent designs an enclosure for it, for the request: where it goes and how it is used.
+Form Studio gives it the board's facts, a fit contract and a skeleton, never a template, and checks whatever it
+writes against the board on the solids, at every revision. When the board changes, the code is kept and the checks
+say what no longer lines up, which opening or standoff moved and by how much.
 
 ```
-form board import board.kicad_pcb                       # a new design: the enclosure around the board
+form board import board.kicad_pcb                       # the board's facts, the fit contract, a skeleton (no design)
 form board check <project>                              # the board against the enclosure, DRC/ERC, fab limits
 form board import board-v2.kicad_pcb --project <project> # the board changed: the checks say what moved
 form board fab <project>                                # Gerbers, drill, pick-and-place, BOM, board STEP (Board module)
@@ -46,49 +48,60 @@ assumed. `connectors={"J2": {"side": "+x", "plug": [w, h]}}` overrides both.
 
 ## The enclosure
 
-`board_import` writes the enclosure as an ordinary design (a FeatureDesign in Python), one feature per step, every
-size a parameter, so it is edited like any other design (`edit_design`, the app):
+`board_import` makes no design and no shell. It returns what an enclosure for the board must respect, in the board
+frame, and a skeleton the agent designs the enclosure on (`form/board/skeleton.py`):
 
-| Feature | What it does |
+| Returned | What it holds |
 |---|---|
-| Shell | a box with rounded corners (`corner_r`) and a rounded bottom edge (`edge_r`), walls `wall` (2.2 mm) |
-| Cavity | the board and every courtyard plus `clearance` per side; height = standoffs + board + tallest part + `headroom`, chosen so every opening clears the lid's lip (a knob's shaft that comes through the lid counts only its body) |
-| Standoffs | a column under each mounting hole, top at the board's underside, with a heat-set insert |
-| Board ledge | for a board without mounting holes: a rim it rests on |
-| Connector openings | each plug's envelope plus `port_clearance`, centred on its connector's face; a rounded rectangle whose corners still pass the envelope |
-| Windows | a window in the wall for each LED or sensor that looks out at an edge (a horizontal IR LED, an IR receiver, a light sensor) |
-| Snap grooves, Lid lip | the lid's locating lip inside the walls; on a snap lid (`lid_fix` = 0) ridges on the lip click into grooves in the walls |
-| Lid | flush with the walls, its top edge rounded, printed turned over beside the box |
-| Lid posts | with a screwed lid: a post down onto the board around each mounting hole (narrower where a part stands close); without holes: pins that hold the board on its ledge |
-| Buttons, lights and displays | a press tab with a post over each button, a hole over each LED that faces up, a window over a display or a sensor, a hole for a knob's shaft, vent holes over an air sensor, sound holes over a buzzer, an opening over a connector that mates from above |
-| Vents | slots through the lid (`vents`, 0 by default) |
-| Inserts and screws | CNC Kitchen heat-set inserts in the standoffs; with a screwed lid an ISO 10642 countersunk screw per hole through lid, post and board into the insert (one screw clamps all three), otherwise the board's own button or socket head screws; from the standard-parts tables (form/catalog.py) with their mating cuts, placed from the values (`std_parts`); `assembly()` lists them for the parts list |
+| `facts` | mounting holes with the screw that fits, the heat-set insert pocket and the clearance hole (from the tables); each connector's plug envelope and the wall it mates through; the board's keep-outs; each courtyard with its height; the tallest part on each side |
+| `faces` | every part the person sees, presses or plugs in, from `form/board/model.py` `faces()`: buttons, LEDs, IR emitters and receivers, light sensors, displays, knobs, connectors from above, sound and air vents, radio modules (keep metal away), batteries (reached with the lid off), each with where it looks |
+| `contract` | one requirement per row `board_check(what="fit")` measures, with its numbers |
+| `skeleton` | a FeatureDesign source with `BOARD` (the board constant, named with its SHA-256), `FIT` (the contract's words), `openings()` and `extent()` (where to open and how big, as data), `board_layout()` (where the board sits and which part holds it), `std_parts()` (an insert under each hole) and no geometry |
 
-The lid is screwed down (`lid_fix` = 1) when the board has mounting holes and a stock countersunk screw reaches from
-the lid into the insert; otherwise it snaps on. What the person sees or touches comes from `form/board/model.py`
-`faces()`, read from each part's reference, footprint and value, and is listed in board_import's `"faces"`
-(`faces={"U4": {"kind": "led"}}` or `{"looks": "+y" | "up" | "none"}` corrects it). Batteries and radio modules are
-listed with what to do about them (open the lid; keep metal off the antenna).
+The agent designs the enclosure for the request (a handheld remote, a wall box with keyholes, a DIN-rail case with
+its 35 mm clip, a windshield mount, a desk stand) as its own features on the skeleton, and creates it with
+`create_design`. The board comes into that design by the `BOARD` in its code (it waits under
+`<data>/.cache/board-import/<sha>/` until then; `board_import(file, project=...)` attaches it to a design later). From
+then on it is drawn in the part `board_layout()["board_part"]` names (`<project>/board/board-view.json`: solder mask,
+component bodies, from the board STEP when there is one, otherwise a block per part of known height, connector
+shells, tracks and pads), follows that part assembled and pulled apart, is in every render, and is not printed; it is
+drawn again when the design moves it. It is also kept as a reference part (`board.step`) a design can read.
 
-The board is a constant in the source (`BOARD`), named with the file's SHA-256, so the design's geometry key changes
-with the board it was made for. `assembly()` puts the lid on the box; `board_layout()` says where the board and the lid
-are for the checks. The board itself is drawn in the box (`form/board/view.py`, `<project>/board/board-view.json`):
-solder mask, component bodies (the Board module's own from the board STEP when there is one, otherwise a block per part of known
-height), connector shells, tracks and pads; it follows the box assembled and pulled apart, is in every render, and is
-not printed. It is also kept as a reference part (`board.step`) a design can read. `board_place` on a design makes
-the enclosure again around the moved parts while its code is still the one `board_import` wrote.
+`FIT` says how the design reaches each face and holds the board, and the agent changes its words when its design
+does it differently: a face is `"open"`, `"press"` (a hole, or a post or membrane within `press_max` mm of a
+button's actuator), `"pipe"` (a light pipe it models), `"lid_off"`, `"no_metal"` (a radio) or `"covered"` on
+purpose; `support` is `"standoffs"`, `"pins"`, `"slots"` or `"ledge"`; `access` is where the board's screws are driven
+from. `faces={"U4": {"kind": "led"}}` or `{"looks": "+y" | "up" | "none"}` corrects the face model.
+
+`board_place` and `board_route` never rewrite the enclosure's code. They change the board model, measure the fit
+again on the solids, and report the misfits with what moved (`moved`: which mounting hole, opening or face, by how
+many mm, against the `BOARD` the code was written for) and `board_constant_edit`, the `edit_design` op that puts the
+board as it is now into `BOARD`; the agent applies it and follows what moved. `board_import(file, project=...)` does
+the same for a changed board file.
+
+### The generic starting point
+
+`board_import(..., starting_point=True)` (CLI `--starting-point`) writes Form Studio's generic enclosure
+(`form/board/enclosure.py`) as a design, or over the project's code: a rounded box, the board on standoffs with
+inserts (or a ledge), an opening at each connector and part the person uses, a flush lid with a lip, screwed through
+the board's own holes with countersunk screws or snapped on. It knows nothing of the request, says so in its result
+(`generic`), and is never the default.
 
 ## The checks
 
 **Board and enclosure** (`board_check what="fit"`): the board as it is now in the project against the head
-revision's solids. Every row is computed on the B-rep in the kernel worker (`form/board/fit.py`).
+revision's solids, put together by the design's `assembly()` in the frame of the part that holds the board, and held
+to its `FIT`. It works on any enclosure that has `board_layout()`. Every row is computed on the B-rep in the kernel
+worker (`form/board/fit.py`); `misfits` lists the rows that fail, each with what moved since the design's `BOARD`.
 
 | Row | How |
 |---|---|
 | Board to enclosure | the board's slab (outline, holes, cut-outs) against the walls at its height: overlap volume and the smallest gap |
-| Standoff under each hole | point tests: material under the hole's ring, nothing above the board's underside, a pocket under the hole |
+| Standoff under each hole | point tests: material under the hole's ring, nothing above the board's underside, a pocket under the hole (`support: "pins"`: a pin up through the hole) |
+| Board held (`slots`, `ledge`) | material just under the board's edge at 12 points, on at least two sides |
 | Connector plug | the plug's envelope swept 30 mm out from the connector's face, intersected with the box and the lid as assembled; the opening's centre tested open mid-wall and the wall tested solid just beyond the plug and its clearance; the distance the plug must reach from the outer face |
-| Parts against the enclosure | each part of known height as its courtyard extruded, against the box and the lid as assembled; the closest gap to the lid |
+| Faces | each part the person uses, reached as `FIT` says: a column over its face (the body of an LED, a knob's shaft, the middle of a display) clear to the outside; a side-looking part's face (round for a round LED) swept 30 mm through its wall; a button through a hole or with material within `press_max` (2 mm) over its actuator (whether a tab flexes is not checked); 5 × 5 straight paths out over a buzzer or an air sensor; no mounting hole within 10 mm of a radio module |
+| Parts against the enclosure | each part of known height as its courtyard extruded, against the enclosure as assembled; the closest gap to what covers the board |
 | Screwdriver | a path straight down to each board screw (the pan head's diameter from the tables, + 0.5 mm per side, assumed for the driver), against the parts and the box |
 
 **Board checks** (`what="board"`):

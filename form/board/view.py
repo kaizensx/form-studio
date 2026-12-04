@@ -5,8 +5,9 @@
     companion(st, p)                     the viewport companion for a design with a board ({"kind": "board", ...})
 
 The board is not one of the enclosure's printed solids: it is what the enclosure holds. It is drawn in the box's frame
-(the box is modelled open side up with the board centred over the origin, its underside at the standoffs' top), and
-it follows the box when the app shows the design assembled or pulled apart. The meshes come from the board STEP when
+(the part that holds it, board_layout()["board_part"], with the board centred over the origin and its underside at
+board_layout()["board_z"]), and it follows that part when the app shows the design assembled or pulled apart. It is
+drawn again when the design moves it. The meshes come from the board STEP when
 there is one (KiCad's own export, the real component bodies) and otherwise from the board model: the slab with its
 holes and cut-outs, and a block over each part's courtyard as tall as the height the file or the person gave. A part
 whose height is unknown is drawn as a thin outline block, and the label says how many those are. Colours are for
@@ -237,7 +238,9 @@ def companion(st, p: dict) -> dict | None:
     """The board drawn with the design: {"kind": "board", "label", "attach", "meshes", "edges", ...} or None."""
     if not p.get("board"):
         return None
-    from .api import board_dir
+    from .api import board_dir, refresh_drawing
+    refresh_drawing(st, p)                       # the design may have moved the board since it was drawn
+    p = st.load(p["id"])
     f = board_dir(st, p["id"]) / FILE
     try:
         v = json.loads(f.read_text(encoding="utf-8"))
@@ -253,7 +256,8 @@ def companion(st, p: dict) -> dict | None:
     if v.get("unknown_heights"):
         note += f" · {v['unknown_heights']} without a height (drawn flat)"
     note += " · not printed"
-    return {"kind": "board", "label": "Board", "file": b.get("file", ""), "note": note, "attach": "box",
+    return {"kind": "board", "label": "Board", "file": b.get("file", ""), "note": note,
+            "attach": (b.get("drawn") or {}).get("attach", "box"),
             "source": v.get("source"), "size": [x1 - x0, y1 - y0, z1 - z0], "origin": [(x0 + x1) / 2, (y0 + y1) / 2, z0],
             "rot_x_deg": 0, "meshes": v["meshes"], "edges": v.get("edges", "")}
 

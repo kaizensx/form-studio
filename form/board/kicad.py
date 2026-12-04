@@ -327,10 +327,14 @@ def read(path: str | Path, origin=None) -> dict:
 def write_fixture(path: str | Path, *, w: float = 80.0, d: float = 50.0, t: float = 1.6,
                   holes: tuple = ((3.5, 3.5), (76.5, 3.5), (3.5, 46.5), (76.5, 46.5)), hole_d: float = 3.2,
                   usb_x: float = 40.0, usb_height: float | None = 3.26, cap_height: float | None = 10.0,
-                  origin: tuple = (100.0, 100.0), track_w: float = 0.25, via=(0.6, 0.3)) -> Path:
+                  origin: tuple = (100.0, 100.0), track_w: float = 0.25, via=(0.6, 0.3), parts: bool = True,
+                  extra: tuple = ()) -> Path:
     """A small synthetic KiCad 8 board for tests and demos: a w x d outline with four mounting holes, a USB-C
     receptacle on the front edge, a tall electrolytic capacitor and a pin header, a few tracks and a via. Its
-    numbers are made up for testing; it is not a real product."""
+    numbers are made up for testing; it is not a real product. usb_x=None leaves the USB-C out, parts=False the
+    capacitor, header and tracks. extra: more footprints, each {"ref", "footprint", "value", "at": (x, y) from the
+    outline's top-left corner (KiCad's y down), "rot", "courtyard": (x0, y0, x1, y1) around it, "height" or None,
+    "side": "top" | "bottom"}."""
     ox, oy = origin
     q = lambda v: f"{v:.4f}".rstrip("0").rstrip(".")
     lines = ["(kicad_pcb (version 20240108) (generator \"form_studio_fixture\") (generator_version \"8.0\")",
@@ -350,33 +354,45 @@ def write_fixture(path: str | Path, *, w: float = 80.0, d: float = 50.0, t: floa
                      f" (property \"Reference\" \"H{i + 1}\" (at 0 -4 0) (layer \"F.SilkS\"))"
                      f" (fp_circle (center 0 0) (end {q(hole_d / 2 + 0.25)} 0) (stroke (width 0.05) (type solid)) (layer \"F.CrtYd\"))"
                      f" (pad \"\" np_thru_hole circle (at 0 0) (size {q(hole_d)} {q(hole_d)}) (drill {q(hole_d)}) (layers \"*.Cu\" \"*.Mask\")))")
-    # USB-C receptacle: its courtyard reaches the front edge (KiCad's y grows toward the front, so the front is +y)
-    uy = oy + d - 3.6
-    hp = f" (property \"Height\" \"{q(usb_height)}\")" if usb_height is not None else ""
-    lines.append(f"  (footprint \"Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal\" (layer \"F.Cu\")"
-                 f" (at {q(ox + usb_x)} {q(uy)}) (property \"Reference\" \"J1\" (at 0 -5 0) (layer \"F.SilkS\"))"
-                 f" (property \"Value\" \"USB_C_Receptacle\" (at 0 5 0) (layer \"F.Fab\")){hp}"
-                 " (fp_rect (start -4.72 -3.6) (end 4.72 4.1) (stroke (width 0.05) (type solid)) (layer \"F.CrtYd\"))"
-                 " (pad \"A1\" smd rect (at -3.2 -2.5) (size 0.6 1.1) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"GND\"))"
-                 " (pad \"A4\" smd rect (at -2.4 -2.5) (size 0.6 1.1) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"VBUS\"))"
-                 " (pad \"S1\" thru_hole oval (at -4.32 1.0) (size 1.0 2.1) (drill oval 0.6 1.7) (layers \"*.Cu\" \"*.Mask\")))")
-    hp = f" (property \"Height\" \"{q(cap_height)}\")" if cap_height is not None else ""
-    lines.append(f"  (footprint \"Capacitor_THT:CP_Radial_D8.0mm_P3.50mm\" (layer \"F.Cu\") (at {q(ox + 20)} {q(oy + 20)})"
-                 f" (property \"Reference\" \"C1\" (at 0 -5 0) (layer \"F.SilkS\")) (property \"Value\" \"470u\" (at 0 5 0) (layer \"F.Fab\")){hp}"
-                 " (fp_circle (center 1.75 0) (end 6.0 0) (stroke (width 0.05) (type solid)) (layer \"F.CrtYd\"))"
-                 " (pad \"1\" thru_hole rect (at 0 0) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\" \"*.Mask\") (net 2 \"VBUS\"))"
-                 " (pad \"2\" thru_hole circle (at 3.5 0) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\" \"*.Mask\") (net 1 \"GND\")))")
-    lines.append(f"  (footprint \"Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical\" (layer \"F.Cu\") (at {q(ox + 55)} {q(oy + 20)} 90)"
-                 " (property \"Reference\" \"J2\" (at 0 -2.33 0) (layer \"F.SilkS\")) (property \"Height\" \"8.5\")"
-                 " (fp_rect (start -1.8 -1.8) (end 1.8 9.4) (stroke (width 0.05) (type solid)) (layer \"F.CrtYd\"))"
-                 + "".join(f" (pad \"{k + 1}\" thru_hole circle (at 0 {q(k * 2.54)}) (size 1.7 1.7) (drill 1.0) (layers \"*.Cu\" \"*.Mask\"))"
-                           for k in range(4)) + ")")
-    lines.append(f"  (segment (start {q(ox + 20)} {q(oy + 20)}) (end {q(ox + 37.6)} {q(oy + 20)}) (width {q(track_w)}) (layer \"F.Cu\") (net 2))")
-    lines.append(f"  (segment (start {q(ox + 23.5)} {q(oy + 21)}) (end {q(ox + 36.8)} {q(oy + 21)}) (width {q(track_w)}) (layer \"F.Cu\") (net 1))")
-    lines.append(f"  (via (at {q(ox + 30)} {q(oy + 30)}) (size {q(via[0])}) (drill {q(via[1])}) (layers \"F.Cu\" \"B.Cu\") (net 1))")
-    lines.append(f"  (zone (net 0) (net_name \"\") (layers \"F&B.Cu\") (name \"antenna\") (hatch edge 0.5)"
-                 f" (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed) (copperpour not_allowed) (footprints allowed))"
-                 f" (polygon (pts (xy {q(ox + 60)} {q(oy + 30)}) (xy {q(ox + 75)} {q(oy + 30)}) (xy {q(ox + 75)} {q(oy + 40)}) (xy {q(ox + 60)} {q(oy + 40)}))))")
+    for e in extra:
+        lay = "B.Cu" if e.get("side") == "bottom" else "F.Cu"
+        cy = "B.CrtYd" if lay == "B.Cu" else "F.CrtYd"
+        x0, y0, x1, y1 = e["courtyard"]
+        hp = f" (property \"Height\" \"{q(e['height'])}\")" if e.get("height") is not None else ""
+        lines.append(f"  (footprint \"{e['footprint']}\" (layer \"{lay}\") (at {q(ox + e['at'][0])} {q(oy + e['at'][1])}"
+                     f"{' ' + q(e['rot']) if e.get('rot') else ''}) (property \"Reference\" \"{e['ref']}\" (at 0 -3 0) (layer \"F.SilkS\"))"
+                     f" (property \"Value\" \"{e.get('value', '')}\" (at 0 3 0) (layer \"F.Fab\")){hp}"
+                     f" (fp_rect (start {q(x0)} {q(y0)}) (end {q(x1)} {q(y1)}) (stroke (width 0.05) (type solid)) (layer \"{cy}\"))"
+                     f" (pad \"1\" smd rect (at {q((x0 + x1) / 2)} {q((y0 + y1) / 2)}) (size 0.8 0.8) (layers \"{lay}\" \"F.Mask\") (net 1 \"GND\")))")
+    if usb_x is not None:
+        # USB-C receptacle: its courtyard reaches the front edge (KiCad's y grows toward the front, so the front is +y)
+        uy = oy + d - 3.6
+        hp = f" (property \"Height\" \"{q(usb_height)}\")" if usb_height is not None else ""
+        lines.append(f"  (footprint \"Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal\" (layer \"F.Cu\")"
+                     f" (at {q(ox + usb_x)} {q(uy)}) (property \"Reference\" \"J1\" (at 0 -5 0) (layer \"F.SilkS\"))"
+                     f" (property \"Value\" \"USB_C_Receptacle\" (at 0 5 0) (layer \"F.Fab\")){hp}"
+                     " (fp_rect (start -4.72 -3.6) (end 4.72 4.1) (stroke (width 0.05) (type solid)) (layer \"F.CrtYd\"))"
+                     " (pad \"A1\" smd rect (at -3.2 -2.5) (size 0.6 1.1) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"GND\"))"
+                     " (pad \"A4\" smd rect (at -2.4 -2.5) (size 0.6 1.1) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"VBUS\"))"
+                     " (pad \"S1\" thru_hole oval (at -4.32 1.0) (size 1.0 2.1) (drill oval 0.6 1.7) (layers \"*.Cu\" \"*.Mask\")))")
+    if parts:
+        hp = f" (property \"Height\" \"{q(cap_height)}\")" if cap_height is not None else ""
+        lines.append(f"  (footprint \"Capacitor_THT:CP_Radial_D8.0mm_P3.50mm\" (layer \"F.Cu\") (at {q(ox + 20)} {q(oy + 20)})"
+                     f" (property \"Reference\" \"C1\" (at 0 -5 0) (layer \"F.SilkS\")) (property \"Value\" \"470u\" (at 0 5 0) (layer \"F.Fab\")){hp}"
+                     " (fp_circle (center 1.75 0) (end 6.0 0) (stroke (width 0.05) (type solid)) (layer \"F.CrtYd\"))"
+                     " (pad \"1\" thru_hole rect (at 0 0) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\" \"*.Mask\") (net 2 \"VBUS\"))"
+                     " (pad \"2\" thru_hole circle (at 3.5 0) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\" \"*.Mask\") (net 1 \"GND\")))")
+        lines.append(f"  (footprint \"Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical\" (layer \"F.Cu\") (at {q(ox + 55)} {q(oy + 20)} 90)"
+                     " (property \"Reference\" \"J2\" (at 0 -2.33 0) (layer \"F.SilkS\")) (property \"Height\" \"8.5\")"
+                     " (fp_rect (start -1.8 -1.8) (end 1.8 9.4) (stroke (width 0.05) (type solid)) (layer \"F.CrtYd\"))"
+                     + "".join(f" (pad \"{k + 1}\" thru_hole circle (at 0 {q(k * 2.54)}) (size 1.7 1.7) (drill 1.0) (layers \"*.Cu\" \"*.Mask\"))"
+                               for k in range(4)) + ")")
+        lines.append(f"  (segment (start {q(ox + 20)} {q(oy + 20)}) (end {q(ox + 37.6)} {q(oy + 20)}) (width {q(track_w)}) (layer \"F.Cu\") (net 2))")
+        lines.append(f"  (segment (start {q(ox + 23.5)} {q(oy + 21)}) (end {q(ox + 36.8)} {q(oy + 21)}) (width {q(track_w)}) (layer \"F.Cu\") (net 1))")
+        lines.append(f"  (via (at {q(ox + 30)} {q(oy + 30)}) (size {q(via[0])}) (drill {q(via[1])}) (layers \"F.Cu\" \"B.Cu\") (net 1))")
+        lines.append(f"  (zone (net 0) (net_name \"\") (layers \"F&B.Cu\") (name \"antenna\") (hatch edge 0.5)"
+                     f" (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed) (copperpour not_allowed) (footprints allowed))"
+                     f" (polygon (pts (xy {q(ox + 60)} {q(oy + 30)}) (xy {q(ox + 75)} {q(oy + 30)}) (xy {q(ox + 75)} {q(oy + 40)}) (xy {q(ox + 60)} {q(oy + 40)}))))")
     lines.append(")")
     path = Path(path)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
