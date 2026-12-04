@@ -12,16 +12,29 @@ and a motion check's pose names the joint position where it was found.
 """
 from __future__ import annotations
 
-CHECKS_VERSION = 8          # 5: every vertex, every thin region (form/thickness.py); 6: structural walls fail; 7: textured STL volume N/A; 8: "closed" is the surface only, size goes to the conversion check
+CHECKS_VERSION = 9          # 5: every vertex, every thin region (form/thickness.py); 6: structural walls fail; 7: textured STL volume N/A; 8: "closed" is the surface only, size goes to the conversion check; 9: a row that does not pass reads as the problem (worded)
 STRUCTURAL_LINES = 3    # a structural feature's wall under this many nozzle widths fails the Thinnest-wall check
 NA = "N/A"           # a check that cannot run for this kind of design; never counted as a pass
+
+
+def worded(label: str, status: str, problem=None) -> dict:
+    """A check's label as it reads next to its status. Labels state what passing means ("Output shaft moves freely",
+    "Fits the build volume"); a row that does not pass reads as the problem instead ("Output shaft collides: 1.12 mm
+    deep at -610°", never "moves freely: 1.12 mm deep"). problem: the wording for FAIL and WARN, or {"FAIL": ...,
+    "WARN": ...}. Returns {"label"} and, when the problem replaced it, {"claim": the passing statement}."""
+    if isinstance(problem, dict):
+        problem = problem.get(status)
+    if problem and status in ("FAIL", "WARN"):
+        return {"label": problem, "claim": label}
+    return {"label": label}
 
 
 def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) -> list[dict]:
     out = []
 
-    def add(id, label, status, value, detail, evidence, **kw):
-        out.append({"id": id, "label": label, "status": status, "value": value, "detail": detail, "evidence": evidence, **kw})
+    def add(id, label, status, value, detail, evidence, problem=None, **kw):
+        out.append({"id": id, **worded(label, status, problem), "status": status, "value": value, "detail": detail,
+                    "evidence": evidence, **kw})
 
     b = analysis["brep"]
     want = b.get("expected_solids", 1)
@@ -34,13 +47,15 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
     else:
         add("solid", "One valid solid" if want == 1 else f"{want} valid parts", "PASS" if ok else "FAIL",
             f"{b['solids']} solid" + ("" if b["solids"] == 1 else "s"),
-            "OCCT validity check on the boundary representation.", "computed")
+            "OCCT validity check on the boundary representation.", "computed",
+            problem="Not one valid solid" if want == 1 else f"Not {want} valid parts")
 
     worst = max((abs(a["modelled"] - a["intended"]) for a in analysis["interface_audit"]), default=None)
     if worst is not None:
         txt = " · ".join(f"{a['label']} {a['modelled']:.3f}" for a in analysis["interface_audit"])
         add("interfaces", "Interfaces as modelled", "PASS" if worst <= 1e-3 else "FAIL", f"Δ {worst:.4f} mm",
-            f"Measured on the built solid, not read from parameters: {txt} mm.", "computed", feature=_fit_feature(recipe))
+            f"Measured on the built solid, not read from parameters: {txt} mm.", "computed",
+            problem="Interfaces differ from their intended size", feature=_fit_feature(recipe))
 
     m = analysis.get("mesh")
     if m:
@@ -57,7 +72,7 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
         add("mesh", "Export mesh is closed", "FAIL" if fails else "PASS",
             f"{m.get('triangles', 0):,} triangles",
             "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL."
-            if not fails else "Problems: " + ", ".join(fails) + ".", "computed")
+            if not fails else "Problems: " + ", ".join(fails) + ".", "computed", problem="Export mesh is not closed")
         dims = "unexpected_dimensions" in other
         derr = m.get("dimension_errors_mm") or []
         dtxt = (f" The STL's size differs from the solid's by up to {max(derr):.3f} mm." if dims and derr else "")
@@ -75,12 +90,14 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
                 f"{dv*100:.1f}% volume (textured)",
                 (f"The textured STL's size is further from the CAD solid's than the texture's depth explains.{dtxt}"
                  if dims else "Not comparable: the design's mesh texture displaces the exported surface on purpose.")
-                + f" CAD {b['volume_mm3']/1000:.2f} cm³, textured mesh {m['volume_mm3']/1000:.2f} cm³.", "computed")
+                + f" CAD {b['volume_mm3']/1000:.2f} cm³, textured mesh {m['volume_mm3']/1000:.2f} cm³.", "computed",
+                problem="STL differs from the CAD solid")
         else:
             st = "PASS" if dv <= 0.002 else ("WARN" if dv <= 0.01 else "FAIL")
             add("conversion", "STL matches the CAD solid", "FAIL" if dims else st,
                 f"{dv*100:.3f}% volume", f"CAD {b['volume_mm3']/1000:.2f} cm³, mesh {m['volume_mm3']/1000:.2f} cm³.{dtxt} "
-                "Guards against unit or tessellation errors in conversion.", "computed")
+                "Guards against unit or tessellation errors in conversion.", "computed",
+                problem="STL differs from the CAD solid")
 
     if ctx.get("purpose") == "model":            # a 3D model: no printer, so no print checks (form/purpose.py)
         _model_checks(add, summary, analysis, ctx, mesh)
@@ -105,7 +122,8 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
                 + ("they lie" if len(big) > 1 else "it lies") + " flat: " + "; ".join(
                     f"{b['label']} {' × '.join(f'{v:.1f}' for v in b['size'])} mm" for b in big)
                 + f". {allows} " + (" ".join(big[0].get("suggestions") or [])
-                                    or "Split the part, scale it, or choose a larger printer."), "computed")
+                                    or "Split the part, scale it, or choose a larger printer."), "computed",
+                problem="Too large for the build volume")
         else:
             n = plan["count"]
             mats = sorted({pl["material"] for pl in plan["plates"] if pl["material"]})
@@ -123,7 +141,7 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
             if alt:
                 detail += f" It fits lying “{alt[0]['label']}”: change the print orientation in Check."
         add("envelope", "Fits the build volume", "PASS" if fits else "FAIL",
-            f"{size[0]:.1f} × {size[1]:.1f} × {size[2]:.1f} mm", detail, "computed")
+            f"{size[0]:.1f} × {size[1]:.1f} × {size[2]:.1f} mm", detail, "computed", problem="Too large for the build volume")
 
     thin, nz = analysis.get("thin"), ctx["nozzle"]
     if thin:
@@ -140,8 +158,9 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
                       f"({', '.join(f'{x:.1f}' for x in ts['at'])}) mm, under the {STRUCTURAL_LINES * nz:.1f} mm "
                       f"(three lines of a {nz:g} mm nozzle) a load-bearing wall needs. Thicken it there; a finish cut "
                       "into it (flutes, grooves, a chamfer) counts against it. ")
-        add("wall", "Thinnest wall", st, f"{spot['t']:.2f} mm",
-            detail + f"Smallest opposing-wall distance over {analysis['thickness_samples']:,} surface samples"
+        add("wall", "Thinnest wall", st, _mm(spot["t"]),
+            detail + (_edge_note(spot).strip() + " " if st != "PASS" and _edge_note(spot) else "")
+            + f"Smallest opposing-wall distance over {analysis['thickness_samples']:,} surface samples"
             + (" of the mesh. " if mesh else ". ") +
             f"Under {2*nz:.1f} mm cannot hold two perimeters on a {nz:g} mm nozzle"
             + (" (nozzle size assumed)." if ctx.get("nozzle_assumed") else ".") + _regions_line(analysis),
@@ -187,7 +206,7 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
             f"Expected total gap {fit['expected_gap']:.2f} mm (±{2*fit['sd']:.2f} at 2σ) against a window of "
             f"{fit['window'][0]:.2f}–{fit['window'][1]:.2f} mm. {fit.get('mating_label', 'Device width')} is {fit['sources']['mating']['source']}; "
             f"printer accuracy is {p['source']}" + (f" from {p['n']} measurements" if p["n"] else "") + ".",
-            "model", feature=_fit_feature(recipe))
+            "model", problem="Fit outside its tolerance window", feature=_fit_feature(recipe))
     out.extend(analysis.get("assembly") or [])     # interference, clearance, motion, tool access (form/assembly.py)
     # material notes (heat, sunlight, warping, flexible and fibre-filled filament) come from form/materials.py
     return out
@@ -208,14 +227,32 @@ def _model_checks(add, summary, analysis, ctx, mesh):
         t, lim = thin["t"], pr["min_feature_mm"]
         where = f"Smallest opposing-wall distance over {analysis['thickness_samples']:,} surface samples" + (" of the mesh." if mesh else ".")
         if lim:
-            add("feature", "Thinnest feature", "PASS" if t >= lim else ("WARN" if t >= lim / 2 else "FAIL"), f"{t:.2f} mm",
-                f"{where} {pr['label']} usually needs at least {lim:g} mm. {pr.get('why', '')}".strip(), "heuristic",
+            add("feature", "Thinnest feature", "PASS" if t >= lim else ("WARN" if t >= lim / 2 else "FAIL"), _mm(t),
+                (f"{where} {pr['label']} usually needs at least {lim:g} mm. {pr.get('why', '')}".strip()
+                 + (_edge_note(thin) if t < lim else "")), "heuristic",
                 feature=thin.get("feature"), at=thin.get("at"), to=thin.get("to"))
         else:
-            add("feature", "Thinnest feature", NA, f"{t:.2f} mm",
+            add("feature", "Thinnest feature", NA, _mm(t),
                 f"{where} No manufacturing process is stated for this model, so there is no minimum to compare it with. "
                 "Name one in the design's purpose to check it.", "computed",
                 feature=thin.get("feature"), at=thin.get("at"), to=thin.get("to"))
+
+
+def _mm(t: float) -> str:
+    """A thickness as it is shown: two decimals, three under 0.01 mm (a knife edge measured 0.0022 mm is not "0.00")."""
+    return f"{t:.3f} mm" if 0 < t < 0.01 else f"{t:.2f} mm"
+
+
+def _edge_note(spot: dict) -> str:
+    """Why a thinnest spot is near zero, when it is a knife edge or a sliver (form/thickness.py region kinds): the
+    measurement is real, the geometry tapers to nothing there."""
+    kind, feat = spot.get("kind"), spot.get("feature") or "the solid"
+    if kind == "knife_edge":
+        return (f" It is a knife edge on {feat}: two faces meet at an edge and the material tapers to nothing there "
+                "(a cut that crosses a wall at a shallow angle leaves one); make the cut clear the wall or meet it square.")
+    if kind == "sliver":
+        return f" It is a sliver on {feat}: a speck of material a boolean left; remove it or join it to the body."
+    return ""
 
 
 def _regions_line(analysis) -> str:

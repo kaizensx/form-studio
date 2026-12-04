@@ -281,7 +281,7 @@ class StudioAssembly(unittest.TestCase):
         self.assertIn(m["pose"]["value"], [x["value"] for x in m["samples"]])        # the worst position checked
         self.assertLessEqual(m["first_contact"], 5.0)                                  # the old 5° sample already hit
         self.assertTrue(m["at"] and m["to"])
-        self.assertIn("Check failed: Lid hinge moves freely", " ".join(self.st.gate(self.st.load(p["id"]))["reasons"]))
+        self.assertIn("Check failed: Lid hinge collides (", " ".join(self.st.gate(self.st.load(p["id"]))["reasons"]))
 
 
 if __name__ == "__main__":

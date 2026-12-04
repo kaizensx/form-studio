@@ -97,7 +97,7 @@ PREFLIGHT (before the kernel, all at once)
 
 A Form Studio design is one Python file that defines one subclass of Recipe. Form Studio imports it, builds it in the
 CAD kernel (build123d on OpenCascade), attributes every face to a feature, and runs the full pipeline:
-renders, checks, exports (STEP, STL, OBJ, GLB; a release adds a 3MF), revisions, optimizer, animation, release.
+renders, checks, exports (STEP, STL, OBJ, GLB and a 3MF), revisions, optimizer, animation, release.
 
 CONTRACT
   from build123d import *                      # algebra API only: Box, Cylinder, Pos, Rot, Plane, fillet, ...

@@ -14,6 +14,8 @@ from __future__ import annotations
 import html
 import re
 
+from .. import cite
+
 STEP = 16          # px: bullet column, and so the indent of a nested list
 GAP = 8            # px between blocks
 ITEM_GAP = 4       # px between list items
@@ -57,7 +59,7 @@ def _link(href: str, label: str, st: dict) -> str:
     return '<a href="%s"%s>%s</a>' % (_attr(href), colour, label)
 
 
-_NUMBER = re.compile(r"(?<![\w.])(?:\d+\.\d+|\d{3,})(?![\w]|\.\d|-[A-Za-z])")
+_NUMBER = cite.PROSE_FIGURE             # "7,960" is one figure, 7960 (form/cite.py)
 _UNIT = re.compile(r"[ \u00a0]?(?:(?:MPa|GPa|kPa|Pa|mm³|cm³|mm²|cm²|mm|cm|kg|g|N·m|Nm|N|Hz|min|s|h)\b|[%°])")
 
 
@@ -71,8 +73,8 @@ def _cited(plain: str, st: dict) -> str:
     done = st.setdefault("_cited", set())
     out, pos = [], 0
     for m in _NUMBER.finditer(plain):
-        fig = m.group(0)
-        n = next((c[0] for c in cites if fig in c[1]), None)
+        fig = cite.figure_key(m.group(0))
+        n = next((c[0] for c in cites if cite.stands_in(fig, c[1])), None)
         if n is None:
             continue
         unit = _UNIT.match(plain, m.end())

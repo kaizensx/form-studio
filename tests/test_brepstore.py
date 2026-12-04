@@ -5,11 +5,11 @@ through the disk store unchanged; a second process finds the solid the first one
 process builds a key another waits for it instead of building it too. Ephemeral keys (sweeps, optimiser candidates)
 stay in memory. The studio's kernel deadlines follow the predicted cost of a build, and the renderer's batched
 z-buffer gives the same pixels as drawing triangle after triangle."""
-import shutil
 import atexit
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -192,6 +192,46 @@ class Deadlines(unittest.TestCase):
         self.assertEqual(f.deadline("analyse", None, "src:mid"), 3.0 * S.ANALYSE_FACTOR * 60 + 45)
         f._build_cost["src:huge"] = 4000.0
         self.assertEqual(f.deadline("summary", None, "src:huge"), S.DEADLINE_MAX)
+
+    def test_a_build_is_given_the_time_its_design_took(self):
+        """t10: a gearbox whose whole build took 213 s was rebuilt by an edit (a moved feature) under the fixed
+        180 s BUILD_TIMEOUT, and its last feature was cut off at 41 s. A build of a known design gets the deadline
+        its own measured cost gives; a faster build (checkpoints) or a partial one never shrinks that cost."""
+        import json as _json
+        from form import studio as S
+
+        class Fake:
+            _build_cost = {}
+            recipes = {}
+            predicted_build_s = S.Studio.predicted_build_s
+            deadline = S.Studio.deadline
+            build_timeout = S.Studio.build_timeout
+            _note_cost = S.Studio._note_cost
+
+            def __init__(self, root):
+                self.root = root
+
+            def dir(self, pid):
+                return self.root / pid
+        tmp = Path(tempfile.mkdtemp(prefix="form-deadline-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        f = Fake(tmp)
+        self.assertEqual(f.build_timeout(None), S.BUILD_TIMEOUT)                     # a design never built
+        p = {"id": "gearbox"}
+        g = tmp / "gearbox" / "artifacts" / "geometry"
+        g.mkdir(parents=True)
+        for i, (t, extra) in enumerate([(212.99, {}), (0.34, {"skipped": [{"feature": "screws"}]}), (66.7, {})]):
+            (g / f"{i}.json").write_text(_json.dumps({"timing": {"build_s": t}, **extra}), encoding="utf-8")
+            os.utime(g / f"{i}.json", (1000 + i, 1000 + i))
+        self.assertEqual(f.predicted_build_s(p, "src:new"), 212.99)                    # the longest whole build on disk
+        self.assertEqual(f.build_timeout(p, "src:new"), 3.0 * 212.99 + 45)
+        self.assertGreater(f.build_timeout(p, "src:new"), 213)
+        f._note_cost(p, "src:new", {"timing": {"build_s": 0.2, "brep": "built"}})      # loaded from checkpoints
+        self.assertEqual(f.predicted_build_s(p, "src:other"), 212.99)
+        f._note_cost(p, "src:new", {"timing": {"build_s": 0.1}, "skipped": [{"feature": "screws"}]})
+        self.assertEqual(f._build_cost["src:new"], 0.2)                                # a partial build says nothing
+        f._note_cost(p, "src:new", {"timing": {"build_s": 250.0}})
+        self.assertEqual(f.predicted_build_s(p, "src:new"), 250.0)
 
 
 class Raster(unittest.TestCase):

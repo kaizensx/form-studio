@@ -20,6 +20,7 @@ grade, gap and the other magnet, and Form Studio never invents it.
 from __future__ import annotations
 
 import math
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -193,8 +194,45 @@ def coaxial_error(pair: MagnetPair, part_a, part_b) -> dict:
 
 GAP_TOL = 0.02          # tessellation deflection (mm) used to find where two parts come closest
 
+# Measured once per pair of solids. A design that adds its parts feature by feature calls parts() with every part so far
+# each time: without this, every pair was measured again by every later feature (a gearbox of 18 parts spent 70 s of
+# its last feature, and most of a 213 s build, re-measuring pairs that had not changed). A solid that passes through a
+# feature unchanged is the same TopoDS shape (IsEqual: same TShape, location and orientation), so its pairs and its
+# mesh are found again; a part that a feature cut or moved is a new shape and is measured anew. Bounded LRU stores.
+_PAIRS: OrderedDict = OrderedDict()      # (hash a, hash b, reach) -> [(wa, wb, (gap, overlap volume))]
+_MESHES: OrderedDict = OrderedDict()     # (hash, tol, max_edge) -> [(w, mesh)]
+PAIRS_MAX, MESHES_MAX = 1024, 48
+
+
+def _memo_get(store: OrderedDict, key, shapes):
+    for row in store.get(key, ()):
+        if all(x.IsEqual(y) for x, y in zip(row[0], shapes)):
+            store.move_to_end(key)
+            return row[1]
+    return None
+
+
+def _memo_put(store: OrderedDict, key, shapes, value, cap: int):
+    store.setdefault(key, []).append((tuple(shapes), value))
+    store.move_to_end(key)
+    while len(store) > cap:
+        store.popitem(last=False)
+
 
 def _mesh(s, tol: float = GAP_TOL, max_edge: float = 3.0):
+    """_mesh_of, once per solid (the same TopoDS shape gives the same mesh)."""
+    w = getattr(s, "wrapped", None)
+    if w is None:
+        return _mesh_of(s, tol, max_edge)
+    key = (hash(w), tol, max_edge)
+    got = _memo_get(_MESHES, key, (w,))
+    if got is None:
+        got = _mesh_of(s, tol, max_edge)
+        _memo_put(_MESHES, key, (w,), got, MESHES_MAX)
+    return got
+
+
+def _mesh_of(s, tol: float = GAP_TOL, max_edge: float = 3.0):
     """Vertices (n, 3) with their face index, and triangles (m, 3, 3) with theirs, face by face; long triangles are
     split until no edge is over max_edge. Returns (V, vface, T, tface, faces, unmeshed): faces the mesher could not
     triangulate are listed in unmeshed (their distance is taken on the exact B-rep instead)."""
@@ -361,6 +399,20 @@ def _bbox_gap(a, b) -> float:
     return math.sqrt(sum(x * x for x in d))
 
 
+def _pair_gap(sa, sb, reach: float) -> tuple:
+    """(gap, overlap volume) of two solids within reach of each other, measured once per pair (_PAIRS)."""
+    wa, wb = getattr(sa, "wrapped", None), getattr(sb, "wrapped", None)
+    key = (hash(wa), hash(wb), reach) if wa is not None and wb is not None else None
+    got = _memo_get(_PAIRS, key, (wa, wb)) if key else None
+    if got is None:
+        g = _gap(sa, sb, reach=reach)
+        vol = _overlap(sa, sb) if g < 1e-3 or _nested(sa, sb) else 0.0
+        got = (g, vol)
+        if key:
+            _memo_put(_PAIRS, key, (wa, wb), got, PAIRS_MAX)
+    return got
+
+
 def parts(clearance: float = 0.2, touching=(), **named):
     """Separate parts as one result (a Compound, each solid labelled with its name): parts(shell=a, visor=b).
     Every pair is measured: two parts that overlap, or come closer than `clearance` mm, raise a RecipeError naming the
@@ -386,8 +438,7 @@ def parts(clearance: float = 0.2, touching=(), **named):
                 for sb in solids[b]:
                     g = _bbox_gap(sa, sb)
                     if g <= max(c, 0.01) + 1e-6:
-                        g = _gap(sa, sb, reach=max(c, 0.01) + 1.0)
-                        vol = _overlap(sa, sb) if g < 1e-3 or _nested(sa, sb) else 0.0
+                        g, vol = _pair_gap(sa, sb, max(c, 0.01) + 1.0)
                         need(vol < 1e-3, f"parts: {a} and {b} overlap ({vol:.1f} mm3)",
                              f"Separate {a} and {b} by at least {c:g} mm.", [a, b])
                     if g != float("inf"):

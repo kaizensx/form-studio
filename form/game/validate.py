@@ -498,13 +498,16 @@ def validate(data: bytes, budgets: list[int] | None = None, texture_px: int = 10
     from .presets import BUDGET_TOLERANCE
     checks: list[dict] = []
 
-    def add(cid, label, ok, value, detail, lod=None):
-        checks.append({"id": cid, "label": label, "status": "PASS" if ok else "FAIL", "value": value,
+    from ..checks import worded
+
+    def add(cid, label, ok, value, detail, lod=None, problem=None):
+        st = "PASS" if ok else "FAIL"
+        checks.append({"id": cid, **worded(label, st, problem), "status": st, "value": value,
                        "detail": detail, "evidence": "computed", **({"lod": lod} if lod is not None else {})})
     try:
         g = parse_glb(data)
     except (GLBError, KeyError, IndexError, TypeError, ValueError, struct.error) as e:
-        add("glb", "The GLB parses", False, "unreadable", str(e))
+        add("glb", "The GLB parses", False, "unreadable", str(e), problem="The GLB does not parse")
         return {"ok": False, "checks": checks, "lods": [], "collision": []}
     add("glb", "The GLB parses", True, f"{len(g['nodes'])} meshes, {g['images']} images",
         "Header, chunks, accessors and indices are consistent.")
@@ -531,13 +534,15 @@ def validate(data: bytes, budgets: list[int] | None = None, texture_px: int = 10
             info.update(budget=b, fill=round(tris / b, 4))
             add("budget", f"{name} within its triangle budget", tris <= b * (1 + BUDGET_TOLERANCE),
                 f"{tris} / {b} triangles ({tris / b * 100:.1f}%)",
-                f"A budget is a ceiling; up to {BUDGET_TOLERANCE * 100:g}% over passes.", k)
+                f"A budget is a ceiling; up to {BUDGET_TOLERANCE * 100:g}% over passes.", k,
+                problem=f"{name} over its triangle budget")
         Pw, Tw = weld(P, T)
         es = edge_stats(Tw)
         info["edges"] = es
         add("manifold", f"{name} is closed and manifold", es["open"] == 0 and es["nonmanifold"] == 0,
             f"{es['open']} open, {es['nonmanifold']} non-manifold edges",
-            "Measured after welding coincident points (UV and normal seams split points in a GLB).", k)
+            "Measured after welding coincident points (UV and normal seams split points in a GLB).", k,
+            problem=f"{name} is open or non-manifold")
         vols = signed_volumes(Pw, Tw) if es["open"] == 0 else []
         inverted = sum(1 for v in vols if v < 0)
         flips = flipped_faces(P, T, N)
@@ -545,28 +550,32 @@ def validate(data: bytes, budgets: list[int] | None = None, texture_px: int = 10
         add("normals", f"{name} has no flipped faces",
             es["inconsistent"] == 0 and inverted == 0 and flips <= FLIPPED_MAX * max(tris, 1),
             f"{es['inconsistent']} winding errors, {inverted} inside-out shells, {flips} faces against their normals",
-            "Shared edges must run once each way; closed shells must enclose positive volume.", k)
+            "Shared edges must run once each way; closed shells must enclose positive volume.", k,
+            problem=f"{name} has flipped faces")
         if UV is None:
-            add("uv_bounds", f"{name} has UVs", False, "no TEXCOORD_0", "A textured game asset needs UVs.", k)
+            add("uv_bounds", f"{name} has UVs", False, "no TEXCOORD_0", "A textured game asset needs UVs.", k,
+                problem=f"{name} has no UVs")
         else:
             out = float(((UV < -1e-6) | (UV > 1 + 1e-6)).any(axis=1).mean()) if len(UV) else 0.0
             info["uv_outside"] = round(out, 6)
             add("uv_bounds", f"{name} UVs inside 0..1", out == 0.0, f"{out * 100:.3f}% of UV points outside",
-                "Points outside 0..1 wrap around and sample the wrong texels.", k)
+                "Points outside 0..1 wrap around and sample the wrong texels.", k, problem=f"{name} UVs outside 0..1")
             ov = uv_overlap(UV, T)
             info["uv_overlap"] = round(ov["fraction"], 6)
             info["uv_coverage"] = round(ov["covered"] / RASTER ** 2, 4)
             add("uv_overlap", f"{name} UV islands do not overlap", ov["fraction"] <= UV_OVERLAP_MAX,
                 f"{ov['fraction'] * 100:.3f}% of covered texels",
                 f"Rasterised at {RASTER} x {RASTER}; at most {UV_OVERLAP_MAX * 100:g}% (proposed). Overlaps bake two "
-                f"surfaces into one texel. Coverage {ov['covered'] / RASTER ** 2 * 100:.1f}% of the square.", k)
+                f"surfaces into one texel. Coverage {ov['covered'] / RASTER ** 2 * 100:.1f}% of the square.", k,
+                problem=f"{name} UV islands overlap")
             if k == 0:
                 Pm = P * (1.0 if unit_scale == 0.001 else 0.001 / unit_scale)
                 td = texel_density(Pm, UV, T, texture_px)
                 info["texel_density"] = td
                 add("texel", "LOD0 texel density is even", td["spread"] <= TEXEL_SPREAD_MAX,
                     f"spread {td['spread']} (p5 {td['p5']}, p50 {td['p50']}, p95 {td['p95']} px/m at {texture_px} px)",
-                    f"95th over 5th percentile, area-weighted; at most {TEXEL_SPREAD_MAX} (proposed).", k)
+                    f"95th over 5th percentile, area-weighted; at most {TEXEL_SPREAD_MAX} (proposed).", k,
+                    problem="LOD0 texel density is uneven")
         if k == 0 and expect_size_mm is not None:
             size = P.max(0) - P.min(0)
             if up == "Y":
@@ -576,7 +585,8 @@ def validate(data: bytes, budgets: list[int] | None = None, texture_px: int = 10
             info["size"] = [round(float(x), 6) for x in size]
             add("scale", "LOD0 is the design's size", err <= SCALE_TOL,
                 f"{' x '.join(f'{x:.4g}' for x in size)} (expected {' x '.join(f'{x:.4g}' for x in want)}), "
-                f"error {err * 100:.3f}%", f"{unit_scale:g} x millimetres, {up} up.", 0)
+                f"error {err * 100:.3f}%", f"{unit_scale:g} x millimetres, {up} up.", 0,
+                problem="LOD0 is not the design's size")
         lods.append(info)
         geo[k] = (Pw, Tw)
     if 0 in geo and len(geo) > 1:
@@ -593,16 +603,18 @@ def validate(data: bytes, budgets: list[int] | None = None, texture_px: int = 10
             add("lod_silhouette", f"LOD{k} keeps LOD0's silhouette", f["iou_min"] >= LOD_IOU_MIN[j],
                 f"IoU {f['iou_min']:.4f} at worst ({f['worst_view']})",
                 f"Silhouettes from 8 views, {SILHOUETTE_PX} px on LOD0's frame; the worst view at least "
-                f"{LOD_IOU_MIN[j]:g} (proposed).", k)
+                f"{LOD_IOU_MIN[j]:g} (proposed).", k, problem=f"LOD{k} loses LOD0's silhouette")
             hr = f["hausdorff_rel"]
             add("lod_distance", f"LOD{k} stays close to LOD0's surface", hr <= LOD_HAUSDORFF_MAX[j],
                 (f"{hr * 100:.3f}%" if np.isfinite(hr) else "over 3%") + " of the diagonal (Hausdorff)",
                 f"Symmetric Hausdorff distance from points and area samples of each surface to the other's "
-                f"triangles; at most {LOD_HAUSDORFF_MAX[j] * 100:g}% of LOD0's diagonal (proposed).", k)
+                f"triangles; at most {LOD_HAUSDORFF_MAX[j] * 100:g}% of LOD0's diagonal (proposed).", k,
+                problem=f"LOD{k} strays from LOD0's surface")
     if budgets:
         for k in range(len(budgets)):
             if k not in by_lod:
-                add("budget", f"LOD{k} is present", False, "missing", f"No node named *_LOD{k}.", k)
+                add("budget", f"LOD{k} is present", False, "missing", f"No node named *_LOD{k}.", k,
+                    problem=f"LOD{k} is missing")
     col = [{"name": n["name"], "triangles": int(len(n["T"])), "points": int(len(n["P"]))} for n in coll]
     return {"ok": all(c["status"] == "PASS" for c in checks), "checks": checks, "lods": lods, "collision": col}
 

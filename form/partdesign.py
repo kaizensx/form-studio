@@ -546,7 +546,15 @@ def _write_pieces(st: dict, out: Path, export_brep) -> None:
 
 
 def _overlaps(s, part) -> bool:
+    """Whether solid s becomes this part: the same B-rep (it passed through unchanged), else boxes that meet and a
+    boolean intersection with volume. Most solids of most steps are one of the two cheap cases."""
+    from . import partdesign_routes as routes
+    if routes.identical(s, part):
+        return True
     try:
+        A, B = s.bounding_box(), part.bounding_box()
+        if any(getattr(A.min, k) > getattr(B.max, k) + 1e-6 or getattr(B.min, k) > getattr(A.max, k) + 1e-6 for k in "XYZ"):
+            return False
         return float((s & part).volume) > 1e-6 * max(float(part.volume), 1e-9)
     except Exception:                                    # noqa: BLE001
         return False

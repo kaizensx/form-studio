@@ -287,9 +287,13 @@ def clearance(a, b):
     return float(d), [p.X, p.Y, p.Z], [q.X, q.Y, q.Z]
 
 
-def _check(id, label, status, value, detail, **kw):
-    return {"id": id, "label": label, "status": status, "value": value, "detail": detail, "evidence": "computed",
-            "frame": "assembled", **kw}
+def _check(id, label, status, value, detail, problem=None, **kw):
+    """A check row. `label` says what passing means ("Output shaft moves freely"); `problem` says what is wrong when
+    the row does not pass ("Output shaft collides"), so a FAIL or WARN never reads as its opposite: the row's label is
+    the problem then, and `claim` keeps what was checked (form/checks.worded)."""
+    from .checks import worded
+    return {"id": id, **worded(label, status, problem), "status": status, "value": value, "detail": detail,
+            "evidence": "computed", "frame": "assembled", **kw}
 
 
 # ---- meshes per part --------------------------------------------------------------------------------------
@@ -336,7 +340,7 @@ def analyse(model, budget_s: float | None = None, progress=None) -> list:
         return []
     if a["error"]:
         return [_check("asm_valid", "Assembly can be checked", "FAIL", "invalid", a["error"] +
-                       " Fix assembly() in the design source.", frame=None)]
+                       " Fix assembly() in the design source.", problem="Assembly cannot be checked", frame=None)]
     from . import collide
     spec = a["spec"]
     bud = Budget(spec.budget_s or budget_s or DEFAULT_BUDGET_S)
@@ -403,10 +407,12 @@ def analyse(model, budget_s: float | None = None, progress=None) -> list:
         out.append(_check("asm_interference", "Parts do not overlap when assembled", "FAIL", v,
                           f"{worst[2]} overlap" + (f" by {worst[0]:.2f} mm³ (boolean intersection of the solids)" if worst[0] is not None
                                                    else f" ({worst[3]})") + ". The marker spans the overlap." + joined + unreached,
+                          problem="Parts overlap when assembled",
                           at=worst[1][0] if worst[1] else None, to=worst[1][1] if worst[1] else None, pairs=rows))
     elif skipped:
         out.append(_check("asm_interference", "Parts do not overlap when assembled", "WARN", "partial",
-                          f"No overlap in the {len(rows)} pair{'s' if len(rows) != 1 else ''} checked." + unreached + joined, pairs=rows))
+                          f"No overlap in the {len(rows)} pair{'s' if len(rows) != 1 else ''} checked." + unreached + joined,
+                          problem="Parts overlap: only partly checked", pairs=rows))
     else:
         out.append(_check("asm_interference", "Parts do not overlap when assembled", "PASS", "0 mm³",
                           f"No overlap between any pair of parts ({len(rows)} pair{'s' if len(rows) != 1 else ''}) in the assembled state: "
@@ -419,7 +425,7 @@ def analyse(model, budget_s: float | None = None, progress=None) -> list:
                           + (" (B-rep distance)." if close[0] < warn + tol2 else f" (mesh distance, ±{tol2:.2f} mm).")
                           + (f" Under {warn:g} mm a printed gap may fuse or bind." if tight else "")
                           + (f" Resting contact (0 mm): {', '.join(touching)}." if touching else ""),
-                          at=close[1], to=close[2]))
+                          problem="Parts nearly touch", at=close[1], to=close[2]))
     elif touching:
         out.append(_check("asm_clearance", "Smallest gap between parts", "PASS", "contact only",
                           f"Parts rest on each other without overlap: {', '.join(touching)}.", pairs=rows))
@@ -461,7 +467,8 @@ def analyse(model, budget_s: float | None = None, progress=None) -> list:
                 vol, box, who = max(hits)
                 out.append(_check(f"asm_access_{k}", f"Tool reaches {h.name}", "FAIL", f"blocked by {who}",
                                   f"A {what} intersects {who} ({vol:.1f} mm³). Checked against the parts in place when it is fitted: {where}. "
-                                  "Does not model the handle or the hand.", at=box[0], to=box[1], pose={}))
+                                  "Does not model the handle or the hand.", problem=f"Tool cannot reach {h.name}",
+                                  at=box[0], to=box[1], pose={}))
             else:
                 end = np.subtract(acc.at, np.multiply(_unit(acc.axis), acc.length)).tolist()
                 out.append(_check(f"asm_access_{k}", f"Tool reaches {h.name}", "PASS", "clear",
@@ -478,6 +485,7 @@ def analyse(model, budget_s: float | None = None, progress=None) -> list:
                        "Raise [assembly].budget_s in studio.toml, or Assembly(budget_s=...) in the design, to check further. "
                        if partial else "Every check above ran to the end. ")
                       + "Time per stage: " + ", ".join(f"{k} {v:g} s" for k, v in secs.items()) + ".",
+                      problem="Assembly checks ran out of time",
                       frame=None, seconds=secs, budget_s=bud.seconds, partial=partial))
     note({"phase": "done", "label": "Assembly checks", "done": 1, "total": 1})
     return out
@@ -505,7 +513,8 @@ def _function_row(m, a, ids, lab, bud):
                 row["detail"] += " Clearance not declared: 0.3 mm per side assumed (FDM)."
     except Exception as e:                             # noqa: BLE001 - a function check that cannot run says so
         return _check(f"fn_{m.kind}_{m.a}_{m.b}", f"{m.label or pair}: {m.kind} works", "WARN", "not measured",
-                      f"The function check could not run: {type(e).__name__}: {e}", pose={})
+                      f"The function check could not run: {type(e).__name__}: {e}",
+                      problem=f"{m.label or pair}: {m.kind} not checked", pose={})
     return dict(row, frame="assembled", pose={})
 
 
@@ -661,6 +670,7 @@ def _sweep_row(j, spec, a, B, tol2, warn, bud, lab, note, n, total):
         loc = (f" First contact at {first:g}{unit}" + (f" (located to within {res.contact_res:.2f}{unit})" if res.contact_res else "") + "."
                if first is not None and not detent else "")
         return _check(f"asm_motion_{j.id}", f"{j.label} moves freely", "FAIL", f"{vol_txt} at {s.value:g}{unit}",
+                      problem=f"{j.label} collides", detail=
                       f"{lab[s.pair[0]]} hits {lab[s.pair[1]]} at {s.value:g}{unit} (worst overlap {vol_txt}).{loc} " + how,
                       at=s.box[0] if s.box else None, to=s.box[1] if s.box else None,
                       pose={"joint": j.id, "value": s.value}, first_contact=first, **tail)
@@ -679,7 +689,8 @@ def _sweep_row(j, spec, a, B, tol2, warn, bud, lab, note, n, total):
                  if closest else "")
               + (f", under {warn:g} mm: printed parts may rub there. " if tight else ". ") + how)
     extra = {"pose": {"joint": j.id, "value": near.value}, "at": near.pa, "to": near.pb} if tight else {}
-    return _check(f"asm_motion_{j.id}", f"{j.label} moves freely", status, value, detail, **tail, **extra)
+    return _check(f"asm_motion_{j.id}", f"{j.label} moves freely", status, value, detail,
+                  problem=f"{j.label} runs tight" if tight else f"{j.label}: motion only partly checked", **tail, **extra)
 
 
 def _lifting_off(samples) -> set:

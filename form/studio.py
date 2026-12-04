@@ -897,7 +897,7 @@ class Studio:
         extra = {"refs": refs} if refs else {}
         if p is None and floor is not None:
             extra["_floor"] = floor
-        kw = dict(recipe_id=rid, values=vals, tol=SOLID_TOL, p=p, timeout=BUILD_TIMEOUT, on_progress=watch,
+        kw = dict(recipe_id=rid, values=vals, tol=SOLID_TOL, p=p, timeout=self.build_timeout(p, rid), on_progress=watch,
                   _progress=True if on else "events", **extra)
         self._tl.last_log = None
         try:
@@ -1466,8 +1466,11 @@ class Studio:
             pass
 
     def predicted_build_s(self, p: dict | None = None, rid: str | None = None) -> float:
-        """Seconds a build of this design is expected to take on a quiet machine: what its last build took (this
-        process, else the project's newest solid on disk), else a per-feature prior (DEADLINE_PER_FEATURE)."""
+        """Seconds a whole build of this design is expected to take on a quiet machine: the longest of its recent
+        builds (this process, else the project's newest solids on disk), else a per-feature prior
+        (DEADLINE_PER_FEATURE). The longest, not the last: a build that loaded its features from checkpoints, or
+        left one out, took a fraction of what the next one that builds them all again takes (t10: a gearbox built in
+        213 s, then an edit that moved a feature rebuilt it all inside a 180 s limit and lost its screws)."""
         for k in (rid, (p or {}).get("id")):
             if k and k in self._build_cost:
                 return self._build_cost[k]
@@ -1475,11 +1478,15 @@ class Studio:
             try:
                 files = sorted((self.dir(p["id"]) / "artifacts" / "geometry").glob("*.json"),
                                key=lambda f: f.stat().st_mtime, reverse=True)
+                seen = []
                 for f in files[:3]:
-                    t = (json.loads(f.read_text(encoding="utf-8")).get("timing") or {}).get("build_s")
-                    if isinstance(t, (int, float)):
-                        self._build_cost[p["id"]] = float(t)
-                        return float(t)
+                    d = json.loads(f.read_text(encoding="utf-8"))
+                    t = (d.get("timing") or {}).get("build_s")
+                    if isinstance(t, (int, float)) and not d.get("skipped"):
+                        seen.append(float(t))
+                if seen:
+                    self._build_cost[p["id"]] = max(seen)
+                    return max(seen)
             except (OSError, ValueError, StudioError):
                 pass
         try:
@@ -1564,12 +1571,22 @@ class Studio:
         return (f"sized for {size.get('solids', 1)} solids and {size.get('faces', 0)} faces"
                 + (f" from {e['n']} earlier runs here" if e["source"] == "learned" else ""))
 
+    def build_timeout(self, p: dict | None = None, rid: str | None = None) -> float:
+        """The time limit of a build that makes or changes a revision: BUILD_TIMEOUT for a design never built, else
+        the deadline its own measured build cost gives (3 x the longest recent build + DEADLINE_PAD), whichever is
+        longer. A design that takes 213 s to build is never given 180 s."""
+        if p is None:
+            return BUILD_TIMEOUT
+        return max(BUILD_TIMEOUT, self.deadline("summary", p, rid))
+
     def _note_cost(self, p, rid, out) -> None:
+        """Keep what a build cost, for deadline(): the longest seen per source and per design. A build with features
+        left out says nothing about the whole build, and a build that loaded checkpoints is not allowed to shrink it."""
         t = (out.get("timing") or {}).get("build_s") if isinstance(out, dict) else None
-        if isinstance(t, (int, float)):
+        if isinstance(t, (int, float)) and not out.get("skipped"):
             for k in (rid, (p or {}).get("id")):
                 if k:
-                    self._build_cost[k] = float(t)
+                    self._build_cost[k] = max(float(t), self._build_cost.get(k, 0.0))
 
     def _k(self, op, timeout=None, p=None, refs=None, rev=None, **kw):
         """One kernel call. With p (the project), a design that reads imported parts gets their paths, and a
@@ -2260,6 +2277,16 @@ class Studio:
                     unavailable["usdz"] = f"USDZ could not be written: {e}"
             else:
                 unavailable["usdz"] = usdz.reason()
+        if "stl" in files and purpose_mod.is_model(p) and rev["n"] == p.get("head"):
+            # a 3D model has no slice to carry a 3MF: write one with the exports, each body with its colour and
+            # material (form/materials.threemf), so "export STEP, STL and 3MF" is one pipeline run (t10)
+            try:
+                from . import materials as appearance_mod
+                f = tmp / f"{name}.3mf"
+                f.write_bytes(appearance_mod.threemf(self, p))
+                files["3mf"] = {"name": f.name, "bytes": f.stat().st_size, "sha256": sha_file(f)}
+            except Exception as e:                        # noqa: BLE001 - the other exports stand; the reason is kept
+                unavailable["3mf"] = f"3MF could not be written: {e}"
         if unavailable:
             meta["unavailable"] = unavailable
         if r.get("closure"):                              # the export ladder: closed, its rung and deviation, or why not

@@ -178,7 +178,7 @@ def repair(st, pid: str, feature: str = "", code: str = "", apply: bool = False,
            max_builds: int = 3) -> dict:
     """Repair a failing feature: the head's skipped feature, or `code` for `feature` that did not build."""
     from .. import featureprog
-    from ..studio import BUILD_TIMEOUT, SOLID_TOL
+    from ..studio import SOLID_TOL
     from .repair import run
     p = st.load(pid)
     src = featureprog.strip_partial(_source(st, p))
@@ -198,7 +198,7 @@ def repair(st, pid: str, feature: str = "", code: str = "", apply: bool = False,
                                                                           if k in st.recipes[rid].defaults()}}
         try:
             sm = st._k("summary", key=st.geometry_key(p, rid, vals), recipe_id=rid, values=vals, tol=SOLID_TOL, p=p,
-                       timeout=BUILD_TIMEOUT)
+                       timeout=st.build_timeout(p, rid))
         except Exception as e:
             pub = e.public() if hasattr(e, "public") else {"message": str(e)}
             return False, pub

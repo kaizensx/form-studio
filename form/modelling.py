@@ -897,7 +897,7 @@ def _is_tree_only(ops) -> bool:
 
 def preview(st, p: dict, ops: list, view: bool = False) -> dict:
     """Build the edited design without saving it: the draft, its computed impact and whether it must be refused."""
-    from .studio import BUILD_TIMEOUT, SOLID_TOL, StudioError
+    from .studio import SOLID_TOL, StudioError
     p = st.load(p["id"])
     c = edits.canonical(st, p)
     new, info = edits.apply(c["source"], ops)
@@ -918,7 +918,7 @@ def preview(st, p: dict, ops: list, view: bool = False) -> dict:
     vals = st._validate(rid, {**rec.defaults(), **keep, **info["values"]})
     try:
         s = st._k("summary", key=st.geometry_key(p, rid, vals), recipe_id=rid, values=vals, tol=SOLID_TOL, p=p,
-                  timeout=BUILD_TIMEOUT)
+                  timeout=st.build_timeout(p, rid))
     except StudioError as e:
         return {"ok": False, "refused": str(e), "hint": e.hint, "feature": e.extra.get("feature"),
                 "next": "Nothing changed. Fix with your agent, or undo the change."}

@@ -486,7 +486,7 @@ def canonical(st, p: dict, verify: bool = True) -> dict:
     not build is dropped for the next weaker form. none: the head's source as it is. The verdict is kept under
     .cache/canon/, keyed by the source, the values and the kernel, so it is measured once."""
     from .recipes import SCAD_PREFIX, is_source, source_id
-    from .studio import BUILD_TIMEOUT, H, StudioError
+    from .studio import H, StudioError
     rid = st.rid(p)
     src = st.source_text(p) or ""
     if rid.startswith(SCAD_PREFIX) or not is_source(rid):
@@ -524,7 +524,7 @@ def canonical(st, p: dict, verify: bool = True) -> dict:
         try:
             rid2 = st._load_design(t["source"], "python")
             s = st._k("summary", key="pv-" + H(rid2, vals), recipe_id=rid2, values=vals, tol=0.1, p=p,
-                      timeout=BUILD_TIMEOUT)
+                      timeout=st.build_timeout(p, rid2))
         except StudioError as e:
             why = f"the {t['mode']} form does not build: {str(e)[:160]}"
             continue
@@ -548,12 +548,12 @@ def canonical(st, p: dict, verify: bool = True) -> dict:
 def same_solid(st, p: dict, source: str, values: dict) -> dict:
     """{"same", "why", "checks": {volume, faces, bbox}}: does `source` build the head's solid? Built once (form/
     studio.py _load_design and a summary), compared by volume, face count and bounding box: computed."""
-    from .studio import BUILD_TIMEOUT, H, StudioError
+    from .studio import H, StudioError
     base = st.head_summary(p)
     try:
         rid = st._load_design(source, "python")
         s = st._k("summary", key="sv-" + H(rid, values), recipe_id=rid, values=values, tol=0.1, p=p,
-                  timeout=BUILD_TIMEOUT)
+                  timeout=st.build_timeout(p, rid))
     except StudioError as e:
         return {"same": False, "why": f"it does not build ({str(e)[:200]})", "checks": {}}
     checks = _same(base, s)
