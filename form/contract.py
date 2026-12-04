@@ -142,6 +142,15 @@ def thread(major: float, pitch: float | None = None, tol: float | None = None) -
 
 min_wall = wall
 hole_count = holes
+#: the fields normalise() reads, by kind (an assertion the agent passes is refused for any other: form/argcheck)
+ASSERTION_FIELDS = {"bbox": ("size", "any_order", "tol"), "extent": ("mm", "axis", "tol"), "volume": ("mm3", "op", "tol"),
+                    "part_count": ("count",), "face_count": ("count", "of", "op"),
+                    "hole_count": ("count", "d", "axis", "tol"),
+                    "cylinder": ("d", "of", "axis", "count", "length", "length_tol", "tol"),
+                    "bolt_circle": ("count", "hole_d", "circle_d", "tol"), "pattern": ("count", "pitch", "hole_d", "tol"),
+                    "min_wall": ("t", "tol"), "thread": ("major", "pitch", "tol")}
+#: the fields every kind may carry
+ASSERTION_COMMON = ("kind", "id", "feature", "text", "outer", "provenance")
 _REQUIRED = {"bbox": ("size",), "extent": ("mm",), "volume": ("mm3",), "part_count": ("count",), "face_count": ("count",),
              "hole_count": ("count", "d"), "cylinder": ("d",), "bolt_circle": ("count", "hole_d", "circle_d"),
              "pattern": ("count", "pitch", "hole_d"), "min_wall": ("t",), "thread": ("major",)}

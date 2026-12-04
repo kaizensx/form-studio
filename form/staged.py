@@ -243,6 +243,16 @@ def load_brief(st, ref: str) -> dict:
 
 
 REQUIRED_FEATURE_KEYS = ("id", "label", "how")
+# what a brief and a plan read (form/argcheck/design.py refuses any other key at the MCP entry)
+#: a named dimension of a brief, or a plan's key dimension, written as an object (a bare number is mm, assumed)
+DIMENSION_KEYS = ("value", "unit", "source", "note", "why")
+#: a planned feature: route is one of router.ROUTES (read from the words when left out)
+PLAN_FEATURE_KEYS = REQUIRED_FEATURE_KEYS + ("part", "dims", "route")
+#: a planned part: clearance (mm per side) is the part's own gap, the same as clearances[id]
+PLAN_PART_KEYS = ("id", "label", "material", "clearance")
+#: bought magnets: stock is one of magnet_stock()
+MAGNET_KEYS = ("stock", "count", "retention")
+MAGNET_RETENTION = ("press", "glue", "printed")
 
 
 def save_plan(st, ref: str, features: list, parts=None, key_dimensions=None, mechanisms=None, textures=None,

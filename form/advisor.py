@@ -173,6 +173,7 @@ def consult(cfg: dict, recipe, values: dict, context: dict, text: str, feature: 
             "cautions": [str(c)[:300] for c in out.get("cautions", [])][:6] + dropped}
 
 
+AXIS_KEYS = ("key", "values")         # explore_alternatives axes: [{"key": param, "values": [...]}]
 OBJECTIVES = {
     "material": {"label": "Less material", "unit": "cm³", "better": "low"},
     "stability": {"label": "Harder to tip", "unit": "N", "better": "high"},
@@ -187,6 +188,10 @@ def alternatives(studio, p: dict, axes: list, weights: dict) -> dict:
     base = studio.rev(p)["values"]
     if not 1 <= len(axes) <= 2:
         raise ValueError("Choose one or two parameters to vary.")
+    unknown = [ax.get("key") for ax in axes if isinstance(ax, dict) and ax.get("key") not in base]
+    if unknown:                                   # a parameter the design does not have: refused by name
+        from .studio import unknown_params
+        raise unknown_params(unknown, base)
     grid = [{}]
     for ax in axes:
         sp = recipe.spec(ax["key"])

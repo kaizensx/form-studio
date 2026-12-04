@@ -234,6 +234,12 @@ def table(st, pid: str, rows: list | None = None, scales: dict | None = None, sa
           process: str = "", material: str = "") -> dict:
     from .family import table as _table
     p = st.load(pid)
+    head = st.rev(p)["values"]
+    for r in rows or []:                      # checked before the design is read: a name it does not have is refused
+        unknown = [k for k in ((r.get("values") if isinstance(r, dict) else None) or {}) if k not in head]
+        if unknown:
+            from ..studio import unknown_params
+            raise unknown_params(unknown, head)
     src = _source(st, p)
     t = _table(src, dict(st.rev(p)["values"]), rows=rows, scales=scales, ctx=context_for(st, p, process, material))
     t["project"] = pid

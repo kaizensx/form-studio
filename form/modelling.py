@@ -46,6 +46,7 @@ SKETCH_KINDS = ("extrude", "cut", "revolve", "groove")   # groove: a revolve tha
 from .modelling_more import KINDS as MORE_KINDS  # noqa: E402
 
 KINDS = ("fillet", "chamfer", "hole", "pattern", "shell") + SKETCH_KINDS + MORE_KINDS
+PICK_KEYS = ("at",)                 # a pick: {"at": [x, y, z]}, a point on the face or edge, design mm
 ROLES = {"fillet": "finish", "chamfer": "finish", "hole": "interface", "pattern": "structure", "shell": "structure",
          "extrude": "structure", "cut": "structure", "revolve": "structure", "groove": "structure"}
 EVIDENCE = "computed (B-rep)"
