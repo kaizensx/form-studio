@@ -9,11 +9,16 @@ Settings › Agents › "Add a provider…" and `form providers add` ask for a n
    - Anthropic-compatible: {"data": [{"type": "model", "id", "display_name"}], "has_more", "first_id"}
    - Gemini: {"models": [{"name": "models/…", "supportedGenerationMethods"}]}; Form Studio then uses Gemini's
      OpenAI-compatible endpoint next to it (<base>/openai).
-2. The chat endpoint: an empty POST to <base>/chat/completions or <base>/messages. The server refuses it as invalid
-   (400/422), which shows the endpoint is there; nothing is generated and nothing is billed.
+2. The chat endpoint: one real, minimal message to one listed model ("Reply OK", a few output tokens), the way a
+   chat sends it. An empty body is not a test: llama.cpp, LM Studio and vLLM refuse it ("'messages' is required"),
+   which proved nothing about whether a reply would come. The server's own words are kept when it refuses.
 3. Which models take tools and images: from the list's own metadata when it gives it (OpenRouter's
-   supported_parameters, Mistral's capabilities, Anthropic's capabilities, Ollama's /api/show). Otherwise unknown,
-   until the person presses Test on a model (`probe()`): one tiny request with a "ping" tool (or a 1-pixel image).
+   supported_parameters, Mistral's capabilities, Anthropic's capabilities, Ollama's /api/show). For the model the
+   check talked to, a second tiny request with a "ping" tool says whether it calls tools (`probe()` does the same
+   for any other model, on the person's click). A model that answered without calling the tool stays unknown.
+
+Every request has a time limit: a local server that is still loading its model is given longer (CHECK_TIMEOUT_LOCAL),
+and a check that runs out of time says so with what to look at.
 
 Nothing is saved until the person saves the result. The URL, name and format go to providers.json next to Form
 Studio's secrets file (owner-only, like it); the key goes into the secrets file (form/secrets.py) under
@@ -165,7 +170,7 @@ def save(name: str, url: str, key: str | None = None, pid: str | None = None, ke
     sname = secrets.custom_name((pid or "x-x")[len("custom-"):]) if pid else None
     if not key and old and keep_key and old.get("has_key"):
         key = secrets.value(sname)[0]
-    got = found if found and found.get("ok") else detect(url, key)
+    got = found if found and found.get("ok") else (_recent(url, key) or detect(url, key))
     if not got.get("ok"):
         raise ProviderSetupError(got["message"], got.get("hint", ""))
     if not pid:
@@ -174,7 +179,8 @@ def save(name: str, url: str, key: str | None = None, pid: str | None = None, ke
     rec = {"id": pid, "name": (name or "").strip()[:60] or got.get("name") or _host(got["base"]), "base": got["base"],
            "input": url.strip(), "wire": got["wire"], "format": got["format_id"], "local": got["local"],
            "has_key": bool(key), "added": (old or {}).get("added") or time.time(), "count": got["count"],
-           "tools": got["tools"], "probed": (old or {}).get("probed") if old and old.get("base") == got["base"] else {}}
+           "tools": got["tools"], "probed": dict((old or {}).get("probed") or {} if old and old.get("base") == got["base"] else {},
+                                                 **{m: dict(v) for m, v in (got.get("probed") or {}).items()})}
     if key:
         secrets.set_value(sname, key)
     elif old and old.get("has_key"):
@@ -383,10 +389,17 @@ def detect(url: str, key: str | None = None, timeout: float = 6.0) -> dict:
                 "message": f"{_host(base)} answers as {FORMATS[fmt]} but lists no chat models.",
                 "hint": "Load or enable a model on the server, then try again."}
     _ollama_caps(base, key, models, timeout)
-    chat_url = base + ("/messages" if wire == "anthropic" else "/chat/completions")
-    s3, d3, e3 = _request(chat_url, key, body={}, wire=wire, timeout=timeout)
-    if s3 in (404, 405) or e3 and e3 != "not_json":
-        warnings.append(f"The models list answered, but {chat_url} did not ({s3 or e3}). Replies may fail.")
+    check = chat_check(base, wire, key, models, local=_is_local(base))
+    if not check["ok"]:
+        live = _live_remedy(check["message"])          # Form Studio Live: a published explanation, when one fits
+        if live:
+            check["remedy"] = live
+        warnings.append(check["message"] + (" " + check["hint"] if check.get("hint") else "")
+                        + (f" {live['message']} {live['hint']}" if live else ""))
+    elif check.get("tools_tested") and check.get("tools") is not None:
+        for m in models:
+            if m["id"] == check["model"]:
+                m["tools"] = check["tools"]
     yes = sum(1 for m in models if m.get("tools") is True)
     no = sum(1 for m in models if m.get("tools") is False)
     unknown = len(models) - yes - no
@@ -397,11 +410,142 @@ def detect(url: str, key: str | None = None, timeout: float = 6.0) -> dict:
         warnings.append("Form Studio's agent works by calling tools, and this server says none of its models can. "
                         "Pick another server or model.")
     imgs = sum(1 for m in models if m.get("images") is True)
-    return {"ok": True, "wire": wire, "format": FORMATS[fmt], "format_id": fmt, "base": base, "local": _is_local(base),
+    tested = check["ok"] and check.get("tools_tested")
+    said = ("" if not check["ok"] else f", {check['model']} replied"
+            + ("" if not tested else " and called a tool" if check["tools"] else
+               ", but refused tools" if check["tools"] is False else ", without calling the test tool"))
+    probed = {check["model"]: {"tools": check["tools"]}} if tested and check.get("tools") is not None else {}
+    out = {"ok": True, "wire": wire, "format": FORMATS[fmt], "format_id": fmt, "base": base, "local": _is_local(base),
             "name": _host(base), "count": len(models), "tools": tools, "images": imgs, "tried": tried,
             "models": [{k: m.get(k) for k in ("id", "label", "tools", "images", "free", "vendor", "context")} for m in models],
-            "message": f"Connected: {FORMATS[fmt]}, {len(models)} model{'s' if len(models) != 1 else ''}, {t_text}",
-            "warnings": warnings}
+            "message": f"Connected: {FORMATS[fmt]}, {len(models)} model{'s' if len(models) != 1 else ''}, {t_text}{said}",
+            "warnings": warnings, "check": check, "probed": probed}
+    _remember(u, key, out)
+    return out
+
+
+CHECK_TEXT = "Reply OK"
+PING_TEXT = "Call the ping tool now."                       # Test on one model (probe)
+CHECK_PING_TEXT = "This is a connection check: call the ping tool."   # the check when a provider is added
+CHECK_TIMEOUT = 30.0                 # seconds for one test message to a provider on the internet
+CHECK_TIMEOUT_LOCAL = 90.0           # a server on this computer or network may load the model on the first message
+_PING_TOOL_OPENAI = {"type": "function", "function": {"name": "ping", "description": "Answers pong. Call it when asked to ping.",
+                                                      "parameters": {"type": "object", "properties": {}}}}
+_PING_TOOL_ANTHROPIC = {"name": "ping", "description": "Answers pong. Call it when asked to ping.",
+                        "input_schema": {"type": "object", "properties": {}}}
+
+
+def chat_body(wire: str, model: str, text: str, tools: bool = False, content=None, max_tokens: int = 16) -> dict:
+    """The smallest complete chat request a server of this wire format accepts: a model, one user message and a cap
+    on the reply (never an empty body). tools=True adds the ping tool and asks for a tool call."""
+    body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": content or text}]}
+    if wire == "anthropic":
+        if tools:
+            body.update(tools=[_PING_TOOL_ANTHROPIC], tool_choice={"type": "any"})
+    else:
+        body["stream"] = False
+        if tools:
+            body["tools"] = [_PING_TOOL_OPENAI]
+    return body
+
+
+def _reply(wire: str, d) -> tuple[str, bool]:
+    """(text, called a tool) from a non-streamed answer of either wire format."""
+    if not isinstance(d, dict):
+        return "", False
+    if wire == "anthropic":
+        blocks = [b for b in d.get("content") or [] if isinstance(b, dict)]
+        return (" ".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text").strip(),
+                any(b.get("type") == "tool_use" for b in blocks))
+    msg = ((d.get("choices") or [{}])[0] or {}).get("message") or {}
+    text = msg.get("content") if isinstance(msg.get("content"), str) else ""
+    return (text or str(msg.get("reasoning_content") or "")).strip(), bool(msg.get("tool_calls"))
+
+
+def _pick_model(models: list[dict]) -> str:
+    """The model the check talks to: one listed as calling tools, else one not listed as unable to, else the first."""
+    for want in (True, None):
+        for m in models:
+            if m.get("tools") is want:
+                return m["id"]
+    return models[0]["id"]
+
+
+def chat_check(base: str, wire: str, key: str | None, models: list[dict], local: bool = False,
+               timeout: float | None = None) -> dict:
+    """One real test message ("Reply OK") to one model, then, when that model's tool support is not known from the
+    server's list, one "ping" tool request. Returns {"ok", "model", "reply", "tools": True|False|None, "message",
+    "hint", "status"}; every outcome ends within the time limit and says what happened in the server's own words."""
+    timeout = timeout or (CHECK_TIMEOUT_LOCAL if local else CHECK_TIMEOUT)
+    model = _pick_model(models)
+    url = base + ("/messages" if wire == "anthropic" else "/chat/completions")
+    host = _host(base)
+    out = {"ok": False, "model": model, "reply": "", "tools": next((m.get("tools") for m in models if m["id"] == model), None),
+           "url": url, "status": None, "hint": "", "tools_tested": False}
+    status, d, err = _request(url, key, body=chat_body(wire, model, CHECK_TEXT), wire=wire, timeout=timeout)
+    out["status"] = status
+    if err == "timeout":
+        return dict(out, message=f"A test message to {model} got no reply within {int(timeout)} seconds.",
+                    hint=("The server may still be loading the model: wait until it is loaded, then press Test again."
+                          if local else "Check that the server is up and that this model is available to your key."))
+    if err and err != "not_json":
+        return dict(out, message=f"A test message to {model} did not reach {host} ({err.split(':', 1)[-1]}).",
+                    hint="Check the address and that the server is running.")
+    if status != 200 or err:
+        said = _err_text(d)
+        hint = ""
+        if status in (401, 403):
+            hint = "The models list answered, but the server refused the message: the key may lack chat access."
+        elif status in (404, 405):
+            hint = f"{url} is not a chat endpoint on this server. Use the base URL from the server's documentation."
+        elif status and re.search(r"model", said, re.I):
+            hint = "Load or enable that model on the server, then press Test again."
+        return dict(out, message=f"A test message to {model} failed ({status or 'not JSON'})"
+                                 + (f": {said}" if said else "."), hint=hint, said=said)
+    text, _ = _reply(wire, d)
+    out.update(ok=True, reply=text[:200], message=f"{model} replied" + (f": {text[:80]}" if text else "."))
+    if out["tools"] is None:
+        s2, d2, e2 = _request(url, key, body=chat_body(wire, model, CHECK_PING_TEXT, tools=True, max_tokens=48), wire=wire,
+                              timeout=timeout)
+        said = _err_text(d2)
+        out["tools_tested"] = True
+        if s2 == 200 and not e2:
+            called = _reply(wire, d2)[1]
+            out["tools"] = True if called else None
+        elif s2 in (400, 422, 500) and re.search(r"tool|function", said, re.I):
+            out["tools"] = False
+            out["tools_said"] = said
+    return out
+
+
+def _live_remedy(text: str) -> dict | None:
+    try:
+        from ..live import remedy
+        got = remedy.find("provider", text)
+        return remedy.public(got) if got else None
+    except Exception:                                    # noqa: BLE001 (a check never fails on Live)
+        return None
+
+
+_DETECTED: dict = {}                 # (address, key) → (time, detect() result): save() right after a check reuses it
+
+
+def _remember(u: str, key: str | None, got: dict) -> None:
+    import hashlib
+    with _LOCK:
+        _DETECTED.clear()
+        _DETECTED[(u, hashlib.sha256((key or "").encode()).hexdigest())] = (time.time(), got)
+
+
+def _recent(url: str, key: str | None, within: float = 120.0) -> dict | None:
+    import hashlib
+    try:
+        u = normalize(url)
+    except ProviderSetupError:
+        return None
+    with _LOCK:
+        hit = _DETECTED.get((u, hashlib.sha256((key or "").encode()).hexdigest()))
+    return hit[1] if hit and time.time() - hit[0] < within else None
 
 
 def _ollama_caps(base: str, key: str | None, models: list[dict], timeout: float) -> None:
@@ -438,27 +582,24 @@ def probe(pid: str, model: str, what: str = "tools") -> dict:
     if what not in ("tools", "images"):
         raise ProviderSetupError("Test either tools or images.")
     key = stored_key(pid)
-    msg = "Call the ping tool now." if what == "tools" else "What colour is this one-pixel image? Answer in one word."
-    if p.wire == "anthropic":
-        content = msg if what == "tools" else [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": _PIXEL}},
-                                              {"type": "text", "text": msg}]
-        body = {"model": model, "max_tokens": 48, "messages": [{"role": "user", "content": content}]}
-        if what == "tools":
-            body.update(tools=[{"name": "ping", "description": "Answers pong. Call it when asked to ping.",
-                                "input_schema": {"type": "object", "properties": {}}}], tool_choice={"type": "any"})
-        url = p.base + "/messages"
+    msg = PING_TEXT if what == "tools" else "What colour is this one-pixel image? Answer in one word."
+    if what == "images":
+        content = ([{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": _PIXEL}},
+                    {"type": "text", "text": msg}] if p.wire == "anthropic" else
+                   [{"type": "text", "text": msg}, {"type": "image_url", "image_url": {"url": "data:image/png;base64," + _PIXEL}}])
     else:
-        content = msg if what == "tools" else [{"type": "text", "text": msg},
-                                              {"type": "image_url", "image_url": {"url": "data:image/png;base64," + _PIXEL}}]
-        body = {"model": model, "max_tokens": 48, "stream": False, "messages": [{"role": "user", "content": content}]}
-        if what == "tools":
-            body["tools"] = [{"type": "function", "function": {"name": "ping", "description": "Answers pong. Call it when asked to ping.",
-                                                               "parameters": {"type": "object", "properties": {}}}}]
-        url = p.base + "/chat/completions"
-    status, d, err = _request(url, key, body=body, wire=p.wire, timeout=60)
+        content = None
+    body = chat_body(p.wire, model, msg, tools=what == "tools", content=content, max_tokens=48)
+    url = p.base + ("/messages" if p.wire == "anthropic" else "/chat/completions")
+    limit = CHECK_TIMEOUT_LOCAL if p.local or _is_local(p.base) else 60.0
+    status, d, err = _request(url, key, body=body, wire=p.wire, timeout=limit)
     text = _err_text(d)
     result: bool | None
-    if err:
+    if err == "timeout":
+        return {"ok": False, "model": model, "what": what, "result": None,
+                "message": f"{p.label} did not answer within {int(limit)} seconds. A server that is loading the model "
+                           "can take that long the first time: wait until it is loaded, then press Test again."}
+    if err and err != "not_json":
         return {"ok": False, "model": model, "what": what, "message": f"{p.label} did not answer ({err.split(':', 1)[-1]}).", "result": None}
     if status in (401, 403):
         return {"ok": False, "model": model, "what": what, "message": f"{p.label} refused the key ({status}).", "result": None}
@@ -470,8 +611,7 @@ def probe(pid: str, model: str, what: str = "tools") -> dict:
         message = (("This model does not take tool calls" if what == "tools" else "This model does not take images")
                    + (f": {text}" if text else ".")) if refused else f"{p.label} answered {status}: {text or 'no details'}"
     elif what == "tools":
-        called = (any(b.get("type") == "tool_use" for b in d.get("content") or [] if isinstance(b, dict)) if p.wire == "anthropic"
-                  else bool(((d.get("choices") or [{}])[0].get("message") or {}).get("tool_calls")))
+        called = _reply(p.wire, d)[1]
         result = True if called else None
         message = "Tool calls work with this model." if called else \
             "The model answered without calling the tool. It may still work; a model that calls tools reliably is better."

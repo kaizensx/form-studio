@@ -96,6 +96,7 @@ class CursorParser(Parser):
 
 class Cursor(Adapter):
     id, label, cli = "cursor", "Cursor CLI", "cursor-agent"
+    win_dirs = (("LOCALAPPDATA", "cursor-agent"), ("LOCALAPPDATA", "Programs", "cursor-agent"))
     install_hint = "Install Cursor's CLI (cursor-agent) and sign in to use it here."
     verified = "not run: not yet verified with a live reply"
     web_tool = True               # honours run.web (web search and fetch)
@@ -104,7 +105,7 @@ class Cursor(Adapter):
     def executable(self, cfg):
         from .base import find_cli
         c = cfg.get("chat", {})
-        return find_cli(c.get("cursor_cli") or "cursor-agent") or (None if c.get("cursor_cli") else find_cli("agent")
+        return find_cli(c.get("cursor_cli") or "cursor-agent", self.win_dirs) or (None if c.get("cursor_cli") else find_cli("agent")
                                                                       if _is_cursor_agent(find_cli("agent")) else None)
 
     def signin(self, cfg, exe):

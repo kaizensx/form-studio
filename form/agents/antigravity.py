@@ -287,6 +287,7 @@ class AntigravityParser(Parser):
 
 class Antigravity(Adapter):
     id, label, cli = "antigravity", "Antigravity CLI (Google)", "agy"
+    win_dirs = (("LOCALAPPDATA", "agy", "bin"),)
     network_host = "cloudcode-pa.googleapis.com"
     install_hint = ("Install Antigravity CLI (agy), Google's agent for your Google account (AI Pro and Ultra plans), "
                     "then press Sign in.")

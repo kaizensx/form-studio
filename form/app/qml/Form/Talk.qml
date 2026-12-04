@@ -398,10 +398,10 @@ Rectangle {
         Txt { tone: 2; width: parent.width; lineHeight: 1.4
             text: "The agent works on the design with Form Studio's tools. Changes arrive as a draft or a new revision you can compare and undo." }
         // no working agent: connect one right here (form/connect.py), not in Settings
-        ConnectCard { visible: !Store.chat.available && !!Store.studio; width: parent.width; compact: true
+        ConnectCard { visible: !Store.chatReady && !!Store.studio; width: parent.width; compact: true
             onUseFromApp: Store.openSettings("chat", "group:apps") }
-        Txt { visible: !Store.chat.available && !!Store.studio; kind: "fine"; tone: 3; width: parent.width; wrapMode: Text.Wrap
-            text: "Without an agent you can still start a blank design and edit everything by hand." }
+        Txt { visible: !Store.chatReady && !!Store.studio; kind: "fine"; tone: 3; width: parent.width; wrapMode: Text.Wrap
+            text: "Without chat you can still start a blank design and edit everything by hand." }
     }
     // suggestions for the open design fill the space the feed will use
     Flickable {
@@ -787,7 +787,7 @@ Rectangle {
         id: lead; objectName: "talkLead"; visible: talk.bar && !talk.cueing && talk.leadOn; width: parent.width; height: 22; z: 3; opacity: talk.veil
         readonly property string say: Store.chatAsking ? (Store.chatAsking.kind === "measure" ? "The agent is waiting for a measurement" : "The agent is waiting for your answer")
             : Store.chatBusy ? talk.liveText()
-            : !Store.chat.available && !!Store.studio ? "No agent is connected. Everything can still be edited by hand."
+            : !Store.chatReady && !!Store.studio && Store.chatBlocker ? Store.chatBlocker.title + ". Everything can still be edited by hand."
             : talk.empty ? (Store.project ? "Ask about this design, or describe a change." : "Describe a change, or a new part.")
             : talk.expanded ? "Fold the conversation" : Store.convTitle() + " · " + F.plural(Store.chatItems.filter(function (e) { return e.t === "user" || e.t === "text" }).length, "message")
         Row { id: leadRow; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.verticalCenter; spacing: 9
@@ -926,7 +926,7 @@ Rectangle {
                         wrapMode: TextArea.Wrap; color: Theme.ink; font.family: Theme.sans; font.pixelSize: talk.slim ? 14 : 15; font.letterSpacing: -0.1
                         // the caret is the thin accent line of a command line: it stands after the words and blinks once they are still
                         cursorDelegate: Caret { objectName: "composerCaret" }
-                        readonly property string placeholder: !Store.chat.available ? "No agent is connected" : Store.chatAsking && Store.chatAsking.free && Store.chatAsking.kind !== "measure" ? "Answer the question above…" : Store.project ? "Ask about " + Store.project.name + ", or describe a change…" : "Describe what you want to make…"
+                        readonly property string placeholder: !Store.chatReady && Store.chatBlocker ? Store.chatBlockerLine : Store.chatAsking && Store.chatAsking.free && Store.chatAsking.kind !== "measure" ? "Answer the question above…" : Store.project ? "Ask about " + Store.project.name + ", or describe a change…" : "Describe what you want to make…"
                         enabled: Store.chat.available
                         selectionColor: Theme.alpha(Theme.datum, 0.3); selectedTextColor: Theme.ink; selectByMouse: true
                         // on one line (slim) the controls stand right of the words, so the words stop before them
@@ -1001,7 +1001,7 @@ Rectangle {
                         Rectangle { anchors.fill: parent; radius: 18; color: "transparent"; border.width: 1; border.color: Theme.alpha(Theme.datum, 0.55); visible: sendBtn.stops }
                         MouseArea { id: sbm; anchors.fill: parent; hoverEnabled: true; onClicked: { if (sendBtn.stops) Store.stopChat(); else if (ta.text.trim() === "") ta.forceActiveFocus(); else ta.submit() } }
                         Tip { show: sbm.containsMouse; keys: sendBtn.stops ? "" : "Return"
-                            text: sendBtn.answering ? "Send your answer" : Store.chatBusy ? "Stop this reply. What was already committed stays." : sendBtn.can ? "Send" : !Store.chatReady ? "No agent is connected" : "Write a message first" } }
+                            text: sendBtn.answering ? "Send your answer" : Store.chatBusy ? "Stop this reply. What was already committed stays." : sendBtn.can ? "Send" : !Store.chatReady ? (Store.chatBlocker ? Store.chatBlocker.title : "Chat cannot answer yet") : "Write a message first" } }
                   }
                 }
             }

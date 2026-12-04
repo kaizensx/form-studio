@@ -28,8 +28,16 @@ Column {
         return r.state === "ready" ? Theme.pass : r.state === "signin" ? Theme.amber : Theme.ink4
     }
 
-    Txt { kind: cc.compact ? "lead" : "h3"; width: parent.width; font.weight: Theme.wSemi; text: "Connect an agent" }
-    Txt { tone: 2; width: parent.width; lineHeight: 1.35; font.pixelSize: 13
+    // the real reason chat cannot answer, when it is not "nothing is set up" (Store.chatBlocker): chat turned off, an
+    // agent to sign in or to test, another agent that is ready. Its one button does it; the list below stays.
+    readonly property var blocker: Store.chatBlocker && Store.chatBlocker.kind !== "install" ? Store.chatBlocker : null
+    Column { objectName: "connectBlocker"; visible: !!cc.blocker; width: parent.width; spacing: 8
+        Txt { objectName: "connectBlockerTitle"; kind: cc.compact ? "lead" : "h3"; width: parent.width; font.weight: Theme.wSemi; text: cc.blocker ? cc.blocker.title : "" }
+        Txt { tone: 2; width: parent.width; lineHeight: 1.35; font.pixelSize: 13; visible: text !== ""; text: cc.blocker ? cc.blocker.text : "" }
+        Btn { objectName: "connectBlockerAct"; kind: "primary"; small: cc.compact; text: cc.blocker ? cc.blocker.label : ""
+            onClicked: Store.runChatBlocker(cc.blocker) } }
+    Txt { kind: cc.compact ? "lead" : "h3"; width: parent.width; font.weight: Theme.wSemi; text: "Connect an agent"; visible: !cc.blocker }
+    Txt { tone: 2; width: parent.width; lineHeight: 1.35; font.pixelSize: 13; visible: !cc.blocker
         text: "Chat here runs an agent on your own account, with all of Form Studio's tools. One button installs it, opens its sign-in and sends a test message." }
 
     Txt { visible: !cc.info; tone: 3; text: Store.connectLoading ? "Looking for agents on this computer…" : "Could not look for agents."; font.pixelSize: 13 }

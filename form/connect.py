@@ -17,6 +17,7 @@ password or a token: it only tells whether one is there, from the files and sett
 """
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 import shlex
@@ -324,22 +325,57 @@ def view(cfg: dict, agents: list[dict] | None = None, default: str = "") -> dict
 
 # ---- test connection -----------------------------------------------------------------------------------------------
 
+TEST_TIMEOUT_S = 90.0          # one test run, start to reply; then it ends with what it ran and what the CLI said
+_GRACE_S = 30.0               # the watchdog: a test still "running" this long after its limit ends anyway
+log = logging.getLogger("form.connect")
+
+
 class TestJob:
     """A tiny real run: the agent gets "Reply with the single word OK." with Form Studio's tools attached, and the
-    result is what came back, or the error it gave, as it is (with the adapter's plain-words reading when known)."""
+    result is what came back, or the error it gave, as it is (with the adapter's plain-words reading when known).
+
+    Every test ends: with the reply, with the CLI's error and its stderr, or after `timeout_s` with the command that
+    was run and what the CLI wrote. The phase it is in (finding the program, starting it, waiting for the reply) is
+    public, and a watchdog in public() ends a test whose worker is stuck anywhere, even before the program started
+    (reported on GitHub, #21: Qwen Code's test waited for ten minutes and more with no process started)."""
     PROMPT = "This is a connection test from Form Studio. Reply with the single word OK and do nothing else."
 
-    def __init__(self, cfg: dict, aid: str, timeout_s: float = 150, popen=subprocess.Popen):
+    def __init__(self, cfg: dict, aid: str, timeout_s: float = TEST_TIMEOUT_S, popen=subprocess.Popen):
         self.id = secrets.token_hex(5)
         self.cfg, self.aid, self.timeout_s, self.popen = cfg, aid, timeout_s, popen
         self.state, self.ok, self.reply, self.error, self.hint = "running", None, "", "", ""
         self.remedy = None                       # a Form Studio Live remedy for the failure (form/live/remedy.py)
+        self.phase, self.command, self.exe, self.pid, self.stderr = "find", "", "", None, ""
         self.started = time.time()
+        self._lock = threading.Lock()
+        self._ended = False
+
+    PHASES = {"find": "finding the program", "start": "starting the program", "wait": "waiting for the reply",
+              "read": "reading the reply"}
 
     def public(self) -> dict:
+        self._watchdog()
         return {"id": self.id, "agent": self.aid, "state": self.state, "ok": self.ok, "reply": self.reply[:400],
                 "error": self.error[:1200], "hint": self.hint, "seconds": round(time.time() - self.started, 1),
-                "remedy": self.remedy}
+                "remedy": self.remedy, "timeout": int(self.timeout_s), "phase": self.phase,
+                "doing": self.PHASES.get(self.phase, self.phase), "command": self.command, "exe": self.exe,
+                "pid": self.pid, "stderr": self.stderr[-2000:]}
+
+    def _watchdog(self) -> None:
+        """End a test whose worker did not end it in time, wherever it is stuck."""
+        if self._ended or time.time() - self.started < self.timeout_s + _GRACE_S:
+            return
+        from .agents import ADAPTERS
+        ad = ADAPTERS.get(self.aid)
+        label = ad.label if ad else self.aid
+        where = self.PHASES.get(self.phase, self.phase)
+        self._end(False, "", f"{label} did not answer within {int(self.timeout_s)} seconds: the test was stuck "
+                             f"{where}." + self._ran(), ad, self.stderr)
+
+    def _ran(self) -> str:
+        if self.command:
+            return f" Form Studio ran: {self.command}"
+        return " The program was not started." + (f" It was found at {self.exe}." if self.exe else "")
 
     def start(self) -> "TestJob":
         _TESTS[self.id] = self
@@ -358,7 +394,7 @@ class TestJob:
 
     def run(self) -> None:
         from .agents import ADAPTERS
-        from .agents.base import Run, check_command_line, own_group, stop_tree
+        from .agents.base import Run, check_command_line, own_group, shown_command, stop_tree
         from . import secrets as agent_keys
         ad = ADAPTERS.get(self.aid)
         tmp = Path(tempfile.mkdtemp(prefix="form-connect-"))
@@ -368,30 +404,45 @@ class TestJob:
                 return
             exe = ad.executable(self.cfg)
             if not exe:
-                self._end(False, "", f"{ad.label} is not installed.")
+                self._end(False, "", f"{ad.label} is not installed, or Form Studio cannot find it: "
+                                     f"`{ad.cli}` is not on PATH nor in the folders its installer uses.", ad)
                 return
+            self.exe = exe
             run = Run(message=self.PROMPT, cwd=tmp, scratch=tmp, mcp=self._mcp(ad), web=False, budget_usd=0.2,
                       tool_timeout_s=60)
             cmd = ad.command(run, exe)           # the adapter puts the prompt in run.stdin, never on the command line
             check_command_line(cmd, ad.label)
+            self.command = shown_command(cmd)
             parser = ad.parser()
+            self.phase = "start"
+            log.info("connect test %s: %s", self.aid, self.command)
             # bytes in and out: the prompt is written as UTF-8 as it is (no \r\n on Windows), as the chat does
             proc = self.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               stdin=subprocess.PIPE if run.stdin is not None else subprocess.DEVNULL, cwd=str(tmp),
                               env=dict(os.environ, **getattr(ad, "env", {}), **agent_keys.agent_env(ad.id), **ad.run_env(run)),
                               **own_group())
+            self.pid = getattr(proc, "pid", None)
+            self.phase = "wait"
             data = run.stdin.encode("utf-8") if run.stdin is not None else None
+            left = max(1.0, self.timeout_s - (time.time() - self.started))
             try:
-                out, err = proc.communicate(input=data, timeout=self.timeout_s)
+                out, err = proc.communicate(input=data, timeout=left)
             except subprocess.TimeoutExpired:
                 stop_tree(proc)                  # the whole tree: on Windows the CLI is node.exe under a cmd.exe shim
                 try:
                     out, err = proc.communicate(timeout=10)
                 except (subprocess.TimeoutExpired, ValueError, OSError):
                     out, err = b"", b""
-                self._end(False, "", f"No reply within {int(self.timeout_s)} seconds.", ad, _text(err))
+                self.stderr = _text(err)
+                said = self.stderr.strip()[-600:]
+                self._end(False, "", f"No reply within {int(self.timeout_s)} seconds." + self._ran()
+                          + (f" It wrote: {said}" if said else " It wrote nothing."), ad, self.stderr)
                 return
+            self.phase = "read"
             out, err = _text(out), _text(err)
+            self.stderr = err
+            if err.strip():
+                log.info("connect test %s stderr: %s", self.aid, err.strip()[-2000:])
             events = []
             for line in (out or "").splitlines():
                 try:
@@ -406,13 +457,17 @@ class TestJob:
                 self._end(True, text or "(an empty reply)", "")
             else:
                 self._end(False, text, "; ".join(x for x in errs if x) or (err or "").strip()[-1200:]
-                          or f"{ad.label} exited with {proc.returncode}.", ad, err)
+                          or f"{ad.label} exited with {proc.returncode} and wrote nothing." + self._ran(), ad, err)
         except Exception as e:
-            self._end(False, "", f"{type(e).__name__}: {e}")
+            self._end(False, "", f"{type(e).__name__}: {e}." + self._ran(), ad)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
     def _end(self, ok, reply: str, error: str, ad=None, stderr: str = "") -> None:
+        with self._lock:
+            if self._ended:                      # the watchdog ended it first: the late result is not shown twice
+                return
+            self._ended = True
         self.ok, self.reply, self.error = ok, reply, error
         if ok is False:
             said = error + " " + (stderr or "")

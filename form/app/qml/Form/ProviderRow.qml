@@ -23,24 +23,34 @@ StateRow {
     anchor: "provider:" + (p.id || "")
     moreName: "providerMore"
     name: p.name || ""
-    line: up ? models.length + (models.length === 1 ? " model" : " models")
+    // never "Looking…" for ever: chat off says so with its button; a provider missing from the agent list after a
+    // look says so with Look again; only while a look is running does it say Looking
+    readonly property bool off: !Store.chatOn
+    readonly property bool looking: !a && Store.agentsChecking
+    line: off && !up ? "Chat is off, so Form Studio does not use this provider. Turn on chat to use it."
+        : up ? models.length + (models.length === 1 ? " model" : " models")
                + ({ yes: " · tools supported", some: " · tools on some models", no: " · no tool support listed", unknown: " · tool support not listed" })[p.tools || "unknown"]
                + (p.key_set ? " · key stored privately, not shown again" : p.local ? " · no key" : "")
-        : a ? (a.why || "Not answering.") : "Looking…"
-    lineColor: up || !a ? Theme.ink2 : Theme.amber
+        : a ? (a.why || "Not answering.") : looking ? "Looking…" : "Not checked yet. Press Look again."
+    lineColor: up || looking ? Theme.ink2 : Theme.amber
     meta: p.format || ""
-    tag: up ? "Ready" : a ? "Not answering" : "Looking"
-    tagTint: up ? Theme.pass : a ? Theme.amber : Theme.ink2
-    dot: up ? Theme.pass : a ? Theme.amber : "transparent"
-    ring: !up && !a
+    tag: up ? (off ? "Chat off" : "Ready") : off ? "Chat off" : a ? "Not answering" : looking ? "Looking" : "Not checked"
+    tagTint: up && !off ? Theme.pass : looking ? Theme.ink2 : Theme.amber
+    dot: up && !off ? Theme.pass : looking ? "transparent" : Theme.amber
+    ring: looking
     function test(what) {
         pr.working = true; pr.probe = null
         Store.post("/providers/probe", { id: pr.p.id, model: pr.testModel || (pr.models[0] || {}).id, what: what }).then(function (r) {
             pr.working = false; pr.probe = r.probe; Store.refreshAgents(); pr.changed()
         }, function (e) { pr.working = false; Store.fail(e) })
     }
-    action: Btn { objectName: "providerTest"; visible: pr.up; small: true; kind: "quiet"; icon: "flask_conical"; text: "Test"; active: pr.testing
-        tip: "Ask one model whether it calls tools or takes images"; onClicked: pr.testing = !pr.testing }
+    action: [
+        Btn { objectName: "providerChatOn"; visible: pr.off; small: true; kind: "quiet"; icon: "power"; text: "Turn on chat"
+            onClicked: Store.turnOnChat() },
+        Btn { objectName: "providerLookAgain"; visible: !pr.off && !pr.up && !pr.looking; small: true; kind: "quiet"; icon: "refresh_cw"; text: "Look again"
+            onClicked: Store.refreshAgents() },
+        Btn { objectName: "providerTest"; visible: pr.up && !pr.off; small: true; kind: "quiet"; icon: "flask_conical"; text: "Test"; active: pr.testing
+            tip: "Ask one model whether it calls tools or takes images"; onClicked: pr.testing = !pr.testing } ]
     // test one model: does it call tools, does it take images
     below: Rectangle { visible: pr.testing; width: parent ? parent.width : 0; height: tcol.implicitHeight + 20; radius: Theme.rMd; color: Theme.glassWell; border.color: Theme.rule
         Column { id: tcol; x: 10; y: 10; width: parent.width - 20; spacing: 8

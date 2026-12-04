@@ -371,7 +371,7 @@ Item {
                                     onClicked: composer.start(3) } }
                             QuietChip { id: moreChip; objectName: "homeMoreStarts"; x: quiet.width - width - quiet.inset + 10
                                 // a choice away from the default stays said on the line, so a hidden setting never surprises
-                                text: "More ways to start" + (Store.newPurpose === "game" ? " · Game asset" : Store.printOn && Store.newPurposeEffective === "print" ? " · My printer" : !Store.chatReady && Store.studio ? " · No agent" : "")
+                                text: "More ways to start" + (Store.newPurpose === "game" ? " · Game asset" : Store.printOn && Store.newPurposeEffective === "print" ? " · My printer" : !Store.chatReady && Store.studio ? (Store.chatBlocker && Store.chatBlocker.kind === "off" ? " · Chat is off" : " · No agent set up") : "")
                                 chevron: true; lit: home.moreStarts
                                 tip: "What it is made for, and one-click makers: a name tag, a lithophane, a Gridfinity bin and more"
                                 onClicked: home.moreStarts = !home.moreStarts } }

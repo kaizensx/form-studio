@@ -19,6 +19,7 @@ Column {
     readonly property var def: Store.agentInfo(Store.chatDefault.agent || "")
     readonly property var chatKeys: ["chat.enabled", "chat.agent", "chat.model", "chat.effort", "chat.auto_effort"]
     function runIssue(i) {
+        if (i.act === "chat_on") return Store.turnOnChat()
         if (i.act === "signin") return Store.connectSignIn(i.id)
         if (i.act === "addapp") return Store.addApp(i.id)
         if (i.act === "addall") return Store.addAllApps()

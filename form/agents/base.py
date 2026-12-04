@@ -22,6 +22,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,16 +37,85 @@ COMMAND_LINE_MAX_WINDOWS = 7000                   # below cmd.exe's 8191, with r
 COMMAND_LINE_MAX = 100_000                        # elsewhere (Linux caps one argument at 131072 bytes)
 
 
-def find_cli(name: str) -> str | None:
-    """shutil.which, after this process got the PATH a terminal has (a desktop app starts with a minimal one)."""
+# Where agent CLIs' own Windows installers put the program, when that folder is not on PATH (yet): each entry is an
+# environment variable and the folders under it. Shared by every agent; an adapter adds its own (Adapter.win_dirs).
+WIN_DIRS: tuple = (
+    ("USERPROFILE", ".local", "bin"),                  # the official Claude Code installer (claude.exe)
+    ("APPDATA", "npm"),                                # npm install -g: <name>.cmd and <name>.ps1 shims
+    ("LOCALAPPDATA", "Microsoft", "WinGet", "Links"),  # winget
+    ("LOCALAPPDATA", "Microsoft", "WindowsApps"),
+    ("USERPROFILE", "scoop", "shims"),                 # scoop, per user and global
+    ("PROGRAMDATA", "scoop", "shims"),
+    ("LOCALAPPDATA", "Volta", "bin"),
+    ("LOCALAPPDATA", "pnpm"),
+    ("USERPROFILE", ".bun", "bin"),
+    ("PROGRAMFILES", "nodejs"),
+)
+# what Windows runs directly: never a .ps1 (CreateProcess cannot) nor an extensionless npm shim (a POSIX script)
+WIN_EXTS = (".exe", ".cmd", ".bat", ".com")
+
+
+def windows_candidates(name: str, extra: tuple = (), env: dict | None = None) -> list[str]:
+    """The paths a Windows install of `name` may be at, in order: the adapter's own folders first, then WIN_DIRS,
+    then %LOCALAPPDATA%\\Programs\\<name> (and its bin). Only built from the environment; nothing is checked here."""
+    import ntpath
+    env = os.environ if env is None else env
+    out = []
+    lp = env.get("LOCALAPPDATA")
+    dirs = list(extra) + list(WIN_DIRS)
+    if lp:
+        dirs += [("LOCALAPPDATA", "Programs", name), ("LOCALAPPDATA", "Programs", name, "bin")]
+    for d in dirs:
+        root = env.get(d[0]) or (env.get("USERPROFILE") or str(Path.home()) if d[0] == "USERPROFILE" else None)
+        if not root:
+            continue
+        folder = ntpath.join(root, *d[1:])
+        for ext in WIN_EXTS:
+            out.append(ntpath.join(folder, name + ext))
+    return list(dict.fromkeys(out))
+
+
+def find_cli(name: str, extra: tuple = (), platform: str | None = None, env: dict | None = None,
+             isfile=None, which=None) -> str | None:
+    """shutil.which, after this process got the PATH a terminal has (a desktop app starts with a minimal one). On
+    Windows a hit that Windows cannot start (a .ps1, an extensionless shim) is replaced by its .exe or .cmd
+    sibling, and when nothing is on PATH the folders the agents' own installers use are looked in (WIN_DIRS and the
+    adapter's `extra`, e.g. %USERPROFILE%\\.qwen\\bin\\qwen\\qwen.exe for Qwen Code's installer)."""
     if not name:
         return None
-    from .. import userpath
-    try:
-        userpath.widen_process_path()
-    except Exception:                                    # noqa: BLE001 (detection must never fail on this)
-        pass
-    return shutil.which(name)
+    win = (platform or sys.platform).startswith("win")
+    isfile = isfile or os.path.isfile
+    if which is None:
+        from .. import userpath
+        try:
+            userpath.widen_process_path()
+        except Exception:                                    # noqa: BLE001 (detection must never fail on this)
+            pass
+        which = shutil.which
+    hit = which(name)
+    if not win:
+        return hit
+    if hit:
+        root, ext = os.path.splitext(hit)
+        if ext.lower() in WIN_EXTS:
+            return hit
+        for e in WIN_EXTS:                                   # qwen.ps1 or a bare `qwen` next to qwen.cmd
+            if isfile(root + e):
+                return root + e
+    if any(sep in name for sep in ("\\", "/")):             # a full path the person set: only that one
+        return None
+    for c in windows_candidates(name, extra, env):
+        if isfile(c):
+            return c
+    return None
+
+
+def shown_command(cmd: list) -> str:
+    """A command line as a person would type it, for messages (never holds a prompt: that goes on stdin)."""
+    if os.name == "nt":
+        return subprocess.list2cmdline([str(c) for c in cmd])
+    import shlex
+    return shlex.join([str(c) for c in cmd])
 
 
 @dataclass
@@ -234,12 +304,15 @@ class Adapter:
     # load_tools(pack) as the work needs) for agents that get every listed tool on every request; "all" for one with
     # its own tool search. [chat] <id>_toolset (or toolset, for every agent) in studio.toml overrides it.
     toolset = "core"
+    # Windows folders this agent's own installer uses, as (environment variable, folder, ...) tuples: looked in when
+    # the program is not on PATH (base.find_cli). The shared ones (npm, winget, scoop, ~/.local/bin) are in WIN_DIRS.
+    win_dirs: tuple = ()
 
     # -- discovery -----------------------------------------------------------
     def executable(self, cfg: dict) -> str | None:
         c = cfg.get("chat", {})
         name = c.get(f"{self.id}_cli") or (c.get("cli") if self.id == "claude" else None) or self.cli
-        return find_cli(name)
+        return find_cli(name, self.win_dirs)
 
     def models(self, cfg: dict, exe: str | None) -> list[dict]:
         """[{id, label, note, efforts?}] . The first entry is always the CLI's own default."""

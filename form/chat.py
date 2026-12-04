@@ -266,12 +266,19 @@ def _statuses(ads: list, cfg: dict) -> list[dict]:
         return list(ex.map(lambda a: a.status(cfg), ads))
 
 
+CHAT_OFF = ("Chat is off: “Chat with an agent in Form Studio” is turned off in Settings › Agents. Turn it on to "
+            "chat here; your agents are kept as they are.")
+
+
 def status(cfg: dict) -> dict:
+    """The chat's state for the app: every agent with its own state, the default, and whether chat can answer now.
+    With chat turned off the agents are still listed (Settings shows each one's state and its Test), but nothing is
+    available: "enabled" is False and "blocker" says why, so no surface says "no agent" when one is ready."""
     c = cfg.get("chat", {})
-    on = c.get("enabled", True)
-    if on and c.get("api_agents", True):
+    on = c.get("enabled", True) not in (False, "false", "0", 0)
+    if c.get("api_agents", True):
         agents_mod.refresh(_adapters(cfg))               # providers the person added, edited or removed
-    ads = list(_adapters(cfg).values()) if on else []
+    ads = list(_adapters(cfg).values())
     if any(getattr(a, "inline", False) for a in ads) and c.get("api_agents", True):
         providers_mod.warm(cfg, {a.id for a in ads if getattr(a, "inline", False)})     # all at once, not one by one
     if not c.get("api_agents", True):
@@ -285,16 +292,61 @@ def status(cfg: dict) -> dict:
     if learned is not None:
         ags = [learned.decorate(a, recent) for a in ags]
     d = defaults(cfg, ags)
-    cur = next((a for a in ags if a["id"] == d["agent"] and a["available"]), None)
+    ready = next((a for a in ags if a["id"] == d["agent"] and a["available"]), None)
+    cur = ready if on else None
     note = None
+    b = blocker(on, ags, d)
+    if b:
+        note = b["text"]
+    return {"available": bool(cur), "enabled": on, "cli": cur["cli"] if cur else None, "model": d["model"],
+            "web": bool(c.get("web", True)), "note": note, "blocker": b, "agents": ags, "default": d,
+            "max_running": MAX_RUNNING, "label": cur["label"] if cur else "your agent"}
+
+
+def blocker(on: bool, agents: list[dict], default: dict) -> dict | None:
+    """Why chat cannot answer now, in one reason with its one action, or None when it can. Kinds, in this order:
+    off (chat turned off: Turn on chat), signin (the chosen agent is installed but not signed in: Sign in), failed
+    (its last test or run failed: Test), other (the chosen agent cannot answer but another can: Use <it>), install
+    (nothing is installed or set up: Connect an agent). Never "no agent" when one is ready."""
+    cur = next((a for a in agents if a["id"] == (default or {}).get("agent")), None)
+    ready = [a for a in agents if a.get("available")]
     if not on:
-        note = "Chat is off in studio.toml."
-    elif not cur:
-        note = ("Connect an agent to chat here: an agent CLI such as Claude Code, Codex or Gemini CLI, an API key from a "
-                "model provider, or a local model server such as Ollama. Everything else works without one.")
-    return {"available": bool(cur), "cli": cur["cli"] if cur else None, "model": d["model"], "web": bool(c.get("web", True)),
-            "note": note, "agents": ags, "default": d, "max_running": MAX_RUNNING,
-            "label": cur["label"] if cur else "your agent"}
+        name = (cur if cur and cur.get("available") else ready[0] if ready else {}).get("label")
+        return {"kind": "off", "title": "Chat is off", "text": CHAT_OFF if not name else
+                f"Chat is off, so {name} is not used here. Turn on “Chat with an agent in Form Studio” to chat with it.",
+                "action": "chat_on", "label": "Turn on chat"}
+    if cur and cur.get("available"):
+        return None
+    if cur and cur.get("kind") != "api" and cur.get("cli"):
+        si = cur.get("signin") or {}
+        if si.get("signed_in") is False:
+            if ready:
+                return {"kind": "other", "title": f"{cur['label']} is not signed in",
+                        "text": f"{cur['label']} needs you to sign in. {ready[0]['label']} is ready instead.",
+                        "action": "use", "agent": ready[0]["id"], "label": f"Use {ready[0]['label']}"}
+            return {"kind": "signin", "title": f"{cur['label']} needs you to sign in",
+                    "text": (si.get("how") or f"Sign in to {cur['label']}, then test it."), "action": "signin",
+                    "agent": cur["id"], "label": "Sign in"}
+    if ready:
+        why = (cur or {}).get("why") or ""
+        return {"kind": "other", "title": f"{(cur or {}).get('label') or 'The chosen agent'} cannot answer",
+                "text": (why + " " if why else "") + f"{ready[0]['label']} is ready instead.",
+                "action": "use", "agent": ready[0]["id"], "label": f"Use {ready[0]['label']}"}
+    installed = [a for a in agents if a.get("kind") != "api" and a.get("cli")]
+    if installed:
+        a = next((x for x in installed if x["id"] == (cur or {}).get("id")), installed[0])
+        si = a.get("signin") or {}
+        if si.get("signed_in") is False:
+            return {"kind": "signin", "title": f"{a['label']} needs you to sign in",
+                    "text": si.get("how") or f"Sign in to {a['label']}, then test it.", "action": "signin",
+                    "agent": a["id"], "label": "Sign in"}
+        return {"kind": "failed", "title": f"{a['label']} cannot answer yet",
+                "text": (a.get("why") or f"{a['label']} is installed. Test it to see what it says."), "action": "test",
+                "agent": a["id"], "label": "Test"}
+    return {"kind": "install", "title": "No agent is set up yet",
+            "text": ("Connect an agent to chat here: an agent app such as Claude Code, Codex or Gemini CLI, an API key "
+                     "from a model provider, or a model server on this computer such as Ollama. Everything else works "
+                     "without one."), "action": "connect", "label": "Connect an agent"}
 
 
 def set_defaults_text(text: str, values: dict) -> str:
@@ -667,7 +719,7 @@ class Chat:
         if purpose is not None and purpose not in PURPOSES:
             raise RuntimeError(f"Unknown purpose “{purpose}”: use print, model or game.")
         st = self.status()
-        if not self.cfg.get("chat", {}).get("enabled", True):
+        if not st["enabled"]:
             raise RuntimeError(st["note"])
         with self._lock:
             if conversation:

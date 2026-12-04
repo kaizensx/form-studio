@@ -185,7 +185,9 @@ Item {
                         font.pixelSize: ta.font.pixelSize; font.letterSpacing: -0.2; color: Theme.ink3; wrapMode: Text.NoWrap; elide: Text.ElideRight
                         property int n: 0
                         readonly property bool front: Window.active          // (the Timer below is no Item: it reads the window through this one)
-                        readonly property var lines: !Store.chatReady && Store.studio ? ["No agent is connected yet. Press “Connect an agent” to set one up here, or start blank."]
+                        readonly property var lines: !Store.chatReady && Store.studio ? [Store.chatBlocker && Store.chatBlocker.kind !== "install"
+                                ? Store.chatBlocker.title + ". " + Store.chatBlocker.label + " to design with an agent, or start blank."
+                                : "No agent is set up yet. Press “Connect an agent” to set one up here, or start blank."]
                             : ["Describe it, or drop a photo, a sketch, a part or a link…",
                                "A planetary gearbox for a NEMA 17 motor, about 1:16",
                                "A case for the board in this STEP file, with a snap lid",
@@ -270,7 +272,7 @@ Item {
                         MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: go.lit ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: { if (sc.can) sc.submit(); else ta.forceActiveFocus() } }
                         Tip { show: gm.containsMouse; keys: sc.can ? "Return" : ""
-                            text: !Store.chatReady ? "No agent is connected" : Store.chatBusy ? "The agent is still answering" : sc.can ? "The agent designs it; the workspace opens now and the part appears as it is built" : "Write what it is, or add a photo, sketch, file or link" } }
+                            text: !Store.chatReady ? (Store.chatBlocker ? Store.chatBlocker.title : "Chat cannot answer yet") : Store.chatBusy ? "The agent is still answering" : sc.can ? "The agent designs it; the workspace opens now and the part appears as it is built" : "Write what it is, or add a photo, sketch, file or link" } }
                 }
             }
         }

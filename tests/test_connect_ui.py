@@ -23,8 +23,10 @@ def _why_not() -> str:
     return ""
 
 
-def _tree(tmp: Path, js: str) -> dict:
+def _tree(tmp: Path, js: str, toml: str = "") -> dict:
     data, home = tmp / "data", tmp / "home"
+    if toml:
+        (tmp / "studio.toml").write_text(toml, encoding="utf-8")
     data.mkdir()
     (home / ".cursor").mkdir(parents=True)                       # Cursor's config folder: the app is "found"
     (data / ".form-setup.json").write_text(json.dumps({"ts": 1, "version": "test", "how": "done"}), encoding="utf-8")
@@ -70,6 +72,50 @@ class ConnectOffscreen(unittest.TestCase):
             names = _names(_tree(Path(tmp), "Store.openSettings('chat')"))
         for n in ("twoWays", "connectCard", "appsCard", "appRow", "appAdd"):
             self.assertIn(n, names)
+
+
+def _texts(node, name: str) -> list[str]:
+    """Every text of the items called `name` and of what they hold."""
+    out = []
+
+    def walk(n, inside):
+        if isinstance(n, dict):
+            inside = inside or n.get("objectName") == name
+            if inside:
+                if isinstance(n.get("text"), dict):
+                    out.extend(str(v) for v in n["text"].values())
+            for v in n.values():
+                walk(v, inside)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v, inside)
+    walk(node, False)
+    return out
+
+
+@unittest.skipIf(_why_not(), _why_not())
+class ChatOff(unittest.TestCase):
+    """Reported on GitHub (#21): with "Chat with an agent in Form Studio" off, a tested agent still read as "No agent
+    is connected yet" by the prompt and "No agent" in the selector. The real reason shows, with its one action."""
+
+    def test_chat_off_says_so_with_turn_on_chat(self):
+        with tempfile.TemporaryDirectory(prefix="form-connect-ui-") as tmp:
+            t = _tree(Path(tmp), "Store.connectWanted('')", toml="[chat]\nenabled = false\n")
+            names = _names(t)
+            self.assertIn("connectBlocker", names)
+            card = " ".join(_texts(t, "connectBlocker"))
+            self.assertIn("Chat is off", card)
+            self.assertIn("Turn on chat", card)
+            chip = " ".join(_texts(t, "startModelLabel"))
+            self.assertIn("Chat is off", chip)
+            every = json.dumps(t, ensure_ascii=False)
+            self.assertNotIn("No agent is connected", every)
+
+    def test_turn_on_chat_writes_the_setting(self):
+        with tempfile.TemporaryDirectory(prefix="form-connect-ui-") as tmp:
+            _tree(Path(tmp), "Store.turnOnChat()", toml="[chat]\nenabled = false\n")
+            text = (Path(tmp) / "studio.toml").read_text(encoding="utf-8")
+        self.assertRegex(text, r"enabled\s*=\s*true")
 
 
 if __name__ == "__main__":
