@@ -10,6 +10,12 @@ the search (form/refine/engine.py) and lands what it keeps as one new revision, 
 the same project cancels the job that is running (its result would be for a design that is gone; the commit also
 passes expect_head, so a late result never overwrites a newer revision) and starts a new one after the edit.
 
+While an agent is working on the design (an agent tool call on the project within AGENT_QUIET_S, form/mcp_server.py
+touches <project>/.agent), a finished result waits and lands after: a revision that appears between two of the
+agent's calls would make its next expect_head fail (t11b: "The design moved on: head is r6, not r5"). The job says
+so on its record ("Waiting for the agent to finish with this design"). Should the head still move under an agent,
+the refusal names refinement and what it changed (form/studio.moved_on).
+
 Progress is written to <project>/refine.json (any process can read it: the app shows it while the MCP server that
 made the design runs the job) and to the activity log (kind "refine"), stage by stage. When the app's engine for the
 same data folder is running in another process, the job runs there instead (POST /api/projects/<id>/refine), so it
@@ -26,6 +32,9 @@ import time
 import uuid
 
 FILE = "refine.json"
+AGENT_FILE = ".agent"                   # touched by every agent tool call on the project (form/mcp_server.py)
+AGENT_QUIET_S = 60.0                    # a result lands once no agent call has touched the design for this long
+AGENT_HOLD_MAX_S = 1800.0               # ... or is dropped after waiting this long (refine_design rerun brings it)
 EVENTS_KEPT = 40
 SKIP_ORIGINS = ("refine",)              # a refinement's own revision (and its undo) does not start another one
 _RUN: dict = {}                         # pid -> {"id", "cancel": Event, "thread"}
@@ -100,6 +109,41 @@ def by_id(jid: str, st=None) -> dict | None:
         except OSError:
             pass
     return None
+
+
+def agent_touch(st, pid: str) -> None:
+    """An agent's tool call on the project: refinement holds its result until the agent has been quiet a while."""
+    try:
+        d = st.dir(pid)
+        if d.is_dir():
+            (d / AGENT_FILE).touch()
+    except Exception:                                    # noqa: BLE001 - never fails the call it follows
+        pass
+
+
+def agent_busy(st, pid: str, quiet_s: float | None = None) -> bool:
+    """Has an agent tool call touched the project within quiet_s (default AGENT_QUIET_S)?"""
+    try:
+        age = time.time() - (st.dir(pid) / AGENT_FILE).stat().st_mtime
+    except Exception:                                    # noqa: BLE001 - no file (or no such project): no agent
+        return False
+    return age < (AGENT_QUIET_S if quiet_s is None else quiet_s)
+
+
+def hold(st, pid: str, cancelled, say, poll: float = 1.0) -> bool:
+    """Wait while an agent works on the design. True: land now; False: cancelled, or waited AGENT_HOLD_MAX_S."""
+    t0 = time.monotonic()
+    told = False
+    while agent_busy(st, pid):
+        if cancelled():
+            return False
+        if time.monotonic() - t0 > AGENT_HOLD_MAX_S:
+            return False
+        if not told:
+            say("Ready; waiting for the agent to finish with this design before it lands")
+            told = True
+        time.sleep(poll)
+    return True
 
 
 def cancel(pid: str) -> bool:
@@ -197,7 +241,10 @@ def start(st, pid: str, refine=None, **kw) -> str | None:
 
     def run():
         try:
-            r = engine.refine(st, pid, refine, progress=progress, cancel=ev.is_set, **kw)
+            r = engine.refine(st, pid, refine, progress=progress, cancel=ev.is_set,
+                              before_commit=lambda: hold(st, pid, ev.is_set,
+                                                         lambda t: progress({"kind": "refine_hold", "text": t})),
+                              **kw)
             rec.update(finished=time.time(), seconds=r.get("wall_s"), budget_s=r.get("budget_s"),
                        stopped=r.get("stopped"), skipped=r.get("skipped"), style=r.get("style"),
                        base=(r.get("base") or {}).get("total"), final=(r.get("final") or {}).get("total"),
@@ -208,6 +255,10 @@ def start(st, pid: str, refine=None, **kw) -> str | None:
                                 for a in r.get("applied") or []])
             if ev.is_set():
                 rec.update(state="cancelled", stage="Cancelled: the design changed")
+            elif r.get("held"):
+                rec.update(state="done", stage="Not kept: an agent kept working on the design for "
+                                                f"{AGENT_HOLD_MAX_S / 60:.0f} minutes (refine_design action=\"rerun\" "
+                                                "refines it again)")
             elif r.get("commit_error"):
                 rec.update(state="done", stage="Not kept: " + str((r["commit_error"] or {}).get("message", ""))[:200],
                            commit_error=r["commit_error"])

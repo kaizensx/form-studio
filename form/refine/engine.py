@@ -941,10 +941,11 @@ def _base_for(d: Design, ev: Evaluator, base: Evaluation) -> None:
 
 def refine(st, pid: str, refine=None, style: str | None = None, budget_s: float | None = None, commit: bool = True,
            ops: list | None = None, ledger: Ledger | None = None, progress=None, cancel=None,
-           game: dict | None = None) -> dict:
+           game: dict | None = None, before_commit=None) -> dict:
     """Refine a project's head revision. With commit, the kept steps land as one new revision "Refined: N changes"
     (origin "refine"), with what each change was in the revision's "refine" record; nothing is committed when no
-    step was kept or the head moved meanwhile."""
+    step was kept or the head moved meanwhile. before_commit(): called once the result is ready and before it
+    lands; False holds it back (form/refine/jobs.py waits there while an agent is working on the design)."""
     d, ev, why = prepare(st, pid, refine, style, game)
     if d is None:
         return {"project": pid, "skipped": why}
@@ -985,6 +986,10 @@ def refine(st, pid: str, refine=None, style: str | None = None, budget_s: float 
     r["wall_s"] = round(time.monotonic() - t0, 2)
     r["base_s"] = round(base.seconds, 2)
     r.update(project=pid, from_rev=head, measure=getattr(ev, "stats", None))
+    if commit and r["changed"] and before_commit is not None and not (cancel is not None and cancel()):
+        if not before_commit():
+            r["held"] = True
+            return r
     if commit and r["changed"] and not (cancel is not None and cancel()):
         n = len(r["applied"])
         note = f"Refined: {n} change{'s' if n != 1 else ''} (" + ", ".join(a["label"] for a in r["applied"]) + ")"

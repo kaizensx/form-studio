@@ -237,8 +237,8 @@ def apply_fix(st, p, process, fix=None, options=None, apply=True, accept_trades=
     p = st.load(p["id"])
     process = process_id(process or default_process(p) or "")
     if expect_head is not None and p["head"] != expect_head:
-        raise _err(f"The design moved on: head is r{p['head']}, not r{expect_head}.",
-                   "Read the project again, then ask for the fix again.", status=409, head=p["head"])
+        from ..studio import moved_on
+        raise moved_on(p, expect_head, "Read the project again, then ask for the fix again.", err=_err)
     head = p["head"]
     o = options_for(st, p, process, options)
     before = check(st, p, process, options)

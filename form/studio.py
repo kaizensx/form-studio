@@ -185,6 +185,27 @@ class StudioError(Exception):
         return {"message": str(self), "hint": self.hint, **self.extra}
 
 
+def moved_on(p: dict, expect_head, hint: str = "Read the project again, then re-apply your edit.",
+             err=None, building: bool = False) -> Exception:
+    """The refusal for a stale expect_head. When every revision after expect_head is background refinement's own
+    (origin "refine": form/refine), it says so, what refinement changed, and the head to build on, so an agent can
+    go on without reading the project again (t11b: "The design moved on: head is r6, not r5", with no word that r6
+    was the refinement of its own r5). Refinement stays reversible: refine_design(action="undo")."""
+    err = err or StudioError
+    head = p["head"]
+    after = [r for r in p.get("revisions") or [] if isinstance(expect_head, int) and expect_head < r["n"] <= head]
+    what = "while this source was building: " if building else ""
+    if after and all(str(r.get("origin") or "").startswith("refine") for r in after):
+        notes = "; ".join(f"r{r['n']}: {r.get('note') or 'refined'}" for r in sorted(after, key=lambda r: r["n"]))
+        return err(f"The design moved on {what}only by background refinement of your r{expect_head}, now r{head} "
+                   f"({notes}).",
+                   f"Nothing else changed. To build on it, call again with expect_head={head}. To drop it first, "
+                   f"refine_design(project, action=\"undo\") (then the head is a new revision of your r{expect_head}'s "
+                   "design).", status=409, head=head, moved_by="refine", refined=[r["n"] for r in after])
+    return err(f"The design moved on{' ' + what if what else ': '}head is r{head}, not r{expect_head}.", hint,
+               status=409, head=head)
+
+
 def _partial_text(info: dict) -> str:
     """One line for a partial revision: what did not build."""
     pb = info.get("parts") or {}
@@ -1095,8 +1116,7 @@ class Studio:
         # it; the lock is taken only to check that the head is still the one this source was built on, and to save.
         p = self.load(p["id"])
         if expect_head is not None and p["head"] != expect_head:
-            raise StudioError(f"The design moved on: head is r{p['head']}, not r{expect_head}.",
-                              "Read the project again, then re-apply your edit.", status=409, head=p["head"])
+            raise moved_on(p, expect_head)
         built_on = p["head"]
         if True:
             head = self.rev(p)
@@ -1111,9 +1131,7 @@ class Studio:
         with self.lock(p["id"]):
             fresh = self.load(p["id"])               # what changed meanwhile (a name, a note, an appearance) is kept
             if fresh["head"] != built_on:
-                raise StudioError(f"The design moved on while this source was building: head is r{fresh['head']}, "
-                                  f"not r{built_on}.", "Read the project again, then re-apply your edit.", status=409,
-                                  head=fresh["head"])
+                raise moved_on(fresh, built_on, building=True)
             p = fresh
             head = self.rev(p)
             new = self.recipes[rid]
@@ -1728,9 +1746,7 @@ class Studio:
         with self.lock(p["id"]):
             p = self.load(p["id"])                 # another process may have committed since p was read
             if expect_head is not None and p["head"] != expect_head:
-                raise StudioError(f"The design moved on: head is r{p['head']}, not r{expect_head}.",
-                                  "Read the project again, check what changed, then re-apply your edit.", status=409,
-                                  head=p["head"])
+                raise moved_on(p, expect_head, "Read the project again, check what changed, then re-apply your edit.")
             head = self.rev(p)
             # checked against the head: update_design may have added Params after the first revision
             unknown = [k for k in values if k not in head["values"]]

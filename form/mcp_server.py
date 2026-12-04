@@ -574,6 +574,7 @@ def _explained(fn):
         args = {k: v for k, v in kw.items() if k != "ctx"}
         digest = hashlib.sha256(json.dumps([a, args], sort_keys=True, default=str).encode()).hexdigest()[:12]
         token = _CALL.set(f"{name}:{digest}")
+        _agent_on(args.get("project"))
         try:
             return await fn(*a, **kw)
         except Exception as e:
@@ -597,7 +598,20 @@ def _explained(fn):
                             "input fails the same way.") from e
         finally:
             _CALL.reset(token)
+            _agent_on(args.get("project"))
     return run
+
+
+def _agent_on(pid) -> None:
+    """An agent is working on this design (a tool call names it): background refinement lands its result once the
+    agent has been quiet a while, never between two of its calls (form/refine/jobs.py)."""
+    if not isinstance(pid, str) or not pid or pid.startswith("draft-"):
+        return
+    try:
+        from .refine import jobs
+        jobs.agent_touch(studio(), pid)
+    except Exception:                                 # noqa: BLE001 - never fails the call
+        pass
 
 
 #: OSError numbers that are the computer's state (a full or read-only disk, no memory, too many open files), never
