@@ -7,6 +7,8 @@
 - **A failed sign-in shows Sign in again.** An agent whose last reply said it is not signed in read as "signed in" when its files held a key or an old sign-in, so Settings hid Sign in and the chat showed no Connect card. Until it answers again, it shows Sign in and Test, and the chat offers Connect an agent. Antigravity CLI has Sign in too.
 - **Gemini's quota and AI Pro, said plainly.** A Gemini API key from AI Studio has its own small quota that a Google AI Pro plan does not add to; the error now says so and points to Antigravity CLI for a Google account.
 - **How to remove an agent app.** Each installed agent in Settings › Agents & models has Remove: it copies the command for the package manager it came from (npm, Homebrew, winget), or opens the publisher's guide. Form Studio never uninstalls another installer's program itself.
+- **Stop ends everything the agent started, on Windows.** Stopping a message, or quitting Form Studio, ended the agent but left its Form Studio tool server and CAD worker running in the conversation's folder, so the conversation could not be deleted until they finished. The agent now goes with everything it started.
+- **A render that runs too long stops on time.** When Blender hit the render's time limit, only Blender itself was stopped; a launcher script or a program Blender started kept running, and the render waited for it well past the limit. Now everything Blender started is stopped at the limit.
 
 ## 1.0.3 (2026-12-03)
 

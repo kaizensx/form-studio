@@ -263,5 +263,45 @@ class Progress(Base):
         self.assertIsNone(progress.now()["waiting"])
 
 
+class EndAgent(unittest.TestCase):
+    """Stop ends the agent with what it started: on Windows its tool server and CAD worker went on running in the
+    conversation's folder after Stop or after Form Studio quit (CI, WinError 32 deleting .conversations/<id>)."""
+
+    def proc(self):
+        p = mock.Mock(pid=4242)
+        p.poll.return_value = None
+        return p
+
+    def test_windows_ends_the_whole_tree(self):
+        p = self.proc()
+        with mock.patch.object(chat.os, "name", "nt"), \
+                mock.patch.object(chat.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
+            chat.end_agent(p)
+        self.assertEqual(run.call_args[0][0], ["taskkill", "/T", "/F", "/PID", "4242"])
+        p.terminate.assert_not_called()
+
+    def test_windows_falls_back_to_the_process(self):
+        p = self.proc()
+        with mock.patch.object(chat.os, "name", "nt"), \
+                mock.patch.object(chat.subprocess, "run", side_effect=OSError("no taskkill")):
+            chat.end_agent(p)
+        p.terminate.assert_called_once()
+
+    def test_elsewhere_the_agent_closes_its_own(self):
+        p = self.proc()
+        with mock.patch.object(chat.os, "name", "posix"), mock.patch.object(chat.subprocess, "run") as run:
+            chat.end_agent(p)
+        run.assert_not_called()
+        p.terminate.assert_called_once()
+
+    def test_an_ended_agent_is_left_alone(self):
+        p = self.proc()
+        p.poll.return_value = 0
+        with mock.patch.object(chat.subprocess, "run") as run:
+            chat.end_agent(p)
+        run.assert_not_called()
+        p.terminate.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -178,6 +178,27 @@ present a design, do this loop; it is mandatory, not advice:
 """
 
 
+def end_agent(proc) -> None:
+    """Stop an agent CLI. On Windows the whole process tree goes: terminate() there is TerminateProcess, which gives
+    the CLI no chance to close what it started (its Form Studio tool server and that server's CAD kernel worker), and
+    those kept running in the conversation's folder after Stop or after Form Studio quit, so the folder could not be
+    deleted. Elsewhere SIGTERM, so the CLI closes its own children. Never raises."""
+    if proc is None or proc.poll() is not None:
+        return
+    try:
+        if os.name == "nt":
+            r = subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=15,
+                               stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if r.returncode == 0 or proc.poll() is not None:
+                return
+        proc.terminate()
+    except (OSError, subprocess.SubprocessError):
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+
+
 def tool_ref(adapter, name: str) -> str:
     """A Form Studio tool as this agent's tool list names it (mcp__form__render for Claude Code, render elsewhere)."""
     return (getattr(adapter, "tool_prefix", "") or "") + name
@@ -792,10 +813,7 @@ class Chat:
         if j.conversation:
             ask_mod.close_all(self.ask_dir(j.conversation), "stopped")
         if j.proc and j.proc.poll() is None:
-            try:
-                j.proc.terminate()
-            except OSError:
-                pass
+            end_agent(j.proc)
         return True
 
     # ---- one call, again ----------------------------------------------------------------------------------------
@@ -1163,10 +1181,7 @@ class Chat:
                                                              **adapter.run_env(run)))
                         feed_stdin(job.proc, run.stdin)
                         if job.stop_asked:                  # Stop pressed while this run was being started (after a
-                            try:                            # network wait): stop() saw the previous process
-                                job.proc.terminate()
-                            except OSError:
-                                pass
+                            end_agent(job.proc)             # network wait): stop() saw the previous process
                         err_buf: list[str] = []
                         drain = threading.Thread(target=lambda p=job.proc: err_buf.extend(p.stderr), daemon=True)
                         drain.start()
@@ -1283,7 +1298,7 @@ class Chat:
             if time.time() - job.last_line > limit:
                 job.stalled = float(limit)
                 try:
-                    proc.terminate()
+                    end_agent(proc)
                     try:
                         proc.wait(timeout=10)
                     except subprocess.TimeoutExpired:
