@@ -233,12 +233,114 @@ def size_tol(shape, tol: float) -> float:
         return float(tol)
 
 
-def _mesh_faces(shape, faces, tol) -> list:
+MESH_BODY_FACES = 200      # from this many faces a solid is looked at as a mesh body (form/meshclose.py, the same)
+MESH_BODY_SAMPLE = 64      # faces read first to tell; most of them planar triangles: the rest are read too
+MESH_BODY_SHARE = 0.75
+
+
+def _facet_triangles(faces):
+    """A mesh body's faces as they are (form/recipes/meshsolid.py: a gyroid, an imported scan, a lithophane is a solid
+    whose every face is one planar triangle). Returns (indices, corners (n, 3, 3) wound outward, unit normals (n, 3),
+    the other faces' indices), or None when the first faces show it is not one: BRepMesh then meshes it as before.
+
+    BRepMesh on 157,638 triangle faces makes the same triangles again, face by face: 4.9 s on a Mac (with every core)
+    and the walk over its result 2.4 s more, for each view, check and study of a gyroid block; a Windows runner took
+    minutes, the design's view waiting past its time limit while the checks read the model on the other worker."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from OCP.BRepTools import BRepTools, BRepTools_WireExplorer
+    from OCP.GeomAbs import GeomAbs_Line, GeomAbs_Plane
+    from OCP.TopAbs import TopAbs_REVERSED, TopAbs_WIRE
+    from OCP.TopExp import TopExp_Explorer
+    pnt = BRep_Tool.Pnt_s
+
+    def tri(w):
+        s = BRepAdaptor_Surface(w, False)
+        if s.GetType() != GeomAbs_Plane:
+            return None
+        ex, n = TopExp_Explorer(w, TopAbs_WIRE), 0
+        while ex.More():
+            n += 1
+            ex.Next()
+        if n != 1:
+            return None
+        we, pts = BRepTools_WireExplorer(BRepTools.OuterWire_s(w), w), []
+        while we.More():
+            if len(pts) == 3 or BRepAdaptor_Curve(we.Current()).GetType() != GeomAbs_Line:
+                return None
+            p = pnt(we.CurrentVertex())
+            pts.append((p.X(), p.Y(), p.Z()))
+            we.Next()
+        if len(pts) != 3:
+            return None
+        d = s.Plane().Axis().Direction()
+        k = -1.0 if w.Orientation() == TopAbs_REVERSED else 1.0
+        return pts, (k * d.X(), k * d.Y(), k * d.Z())
+
+    n = len(faces)
+    if n < MESH_BODY_FACES:
+        return None
+    idx, V, N, rest = [], [], [], []
+    for i, f in enumerate(faces):
+        if i == MESH_BODY_SAMPLE and len(idx) < MESH_BODY_SHARE * MESH_BODY_SAMPLE:
+            return None
+        try:
+            t = tri(f.wrapped)
+        except Exception:                                # noqa: BLE001 - a face it cannot read is meshed by BRepMesh
+            t = None
+        if t is None:
+            rest.append(i)
+            continue
+        idx.append(i)
+        V.append(t[0])
+        N.append(t[1])
+    if not idx:
+        return None
+    V = np.asarray(V, dtype=np.float64).reshape(-1, 3, 3)
+    N = np.asarray(N, dtype=np.float64).reshape(-1, 3)
+    cr = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])
+    flip = np.einsum("ij,ij->i", cr, N) < 0              # the wire's order is not the face's side: the plane's normal is
+    V[flip] = V[flip][:, [0, 2, 1]]
+    return idx, V, N, rest
+
+
+def _mesh_faces(shape, faces, tol, facets: dict | None = None) -> list:
     """[(face index, P, T, area, UV)] of the solid meshed at tol (size_tol for a large part): shared edge
     discretisation, parallel. The solid's old triangulation goes first, so the result is the one tol gives whatever was
-    meshed before. UV: every node's surface parameters (None for a triangulation without them)."""
+    meshed before. UV: every node's surface parameters (None for a triangulation without them).
+
+    A mesh body's triangle faces are taken as they are (_facet_triangles: exact, no mesher); only its other faces are
+    meshed. facets: filled with {face hash: outward normal} when every face is a triangle (the view's _model_facets)."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepTools import BRepTools
+    got = _facet_triangles(faces)
+    if got is not None:
+        idx, V, N, rest = got
+        out = []
+        if rest:                                         # a mesh body fused with CAD faces: those meshed, sharing edges
+            from OCP.BRep import BRep_Builder
+            from OCP.TopoDS import TopoDS_Compound
+            comp, bld = TopoDS_Compound(), BRep_Builder()
+            bld.MakeCompound(comp)
+            for i in rest:
+                bld.Add(comp, faces[i].wrapped)
+            BRepTools.Clean_s(comp)
+            BRepMesh_IncrementalMesh(comp, size_tol(shape, tol), False, 0.25, True)
+            for i in rest:
+                m = _face_mesh(faces[i], uv=True)
+                if m is None:
+                    continue
+                P, T, UV = m
+                a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
+                out.append((i, P, T, float((np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2).sum()), UV))
+        areas = np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1) / 2
+        Ts = np.broadcast_to(np.arange(3, dtype=np.uint32), (len(idx), 1, 3)).copy()
+        out.extend((i, V[k], Ts[k], float(areas[k]), None) for k, i in enumerate(idx))
+        if rest:
+            out.sort(key=lambda x: x[0])
+        elif facets is not None:
+            facets.update((faces[i].wrapped.__hash__(), N[k]) for k, i in enumerate(idx))
+        return out
     BRepTools.Clean_s(shape.wrapped)
     BRepMesh_IncrementalMesh(shape.wrapped, size_tol(shape, tol), False, 0.25, True)
     out = []
@@ -305,9 +407,11 @@ def _attribute(final, stages, tol, moved: dict | None = None):
     return feats, tess
 
 
-def _finish_base(base) -> None:
-    """The parts of a B-rep model that follow from its shape and face map: faces in order and faces per feature."""
-    faces = list(base["shape"].faces())     # a plain list: indexing a ShapeList copies it (O(n) per face)
+def _finish_base(base, faces=None) -> None:
+    """The parts of a B-rep model that follow from its shape and face map: faces in order and faces per feature.
+    faces: the shape's faces when the caller has them in order already (the disk store counted them)."""
+    if faces is None:
+        faces = list(base["shape"].faces())     # a plain list: indexing a ShapeList copies it (O(n) per face)
     base["_faces"] = faces
     by = {}
     for f, feat in zip(faces, base["face_features"]):
@@ -322,7 +426,10 @@ def _tessellated(base, tol):
     tess = base["_tess"].get(tol)
     t0 = time.perf_counter()
     if tess is None:
-        tess = _mesh_faces(base["shape"], base["_faces"], tol)
+        facets: dict = {}
+        tess = _mesh_faces(base["shape"], base["_faces"], tol, facets)
+        if facets and "_facets" not in base:            # a mesh body: its facets read with its triangles (the view)
+            base["_facets"] = facets
     feats, faces = base["face_features"], base["_faces"]
     model = {k: v for k, v in base.items() if k not in ("_tess", "_faces")}
     model["faces"] = [{"feature": feats[i], "P": P, "T": T, "face": faces[i], "area": area, "index": i, "UV": UV}
@@ -569,7 +676,7 @@ def _from_store(ck, recipe, v):
             "face_moved": list(meta.get("face_moved") or [])}
     if meta.get("parts"):
         base["parts"] = meta["parts"]
-    _finish_base(base)
+    _finish_base(base, meta.get("_faces"))
     if len(base["_faces"]) != len(base["face_features"] or []):
         return None
     STATS["disk"] += 1
@@ -971,12 +1078,17 @@ def bodies_of(model, asm_view: dict | None = None) -> dict:
     out = []
     for k, bid in enumerate(ids):
         s = solids[k] if k < len(solids) else None
-        try:
-            bb = s.bounding_box()
-            box = [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]]
-            vol = float(s.volume)
-        except Exception:
-            box, vol = None, None
+        if s is model["shape"] and model.get("bbox") and model.get("volume") is not None:
+            # one body, the model itself: its box and volume as the build measured them (a second VolumeProperties of a
+            # 157,638-face mesh body was a second of every view)
+            box, vol = [list(model["bbox"][0]), list(model["bbox"][1])], float(model["volume"])
+        else:
+            try:
+                bb = s.bounding_box()
+                box = [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]]
+                vol = float(s.volume)
+            except Exception:
+                box, vol = None, None
         out.append({"id": bid, "label": labels.get(bid) or bid, "index": k, "volume_mm3": vol, "bbox": box,
                     "features": sorted(feats[bid], key=lambda x: rank.get(x, 1 << 20)),
                     "moved_by": sorted((m for m, b in moved.items() if bid in b), key=lambda x: rank.get(x, 1 << 20))})
