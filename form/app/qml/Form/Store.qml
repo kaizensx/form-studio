@@ -3153,7 +3153,7 @@ QtObject {
         if (n.kind === "settings") { openSettings(n.page || "software"); return "settings" }
         if (n.kind === "start") { benchStart(e); return "start" }
         if (n.kind === "run" && n.id && n.id !== e.id) { runStudy(n.id, false); return "run:" + n.id }
-        if (n.kind === "none") { var m = Object.assign({}, benchSaid); m[e.id] = n.why || "It cannot run here."; benchSaid = m; return "none" }
+        if (n.kind === "none") { var m = Object.assign({}, benchSaid); m[e.id] = n.why || "It cannot run here."; benchSaid = m; toast(e.label, n.why || "It cannot run here."); return "none" }
         runStudy(e.id, e.state === "current")
         return "run"
     }

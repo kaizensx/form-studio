@@ -135,6 +135,9 @@ Glass {
                     text: !bs.sel ? "" : [Store.benchSays(bs.sel), bs.sel.by === "agent" ? "uses your agent" : bs.sel.by === "person" ? "only you" : "", bs.sel.heavy ? "takes minutes" : "",
                                           bs.sel.headline && bs.sel.state !== "never" ? bs.sel.headline + " " + bs.sel.evidence : ""].filter(function (x) { return x !== "" }).join(" · ") } }
             Txt { width: parent.width; tone: 2; text: bs.sel ? (foot.off ? "Needs: " + (bs.sel.why || "") + ". " : "") + (bs.sel.doc || "") : "" }
+            // nothing for it to work on yet (no stack, no lattice, no scan): what it needs, in place of a Run
+            Txt { objectName: "benchFootWhy"; visible: text !== ""; width: parent.width; color: Theme.strong(Theme.amber)
+                text: bs.sel && !foot.off && foot.step && foot.step.kind === "none" ? foot.step.why || "" : "" }
             // Works on · You give · You get · Needs, with sizes (form/benchcards.py)
             Column { objectName: "benchFacts"; visible: !!foot.card; spacing: 3; width: parent.width
                 Repeater { model: foot.card ? [["Works on", foot.card.works_on], ["You give", foot.card.you_give], ["You get", foot.card.you_get],
@@ -147,7 +150,7 @@ Glass {
             Txt { objectName: "benchFootRequest"; visible: text !== ""; width: parent.width; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.WrapAnywhere
                 text: bs.sel && !foot.off ? Store.benchRequest(bs.sel).split("\n")[0] : "" } }
         Row { id: fb; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-            Btn { objectName: "benchFootRun"; kind: "primary"; visible: !!bs.sel && (!foot.off || !!foot.step && foot.step.kind !== "start" && foot.step.kind !== "none") && bs.sel.state !== "running"
+            Btn { objectName: "benchFootRun"; kind: "primary"; visible: !!bs.sel && (!foot.off || !!foot.step && foot.step.kind !== "start") && !(foot.step && foot.step.kind === "none") && bs.sel.state !== "running"
                 text: !bs.sel ? "" : foot.step ? foot.step.label || "Run" : bs.sel.by === "agent" ? "Ask your agent" : bs.sel.by === "person" ? "Go to the release" : bs.sel.state === "current" ? "Run again" : "Run"
                 // a step that is done on the part or in Settings (a setup, an install) closes the sheet first
                 onClicked: { var e = bs.sel; if (e.by !== "engine" || foot.step) Store.benchOpen = false; Store.benchAct(e) } }
