@@ -1111,6 +1111,9 @@ def _textured_parts(model, face_part: list, ids: list, budget: int | None = None
     return out
 
 
+UNFOLD_S = 120.0          # seconds an export's texture may spend checking that it does not cross itself
+
+
 def _textured(model, budget):
     """The design's mesh textures applied to its tessellation (form/craft/meshtex.py), or None when it declares none.
     Cached on the model per triangle budget: (V, F, feature per triangle, info)."""
@@ -1126,8 +1129,12 @@ def _textured(model, budget):
         raise RecipeError(f"mesh_texture() raised {type(e).__name__}: {e}", "", "Fix mesh_texture() in the design source.")
     # an export carries the texture on a finer tessellation than the view: smooth surfaces between the texture's
     # features must not show the view mesh's facets in a photo or a print
-    faces = _fine_faces(model) if (specs and budget >= meshtex.EXPORT_BUDGET) else model["faces"]
-    cache[budget] = meshtex.apply_to_faces(faces, specs, budget) if specs else None
+    export = bool(specs) and budget >= meshtex.EXPORT_BUDGET
+    faces = _fine_faces(model) if export else model["faces"]
+    # an export's texture is checked for places where it would cross itself, and damped there (meshtex._unfold),
+    # within UNFOLD_S; the view's is not (it is drawn, not printed, and must come quickly)
+    cache[budget] = meshtex.apply_to_faces(faces, specs, budget, unfold=export,
+                                           deadline=time.monotonic() + UNFOLD_S if export else None) if specs else None
     return cache[budget]
 
 
@@ -1358,8 +1365,15 @@ def op_analyse(key, recipe_id, values, stl_path=None, nozzle=0.4, envelope=(180,
         tris, stl_format, stl_sha = mesh_audit.read_stl(Path(stl_path))
         row = next(r for r in table if r["id"] == orientation)
         size = [row["footprint_mm"][0], row["footprint_mm"][1], row["height_mm"]]
+        try:                                            # a declared mesh texture displaces the STL on purpose
+            from .craft import meshtex
+            specs = meshtex.declared(model["recipe"], model["values"])
+        except Exception:                               # noqa: BLE001 - only the size and volume comparisons read this
+            specs = []
+        # the STL's size may differ from the solid's by the texture's depth on each side
+        dtol = 0.05 + 2 * max((abs(float(s.amplitude)) for s in specs), default=0.0)
         try:
-            a = mesh_audit.audit(tris, bed=tuple(envelope), margin=2.0, expected_size=size, dimension_tolerance=0.05,
+            a = mesh_audit.audit(tris, bed=tuple(envelope), margin=2.0, expected_size=size, dimension_tolerance=dtol,
                                  expected_components=getattr(model["recipe"], "solids", 1), parts=tris.parts)
         except ValueError as e:
             a = {"status": "ERROR", "failures": [str(e)]}
@@ -1367,11 +1381,8 @@ def op_analyse(key, recipe_id, values, stl_path=None, nozzle=0.4, envelope=(180,
         vols = a.get("signed_component_volumes_mm3") or [0]
         a["volume_mm3"] = float(sum(vols))
         a["format"], a["sha256"] = stl_format, stl_sha
-        try:                                            # a declared mesh texture displaces the STL on purpose
-            from .craft import meshtex
-            a["textured"] = bool(meshtex.declared(model["recipe"], model["values"]))
-        except Exception:                               # noqa: BLE001 - only the volume comparison reads this
-            a["textured"] = False
+        a["textured"] = bool(specs)
+        a["dimension_tolerance_mm"] = dtol
         out["mesh"] = a
     return out
 

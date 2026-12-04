@@ -579,8 +579,8 @@ def edit(st, p: dict, ops: list, expect_head: int | None = None, note: str = "",
     from .studio import StudioError
     p = st.load(p["id"])
     if expect_head is not None and p["head"] != expect_head:
-        raise StudioError(f"The design moved on: head is r{p['head']}, not r{expect_head}.",
-                          "Read the project again, then re-apply your edit.", status=409, head=p["head"])
+        from .studio import moved_on
+        raise moved_on(p, expect_head)
     needs_src = any(isinstance(o, dict) and (o.get("op") != "set_param" or any(f in o for f in PARAM_FIELDS[1:]))
                     for o in (ops or []))
     c = canonical(st, p, verify=needs_src)

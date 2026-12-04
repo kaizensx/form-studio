@@ -116,8 +116,8 @@ class Design(FeatureDesign):
   ask for the radius the end can take.
   Then the soft touch on the grip only, as one removable feature:
     texture(project="tool-handle", kind="leather", depth=0.25, scale=2.5, features=["grip"], expect_head=2)
-      -> "Texture: leather, 0.25 mm deep, 2.5 mm (a feature: the STEP keeps the smooth body; STL, 3MF, OBJ, GLB
-         and the stage carry the texture)."
+      -> "Texture: leather, 0.25 mm deep, 2.5 mm (a feature: the STEP keeps the smooth body; the STL, OBJ, GLB
+         and the stage carry the texture, and so does a release's 3MF; texture(out="x.3mf") writes one now)."
   The collar's knurl is B-rep (it takes the torque and is in the STEP); the leather is mesh (it is only felt).
 
 A KNOB IN ONE CALL

@@ -1,6 +1,6 @@
 ---
 name: texture
-description: Put a knurl, ribs, cells, grain, leather, a weave or an image relief on a Form Studio design, choosing between a B-rep texture (in the CAD solid and the STEP) and a mesh texture (in STL, 3MF, GLB and renders only), or texture a mesh file. Use when a design needs a textured, knurled, ribbed or patterned surface. For where a hand needs grip and how to size it, start with grips-and-ergonomics.
+description: Put a knurl, ribs, cells, grain, leather, a weave or an image relief on a Form Studio design, choosing between a B-rep texture (in the CAD solid and the STEP) and a mesh texture (in STL, OBJ, GLB, a release's 3MF and renders only), or texture a mesh file. Use when a design needs a textured, knurled, ribbed or patterned surface. For where a hand needs grip and how to size it, start with grips-and-ergonomics.
 ---
 
 # Texture
@@ -17,7 +17,10 @@ FORM tools: `texture()`, `design_guide()`, `add_feature()`, `edit_design()`, `re
    a feature with the parameters `tex_depth` and `tex_scale` (one revision); `remove=True` takes it out. `kind`
    with no value lists the catalogue (knurl, hex, leather, wood, carbon, brick, voronoi, noise, grain, ribs,
    heightmap with `image=`). Masks: `features=`, `region=`, `exclude=`, `skip_up_deg`, `skip_down_deg`.
-   `texture(file=, out=)` textures a mesh file and audits the result (closed, oriented, no self-intersection).
+   `texture(file=, out=)` textures a mesh file and audits the result (closed, oriented, no self-intersection);
+   places where it would cross itself are damped ("unfolded"), and one too fine for the budget is refused with the
+   scale that fits. A design's exports have no 3MF: `texture(project, ..., out="x.3mf")` writes the textured 3MF
+   now, and a release adds one.
    Set the look with it: a carbon texture needs `{"finish": "carbon", "color": "#2a2c30"}` on those features in
    the design's `appearance` method (carbon and weave get it by default when the design names none; wood gets oak). Relief alone in
    clay grey reads as rough plastic, not as the material asked for.
