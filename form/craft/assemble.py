@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ._common import attempt, fail, need, note, num, one
+from ._common import attempt, fail, need, num, one
 
 #: Disc magnet stock: nominal diameter x thickness in mm (the sizes sold for prop and case making). Dimensions are
 #: nominal catalogue sizes ("specified"); check your batch with calipers, tolerances are often +-0.05 to 0.1 mm.
@@ -417,7 +417,7 @@ def parts(clearance: float = 0.2, touching=(), **named):
     """Separate parts as one result (a Compound, each solid labelled with its name): parts(shell=a, visor=b).
     Every pair is measured: two parts that overlap, or come closer than `clearance` mm, raise a RecipeError naming the
     pair and the measured gap. touching: pairs [("a", "b")] that may rest on each other (a lid on a box). The gaps
-    are left as a craft note. This replaces fuse(a, b, max_solids=2, min_solids=2), which fails when parts touch."""
+    are on the result as part_gaps ({"a-b": mm}). This replaces fuse(a, b, max_solids=2, min_solids=2), which fails when parts touch."""
     from build123d import Compound
     need(len(named) >= 1, "parts: give at least one part, by name", "parts(shell=body, visor=visor)", [])
     c = num(clearance, "clearance", lo=0.0, hi=20.0)
@@ -448,12 +448,9 @@ def parts(clearance: float = 0.2, touching=(), **named):
                 raise fail(f"parts: {a} and {b} are {lo:.3f} mm apart, under the {c:g} mm clearance",
                            f"Open the gap between {a} and {b}, or list the pair in touching if they rest on each other.",
                            [a, b])
-    # a pair declared touching rests on purpose (a lid on its box): its 0 mm is the design, not a fallback, and a
-    # note here became an open item that verify would not let go of (02_snapbox). Its gap stays in part_gaps.
-    close = [f"{a}-{b} {g:.2f} mm" for (a, b), g in gaps.items()
-             if g is not None and g < 5 and frozenset((a, b)) not in ok_touch]
-    if close:
-        note("parts: measured gaps " + ", ".join(close))
+    # the gaps are measurements, kept on the result (part_gaps), not notes: craft notes are what a helper could not
+    # build as asked, and verify keeps each one open (a designed 0.3 mm reveal or a lid resting on its box became
+    # an open "fallback" that no fix could clear)
     flat, labels = [], []
     for name, sol in solids.items():
         for k, s in enumerate(sol):

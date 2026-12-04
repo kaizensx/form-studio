@@ -29,7 +29,7 @@
 
 ### A design is checked as a product, not only as a shape
 
-- craft.parts no longer notes the 0 mm between parts declared touching (a lid resting on its box) as a measured gap: verify read the note as a fallback and kept it open however the design was.
+- craft.parts keeps the gaps it measures on the result (part_gaps) instead of a craft note: verify read the note as a fallback and kept a lid resting on its box, or a designed 0.3 mm reveal, open however the design was.
 - verify and critique name what a complete product needs and the design lacks: parts that rest on each other with no joint (no lip, snap, screw, pin or magnet), a part sized to what it goes over with no clearance (a 25 mm jaw on a 25 mm desk), a knob or handle with nothing to grip. verify keeps each open until it is fixed or said; the design guide's quick start lists what a complete product has.
 
 
