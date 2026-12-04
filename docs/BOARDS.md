@@ -222,18 +222,18 @@ a 0.5 mm grid where every constraint holds, largest first, then rotations and sw
 wires. A part with no legal position stays where it was and is reported. A part without a height is "not checked"
 against the lid. The check is on courtyard rectangles in the plane; the 3D fit is `board_check what="fit"`.
 
-The silkscreen follows: each reference that lands over a pad (KiCad's `silk_over_copper`), over another reference
+The silkscreen follows: each reference that lands over a pad (the Board module's `silk_over_copper`), over another reference
 (`silk_overlap`) or at the board edge (`silk_edge_clearance`) is moved to the nearest free spot around its own
-courtyard, upright, at 1 mm (0.9 or 0.8 mm when that is what fits; 0.8 mm is KiCad's minimum text height), 0.15 mm off
+courtyard, upright, at 1 mm (0.9 or 0.8 mm when that is what fits; 0.8 mm is the Board module's minimum text height), 0.15 mm off
 every pad and 0.5 mm inside the edge, first clear of the other parts' courtyards. A reference with no room anywhere goes
 to the fab layer and is listed (`references.to_fab`). References already clear are not touched; `board_route` does the
-same after routing. On a packed small board this was most of what KiCad's DRC reported.
+same after routing. On a packed small board this was most of what the Board module's DRC reported.
 
 **What is left, grouped.** `board_place`, `board_route` and `board_check(what="board")` return `findings`: every
 finding of Form Studio's copper check, its silkscreen check, its dangling-copper check (`track_dangling`,
-`via_dangling`), the placement check and KiCad's DRC when it ran, grouped by type with the count, up to three examples,
-who found it and the fix (which tool and argument, or what to set in KiCad). Without KiCad the note says these are
-Form Studio's checks of the same rules, not KiCad's report.
+`via_dangling`), the placement check and the Board module's DRC when it ran, grouped by type with the count, up to three examples,
+who found it and the fix (which tool and argument, or what to set in the Board module). Without the Board module the note says these are
+Form Studio's checks of the same rules, not the Board module's report.
 
 ### The router (`form/board/route.py`)
 
