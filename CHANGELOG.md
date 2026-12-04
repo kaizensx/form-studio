@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Manufacturability checks run from the Bench again
+
+- The Bench's CNC, moulding and printing checks no longer fail at once with "unknown key 'open'". The window starts a study with its own "open the result" flag, and the manufacturability entry passed that flag on as a process option, which the strict option check now refuses. The entry reads only the options given to it; a test runs the CNC entry the way the window starts it, and the interface journey stops at a failed entry with its error instead of waiting out the clock.
+
 ### Agent connection that says what is true (reported on GitHub, #21)
 
 - Adding a provider sends one real, minimal message ("Reply OK", a few tokens) to one of its models, then one ping-tool request when the server does not list tool support. It used to send an empty body, which llama.cpp's server and LM Studio refuse with "'messages' is required", so the check proved nothing and tool support stayed "not listed". A model that calls the ping tool is marked as calling tools, one the server refuses tools for is marked so, and the answer is saved with the provider. Addresses with or without `/v1`, LM Studio, llama.cpp, vLLM and Ollama are each tested against a stand-in server.

@@ -118,8 +118,13 @@ def run(ui):
         def cnc():
             b = ui.api("/projects/" + pid + "/bench")
             return next((e for e in (b.get("entries") or []) if e.get("id") == "dfm_cnc"), {}) if isinstance(b, dict) else {}
+        def done():
+            e = cnc()
+            if e.get("state") == "failed":    # a failed run never turns current: say why now, not after the wait
+                raise AssertionError(f"the CNC check failed: {e.get('error')}")
+            return e.get("state") == "current"
         try:
-            ui.wait_until(lambda: cnc().get("state") == "current", 120, "the CNC check")
+            ui.wait_until(done, 120, "the CNC check")
         except Exception as e:             # say where it stopped
             raise type(e)(f"{e}; the engine's Bench entry: {str(cnc())[:900]}") from None
         ui.run_js("Store.loadBench()")

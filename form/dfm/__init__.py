@@ -400,8 +400,10 @@ def apply_fix(st, p, process, fix=None, options=None, apply=True, accept_trades=
 
 def _bench(process: str):
     def run(ctx):
+        # the run's own flags ("open": show the result) are not manufacturability options: only "options" is
+        # read, so the strict option check never refuses a Bench run for a key the person did not give
         opts = getattr(ctx, "opts", None) or {}
-        res = check(ctx.st, ctx.p, process, opts.get("options") or opts)
+        res = check(ctx.st, ctx.p, process, opts.get("options") or {})
         return {"headline": res["headline"], "evidence": res.get("evidence"),
                 "detail": "; ".join(f"{r['id']} {r['status']}" for r in res["rows"]),
                 "data": summary(res), "files": [res["overlay_file"]] if res.get("overlay_file") else []}
