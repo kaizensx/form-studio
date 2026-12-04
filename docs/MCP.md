@@ -2277,7 +2277,9 @@ fea.safety_factor is the lower value (stated error applied); not an objective.
 ### `slice_test_piece`
 
 Cut a thin ring through the fit interface of this revision and slice it, so a cheap test print can check the fit
-before the whole part. Returns its STL path and simulated time and material.
+before the whole part. A design that defines no test_piece gets a thin horizontal band of the part where its
+section has the most outline for its area (slots, clips, holes). Returns its STL path and simulated time and
+material.
 
 | Argument | Type | Required |
 |---|---|---|

@@ -296,3 +296,24 @@ class Pipeline(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BandTestPiece(unittest.TestCase):
+    """slice_test_piece on a code design that defines no test piece said "This recipe does not define a test piece"
+    (the head-to-head cable clip): a band through the clip's slot is cut instead."""
+
+    def test_a_band_through_the_clip(self):
+        from build123d import Align, Box, Cylinder, Pos
+        from form import kernel
+        base = Box(30, 14, 3, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        ring = Pos(0, 0, 3) * (Cylinder(5, 10, align=(Align.CENTER, Align.CENTER, Align.MIN))
+                               - Cylinder(3, 30) - Pos(0, 5, 8) * Box(3, 6, 20))
+        shape = base + ring - Pos(10, 0, 0) * Cylinder(2.2, 10)
+        piece, info = kernel.band_test_piece(shape)
+        self.assertTrue(piece.is_valid)
+        self.assertEqual(len(piece.solids()), 1)
+        self.assertLess(piece.volume, 0.9 * shape.volume)
+        self.assertAlmostEqual(piece.bounding_box().min.Z, 0.0, places=6)
+        self.assertGreater(info["z_mm"] + info["height"], 4.5)       # the band runs through the ring, not the plate alone
+        self.assertTrue(info["generic"])
+        self.assertIsNone(kernel.band_test_piece(Box(20, 20, 2)))    # too thin to have a band

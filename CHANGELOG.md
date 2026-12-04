@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Printer comparison in the design's material, and a test piece for every design
+
+- `compare_printers` slices a design that states a material in each printer's preset for that material (a PETG clip in each printer's PETG, not in whatever filament the printer had selected, which was PLA in the head-to-head run), with the design's own layer, wall and infill settings; each row names its material, and a printer with no preset for it says so.
+- `slice_test_piece` on a design that defines no test piece cuts a thin band of the part where its section has the most outline for its area (the clip's slot, its screw hole) instead of refusing with "This recipe does not define a test piece".
+
 ### A layer height per part
 
 - `set_part_print(layer_mm=)` gives one part of a multi-part design its own layer height (0.04 to 0.4 mm; 0 clears it). Parts that differ in layer height go on separate plates like parts that differ in material, each plate is sliced with its own layer height, and the plates 3MF carries it on the object (`layer_height` in Bambu Studio and Orca's model settings, and in PrusaSlicer's object config), read back by `plate3mf.read`. The head-to-head pill box could only set 0.12 mm for the whole design, and no plate file carried it.
