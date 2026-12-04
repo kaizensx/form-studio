@@ -39,5 +39,5 @@ Read the diagnosis, change one thing, build once. Causes, fixes per operation an
    resuming your request after a network drop or the person's Retry, on the same session. Do not start over and do
    not repeat finished steps: read `get_project()` for the head and go on with the next step of the plan.
 9. **An error tagged "updated guidance"** carries a published explanation from Form Studio Live, with one button
-   for the person (Open Settings, Sign in, Retry). You need not act on it: read its words as the error's hint and
-   go on with the ladder above; the button is theirs to press.
+   for the person (it opens a page, a sign-in or a retry). You need not act on it: read its words as the error's
+   hint and go on with the ladder above; the button is theirs to press.
