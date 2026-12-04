@@ -1,0 +1,60 @@
+{
+ "id": "gemini_usage_limit",
+ "mode": "fallback",
+ "match": {
+  "surface": [
+   "chat",
+   "connect"
+  ],
+  "adapter": [
+   "gemini"
+  ],
+  "any": [
+   "quota limit",
+   "exhausted your capacity",
+   "ratelimitexceeded",
+   "rate_limit_exceeded",
+   "usage limit",
+   "too many requests",
+   "reached your daily"
+  ]
+ },
+ "message": "Gemini CLI has reached a usage limit for this account or key, so it cannot answer now.",
+ "hint": "A Gemini API key from Google AI Studio has its own small quota, and a Google AI Pro plan does not add to it. Wait for the limit to reset, add billing to the key's Google Cloud project, or use Antigravity CLI with your Google account (AI Pro included): install it and press Sign in on its row in Settings › Agents.",
+ "action": {
+  "type": "settings",
+  "page": "agents",
+  "anchor": "agent:antigravity",
+  "label": "Open Antigravity CLI"
+ },
+ "tests": {
+  "match": [
+   {
+    "text": "You have reached your daily gemini-2.5-pro quota limit",
+    "adapter": "gemini"
+   },
+   {
+    "text": "You have exhausted your capacity on this model. Your quota will reset after 14h2m.",
+    "adapter": "gemini"
+   },
+   {
+    "text": "[API Error: 429 Too Many Requests] rateLimitExceeded",
+    "adapter": "gemini"
+   }
+  ],
+  "no_match": [
+   {
+    "text": "API key not valid. Please pass a valid API key.",
+    "adapter": "gemini"
+   },
+   {
+    "text": "429 Too Many Requests",
+    "adapter": "claude"
+   },
+   {
+    "text": "Please set an Auth method in your settings.json",
+    "adapter": "gemini"
+   }
+  ]
+ }
+}

@@ -1,0 +1,23 @@
+[
+ {"id": "module_source_gone", "mode": "override",
+  "match": {"surface": ["setup"], "regex": "module mirror has no [^ ]+ \\(404\\)"},
+  "message": "A file {label} needs is not on Form Studio's module mirror at the moment, so nothing was installed.",
+  "hint": "Form Studio and the rest of its modules work without it. Its row in Settings › Modules says what is missing and lets you try again later; an update of Form Studio brings a new list of files when one is published.",
+  "action": {"type": "settings", "page": "software", "label": "Open Modules"},
+  "tests": {"match": ["The module mirror has no fea-env-macos-arm64.tar.zst (404). This version of Form Studio expects it there; nothing was installed."],
+            "no_match": ["The module mirror answered 503 for fea-env.tar.zst. Nothing was installed; try again later.",
+                         {"text": "The module mirror has no x.zip (404).", "surface": "chat"}]}},
+ {"id": "module_source_down", "mode": "override",
+  "match": {"surface": ["setup"],
+            "any": ["module mirror answered 5", "module mirror could not be reached", "failed to download",
+                    "error sending request", "http status server error", "stopped part way"]},
+  "message": "The download for {label} did not get through: its source did not answer or the connection dropped.",
+  "hint": "Nothing was changed. Press Retry: a download that stopped part way goes on from where it stopped. If it fails again, try later, or check the connection and proxy in Settings › Updates & network.",
+  "action": {"type": "retry"},
+  "tests": {"match": ["The module mirror answered 503 for fea-env.tar.zst. Nothing was installed; try again later.",
+                      "Form Studio's module mirror could not be reached (timed out). Nothing was installed.",
+                      "error: Failed to download `numpy==2.1.0`: error sending request for url (https://files.pythonhosted.org/...)",
+                      "The download of blender.zip stopped part way at 120.0 MB of 310.0 MB."],
+            "no_match": ["The module mirror has no fea-env.tar.zst (404). This version of Form Studio expects it there; nothing was installed.",
+                         "The downloaded blender.zip has SHA-256 abc, not the pinned def; it was not used."]}}
+]
