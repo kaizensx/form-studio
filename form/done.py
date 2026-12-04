@@ -135,7 +135,13 @@ def acknowledged(item: dict, reply: str) -> bool:
              "skipped": ("skipped", "did not build", "missing", "deferred", "left out"),
              "fallback": ("fallback", "instead", "could not", "simplified"),
              "export": ("export",), "timed_out": ("timed out", "time out", "ran out of time", "did not finish"),
-             "critique": ("critique",), "lost": ("lost", "too large", "truncated")}[item["kind"]]
+             "critique": ("critique",), "lost": ("lost", "too large", "truncated"),
+             # form/selfcheck.py: parts with no joint, a fit with no clearance, a hand part with no grip
+             "completeness": ("joint", "locat", "clearance", "gap", "grip", "knurl", "flute", "texture")
+             }.get(item.get("kind"), ())
+    if not words:                                     # a kind this list does not know: the item's own opening words
+        head = " ".join(re.findall(r"[a-z0-9]+", str(item.get("text") or "").lower())[:3])
+        return bool(head) and head in " ".join(re.findall(r"[a-z0-9]+", low))
     if item["kind"] == "fail":
         label = item["text"].split(":")[0].strip().lower()
         return bool(label) and label in low and any(w in low for w in ("fail", "does not", "doesn't", "not pass"))

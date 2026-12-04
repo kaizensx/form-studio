@@ -1854,7 +1854,12 @@ class Chat:
         pid = job.project
         h1 = self._head(pid)
         moved = h1 is not None and h1 != job.head0
-        open_ = self.unreported(job)
+        try:
+            open_ = self.unreported(job)
+        except Exception as e:                        # noqa: BLE001 - the reply stands; a gate that fails never hangs it
+            self._add(job, {"t": "text", "by": "form", "text": "Form Studio could not check what is still open "
+                            f"({type(e).__name__}); verify lists it."})
+            return
         if reply_mod.stub(job.events, moved):
             if not job.gated:
                 job.pending = reply_mod.ask_answer([f"{p} (design): {x}" if p else x

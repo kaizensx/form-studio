@@ -63,6 +63,17 @@ class DoneAnswer(unittest.TestCase):
         self.assertFalse(done.acknowledged(proof, "Done."))
         self.assertTrue(done.acknowledged(proof, "The M6 thread is unproven: the check found no thread."))
 
+    def test_every_kind_is_read_and_none_raises(self):
+        """The self-check's items (kind "completeness") and any kind added later are read, never a KeyError that
+        stops the chat's reply (a Codex run, 12-05)."""
+        joint = {"kind": "completeness", "text": "2 parts rest on each other and nothing locates or holds them. Add a lip."}
+        self.assertFalse(done.acknowledged(joint, "Done: the box is 80 x 60 mm."))
+        self.assertTrue(done.acknowledged(joint, "The lid has no joint yet: nothing locates it on the base."))
+        new = {"kind": "some_new_kind", "text": "Hinge pin unchecked for wear"}
+        self.assertFalse(done.acknowledged(new, "All good."))
+        self.assertTrue(done.acknowledged(new, "The hinge pin unchecked for wear is still open."))
+        self.assertFalse(done.acknowledged({"text": "x"}, "anything"))
+
     def test_fail_rows_need_each_row(self):
         rows = ["Thinnest wall: 0.4 mm", "Overhang: 70 deg"]
         self.assertFalse(verdict.acknowledged(rows, "The wall check fails."))                 # one of two
