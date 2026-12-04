@@ -230,7 +230,7 @@ instead.
 | [`get_project`](#get_project) | read-only | Get a project's state: current revision with every parameter and its provenance, output status (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate and bench link. |
 | [`preview_change`](#preview_change) | read-only | Build a candidate change for real and report what it would touch, without saving anything: changed features, interface dimensions, stability, fit yield, which outputs it would invalidate. |
 | [`commit_change`](#commit_change) | changes | Save a change as a new revision (history is never rewritten). |
-| [`run_pipeline`](#run_pipeline) | changes | Regenerate whatever is not current: solid -> STEP+STL -> checks -> slice. |
+| [`run_pipeline`](#run_pipeline) | changes | Regenerate whatever is not current: solid -> exports -> checks -> slice. |
 | [`get_job`](#get_job) | read-only | Get a job's status: a pipeline job started by run_pipeline/commit_change; waits up to wait_s for it to finish. |
 | [`render`](#render) | read-only | Render the part as an image. Look at the part. |
 | [`animate`](#animate) | read-only | Animate a design. Make motion from real geometry. |
@@ -1076,8 +1076,10 @@ Use "measured" only for numbers the user measured and gave you. With run=True ou
 
 ### `run_pipeline`
 
-Regenerate whatever is not current: solid -> STEP+STL -> checks -> slice. Cached outputs are reused unless
-force=True. Returns when done or after wait_s; then poll get_job.
+Regenerate whatever is not current: solid -> exports -> checks -> slice. Exports: STEP, STL, OBJ and GLB,
+plus a 3MF (each body with its colour and material) for a 3D model (purpose "model"); a design for printing
+gets its 3MF from the slice. The paths are in the result's files (get_project lists them too). Cached outputs
+are reused unless force=True. Returns when done or after wait_s; then poll get_job.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2431,7 +2433,9 @@ exported values). Returns per feature: native | decomposed | partial | frozen | 
 superseded (empty: the step changes no solid; refused: strict and no native form; superseded: a later step
 restarted the Body, so it is not in the file), editable only when FreeCAD recomputed it to Form Studio's
 solid, each step measured against what it changes, so a small feature on a large body cannot hide; the parameters bound to cells; volume, bounding box and face count
-parity. FreeCAD's topological naming is still fragile (read the toponaming note).
+parity. FreeCAD's topological naming is still fragile (read the toponaming note). It builds the design again
+and runs FreeCAD twice: a design of many parts takes minutes, and an agent runs the changing calls it sends
+with it one after another, so send quick ones (backup, export_project) before it, not after.
 
 | Argument | Type | Required |
 |---|---|---|

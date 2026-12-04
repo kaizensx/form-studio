@@ -945,6 +945,8 @@ class Chat:
         src = cite.source_of(name, tool["input"], full, ev["ok"])
         if src:
             ev["source"] = src
+        elif ev["ok"] and cite.figures(full):     # not a source, yet what the reply's figures may rest on
+            ev["figures"] = cite.figures(full)
         if name == "plan_design" and ev["ok"]:
             if cite.plan_steps(full):
                 ev["plan"], ev["plan_steps"] = cite.plan_steps(full), cite.plan_rows(full)
@@ -1568,6 +1570,8 @@ class Chat:
                 src = cite.source_of(ev.get("name", ""), job.inputs.get(ev.get("id")), full, bool(ev.get("ok")))
                 if src:
                     ev["source"] = src
+                elif ev.get("ok") and cite.figures(full):    # not a source, yet the reply's figures may rest on it
+                    ev["figures"] = cite.figures(full)
                 if ev.get("name") == "plan_design" and ev.get("ok"):
                     steps = cite.plan_steps(full)
                     if steps:

@@ -381,7 +381,7 @@ def _purpose(purpose: str | None) -> str | None:
 PRINT_TOOLS = ("choose_printer", "plate_plan", "pack_plate", "print_simulation", "slice_test_piece", "set_print_setup",
                "open_in_slicer")
 PRINTING_OFF = ("printing is off; enable it in Settings (Set up for › 3D printing). Form Studio still designs, checks "
-                "and exports this as a 3D model (STEP, STL, OBJ, GLB; a release adds a 3MF).")
+                "and exports this as a 3D model (STEP, STL, OBJ, GLB and 3MF).")
 
 
 def _printing_on() -> bool:
@@ -1820,8 +1820,10 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RW)
     async def run_pipeline(project: str, force: bool = False, wait_s: float = 45) -> dict:
-        """Regenerate whatever is not current: solid -> STEP+STL -> checks -> slice. Cached outputs are reused unless
-        force=True. Returns when done or after wait_s; then poll get_job."""
+        """Regenerate whatever is not current: solid -> exports -> checks -> slice. Exports: STEP, STL, OBJ and GLB,
+        plus a 3MF (each body with its colour and material) for a 3D model (purpose "model"); a design for printing
+        gets its 3MF from the slice. The paths are in the result's files (get_project lists them too). Cached outputs
+        are reused unless force=True. Returns when done or after wait_s; then poll get_job."""
         st = studio()
         jid = st.run(project, None, force, supersede=True)    # now: it also takes the place of a run waiting for quiet
         job = await _wait_job(st, jid, max(1.0, min(wait_s, 300)))
@@ -3551,7 +3553,9 @@ def build() -> MCPServer:
         superseded (empty: the step changes no solid; refused: strict and no native form; superseded: a later step
         restarted the Body, so it is not in the file), editable only when FreeCAD recomputed it to Form Studio's
         solid, each step measured against what it changes, so a small feature on a large body cannot hide; the parameters bound to cells; volume, bounding box and face count
-        parity. FreeCAD's topological naming is still fragile (read the toponaming note)."""
+        parity. FreeCAD's topological naming is still fragile (read the toponaming note). It builds the design again
+        and runs FreeCAD twice: a design of many parts takes minutes, and an agent runs the changing calls it sends
+        with it one after another, so send quick ones (backup, export_project) before it, not after."""
         st = studio()
         from . import partdesign
         res = await _run(lambda: partdesign.export(st, st.load(project), out or None, edit or None, strict=strict,

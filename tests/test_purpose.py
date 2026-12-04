@@ -135,7 +135,12 @@ class JustDesigning(unittest.TestCase):
         self.assertIn("Plate contact", s["checks"]["not_applicable"])
         self.assertIsNone(s["fit"])
         self.assertEqual(s["purpose"]["purpose"], "model")
-        self.assertEqual(sorted(set(s["exports"]["files"]) - {"usdz"}), ["glb", "obj", "step", "stl"])
+        self.assertEqual(sorted(set(s["exports"]["files"]) - {"usdz"}), ["3mf", "glb", "obj", "step", "stl"])
+        # a 3D model's 3MF comes with its exports (no slice makes one): one pipeline run answers "STEP, STL and 3MF"
+        import zipfile
+        f3 = st.apath(p, "exports", s["status"]["exports"]["key"]) / s["exports"]["files"]["3mf"]["name"]
+        self.assertIn("3D/3dmodel.model", zipfile.ZipFile(f3).namelist())
+        self.assertEqual(digest(st, p["id"])["files"]["3mf"], str(f3))
         from form import usdz
         self.assertEqual("usdz" in s["exports"]["files"], usdz.available())   # the export pipeline writes it, or says why
         g = s["gate"]

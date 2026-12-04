@@ -31,8 +31,23 @@ def _vol(s) -> float:
         return 0.0
 
 
+def identical(a, b) -> bool:
+    """a and b are the very same B-rep (each solid the same TopoDS shape: TShape, location, orientation): a part that
+    passed through a step unchanged. No boolean is needed to call them the same."""
+    try:
+        if a.wrapped.IsEqual(b.wrapped):
+            return True
+        sa, sb = a.solids(), b.solids()
+        return bool(sa) and len(sa) == len(sb) and all(x.wrapped.IsEqual(y.wrapped) for x, y in zip(sa, sb))
+    except Exception:                                    # noqa: BLE001
+        return False
+
+
 def same(a, b, tol: float = SAME) -> bool:
-    """a and b are the same solid: equal volumes and both differences empty (a failed boolean is never a pass)."""
+    """a and b are the same solid: the very same B-rep (identical), else equal volumes and both differences empty (a
+    failed boolean is never a pass)."""
+    if a is not None and b is not None and identical(a, b):
+        return True
     try:
         va, vb = _vol(a), _vol(b)
         scale = max(vb, 1e-9)
@@ -254,13 +269,21 @@ def through(piece, context) -> dict | None:
     return None
 
 
+LOFT_MAX_EDGES = 48     # a cap outline with more edges (a gear's teeth) is no taper a person lofts: not tried
+
+
 def loft2(piece, op: str) -> dict | None:
     """A loft between two planar caps (a taper from one outline to another, a ruled transition): the caps are the
-    sections, lofted ruled or smooth on the kernel and compared with the piece."""
+    sections, lofted ruled or smooth on the kernel and compared with the piece. Caps of more than LOFT_MAX_EDGES
+    edges are not lofted: lofting a 48-tooth gear's outline onto its other face took minutes in OCCT (t10, a
+    FreeCAD export of a gearbox spent 405 of its 537 s here) and a loft is never the native form of such a piece."""
     from build123d import Plane, Vector, loft
     from .partdesign import _normal
     planes = [f for f in piece.faces() if f.geom_type.name == "PLANE"]
     if len(planes) < 2 or len(planes) > 8:
+        return None
+    planes = [f for f in planes if len(f.edges()) <= LOFT_MAX_EDGES]
+    if len(planes) < 2:
         return None
     for i, a in enumerate(planes):
         for b in planes[i + 1:]:

@@ -10,8 +10,11 @@ or a link that was read is OPENED, a measurement the person answered is MEASURED
 solid is COMPUTED, a slice or a stock run is SIMULATED. A call that failed, or whose result names no class and whose
 tool has none, is not a source: the block would rather be short than invented.
 
-`figures` are the numbers that stand in the result (with a decimal point, or three digits and more). The conversation
-marks a number in the reply with a source's index only when that exact number is among them.
+`figures` are the numbers that stand in the result (with a decimal point, or three digits and more), kept without
+thousands separators. The conversation marks a number in the reply with a source's index only when it is among them:
+the same value as written ("7,960" is 7960, "276.0" is 276), or the result's value rounded to the decimals the reply
+gives ("0.84" for 0.8432). Every result of the turn, a source or not, keeps its figures, so a reply whose figures
+come from any tool result is never called "model knowledge".
 """
 from __future__ import annotations
 
@@ -52,11 +55,46 @@ TOOLS = {
     "reconstruct": ("Reconstruction", None),
     "compare_reconstructions": ("Reconstruction routes compared", "computed"),
     "triage": ("Triage", None),
+    "compare_revisions": ("Revisions compared", "computed"),
+    "game_asset": ("Game asset", "computed"),
 }
 _WORD = re.compile(r"\b(" + "|".join(CLASSES) + r")\b", re.I)
+# a figure in a result (JSON: never grouped, "[8000,4000]" is two): a decimal, or three digits and more
 _FIGURE = re.compile(r"(?<![\w.])(?:\d+\.\d+|\d{3,})(?![\w]|\.\d|-[A-Za-z])")
+# a figure in a reply's prose may group its thousands ("7,960"; "12 500" with a thin or no-break space)
+_SEP = ",\u202f\u2009\u00a0"
+PROSE_FIGURE = re.compile(r"(?<![\w.,])(?:\d{1,3}(?:[" + _SEP + r"]\d{3})+(?:\.\d+)?|\d+\.\d+|\d{3,})(?![\w]|[.,]\d|-[A-Za-z])")
 _TITLE_KEYS = ("title", "study", "name", "label")
-MAX_FIGURES = 60
+MAX_FIGURES = 200
+
+
+def figure_key(text: str) -> str:
+    """A figure as it is kept: without thousands separators ("7,960" -> "7960")."""
+    return re.sub("[" + _SEP + "]", "", text)
+
+
+def _value(fig: str):
+    try:
+        return float(figure_key(fig))
+    except ValueError:
+        return None
+
+
+def stands_in(fig: str, figs) -> bool:
+    """Whether a figure written in a reply stands among a result's figures: the same value, or a result's value
+    rounded to the decimals the reply writes (at least one: "120" is never 119.6)."""
+    v = _value(fig)
+    if v is None:
+        return False
+    key = figure_key(fig)
+    places = len(key.split(".", 1)[1]) if "." in key else 0
+    for f in figs or ():
+        w = _value(str(f))
+        if w is None:
+            continue
+        if w == v or (places and abs(round(w, places) - v) < 10 ** -(places + 3)):
+            return True
+    return False
 
 
 def _json(text: str):
@@ -136,10 +174,11 @@ def _title(name: str, pattern: str, inp: dict, obj) -> str:
     return title[:80]
 
 
-def figures(full: str) -> list[str]:
+def figures(full: str, prose: bool = False) -> list[str]:
+    """The figures of a result (or, prose=True, of a reply), each once, in order, without thousands separators."""
     seen, out = set(), []
-    for m in _FIGURE.finditer(full or ""):
-        f = m.group(0)
+    for m in (PROSE_FIGURE if prose else _FIGURE).finditer(full or ""):
+        f = figure_key(m.group(0))
         if f not in seen:
             seen.add(f)
             out.append(f)
@@ -326,7 +365,8 @@ def extra_rows(events: list[dict]) -> list[dict]:
     - a document, a part or a link the person gave with the message that no tool opened this turn: "opened earlier"
       when a tool of an earlier turn opened it, else "not opened" (a picture goes to the model as it is, so it is
       never listed);
-    - "model knowledge" when the reply states figures and no tool result of the turn is a source.
+    - "model knowledge" when the reply states figures, no tool result of the turn is a source and none of the reply's
+      figures stands in any tool result of the turn (a result keeps its figures in "figures", form/chat.py).
     [{"title", "how"}], without a number: they are not something the reply can point at."""
     last = max((i for i, e in enumerate(events) if e.get("t") == "user"), default=-1)
     if last < 0:
@@ -347,8 +387,10 @@ def extra_rows(events: list[dict]) -> list[dict]:
         if any(t.startswith(key) for t in now):
             continue
         rows.append({"title": name, "how": "opened earlier" if any(t.startswith(key) for t in earlier) else "not opened"})
-    has_source = any(e.get("t") == "result" and e.get("source") for e in turn)
-    said = " ".join(str(e.get("text", "")) for e in turn if e.get("t") == "text")
-    if not has_source and figures(said):
+    results = [e for e in turn if e.get("t") == "result" and e.get("ok", True)]
+    has_source = any(e.get("source") for e in results)
+    said = figures(" ".join(str(e.get("text", "")) for e in turn if e.get("t") == "text"), prose=True)
+    known = [f for e in results for f in (e.get("figures") or (e.get("source") or {}).get("figures") or figures(str(e.get("text", ""))))]
+    if said and not has_source and not any(stands_in(f, known) for f in said):
         rows.append({"title": "No tool result is behind this reply's figures", "how": "model knowledge"})
     return rows

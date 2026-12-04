@@ -162,7 +162,8 @@ def _compare(base_checks: list, cand_checks: list) -> tuple:
                "after": n["status"] if n else "MISSING", "after_value": n["value"] if n else "", "evidence": c.get("evidence", "")}
         rows.append(row)
         if c["status"] == "PASS" and row["after"] != "PASS":
-            broken.append(f"{c['label']}: {row['after_value'] or row['after']}")
+            # the candidate's own label: a check that no longer passes reads as its problem (form/checks.worded)
+            broken.append(f"{(n or c)['label']}: {row['after_value'] or row['after']}")
     return rows, broken
 
 

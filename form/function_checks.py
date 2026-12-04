@@ -25,8 +25,17 @@ import numpy as np
 TESS = 0.02                                  # mm: tessellation for radii about an axis
 
 
-def _row(id_, label, status, value, detail, evidence="computed", **kw):
-    return {"id": id_, "label": label, "status": status, "value": value, "detail": detail, "evidence": evidence, **kw}
+def _row(id_, label, status, value, detail, evidence="computed", problem=None, **kw):
+    from .checks import worded                     # a row that does not pass reads as the problem
+    return {"id": id_, **worded(label, status, problem), "status": status, "value": value, "detail": detail,
+            "evidence": evidence, **kw}
+
+
+def _problem(label: str, word: str, fail: str, warn: str) -> dict:
+    """{"FAIL", "WARN"} wordings of a label that ends in the passing verb `word` ("X: thread engages")."""
+    base = label[: -len(word)] if label.endswith(word) else label + ": "
+    base = base if base.endswith((" ", ": ")) else base + " "
+    return {"FAIL": (base + fail).strip(), "WARN": (base + warn).strip()}
 
 
 def _frame(axis, origin):
@@ -61,6 +70,7 @@ def thread_engagement(rod, nut, axis=(0, 0, 1), origin=(0, 0, 0), pitch: float |
     """The screw (rod) in the threaded part (nut), placed as assembled. Engaged volume: the nut's material inside the
     screw's major diameter over the length they share (B-rep boolean). Zero means a plain hole: the screw turns
     without gripping. Radial depth: the screw's major radius minus the nut's minor radius."""
+    prob = _problem(label, "engages", "does not engage", "engages weakly")
     rr, rz, _ = _radial(rod, axis, origin)
     nr, nz, _ = _radial(nut, axis, origin)
     rod_major = float(rr.max())
@@ -83,19 +93,21 @@ def thread_engagement(rod, nut, axis=(0, 0, 1), origin=(0, 0, 0), pitch: float |
               f"(Ø{2 * rod_major:.2f} mm) over the {length:.2f} mm they share is {vol:.2f} mm³ (B-rep boolean); the "
               f"screw's crest reaches {depth:.2f} mm past the hole's minor radius (tessellation ±{TESS} mm).")
     if not math.isfinite(vol):
-        return _row(id_, label, "WARN", "not measured", detail + " The boolean failed, so engagement is unknown.")
+        return _row(id_, label, "WARN", "not measured", detail + " The boolean failed, so engagement is unknown.",
+                    problem=_problem(label, "engages", "", "engagement not measured")["WARN"])
     if length <= 0:
         return _row(id_, label, "FAIL", "no shared length", detail + " The screw and the threaded part do not overlap "
-                    "along the axis: nothing engages.")
+                    "along the axis: nothing engages.", problem=prob)
     if vol <= 1e-3 or depth <= TESS:
         return _row(id_, label, "FAIL", value, detail + " Nothing inside the screw's major diameter: the hole has no thread "
-                    "ridges (a plain bore), so the screw turns without gripping.")
+                    "ridges (a plain bore), so the screw turns without gripping.", problem=prob)
     if p and length < 2 * p:
         return _row(id_, label, "WARN", value, detail + f" Under two pitches ({2 * p:g} mm) of engagement: the thread "
-                    "can strip (heuristic).", evidence="heuristic")
+                    "can strip (heuristic).", evidence="heuristic", problem=prob)
     if basic and depth < 0.5 * basic:
         return _row(id_, label, "WARN", value, detail + f" Under half the ISO basic engagement depth ({basic:.2f} mm for "
-                    f"pitch {p:g}): a shallow thread strips under load (heuristic).", evidence="heuristic")
+                    f"pitch {p:g}): a shallow thread strips under load (heuristic).", evidence="heuristic",
+                    problem=prob)
     return _row(id_, label, "PASS", value, detail)
 
 
@@ -127,6 +139,7 @@ def ratchet_engagement(wheel, pawl, axis=(0, 0, 1), origin=(0, 0, 0), clearance:
     radius. The pawl locks only when that reach exceeds the play: with `clearance` (per side, the declared or assumed
     printed gap) on the tooth face and on the pivot, a reach under 2 x clearance lets the pawl ride over; under
     0.5 mm or a third of the tooth it holds unreliably (thresholds: rules of thumb, heuristic)."""
+    prob = _problem(label, "locks", "does not lock", "may slip")
     pr, _pz, _pa = _radial(pawl, axis, origin)
     tip, root = _outline_radii(wheel, axis, origin)
     tooth = tip - root
@@ -143,10 +156,10 @@ def ratchet_engagement(wheel, pawl, axis=(0, 0, 1), origin=(0, 0, 0), clearance:
     if engaged <= play:
         return _row(id_, label, "FAIL", value, detail + " The engaged depth is not more than the play: the pawl can ride "
                     "over the teeth instead of locking. Raise the teeth or let the pawl reach deeper (heuristic).",
-                    evidence="heuristic")
+                    evidence="heuristic", problem=prob)
     if engaged < 0.5 or engaged < tooth / 3:
         return _row(id_, label, "WARN", value, detail + f" Only {margin:.2f} mm more than the play: it may slip under load "
-                    "or once the printed teeth wear (heuristic).", evidence="heuristic")
+                    "or once the printed teeth wear (heuristic).", evidence="heuristic", problem=prob)
     return _row(id_, label, "PASS", value, detail + f" {margin:.2f} mm more than the play.", evidence="heuristic")
 
 
