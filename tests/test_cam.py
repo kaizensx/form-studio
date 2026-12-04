@@ -913,6 +913,9 @@ class Project(unittest.TestCase):
 
 class StockMesh(unittest.TestCase):
     def test_flat_stock_is_drawn_as_few_rectangles_with_the_grid_s_own_shape_and_normals(self):
+        import importlib.util
+        if importlib.util.find_spec("PySide6") is None:       # the comparison uses the app's own normals (Qt)
+            self.skipTest("PySide6 is not installed in this run")
         import numpy as np
 
         from form.app.geometry import smooth_normals
