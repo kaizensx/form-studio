@@ -2514,6 +2514,13 @@ def build() -> MCPServer:
             from .strict import strict_choice, strict_keys
             p = st.load(project)
             o = strict_keys(options, sheet.OPTION_KEYS, "flat_pattern options")
+
+            def kept(r: dict) -> dict:
+                """The cut file delivered in the design's outputs folder beside the result (form/outputs.py)."""
+                files = {e: Path(r[e]) for e in ("dxf", "png") if isinstance(r.get(e), str) and Path(r[e]).is_file()}
+                if rev not in (None, p["head"]):
+                    r["rev"] = rev
+                return _doc(st, project, "flat_pattern" if r.get("kind") == "flat pattern" else "profile", r, extra=files)
             strict_choice(kind, ("auto", "flat", "profile"), "flat_pattern kind")
             if kind in ("auto", "flat"):
                 res = sheet.flat_pattern(st, p, o, rev, out=out or None)
@@ -2521,19 +2528,19 @@ def build() -> MCPServer:
                     if kind == "auto" and not res.get("entities"):
                         pr = sheet.profile(st, p, kerf, o.get("label"), rev, out=out or None)
                         if pr.get("entities"):
-                            return {"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")},
-                                    "unfold_reasons": [r.get("why") for r in res.get("reasons") or []],
-                                    "why_profile": "The part did not unfold as sheet metal, so its profile was cut "
-                                                   "instead; unfold_reasons says why."}
+                            return kept({"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")},
+                                         "unfold_reasons": [r.get("why") for r in res.get("reasons") or []],
+                                         "why_profile": "The part did not unfold as sheet metal, so its profile was cut "
+                                                        "instead; unfold_reasons says why."})
                     if kerf:
                         raise StudioError(f"kerf={kerf:g} is for a profile; this part's result is a flat pattern ("
                                           f"{len(res.get('bends') or [])} bends), to which no kerf is applied.",
                                           "Call again with kerf=0: the flat pattern's DXF is the part's true outline, and "
                                           "the shop applies its own kerf; or kind=\"profile\" for a flat part.")
-                    return {"kind": "flat pattern", **sheet.summary(res), "dxf": res.get("dxf"), "png": res.get("png"),
-                            **({"dxf_withheld": res["dxf_withheld"]} if res.get("dxf_withheld") else {})}
+                    return kept({"kind": "flat pattern", **sheet.summary(res), "dxf": res.get("dxf"), "png": res.get("png"),
+                                 **({"dxf_withheld": res["dxf_withheld"]} if res.get("dxf_withheld") else {})})
             pr = sheet.profile(st, p, kerf, o.get("label"), rev, out=out or None)
-            return {"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")}}
+            return kept({"kind": "profile", **{k: v for k, v in pr.items() if k not in ("entities", "exact", "etch")}})
         return await _run(go)
 
     @mcp.tool(annotations=RO)

@@ -222,6 +222,18 @@ class Tools(unittest.TestCase):
         out = tool(self.srv, "bom", {"project": p["id"], "format": "csv"})
         self.assertEqual(Path(out["csv"]).parent, outputs.folder(self.st, p["id"]), "the CSV the reply names is the delivered one")
 
+    def test_flat_pattern_dxf_is_delivered(self):
+        """The cut file a flat pattern writes is in the design's outputs folder, beside its result."""
+        from test_sheet import DESIGN as SHEET
+        p = self.st.create_design("Tray out", SHEET, purpose="model")
+        r = tool(self.srv, "flat_pattern", {"project": p["id"]})
+        self.assertEqual(r["kind"], "flat pattern", r)
+        doc = r["document"]
+        self.assertIsInstance(doc, dict, doc)
+        self.assertTrue(Path(doc["dxf"]).is_file() and doc["dxf"].endswith("_r01_flat_pattern.dxf"), doc)
+        self.assertEqual(Path(doc["dxf"]).parent, outputs.folder(self.st, p["id"]))
+        self.assertEqual(Path(doc["dxf"]).read_bytes(), Path(r["dxf"]).read_bytes())
+
     def test_run_false_starts_nothing(self):
         """run=False is the caller's word: the design is made and recorded, and no pipeline starts for it."""
         r = tool(self.srv, "create_project", {"name": "Quiet box", "recipe": "storage_box", "run": False})
