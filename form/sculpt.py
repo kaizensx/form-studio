@@ -107,9 +107,14 @@ def _fit_child(V, F, tol, cage, progress=None):
     return {"V": np.asarray(cg.V), "F": np.asarray(cg.F), "report": {k: v for k, v in rep.items() if k != "cages"}}
 
 
-def op_sculpt(path, out_dir, name=None, route="mesh_body", tolerance=0.02, budget_s=BUDGET_S, scale=1.0):
+def op_sculpt(path, out_dir, name=None, route="mesh_body", tolerance=0.02, budget_s=BUDGET_S, scale=1.0,
+              denoise="auto"):
     """Kernel op: a sculpted mesh file as a body, into out_dir. Writes <name>_body.stl (the repaired working copy),
-    <name>_report.json and, for a surface body, <name>_cage.json. Returns the report."""
+    <name>_report.json and, for a surface body, <name>_cage.json. Returns the report.
+
+    denoise "auto" smooths scanner noise off a scan (meshrepair.denoise: only when the surface's grain says it is
+    one), "on" always, "off" never. Holes in curved surface are filled with faired patches (meshrepair.fair_fill), a
+    flat opening is capped flat. The body is measured against the file as given ("against_file")."""
     from . import kernel, meshrepair
     from .recon import bounded
     from .recon import mesh as meshmod
@@ -126,10 +131,16 @@ def op_sculpt(path, out_dir, name=None, route="mesh_body", tolerance=0.02, budge
     V, F, w = meshmod.weld(T, 1e-6)
     del T
     n_in = int(info.get("triangles_in", len(F)))
+    V0, F0 = V, F                                       # the file as given: what the body is measured against
+    say({"stage": "repair", "text": f"{n_in:,} triangles: smoothing scan noise", "fraction": 0.06})
+    V, dn = meshrepair.denoise(V, F, force=None if denoise == "auto" else denoise == "on")
     say({"stage": "repair", "text": f"{n_in:,} triangles: repairing", "fraction": 0.1})
-    V, F, repairs, top = meshrepair.repair(V, F, cap_planar=True, drop_debris=True)
+    V, F, repairs, top = meshrepair.repair(V, F, cap_planar=True, drop_debris=True, fair=True)
+    if dn["applied"]:
+        repairs = [dn] + repairs
     rep = {"version": 1, "evidence": "computed", "file": path.name, "triangles_in": n_in, "scale": float(scale),
-           "repairs": repairs, "tolerance_mm": float(tolerance), "route_asked": route, "budget_s": float(budget_s),
+           "repairs": repairs, "denoise": dn, "tolerance_mm": float(tolerance), "route_asked": route,
+           "budget_s": float(budget_s),
            "size_mm": [round(float(x), 4) for x in (V.max(axis=0) - V.min(axis=0))],
            "bbox": [V.min(axis=0).round(4).tolist(), V.max(axis=0).round(4).tolist()]}
     if not top["closed"]:
@@ -150,6 +161,11 @@ def op_sculpt(path, out_dir, name=None, route="mesh_body", tolerance=0.02, budge
                                   "evidence": "the body is the repaired mesh itself"}
     rep["result"] = {"route": "mesh_body", "tier": "mesh body (sculpted; CAD features exact)", "deviation": dev,
                      "hausdorff_mm": dev["max_mm"], "step": False}
+    say({"stage": "measure", "text": "Measuring the body against the file", "fraction": 0.28})
+    try:
+        rep["result"]["against_file"] = meshrepair.against_original(V0, F0, W, G)
+    except Exception as e:                              # noqa: BLE001 - the body stands; say it was not measured
+        rep["result"]["against_file"] = {"error": f"{type(e).__name__}: {e}"}
     if route == "surface_body":
         accept = max(float(tolerance), SURFACE_TOL_FRAC * diag)
         Vf, Ff, _fc = meshrepair.working_copy(V, F, FIT_TRIANGLES, measure=False)
@@ -215,8 +231,15 @@ def headline(rep: dict) -> str:
              "(measured both ways)")
     else:
         s = f"Mesh body: {rep['triangles']:,} triangles, closed"
-        s += (f"; a working copy of the file's {rep['triangles_in']:,}, at most {h:.4g} mm from it (measured)"
-              if wc.get("simplified") else "; the file's own triangles")
+        s += (f"; a working copy of the file's {rep['triangles_in']:,}, at most {h:.4g} mm from the repaired mesh "
+              "(measured)" if wc.get("simplified") else "; the file's own triangles")
+        af = res.get("against_file") or {}
+        if af.get("max_mm") is not None:
+            s += (f"; the file as given is {af['mean_mm']:.3g} mm from the body on average, p95 {af['p95_mm']:.3g}, "
+                  f"max {af['max_mm']:.3g} mm (area-weighted, measured from the file)")
+        dn = rep.get("denoise") or {}
+        if dn.get("applied"):
+            s += f"; scan noise smoothed ({dn['moved_rms_mm']:.3g} mm RMS removed)"
         s += "; no dimensions to type in: Scale and Flat base are its parameters"
     if rep.get("repairs"):
         s += "; repaired: " + ", ".join(r["repair"] for r in rep["repairs"])
@@ -230,6 +253,10 @@ def summary(rep: dict, tri: dict | None = None) -> dict:
            "within_tolerance": None, "layer": None, "method": res.get("route"), "recipe_verified": False,
            "triangles_in": rep.get("triangles_in"), "triangles": rep.get("triangles"),
            "working_copy": rep.get("working_copy"), "repairs": rep.get("repairs", []), "step": res.get("step"),
+           "against_file": res.get("against_file"), "denoise": rep.get("denoise"),
+           "frame": ("The design keeps the frame of the file (compare_to_reference needs no alignment); the STL, 3MF "
+                     "and OBJ exports are placed for printing, centred and standing on z = 0: each export's meta.json "
+                     "gives the offset (frame_note). Say so when the person needs the body over the scan."),
            "volume_mm3": res.get("volume_mm3") or rep.get("volume_mm3"),
            "surface": rep.get("surface"), "seconds": rep.get("seconds"), "tolerance_mm": rep.get("tolerance_mm"),
            "evidence": "computed"}

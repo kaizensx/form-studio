@@ -72,9 +72,12 @@ def compare(V, F, P, T, spacing=None, shape=None, check_above=None, faces=None) 
     tri_dev = np.zeros(len(F))
     np.maximum.at(tri_dev, tA, dA)
     rec_dev = to_mesh.closest(P, exact_above=ex)[0]
+    wA, wB = distance.sample_weights(V, F, tA), distance.sample_weights(P, T, tB)
+    both = distance.area_stats(np.r_[dA, dB], np.r_[wA / max(wA.sum(), 1e-300), wB / max(wB.sum(), 1e-300)])
     return {"hausdorff_mm": float(max(dA.max(), dB.max())), "mesh_to_cad_max_mm": float(dA.max()),
-            "cad_to_mesh_max_mm": float(dB.max()), "mean_mm": float(np.r_[dA, dB].mean()),
-            "p99_mm": float(np.percentile(np.r_[dA, dB], 99)), "samples": int(len(SA) + len(SB)),
+            "cad_to_mesh_max_mm": float(dB.max()), "mean_mm": both["mean_mm"], "rms_mm": both["rms_mm"],
+            "p95_mm": both["p95_mm"], "p99_mm": both["p99_mm"], "weighting": "area",
+            "samples": int(len(SA) + len(SB)),
             **({"tessellation_artifacts": artifacts} if artifacts else {}),
             "sample_spacing_mm": round(float(max(spa, spb)), 4), "_tri_dev": tri_dev, "_rec_dev": rec_dev}
 

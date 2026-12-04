@@ -4282,6 +4282,23 @@
 "pos": 3
 }
 },
+"cylinder_cells": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"radius",
+"z0",
+"z1",
+"cell",
+"depth",
+"wall",
+"kind",
+"inward"
+],
+"pos": 8
+}
+},
 "detent": {
 "kind": "function",
 "sig": {

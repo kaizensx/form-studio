@@ -41,7 +41,8 @@ class PixelToThickness(unittest.TestCase):
         src, made = makers.source_for("lithophane", image=picture(Path(cls.tmp.name) / "rings.png"))
         cls.mod = _module(src, Path(cls.tmp.name))
         cls.D = cls.mod.Design()
-        cls.v = cls.D.validate({p.key: p.default for p in cls.D.params})
+        # levels off: the file's black and white are the thickest and thinnest (test_lithophane_range covers levels)
+        cls.v = cls.D.validate({**{p.key: p.default for p in cls.D.params}, "levels": 0})
 
     @classmethod
     def tearDownClass(cls):
@@ -104,8 +105,9 @@ class OnTheKernel(unittest.TestCase):
         self.assertEqual(job["state"], "done", job)
         p = st.load(self.pid)
         s = st.head_summary(p)
-        self.assertEqual(s["faces"], 62780)
-        self.assertLess(took, 30.0, "an edit of a lithophane took over half a minute")        # 3 s on a loaded Mac
+        print(f"LITHO-EDIT {took:.1f} s, {s['faces']} faces")
+        self.assertGreater(s["faces"], 200_000)          # a 300-sample grid (0.33 mm on a 100 mm panel)
+        self.assertLess(took, 45.0, "an edit of a lithophane took over 45 s")
         v = st.view(p)
         feats = {m["feature"] for m in v["mesh"]}
         self.assertEqual({"surface", "frame"} & feats, {"surface", "frame"})

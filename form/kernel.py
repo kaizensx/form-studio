@@ -1480,8 +1480,15 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
            "closure": used["closure"]}                     # closed or why not, the rung and the stated deviation
     if step_info:
         out["step_content"] = step_info
-    if not mesh:                                       # 3x4: the design frame -> the STL's (what sits with the part,
-        out["frame"] = _flat_matrix(model["shape"], orientation)    # a board in its box, is placed by it)
+    # 3x4: the design frame -> the STL's (what sits with the part, a board in its box, is placed by it). A mesh
+    # design (a scan) has no STEP to keep its own frame, so the STL's offset from it is stated as well: to put the
+    # export back over the file it was made from, apply the inverse
+    out["frame"] = _flat_matrix(model["shape"], orientation)
+    if mesh:
+        t = [row[3] for row in out["frame"]]
+        out["frame_note"] = ("The STL is placed for printing (centred, standing on z = 0): it is the design moved by "
+                             f"({t[0]:+.4g}, {t[1]:+.4g}, {t[2]:+.4g}) mm. The design (and compare_to_reference) "
+                             "keeps the frame of the file it was made from.")
     if groups:
         from . import instances
         out["instances"] = instances.summary(groups, sum(g.count for g in groups))

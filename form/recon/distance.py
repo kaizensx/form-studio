@@ -60,6 +60,49 @@ def sample_surface(V: np.ndarray, F: np.ndarray, spacing: float, cap: int = 400_
     return _sample_surface(V, F, spacing, cap)[:3]
 
 
+def sample_weights(V: np.ndarray, F: np.ndarray, tri: np.ndarray) -> np.ndarray:
+    """The area each sample of sample_surface stands for: its triangle's area shared equally among that triangle's
+    samples (mm2). Statistics weighted by these are per unit of surface, not per sample: a fillet meshed with many
+    small triangles counts for its area, not for its triangle count, and a long sliver for its area, not its length."""
+    tri = np.asarray(tri, dtype=np.int64)
+    a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    count = np.bincount(tri, minlength=len(F)).astype(np.float64)
+    return area[tri] / np.maximum(count[tri], 1.0)
+
+
+def weighted_percentile(d: np.ndarray, w: np.ndarray, q: float) -> float:
+    """The q-th percentile (0..100) of values d weighted by w (the value below which a share q of the weight lies)."""
+    d = np.asarray(d, dtype=np.float64)
+    if not len(d):
+        return 0.0
+    w = np.asarray(w, dtype=np.float64)
+    o = np.argsort(d, kind="stable")
+    cw = np.cumsum(w[o])
+    if cw[-1] <= 0:
+        return float(np.percentile(d, q))
+    k = int(np.searchsorted(cw, q / 100.0 * cw[-1], side="left"))
+    return float(d[o][min(k, len(d) - 1)])
+
+
+def area_stats(d: np.ndarray, w: np.ndarray, tol: float | None = None) -> dict:
+    """Area-weighted statistics of distances d (mm) at samples standing for areas w (mm2): mean, RMS, median, p95,
+    p99, max and, with a tolerance, the share of the surface further than it (percent)."""
+    d = np.asarray(d, dtype=np.float64)
+    w = np.asarray(w, dtype=np.float64)
+    if not len(d):
+        return {"mean_mm": 0.0, "rms_mm": 0.0, "p50_mm": 0.0, "p95_mm": 0.0, "p99_mm": 0.0, "max_mm": 0.0}
+    W = float(w.sum())
+    if W <= 0:
+        w, W = np.ones_like(d), float(len(d))
+    out = {"mean_mm": float((d * w).sum() / W), "rms_mm": float(np.sqrt((d * d * w).sum() / W)),
+           "p50_mm": weighted_percentile(d, w, 50), "p95_mm": weighted_percentile(d, w, 95),
+           "p99_mm": weighted_percentile(d, w, 99), "max_mm": float(d.max())}
+    if tol is not None:
+        out["over_tolerance_area_pct"] = float(100.0 * w[d > tol].sum() / W)
+    return out
+
+
 def _sample_surface(V, F, spacing, cap):
     """sample_surface, and the longest edge of the sampling grid's small triangles: every point of the surface is
     within that of a sample of its own triangle."""
@@ -362,14 +405,18 @@ def hausdorff(VA, FA, VB, FB, spacing: float | None = None) -> dict:
     diag = float(np.linalg.norm(np.ptp(np.vstack([VA, VB]), axis=0)))
     if spacing is None:
         spacing = max(diag / 300, 1e-3)
-    SA, _, spa = sample_surface(VA, FA, spacing)
-    SB, _, spb = sample_surface(VB, FB, spacing)
+    SA, tA, spa = sample_surface(VA, FA, spacing)
+    SB, tB, spb = sample_surface(VB, FB, spacing)
     dA = MeshDistance(VB, FB, spacing).closest(SA)[0]       # A's samples to B
     dB = MeshDistance(VA, FA, spacing).closest(SB)[0]       # B's samples to A
+    wA, wB = sample_weights(VA, FA, tA), sample_weights(VB, FB, tB)
+    sA, sB = area_stats(dA, wA), area_stats(dB, wB)
+    both = area_stats(np.r_[dA, dB], np.r_[wA / max(wA.sum(), 1e-300), wB / max(wB.sum(), 1e-300)])
     return {"hausdorff_mm": float(max(dA.max(), dB.max())), "a_to_b_max_mm": float(dA.max()), "b_to_a_max_mm": float(dB.max()),
-            "a_to_b_mean_mm": float(dA.mean()), "b_to_a_mean_mm": float(dB.mean()),
-            "p99_mm": float(np.percentile(np.r_[dA, dB], 99)), "samples": int(len(SA) + len(SB)),
-            "sample_spacing_mm": round(float(max(spa, spb)), 4)}
+            "a_to_b_mean_mm": sA["mean_mm"], "b_to_a_mean_mm": sB["mean_mm"],
+            "mean_mm": both["mean_mm"], "rms_mm": both["rms_mm"], "p95_mm": both["p95_mm"], "p99_mm": both["p99_mm"],
+            "weighting": "area (each sample counts for the surface it stands for; both surfaces count equally)",
+            "samples": int(len(SA) + len(SB)), "sample_spacing_mm": round(float(max(spa, spb)), 4)}
 
 # >>> fast-anything: form.recon.distance.closest_on_triangles >>>
 # Uses the verified Rust port. FAST_ANYTHING_DISABLE=1 runs the Python above instead.

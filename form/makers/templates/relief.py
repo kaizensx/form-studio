@@ -38,16 +38,27 @@ class Design(Recipe):
     mesh = True                     # a mesh body: STL and 3MF, no STEP, no B-rep validity check (meaningless for it)
     params = [
         Param("width", "Width", 100, 20, 170, 1, "mm", "brief", "surface", "The picture's width; its height follows "
-              "the picture's proportions."),
+              "the picture's proportions. Not used when Panel width and Panel height are set."),
+        Param("outer_w", "Panel width", 0, 0, 250, 0.5, "mm", "brief", "frame",
+              "The whole panel's width, frame included; with Panel height the picture is cropped (centred) to fill the "
+              "inside of the frame. 0 = the picture's own proportions at Width."),
+        Param("outer_h", "Panel height", 0, 0, 250, 0.5, "mm", "brief", "frame",
+              "The whole panel's height, frame included (see Panel width). 0 = the picture's own proportions."),
         Param("min_t", "Thinnest", 0.8, 0.4, 4, 0.1, "mm", "form", "surface",
               "Where the picture is brightest (lithophane) or darkest (relief). 0.8 mm lets light through PLA."),
         Param("max_t", "Thickest", 3.0, 1.2, 10, 0.1, "mm", "form", "surface",
               "Where the picture is darkest (lithophane) or brightest (relief). 3 mm stops most light."),
         Param("invert", "Lithophane", 1, 0, 1, 1, "", "form", "surface", "1 = dark is thick (a lithophane); 0 = bright is "
               "high (a relief)."),
+        Param("levels", "Full tone range", 1, 0, 1, 1, "", "form", "surface",
+              "1 = the picture's darkest and brightest tones (0.5 % of the samples clipped at each end) are stretched "
+              "to Thickest and Thinnest, so the whole thickness range is used; 0 = black and white of the file are."),
+        Param("gamma", "Tone curve", 1.0, 0.3, 3, 0.05, "", "form", "surface",
+              "Brightness raised to this power before it becomes thickness: 1 = linear; above 1 opens the shadows "
+              "(more of the panel thin), below 1 the highlights."),
         Param("frame", "Frame width", 4, 0, 12, 0.5, "mm", "form", "frame", "0 = no frame."),
-        Param("frame_t", "Frame thickness", 4, 1.6, 12, 0.1, "mm", "form", "frame",
-              "At least 0.4 mm above the thickest point of the picture."),
+        Param("frame_t", "Frame thickness", 0, 0, 12, 0.1, "mm", "form", "frame",
+              "0 = flush with the thickest point of the picture (Thickest). Otherwise at least Thickest."),
     ]
     features = [Feature("surface", "Picture surface (mesh body)", "finish"), Feature("frame", "Frame", "structure")]
 
@@ -55,26 +66,43 @@ class Design(Recipe):
         if v["max_t"] <= v["min_t"] + 0.2:
             return [RecipeError("The thickest point must be at least 0.2 mm above the thinnest", "surface",
                                 "Raise the thickest or lower the thinnest.", ["min_t", "max_t"])]
-        if v["frame"] > 0 and v["frame_t"] < v["max_t"] + 0.4:
-            return [RecipeError("The frame must stand at least 0.4 mm above the thickest point", "frame",
-                                "Make the frame thicker, or the picture thinner.", ["frame_t", "max_t"])]
+        if v["frame"] > 0 and 0 < v["frame_t"] < v["max_t"] - 1e-9:
+            return [RecipeError("The frame would be thinner than the thickest point of the picture", "frame",
+                                "Set Frame thickness to 0 (flush with Thickest) or to at least Thickest.",
+                                ["frame_t", "max_t"])]
+        if (v["outer_w"] > 0) != (v["outer_h"] > 0):
+            return [RecipeError("Panel width and Panel height go together", "frame",
+                                "Set both (the panel's outside size, frame included), or both to 0.",
+                                ["outer_w", "outer_h"])]
+        if v["outer_w"] > 0 and min(v["outer_w"], v["outer_h"]) <= 2 * v["frame"] + 5:
+            return [RecipeError("The panel is too small for its frame", "frame",
+                                "Make the panel larger or the frame narrower.", ["outer_w", "outer_h", "frame"])]
         return []
 
+    @staticmethod
+    def frame_top(v):
+        """The frame's thickness as built: Frame thickness, or flush with Thickest when it is 0."""
+        return v["frame_t"] if v["frame_t"] > 0 else v["max_t"]
+
+    def _tones(self, v):
+        """(nx, ny, tones (ny, nx) in 0..1, 0 = black): makers.litho_tones (cropped to the panel, full range, curve)."""
+        return makers.litho_tones(MAKE, v)
+
     def _grid(self, v):
-        nx, ny, data = makers.decode_grid(MAKE)
-        W = v["width"]
+        """(nx, ny, picture width, picture height, x pitch, rows of heights; y pitch as self._pitch_y)."""
+        import numpy as np
+        nx, ny, g = self._tones(v)
+        if v["outer_w"] > 0 and v["outer_h"] > 0:
+            W, D = v["outer_w"] - 2 * v["frame"], v["outer_h"] - 2 * v["frame"]
+        else:
+            W = v["width"]
+            D = W / (nx - 1) * (ny - 1)
         pitch = W / (nx - 1)
-        D = pitch * (ny - 1)
+        self._pitch_y = D / (ny - 1)
         lo, hi = v["min_t"], v["max_t"]
-        z = []
-        for j in range(ny):
-            row = []
-            for i in range(nx):
-                g = data[j * nx + i] / 255.0
-                f = (1 - g) if v["invert"] >= 0.5 else g
-                row.append(lo + (hi - lo) * f)
-            z.append(row)
-        return nx, ny, W, D, pitch, z
+        f = (1 - g) if v["invert"] >= 0.5 else g
+        Z = lo + (hi - lo) * f
+        return nx, ny, W, D, pitch, Z.tolist()
 
     @staticmethod
     def height_field(xs, ys, Z):
@@ -99,7 +127,7 @@ class Design(Recipe):
         import numpy as np
         nx, ny, W, D, pitch, z = self._grid(v)
         xs = list(-W / 2 + np.arange(nx) * pitch)
-        ys = list(D / 2 - np.arange(ny) * pitch)        # picture rows run from the top
+        ys = list(D / 2 - np.arange(ny) * self._pitch_y)    # picture rows run from the top
         Z = np.array(z, dtype=float)
         if framed and v["frame"] > 0:
             # the frame is part of the same height field: its top all round, its inner edge 0.3 mm outside the picture,
@@ -107,18 +135,41 @@ class Design(Recipe):
             f, e = v["frame"], min(0.3, v["frame"] / 2)
             xs = [-W / 2 - f, -W / 2 - e] + xs + [W / 2 + e, W / 2 + f]
             ys = [D / 2 + f, D / 2 + e] + ys + [-D / 2 - e, -D / 2 - f]
-            Z = np.pad(Z, 2, constant_values=v["frame_t"])
+            Z = np.pad(Z, 2, constant_values=self.frame_top(v))
         return self.height_field(xs, ys, Z)
 
     def build(self, v):
         return [Stage("surface", self._body(v, False)), Stage("frame", self._body(v, True))]
 
     def derived(self, v):
+        import numpy as np
         nx, ny, W, D, pitch, z = self._grid(v)
-        return [{"key": "picture_height", "label": "Picture height", "value": round(D, 2), "unit": "mm",
-                 "feature": "surface", "formula": "width x (rows - 1) / (columns - 1) of the picture grid", "interface": False},
-                {"key": "sample_pitch", "label": "Sample spacing", "value": round(pitch, 3), "unit": "mm",
-                 "feature": "surface", "formula": f"width / ({nx} - 1) grid columns", "interface": False},
-                {"key": "grid_points", "label": "Height samples", "value": nx * ny, "unit": "", "feature": "surface",
-                 "formula": f"{nx} x {ny} grey levels from the picture: a mesh body, exact at each sample, planar "
-                            "between them (never written to STEP)", "interface": False}]
+        Z = np.asarray(z, dtype=float)
+        f = v["frame"]
+        out = [{"key": "picture_height", "label": "Picture height", "value": round(D, 2), "unit": "mm",
+                "feature": "surface", "formula": "width x (rows - 1) / (columns - 1) of the picture grid, or the "
+                "panel's inside height", "interface": False},
+               {"key": "sample_pitch", "label": "Sample spacing", "value": round(pitch, 3), "unit": "mm",
+                "feature": "surface", "formula": f"picture width / ({nx} - 1) grid columns", "interface": False},
+               {"key": "grid_points", "label": "Height samples", "value": nx * ny, "unit": "", "feature": "surface",
+                "formula": f"{nx} x {ny} grey levels from the picture: a mesh body, exact at each sample, planar "
+                           "between them (never written to STEP)", "interface": False},
+               # measured on the heights the mesh is built through (the mesh is exact at every sample)
+               {"key": "thinnest_built", "label": "Thinnest as built", "value": round(float(Z.min()), 3), "unit": "mm",
+                "feature": "surface", "formula": "the smallest sample height of the mesh (measured)", "interface": False},
+               {"key": "thickest_built", "label": "Thickest as built", "value": round(float(Z.max()), 3), "unit": "mm",
+                "feature": "surface", "formula": "the largest sample height of the mesh (measured)", "interface": False},
+               {"key": "range_used", "label": "Thickness range used", "value":
+                round(100 * float(Z.max() - Z.min()) / max(v["max_t"] - v["min_t"], 1e-9), 1), "unit": "%",
+                "feature": "surface", "formula": "(thickest - thinnest as built) / (Thickest - Thinnest)",
+                "interface": False}]
+        if f > 0:
+            out += [{"key": "frame_top", "label": "Frame thickness as built", "value": round(self.frame_top(v), 3),
+                     "unit": "mm", "feature": "frame", "formula": "Frame thickness, or Thickest when it is 0",
+                     "interface": False},
+                    {"key": "panel_width", "label": "Panel width (frame included)", "value": round(W + 2 * f, 3),
+                     "unit": "mm", "feature": "frame", "formula": "picture width + 2 x frame width", "interface": False},
+                    {"key": "panel_height", "label": "Panel height (frame included)", "value": round(D + 2 * f, 3),
+                     "unit": "mm", "feature": "frame", "formula": "picture height + 2 x frame width",
+                     "interface": False}]
+        return out

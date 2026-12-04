@@ -58,7 +58,7 @@ class Catalogue(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, made = makers.source_for("lithophane", image=picture(Path(d) / "rings.png"))
         nx, ny, data = makers.decode_grid(makers.read_make(src))
-        self.assertEqual((nx, ny), (makers.GRID, 105))
+        self.assertEqual((nx, ny), (makers.GRID, round(makers.GRID * 3 / 4)))   # a 4:3 picture
         self.assertEqual(len(data), nx * ny)
         self.assertEqual(made["picture"], "rings.png")
         self.assertEqual(len(made["sha256"]), 64)

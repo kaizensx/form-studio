@@ -3748,9 +3748,12 @@ cap_h, depth, sunk, plate_t, margin, corner_r, ring, ring_d, ring_wall.
 
 Make a lithophane or relief from a picture the person gave (an absolute path; read locally, never sent):
 thick where dark (lithophane) or high where bright (relief), on a frame. The picture becomes a grid of grey
-levels in the design; the surface is a B-spline B-rep, or a mesh body when the picture is too sharp-edged
-(derived surface_bspline says which). Presets: lithophane, relief. Parameters: width, min_t, max_t, invert,
-frame, frame_t.
+levels (about 0.33 mm apart on a 100 mm panel); the surface is a mesh body, exact at every sample (STL and
+3MF, no STEP). Presets: lithophane, relief. Parameters: width (the picture's), outer_w and outer_h (the whole
+panel, frame included: the picture is cropped, centred, to fill the frame's inside), min_t, max_t, invert,
+levels (1 = the picture's tones stretched to the full min_t..max_t range), gamma (1 = linear tone curve),
+frame (width), frame_t (0 = flush with max_t). The result's derived values thinnest_built, thickest_built
+and range_used are measured on the mesh's heights: report those, not the request.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -4266,6 +4269,11 @@ and the reference's accuracy, each marked "estimated from the photo"), sketch (f
 lines, arcs, circles, horizontal / vertical / tangent, the driving dimensions) and what the uncertainty
 leaves out (parallax, lens distortion, tilt without a card). build=True writes a design: the profile
 extruded by depth (assumed: a photo does not show it); its parameters are assumed, never measured.
+A photo taken at an angle: square_on says whether what should be round reads as an ellipse (see-through holes,
+the outline's round ends) and by how much. See-through holes correct it on their own (rectified); for round
+ends say so with rectify="round_ends", or give rectify={"circle": [[x, y], ...]} (five or more pixel points on
+an edge that is round on the part) or {"tilt_deg": t, "axis_deg": a}; "off" turns it off. Never build from
+an uncorrected oblique photo without saying so: square_on.warning is in the caveats.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -4278,6 +4286,7 @@ extruded by depth (assumed: a photo does not show it); its parameters are assume
 | `depth` | number |  |
 | `purpose` | string |  |
 | `full` | boolean |  |
+| `rectify` | string \| object \| null |  |
 
 ### `photos_to_cad`
 

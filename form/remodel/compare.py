@@ -59,7 +59,7 @@ def design_mesh(view: dict, part: str | None = None) -> tuple[np.ndarray, np.nda
 
 
 def compare(V, F, P, T, tol: float = 0.1, analysis: dict | None = None, name: str = "part") -> dict:
-    from ..recon.distance import MeshDistance, sample_surface
+    from ..recon.distance import MeshDistance, area_stats, sample_surface, sample_weights
     from .occupancy import Occupancy
     diag = float(np.linalg.norm(np.ptp(np.vstack([V, P]), axis=0)))
     spacing = max(diag / 400, 0.05)
@@ -71,12 +71,21 @@ def compare(V, F, P, T, tol: float = 0.1, analysis: dict | None = None, name: st
     lo = np.minimum(V.min(0), P.min(0))
     hi = np.maximum(V.max(0), P.max(0))
     hd = float(max(dA.max(), dB.max()))
-    out = {"evidence": "computed (design tessellation against the mesh as given)", "name": name, "tolerance_mm": tol,
+    # area-weighted: each sample counts for the surface it stands for, and each surface for half (a densely meshed
+    # fillet or the mesh's many small triangles must not outvote a large face that is off)
+    wA, wB = sample_weights(V, F, tA), sample_weights(P, T, tB)
+    sA, sB = area_stats(dA, wA, tol), area_stats(dB, wB, tol)
+    both = area_stats(np.r_[dA, dB], np.r_[wA / max(wA.sum(), 1e-300), wB / max(wB.sum(), 1e-300)], tol)
+    out = {"evidence": "computed (design tessellation against the mesh as given; statistics weighted by area)",
+           "name": name, "tolerance_mm": tol,
            "hausdorff_mm": round(hd, 4), "mesh_to_design_max_mm": round(float(dA.max()), 4),
-           "design_to_mesh_max_mm": round(float(dB.max()), 4), "mean_mm": round(float(np.r_[dA, dB].mean()), 4),
-           "p99_mm": round(float(np.percentile(np.r_[dA, dB], 99)), 4),
+           "design_to_mesh_max_mm": round(float(dB.max()), 4), "mean_mm": round(both["mean_mm"], 4),
+           "rms_mm": round(both["rms_mm"], 4), "p95_mm": round(both["p95_mm"], 4), "p99_mm": round(both["p99_mm"], 4),
            "within_tolerance": bool(hd <= tol),
-           "over_tolerance_area_pct": round(100 * float(np.r_[dA > tol, dB > tol].mean()), 3),
+           "over_tolerance_area_pct": round(both["over_tolerance_area_pct"], 3),
+           "by_direction": {"mesh_to_design": {k: round(v, 4) for k, v in sA.items()},
+                            "design_to_mesh": {k: round(v, 4) for k, v in sB.items()}},
+           "weighting": "area (both surfaces count equally)",
            "sample_spacing_mm": round(float(max(spa, spb)), 4), "samples": int(len(SA) + len(SB))}
     # which way is it off: inside or outside the other solid
     occ_design = Occupancy(P, T, h=max(diag / 500, 0.05))
@@ -164,7 +173,8 @@ def compare(V, F, P, T, tol: float = 0.1, analysis: dict | None = None, name: st
     return out
 
 
-SUMMARY = ("hausdorff_mm", "mesh_to_design_max_mm", "design_to_mesh_max_mm", "mean_mm", "p99_mm", "within_tolerance",
+SUMMARY = ("hausdorff_mm", "mesh_to_design_max_mm", "design_to_mesh_max_mm", "mean_mm", "rms_mm", "p95_mm", "p99_mm",
+           "within_tolerance",
            "over_tolerance_area_pct", "regions_over_tolerance", "features_over_tolerance")
 
 
