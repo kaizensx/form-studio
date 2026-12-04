@@ -45,6 +45,11 @@ probe's own: heap_report declared its structure on every call. Elsewhere the few
 caches filling (urllib's urlsplit cache of 128, the 50 pipeline jobs kept in memory) and the census's own QMetaObject
 wrappers.
 
+12-04 evening, Windows, after HeapOptimizeResources: private bytes +2.07 and +2.49 MB a cycle, the heaps' bytes in
+use level (228 to 235 MB, no trend), Python objects +5 a cycle, QObjects level, committed +1.2 to +1.6 MB a cycle. So
+Windows is judged on what a leak moves (the bytes in use, the Python objects, the QObjects) at the tight limits, and on
+the private bytes at WIN_PRIVATE_MB, which holds the allocator's retained commit and still catches a real leak.
+
 Last, Store.opening (a design on its way: Main.qml keeps the GPU caches while it is true) ends without a change of
 screen, well before its 20 s guard: a design that fails to open from Home, the conversation of the design already in
 front opened again, and the design in front opened again. It once stayed true in each, and the caches were then never
@@ -62,6 +67,11 @@ from _lib import make
 DATA = "fresh"
 CYCLES = max(10, int(os.environ.get("FORM_FREED_CYCLES", "12")))
 GROW_MB = 2.0
+# Windows: a leak shows in the heaps' bytes in use and in the objects; the commit the low-fragmentation heaps keep for
+# their free subsegments (reused by the next design, never given back by HeapCompact) shows in the private bytes only.
+WIN_INUSE_MB = 0.5           # heaps' bytes in use, MB a cycle
+WIN_PRIVATE_MB = 3.0         # private bytes, MB a cycle: the retained commit (12-04 CI: +2.07 and +2.49 with in use level)
+WIN_PY_OBJECTS = 50          # Python objects a cycle (bounded caches filling: a few)
 
 
 class _Counters(ctypes.Structure):
@@ -300,7 +310,18 @@ def run(ui):
     ui.check(len({r[2] for r in rows}) == 1, f"the item tree on Home is the same size every time: {[r[2] for r in rows]}")
     ui.check(len({r[6] for r in rows[1:]}) == 1, f"no Python object QML made is left behind: {[r[6] for r in rows]}")
     if os.environ.get("FORM_FREED_LAX") != "1":
-        ui.check(per <= GROW_MB, f"{judged} grow {per:.2f} MB a cycle after the first two (at most {GROW_MB})")
+        if win:
+            def per_cycle(key):
+                vals = [p[key] for p in probes[2:] if key in p]
+                return steady_slope(vals) if len(vals) >= 2 else None
+            inuse, objs, qobjs = per_cycle("allocated_mb"), per_cycle("py_objects"), per_cycle("qobjects")
+            ui.check(inuse is not None, "the heaps' bytes in use are read on Windows")
+            ui.check(inuse <= WIN_INUSE_MB, f"the heaps' bytes in use grow {inuse:.2f} MB a cycle (at most {WIN_INUSE_MB})")
+            ui.check(objs is None or objs <= WIN_PY_OBJECTS, f"Python objects grow {objs} a cycle (at most {WIN_PY_OBJECTS})")
+            ui.check(qobjs is None or qobjs <= 2, f"QObjects grow {qobjs} a cycle (at most 2)")
+            ui.check(per <= WIN_PRIVATE_MB, f"{judged} grow {per:.2f} MB a cycle after the first two (at most {WIN_PRIVATE_MB})")
+        else:
+            ui.check(per <= GROW_MB, f"{judged} grow {per:.2f} MB a cycle after the first two (at most {GROW_MB})")
     opening_ends(ui, c["id"])
     ui.no_warnings()
 
