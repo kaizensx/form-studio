@@ -69,9 +69,12 @@ class ConnectOffscreen(unittest.TestCase):
 
     def test_settings_shows_both_ways(self):
         with tempfile.TemporaryDirectory(prefix="form-connect-ui-") as tmp:
-            names = _names(_tree(Path(tmp), "Store.openSettings('chat')"))
-        for n in ("twoWays", "connectCard", "appsCard", "appRow", "appAdd"):
+            tree = _tree(Path(tmp), "Store.openSettings('chat')")
+        names = _names(tree)
+        for n in ("connectCard", "appsCard", "appRow", "appAdd"):
             self.assertIn(n, names)
+        # the two ways since the Settings redesign (the old "twoWays" intro is gone): chat here (connectCard) and
+        # Form Studio's tools in another app (appsCard, the Connected apps group)
 
 
 def _texts(node, name: str) -> list[str]:
