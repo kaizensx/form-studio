@@ -7,9 +7,9 @@ The probe is cheap: no design is built. Every other argument is a placeholder an
 passes only when it reads its arguments strictly before it opens anything (form/strict.py). PROBES gives a tool the
 context its argument needs to be reached (a real family for a part spec, kind="hole" for a hole's options).
 
-MARKS lists the arguments not strict yet, each with the work package that owns it. They run as expected failures: the
-package that makes one strict sees an unexpected success here and removes its mark (and adds a PROBES entry when the
-argument can only be checked inside a design)."""
+Every argument is strict: the entry checks in form/argcheck read keys, choices and list elements before anything
+opens, and what only the design knows is probed on a real small design (FIXTURE). MARKS would hold an argument that
+cannot be strict, with the written reason; it is empty and the file runs with zero expected failures."""
 import asyncio
 import atexit
 import json
@@ -35,6 +35,29 @@ BOGUS = "zz_bogus_key"
 NO_PROJECT = "zz-no-such-project"
 VALUES = {"dict": {BOGUS: 1}, "list-dict": [{BOGUS: 1}], "list-any": [BOGUS], "enum": BOGUS}
 
+FIXTURE = "@fixture"         # PROBES: "project": FIXTURE is a real small design (a hook), made once on first use
+_FIXTURE: dict = {}
+
+
+def _fixture() -> str:
+    if "id" not in _FIXTURE:
+        _FIXTURE["id"] = mcp_server.studio().create("Probe hook", "hook", purpose="model")["id"]
+    return _FIXTURE["id"]
+
+
+PROBE_SOURCE = """from build123d import Box
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+
+class Design(FeatureDesign):
+    title = "Probe plate"
+    params = [Param("w", "Width", 60, 20, 200, 1, "mm", "form", "plate")]
+
+    @feature("Plate")
+    def plate(self, v, body):
+        return Box(v["w"], 40, 6)
+"""
 BOARD = str(synth.header_to_ic(Path(TMP) / "probe.kicad_pcb").path)     # a board file: nets are read from it
 # the context an argument needs before its keys are read: {tool.arg: extra arguments}
 PROBES = {
@@ -44,35 +67,34 @@ PROBES = {
     "catalogue_parts.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "standard_part.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "load_tools.args": {"pack": "project", "call": "brief_presets", "args": {BOGUS: 1}},
+    # parameter, joint and board reference names are the design's or the board's: read by the tool itself
+    "tolerance_stack.tolerances": {"project": FIXTURE, "a": {"at": [0, 0, 0]}, "b": {"at": [0, 0, 1]},
+                                   "tolerances": {BOGUS: 0.1}},
+    "motion_study.hold": {"project": FIXTURE, "hold": {BOGUS: 1.0}},
+    "board_import.heights": {"project": "", "file": BOARD, "use_kicad_step": False, "heights": {BOGUS: 2.0}},
+    # design tools (package E): names that are free (a dimension's, a scale's) are probed by what they hold; names
+    # only the design knows (parameter values) are probed on the fixture, or with a source or recipe that has params
+    "design_brief.dimensions": {"dimensions": {"width": {"value": 40, BOGUS: 1}}},
+    "plan_design.key_dimensions": {"key_dimensions": {"wall": {"value": 2, BOGUS: 1}}},
+    "design_table.scales": {"scales": {"S": {BOGUS: 1}}},
+    "create_project.values": {"recipe": "hook", "values": {BOGUS: 1}},
+    "create_design.values": {"source": PROBE_SOURCE, "values": {BOGUS: 1}},
+    "update_design.values": {"project": FIXTURE, "source": PROBE_SOURCE, "values": {BOGUS: 1}},
+    "edit_design.values": {"project": FIXTURE, "ops": [], "values": {BOGUS: 1}},
+    "preview_change.values": {"project": FIXTURE, "values": {BOGUS: 1}},
+    "commit_change.values": {"project": FIXTURE, "values": {BOGUS: 1}},
+    "render.values": {"project": FIXTURE, "values": {BOGUS: 1}},
+    "animate.to_values": {"project": FIXTURE, "kind": "morph", "to_values": {BOGUS: 1}},
+    "save_variant.values": {"project": FIXTURE, "name": "probe", "values": {BOGUS: 1}},
+    "redefine_feature.values": {"project": FIXTURE, "feature": "x", "change": {}, "values": {BOGUS: 1}},
+    "apply_lighter.changes": {"project": FIXTURE, "changes": {BOGUS: 1.0}},
+    "freecad_partdesign.edit": {"project": FIXTURE, "edit": {BOGUS: 1.0}},
+    "mass_properties.pose": {"project": FIXTURE, "pose": {BOGUS: 1.0}},
 }
 
-B = "B (strict FEA, cost, sheet)"
-D = "D (strict tolerances, drawing, motion, docs)"
-ENCLOSURE = "board enclosure (board import flow)"
-OPEN = "not assigned yet: strict reading, or a project fixture in PROBES"
-# tool (every argument) or tool.arg -> who makes it strict
-MARKS = {
-    # B
-    "strength_study": B, "print_strength": B, "optimize.vary": B, "estimate_cost": B, "cost_compare": B,
-    "cost_rates": B, "flat_pattern": B, "bend_order": B, "manufacturability": B, "apply_fix": B, "cut_file_check": B,
-    "inverse_design": B,
-    # D
-    "tolerance_stack": D, "drawing": D, "check_drawing": D, "compare_drawing.rows": D, "motion_study": D,
-    "robot_files": D, "linkage_synthesis": D,
-    # the board enclosure package
-    "board_import": ENCLOSURE,
-    # not in any package yet
-    "design_brief": OPEN, "plan_design": OPEN, "critique": OPEN, "design_table": OPEN, "create_design": OPEN,
-    "update_design": OPEN, "edit_design": OPEN, "build_candidates": OPEN, "create_project": OPEN,
-    "preview_change": OPEN, "commit_change.values": OPEN, "render": OPEN, "animate": OPEN, "add_feature.picks": OPEN,
-    "add_feature.sketch": OPEN, "edit_sketch": OPEN, "place_part": OPEN, "redefine_feature": OPEN,
-    "constrain_sketch": OPEN, "repair_sketch": OPEN, "apply_lighter": OPEN, "explore_alternatives": OPEN,
-    "record_physical_result": OPEN, "analyze_reference": OPEN, "freecad_partdesign": OPEN, "mass_properties": OPEN,
-    "analyze_selection": OPEN, "annotate": OPEN, "save_variant": OPEN, "ask_measurement": OPEN,
-    "propose_concepts": OPEN, "model_mesh": OPEN, "game_asset.budgets": OPEN, "calculate": OPEN,
-    "project_knowledge": OPEN, "make_lithophane": OPEN, "lattice_properties": OPEN, "lattice_fill": OPEN,
-    "photo_profile": OPEN, "photos_to_cad": OPEN, "scan_check": OPEN,
-}
+# tool (every argument) or tool.arg -> the written reason it cannot be read strictly. Empty: every argument is strict.
+# A new tool argument that drops keys fails here; make it strict (form/argcheck) instead of adding a mark.
+MARKS: dict[str, str] = {}
 
 
 def _kind(s: dict) -> str | None:
@@ -123,6 +145,8 @@ def _mark(tool: str, arg: str) -> str | None:
 
 
 async def _probe(tool: str, args: dict) -> tuple[bool, str]:
+    if args.get("project") == FIXTURE:
+        args = {**args, "project": _fixture()}
     try:
         r = await asyncio.wait_for(SERVER.call_tool(tool, args), 120)
     except Exception as e:                                       # noqa: BLE001 - the refusal is what is looked at

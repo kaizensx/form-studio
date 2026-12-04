@@ -40,6 +40,25 @@ LITERALS = {
     "draft": [("flip", None, (True, False))],
     "sweep": [("frenet", None, (True, False))],
 }
+#: what a change may hold, by the feature's kind: the choices written in its call (end conditions for a sketch
+#: feature, LITERALS for the others) and what form/feature_repick.py picks again; any other key is refused by name
+END_CHANGE = ("end", "to", "to_at", "offset", "reverse", "draft", "end2", "depth2", "to2", "to2_at", "offset2", "draft2",
+              "thin", "thin_mode", "thin2", "depth")
+REVOLVE_CHANGE = ("end", "to", "to_at", "angle2", "mid", "reverse")
+
+
+def change_keys(kind: str | None = None) -> tuple:
+    """The keys a change may hold for a feature of this kind; kind None: every key any kind reads."""
+    from .feature_repick import KEYS, REPICK
+    if kind is None:
+        allk = END_CHANGE + REVOLVE_CHANGE + tuple(n for spec in LITERALS.values() for n, _p, _a in spec) \
+            + tuple(sorted(KEYS)) + ("plane", "keep")
+        return tuple(dict.fromkeys(allk))
+    own = END_CHANGE if kind in ("extrude", "cut") else REVOLVE_CHANGE if kind in ("revolve", "groove") else \
+        tuple(n for n, _p, _a in LITERALS.get(kind, ()))
+    return tuple(dict.fromkeys(own + REPICK.get(kind, ())))
+
+
 HANDMORE = ("sweep", "loft", "rib", "mirror", "draft", "move_face", "thicken", "boolean", "split", "variable_fillet",
             "datum_plane", "datum_axis")
 
@@ -161,10 +180,18 @@ def ops(st, p: dict, fid: str, change: dict, values: dict | None = None) -> tupl
     changes; null removes an option (a draft of 0, no second direction). values: numbers changed with it (param
     key -> value), written as set_param."""
     from . import modelling, modelling_more
+    from .studio import unknown_params
+    head0 = st.rev(p)["values"]
+    unknown = [k for k in (values or {}) if k not in head0 and not k.startswith(fid + "_")]
+    if unknown:                                      # a number for a parameter the design does not have: refused
+        raise unknown_params(unknown, head0)
     c = modelling._canonical(st, p)
     src = c["source"]
     from . import feature_repick
     rk = feature_repick.call_of(src, fid)[0]
+    if rk and change_keys(rk):
+        from .strict import strict_keys
+        strict_keys(change or {}, change_keys(rk), f"redefine_feature change ({rk} {fid})")
     if feature_repick.wants(rk or "", change or {}):  # geometry picked again, or a hole's standard
         return feature_repick.ops(st, p, c, fid, change or {}, values)
     kind, call = call_of(src, fid)
@@ -260,6 +287,11 @@ def ops(st, p: dict, fid: str, change: dict, values: dict | None = None) -> tupl
         extra = "".join(f", {k}={x}" for k, x in kws.items())
         new_call = _seg(src, call.func) + "(" + ", ".join(args) + extra + ")"
         out.append(_method_ops(src, call, fid, new_call))
+    made = {x["param"].get("key") for x in out if isinstance(x, dict) and x.get("op") == "insert"
+            and isinstance(x.get("param"), dict)}
+    left = [k for k in (values or {}) if k not in declared and k not in made]
+    if left:                                         # a feature parameter this change neither has nor adds: refused
+        raise unknown_params(left, list(declared) + sorted(made))
     for k, v in (values or {}).items():
         if any(isinstance(x, dict) and x.get("param") == k for x in out) or k not in declared:
             continue

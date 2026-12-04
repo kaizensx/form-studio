@@ -269,7 +269,54 @@ def read(path: str) -> dict:
         if k not in seen:                    # each frame's reference has its own label: one datum feature each
             seen.add(k)
             out["datums"].append(row)
+    for row in _standalone_datums(r):
+        k = (row["letter"], repr(row["face_sig"]))
+        if k not in seen:
+            seen.add(k)
+            out["datums"].append(row)
     return out
+
+
+def _standalone_datums(r) -> list:
+    """Every DATUM in the file with its faces, read from the STEP entities themselves. OCCT's writer writes a datum
+    no tolerance references (DATUM_FEATURE on the face, SHAPE_ASPECT_RELATIONSHIP to the DATUM), but its GD&T reader
+    brings a datum into the document only through a tolerance's datum system, so such a datum is read here:
+    DATUM <- SHAPE_ASPECT_RELATIONSHIP <- DATUM_FEATURE <- GEOMETRIC_ITEM_SPECIFIC_USAGE -> the face."""
+    try:
+        from OCP.STEPConstruct import STEPConstruct
+        from OCP.StepAP242 import StepAP242_GeometricItemSpecificUsage
+        from OCP.StepDimTol import StepDimTol_Datum
+        from OCP.StepRepr import StepRepr_ShapeAspectRelationship
+        sr = r.Reader()
+        model, tp = sr.StepModel(), sr.WS().TransferReader().TransientProcess()
+        datums, rels, uses = [], [], []
+        for i in range(1, model.NbEntities() + 1):
+            e = model.Value(i)
+            if isinstance(e, StepDimTol_Datum):
+                datums.append(e)
+            elif isinstance(e, StepRepr_ShapeAspectRelationship):
+                rels.append(e)
+            elif isinstance(e, StepAP242_GeometricItemSpecificUsage):
+                uses.append(e)
+        out = []
+        for d in datums:
+            sig = []
+            for rel in rels:
+                if rel.RelatedShapeAspect() != d:
+                    continue
+                feat = rel.RelatingShapeAspect()
+                for u in uses:
+                    if u.Definition().Value() != feat:
+                        continue
+                    for j in range(1, u.NbIdentifiedItem() + 1):
+                        sh = STEPConstruct.FindShape_s(tp, u.IdentifiedItemValue(j))
+                        if not sh.IsNull():
+                            sig.append(_face_sig(sh))
+            if sig:
+                out.append({"letter": d.Identification().ToCString(), "face_sig": sig})
+        return out
+    except Exception:  # noqa: BLE001  (an OCCT build whose STEP entity bindings differ: only the document's datums)
+        return []
 
 
 def _modifiers(datum_obj) -> list:

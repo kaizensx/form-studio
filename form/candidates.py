@@ -38,6 +38,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 MAX = 6
+#: what a candidate and the targets hold (refused by name at the MCP entry otherwise: form/argcheck/design.py)
+CANDIDATE_KEYS = ("label", "source", "values", "language", "feature", "code", "feature_label", "role", "after")
+TARGET_KEYS = ("size_mm", "tolerance_mm", "solids", "derived")
 WEIGHTS = {"brief": 25, "quality": 30, "robust": 15, "editable": 30}
 
 
@@ -263,6 +266,10 @@ def run(st, cands: list, name: str = "", project: str = "", brief: str = "", tar
         try:
             e["rid"] = st._load_design(e["source"], e["language"])
             rec = st.recipes[e["rid"]]
+            unknown = [k for k in e["values"] if k not in {q.key for q in rec.params}]
+            if unknown:                                        # a value the design does not read is never dropped
+                from .studio import unknown_params
+                raise unknown_params(unknown, [q.key for q in rec.params])
             e["full"] = {**rec.defaults(), **e["values"]}
             if p is not None:                                  # values that still exist carry over from the head
                 head = st.rev(p)["values"]

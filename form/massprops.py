@@ -276,7 +276,8 @@ def compute(st, p: dict, part: str = "", pose: dict | None = None, material: str
     if fr == "assembled":
         pose = clean_pose(spec, pose)
     elif pose:
-        raise StudioError("A pose moves the parts of an assembly; this is the design as built.",
+        raise StudioError("A pose moves the parts of an assembly; this is the design as built, so pose "
+                          + ", ".join(repr(k) for k in (pose if isinstance(pose, dict) else {})) + " moves nothing.",
                           "Leave pose out, or pass frame=\"assembled\" for a design that declares an assembly.")
     else:
         pose = {}

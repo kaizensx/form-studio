@@ -262,7 +262,7 @@ of asking the agent to change its input.
 | [`refine_design`](#refine_design) | changes | Refine a design when you choose to: candidate refine changes, built and measured, that you pick from. |
 | [`get_design_source`](#get_design_source) | read-only | Get a design's source code: the code a revision was built from (built-in recipes return their recipe file). |
 | [`create_project`](#create_project) | changes | Create a standard part from a built-in recipe (gridfinity_bin, pegboard, hose_adapter, coupon...; form_overview lists them). |
-| [`get_project`](#get_project) | read-only | Get a project's state: current revision with every parameter and its provenance, output status (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate and bench link. |
+| [`get_project`](#get_project) | read-only | Get a project's state: current revision with its parameters and their provenance, output status (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate and bench link. |
 | [`verify`](#verify) | changes | Verify a design before you say it is done: one call. |
 | [`preview_change`](#preview_change) | read-only | Build a candidate change for real and report what it would touch, without saving anything: changed features, interface dimensions, stability, fit yield, which outputs it would invalidate. |
 | [`commit_change`](#commit_change) | changes | Save a change as a new revision (history is never rewritten). |
@@ -504,7 +504,8 @@ wall", "80 x 60 x 20 mm", "M6 thread", "two-part", "Ø30 bore"); add what words 
 [{"kind": "bolt_circle", "count": 4, "hole_d": 5.2, "circle_d": 60}] with kind bbox (size [x, y, z]),
 volume (mm3, op), part_count (count), face_count (count, of), hole_count (count, d), cylinder (d, of
 any|boss|bore), bolt_circle, pattern (count, pitch, hole_d), min_wall (t), thread (major, pitch); each may
-carry tol (mm; 0.1 when not given, said to be assumed), axis and feature (the feature that must meet it).
+carry feature (the feature that must meet it) and, but for the counts, tol (mm; 0.1 when not given, said to be
+assumed); extent, hole_count and cylinder take axis. A key the kind does not read is refused by name.
 Returns contract.assertions and contract.audit: what is missing, conflicting or impossible in the numbers
 themselves (arithmetic, nothing measured). When audit.ask is there, put it to the person once with ask_user
 before any code; a brief with conflicting or impossible numbers cannot be planned or built from.
@@ -609,6 +610,8 @@ something beautiful, at least twice.
 All of it is heuristic evidence: numbers to prompt a look, not a verdict. Records one critique pass for the
 head revision (with your notes: what you saw, what you will change); a briefed or planned design cannot be
 released before its head revision has one.
+The first pass in a session is whole; a later pass on the same design says only what changed since the last
+one ("since_last_pass" names what did not and the get_result call for the whole pass). full=true: whole.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -617,6 +620,7 @@ released before its head revision has one.
 | `reads_as` | string |  |
 | `product_class` | string |  |
 | `aesthetic` | object \| null |  |
+| `full` | boolean |  |
 
 ### `design_rules`
 
@@ -1105,12 +1109,15 @@ recipe the design's own code (verified to build the same solid).
 
 *Read-only.*
 
-Get a project's state: current revision with every parameter and its provenance, output status (current/stale/failed/missing),
-checks, fit model, next best actions, simulated slice, file paths, release gate and bench link.
+Get a project's state: current revision with its parameters and their provenance, output status
+(current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate
+and bench link. A design with many parameters lists the first 24 (those changed from their default or given a
+source first); "parameters_more" names the get_result call that reads them all. full=true lists every one.
 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
+| `full` | boolean |  |
 
 ### `verify`
 

@@ -26,6 +26,9 @@ from . import dxf as dxfmod
 from . import geom2d
 
 PROCESSES = ("cut_laser", "cut_waterjet", "cut_router")
+# what a cut-file check reads from options (measure, the rule tables' `options`, rules.evaluate's overrides); any other
+# key is refused (form/sheet cut_check, form/argcheck/analysis.py)
+OPTION_KEYS = ("t", "units", "tol", "material", "overrides")
 ALIASES = {"laser": "cut_laser", "waterjet": "cut_waterjet", "router": "cut_router", "cnc_router": "cut_router",
            "plasma": "cut_laser"}
 TINY_LIST = 1.0           # segments shorter than this are listed (the rule's own threshold judges them)

@@ -72,6 +72,20 @@ def board_key(board: dict) -> str:
     return H("board", VERSION, json.dumps(board, sort_keys=True, default=str))
 
 
+def check_refs(board: dict, heights: dict | None, connectors: dict | None, faces: dict | None) -> None:
+    """heights=, connectors= and faces= name parts of this board. A reference it does not have was dropped (a height
+    "not used", an override never applied) while the import read as done (audit 2026-12-04): refused, naming it."""
+    refs = {c["ref"] for c in board["components"]}
+    for where, given in (("heights", heights), ("connectors", connectors), ("faces", faces)):
+        bad = [k for k in (given or {}) if k not in refs]
+        if bad:
+            from ..strict import _closest
+            raise _err(f"{where}: {', '.join(map(repr, bad))} {'is not a part' if len(bad) == 1 else 'are not parts'} "
+                       "of this board; nothing was imported.",
+                       "References on the board: " + ", ".join(_closest(bad[0], refs)[:12])
+                       + (" …" if len(refs) > 12 else "") + ".")
+
+
 def _apply(board: dict, heights: dict | None, connectors: dict | None, height_source: str) -> list:
     notes = []
     if connectors:
@@ -120,6 +134,7 @@ def import_board(st, file: str, project: str | None = None, name: str = "", step
         if prev and prev.get("origin") and board["format"] == prev.get("format"):
             # the same frame as before (where the old board's centre was), so a moved part reads as moved
             board = read(src, origin=prev["origin"])
+    check_refs(board, heights, connectors, faces)
     step_path = Path(step).expanduser().resolve() if step else None
     tmp_step = None
     asked = use_kicad_step

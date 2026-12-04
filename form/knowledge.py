@@ -30,6 +30,7 @@ from pathlib import Path
 KINDS = ("note", "decision", "question", "measurement", "reference")
 EVIDENCE = ("specified", "assumed", "measured")
 SOURCES = ("person", "agent", "conversation", "document", "link", "standard", "file")
+SOURCE_KEYS = ("type", "ref", "quote", "conversation", "page")      # a note's source={...}; _source reads these
 MAX_TEXT = 2000
 MAX_NOTES = 500
 MAX_FILE = 50_000_000
@@ -113,7 +114,7 @@ def _source(source, by: str) -> dict:
     if kind not in SOURCES:
         raise KnowledgeError(f"Unknown source type “{kind}”.", "Use " + ", ".join(SOURCES) + ".")
     out = {"type": kind}
-    for k in ("ref", "quote", "conversation", "page"):
+    for k in SOURCE_KEYS[1:]:
         if s.get(k):
             out[k] = str(s[k])[:400]
     return out

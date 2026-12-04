@@ -180,7 +180,7 @@ class BridgeGameBuild(unittest.TestCase):
         from form.app.bridge import Bridge
         b = Bridge("127.0.0.1", 9, tempfile.mkdtemp(), "test")
         started = []
-        b.pool = type("Pool", (), {"start": lambda _self, call: started.append(call)})()
+        b.pool = b.quick = type("Pool", (), {"start": lambda _self, call: started.append(call)})()   # both lanes
         return b, started
 
     def test_game_build_waits_longer_than_the_pipeline(self):

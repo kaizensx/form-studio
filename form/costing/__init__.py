@@ -57,7 +57,18 @@ def clean_quantities(q) -> list:
         q = [q]
     if isinstance(q, str):
         q = [x for x in q.replace(";", ",").split(",") if x.strip()]
-    out = sorted({int(float(x)) for x in q})
+    out = set()
+    for x in q:
+        try:
+            f = float(x)
+        except (TypeError, ValueError):
+            raise _err(f"quantities: {x!r} is not a number; nothing was costed.",
+                       "Quantities are whole numbers from 1 to 100,000,000, e.g. [1, 100, 1000].") from None
+        if not math.isfinite(f) or f != int(f):
+            raise _err(f"quantities: {x!r} is not a whole number; nothing was costed.",
+                       "Quantities are whole numbers from 1 to 100,000,000, e.g. [1, 100, 1000].")
+        out.add(int(f))
+    out = sorted(out)
     if not out or out[0] < 1 or out[-1] > 10 ** 8 or len(out) > 40:
         raise _err("Quantities are whole numbers from 1 to 100,000,000 (at most 40 of them).")
     return out

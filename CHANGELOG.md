@@ -31,6 +31,17 @@
 ### Mass by the design's material everywhere
 
 - Make it lighter and inverse design no longer weigh a part at PLA's 1.24 g/cm³ when no material is set. Inverse design uses the study's or the design's material and refuses a search on `mass_g`, `solid_mass_g` or `cost` without one (set_appearance first, or search on `volume_cm3`). Make it lighter uses the design's material, else the slicer's filament preset; with neither it ranks candidates by volume, shows no grams and asks for the material. The kernel's batch evaluation no longer returns a fixed-density mass at all.
+### Every argument is read strictly, at the door
+
+- Every tool's objects, lists and choices are checked before anything opens (form/argcheck): a key, value or list element a tool would not use is refused by name with the accepted ones, closest first. tests/test_no_silent_keys.py probes every such argument of every tool and runs with no expected failures; names only a design knows (parameters, parts, joints) are refused by the tool itself and probed on a real design.
+- `get_project` lists at most 24 parameters, the ones changed from their default or given a source first; `parameters_more` names the get_result call for the rest (`full=true` lists all). A 252-parameter design's result went from 7,879 to 2,257 characters (compact JSON, measured).
+- A second `critique` of the same design in a session says only what changed since the last pass (metrics and aesthetic scores entry by entry); `since_last_pass` names what did not and the get_result call for the whole pass (`full=true`: whole).
+
+- STEP AP242 PMI: a datum that no tolerance references now passes its read-back check. OCCT writes it (datum feature on its face, then the datum), but its reader brings a datum in only through a tolerance's datum system, so `export_pmi` said "not in the file" for a datum that was there. The check now reads such a datum from the file's own STEP entities, with its face.
+
+### A design opens promptly while background work runs
+
+- The reads that open a design (the studio, the design's state and view, its Bench and refine changes) and the job and activity polls have their own lane of request threads in the app. They waited behind reads the kernel answers only after the running jobs (analysis maps, mass, drawings): with 20 Bench jobs running, a design took 8.7 to 11.3 s to open with a 4-vCPU computer's 8 request threads; now 0.08 to 0.15 s.
 
 ### Strength, cost and sheet metal say what they used
 
@@ -77,6 +88,7 @@
 - When automatic refinement is turned on, it is stricter: features the design gives no role stay exactly as written, it never adds button pads, a recessed panel, a parting line or material colours, and a change that breaks a requirement of the brief is taken out before anything lands.
 - No house look: a refinement style is used only when you or the brief name one (`style=`); a phone holder or a spoon rest is no longer treated as a "clean consumer" product.
 - `create_design(refine=)` now defaults to "off"; "on" turns automatic refinement on for that one design.
+- Proposal pictures are drawn in the design's colours, as the viewport shows them: the colour you set, else the design's material zones, else the material's colour. A "Material zones" proposal is drawn in the zones it proposes, so its picture shows the change; it was drawn in the plain feature palette, like the design without it. The legend's swatches follow. docs/CREATION_BENCH.md says how the bench relates to proposals and the stricter automatic mode.
 ### Agents read every result whole
 
 - A long tool result no longer turns into "saved to a file" that the agent cannot read. Results are compact JSON, and one over 20,000 characters comes back as a summary that leads with its verdicts, states and numbers; every shortened list or text names the new get_result(id, path=) call that reads it, a page at a time. A motion study, a drawing check or a plan keeps its headline, its PASS and FAIL counts and every plan step, so the agent quotes them instead of working them out. Guides, design sources and exemplars get 40,000 characters.

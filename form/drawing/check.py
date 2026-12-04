@@ -187,9 +187,15 @@ def rows_from_pdf(info: dict) -> tuple[list, str | None, list]:
     return rows, general, pages
 
 
+# what a row the agent read may say; any other key is refused (form/argcheck/analysis.py reads the same list)
+AGENT_ROW_KEYS = ("text", "value", "page", "box", "unsure", "kind")
+
+
 def rows_from_agent(rows: list) -> list:
+    from ..strict import strict_keys
     out = []
-    for r in rows or []:
+    for i, r in enumerate(rows or []):
+        r = strict_keys(r, AGENT_ROW_KEYS, f"rows[{i}]")
         txt = str(r.get("text") or r.get("value") or "")
         p = parse(txt) if txt else None
         row = {"text": txt, "read": "agent", "page": int(r.get("page", 1)), "box_frac": r.get("box"),

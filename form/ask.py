@@ -29,6 +29,7 @@ KINDS = ("question", "confirm", "measure")
 METHODS = ("calipers", "ruler", "tape", "estimate")      # how a measurement was taken; the choices of a "measure" card
 SHAPES = ("box", "cylinder", "hole", "gap", "thickness")
 AXES = ("x", "y", "z", "d")
+DIAGRAM_KEYS = ("shape", "axis")          # ask_measurement diagram={...}
 QID_RE = re.compile(r"[0-9a-f]{10}")
 
 
@@ -77,6 +78,9 @@ def measure_question(question_text: str, project: str, param: str, where: str = 
             raise AskError("tolerance_mm must be greater than 0.")
     dia = None
     if diagram:
+        if isinstance(diagram, dict) and any(k not in DIAGRAM_KEYS for k in diagram):
+            raise AskError(f"diagram: unknown key(s) {', '.join(repr(k) for k in diagram if k not in DIAGRAM_KEYS)}; "
+                           f"accepted keys: {', '.join(DIAGRAM_KEYS)}.")
         if not isinstance(diagram, dict) or diagram.get("shape") not in SHAPES or diagram.get("axis", "x") not in AXES:
             raise AskError(f"diagram is {{\"shape\": {' | '.join(SHAPES)}, \"axis\": {' | '.join(AXES)}}}.")
         dia = {"shape": diagram["shape"], "axis": diagram.get("axis", "x")}

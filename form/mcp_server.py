@@ -652,6 +652,8 @@ def _explained(fn):
         token = _CALL.set(f"{name}:{digest}")
         _agent_on(args.get("project"))
         try:
+            from . import argcheck                  # dicts, lists and choices read strictly before anything opens
+            argcheck.run(name, args)
             return await fn(*a, **kw)
         except Exception as e:
             from mcp.server.mcpserver.exceptions import MCPServerError
@@ -1048,7 +1050,8 @@ def build() -> MCPServer:
         [{"kind": "bolt_circle", "count": 4, "hole_d": 5.2, "circle_d": 60}] with kind bbox (size [x, y, z]),
         volume (mm3, op), part_count (count), face_count (count, of), hole_count (count, d), cylinder (d, of
         any|boss|bore), bolt_circle, pattern (count, pitch, hole_d), min_wall (t), thread (major, pitch); each may
-        carry tol (mm; 0.1 when not given, said to be assumed), axis and feature (the feature that must meet it).
+        carry feature (the feature that must meet it) and, but for the counts, tol (mm; 0.1 when not given, said to be
+        assumed); extent, hole_count and cylinder take axis. A key the kind does not read is refused by name.
         Returns contract.assertions and contract.audit: what is missing, conflicting or impossible in the numbers
         themselves (arithmetic, nothing measured). When audit.ask is there, put it to the person once with ask_user
         before any code; a brief with conflicting or impossible numbers cannot be planned or built from.
@@ -1199,7 +1202,7 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RW, structured_output=False)
     async def critique(project: str, notes: str = "", reads_as: str = "", product_class: str = "",
-                       aesthetic: dict[str, float] | None = None, ctx: Context = None) -> list:
+                       aesthetic: dict[str, float] | None = None, full: bool = False, ctx: Context = None) -> list:
         """Critique a design with close-ups and metrics. Stage 5: look closely and measure. Returns a close-up render of each feature, computed metrics (smallest
         fillet, sharp-edge fraction, symmetry, proportions, surface mix, sliver faces, planned features missing, folds
         in lofted skins, wall thickness by rays with break-through spots, silhouette kinks) and a checklist to answer
@@ -1214,7 +1217,9 @@ def build() -> MCPServer:
         something beautiful, at least twice.
         All of it is heuristic evidence: numbers to prompt a look, not a verdict. Records one critique pass for the
         head revision (with your notes: what you saw, what you will change); a briefed or planned design cannot be
-        released before its head revision has one."""
+        released before its head revision has one.
+        The first pass in a session is whole; a later pass on the same design says only what changed since the last
+        one ("since_last_pass" names what did not and the get_result call for the whole pass). full=true: whole."""
         st = studio()
         from . import critique as crit
         r = await _run(crit.run, st, project, notes, reads_as, product_class or None, aesthetic or None)
@@ -1222,7 +1227,11 @@ def build() -> MCPServer:
         out: list = []
         if r.get("closeups"):
             out.append(Image(path=r["closeups"]))
-        out.append(json.dumps({k: v for k, v in r.items() if k != "closeups"}, indent=1, default=str))
+        body = {k: v for k, v in r.items() if k != "closeups"}
+        from . import mcp_budget
+        body = mcp_budget.pass_delta(f"critique:{project}", body, full=full,
+                                     always=("project", "rev", "aesthetic_passes", "recorded", "next"))
+        out.append(json.dumps(body, separators=(",", ":"), ensure_ascii=False, default=str))
         return out
 
     @mcp.tool(annotations=RW)
@@ -2084,11 +2093,21 @@ def build() -> MCPServer:
         return await _run(digest, st, p["id"])
 
     @mcp.tool(annotations=RO)
-    async def get_project(project: str) -> dict:
-        """Get a project's state: current revision with every parameter and its provenance, output status (current/stale/failed/missing),
-        checks, fit model, next best actions, simulated slice, file paths, release gate and bench link."""
+    async def get_project(project: str, full: bool = False) -> dict:
+        """Get a project's state: current revision with its parameters and their provenance, output status
+        (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate
+        and bench link. A design with many parameters lists the first 24 (those changed from their default or given a
+        source first); "parameters_more" names the get_result call that reads them all. full=true lists every one."""
         st = studio()
-        return await _run(digest, st, project)
+        d = await _run(digest, st, project)
+        if full:
+            return d
+        from . import mcp_budget
+        from .digest import PARAMS_SHOWN, compact_parameters
+        if len(d.get("parameters") or {}) <= PARAMS_SHOWN:
+            return d
+        rid = mcp_budget.keep(d)
+        return await _run(compact_parameters, st, project, d, f"get_result(id='{rid}', path='parameters')")
 
     @mcp.tool(annotations=RW)
     async def verify(project: str, wait_s: float = 90.0) -> dict:
@@ -2230,6 +2249,10 @@ def build() -> MCPServer:
                 title = f"{p['name']} - r{p['head']:02d} up to {lab} (rollback, not saved)"
                 key = "upto-" + H(st.rid(p), upto)
             elif values:
+                unknown = [k for k in values if k not in st.rev(p)["values"]]
+                if unknown:                              # a draft value the design does not read: refused, not drawn
+                    from .studio import unknown_params
+                    raise unknown_params(unknown, st.rev(p)["values"])
                 draft = {**st.rev(p)["values"], **{k: float(x) for k, x in values.items()}}
                 title, key = f"{p['name']} - r{p['head']:02d} + DRAFT (not saved)", "pv-" + H(st.rid(p), draft)
             else:
@@ -2287,6 +2310,10 @@ def build() -> MCPServer:
                 info = anim.turntable(st, p, out, frames=max(12, min(frames, 72)))
             elif kind == "morph":
                 a = st.rev(p, from_rev)["values"]
+                unknown = [k for k in (to_values or {}) if k not in a]
+                if unknown:                              # a value the design does not read: refused, never dropped
+                    from .studio import unknown_params
+                    raise unknown_params(unknown, a)
                 if to_values:
                     b = {**a, **{k: float(v) for k, v in to_values.items()}}
                 elif to_rev:

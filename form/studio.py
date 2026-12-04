@@ -269,9 +269,12 @@ def _initial_provenance(param) -> dict:
 def unknown_params(unknown, valid) -> StudioError:
     """The refusal for parameter keys a design does not have: it names the keys it does have, and the call that
     lists them (describe_recipe knows only the built-in recipes, not a design written as code)."""
+    import difflib
     keys = sorted(valid)
     shown = ", ".join(keys[:40]) + (f" and {len(keys) - 40} more" if len(keys) > 40 else "")
-    return StudioError("Unknown parameter(s): " + ", ".join(map(str, unknown)) + "."
+    near = {str(u): difflib.get_close_matches(str(u), keys, n=1, cutoff=0.5) for u in unknown}
+    return StudioError("Unknown parameter(s): " + ", ".join(str(u) + (f" (did you mean {near[str(u)][0]!r}?)"
+                                                                     if near[str(u)] else "") for u in unknown) + "."
                        + (f" This design's parameters: {shown}." if keys else " This design has no parameters."),
                        "get_project lists every parameter with its range (MCP), or `form state <project>` (CLI).",
                        params=list(map(str, unknown)))
@@ -1170,6 +1173,10 @@ class Studio:
                 values = {**lifted, **(values or {})}
         rid = self._load_design(source, language)
         new = self.recipes[rid]
+        declared = [q.key for q in new.params]
+        unknown = [k for k in (values or {}) if k not in declared]
+        if unknown:                                   # refused before the build: a value the new source does not read
+            raise unknown_params(unknown, declared)
         # The build runs outside the project lock (it can take minutes), so a rename or a note is never held up by
         # it; the lock is taken only to check that the head is still the one this source was built on, and to save.
         p = self.load(p["id"])

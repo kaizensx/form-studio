@@ -1299,14 +1299,66 @@ def _measured(base: Evaluation, cand: Evaluation) -> dict:
     return out
 
 
+CLAY = "#d8d3c8"                   # the viewport's colour for a feature with no look (Viewport.qml partColor)
+
+
+def _hex_rgb(c) -> tuple | None:
+    c = str(c or "")
+    if len(c) != 7 or c[0] != "#":
+        return None
+    try:
+        return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+    except ValueError:
+        return None
+
+
+def with_looks(view: dict, p: dict, highlight: str | None = None) -> dict:
+    """The view with each feature painted as the app's viewport draws it (Store.qml look()): a colour the person set
+    for the part, else the design's colour, else the feature's look from the source's appearance() zones (and the
+    looks its mesh textures imply: view["looks"], form/kernel.py), else the material's colour; a feature with none of
+    them is clay. The looks come from the source the view was built from, so a proposal that changes the material
+    zones is drawn in the zones it proposes, not the head's. A view with no colour anywhere is returned unchanged (the
+    picture keeps its feature palette), and the highlighted feature keeps its signal colour."""
+    import base64
+
+    import numpy as np
+
+    from .. import materials
+    looks = view.get("looks") or {}
+    a = materials.appearance(p)
+    mat_col = lambda m: (materials.info(materials._key(m)) or {}).get("color") if m else None  # noqa: E731
+
+    def colour(part: str, feature: str):
+        own = (a["parts"].get(part) or {}) if part else {}
+        return (own.get("color") or a.get("color") or (looks.get(feature) or {}).get("color")
+                or mat_col(own.get("material")) or mat_col(a.get("material")))
+
+    meshes = view.get("mesh") or []
+    if not any(colour(m.get("part") or "", m.get("feature")) for m in meshes):
+        return view
+    out = []
+    for m in meshes:
+        rgb = None if m.get("colors") or (highlight and m.get("feature") == highlight) else \
+            _hex_rgb(colour(m.get("part") or "", m.get("feature")) or CLAY)
+        if rgb is None:
+            out.append(m)
+            continue
+        n = len(base64.b64decode(m["positions"])) // 12
+        cols = np.tile(np.array([*rgb, 255], dtype=np.uint8), (n, 1))
+        out.append({**m, "colors": base64.b64encode(cols.tobytes()).decode()})
+    return {**view, "mesh": out}
+
+
 def _render(st, p: dict, source: str, highlight: str | None, title: str, path) -> str | None:
-    """A PNG of a source built with the head's values (the change picked out), or None when it cannot be drawn."""
+    """A PNG of a source built with the head's values (the change picked out), drawn in the source's own appearance
+    (with_looks: a material proposal shows the zones it proposes), or None when it cannot be drawn."""
     from .. import render as rendering
     try:
         rid, rec, full, key = _built(st, p, source)
         v = st._k("view", key=key, recipe_id=rid, values=full, tol=0.1, p=p, timeout=180)
         feats = [{"id": f.id, "label": f.label} for f in getattr(rec, "features", None) or []]
         hl = highlight if highlight in {f["id"] for f in feats} else None
+        v = with_looks(v, p, hl)
         png = rendering.render_png(v, feats, "iso", hl, size=(640, 460), title=title)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(png)

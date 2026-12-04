@@ -193,12 +193,20 @@ def profile(st, p: dict, kerf: float = 0.0, label: str | None = None, rev: int |
 
 # ---- checks --------------------------------------------------------------------------------------------------
 
+def cut_check_keys(file: bool) -> tuple:
+    """The options cut_file_check reads: a DXF's check options, and for a design's own part also the unfold's
+    (OPTION_KEYS) and a profile's kerf."""
+    from . import cutcheck
+    return tuple(cutcheck.OPTION_KEYS) if file else tuple(dict.fromkeys(cutcheck.OPTION_KEYS + OPTION_KEYS + ("kerf",)))
+
+
 def cut_check(path: str | None = None, process: str = "cut_laser", options: dict | None = None, st=None, p=None,
               rev: int | None = None, kind: str = "auto") -> dict:
     """The cut-file check of a DXF file, or of a design's own flat pattern or profile (written to DXF and read
     back, so the file a shop would get is the thing checked)."""
+    from ..strict import strict_keys
     from . import cutcheck
-    o = dict(options or {})
+    o = strict_keys(options, cut_check_keys(bool(path)), "cut_file_check options")
     if path:
         return cutcheck.check_file(path, process, o)
     if st is None or p is None:
