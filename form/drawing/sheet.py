@@ -161,6 +161,8 @@ def label(spec: dict, fits: dict) -> str:
             t = f"{spec['count']}× {t}"
     else:
         t = fmt(v, n)
+    if spec.get("basic"):                    # theoretically exact: boxed when drawn, never toleranced
+        return t
     if f:
         t += f" {f['class']} ({_dev(f['upper_um'])}/{_dev(f['lower_um'])})"
     elif spec.get("_tol"):                   # a tolerance stated for this one size
@@ -291,10 +293,13 @@ def _draw_linear(d: Dim, horiz: bool, sign: float):
         t = S.text((off - 1.0, d.text_center), d.text, TH, "middle", "baseline", 90, lay)
         d.line_boxes.append([off - 0.3, a, off + 0.3, b])
     nodes.append(t)
+    if d.spec.get("basic"):                  # a basic dimension: its value in a box (ISO 1101, ASME Y14.5)
+        b = S.text_box(t, 0.8)
+        nodes.append(S.polyline([(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])], lay, closed=True))
     # replaced, not appended: margins() lays each side out once with the view at the sheet origin, and a box left
     # from that pass sits at the model's own coordinates; for a part not centred on the origin those stale boxes
     # collided with each other and the scale search fell through to the smallest scale (1:200)
-    d.text_boxes = [S.text_box(t, 0.4)]
+    d.text_boxes = [S.text_box(t, 1.2 if d.spec.get("basic") else 0.4)]
     d.nodes = nodes
     # every drawn line (extensions, the line under text set outside) keeps frames and symbols away
     d.line_boxes = [S.bbox(n) for n in nodes if n["kind"] == "line"]
@@ -383,7 +388,7 @@ def _leader(d: Dim, center, rad, occupied, region, avoid, texts=None, angles=Non
     t = S.text(((sx + tw / 2) if right else (sx - tw / 2), ey + 1.0), d.text, TH, "middle", "baseline", 0, "dimension")
     nodes.append(t)
     d.nodes = nodes
-    d.text_boxes = [S.text_box(t, 0.4)]
+    d.text_boxes = [S.text_box(t, 1.2 if d.spec.get("basic") else 0.4)]
     d.line_boxes = [[min(tip[0], ex), min(tip[1], ey), max(tip[0], ex), max(tip[1], ey)]]
     return True
 
@@ -720,6 +725,8 @@ def importance(spec: dict) -> tuple:
     k = spec["kind"]
     if spec.get("param"):
         rank = 0
+    elif spec.get("basic"):                  # locates a toleranced feature: the frame means nothing without it
+        rank = 2
     elif k == "linear" and (spec.get("overall") or str(spec["id"]).startswith("ext_")):
         rank = 1
     elif k == "diameter" and spec.get("inner") and (spec.get("count") or 1) > 1:
@@ -962,7 +969,7 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
         meta = {"candidate": sp["id"], "kind": sp["kind"], "axis": sp.get("axis"), "value": sp["value"],
                 "param": sp.get("param"), "binding": sp.get("binding"), "feature": (sp.get("features") or [None])[0],
                 "features": sp.get("features", []), "faces": sp.get("faces", []), "view": d.view.name,
-                "text": d.text, "mode": sp.get("mode")}
+                "text": d.text, "mode": sp.get("mode"), **({"basic": True, "datum": sp.get("datum")} if sp.get("basic") else {})}
         if sp["id"] in fits or (sp.get("param") and sp["param"] in fits):
             meta["fit"] = fits.get(sp["id"]) or fits.get(sp["param"])
         if sp.get("_thread"):
@@ -979,7 +986,9 @@ def compose(raw: dict, plan: list, annotations: dict, title: dict, sheet: str = 
     # datums, frames and surface symbols where a view shows their face edge-on
     for kind in ("datum", "gdt", "surface"):
         for a in annotations.get(kind, []):
-            g = _annotate(a, kind, views, occupied + lines, region, vboxes, occupied)
+            g = _attach_to_size(a, dims, occupied + lines, region, vboxes) if kind == "gdt" else None
+            if g is None:
+                g = _annotate(a, kind, views, occupied + lines, region, vboxes, occupied)
             if g is None:
                 unplaced.append(a.get("id") or a.get("letter"))
                 continue
@@ -1064,6 +1073,37 @@ def _annotate(a, kind, views, occupied, region, vboxes, texts=()):
         g["meta"]["leader"] = [S.P(near), S.P(foot)]
         g["meta"]["box"] = b
         return g
+    return None
+
+
+def _attach_to_size(a, dims, occupied, region, vboxes):
+    """A frame on a feature of size (a hole, a bore, a boss) goes right under the size's own callout (ISO 1101
+    fig. "tolerance frame attached to the dimension"; ASME Y14.5 the same), so it reads as that feature's and
+    floats on no edge. None when the frame has no size callout or no free room beside it."""
+    faces = set(a.get("faces") or [])
+    if not faces:
+        return None
+    for d in dims:
+        sp = d.spec
+        if sp.get("kind") not in ("diameter",) or not (faces & set(sp.get("faces") or [])) or not d.text_boxes or \
+                getattr(d, "failed", False) or not d.nodes:
+            continue
+        tb = d.text_boxes[0]
+        g0 = G.frame(a, (0, 0), STD.TEXT_H["dimension"], f"gdt_{a.get('id', '')}",
+                     {"faces": a.get("faces"), "view": d.view.name, "attached_to": f"dim_{sp['id']}"})
+        w, h = g0["bbox"][2] - g0["bbox"][0], g0["bbox"][3] - g0["bbox"][1]
+        others = [o for o in occupied if not (abs(o[0] - tb[0]) < 1e-6 and abs(o[1] - tb[1]) < 1e-6)]
+        for (x0, y0) in ((tb[0], tb[1] - h - 0.6), (tb[0], tb[3] + 0.6), (tb[2] - w, tb[1] - h - 0.6),
+                         (tb[2] - w, tb[3] + 0.6)):
+            box = [x0, y0, x0 + w, y0 + h]
+            if box[0] < region[0] or box[2] > region[2] or box[1] < region[1] or box[3] > region[3]:
+                continue
+            if any(S.overlap(box, o, 0.5) for o in others) or any(S.overlap(box, vb, 0.3) for vb in vboxes):
+                continue
+            g = _translate(g0, x0 - g0["bbox"][0], y0 - g0["bbox"][1])
+            g["bbox"] = S.bbox(g)
+            g["meta"]["box"] = g["bbox"]
+            return g
     return None
 
 

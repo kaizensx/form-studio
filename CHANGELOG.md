@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Drawings whose position tolerances are defined
+
+- A position frame's feature gets boxed basic dimensions from the frame's planar datums (the bore of the head-to-head bearing housing: 30 from B and 20 from C; its holes 10 and 50 from B), and the toleranced pitch (40 ±0.3) and location sizes of that feature, which conflicted with the frame, are gone. One basic dimension serves features on the same line. The report's `basic` names what was located from which datum, and what could not be.
+- The frame of a hole, bore or boss hangs directly under its size callout, where it reads as that feature's, instead of floating on a hidden edge with a long leader.
+- A section is never named with a datum's letter (the section A–A beside datum A); repeated notes are written once ("Unless stated, Ra 3.2" after "Surface finish Ra 3.2 unless stated"); a "Material:" note fills an empty title block; a note says boxed dimensions are theoretically exact.
+
 ### CAM programs that cut what the model has, and nothing under the vise
 
 - The design's own chamfers are cut: a chamfer mill whose cone lies on the chamfer faces runs round them with its tip just below the lower edge, so a modelled 1 mm chamfer is cut to the model. It used to be refused ("no edge with room for the tool") and left as leftover; the head-to-head mounting plate shipped without it. A chamfer mill is picked for them without a `chamfer` width, and a plan without one says the chamfers are left.

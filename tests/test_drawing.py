@@ -247,6 +247,46 @@ class Placement(unittest.TestCase):
         s = s - Pos(0, 0, 10) * Box(30, 8, 8)
         self.check(s, [], {})
 
+    def test_a_position_frame_gets_basic_dimensions_from_its_datums(self):
+        # the head-to-head bearing housing: position frames on the bore and the holes to A|B|C had no boxed
+        # locating dimensions (the bore located by symmetry, the holes by a ±0.3 pitch), and the frames floated
+        # on hidden edges
+        from build123d import Box, Cylinder, Pos
+        s = Box(60, 40, 30) - Cylinder(11, 40)
+        for x in (-20, 20):
+            s = s - Pos(x, 0, 0) * Cylinder(2.75, 40)
+        spec = {"datums": [{"letter": "A", "at": {"normal": [0, 0, -1]}}, {"letter": "B", "at": {"normal": [-1, 0, 0]}},
+                           {"letter": "C", "at": {"normal": [0, -1, 0]}}],
+                "gdt": [{"type": "flatness", "value": 0.02, "at": {"normal": [0, 0, -1]}},
+                        {"type": "position", "value": 0.03, "diameter": True, "datums": ["A", "B", "C"],
+                         "at": {"cylinder": True, "d": 22}},
+                        {"type": "position", "value": 0.2, "diameter": True, "datums": ["A", "B", "C"],
+                         "at": {"cylinder": True, "d": 5.5}}],
+                "fits": [{"class": "H7", "at": {"cylinder": True, "d": 22}}], "general": "m",
+                "notes": ["Material: aluminium 6082-T6", "Surface finish Ra 3.2 unless stated", "Unless stated, Ra 3.2"]}
+        made = self.check(s, [], {}, spec, sheets=(("A3", "first"),))
+        rep = made["report"]
+        basic = sorted((d["axis"], round(d["value"], 3)) for d in made["plan"] if d.get("basic"))
+        self.assertEqual(basic, [("x", 10.0), ("x", 30.0), ("x", 50.0), ("y", 20.0)])   # one 20 serves both rows
+        self.assertFalse([d for d in made["plan"] if d["kind"] in ("pitch", "location") and not d.get("basic")])
+        self.assertTrue(all(not r["missing"] for r in rep["basic"]), rep["basic"])
+        shown = {d["id"]: d for d in rep["dimensions"]}
+        boxed = [d for d in shown.values() if d["tolerance"]["kind"] == "basic"]
+        self.assertEqual(len(boxed), 4)
+        self.assertTrue(all("±" not in d["text"] for d in boxed))
+        for g in scene.groups(made["sheet"], "dimension"):
+            if g["meta"].get("basic"):                       # the value in a box
+                self.assertTrue(any(c["kind"] == "polyline" and c.get("closed") for c in g["children"]), g["id"])
+        frames = {g["meta"].get("attached_to") for g in scene.groups(made["sheet"], "gdt")}
+        self.assertTrue({"dim_d_z_11_in", "dim_d_z_2.75_in"} <= frames, frames)
+        self.assertEqual(len([g for g in scene.groups(made["sheet"], "datum")]), 3)
+        notes = [g["meta"]["text"] for g in scene.groups(made["sheet"], "note")]
+        self.assertEqual(sum("3.2" in n for n in notes), 1, notes)
+        self.assertTrue(any("theoretically exact" in n for n in notes))
+        tb = scene.groups(made["sheet"], "title")[0]
+        self.assertEqual(tb["meta"]["fields"].get("material"), "aluminium 6082-T6")
+        self.assertNotIn("A", [g["meta"].get("view", "")[-1:] for g in scene.groups(made["sheet"], "section")])
+
     def test_title_block_says_nothing_it_does_not_know(self):
         from build123d import Box
         made = self.check(Box(30, 20, 10), [], {}, sheets=(("A4", "first"),))

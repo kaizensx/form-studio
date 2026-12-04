@@ -296,3 +296,58 @@ def choose(cands: list, rows: list, holes_mode: str = "baseline") -> list[dict]:
                                 "features": c["features"], "param": None, "binding": "model", "mode": holes_mode})
                 prev = x
     return out
+
+
+POSITIONAL = ("position", "concentricity", "coaxiality", "symmetry")
+
+
+def basic_locations(plan: list, cands: list, gdt: list, datums: list, planes: list) -> list[dict]:
+    """Theoretically exact (basic, boxed) dimensions for every feature a position tolerance controls (ISO 1101,
+    ASME Y14.5): each axis of the feature located from each planar datum of its frame that is not square to it, in
+    place of the toleranced location and pitch dimensions of that feature, which would conflict with the frame.
+    Changes `plan` in place; returns one row per frame: what was located from which datum, and what could not be."""
+    level = {p["face"]: p for p in planes}
+    dat = {d["letter"]: d for d in datums}
+    report = []
+    for g in gdt:
+        if g.get("type") not in POSITIONAL:
+            continue
+        faces = set(g.get("faces") or [])
+        c = next((c for c in cands if c["kind"] == "diameter" and faces & set(c.get("faces") or [])), None)
+        row = {"frame": g.get("id"), "type": g["type"], "feature": c["id"] if c else None, "located": [], "missing": []}
+        report.append(row)
+        if c is None:
+            row["missing"].append("no diameter on the drawing for the frame's faces")
+            continue
+        axes_done = set()
+        for letter in g.get("datums") or []:
+            d = dat.get(letter)
+            pl = next((level[f] for f in (d or {}).get("faces") or [] if f in level), None)
+            if pl is None or pl["axis"] == c["axis"] or pl["axis"] in axes_done:
+                continue                                   # a datum square to the axis orients, it does not locate
+            k2 = pl["axis"]
+            i2 = "xyz".index(k2)
+            axes_done.add(k2)
+            xs = sorted({round(u["at"][i2], 4) for u in c["cyls"]})
+            plan[:] = [q for q in plan if not (q.get("of") == c["id"] and q.get("axis") == k2
+                                               and q["kind"] in ("location", "pitch") and not q.get("basic"))]
+            at = float(pl["at"])
+            for x in xs:
+                v = round(abs(x - at), 4)
+                if v < EPS:
+                    row["located"].append({"axis": k2, "datum": letter, "value": 0.0, "on_datum": True})
+                    continue
+                bid = f"bas_{c['id']}_{k2}_{x:g}"
+                same = next((q for q in plan if q.get("basic") and q["axis"] == k2 and q.get("datum") == letter
+                             and abs(q["from"] - min(at, x)) < EPS and abs(q["to"] - max(at, x)) < EPS), None)
+                if same is not None:                       # another frame's feature on the same line: one dimension
+                    row["located"].append({"axis": k2, "datum": letter, "value": v, "id": same["id"]})
+                    continue
+                plan.append({"id": bid, "kind": "location", "axis": k2, "value": v, "from": min(at, x), "to": max(at, x),
+                             "of": c["id"], "view_axis": c["axis"], "faces": c["faces"], "features": c["features"],
+                             "param": None, "binding": "model", "basic": True, "datum": letter})
+                row["located"].append({"axis": k2, "datum": letter, "value": v, "id": bid})
+        for k2 in "xyz":
+            if k2 != c["axis"] and k2 not in axes_done:
+                row["missing"].append(f"no planar datum of the frame locates it along {k2}")
+    return report

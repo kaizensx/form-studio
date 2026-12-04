@@ -1088,7 +1088,11 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
   holes with the delta rule), checked against the published tables; ISO 2768 general tolerances by class.
 - **GD&T and surface texture, only where declared.** Feature control frames (ISO 1101 / ASME Y14.5), datum
   features (ISO 5459) and surface symbols (ISO 21920-1) from the design's `drawing(v)` method or the person's
-  `drawing(spec=...)`; a declaration that breaks the standard is refused with the reason.
+  `drawing(spec=...)`; a declaration that breaks the standard is refused with the reason. A position frame's
+  feature is located by boxed (basic, theoretically exact) dimensions from the frame's planar datums, in place of
+  toleranced pitch and location sizes that would conflict with it, and the frame hangs under the feature's size
+  callout; a section never takes a datum's letter, repeated notes are written once, and a "Material:" note fills
+  an empty title block.
 - **Files.** Vector PDF by Qt with the fonts embedded, SVG, DXF (one layer per line type), paper and night PNGs, and
   the sheet as a scene graph (`sheet.json`) for the app's sheet pane.
 - **STEP AP242 with semantic PMI.** The drawing's dimensions with their limits, datums and geometric tolerances on
