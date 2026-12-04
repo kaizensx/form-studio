@@ -1111,6 +1111,9 @@ def _textured_parts(model, face_part: list, ids: list, budget: int | None = None
     return out
 
 
+UNFOLD_S = 120.0          # seconds an export's texture may spend checking that it does not cross itself
+
+
 def _textured(model, budget):
     """The design's mesh textures applied to its tessellation (form/craft/meshtex.py), or None when it declares none.
     Cached on the model per triangle budget: (V, F, feature per triangle, info)."""
@@ -1126,8 +1129,12 @@ def _textured(model, budget):
         raise RecipeError(f"mesh_texture() raised {type(e).__name__}: {e}", "", "Fix mesh_texture() in the design source.")
     # an export carries the texture on a finer tessellation than the view: smooth surfaces between the texture's
     # features must not show the view mesh's facets in a photo or a print
-    faces = _fine_faces(model) if (specs and budget >= meshtex.EXPORT_BUDGET) else model["faces"]
-    cache[budget] = meshtex.apply_to_faces(faces, specs, budget) if specs else None
+    export = bool(specs) and budget >= meshtex.EXPORT_BUDGET
+    faces = _fine_faces(model) if export else model["faces"]
+    # an export's texture is checked for places where it would cross itself, and damped there (meshtex._unfold),
+    # within UNFOLD_S; the view's is not (it is drawn, not printed, and must come quickly)
+    cache[budget] = meshtex.apply_to_faces(faces, specs, budget, unfold=export,
+                                           deadline=time.monotonic() + UNFOLD_S if export else None) if specs else None
     return cache[budget]
 
 

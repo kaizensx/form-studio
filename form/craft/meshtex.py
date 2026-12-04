@@ -154,11 +154,106 @@ def _edges(F):
     return np.sort(E, axis=1)
 
 
-def split_long_edges(V, F, tag, active, max_edge: float, budget: int):
+class TooFine(ValueError):
+    """The texture needs more triangles than the budget allows at its resolution (est: the estimate)."""
+
+    def __init__(self, msg: str, est: int, budget: int, max_edge: float, coarsest: float):
+        super().__init__(msg)
+        self.est, self.budget, self.max_edge, self.coarsest = est, budget, max_edge, coarsest
+
+
+def estimate(V, F, active, max_edge: float) -> int:
+    """Triangles the mesh will have once the active area is split to max_edge: the inactive triangles as they are,
+    the active area in near-equilateral triangles of side max_edge (what split and flip tend to), with a margin
+    of 1.5 for the ones that come out smaller."""
+    A = np.linalg.norm(face_normals(V, F[active]), axis=1).sum() / 2 if np.any(active) else 0.0
+    per = math.sqrt(3) / 4 * max_edge * max_edge
+    return int(np.count_nonzero(~active) + max(np.count_nonzero(active), 1.5 * A / max(per, 1e-12)))
+
+
+def flip_flat(V, F, tag, active, rounds: int = 3, flat_deg: float = 1.0, zone=None):
+    """Lawson edge flips (to the Delaunay criterion: the two angles opposite an edge sum to over 180 degrees) between
+    two active triangles of the same feature that lie flat to within flat_deg, an independent set per round (each
+    triangle flips at most one edge). Flat pairs only, so the surface does not move; a flip never makes an edge that
+    exists already, and both new triangles keep the pair's facing, so the mesh stays closed and oriented. Splitting a
+    CAD tessellation's long slivers at their midpoints keeps them slivers; flipping turns them into near-equilateral
+    triangles, fewer and better (form/procmesh.py does the same inside B-rep faces). zone (default: active): the
+    triangles that may flip; a pair flips only when both are active or both are not, so a mask's border stays."""
+    nv = len(V)
+    cosf = math.cos(math.radians(flat_deg))
+    total = 0
+    for _ in range(rounds):
+        idx = np.nonzero(active if zone is None else zone)[0]
+        if len(idx) < 2:
+            break
+        G = F[idx]
+        m = len(idx)
+        src = G.T.reshape(-1)                               # half-edge h = side * m + local triangle
+        dst = G[:, [1, 2, 0]].T.reshape(-1)
+        opp = G[:, [2, 0, 1]].T.reshape(-1)
+        key = np.minimum(src, dst).astype(np.int64) * nv + np.maximum(src, dst)
+        order = np.argsort(key, kind="stable")
+        ks = key[order]
+        same = ks[1:] == ks[:-1]
+        k = np.nonzero(same)[0]
+        lone = np.ones(len(k), bool)                          # exactly two half-edges on the edge
+        lone &= ~np.r_[False, same][k]
+        lone &= ~np.r_[same, False][k + 1]
+        k = k[lone]
+        h1, h2 = order[k], order[k + 1]
+        t1, t2 = h1 % m, h2 % m
+        a, b, c, d = src[h1], dst[h1], opp[h1], opp[h2]
+        ok = ((dst[h2] == a) & (src[h2] == b) & (tag[idx[t1]] == tag[idx[t2]]) & (active[idx[t1]] == active[idx[t2]])
+              & (c != d))
+        h1, t1, t2, a, b, c, d = h1[ok], t1[ok], t2[ok], a[ok], b[ok], c[ok], d[ok]
+        if not len(t1):
+            break
+
+        def ang(p, u, w):
+            x, y = V[u] - V[p], V[w] - V[p]
+            cs = np.einsum("ij,ij->i", x, y) / np.maximum(np.linalg.norm(x, axis=1) * np.linalg.norm(y, axis=1), 1e-30)
+            return np.arccos(np.clip(cs, -1, 1))
+        gain = ang(c, a, b) + ang(d, a, b) - math.pi
+        n1 = np.cross(V[b] - V[a], V[c] - V[a])
+        n2 = np.cross(V[a] - V[b], V[d] - V[b])
+        l1, l2 = np.linalg.norm(n1, axis=1), np.linalg.norm(n2, axis=1)
+        flat = np.einsum("ij,ij->i", n1, n2) > cosf * l1 * l2
+        ok = (gain > 1e-4) & flat & (l1 > 0) & (l2 > 0)
+        # the new edge c-d must not exist already
+        ku = np.unique(ks)
+        kcd = np.minimum(c, d).astype(np.int64) * nv + np.maximum(c, d)
+        pos = np.minimum(np.searchsorted(ku, kcd), len(ku) - 1)
+        ok &= ku[pos] != kcd
+        # both new triangles (c, a, d) and (c, d, b) face the way the pair did
+        nref = n1 + n2
+        ok &= np.einsum("ij,ij->i", np.cross(V[a] - V[c], V[d] - V[c]), nref) > 0
+        ok &= np.einsum("ij,ij->i", np.cross(V[d] - V[c], V[b] - V[c]), nref) > 0
+        sel = np.nonzero(ok)[0]
+        if not len(sel):
+            break
+        g = gain[sel] + sel * 1e-12                           # distinct, so each triangle has one best edge
+        best = np.full(m, -np.inf)
+        np.maximum.at(best, t1[sel], g)
+        np.maximum.at(best, t2[sel], g)
+        pick = sel[(g >= best[t1[sel]]) & (g >= best[t2[sel]])]
+        use = np.bincount(np.r_[t1[pick], t2[pick]], minlength=m)
+        pick = pick[(use[t1[pick]] == 1) & (use[t2[pick]] == 1)]
+        if not len(pick):
+            break
+        F = F.copy()
+        F[idx[t1[pick]]] = np.stack([c[pick], a[pick], d[pick]], 1)
+        F[idx[t2[pick]]] = np.stack([c[pick], d[pick], b[pick]], 1)
+        total += len(pick)
+    return F, total
+
+
+def split_long_edges(V, F, tag, active, max_edge: float, budget: int, flips: bool = True):
     """Split every edge longer than max_edge that borders an active triangle (midpoint), repeatedly, keeping the mesh
     watertight (the decision is per edge, so both neighbours split it the same way). tag and active ride along with
-    each child triangle. Stops early at the triangle budget. Returns V, F, tag, active, reached (bool)."""
-    for _ in range(24):
+    each child triangle. Between rounds, flat active pairs are flipped to the Delaunay criterion (flip_flat), so long
+    slivers become well-shaped triangles instead of many thinner slivers. Stops before a round that would pass the
+    triangle budget. Returns V, F, tag, active, reached (bool)."""
+    for _ in range(40):
         n = len(F)
         E = _edges(F)
         key = E[:, 0].astype(np.int64) * len(V) + E[:, 1]
@@ -169,8 +264,11 @@ def split_long_edges(V, F, tag, active, max_edge: float, budget: int):
         np.logical_or.at(act_e, inv, np.tile(active, 3))
         split = act_e & (L > max_edge)
         if not split.any():
+            if flips:
+                F, _n = flip_flat(V, F, tag, active, zone=_near(F, active, len(V)))
             return V, F, tag, active, True
-        est = n + 3 * int(np.bincount(inv, minlength=len(uk))[split].sum() // 2 + split.sum())
+        # each split edge adds one triangle to each triangle it borders: exactly the incidences
+        est = n + int(np.bincount(inv, minlength=len(uk))[split].sum())
         if est > budget:
             return V, F, tag, active, False
         mid_id = -np.ones(len(uk), dtype=np.int64)
@@ -198,7 +296,17 @@ def split_long_edges(V, F, tag, active, max_edge: float, budget: int):
         s = code == 7; add(s, (v0, m0, m2), (m0, v1, m1), (m2, m1, v2), (m0, m1, m2))
         F = np.concatenate(out).astype(np.int64)
         tag, active = np.concatenate(otag), np.concatenate(oact)
+        if flips:
+            F, _n = flip_flat(V, F, tag, active, zone=_near(F, active, len(V)))
     return V, F, tag, active, True
+
+
+def _near(F, active, nv: int) -> np.ndarray:
+    """The active triangles and those touching them: the textured area and the ring that was split along its border
+    (the coarse side's split triangles are slivers until they flip too)."""
+    on = np.zeros(nv, bool)
+    on[F[active].reshape(-1)] = True
+    return on[F].any(axis=1)
 
 
 # ---- patterns -----------------------------------------------------------------------------------------------------
@@ -450,45 +558,126 @@ def _falloff(V, F, seeds: np.ndarray, radius: float, iters: int = 40):
     return d
 
 
-def apply(P: np.ndarray, T: np.ndarray, tri_feature: list | np.ndarray, specs: list, budget: int = EXPORT_BUDGET):
+def _mask(s: MeshTexture, V, F, cover, coarse: bool):
+    """The triangles a texture covers: the feature pick (cover), then the facing, box and angle masks. coarse=True
+    is the test before subdividing: a triangle is kept when it may hold covered area after splitting (its box meets
+    the region and is not wholly inside an exclude box); the exact test is on the split triangles' centres, so a
+    region cuts a long CAD triangle where it should instead of taking or dropping it whole."""
+    active = cover.copy()
+    if not active.any():
+        return active
+    tri = V[F]
+    tc = tri.mean(axis=1)
+    if s.facing == "out":
+        c = (tc[active].min(0) + tc[active].max(0)) / 2
+        active &= np.einsum("ij,ij->i", face_normals(V, F), tc - c) > 0
+    if s.region or s.exclude:
+        tlo, thi = tri.min(axis=1), tri.max(axis=1)
+        if s.region:
+            lo, hi = np.array(s.region[0]), np.array(s.region[1])
+            active &= (np.all((thi >= lo) & (tlo <= hi), axis=1) if coarse
+                       else np.all((tc >= lo) & (tc <= hi), axis=1))
+        for b in s.exclude:
+            lo, hi = np.array(b[0]), np.array(b[1])
+            active &= ~(np.all((tlo >= lo) & (thi <= hi), axis=1) if coarse
+                        else np.all((tc >= lo) & (tc <= hi), axis=1))
+    if s.skip_up_deg > 0 or s.skip_down_deg > 0:
+        up = np.asarray(s.up, float)
+        up = up / (np.linalg.norm(up) or 1.0)
+        fn0 = face_normals(V, F)
+        cz = (fn0 @ up) / np.maximum(np.linalg.norm(fn0, axis=1), 1e-12)
+        if s.skip_up_deg > 0:
+            active &= cz < math.cos(math.radians(s.skip_up_deg))
+        if s.skip_down_deg > 0:
+            active &= cz > -math.cos(math.radians(s.skip_down_deg))
+    return active
+
+
+def _vertex_ring(F, seeds: np.ndarray, rings: int) -> np.ndarray:
+    """The vertices within `rings` edges of the seed vertices (bool per vertex)."""
+    out = seeds.copy()
+    for _ in range(rings):
+        hit = out[F].any(axis=1)
+        out[F[hit].reshape(-1)] = True
+    return out
+
+
+def _unfold(V0, F, Nv, disp, moved_tri, radius: float, deadline: float | None, info: dict, kind: str):
+    """Damp the displacement where the textured surface crosses itself, until it does not: find the crossing
+    triangles (form/meshcross.py, only among the triangles that moved), and scale the displacement down around their
+    vertices with a smooth falloff over `radius` (half at the crossing, untouched at radius); after four rounds the
+    crossing places go back to the smooth surface. The smooth input does not cross itself, so this ends. A pattern
+    whose groove is steep next to a fold or a thin wall otherwise folds a triangle through its neighbour."""
+    from .. import meshcross
+    places, rounds = 0, 0
+    for k in range(6):
+        W = V0 + Nv * disp[:, None]
+        r = meshcross.crossing(W, F, subset=moved_tri, deadline=deadline)
+        if not r["complete"]:
+            info.setdefault("not_checked", []).append(f"{kind}: the self-intersection check ran out of time")
+            return W
+        pairs = r["pairs"]
+        if not len(pairs):
+            break
+        if k == 0:
+            places = int(len(pairs))
+        rounds += 1
+        seeds = np.zeros(len(V0), bool)
+        seeds[F[pairs.reshape(-1)].reshape(-1)] = True
+        if k >= 4:                                     # still crossing: the smooth surface there
+            disp[_vertex_ring(F, seeds, 1)] = 0.0
+            continue
+        d = _falloff(V0, F, seeds, radius)
+        disp *= 0.5 + 0.5 * _smooth(d / max(radius, 1e-9))
+    W = V0 + Nv * disp[:, None]
+    if places:
+        info.setdefault("unfolded", []).append({"kind": kind, "places": places, "rounds": rounds,
+                                                "how": "displacement damped where the surface crossed itself"})
+    return W
+
+
+def apply(P: np.ndarray, T: np.ndarray, tri_feature: list | np.ndarray, specs: list, budget: int = EXPORT_BUDGET,
+          strict: bool = False, unfold: bool | None = None, deadline: float | None = None, progress=None):
     """Texture a feature-tagged triangle soup. P (n, 3) float, T (m, 3) int, tri_feature: the feature id of each
-    triangle. Returns (V, F, tri_feature_array, info)."""
+    triangle. Returns (V, F, tri_feature_array, info).
+
+    budget: triangles at most. When a texture's resolution would need more, strict=True raises TooFine (a mesh
+    file someone brings: say so and how to make it fit); otherwise the edge length grows until it fits and info
+    "coarser" says by how much (an export must not fail over it). unfold (default: on at the export budget and
+    above): damp the displacement where the surface would cross itself (_unfold), checked until deadline (a
+    time.monotonic() value). progress(fraction, text) as it goes."""
     specs = [s.validate() if isinstance(s, MeshTexture) else MeshTexture(**s).validate() for s in specs]
     names, tag = np.unique(np.asarray(tri_feature, dtype=object).astype(str), return_inverse=True)
     V, F, keep = weld(np.asarray(P, float), np.asarray(T, np.int64))
     F, tag = F[keep], tag[keep]
+    unfold = budget >= EXPORT_BUDGET if unfold is None else unfold
+    say = progress or (lambda f, t: None)
     info = {"label": LABEL, "textures": [s.public() for s in specs], "triangles_in": int(len(F))}
-    for s in specs:
+    for si, s in enumerate(specs):
         cover = np.ones(len(names), bool) if not s.features else np.isin(names, list(s.features))
-        active = cover[tag]
-        if s.facing == "out" and active.any():
-            tc = V[F].mean(axis=1)
-            c = (tc[active].min(0) + tc[active].max(0)) / 2
-            active &= np.einsum("ij,ij->i", face_normals(V, F), tc - c) > 0
-        if (s.region or s.exclude) and active.any():
-            tc = V[F].mean(axis=1)
-            if s.region:
-                lo, hi = np.array(s.region[0]), np.array(s.region[1])
-                active &= np.all((tc >= lo) & (tc <= hi), axis=1)
-            for b in s.exclude:
-                lo, hi = np.array(b[0]), np.array(b[1])
-                active &= ~np.all((tc >= lo) & (tc <= hi), axis=1)
-        if (s.skip_up_deg > 0 or s.skip_down_deg > 0) and active.any():
-            up = np.asarray(s.up, float)
-            up = up / (np.linalg.norm(up) or 1.0)
-            fn0 = face_normals(V, F)
-            cz = (fn0 @ up) / np.maximum(np.linalg.norm(fn0, axis=1), 1e-12)
-            if s.skip_up_deg > 0:
-                active &= cz < math.cos(math.radians(s.skip_up_deg))
-            if s.skip_down_deg > 0:
-                active &= cz > -math.cos(math.radians(s.skip_down_deg))
-        if not active.any():
+        cand = _mask(s, V, F, cover[tag], coarse=True)
+        if not cand.any():
             info.setdefault("unused", []).append(s.kind)
             continue
         me = default_edge(s)
-        V, F, tag, active, reached = split_long_edges(V, F, tag, active, me, budget)
+        est = estimate(V, F, cand, me)
+        if est > budget:
+            fit = me * math.sqrt(est / budget) * 1.05
+            if strict:
+                raise TooFine(f"A {s.kind} texture at {me:.2f} mm triangle edges needs about {est:,} triangles here; the "
+                              f"limit is {budget:,}.", est, budget, me, fit)
+            info.setdefault("coarser", []).append(f"{s.kind}: {me:.2f} mm edges need about {est:,} triangles (limit "
+                                                  f"{budget:,}): split to {fit:.2f} mm instead")
+            me = fit
+        say(si / len(specs), f"{s.kind}: subdividing to {me:.2f} mm")
+        V, F, tag, cand, reached = split_long_edges(V, F, tag, cand, me, budget)
         if not reached:
             info.setdefault("coarser", []).append(f"{s.kind}: triangle budget {budget} reached before {me:.2f} mm edges")
+        active = cand & _mask(s, V, F, cover[tag], coarse=False)
+        if not active.any():
+            info.setdefault("unused", []).append(s.kind)
+            continue
+        say((si + 0.4) / len(specs), f"{s.kind}: displacing {int(active.sum()):,} triangles")
         Nv = vertex_normals(V, F)
         fn = face_normals(V, F)
         fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
@@ -510,12 +699,18 @@ def apply(P: np.ndarray, T: np.ndarray, tri_feature: list | np.ndarray, specs: l
         sel = w > 0
         h = np.zeros(len(V))
         h[sel] = pattern(s, V[sel], Nv[sel])
-        V = V + Nv * (s.amplitude * h * w)[:, None]
+        disp = s.amplitude * h * w
+        if unfold:
+            say((si + 0.6) / len(specs), f"{s.kind}: checking that the surface does not cross itself")
+            moved_tri = (disp[F] != 0).any(axis=1)
+            V = _unfold(V, F, Nv, disp, moved_tri, max(2 * me, abs(s.amplitude) * 4), deadline, info, s.kind)
+        else:
+            V = V + Nv * disp[:, None]
     info["triangles_out"] = int(len(F))
     return V, F, names[tag], info
 
 
-def apply_to_faces(faces: list[dict], specs: list, budget: int = EXPORT_BUDGET):
+def apply_to_faces(faces: list[dict], specs: list, budget: int = EXPORT_BUDGET, **kw):
     """faces: the kernel's per-face meshes [{"feature", "P", "T"}, ...] (form/kernel.py)."""
     P, T, tf, off = [], [], [], 0
     for f in faces:
@@ -523,7 +718,7 @@ def apply_to_faces(faces: list[dict], specs: list, budget: int = EXPORT_BUDGET):
         T.append(f["T"] + off)
         tf += [f["feature"]] * len(f["T"])
         off += len(f["P"])
-    return apply(np.concatenate(P), np.concatenate(T), tf, specs, budget)
+    return apply(np.concatenate(P), np.concatenate(T), tf, specs, budget, **kw)
 
 
 def write_stl(path, V, F, name: str = "Form Studio textured mesh") -> None:

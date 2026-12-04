@@ -20,11 +20,12 @@ The audit (audit()) is computed on the displaced triangles, never assumed:
   - closed: every edge has exactly two triangles; open and non-manifold edges counted
   - oriented: the two triangles of every edge run it in opposite directions; the volume is positive
   - shells: connected pieces
-  - self-intersections: pairs of triangles that cross, found by a k-d tree over triangle centroids (a pair is a
-    candidate when their bounding spheres overlap) and decided exactly by the segment-triangle test of Moller and
+  - self-intersections: pairs of triangles that cross (form/meshcross.py): a hierarchical grid over the triangles'
+    boxes finds the candidates, a plane-side test drops most of them, and the segment-triangle test of Moller and
     Trumbore ("Fast, minimum storage ray/triangle intersection", J. Graphics Tools 2(1), 1997) on each of the six
-    edges. Triangles that share a vertex are not tested against each other, and coplanar overlaps are not detected:
-    both are stated in the result.
+    edges decides. Triangles that share a vertex are not tested against each other, and coplanar overlaps are not
+    detected: both are stated in the result. It has a time limit (AUDIT_S); a test cut short says so and the result
+    is not called printable.
   - triangle quality: the smallest angle and the share of slivers (an angle under 5 degrees).
 A result is "printable" only when it is closed, oriented, has one shell per input shell and no self-intersection.
 
@@ -46,7 +47,7 @@ SPEC_KEYS = ("seed", "octaves", "projection", "axis", "center", "direction", "im
              "crease_deg", "groove", "facing", "region", "exclude", "up", "skip_up_deg", "skip_down_deg", "symmetric",
              "blur_px")
 SLIVER_DEG = 5.0
-SELF_CHECK_MAX = 3_000_000          # triangles: above this the self-intersection test runs on a stated sample
+AUDIT_S = 240.0                     # seconds the self-intersection test of one audit may take before it says so
 
 
 class TextureError(ValueError):
@@ -134,75 +135,27 @@ def pick(V, F, reg, points) -> list[int]:
 # ---- the audit ----------------------------------------------------------------------------------------------------
 
 def _seg_tri(P0, P1, A, B, C, eps=1e-12):
-    """Does segment P0-P1 cross triangle ABC (strictly inside the segment)? Moller-Trumbore, vectorised."""
-    D = P1 - P0
-    e1, e2 = B - A, C - A
-    h = np.cross(D, e2)
-    a = np.einsum("ij,ij->i", e1, h)
-    ok = np.abs(a) > eps
-    f = np.where(ok, 1.0 / np.where(ok, a, 1.0), 0.0)
-    s = P0 - A
-    u = f * np.einsum("ij,ij->i", s, h)
-    q = np.cross(s, e1)
-    v = f * np.einsum("ij,ij->i", D, q)
-    t = f * np.einsum("ij,ij->i", e2, q)
-    tol = 1e-9
-    return ok & (u > tol) & (v > tol) & (u + v < 1 - tol) & (t > tol) & (t < 1 - tol)
+    """Does segment P0-P1 cross triangle ABC (strictly inside the segment)? Moller-Trumbore (form/meshcross.py)."""
+    from .meshcross import _seg_tri as f
+    return f(P0, P1, A, B, C, eps)
 
 
-def self_intersections(V: np.ndarray, F: np.ndarray, limit: int = 2000) -> dict:
-    """Pairs of triangles that cross each other (see the module's doc for the method and what it does not test)."""
-    from scipy.spatial import cKDTree
-    n = len(F)
-    sample = None
-    idx = np.arange(n)
-    if n > SELF_CHECK_MAX:
-        rng = np.random.default_rng(0)
-        idx = np.sort(rng.choice(n, SELF_CHECK_MAX, replace=False))
-        sample = SELF_CHECK_MAX
-    A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
-    cen = (A + B + C) / 3
-    rad = np.sqrt(np.max(np.stack([((A - cen) ** 2).sum(1), ((B - cen) ** 2).sum(1), ((C - cen) ** 2).sum(1)]), 0))
-    tree = cKDTree(cen)
-    r99 = float(np.percentile(rad, 99)) if n else 0.0
-    pairs = tree.query_pairs(2 * r99 + 1e-9, output_type="ndarray") if n else np.zeros((0, 2), int)
-    big = np.nonzero(rad > r99)[0]
-    extra = []
-    for i in big:                                            # the few long triangles, each with its own reach
-        js = tree.query_ball_point(cen[i], float(rad[i] + r99) + 1e-9)
-        extra.extend((min(i, j), max(i, j)) for j in js if j != i)
-    if extra:
-        pairs = np.unique(np.vstack([pairs, np.asarray(extra, np.int64)]), axis=0) if len(pairs) else np.unique(np.asarray(extra, np.int64), axis=0)
-    if sample is not None and len(pairs):
-        inset = np.zeros(n, bool)
-        inset[idx] = True
-        pairs = pairs[inset[pairs[:, 0]]]
-    tested = 0
-    hits = []
-    if len(pairs):
-        i, j = pairs[:, 0], pairs[:, 1]
-        d = np.linalg.norm(cen[i] - cen[j], axis=1)
-        keep = d <= rad[i] + rad[j] + 1e-9
-        i, j = i[keep], j[keep]
-        share = np.zeros(len(i), bool)
-        for a in range(3):
-            for b in range(3):
-                share |= F[i, a] == F[j, b]
-        i, j = i[~share], j[~share]
-        tested = int(len(i))
-        for s in range(0, len(i), 400_000):
-            ii, jj = i[s:s + 400_000], j[s:s + 400_000]
-            hit = np.zeros(len(ii), bool)
-            for (u, w) in ((0, 1), (1, 2), (2, 0)):
-                hit |= _seg_tri(V[F[ii, u]], V[F[ii, w]], A[jj], B[jj], C[jj])
-                hit |= _seg_tri(V[F[jj, u]], V[F[jj, w]], A[ii], B[ii], C[ii])
-            if hit.any():
-                hits.extend(zip(ii[hit].tolist(), jj[hit].tolist()))
-    where = [[round(float(x), 3) for x in (cen[a] + cen[b]) / 2] for a, b in hits[:limit][:12]]
-    return {"pairs": len(hits), "tested_pairs": tested, "at": where,
-            **({"sampled_triangles": sample} if sample else {}),
-            "method": "k-d tree broad phase; exact segment-triangle test (Moller-Trumbore 1997) on every edge",
-            "not_tested": "triangles that share a vertex, and coplanar overlaps"}
+def self_intersections(V: np.ndarray, F: np.ndarray, limit: int = 2000, deadline: float | None = None,
+                       progress=None) -> dict:
+    """Pairs of triangles that cross each other (form/meshcross.py: the method and what it does not test). With a
+    deadline (time.monotonic()) the test may stop early: "complete" says whether every candidate pair was tested."""
+    from .meshcross import crossing
+    r = crossing(V, F, deadline=deadline, progress=progress)
+    hits = r["pairs"]
+    cen = V[F].mean(axis=1) if len(hits) else None
+    where = [[round(float(x), 3) for x in (cen[a] + cen[b]) / 2] for a, b in hits[:limit][:12].tolist()]
+    out = {"pairs": int(len(hits)), "tested_pairs": r["tested"], "at": where, "complete": r["complete"],
+           "method": "hierarchical grid broad phase on triangle boxes; plane-side rejection (Moller 1997); exact "
+                     "segment-triangle test (Moller-Trumbore 1997) on every edge",
+           "not_tested": "triangles that share a vertex, and coplanar overlaps"}
+    if not r["complete"]:
+        out["note"] = "the test ran out of time before every candidate pair was tested: absence is not shown"
+    return out
 
 
 def quality(V: np.ndarray, F: np.ndarray) -> dict:
@@ -234,8 +187,12 @@ def quality(V: np.ndarray, F: np.ndarray) -> dict:
                            f"angle under {SLIVER_DEG:g} degrees"}
 
 
-def audit(V: np.ndarray, F: np.ndarray, shells_expected: int | None = None, self_check: bool = True) -> dict:
-    """What can be said of a triangle mesh before printing it (see the module's doc). Evidence: computed."""
+def audit(V: np.ndarray, F: np.ndarray, shells_expected: int | None = None, self_check: bool = True,
+          deadline: float | None = None, progress=None) -> dict:
+    """What can be said of a triangle mesh before printing it (see the module's doc). Evidence: computed.
+    "closed" here is the same definition as the pipeline's "Export mesh is closed" check (form/checks.py,
+    form/mesh_audit.CLOSED_FAILURES): no open or non-manifold edge; "oriented": no edge run the same way by both its
+    triangles, and a positive volume."""
     t0 = time.perf_counter()
     from .meshclose import components
     E, S, key = _edge_keys(F)
@@ -257,9 +214,12 @@ def audit(V: np.ndarray, F: np.ndarray, shells_expected: int | None = None, self
            "volume_mm3": round(vol, 3), "area_mm2": round(area, 3), "shells": shells,
            "euler": int(len(np.unique(F)) - len(uk) + len(F)), "quality": quality(V, F)}
     if self_check:
-        out["self_intersections"] = self_intersections(V, F)
+        out["self_intersections"] = self_intersections(
+            V, F, deadline=deadline if deadline is not None else time.monotonic() + AUDIT_S, progress=progress)
     si = (out.get("self_intersections") or {}).get("pairs", 0)
-    out["printable"] = bool(closed and oriented and si == 0 and (shells_expected is None or shells == shells_expected))
+    cut = self_check and not out["self_intersections"].get("complete", True)
+    out["printable"] = bool(closed and oriented and si == 0 and not cut
+                            and (shells_expected is None or shells == shells_expected))
     why = []
     if not closed:
         why.append(f"{open_e} open and {nonman} non-manifold edges")
@@ -267,6 +227,8 @@ def audit(V: np.ndarray, F: np.ndarray, shells_expected: int | None = None, self
         why.append("faces disagree about the outside" if flipped else "the volume is negative (inside out)")
     if si:
         why.append(f"{si} pairs of triangles cross (the texture folds into itself: make it shallower or coarser)")
+    if cut:
+        why.append("the self-intersection test ran out of time (a coarser texture or a smaller region is quicker)")
     if shells_expected is not None and shells != shells_expected:
         why.append(f"{shells} shells, {shells_expected} before")
     out["why_not"] = why
@@ -310,25 +272,41 @@ def write(path, V, F, name: str = "Form Studio textured mesh") -> str:
 
 def on_mesh(path, kind: str, depth: float = 0.4, scale: float = 3.0, out: str | None = None,
             pick_points=None, crease_deg: float = 30.0, budget: int = meshtex.EXPORT_BUDGET,
-            self_check: bool = True, **kw) -> dict:
+            self_check: bool = True, progress=None, **kw) -> dict:
     """Texture the mesh in `path`. pick_points: [[x, y, z], ...] picks the regions to texture (default: all);
-    the regions are the mesh split at creases sharper than crease_deg. out: an .stl or .3mf to write."""
+    the regions are the mesh split at creases sharper than crease_deg. out: an .stl or .3mf to write.
+    A texture that would need more than `budget` triangles at its resolution is refused with the scale that fits
+    (TextureError), never run for an hour. progress(fraction, text): what it is doing, as it goes."""
     t0 = time.perf_counter()
+    say = progress or (lambda f, t: None)
     kw.pop("features", None)                            # a bare mesh is picked by point (pick_points)
+    say(0.0, "reading the mesh")
     V, F, info = read_mesh(path)
     before = audit(V, F, self_check=False)
     reg = regions(V, F, crease_deg)
     names = np.array([f"r{int(i)}" for i in reg], dtype=object)
     picked = pick(V, F, reg, pick_points) if pick_points else []
     s = spec(kind, depth, scale, features=[f"r{i}" for i in picked], **kw)
-    W, G, _tags, tinfo = meshtex.apply(V, F, names, [s], budget)
-    after = audit(W, G, shells_expected=before["shells"], self_check=self_check)
+    try:
+        W, G, _tags, tinfo = meshtex.apply(V, F, names, [s], budget, strict=True, unfold=self_check,
+                                           deadline=time.monotonic() + AUDIT_S,
+                                           progress=lambda f, t: say(0.05 + 0.6 * f, t))
+    except meshtex.TooFine as e:
+        k = e.coarsest / max(e.max_edge, 1e-9)
+        raise TextureError(f"{e} That is more work than one call should do (it would take many minutes and a very large "
+                           "file).", f"Use a coarser texture: scale={float(scale) * k:.3g} (or more), or texture less of "
+                           "the mesh (pick=[[x, y, z]] one face, region=, skip_up_deg / skip_down_deg), or max_edge="
+                           f"{e.coarsest:.3g} for a coarser mesh at this scale.") from None
+    say(0.7, f"auditing {len(G):,} triangles")
+    after = audit(W, G, shells_expected=before["shells"], self_check=self_check,
+                  progress=lambda f, t: say(0.7 + 0.28 * f, t))
     res = {"input": {"file": Path(path).name, "triangles": int(len(F)), "closed": before["closed"],
                      "shells": before["shells"], "units": info.get("units", "mm (assumed)")},
            "regions": int(reg.max() + 1) if len(reg) else 0, "picked_regions": picked,
            "texture": s.public(), "triangles_out": int(len(G)), "subdivided_to_mm": round(meshtex.default_edge(s), 4),
            "audit": after, "label": meshtex.LABEL.replace("; STEP carries the smooth body", ""),
            **({"coarser": tinfo["coarser"]} if tinfo.get("coarser") else {}),
+           **({"unfolded": tinfo["unfolded"]} if tinfo.get("unfolded") else {}),
            **({"unused": "the masks left nothing to texture"} if tinfo.get("unused") else {})}
     if not before["closed"]:
         res["note"] = "The mesh was open before it was textured; a texture cannot close it (scan_check cleanup can)."
@@ -443,7 +421,7 @@ def op_texture_mesh(key, recipe_id, values, out=None, tol=0.05):
         return {"error": "This design carries no texture.", "hint": "texture(project, kind=...) puts one on it."}
     V, F, _tags, info = tex
     res = {"triangles": int(len(F)), "texture": info.get("textures"), "audit": audit(V, F),
-           **({"coarser": info["coarser"]} if info.get("coarser") else {})}
+           **({k: info[k] for k in ("coarser", "unfolded", "not_checked") if info.get(k)})}
     if out:
         res["file"] = write(out, V, F)
     return res
