@@ -165,7 +165,7 @@ def scene_chat(ui):
 
 
 def scene_settings(ui):
-    """Settings: General, Agents & models, Printing."""
+    """Settings: General, Agents, Modules."""
     from _lib import printing_on
     start_home(ui)
     printing_on(ui)
