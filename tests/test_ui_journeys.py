@@ -733,6 +733,16 @@ class Journeys(unittest.TestCase):
         self.journey("install_failed.py", env_extra={"FORM_INSTALL_FAKE": "1", "FORM_INSTALL_FAKE_FAIL": "parts",
                                                      "FORM_SETUP_PRETEND_MISSING": "parts", "FORM_NO_AUTO_SETUP": ""})
 
+    def test_install_remedy(self):          # a Form Studio Live remedy on the failure card: its line, its tag, a button that acts
+        from tests.fixtures.live_kit import SETUP_REMEDY, Kit
+        with tempfile.TemporaryDirectory(prefix="form-live-") as td:
+            k = Kit(td)
+            k.index([k.pack(remedies=[SETUP_REMEDY])])         # a file:// channel signed with a key made for this test
+            self.journey("install_remedy.py", env_extra={
+                "FORM_INSTALL_FAKE": "1", "FORM_INSTALL_FAKE_FAIL": "parts", "FORM_SETUP_PRETEND_MISSING": "parts",
+                "FORM_NO_AUTO_SETUP": "", "FORM_LIVE_URL": k.url, "FORM_LIVE_PUBKEY": k.pub, "FORM_LIVE_DEV": "1",
+                "FORM_NO_UPDATE_CHECK": "", "FORM_FAKE_LATEST": "0.0.1"})
+
     def test_install_cancel(self):          # Cancel in the launcher, then Install again for what is still missing
         self.journey("install_cancel.py", env_extra={"FORM_INSTALL_FAKE": "30", "FORM_SETUP_PRETEND_MISSING": "parts",
                                                      "FORM_NO_AUTO_SETUP": ""})
