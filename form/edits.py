@@ -459,7 +459,7 @@ def _targets(op: dict) -> list:
     return [k for k in ("feature", "def", "find", "param") if k in op]
 
 
-def _apply_one(source: str, op: dict, values: dict, notes: list | None = None) -> str:
+def _apply_one(source: str, op: dict, values: dict, notes: list | None = None, pruned: set | None = None) -> str:
     if not isinstance(op, dict):
         raise _Bad("an op is an object: {op, target, ...}")
     kind = op.get("op")
@@ -505,7 +505,10 @@ def _apply_one(source: str, op: dict, values: dict, notes: list | None = None) -
             if kind == "insert":
                 return featureprog.insert_feature(source, fid, op.get("code", ""), op.get("label", ""),
                                                   op.get("role", "structure"), op.get("after", ""))
-            return prune_orphans(featureprog.delete_feature(source, fid), fid)[0]
+            out, gone = prune_orphans(featureprog.delete_feature(source, fid), fid)
+            if pruned is not None:
+                pruned.update(gone)
+            return out
         if t == "def":
             if kind == "replace":
                 return _replace_def(source, op["def"], op.get("code", ""))
@@ -516,6 +519,8 @@ def _apply_one(source: str, op: dict, values: dict, notes: list | None = None) -
             if kind == "insert":
                 return _insert_param(source, op["param"])
             if kind == "delete":
+                if pruned and op["param"] in pruned and op["param"] not in _param_calls(ast.parse(source))[1]:
+                    return source                    # it went with its feature, earlier in this list
                 return _delete_param(source, op["param"])
             raise _Bad("replace does not take a param", "Use set_param to change a parameter.")
         if kind != "replace":
@@ -758,10 +763,11 @@ def apply(source: str, ops: list, partial: bool = False) -> tuple[str, dict]:
     cur = source
     problems = []
     found = []
+    pruned: set = set()
     for i, op in enumerate(ops, 1):
         notes: list = []
         try:
-            cur = _apply_one(cur, op, values, notes)
+            cur = _apply_one(cur, op, values, notes, pruned)
         except _Bad as e:
             problems.append({"op": i, "message": str(e), **({"hint": e.hint} if e.hint else {})})
         found += [{"op": i, **x} for x in notes]

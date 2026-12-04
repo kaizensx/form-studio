@@ -12,7 +12,7 @@
 ### Removing a feature under a picked one, and archives with their tool calls
 
 - A hole picked on a face keeps that face when a feature that changed the body's size is removed (a boss beside it): picked faces and edges now also carry their place in millimetres, and a hole finds the face under its own point, so trails written before this keep working. remove_feature(boss) was refused with "its face ... is not on the part now".
-- Deleting a feature deletes the parameters that were its own and that nothing reads any more, and adding a parameter whose old declaration nothing reads takes its place: a hole deleted and added again under its name was refused with "parameter already exists".
+- Deleting a feature deletes the parameters that were its own and that nothing reads any more, and adding a parameter whose old declaration nothing reads takes its place: a hole deleted and added again under its name was refused with "parameter already exists". An op list that also deletes those parameters by name still applies.
 - import_project reads every archive export_project writes: a conversation's stored tool calls (calls/) and its turn state came along in the export and the import refused them as "an unexpected file in a conversation". One rule now says which files a conversation carries, for both.
 
 ### Snaps, hinges and lips sized like an engineer would
@@ -24,6 +24,7 @@
 ### Parameters lifted from code are the design's numbers
 
 - Lifting leaves alone what is not a design number: quarter turns that only point a primitive (Rot(90, 0, 0)), a multiple of another parameter (4 * v["t"]), the overcut that lets a cutting tool through and the overlap that fuses an added part, signs of a corner list, loops over one or two sides, tolerances under 0.05 mm, colours, and the outlines of topology pockets. On the 210 designs agents wrote in the head-to-head runs, 2374 lifted numbers become 1426.
+- A size typed on the model is solved with the person's own parameter before a lifted helper that happens to move it one for one (the enclosure's width, not the lid's layout gap).
 - Names say what the number is: safe_fillet's radius is root_fillet_safe_fillet_radius (was ..._arg3), a number given to a variable takes its name (tab_t, tab_len, tab_w = 1.0, 4.0, 8.0), a position in a loop takes the loop variable's. A size given to a variable is no longer forced to a whole number.
 
 ### A design is checked as a product, not only as a shape
