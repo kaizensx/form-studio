@@ -3229,8 +3229,10 @@ QtObject {
             post("/whatsnew/seen", { version: r.version }).then(function () {}, function () {})
         }, function () {})
     }
+    // read here (Bridge.whatsNewNotes: the CHANGELOG shipped with the app), not asked of the engine: it opens at once
+    // however busy the engine is
     function showWhatsNew(version) {
-        get("/whatsnew?version=" + encodeURIComponent(version || Bridge.version)).then(function (r) { whatsNew = r; openSheet("whatsnew") }, fail)
+        whatsNew = Bridge.whatsNewNotes(version || Bridge.version); openSheet("whatsnew")
     }
     function closeWhatsNew() { openSheet(null) }
 
@@ -3433,10 +3435,9 @@ QtObject {
     property bool statsShowSent: false     // "See exactly what is sent" on the card: Settings › Privacy opens with it shown
     function statsSeeSent() { statsShowSent = true; openSettings("privacy") }
     // "Report a problem": a GitHub issue with the version, the system and the latest problem's signature only
-    function reportProblem() {
-        return get("/stats/report-url").then(function (r) { Bridge.openLink(r.url) },
-                                              function () { Bridge.openLink("https://github.com/kaizensx/form-studio/issues/new") })
-    }
+    // the issue page is made by the app itself (Bridge.problemReportUrl), not asked of the engine: it opens at once,
+    // and when the engine is stuck, which is when a problem is reported most
+    function reportProblem() { Bridge.openLink(Bridge.problemReportUrl()) }
     // how the interface is used (form/usage_app.py): fixed ids only, kept on this computer, sent only with a yes.
     // Sent quietly: no button waits on it and nothing is named in the activity bar.
     // Form Studio Live (form/live): a remedy shown (once per id in this session) or its button pressed, in the local

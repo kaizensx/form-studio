@@ -256,6 +256,7 @@ class Bridge(QObject):
         self.pool.setMaxThreadCount(max(8, self.pool.maxThreadCount()))
         import threading
         self._flights: dict[str, list[int]] = {}      # single-flight key -> request ids waiting on it
+        self._writes = 0                               # requests other than reads so far (a read joins only within one)
         self._flock = threading.Lock()
         app = QGuiApplication.instance()
         if app is not None:                            # quitting stops the Blender bakes this app started
@@ -334,6 +335,15 @@ class Bridge(QObject):
         if isinstance(body, QJSValue):
             body = body.toVariant()
         key = _flight_key(method, path, body)
+        if method != "GET":
+            self._writes += 1
+        elif key is None:
+            # a read already on its way, with nothing written since it was asked, is joined, not asked again. Each
+            # page of Settings asked for the module scan, the setup plan and the capabilities again while the last
+            # ask still ran; pressed one after another they filled every worker, and a quick command behind them
+            # (Report a problem, What's new, the tour) waited seconds with nothing on screen (every_action, 12-04).
+            # After a write the next read is asked anew, so nothing answers with what was there before it.
+            key = f"GET {path} #{self._writes}"
         if self._join(key, rid):
             self.pool.start(_Call(self, rid, method, path, body, flight=key))
 
@@ -342,6 +352,7 @@ class Bridge(QObject):
         """POST a local file (attachments, project archives). Nothing is read on the interface thread: a conversation
         attachment is handed to the engine by its path, anything else is streamed from a worker thread."""
         local = file.toLocalFile()
+        self._writes += 1
         if _ATTACH.fullmatch(path):
             from urllib.parse import parse_qs, urlsplit
             name = (parse_qs(urlsplit(path).query).get("name") or [""])[0]
@@ -545,6 +556,28 @@ class Bridge(QObject):
         # an app's own install link for Form Studio's tools (Cursor, VS Code): the app shows it for review first
         if url.startswith(("https://", "http://", "cursor://anysphere.cursor-deeplink/mcp/install?", "vscode:mcp/install?")):
             QDesktopServices.openUrl(QUrl(url))
+
+    # -- Help: answered here, from files on this computer, never through the engine ---------------------------------
+    # Report a problem and What's new open at once whatever the engine is doing: queued behind other requests their
+    # engine request waited seconds with nothing on screen (every_action, chained arm, 12-04), and a problem is
+    # reported most when the engine is stuck.
+    @Slot(result=str)
+    def problemReportUrl(self) -> str:
+        """The "Report a problem" issue page: version, system and the latest problem signature (form/crash.py)."""
+        try:
+            from .. import crash
+            return crash.report_url({"data": {"dir": self._data}})
+        except Exception:                     # noqa: BLE001 - the plain new-issue page is still a way to report it
+            return "https://github.com/kaizensx/form-studio/issues/new"
+
+    @Slot(str, result="QVariant")
+    def whatsNewNotes(self, version: str):
+        """The notes of `version` from the CHANGELOG shipped with the app (form/whatsnew.py), as GET /whatsnew?version=."""
+        try:
+            from .. import whatsnew
+            return {**whatsnew.notes(version or self._version), "show": False}
+        except Exception:                     # noqa: BLE001 - the sheet says there are no notes and links to GitHub
+            return {"version": version or self._version, "found": False, "markdown": "", "highlights": [], "show": False}
 
     @Slot(str, bool, result=bool)
     def playSound(self, kind: str, subtle: bool) -> bool:

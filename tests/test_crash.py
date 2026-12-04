@@ -302,6 +302,22 @@ class Sending(Env):
         stats_routes.route_post(st, "/api/stats/forget-local", {})
         self.assertEqual(crash.recent(self.data), [])
 
+    def test_the_app_makes_the_report_page_itself(self):
+        """Report a problem and What's new are answered by the app (form/app/bridge.py), never queued behind the
+        engine: the same page and notes as the engine's routes, with no request (every_action, 12-04)."""
+        try:
+            from form.app.bridge import Bridge
+        except ImportError as e:                      # no Qt in this environment
+            self.skipTest(str(e))
+        from form import stats_routes, whatsnew
+        sig = crash.record_exception(self.planted(), "engine", self.data)
+        b = Bridge("127.0.0.1", 9, str(self.data), "test")      # port 9: nothing answers there; nothing is asked
+        url = b.problemReportUrl()
+        self.assertEqual(url, stats_routes.route_get(mock.Mock(cfg=self.cfg), "/api/stats/report-url", {})["url"])
+        self.assertIn(sig, url)
+        n = b.whatsNewNotes(__version__)
+        self.assertEqual(n, {**whatsnew.notes(__version__), "show": False})
+
 
 if __name__ == "__main__":
     unittest.main()
